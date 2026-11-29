@@ -311,6 +311,12 @@ export const STRINGS = {
   'settings.group.respawn': 'Respawn screen',
   'settings.group.game': 'Game flow',
   'settings.group.input': 'Controls',
+  // Short tab names (the full group name shows under the tab when it differs).
+  'settings.group.tuning.tab': 'Sim tuning',
+  'settings.group.respawn.tab': 'Respawn',
+  'settings.close': 'Close (F2)',
+  'settings.filter': 'Filter… (e.g. soldier speed)',
+  'settings.noMatch': 'Nothing matches.',
   'settings.input.mode': 'Control scheme',
   'settings.input.auto': 'Auto (by device)',
   'settings.input.mode.touch': 'Touch',
