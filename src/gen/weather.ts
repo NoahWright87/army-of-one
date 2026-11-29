@@ -9,11 +9,23 @@ export function weatherForLevel(seed: number, level: number): WeatherKind | unde
   if (roll < fogChance) return 'fog';
   if (roll < fogChance + rainChance) return 'rain';
   if (roll < fogChance + rainChance + thunderstormChance) return 'thunderstorm';
+  if (roll < fogChance + rainChance + thunderstormChance + WEATHER_TUNING.snowChance) return 'snow';
   return undefined;
 }
 
+export function iceForLevel(
+  seed: number,
+  level: number,
+  weather = weatherForLevel(seed, level),
+): boolean {
+  return (
+    (weather === undefined || weather === 'snow') &&
+    hash01(`ice:${seed}:${level}`) < WEATHER_TUNING.iceChance
+  );
+}
+
 export function generateWeather(kind: WeatherKind, key: string, w: number, h: number): Weather {
-  if (kind === 'rain') return { kind };
+  if (kind === 'rain' || kind === 'snow') return { kind };
   if (kind === 'thunderstorm') return { kind, seed: key };
   const { bankSpacing, bankRadius } = WEATHER_TUNING;
   const cols = Math.max(1, Math.ceil(w / bankSpacing));

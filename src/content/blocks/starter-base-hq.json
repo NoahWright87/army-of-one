@@ -21,6 +21,7 @@
     "CCCCCCCCCCCCCCC"
   ],
   "items": [
+    {"id":"hq-roof","kind":"roof","rect":[4,2,7,7],"priority":0},
     {"id":"c1","kind":"cover","rect":[5.5,11,2,0.5],"material":"sandbags","priority":0},
     {"id":"c2","kind":"cover","rect":[8,12,2,0.5],"material":"crate","priority":0},
     {"id":"rally3","kind":"rally","at":[7.5,7.5],"group":"hq","priority":0},

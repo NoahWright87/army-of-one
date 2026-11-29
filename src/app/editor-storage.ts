@@ -11,7 +11,7 @@
 import { OFFICIAL_BLOCKS } from '../content/blocks';
 import { newBlock, parseBlock, parseBlockObject, validateBlock, type BlockDef } from '../gen/block';
 import { generateLevel } from '../gen/level';
-import { weatherForLevel } from '../gen/weather';
+import { iceForLevel, weatherForLevel } from '../gen/weather';
 import { parseGenMissionId, parseWorldMissionId, worldMissionId } from '../gen/mission-id';
 import { generateWorld, worldLevelMap, type GeneratedWorld } from '../gen/world';
 import { mainEntrySide } from '../gen/region';
@@ -190,6 +190,7 @@ export function generatedMap(
       id,
       nameKey: 'map.world.name',
       weather: wid.weather,
+      ice: wid.ice,
       ...(wid.budget !== undefined ? { budget: wid.budget } : {}),
       ...(wid.held ? { held: new Set(wid.held) } : {}),
     }).map;
@@ -242,5 +243,6 @@ export function worldLevelMissionId(
     ...(held ? { held: [...held].filter((h) => near.has(h)) } : {}),
     ...(turns !== undefined ? { turns } : {}),
     weather: weatherForLevel(world.seed, level),
+    ice: iceForLevel(world.seed, level),
   });
 }

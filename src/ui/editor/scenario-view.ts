@@ -130,6 +130,7 @@ const PROP_IMAGES: readonly { image: ImageKey; label: StringKey }[] = [
 const AREA_COLORS: Record<Exclude<AreaKind, 'bush' | 'trench' | 'water'>, string> = {
   raised: '#937d5e',
   mist: '#d1d9c47a',
+  roof: '#5462769c',
 };
 
 interface ScenarioActions {
@@ -365,10 +366,7 @@ export class ScenarioView {
       const button = this.button(label, activate);
       this.tools.set(
         button,
-        () =>
-          this.tool === tool &&
-          (tool !== 'area' ||
-            (label === 'scenario.area.mist' ? this.area === 'mist' : this.area === 'raised')),
+        () => this.tool === tool && (tool !== 'area' || `scenario.area.${this.area}` === label),
       );
       return button;
     };
@@ -393,6 +391,10 @@ export class ScenarioView {
     terrainPanel.append(paint, layerTool('scenario.erase', 'erase'));
     structurePanel.append(
       objects,
+      layerTool('scenario.area.roof', 'area', () => {
+        this.area = 'roof';
+        this.useTool('area');
+      }),
       layerTool('scenario.area.raised', 'area', () => {
         this.area = 'raised';
         this.useTool('area');

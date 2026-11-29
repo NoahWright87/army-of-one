@@ -261,7 +261,8 @@ export class EchoController {
 
   // ---------- movement ----------
 
-  private move(world: World, solids: readonly Rect[]): void {
+  private move(world: World, infantrySolids: readonly Rect[]): void {
+    const vehicleSolids = world.map.ice ? [...infantrySolids, ...world.map.water] : infantrySolids;
     const t = world.state.tick;
     const find = soldierLookup(world);
     for (const e of this.state.echoes) {
@@ -273,6 +274,7 @@ export class EchoController {
         this.becomeStatic(e, s, sched.endTick);
         continue;
       }
+      const solids = s.drive ? vehicleSolids : infantrySolids;
       const target = poseAt(sched, t);
       const previous = world.map.ladders?.length && !s.drive ? poseAt(sched, t - 1) : undefined;
       const ladderStep =
@@ -384,7 +386,7 @@ export class EchoController {
       const goal = poseAt(sched, goalTick);
       // Bounded search: a path we couldn't walk in time (plus tolerance) is as good as none.
       const budget = (goalTick - t + 1 + lateTolerance) * maxStep;
-      const path = findPath(world, s, goal, { maxLength: budget });
+      const path = findPath(world, s, goal, { maxLength: budget, vehicle: !!s.drive });
       e.path = path ? path.slice(1).map((p) => ({ x: p.x, y: p.y })) : null;
       e.pathGoalTick = goalTick;
       e.planTick = t;

@@ -67,11 +67,11 @@ describe('dev arena (PHASE17, [D142])', () => {
   it('restores weather from saved setups and defaults missing or invalid weather to clear', () => {
     const defaults = { ...cfg(1, 1), weather: 'clear' } satisfies ArenaConfig;
     expect(parseArenaConfig(cfg(1, 1), defaults).weather).toBe('clear');
-    expect(parseArenaConfig({ weather: 'snow' }, defaults).weather).toBe('clear');
+    expect(parseArenaConfig({ weather: 'hail' }, defaults).weather).toBe('clear');
     expect(parseArenaConfig({ weather: 'rain' }, defaults).weather).toBe('rain');
   });
 
-  it.each(['clear', 'fog', 'rain', 'thunderstorm'] as const)(
+  it.each(['clear', 'fog', 'rain', 'thunderstorm', 'snow'] as const)(
     'builds a deterministic %s arena without changing the formations or cover',
     (weather) => {
       const setup = cfg(3, 3);
@@ -82,6 +82,31 @@ describe('dev arena (PHASE17, [D142])', () => {
       expect(map).toEqual(base);
     },
   );
+
+  it('can freeze an arena water strip with or without snow, and add shelter independently', () => {
+    const base = { ...cfg(1, 1), water: 'frozen', roof: 'left' } satisfies ArenaConfig;
+    const clear = arenaMap(base);
+    expect(clear.weather).toBeUndefined();
+    expect(clear.ice).toBe(true);
+    expect(clear.water).toHaveLength(1);
+    expect(clear.roofs).toHaveLength(1);
+    const snowy = arenaMap({ ...base, weather: 'snow' });
+    expect(snowy.weather?.kind).toBe('snow');
+    expect(snowy.ice).toBe(true);
+    expect(arenaMap({ ...base, water: 'liquid' }).ice).toBeUndefined();
+  });
+
+  it('places roof footprints independently on each half and restores old roof settings', () => {
+    const base = cfg(1, 1);
+    const left = arenaMap({ ...base, roof: 'left' }).roofs![0]!;
+    const right = arenaMap({ ...base, roof: 'right' }).roofs![0]!;
+    expect(left.x + left.w).toBeLessThan(ARENA_W / 2);
+    expect(right).toEqual({ ...left, x: ARENA_W - left.x - left.w });
+    expect(arenaMap({ ...base, roof: 'both' }).roofs).toEqual([left, right]);
+    expect(arenaMap({ ...base, roof: 'none' }).roofs).toBeUndefined();
+    expect(parseArenaConfig({ ...base, roof: 'right' }, base).roof).toBe('right');
+    expect(parseArenaConfig({ ...base, roof: true }, base).roof).toBe('both');
+  });
 
   it('shows a lightning strike before the default arena fight ends', () => {
     const setup = cfg(1, 3);

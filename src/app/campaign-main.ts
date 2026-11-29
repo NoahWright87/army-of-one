@@ -24,7 +24,7 @@ import {
 } from '../gen/campaign';
 import { parseWorldMissionId, worldMissionId } from '../gen/mission-id';
 import { worldLevelMap } from '../gen/world';
-import { weatherForLevel } from '../gen/weather';
+import { iceForLevel, weatherForLevel } from '../gen/weather';
 import { CampaignView } from '../ui/campaign/campaign-view';
 import {
   campaignWorld,
@@ -97,7 +97,9 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
         world,
         weather: world.levels.map(({ index }) => {
           const saved = parseWorldMissionId(savedMissions.get(index) ?? '');
-          return saved ? saved.weather : weatherForLevel(world.seed, index);
+          return saved
+            ? { kind: saved.weather, ice: saved.ice }
+            : { kind: weatherForLevel(world.seed, index), ice: iceForLevel(world.seed, index) };
         }),
         taken: state.taken,
         attackable: attackable(world, state),

@@ -76,6 +76,9 @@ export function createWorld(map: MapDef, tuning: Tuning): World {
     solids,
     cover: resolveCover(map, tuning),
     nav: createNavGrid(map.width, map.height, solids, tuning),
+    ...(map.ice && map.water.length
+      ? { vehicleNav: createNavGrid(map.width, map.height, movementSolids(map, true), tuning) }
+      : {}),
     eventLog: createEventLog(tuning.eventLogCapacity),
     stepping: false,
     state: {
@@ -293,6 +296,7 @@ export function step(
     inputs = merged;
   }
   let solids = currentSolids(world);
+  let vehicleSolids = world.map.ice ? [...solids, ...world.map.water] : solids;
   // (07-e) Where uncontrolled soldiers (echoes) start the tick, to know how fast they move.
   const n = st.soldiers.length;
   const prevX = new Float64Array(n);
@@ -306,10 +310,12 @@ export function step(
     stepSoldierMovement(
       s,
       inputs.get(s.id) ?? IDLE_INPUT,
-      solids,
+      s.drive ? vehicleSolids : solids,
       t,
       world.map.concealment,
       world.map.ladders,
+      world.map,
+      st.tick,
     );
   }
   hooks.moveUncontrolled?.(world, solids);
@@ -324,7 +330,7 @@ export function step(
     s.sprinting =
       !s.drive && moved > walk + slop && moved <= walk * t.soldier.sprintMultiplier + slop;
   }
-  separateSoldiers(st.soldiers, solids, t);
+  separateSoldiers(st.soldiers, solids, t, vehicleSolids);
   for (const s of st.soldiers) if (s.alive) quantizeSoldier(s);
   // (PHASE12-b) Vehicles run people over, ram each other, batter cover ([D66]).
   stepRunOver(world, prevX, prevY);
@@ -353,9 +359,10 @@ export function step(
 
   // Anything that became solid this tick (gate closed, wreck, bridge rising) pushes soldiers out.
   solids = currentSolids(world);
+  vehicleSolids = world.map.ice ? [...solids, ...world.map.water] : solids;
   for (const s of st.soldiers) {
     if (!isEligible(s) || s.ladderClimb) continue;
-    const p = moveCircle(s, { x: 0, y: 0 }, wallRadiusOf(t, s), solids);
+    const p = moveCircle(s, { x: 0, y: 0 }, wallRadiusOf(t, s), s.drive ? vehicleSolids : solids);
     s.x = p.x;
     s.y = p.y;
     quantizeSoldier(s);
@@ -397,6 +404,7 @@ export function getView(world: World): WorldView {
       maxHp: soldierMaxHp(tuning, s.roleId, s.team),
       alive: s.alive,
       visibility: soldierVisibility(world, s),
+      ...(s.iceStep ? { iceStep: { ...s.iceStep } } : {}),
       ...(s.alive &&
         s.ladderClimb && {
           climb:

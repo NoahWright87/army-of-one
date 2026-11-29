@@ -7,7 +7,13 @@ import type { SoldierState } from '../entities/soldier';
 import { soldierIndex } from '../soldier-index';
 import type { World } from '../state';
 import { rayCircle, rayRect } from './collision';
-import { atmosphericTransmission, weatherSight, type Atmosphere } from './atmosphere';
+import {
+  atmosphericTransmission,
+  canSeeUnderRoof,
+  roofAt,
+  weatherSight,
+  type Atmosphere,
+} from './atmosphere';
 import { rectContains, type ConcealmentArea, type Rect } from './map';
 
 export interface SmokeCloud extends Vec2 {
@@ -161,10 +167,13 @@ export function visibilityFrom(
   sight = DEFAULT_SIGHT,
   atmosphere?: Atmosphere,
 ): number {
+  if (from && atmosphere && !canSeeUnderRoof(atmosphere.map, from, to)) return 0;
   const across = from
     ? transmissionBetween(from, to, areas, sight.bushVisibility, smoke, base !== undefined) *
       atmosphericTransmission(from, to, atmosphere, sight.mistAttenuation, sight.fogAttenuation) *
-      (atmosphere ? weatherSight(atmosphere.map.weather, atmosphere.tick) : 1)
+      (atmosphere && !roofAt(atmosphere.map, from)
+        ? weatherSight(atmosphere.map.weather, atmosphere.tick)
+        : 1)
     : 1;
   return Math.max(sight.minVisibility, (base ?? 1) * across);
 }

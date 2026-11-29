@@ -11,7 +11,7 @@
  *
  * Pure sim code: deterministic (integer ticks, hashed rolls, stable id order), no randomness.
  */
-import { weatherHearing } from '../world/atmosphere';
+import { roofAt, weatherHearing } from '../world/atmosphere';
 import { roleDef } from '../../content/roles';
 import { meters, toMeters } from '../../content/units';
 import { hash01 } from '../core/hash';
@@ -201,10 +201,11 @@ export function listen(world: World, events: readonly SimEvent[]): void {
   const sounds = [...soundsOf(world, events), ...footsteps(world)];
   if (sounds.length === 0) return;
   const tick = world.state.tick;
-  const hearing = weatherHearing(world.map.weather, tick);
+  const outdoorsHearing = weatherHearing(world.map.weather, tick);
   for (const s of world.state.soldiers) {
     const ai = s.ai;
     if (!ai || !s.alive) continue;
+    const hearing = outdoorsHearing !== 1 && roofAt(world.map, s) ? 1 : outdoorsHearing;
     for (const sound of sounds) {
       if (!suspicious(sound, s)) continue;
       const row = t.sounds[sound.kind];

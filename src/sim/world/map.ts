@@ -185,7 +185,7 @@ export interface FogBank extends Vec2 {
 
 export type Weather =
   | { kind: 'fog'; banks: FogBank[] }
-  | { kind: 'rain' }
+  | { kind: 'rain' | 'snow' }
   | { kind: 'thunderstorm'; seed: string; openingStrikeTick?: Tick };
 export type WeatherKind = Weather['kind'];
 
@@ -259,6 +259,9 @@ export interface MapDef {
   /** Author-painted atmospheric layers. Overlapping areas add density. */
   mist?: Rect[];
   weather?: Weather;
+  ice?: boolean;
+  /** Explicit building footprints. Roofs hide their contents and shelter the ground below. */
+  roofs?: Rect[];
   spawnPoints: SpawnPointDef[];
   // Entities (PHASE02-a). Optional so small test maps can leave them out.
   turrets?: TurretDef[];
@@ -394,6 +397,27 @@ export function validateMap(map: MapDef): void {
       throw new Error(`${map.id}: lever ${lever.id} targets unknown gate/drawbridge`);
     }
   }
+}
+
+/** Parts of a rectangle that are outside every cutout (in stable order). */
+export function uncoveredRects(rect: Rect, cutouts: readonly Rect[]): Rect[] {
+  let pieces = [rect];
+  for (const cutout of cutouts) {
+    pieces = pieces.flatMap((r) => {
+      const x = Math.max(r.x, cutout.x);
+      const y = Math.max(r.y, cutout.y);
+      const right = Math.min(r.x + r.w, cutout.x + cutout.w);
+      const bottom = Math.min(r.y + r.h, cutout.y + cutout.h);
+      if (x >= right || y >= bottom) return [r];
+      return [
+        { x: r.x, y: r.y, w: r.w, h: y - r.y },
+        { x: r.x, y: bottom, w: r.w, h: r.y + r.h - bottom },
+        { x: r.x, y, w: x - r.x, h: bottom - y },
+        { x: right, y, w: r.x + r.w - right, h: bottom - y },
+      ].filter(({ w, h }) => w > 0 && h > 0);
+    });
+  }
+  return pieces;
 }
 
 export function rectContains(r: Rect, p: Vec2): boolean {

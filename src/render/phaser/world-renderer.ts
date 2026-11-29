@@ -38,7 +38,7 @@ import { fitPx, type ImageKey } from '../../content/assets';
 import { str, strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
 import type { Vec2 } from '../../sim/core/vec';
-import { rectContains, type MapDef } from '../../sim/world/map';
+import { rectContains, uncoveredRects, type MapDef, type Rect } from '../../sim/world/map';
 import { visibilityFrom } from '../../sim/world/concealment';
 import {
   fogBanksAt,
@@ -46,6 +46,8 @@ import {
   lightningAge,
   lightningLight,
   weatherHearing,
+  roofAt,
+  snowDepth,
 } from '../../sim/world/atmosphere';
 import {
   drawConcealment,
@@ -142,7 +144,10 @@ type MutableVec2 = { x: number; y: number };
 export class WorldRenderer {
   /** (07-c) Cover arcs, grenades and the throw ring, redrawn each frame. */
   private readonly rainGfx?: Phaser.GameObjects.Graphics;
-  private readonly fogSprites: Phaser.GameObjects.Image[] = [];
+  private readonly fogSprites: Img[][] = [];
+  private readonly snowCover: Tile[] = [];
+  private readonly roofSprites: { rect: Rect; surface: Phaser.GameObjects.Graphics }[] = [];
+  private weatherListenerSheltered = false;
   private coverGfx!: Phaser.GameObjects.Graphics;
   /** Static cover quads are reused when destruction/replay switches their texture. */
   private readonly coverPieces = new Map<string, { sprite: Tile; shadow: Tile }>();
@@ -316,7 +321,8 @@ export class WorldRenderer {
     this.overlayGfx = scene.add.graphics().setDepth(DEPTH.overlays);
     this.coverGfx = scene.add.graphics().setDepth(DEPTH.icons);
     this.smokeGfx = scene.add.graphics().setDepth(DEPTH.overlays - 1);
-    if (isRaining(map.weather)) this.rainGfx = scene.add.graphics().setDepth(DEPTH.overlays - 0.5);
+    if (isRaining(map.weather) || map.weather?.kind === 'snow')
+      this.rainGfx = scene.add.graphics().setDepth(DEPTH.overlays - 0.5);
     this.grenadeGfx = scene.add.graphics().setDepth(DEPTH.bridges + 0.5);
     this.projectileTrailGfx = scene.add.graphics().setDepth(DEPTH.effects - 1);
     this.projectileCoreGfx = scene.add.graphics().setDepth(DEPTH.effects - 0.25);
@@ -330,6 +336,8 @@ export class WorldRenderer {
       this.pendingCues.push({ type: 'shake', intensity: 0.008, durationMs: 220 });
     this.drawStatic();
     this.createAtmosphere();
+    this.createWinterGround();
+    this.createRoofs();
   }
 
   /** Ground, water, walls, spawn markers: drawn once. */
@@ -548,7 +556,15 @@ export class WorldRenderer {
   render(f: RenderFrame): void {
     const a = this.settings.interpolation ? f.alpha : 1;
     this.now = f.nowMs;
-    this.sounds.weatherGain = weatherHearing(this.map.weather, this.cur.tick);
+    const viewer =
+      (f.liveId && this.cur.soldiers.find((soldier) => soldier.id === f.liveId)) ||
+      this.scene.cameras.main.midPoint;
+    const roof = roofAt(this.map, viewer);
+    this.weatherListenerSheltered = !!roof;
+    for (const { rect, surface } of this.roofSprites) {
+      surface.setVisible(!rectContains(rect, viewer));
+    }
+    this.sounds.weatherGain = roof ? 1 : weatherHearing(this.map.weather, this.cur.tick);
     this.flushCues(f.nowMs);
     for (const p of this.allPools) p.begin();
     this.overlayGfx.clear();
@@ -888,6 +904,7 @@ export class WorldRenderer {
           this.windupTargets.set(c.turretId, c.targetId);
           break;
         case 'sound':
+          if (c.key === 'sfx_thunder' && this.weatherListenerSheltered) break;
           this.sounds.play(
             c.key,
             c.gain,
@@ -1019,32 +1036,123 @@ export class WorldRenderer {
       ctx.fillRect(0, 0, 128, 128);
       texture.refresh();
     }
-    const depth = DEPTH.overlays - 2;
     for (const r of map.mist ?? []) {
-      scene.add
-        .image(r.x + r.w / 2, r.y + r.h / 2, key)
-        .setDepth(depth)
-        .setDisplaySize(r.w * 1.22, r.h * 1.22)
-        .setAlpha(0.32);
-    }
-    for (const bank of fogBanksAt(map.weather, this.cur.tick)) {
-      this.fogSprites.push(
-        scene.add
-          .image(bank.x, bank.y, key)
-          .setDepth(depth)
-          .setDisplaySize(2 * bank.radius, 2 * bank.radius)
-          .setAlpha(0.43),
+      this.drawBank(
+        [],
+        {
+          x: r.x - r.w * 0.11,
+          y: r.y - r.h * 0.11,
+          w: r.w * 1.22,
+          h: r.h * 1.22,
+        },
+        0.32,
       );
     }
+    for (const bank of fogBanksAt(map.weather, this.cur.tick)) {
+      const sprites: Img[] = [];
+      this.fogSprites.push(sprites);
+      this.drawBank(
+        sprites,
+        {
+          x: bank.x - bank.radius,
+          y: bank.y - bank.radius,
+          w: 2 * bank.radius,
+          h: 2 * bank.radius,
+        },
+        0.43,
+      );
+    }
+  }
+
+  private drawBank(sprites: Img[], rect: Rect, alpha: number): void {
+    const pieces = this.map.roofs?.length ? uncoveredRects(rect, this.map.roofs) : [rect];
+    for (const [i, piece] of pieces.entries()) {
+      const sprite = (sprites[i] ??= this.scene.add
+        .image(0, 0, 'aoo-mist-bank')
+        .setOrigin(0)
+        .setDepth(DEPTH.overlays - 2)
+        .setAlpha(alpha));
+      sprite.setVisible(true).setPosition(rect.x, rect.y).setDisplaySize(rect.w, rect.h);
+      if (this.map.roofs?.length) {
+        sprite.setCrop(
+          ((piece.x - rect.x) * 128) / rect.w,
+          ((piece.y - rect.y) * 128) / rect.h,
+          (piece.w * 128) / rect.w,
+          (piece.h * 128) / rect.h,
+        );
+      }
+    }
+    for (let i = pieces.length; i < sprites.length; i++) sprites[i]!.setVisible(false);
   }
 
   private drawFog(a: number): void {
     if (!this.fogSprites.length) return;
     const prev = fogBanksAt(this.map.weather, this.prev.tick);
     const current = fogBanksAt(this.map.weather, this.cur.tick);
-    current.forEach((bank, i) =>
-      this.fogSprites[i]!.setPosition(lerp(prev[i]!.x, bank.x, a), lerp(prev[i]!.y, bank.y, a)),
-    );
+    current.forEach((bank, i) => {
+      const x = lerp(prev[i]!.x, bank.x, a) - bank.radius;
+      const y = lerp(prev[i]!.y, bank.y, a) - bank.radius;
+      if (!this.map.roofs?.length) this.fogSprites[i]![0]!.setPosition(x, y);
+      else
+        this.drawBank(this.fogSprites[i]!, { x, y, w: 2 * bank.radius, h: 2 * bank.radius }, 0.43);
+    });
+  }
+
+  private createWinterGround(): void {
+    const { map, scene } = this;
+    const roofs = map.roofs ?? [];
+    if (map.ice && map.water.length) {
+      const ice = scene.add.graphics().setDepth(DEPTH.water + 0.1);
+      const gleam = scene.add.graphics().setDepth(DEPTH.water + 0.2);
+      for (const water of map.water) {
+        for (const rect of uncoveredRects(water, roofs)) {
+          const { x, y, w, h } = rect;
+          ice.fillStyle(0x85c6dc, 0.9).fillRect(x, y, w, h);
+          gleam.lineStyle(2, 0xcceefa, 0.5).strokeRect(x, y, w, h);
+          for (let along = 14; along < w; along += 36) {
+            const reach = Math.min(along, h / 3);
+            gleam.lineBetween(x + along, y + h / 4, x + along - reach, y + h / 4 + reach);
+          }
+        }
+      }
+    }
+    if (map.weather?.kind !== 'snow') return;
+    const key = 'aoo-snow-cover';
+    if (!scene.textures.exists(key)) {
+      const texture = scene.textures.createCanvas(key, 64, 64);
+      if (!texture) return;
+      const ctx = texture.context;
+      ctx.fillStyle = '#e4eef4';
+      ctx.fillRect(0, 0, 64, 64);
+      for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = i % 2 ? '#f9fcff' : '#d2e2eb';
+        ctx.fillRect((i * 27) % 64, (i * 43) % 64, (i % 4) + 1, 2);
+      }
+      texture.refresh();
+    }
+    const ground = { x: 0, y: 0, w: map.width, h: map.height };
+    for (const { x, y, w, h } of uncoveredRects(ground, [...roofs, ...map.water])) {
+      this.snowCover.push(
+        scene.add
+          .tileSprite(x, y, w, h, key)
+          .setOrigin(0)
+          .setDepth(DEPTH.water + 0.3),
+      );
+    }
+  }
+
+  private createRoofs(): void {
+    for (const rect of this.map.roofs ?? []) {
+      const { x, y, w, h } = rect;
+      const g = this.scene.add.graphics().setDepth(DEPTH.prompts + 1);
+      g.fillStyle(0x354050).fillRect(x, y, w, h);
+      g.lineStyle(2, 0x526173, 0.75);
+      for (let stripe = 18; stripe < w; stripe += 18) {
+        g.lineBetween(x + stripe, y, x + stripe, y + h);
+      }
+      g.lineStyle(3, 0x17202a, 1).strokeRect(x, y, w, h);
+      this.roofSprites.push({ rect, surface: g });
+    }
   }
 
   private drawRain(a: number): void {
@@ -1053,16 +1161,34 @@ export class WorldRenderer {
     const { x, y, width, height } = this.scene.cameras.main.worldView;
     const tick = lerp(this.prev.tick, this.cur.tick, a);
     const light = lightningLight(this.map.weather, this.cur.tick);
+    const snowy = this.map.weather?.kind === 'snow';
+    const view = { x, y, w: width, h: height };
+    const outdoors = this.map.roofs?.length ? uncoveredRects(view, this.map.roofs) : [view];
     g.clear();
-    g.fillStyle(0x172936, 0.18 * (1 - light)).fillRect(x, y, width, height);
+    if (snowy) {
+      const depth = snowDepth(this.map, this.cur.tick);
+      for (const tile of this.snowCover) tile.setAlpha(depth * 0.88);
+    } else {
+      g.fillStyle(0x172936, 0.18 * (1 - light));
+      for (const rect of outdoors) g.fillRect(rect.x, rect.y, rect.w, rect.h);
+    }
     g.lineStyle(1.4, 0xc6def2, 0.27 + light * 0.28);
     const wrap = (value: number) => value - Math.floor(value);
     for (let i = 0; i < 160; i++) {
-      const dropX = x + width * wrap(i * 0.618034 - tick * 0.002);
-      const dropY = y + height * wrap(i * 0.414214 + tick * 0.012);
-      g.lineBetween(dropX, dropY, dropX - 5, dropY + 19);
+      const sway = snowy ? Math.sin(tick * 0.045 + i * 1.7) * 0.012 : -tick * 0.002;
+      const dropX = x + width * wrap(i * 0.618034 + sway);
+      const dropY = y + height * wrap(i * 0.414214 + tick * (snowy ? 0.0015 : 0.012));
+      if (roofAt(this.map, { x: dropX, y: dropY })) continue;
+      if (snowy) {
+        g.fillStyle(0xf5fbff, 0.75).fillCircle(dropX, dropY, 1.5 + (i % 3));
+      } else if (!roofAt(this.map, { x: dropX - 5, y: dropY + 19 })) {
+        g.lineBetween(dropX, dropY, dropX - 5, dropY + 19);
+      }
     }
-    if (light > 0) g.fillStyle(0xd9ebff, light * 0.32).fillRect(x, y, width, height);
+    if (light > 0) {
+      g.fillStyle(0xd9ebff, light * 0.32);
+      for (const rect of outdoors) g.fillRect(rect.x, rect.y, rect.w, rect.h);
+    }
   }
 
   private drawSmoke(a: number): void {
@@ -1655,7 +1781,8 @@ export class WorldRenderer {
       if (s.alive && s.role === 'static')
         nearStatic = Math.min(nearStatic, Math.hypot(s.x - cx, s.y - cy));
     }
-    if (this.rainGfx) this.sounds.setLoop('sfx_rain', 0.62);
+    if (isRaining(this.map.weather))
+      this.sounds.setLoop('sfx_rain', this.weatherListenerSheltered ? 0 : 0.62);
     this.sounds.setLoop('sfx_vehicle_loop', 0.5 * this.sounds.loopGainFor(nearVehicle));
     this.sounds.setLoop('sfx_static_hum', 0.35 * this.sounds.loopGainFor(nearStatic));
   }
