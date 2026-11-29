@@ -223,8 +223,13 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   goes back. "My blocks & scenarios…" is the library (localStorage; official blocks in
   `src/content/blocks/`). Format: `src/gen/block.ts` (v4; old scenario layouts convert via
   `layoutToBlock` in `src/gen/scenario-layout.ts`); budget: `src/gen/budget.ts`. The editor
-  sizes scenarios in tiles and blocks in whole 15×15 level slots (only 1 × 1 for now; bigger
-  slots show greyed out, [Q72]).
+  sizes scenarios in tiles and blocks in whole 15×15 level slots, 1–4 each way ([D164]).
+- Big blocks (PHASE22, [D163]–[D170], `todos/PHASE22-big-blocks.md`): boards place the HQ and
+  start, then big blocks biggest first, then 1 × 1 fill (`src/gen/grow.ts`); each block has
+  `maxCount` (max copies per map, default no limit). After growing, big blocks sit on the board
+  as 15×15 slices (`src/gen/big.ts`, `GrownCell.big`) sharing one id prefix; items keep their full
+  size and may hang over a slice edge (read in board coordinates). Carving keeps a big block in
+  one level (`carveBoard`'s `bigs`).
 - Generated levels (PHASE13-b): `?mission=gen-<seed>` (or `gen-<seed>-<budget>`) stitches official
   + your valid blocks (`src/gen/level.ts`); the title screen's "Random mission" link and the
   editor's "Play a random level" pick a seed. `starter-*` blocks are placeholders.

@@ -19,6 +19,7 @@ import { addPaintedBushes, addPaintedTrenches, maskRects } from '../../gen/assem
 import {
   ALWAYS_KINDS,
   MAX_CELLS,
+  MAX_SLOTS,
   MAX_MIST_COATS,
   MIN_CELLS,
   PRIORITIES,
@@ -961,10 +962,25 @@ export class EditorView {
     if (!scenario) {
       // (PHASE13) Edges are the outer row of tiles; they join any block whose touching tiles
       // match, give or take one place ([D101]). Presets paint a standard edge.
-      const square = m.cols === m.rows && EDGE_PRESETS.every((p) => p.profile.length === m.cols);
+      const oneSlot = m.cols === m.rows && EDGE_PRESETS.every((p) => p.profile.length === m.cols);
       box.append(el('h2', '', str('editor.edges')));
       box.append(el('div', 'hint', str('editor.edgesHint')));
-      if (square) {
+      if (!oneSlot && m.cols % BLOCK_CELLS === 0 && m.rows % BLOCK_CELLS === 0) {
+        // (PHASE22) A big block's sides are matched 15 tiles at a time: the tightest piece shows.
+        const fits = this.fits();
+        const edges = el('div', 'row');
+        for (const side of SIDES) {
+          edges.append(
+            el(
+              'div',
+              'hint',
+              `${str(`editor.edge.${side}` as StringKey)}: ${str('editor.edgeFits', { n: fits[side] })}`,
+            ),
+          );
+        }
+        box.append(edges);
+      }
+      if (oneSlot) {
         const fits = this.fits();
         const edges = el('div', 'row');
         for (const side of SIDES) {
@@ -1065,50 +1081,45 @@ export class EditorView {
   }
 
   /**
-   * A block: a whole number of level slots (BLOCK_CELLS tiles each way), never a tile count.
-   * Random levels only place 1 × 1 blocks so far ([Q72]); the bigger sizes show, greyed out.
+   * A block: a whole number of level slots (BLOCK_CELLS tiles each way), never a tile count
+   * ([D164]). 1 to MAX_SLOTS each way.
    */
   private blockSize(): HTMLElement {
     const m = this.model;
     const n = BLOCK_CELLS;
     const box = el('div', 'col');
-    const sizes: [number, number][] = [
-      [1, 1],
-      [2, 1],
-      [1, 2],
-      [2, 2],
-    ];
-    const current = sizes.find(([w, h]) => m.cols === w * n && m.rows === h * n);
-    const pick = el('select');
-    pick.setAttribute('aria-label', str('editor.size'));
-    if (!current) {
-      const odd = el('option', '', str('editor.size.odd', { w: m.cols, h: m.rows }));
-      odd.value = '';
-      odd.disabled = true;
-      pick.append(odd);
-    }
-    for (const [w, h] of sizes) {
-      const supported = w === 1 && h === 1;
-      const o = el(
-        'option',
-        '',
-        str(supported ? 'editor.size.blocks' : 'editor.size.blocksSoon', {
-          w,
-          h,
-          tw: w * n,
-          th: h * n,
-        }),
-      );
-      o.value = `${w}x${h}`;
-      o.disabled = !supported;
-      pick.append(o);
-    }
-    pick.value = current ? `${current[0]}x${current[1]}` : '';
-    pick.onchange = () => {
-      const [w, h] = pick.value.split('x').map(Number);
-      if (w && h) this.resizeTo(w * n, h * n);
+    const fits = m.cols % n === 0 && m.rows % n === 0;
+    const slots = (label: StringKey, tiles: number, set: (v: number) => void) => {
+      const options: [string, string][] = Array.from({ length: MAX_SLOTS }, (_, i) => [
+        String(i + 1),
+        str('editor.size.slots', { n: i + 1, tiles: (i + 1) * n }),
+      ]);
+      if (!fits) options.unshift(['', str('editor.size.tiles', { n: tiles })]);
+      const pick = select(options, fits ? String(tiles / n) : '', (v) => {
+        if (v) set(Number(v) * n);
+      });
+      return field(str(label), pick);
     };
-    box.append(pick, el('div', 'hint', str('editor.size.blocksHint')));
+    const row = el('div', 'row');
+    row.append(
+      slots('editor.size.wide', m.cols, (cols) => this.resizeTo(cols, fits ? m.rows : n)),
+      slots('editor.size.tall', m.rows, (rows) => this.resizeTo(fits ? m.cols : n, rows)),
+    );
+    box.append(row, el('div', 'hint', str('editor.size.blocksHint')));
+    const copies = el('input');
+    copies.type = 'number';
+    copies.min = '1';
+    copies.step = '1';
+    copies.placeholder = str('editor.maxCount.any');
+    copies.value = m.block.maxCount === undefined ? '' : String(m.block.maxCount);
+    copies.onchange = () => {
+      const v = copies.valueAsNumber;
+      m.setMeta({ maxCount: Number.isInteger(v) && v >= 1 ? v : undefined });
+    };
+    box.append(
+      field(str('editor.maxCount'), copies),
+      el('div', 'hint', str('editor.maxCount.hint')),
+    );
     return box;
   }
 
@@ -1827,6 +1838,23 @@ export class EditorView {
       ctx.strokeStyle = '#11141866';
       ctx.stroke();
     }
+    if (!scenario && (cols > BLOCK_CELLS || rows > BLOCK_CELLS)) {
+      // (PHASE22) A big block's level slots.
+      ctx.beginPath();
+      for (let col = BLOCK_CELLS; col < cols; col += BLOCK_CELLS) {
+        ctx.moveTo(col, 0);
+        ctx.lineTo(col, rows);
+      }
+      for (let row = BLOCK_CELLS; row < rows; row += BLOCK_CELLS) {
+        ctx.moveTo(0, row);
+        ctx.lineTo(cols, row);
+      }
+      ctx.lineWidth = 2 / size;
+      ctx.setLineDash([6 / size, 4 / size]);
+      ctx.strokeStyle = '#ffffff70';
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     const overview = this.tab === 'file';
     if (!overview && this.tab !== 'terrain') {
       ctx.fillStyle = '#10141cb8';
@@ -1889,7 +1917,7 @@ export class EditorView {
         const [px, py] = isRectItem(it) ? [it.rect[0] + it.rect[2], it.rect[1]] : it.at;
         badge(ctx, String(it.priority), sx(px) + 6, sy(py) - 6);
       }
-      if (cols === rows && EDGE_PRESETS[0]!.profile.length === cols) {
+      if (cols % BLOCK_CELLS === 0 && rows % BLOCK_CELLS === 0) {
         const fits = this.fits();
         const label = (s: Side) => str('editor.edgeFits', { n: fits[s] });
         ctx.fillStyle = '#aeb6c0';

@@ -207,8 +207,9 @@ export class EditorModel {
     this.edit({ ...this.block, ground: rows.map((r) => r.join('')) });
   }
 
-  setMeta(patch: Partial<Pick<BlockDef, 'id' | 'name' | 'role' | 'kind'>>): void {
+  setMeta(patch: Partial<Pick<BlockDef, 'id' | 'name' | 'role' | 'kind' | 'maxCount'>>): void {
     const next = { ...this.block, ...patch };
+    if (next.maxCount === undefined) delete next.maxCount;
     // Absent, not undefined: keeps saved JSON and the "unsaved changes" check stable.
     if (next.role === undefined) delete next.role;
     if (next.kind === undefined) delete next.kind;

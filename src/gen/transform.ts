@@ -1,7 +1,8 @@
 /**
  * (PHASE13-b) Rotating and flipping blocks ([D82]): 8 orientations. Orientation `o` is
  * `rot + 4 * flip`: first mirror left↔right if `flip`, then turn `rot` quarter turns clockwise.
- * Edges are just the turned tiles ([D101]), so nothing else needs turning.
+ * Edges are just the turned tiles ([D101]), so nothing else needs turning. (PHASE22) Blocks may
+ * be any width × height: an odd number of quarter turns swaps them ([D165]).
  */
 import { BLOCK_CELLS } from '../content/ground';
 import { isRectItem, type BlockDef, type BlockItem, type CellPoint, type CellRect } from './block';
@@ -11,11 +12,16 @@ export const ORIENTATIONS: readonly Orientation[] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 const N = BLOCK_CELLS;
 
-/** A block point (cells, continuous) under orientation `o`. */
-export function orientPoint([x, y]: CellPoint, o: Orientation): CellPoint {
-  let px = o >= 4 ? N - x : x;
+/** A block point (cells, continuous) under orientation `o`, in a `w` × `h` block. */
+export function orientPoint([x, y]: CellPoint, o: Orientation, w = N, h = w): CellPoint {
+  let px = o >= 4 ? w - x : x;
   let py = y;
-  for (let i = 0; i < o % 4; i++) [px, py] = [N - py, px];
+  let height = h;
+  for (let i = 0; i < o % 4; i++) {
+    [px, py] = [height - py, px];
+    // The block is now on its side: its height is the old width.
+    height = height === h ? w : h;
+  }
   return [px, py];
 }
 
@@ -26,38 +32,42 @@ export function orientFacing(deg: number, o: Orientation): number {
   return ((d % 360) + 360) % 360;
 }
 
-export function orientRect([x, y, w, h]: CellRect, o: Orientation): CellRect {
-  const [ax, ay] = orientPoint([x, y], o);
-  const [bx, by] = orientPoint([x + w, y + h], o);
+export function orientRect([x, y, w, h]: CellRect, o: Orientation, bw = N, bh = bw): CellRect {
+  const [ax, ay] = orientPoint([x, y], o, bw, bh);
+  const [bx, by] = orientPoint([x + w, y + h], o, bw, bh);
   return [Math.min(ax, bx), Math.min(ay, by), Math.abs(bx - ax), Math.abs(by - ay)];
 }
 
 export function orientBlock(block: BlockDef, o: Orientation): BlockDef {
   if (o === 0) return block;
+  const W = block.ground[0]?.length ?? N;
+  const H = block.ground.length;
+  const side = o % 2 === 1;
   const turnRows = (rows: readonly string[]) => {
-    const turned = Array.from({ length: N }, () => new Array<string>(N));
-
-    for (let r = 0; r < N; r++) {
-      for (let c = 0; c < N; c++) {
-        const [x, y] = orientPoint([c + 0.5, r + 0.5], o);
+    const turned = Array.from({ length: side ? W : H }, () => new Array<string>(side ? H : W));
+    for (let r = 0; r < H; r++) {
+      for (let c = 0; c < W; c++) {
+        const [x, y] = orientPoint([c + 0.5, r + 0.5], o, W, H);
         turned[Math.floor(y)]![Math.floor(x)] = rows[r]![c]!;
       }
     }
     return turned.map((r) => r.join(''));
   };
+  const orientPoint_ = (p: CellPoint) => orientPoint(p, o, W, H);
+  const orientRect_ = (r: CellRect) => orientRect(r, o, W, H);
   const items = block.items.map((it): BlockItem => {
     if (it.kind === 'ladder') {
       // Its ends are fractions of its rect: turn them with it.
-      const rect = orientRect(it.rect, o);
+      const rect = orientRect_(it.rect);
       const [x, y, w, h] = it.rect;
       const end = ([fx, fy]: CellPoint): CellPoint => {
-        const [px, py] = orientPoint([x + fx * w, y + fy * h], o);
+        const [px, py] = orientPoint_([x + fx * w, y + fy * h]);
         return [(px - rect[0]) / rect[2], (py - rect[1]) / rect[3]];
       };
       return { ...it, rect, bottom: end(it.bottom), top: end(it.top) };
     }
-    if (isRectItem(it)) return { ...it, rect: orientRect(it.rect, o) };
-    const at = orientPoint(it.at, o);
+    if (isRectItem(it)) return { ...it, rect: orientRect_(it.rect) };
+    const at = orientPoint_(it.at);
     return 'facing' in it ? { ...it, at, facing: orientFacing(it.facing, o) } : { ...it, at };
   });
   return {

@@ -970,6 +970,27 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   pass. Keep existing gameplay and interactions. Campaign art surrounds the real generated map;
   title text and controls remain native UI.
 
+## Map editor and big blocks (owner session 2026-11, PHASE22)
+
+- **[D163] One editor for blocks and scenarios.** A scenario is a block marked as a scenario: any
+  size, starting spawns, no budget (everything spawns), never used to generate levels. Later it
+  gets triggers. Blocks get the scenario pieces too (props, ladders, raised ground…).
+- **[D164] Blocks come in whole level slots (15 × 15 tiles).** In Block mode the editor never
+  asks for a tile size: you pick a number of slots, 1 to 4 each way (tied to how wide a campaign
+  is). Scenarios are sized in tiles.
+- **[D165] Big blocks turn and flip like small ones.** Everything is seen from straight above, so
+  orientation doesn't matter for play and more of them means fewer dead ends.
+- **[D166] Big blocks first.** A board places its HQ and start, then the biggest blocks, then
+  smaller and smaller, then fills in with 1 × 1 blocks. Big blocks feel designed; that's why
+  they go first. No system cap on how much of the board they cover: that's the designer's call.
+- **[D167] Max copies per map.** Each block has a "max copies" setting (default 999: no limit).
+  1 makes a unique place, once per campaign.
+- **[D168] A big block stays in one level.** Carving never splits a big block between levels,
+  so a designed 3 × 3 place is played as a whole.
+- **[D169] Budget by area.** A 2 × 1 block's enemy budget is twice a 1 × 1's.
+- **[D170] The board always gets built.** When nothing fits a slot, clear its neighbours and try
+  again, up to a limit; then place the best match anyway (and cut a path through if needed).
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1030,13 +1051,6 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
-
-- **[Q72]** Block sizes. The editor now makes blocks and scenarios of any size, but the level
-  generator (`grow.ts`, `edges.ts`, `transform.ts`, `carve.ts`, `region.ts`) assumes every block
-  is exactly 15×15: a uniform grid, square rotations, 15-tile edges. Non-15×15 blocks are shown a
-  problem and kept out of random levels. Proposed: allow multiples of 15 (15×30, 30×30…), each
-  occupying several grid slots, edges matched per 15-tile segment. Arbitrary sizes would need a
-  different (packing) generator. Which do you want?
 
 - **[Q71] Senses (PHASE21, owner 2026-11-26, to promote).** Wall muffling of sound: later, not
   now. A distant gunshot wakes dormant soldiers only as the noise builds: more and closer fire

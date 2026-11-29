@@ -13,7 +13,7 @@ import { str, type StringKey } from '../content/strings';
 import { blockToJson, isScenario, newBlock, parseBlock, type BlockDef } from '../gen/block';
 import { layoutToBlock, parseScenarioLayout } from '../gen/scenario-layout';
 import { scenarioTemplate, type ScenarioTemplate } from '../gen/scenario-templates';
-import { countFits, EdgeMatcher, sideProfiles } from '../gen/edges';
+import { countFits, EdgeMatcher, sidePieceSets } from '../gen/edges';
 import { ORIENTATIONS, orientBlock } from '../gen/transform';
 import { genMissionId } from '../gen/mission-id';
 import { clearMission } from '../persistence/mission-store';
@@ -151,10 +151,10 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
 
   // (PHASE13) "N blocks fit" per side ([D101]): official + saved blocks in every orientation.
   const matcher = new EdgeMatcher();
-  let poolSides: { id: string; sides: ReturnType<typeof sideProfiles> }[] | null = null;
+  let poolSides: { id: string; sides: ReturnType<typeof sidePieceSets> }[] | null = null;
   const sidesOfPool = () => {
     poolSides ??= [...OFFICIAL_BLOCKS, ...lib.blocks.filter((b) => !isScenario(b))].flatMap((b) =>
-      ORIENTATIONS.map((o) => ({ id: b.id, sides: sideProfiles(orientBlock(b, o)) })),
+      ORIENTATIONS.map((o) => ({ id: b.id, sides: sidePieceSets(orientBlock(b, o)) })),
     );
     return poolSides;
   };

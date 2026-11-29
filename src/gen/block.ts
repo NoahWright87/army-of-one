@@ -168,6 +168,11 @@ export interface BlockDef {
   kind?: 'scenario';
   /** (PHASE13) A player start (levels grow from it) or an enemy HQ (the objective). */
   role?: BlockRole;
+  /**
+   * (PHASE22) Max copies of this block on one generated board (a campaign's world or a random
+   * level). Absent = no limit (999, [D167]); 1 = a unique place.
+   */
+  maxCount?: number;
   /** Rows (north first) of ground letters, all the same length. */
   ground: string[];
   /** Optional layer of mist coats, 0–3 per tile (same size as `ground`). */
@@ -223,6 +228,19 @@ export function onEdge(col: number, row: number, cols = BLOCK_CELLS, rows = cols
   return col === 0 || row === 0 || col === cols - 1 || row === rows - 1;
 }
 
+/** (PHASE22) Blocks are 1 to `MAX_SLOTS` level slots of `BLOCK_CELLS` tiles each way ([D164]). */
+export const MAX_SLOTS = 4;
+export const DEFAULT_MAX_COUNT = 999;
+export const slotSide = (tiles: number) =>
+  tiles % BLOCK_CELLS === 0 && tiles >= BLOCK_CELLS && tiles <= MAX_SLOTS * BLOCK_CELLS;
+/** A block's size in level slots (1 × 1 for a classic block). */
+export function blockSlots(b: BlockDef): { w: number; h: number } {
+  return {
+    w: Math.max(1, Math.round(blockCols(b) / BLOCK_CELLS)),
+    h: Math.max(1, Math.round(blockRows(b) / BLOCK_CELLS)),
+  };
+}
+
 export const validSide = (n: number) => Number.isInteger(n) && n >= MIN_CELLS && n <= MAX_CELLS;
 
 // ---------------------------------------------------------------------------------------------
@@ -244,8 +262,16 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
   const n = BLOCK_CELLS;
   const scenario = isScenario(block);
   const cols = blockCols(block);
-  if (!scenario && (block.ground.length !== n || block.ground.some((r) => r.length !== n))) {
-    out.push({ key: 'editor.problem.groundSize', params: { n } });
+  if (
+    !scenario &&
+    (!slotSide(cols) ||
+      !slotSide(block.ground.length) ||
+      block.ground.some((r) => r.length !== cols))
+  ) {
+    out.push({ key: 'editor.problem.groundSize', params: { n, max: MAX_SLOTS } });
+  }
+  if (block.maxCount !== undefined && !(Number.isInteger(block.maxCount) && block.maxCount >= 1)) {
+    out.push({ key: 'editor.problem.maxCount' });
   }
   if (scenario && (!validSide(cols) || !validSide(block.ground.length))) {
     out.push({ key: 'editor.problem.scenarioSize', params: { min: MIN_CELLS, max: MAX_CELLS } });
@@ -261,7 +287,12 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
     if (!inside(it, size.w, size.h)) {
       out.push({ key: 'editor.problem.outside', params: { id: it.id }, itemId: it.id });
     }
-    if (!scenario && isRectItem(it) && EDGE_BLOCKING.has(it.kind) && touchesEdge(it.rect)) {
+    if (
+      !scenario &&
+      isRectItem(it) &&
+      EDGE_BLOCKING.has(it.kind) &&
+      touchesEdge(it.rect, cols, block.ground.length)
+    ) {
       out.push({ key: 'editor.problem.blocksEdge', params: { id: it.id }, itemId: it.id });
     }
     if (!validDetails(it, block)) {
@@ -387,10 +418,9 @@ export function spawnBlocked(block: BlockDef, [x, y]: CellPoint): boolean {
  * A placed wall or cover on the outer row of tiles would block what the tiles say is open, and
  * the neighbour can't see it ([D101]): edges are paint only (use wall or rock tiles there).
  */
-function touchesEdge(rect: CellRect): boolean {
+function touchesEdge(rect: CellRect, cols: number, rows: number): boolean {
   const [x, y, w, h] = rect;
-  const n = BLOCK_CELLS;
-  return x < 1 || y < 1 || x + w > n - 1 || y + h > n - 1;
+  return x < 1 || y < 1 || x + w > cols - 1 || y + h > rows - 1;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -543,6 +573,7 @@ export function blockToJson(block: BlockDef): string {
     `  "name": ${JSON.stringify(block.name)},\n` +
     (block.kind ? `  "kind": ${JSON.stringify(block.kind)},\n` : '') +
     (block.role ? `  "role": ${JSON.stringify(block.role)},\n` : '') +
+    (block.maxCount !== undefined ? `  "maxCount": ${block.maxCount},\n` : '') +
     (block.cellSize ? `  "cellSize": ${block.cellSize},\n` : '') +
     (block.extent ? `  "extent": ${JSON.stringify(block.extent)},\n` : '') +
     `  "ground": [\n${rows}\n  ],\n` +
