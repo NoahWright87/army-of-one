@@ -5,7 +5,7 @@
  * everywhere, a block that connects to little only where its neighbours lead to it.
  */
 import type { BlockDef } from './block';
-import { EdgeMatcher, sideProfiles } from './edges';
+import { EdgeMatcher, sidePieceSets } from './edges';
 
 export interface BlockGraph {
   ids: string[];
@@ -13,10 +13,13 @@ export interface BlockGraph {
   links: number[][];
 }
 
-/** Every side of a block in every orientation: each side forwards and backwards. */
+/**
+ * Every side of a block in every orientation: each side forwards and backwards. (PHASE22) A big
+ * block's sides count 15 tiles at a time.
+ */
 function allSides(b: BlockDef): string[] {
   const out = new Set<string>();
-  for (const s of Object.values(sideProfiles(b))) {
+  for (const s of Object.values(sidePieceSets(b)).flat()) {
     out.add(s);
     out.add([...s].reverse().join(''));
   }

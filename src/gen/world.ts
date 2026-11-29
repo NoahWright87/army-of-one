@@ -86,7 +86,7 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
   // (PHASE17) Walled bases get a way in, and are played ([D143]).
   const fortresses = breachPockets(grid, tiles);
   if (fortresses.length) tiles = boardTiles(grid);
-  const carving = carveBoard(tiles, rng);
+  const carving = carveBoard(tiles, rng, bigFootprints(grid));
   const { owner, crossings } = carving;
   const hq = levelAtBlock(owner, tiles.w, 0, hqCol, carving.levels.length);
   const topBand = Math.max(0, ...carving.levels.map((l) => l.band));
@@ -125,6 +125,22 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
     outposts,
     fortresses,
   };
+}
+
+/** (PHASE22) Each big block's footprint in board tiles, once. */
+function bigFootprints(grid: GrownCell[][]): { x: number; y: number; w: number; h: number }[] {
+  const n = BLOCK_CELLS;
+  const seen = new Set<number>();
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  for (const row of grid) {
+    for (const cell of row) {
+      const b = cell.big;
+      if (!b || seen.has(b.id)) continue;
+      seen.add(b.id);
+      out.push({ x: b.c * n, y: b.r * n, w: b.w * n, h: b.h * n });
+    }
+  }
+  return out;
 }
 
 /** The top row's HQ block (else its first enemy block). */

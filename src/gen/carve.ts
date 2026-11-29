@@ -63,7 +63,10 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
         const [x0, y0, ww, hh] = it.rect;
         for (let y = Math.floor(y0); y < Math.ceil(y0 + hh); y++) {
           for (let x = Math.floor(x0); x < Math.ceil(x0 + ww); x++) {
-            if (x >= 0 && y >= 0 && x < n && y < n) open[(br * n + y) * w + bc * n + x] = 0;
+            // (PHASE22) A big block's slice may hang a wall over the next slot: board coords.
+            const gx = bc * n + x;
+            const gy = br * n + y;
+            if (gx >= 0 && gy >= 0 && gx < w && gy < h) open[gy * w + gx] = 0;
           }
         }
       }
@@ -217,7 +220,12 @@ export interface Carving {
   dist: Int32Array;
 }
 
-export function carveBoard(t: BoardTiles, rng: RngState): Carving {
+export function carveBoard(
+  t: BoardTiles,
+  rng: RngState,
+  /** (PHASE22) Big blocks' footprints in board tiles: each ends up in one level ([D168]). */
+  bigs: readonly { x: number; y: number; w: number; h: number }[] = [],
+): Carving {
   const tune = BLOCK_TUNING.carve;
   const n = BLOCK_CELLS;
   const { w, h, walk } = t;
@@ -413,6 +421,23 @@ export function carveBoard(t: BoardTiles, rng: RngState): Carving {
     }
     if (levelOfPart[id] !== -1) for (const i of p.tiles) owner[i] = levelOfPart[id]!;
   });
+
+  // (PHASE22) A big block stays in one level ([D168]): its walkable ground joins the level that
+  // holds most of it.
+  for (const b of bigs) {
+    const votes = new Map<number, number>();
+    for (let y = b.y; y < b.y + b.h; y++) {
+      for (let x = b.x; x < b.x + b.w; x++) {
+        const o = owner[y * w + x]!;
+        if (o >= 0) votes.set(o, (votes.get(o) ?? 0) + 1);
+      }
+    }
+    const best = [...votes].sort((a, z) => z[1] - a[1] || a[0] - z[0])[0];
+    if (!best) continue;
+    for (let y = b.y; y < b.y + b.h; y++) {
+      for (let x = b.x; x < b.x + b.w; x++) if (owner[y * w + x]! >= 0) owner[y * w + x] = best[0];
+    }
+  }
 
   // Levels too small to be worth a mission join the neighbour they share the most border with.
   const minLevel = tune.mergeBelowBlocks * n * n;

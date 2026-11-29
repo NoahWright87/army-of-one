@@ -5,7 +5,8 @@
 import { BLOCK_CELLS } from '../../content/ground';
 import { str } from '../../content/strings';
 import { weatherForLevel } from '../../gen/weather';
-import { orientBlock } from '../../gen/transform';
+import { orientedSlot } from '../../gen/grow';
+import type { orientBlock } from '../../gen/transform';
 import type { LevelTag, RoleCounts } from '../../gen/campaign';
 import type { GeneratedWorld, WorldLevel } from '../../gen/world';
 import { ROLES } from '../../content/roles';
@@ -187,7 +188,7 @@ export class CampaignView {
 
   show(m: CampaignViewModel, keepScroll = false): void {
     this.m = m;
-    this.oriented = m.world.grid.map((row) => row.map((g) => orientBlock(g.block, g.o)));
+    this.oriented = m.world.grid.map((row) => row.map(orientedSlot));
     this.disp = displayOwner(m.world.owner, m.world.tiles.w, m.world.tiles.h);
     this.anchors = levelAnchors(m.world.owner, m.world.tiles.w, m.world.levels.length);
     this.selected = m.active ?? m.attackable[0] ?? m.taken[m.taken.length - 1] ?? null;
