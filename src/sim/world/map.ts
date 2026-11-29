@@ -1,3 +1,4 @@
+import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
 import type { RoleId } from '../../contracts/mission';
 import type { ImageKey } from '../../content/assets';
@@ -183,7 +184,9 @@ export interface FogBank extends Vec2 {
 }
 
 export type Weather =
-  { kind: 'fog'; banks: FogBank[] } | { kind: 'rain' } | { kind: 'thunderstorm'; seed: string };
+  | { kind: 'fog'; banks: FogBank[] }
+  | { kind: 'rain' }
+  | { kind: 'thunderstorm'; seed: string; openingStrikeTick?: Tick };
 export type WeatherKind = Weather['kind'];
 
 /**

@@ -1428,6 +1428,7 @@ export const WEATHER_TUNING = {
   lightningIntervalSeconds: 14, // TUNE: one strike per interval
   lightningJitterSeconds: 7, // TUNE: variation within an interval
   lightningFirstSeconds: 4, // TUNE: minimum wait before the first strike
+  arenaOpeningStrikeSeconds: 1.5, // TUNE: showcase lightning in short arena fights
   lightningFlashSeconds: 0.65, // TUNE
   thunderMaskSeconds: 1.5, // TUNE
   bankSpacing: 460, // TUNE: world units

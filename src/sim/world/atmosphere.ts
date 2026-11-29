@@ -49,7 +49,8 @@ export function lightningAge(weather: Weather | undefined, tick: Tick): Tick {
   let cached = strikeCache.get(weather);
   if (cached?.slot !== slot) {
     const jitter = Math.floor(hash01(`lightning:${weather.seed}:${slot}`) * lightningJitter);
-    cached = { slot, strike: slot * lightningInterval + lightningFirst + jitter };
+    const scheduled = slot * lightningInterval + lightningFirst + jitter;
+    cached = { slot, strike: slot === 0 ? (weather.openingStrikeTick ?? scheduled) : scheduled };
     strikeCache.set(weather, cached);
   }
   return tick >= cached.strike ? tick - cached.strike : Infinity;

@@ -7,7 +7,7 @@
  */
 import { DIFFICULTY } from '../content/difficulty';
 import { ROLES } from '../content/roles';
-import { DEFAULT_TUNING, withTuning, type Tuning } from '../content/tuning';
+import { DEFAULT_TUNING, WEATHER_TUNING, withTuning, type Tuning } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
 import { createRng, nextFloat } from '../sim/core/rng';
 import { secondsToTicks, type Tick } from '../sim/core/time';
@@ -20,7 +20,9 @@ import {
   type MapDef,
   type Rect,
   type SquadDef,
+  type WeatherKind,
 } from '../sim/world/map';
+import { generateWeather } from './weather';
 
 export type ArenaPreset = 'human' | 'easy' | 'normal' | 'hard';
 export const ARENA_PRESETS: readonly ArenaPreset[] = ['human', 'easy', 'normal', 'hard'];
@@ -50,7 +52,12 @@ export const BARRIER_KINDS: readonly ArenaPiece['kind'][] = [
   'rock',
 ];
 
+export const ARENA_WEATHER = ['clear', 'fog', 'rain', 'thunderstorm'] as const satisfies readonly (
+  'clear' | WeatherKind
+)[];
+
 export interface ArenaConfig {
+  weather?: (typeof ARENA_WEATHER)[number];
   left: ArenaSide;
   right: ArenaSide;
   /** Each kind of barrier, on neither, one or both halves (at its fixed spots). */
@@ -110,7 +117,13 @@ export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConf
     const v = (o.barriers as Record<string, unknown> | undefined)?.[k];
     if (BARRIER_SIDES.includes(v as BarrierSides)) barriers[k] = v as BarrierSides;
   }
-  return { left: side(o.left, fallback.left), right: side(o.right, fallback.right), barriers };
+  const weather = ARENA_WEATHER.find((kind) => kind === o.weather) ?? fallback.weather;
+  return {
+    left: side(o.left, fallback.left),
+    right: side(o.right, fallback.right),
+    barriers,
+    weather,
+  };
 }
 
 export const ARENA_W = 1600;
@@ -213,6 +226,13 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
     if (p.kind === 'rock') walls.push(pieceRect(p));
     else cover.push({ id: `piece-${i}`, rect: pieceRect(p), material: p.kind });
   });
+  const weather =
+    cfg.weather && cfg.weather !== 'clear'
+      ? generateWeather(cfg.weather, `arena:${seed}`, ARENA_W, ARENA_H)
+      : undefined;
+  if (weather?.kind === 'thunderstorm') {
+    weather.openingStrikeTick = secondsToTicks(WEATHER_TUNING.arenaOpeningStrikeSeconds);
+  }
   return {
     id: 'dev-arena',
     nameKey: 'arena.title',
@@ -221,6 +241,7 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
     walls,
     water: [],
     cover,
+    ...(weather ? { weather } : {}),
     // Unused (nobody deploys here), but every map has one.
     spawnPoints: [
       {

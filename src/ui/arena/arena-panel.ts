@@ -9,6 +9,7 @@ import { str } from '../../content/strings';
 import {
   ARENA_MAX_PER_SIDE,
   ARENA_PRESETS,
+  ARENA_WEATHER,
   type ArenaBatch,
   type ArenaConfig,
   type ArenaPiece,
@@ -160,7 +161,20 @@ export class ArenaPanel {
       };
       tools.append(btn);
     }
-    r.append(tools);
+    const weather = el('select');
+    for (const kind of ARENA_WEATHER) {
+      const option = el('option', '', str(`arena.weather.${kind}`));
+      option.value = kind;
+      weather.append(option);
+    }
+    weather.value = this.cfg.weather ?? 'clear';
+    weather.onchange = () => {
+      this.cfg.weather = ARENA_WEATHER.find((kind) => kind === weather.value);
+      this.actions.change(this.cfg);
+    };
+    const weatherRow = el('label', 'row', str('arena.weather'));
+    weatherRow.append(weather);
+    r.append(tools, weatherRow);
 
     const row = el('div', 'row');
     const go = el('button', 'go', '▶ GO');
