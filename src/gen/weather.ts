@@ -4,10 +4,17 @@ import type { Weather, WeatherKind } from '../sim/world/map';
 
 /** A separate roll keeps weather independent of the map generator's random sequence. */
 export function weatherForLevel(seed: number, level: number): WeatherKind | undefined {
-  return hash01(`weather:${seed}:${level}`) < WEATHER_TUNING.fogChance ? 'fog' : undefined;
+  const { fogChance, rainChance, thunderstormChance } = WEATHER_TUNING;
+  const roll = hash01(`weather:${seed}:${level}`);
+  if (roll < fogChance) return 'fog';
+  if (roll < fogChance + rainChance) return 'rain';
+  if (roll < fogChance + rainChance + thunderstormChance) return 'thunderstorm';
+  return undefined;
 }
 
 export function generateWeather(kind: WeatherKind, key: string, w: number, h: number): Weather {
+  if (kind === 'rain') return { kind };
+  if (kind === 'thunderstorm') return { kind, seed: key };
   const { bankSpacing, bankRadius } = WEATHER_TUNING;
   const cols = Math.max(1, Math.ceil(w / bankSpacing));
   const rows = Math.max(1, Math.ceil(h / bankSpacing));

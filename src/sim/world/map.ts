@@ -182,7 +182,8 @@ export interface FogBank extends Vec2 {
   radius: number;
 }
 
-export type Weather = { kind: 'fog'; banks: FogBank[] };
+export type Weather =
+  { kind: 'fog'; banks: FogBank[] } | { kind: 'rain' } | { kind: 'thunderstorm'; seed: string };
 export type WeatherKind = Weather['kind'];
 
 /**

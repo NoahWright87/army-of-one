@@ -26,6 +26,7 @@
  * Retreats go to the best point too, and depend on position as well as health.
  */
 import type { Tuning } from '../../content/tuning';
+import { weatherSight } from '../world/atmosphere';
 import { roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
@@ -326,7 +327,11 @@ function perceive(
   const maxVisibility = world.map.raisedGround?.length
     ? Math.max(1, world.tuning.ladder.visibility)
     : 1;
-  const maxSight2 = (sightRange * (maxVisibility + sprintBonus + firingBonus)) ** 2;
+  const maxSight2 =
+    (sightRange *
+      (maxVisibility + sprintBonus + firingBonus) *
+      weatherSight(world.map.weather, tick)) **
+    2;
   // Concealed targets out of sight range don't use up a candidate slot.
   const cands = ours
     .map((o) => ({ o, d2: distanceSq(o, s) }))

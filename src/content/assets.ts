@@ -783,6 +783,19 @@ export const SOUND_ASSETS = {
     'Seamless 1 s eerie electrical static hum.',
     true,
   ),
+  sfx_rain: snd(
+    'sfx_rain',
+    3000,
+    'Steady rainfall across the battlefield.',
+    'Seamless wide rain hiss with nearby droplets.',
+    true,
+  ),
+  sfx_thunder: snd(
+    'sfx_thunder',
+    1500,
+    'Thunderclap during a lightning strike.',
+    'Sharp crack followed by a deep rolling boom.',
+  ),
   sfx_countdown_tick: snd(
     'sfx_countdown_tick',
     90,

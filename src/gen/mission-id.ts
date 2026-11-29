@@ -23,10 +23,10 @@ export function genMissionId(seed: number, budget?: number): string {
 }
 
 /**
- * (PHASE13-c/d) One level of a world map: `world-<seed>-<level>[-<budget>][-h<a>.<b>…][-r<q>][-fog]`.
+ * (PHASE13-c/d) One level of a world map: `world-<seed>-<level>[-<budget>][-h<a>.<b>…][-r<q>][-<weather>]`.
  * `h` lists the neighbouring levels you hold ([D108]: their crossings are spawns, not
  * objectives; without it, the neighbours met earlier); `r` turns the map `q` quarter turns to
- * fit the screen for a playtest or an older campaign save. Fog is recorded in the id so
+ * fit the screen for a playtest or an older campaign save. Weather is recorded in the id so
  * existing saves keep their weather.
  */
 export interface WorldMissionId {
@@ -39,7 +39,7 @@ export interface WorldMissionId {
 }
 
 const WORLD_ID =
-  /^world-(\d{1,10})-(\d{1,3})(?:-(\d{1,6}))?(?:-h([\d.]*))?(?:-r([0-3]))?(?:-(fog))?$/;
+  /^world-(\d{1,10})-(\d{1,3})(?:-(\d{1,6}))?(?:-h([\d.]*))?(?:-r([0-3]))?(?:-(fog|rain|thunderstorm))?$/;
 
 export function parseWorldMissionId(id: string): WorldMissionId | null {
   const m = WORLD_ID.exec(id);
@@ -48,7 +48,7 @@ export function parseWorldMissionId(id: string): WorldMissionId | null {
   if (m[3] !== undefined) out.budget = Number(m[3]);
   if (m[4] !== undefined) out.held = m[4] ? m[4].split('.').map(Number) : [];
   if (m[5] !== undefined) out.turns = Number(m[5]);
-  if (m[6] === 'fog') out.weather = m[6];
+  if (m[6]) out.weather = m[6] as WeatherKind;
   return out;
 }
 

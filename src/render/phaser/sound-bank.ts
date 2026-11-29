@@ -10,6 +10,11 @@ export class SoundBank {
   private readonly throttle = new SoundThrottle();
   private readonly loops = new Map<SoundKey, LoopingSound>();
   private listener = { x: 0, y: 0 };
+  weatherGain = 1;
+
+  private gainFor(key: SoundKey): number {
+    return key === 'sfx_rain' || key === 'sfx_thunder' ? 1 : this.weatherGain;
+  }
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -26,7 +31,7 @@ export class SoundBank {
     const volume = effectiveVolume(
       this.settings.volume,
       this.settings.muted,
-      gain * distanceGain(d),
+      gain * distanceGain(d) * this.gainFor(key),
     );
     if (volume <= 0.01) return;
     if (!this.throttle.allow(key, nowMs)) return;
@@ -38,7 +43,11 @@ export class SoundBank {
   setLoop(key: SoundKey, gain: number): void {
     if (!SOUND_ASSETS[key].loop || !this.scene.cache.audio.exists(key)) return;
     let s = this.loops.get(key);
-    const volume = effectiveVolume(this.settings.volume, this.settings.muted, gain);
+    const volume = effectiveVolume(
+      this.settings.volume,
+      this.settings.muted,
+      gain * this.gainFor(key),
+    );
     if (!s) {
       if (volume <= 0) return;
       s = this.scene.sound.add(key, { loop: true, volume }) as LoopingSound;

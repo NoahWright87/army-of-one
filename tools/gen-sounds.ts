@@ -115,6 +115,22 @@ export const SOUND_RECIPES: Record<ProceduralSoundKey, SoundRecipe> = {
       { wave: 'sine', f0: 120, dur: 1, gain: 0.1 },
     ],
   },
+  sfx_rain: {
+    durationMs: 3000,
+    loop: true,
+    voices: [
+      { wave: 'noise', dur: 3, gain: 0.47, lowpass: 0.58, seed: 31 },
+      { wave: 'noise', dur: 3, gain: 0.39, lowpass: 0.16, seed: 54 },
+    ],
+  },
+  sfx_thunder: {
+    durationMs: 1500,
+    voices: [
+      { wave: 'noise', dur: 0.16, gain: 0.66, decay: 27, lowpass: 0.66, seed: 93 },
+      { wave: 'noise', dur: 1.5, gain: 1.32, attack: 0.012, decay: 2.4, lowpass: 0.075, seed: 62 },
+      { wave: 'sine', f0: 76, f1: 28, dur: 1.5, gain: 0.34, attack: 0.022, decay: 3.4 },
+    ],
+  },
   sfx_countdown_tick: {
     durationMs: 90,
     voices: [{ wave: 'sine', f0: 880, dur: 0.09, gain: 0.5, decay: 30 }],

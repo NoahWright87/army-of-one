@@ -40,7 +40,13 @@ import { WorldSpeech } from '../worldtext/world-speech';
 import type { Vec2 } from '../../sim/core/vec';
 import { rectContains, type MapDef } from '../../sim/world/map';
 import { visibilityFrom } from '../../sim/world/concealment';
-import { fogBanksAt } from '../../sim/world/atmosphere';
+import {
+  fogBanksAt,
+  isRaining,
+  lightningAge,
+  lightningLight,
+  weatherHearing,
+} from '../../sim/world/atmosphere';
 import {
   drawConcealment,
   drawTrenchRims,
@@ -135,6 +141,7 @@ type MutableVec2 = { x: number; y: number };
 
 export class WorldRenderer {
   /** (07-c) Cover arcs, grenades and the throw ring, redrawn each frame. */
+  private readonly rainGfx?: Phaser.GameObjects.Graphics;
   private readonly fogSprites: Phaser.GameObjects.Image[] = [];
   private coverGfx!: Phaser.GameObjects.Graphics;
   /** Static cover quads are reused when destruction/replay switches their texture. */
@@ -309,6 +316,7 @@ export class WorldRenderer {
     this.overlayGfx = scene.add.graphics().setDepth(DEPTH.overlays);
     this.coverGfx = scene.add.graphics().setDepth(DEPTH.icons);
     this.smokeGfx = scene.add.graphics().setDepth(DEPTH.overlays - 1);
+    if (isRaining(map.weather)) this.rainGfx = scene.add.graphics().setDepth(DEPTH.overlays - 0.5);
     this.grenadeGfx = scene.add.graphics().setDepth(DEPTH.bridges + 0.5);
     this.projectileTrailGfx = scene.add.graphics().setDepth(DEPTH.effects - 1);
     this.projectileCoreGfx = scene.add.graphics().setDepth(DEPTH.effects - 0.25);
@@ -477,12 +485,15 @@ export class WorldRenderer {
   }
 
   /** Call once per sim step with the views before/after it. Queues effects for that tick. */
-  onStep(prev: WorldView, cur: WorldView, liveId: string | null): void {
+  onStep(prev: WorldView, cur: WorldView, liveId: string | null, quiet = false): void {
     this.cur = cur;
     this.prev = prev;
     this.projectileTrails.record(cur.tick, projectilePositions(cur));
     for (const t of cur.turrets) if (t.state !== 'windup') this.windupTargets.delete(t.id);
     // State changes that have no event of their own.
+    if (!quiet && cur.tick - lightningAge(this.map.weather, cur.tick) > prev.tick) {
+      this.pendingCues.push({ type: 'sound', key: 'sfx_thunder', x: null, y: null, gain: 1 });
+    }
     for (let i = 0; i < cur.mines.length; i++) {
       const m = cur.mines[i]!;
       if (m.state === 'armed' && nearById(prev.mines, i, m.id)?.state === 'idle') {
@@ -537,6 +548,7 @@ export class WorldRenderer {
   render(f: RenderFrame): void {
     const a = this.settings.interpolation ? f.alpha : 1;
     this.now = f.nowMs;
+    this.sounds.weatherGain = weatherHearing(this.map.weather, this.cur.tick);
     this.flushCues(f.nowMs);
     for (const p of this.allPools) p.begin();
     this.overlayGfx.clear();
@@ -556,6 +568,7 @@ export class WorldRenderer {
     this.drawVehicles(a);
     this.drawTurrets(a, f);
     this.drawFog(a);
+    this.drawRain(a);
     this.drawSmoke(a);
     this.drawSoldiers(a, f);
     this.drawCoverAndThrows(f);
@@ -991,7 +1004,7 @@ export class WorldRenderer {
 
   private createAtmosphere(): void {
     const { map, scene } = this;
-    if (!map.mist?.length && !map.weather) return;
+    if (!map.mist?.length && map.weather?.kind !== 'fog') return;
     const key = 'aoo-mist-bank';
     if (!scene.textures.exists(key)) {
       const texture = scene.textures.createCanvas(key, 128, 128);
@@ -1032,6 +1045,24 @@ export class WorldRenderer {
     current.forEach((bank, i) =>
       this.fogSprites[i]!.setPosition(lerp(prev[i]!.x, bank.x, a), lerp(prev[i]!.y, bank.y, a)),
     );
+  }
+
+  private drawRain(a: number): void {
+    const g = this.rainGfx;
+    if (!g) return;
+    const { x, y, width, height } = this.scene.cameras.main.worldView;
+    const tick = lerp(this.prev.tick, this.cur.tick, a);
+    const light = lightningLight(this.map.weather, this.cur.tick);
+    g.clear();
+    g.fillStyle(0x172936, 0.18 * (1 - light)).fillRect(x, y, width, height);
+    g.lineStyle(1.4, 0xc6def2, 0.27 + light * 0.28);
+    const wrap = (value: number) => value - Math.floor(value);
+    for (let i = 0; i < 160; i++) {
+      const dropX = x + width * wrap(i * 0.618034 - tick * 0.002);
+      const dropY = y + height * wrap(i * 0.414214 + tick * 0.012);
+      g.lineBetween(dropX, dropY, dropX - 5, dropY + 19);
+    }
+    if (light > 0) g.fillStyle(0xd9ebff, light * 0.32).fillRect(x, y, width, height);
   }
 
   private drawSmoke(a: number): void {
@@ -1624,6 +1655,7 @@ export class WorldRenderer {
       if (s.alive && s.role === 'static')
         nearStatic = Math.min(nearStatic, Math.hypot(s.x - cx, s.y - cy));
     }
+    if (this.rainGfx) this.sounds.setLoop('sfx_rain', 0.62);
     this.sounds.setLoop('sfx_vehicle_loop', 0.5 * this.sounds.loopGainFor(nearVehicle));
     this.sounds.setLoop('sfx_static_hum', 0.35 * this.sounds.loopGainFor(nearStatic));
   }

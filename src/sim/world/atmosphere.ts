@@ -1,5 +1,7 @@
 import { WEATHER_TUNING } from '../../content/tuning';
-import { TICKS_PER_SECOND, type Tick } from '../core/time';
+import { toMeters } from '../../content/units';
+import { hash01 } from '../core/hash';
+import { secondsToTicks, TICKS_PER_SECOND, type Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
 import { rayCircle, rayRect } from './collision';
 import type { FogBank, MapDef, Weather } from './map';
@@ -29,6 +31,43 @@ export function fogBanksAt(weather: Weather | undefined, tick: Tick): readonly F
   return banks;
 }
 
+export function isRaining(weather: Weather | undefined): boolean {
+  return weather?.kind === 'rain' || weather?.kind === 'thunderstorm';
+}
+
+const lightningInterval = secondsToTicks(WEATHER_TUNING.lightningIntervalSeconds);
+const lightningFirst = secondsToTicks(WEATHER_TUNING.lightningFirstSeconds);
+const lightningJitter = secondsToTicks(WEATHER_TUNING.lightningJitterSeconds);
+const flashTicks = secondsToTicks(WEATHER_TUNING.lightningFlashSeconds);
+const thunderTicks = secondsToTicks(WEATHER_TUNING.thunderMaskSeconds);
+const strikeCache = new WeakMap<Weather, { slot: number; strike: Tick }>();
+
+/** Each interval has one seeded strike. Only the latest interval can still have active effects. */
+export function lightningAge(weather: Weather | undefined, tick: Tick): Tick {
+  if (weather?.kind !== 'thunderstorm' || tick < 0) return Infinity;
+  const slot = Math.floor(tick / lightningInterval);
+  let cached = strikeCache.get(weather);
+  if (cached?.slot !== slot) {
+    const jitter = Math.floor(hash01(`lightning:${weather.seed}:${slot}`) * lightningJitter);
+    cached = { slot, strike: slot * lightningInterval + lightningFirst + jitter };
+    strikeCache.set(weather, cached);
+  }
+  return tick >= cached.strike ? tick - cached.strike : Infinity;
+}
+
+export function lightningLight(weather: Weather | undefined, tick: Tick): number {
+  return Math.max(0, 1 - lightningAge(weather, tick) / flashTicks);
+}
+
+export function weatherSight(weather: Weather | undefined, tick: Tick): number {
+  return 1 + (WEATHER_TUNING.lightningSight - 1) * lightningLight(weather, tick);
+}
+
+export function weatherHearing(weather: Weather | undefined, tick: Tick): number {
+  if (lightningAge(weather, tick) < thunderTicks) return WEATHER_TUNING.thunderHearing;
+  return isRaining(weather) ? WEATHER_TUNING.rainHearing : 1;
+}
+
 export function atmosphericTransmission(
   from: Vec2,
   to: Vec2,
@@ -48,7 +87,9 @@ export function atmosphericTransmission(
   const crossed = (entry: number, reverse: number | null) =>
     reverse === null ? 0 : Math.max(0, distance - entry - reverse);
 
-  let attenuation = 0;
+  let attenuation = isRaining(map.weather)
+    ? WEATHER_TUNING.rainAttenuationPerMeter * toMeters(distance)
+    : 0;
   for (const rect of map.mist ?? []) {
     const entry = rayRect(from, forward, rect);
     if (entry !== null && entry < distance) {
