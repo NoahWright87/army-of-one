@@ -111,14 +111,15 @@ export function syncNavBlockers(
 }
 
 /** Brings the world's nav grid up to date with its current state. Cheap when nothing changed. */
-export function syncNav(world: World): NavGrid {
-  syncNavBlockers(world.nav, dynamicBlockers(world));
-  return world.nav;
+export function syncNav(world: World, vehicle = false): NavGrid {
+  const nav = (vehicle && world.vehicleNav) || world.nav;
+  syncNavBlockers(nav, dynamicBlockers(world));
+  return nav;
 }
 
 /** Can a soldier stand here (per the grid)? */
-export function isWalkable(world: World, pos: Vec2): boolean {
-  const nav = syncNav(world);
+export function isWalkable(world: World, pos: Vec2, vehicle = false): boolean {
+  const nav = syncNav(world, vehicle);
   return isCellOpen(nav, cellIndexAt(nav, pos));
 }
 
@@ -487,9 +488,9 @@ export function findPath(
   world: World,
   from: Vec2,
   to: Vec2,
-  opts: { maxLength?: number } = {},
+  opts: { maxLength?: number; vehicle?: boolean } = {},
 ): Vec2[] | null {
-  const nav = syncNav(world);
+  const nav = syncNav(world, opts.vehicle);
   const snap = world.tuning.nav.snapRadiusCells;
   const s = nearestOpenCell(nav, from, snap);
   const g = nearestOpenCell(nav, to, snap);

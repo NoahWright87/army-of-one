@@ -674,7 +674,7 @@ export class BattleScene extends Phaser.Scene {
       const a = rs.tape.viewAt(f, f) ?? this.view;
       const b = rs.tape.viewAt(f + 1, quiet ? f + 1 : Math.max(rs.lastEvent, f)) ?? a;
       rs.lastEvent = f + 1;
-      this.worldRenderer.onStep(a, b, null);
+      this.worldRenderer.onStep(a, b, null, quiet);
       this.prevView = a;
       this.view = b;
       rs.pairTick = f;

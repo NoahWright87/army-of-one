@@ -51,6 +51,8 @@ export interface SoldierView {
   alive: boolean;
   /** Terrain- and activity-adjusted visibility. 1 is normal. */
   visibility?: number;
+  /** Last movement on ice, for continuing from a battle tape. */
+  iceStep?: { x: number; y: number };
   /** Progress along the current ladder, 0..1. */
   climb?: number;
   role: SoldierRole;

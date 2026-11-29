@@ -50,7 +50,7 @@ function canEngage(
 ): boolean {
   if (!isOurEligible(s)) return false; // (07-d) turrets are on the enemy side
   const r = world.tuning.turret.range * Math.min(1, perceivedVisibility(world, def.position, s));
-  if (distanceSq(def.position, s) > r * r) return false;
+  if (r <= 0 || distanceSq(def.position, s) > r * r) return false;
   // (07-c) Partial cover cuts how far the turret sees past it ([D33]).
   if (!seesThroughCover(standingCover(world), def.position, s, r, world.tuning)) return false;
   return hasLineOfSight(world, def.position, s, 'enemy', def.id, blockers);

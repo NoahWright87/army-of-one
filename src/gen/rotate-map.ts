@@ -52,6 +52,7 @@ export function rotateMap(map: MapDef, q: number): MapDef {
     })),
   };
   if (map.bounds) out.bounds = rects(map.bounds);
+  if (map.roofs) out.roofs = rects(map.roofs);
   if (map.haze) out.haze = rects(map.haze);
   if (map.raisedGround) out.raisedGround = rects(map.raisedGround);
   if (map.ladders)

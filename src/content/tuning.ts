@@ -1416,9 +1416,28 @@ export const BLOCK_TUNING = {
   },
 } as const;
 
-/** Render-only readability; never changes ballistics, collision or saved recordings. */
+/** Campaign weather and its battle-clock effects on sight and hearing. */
 export const WEATHER_TUNING = {
   fogChance: 0.32, // TUNE: share of newly launched campaign levels
+  rainChance: 0.22, // TUNE
+  thunderstormChance: 0.14, // TUNE
+  rainAttenuationPerMeter: 0.019, // TUNE: lighter sight loss than fog
+  snowChance: 0.14, // TUNE
+  iceChance: 0.28, // TUNE: independent chance on clear or snowy levels
+  snowAttenuationPerMeter: 0.011, // TUNE
+  snowInitialDepth: 0.3, // TUNE
+  snowFullSeconds: 45, // TUNE
+  snowMaxSlowdown: 0.32, // TUNE
+  iceSteering: 0.08, // TUNE: fraction of desired movement gained per tick
+  rainHearing: 0.72, // TUNE: fraction of normal hearing range
+  thunderHearing: 0.18, // TUNE: fraction of normal hearing range during the boom
+  lightningSight: 1.55, // TUNE: visibility multiplier while the sky is lit
+  lightningIntervalSeconds: 14, // TUNE: one strike per interval
+  lightningJitterSeconds: 7, // TUNE: variation within an interval
+  lightningFirstSeconds: 4, // TUNE: minimum wait before the first strike
+  arenaOpeningStrikeSeconds: 1.5, // TUNE: showcase lightning in short arena fights
+  lightningFlashSeconds: 0.65, // TUNE
+  thunderMaskSeconds: 1.5, // TUNE
   bankSpacing: 460, // TUNE: world units
   bankRadius: 325, // TUNE: overlapping fog banks leave some clearer gaps
   driftRadius: 38, // TUNE: world units

@@ -19,6 +19,7 @@ export function separateSoldiers(
   soldiers: SoldierState[],
   solids: readonly Rect[],
   tuning: Tuning,
+  vehicleSolids: readonly Rect[] = solids,
 ): void {
   const { blockerRadius } = tuning.soldier;
   const { stiffness, maxPushPerTick } = tuning.separation;
@@ -91,7 +92,12 @@ export function separateSoldiers(
       dy = (dy / len) * maxPushPerTick;
     }
     const s = active[i]!;
-    const next = moveCircle(s, { x: dx, y: dy }, wallRadiusOf(tuning, s), solids);
+    const next = moveCircle(
+      s,
+      { x: dx, y: dy },
+      wallRadiusOf(tuning, s),
+      s.drive ? vehicleSolids : solids,
+    );
     s.x = next.x;
     s.y = next.y;
   }

@@ -33,6 +33,8 @@ export function alignToFrame(world: World, frame: WorldView): string | null {
       s.y = quantizePosition(v.y);
     }
     s.facing = quantizeFacing(v.facing);
+    if (v.iceStep) s.iceStep = { ...v.iceStep };
+    else if (s.iceStep) delete s.iceStep;
     if (s.hp !== v.hp) {
       if (Math.abs(s.hp - v.hp) > 1e-6) note(`${v.id} hp ${s.hp.toFixed(1)} vs ${v.hp.toFixed(1)}`);
       s.hp = v.hp;

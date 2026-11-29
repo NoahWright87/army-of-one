@@ -62,6 +62,7 @@ function geometry(map: MapDef): ScenarioLayout {
         rect: cells(rect),
       })),
       ...(map.groundMist ?? []).map((rect): LayoutItem => ({ kind: 'mist', rect: cells(rect) })),
+      ...(map.roofs ?? []).map((rect): LayoutItem => ({ kind: 'roof', rect: cells(rect) })),
       ...raised.map((rect, i): LayoutItem => ({
         kind: 'raised',
         id: `surface-${i}`,
