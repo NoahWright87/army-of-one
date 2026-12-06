@@ -1,7 +1,7 @@
 /**
  * (07-b) On-screen touch controls ([D41]): a floating movement stick on the left half, a floating
- * aim stick on the right half (when auto-aim is off), an interact button (only near a lever), and
- * a settings button. (PHASE18, [D158]) Tap mode, the default: touching on or near the reticle
+ * aim stick on the right half (stick mode), an interact button (only near a lever), and a settings
+ * button. Pushing the move stick out to its ring sprints, in every mode (no RUN button). (PHASE18, [D158]) Tap mode, the default: touching on or near the reticle
  * grabs it (drag to aim); a touch anywhere else is the move stick; another finger fires while
  * held. No fire button. DOM only; `TouchInput` (src/render/input) turns its state into
  * a `SoldierInput` per tick.
@@ -38,7 +38,6 @@ const CSS = `
    aims there (hold to fire). Pushing the stick out to its outer ring sprints. */
 .aoo-touch.tap .zone.left { left: 0; width: 100%; z-index: 1; }
 .aoo-touch.tap .zone.right { display: none; }
-.aoo-touch.tap .sprint { display: none; }
 .aoo-touch .ring { position: absolute; left: 50%; top: 50%;
   width: ${Math.round(STICK.radius * 2 * SPRINT_RING)}px; height: ${Math.round(STICK.radius * 2 * SPRINT_RING)}px;
   margin: -${Math.round(STICK.radius * SPRINT_RING)}px 0 0 -${Math.round(STICK.radius * SPRINT_RING)}px;
@@ -66,8 +65,6 @@ const CSS = `
    on a phone it sits right where you aim to the side. */
 body.aoo-touch-mode .aoo-minimap { bottom: auto; top: 64px; transform: scale(0.55);
   transform-origin: top right; opacity: 0.7; }
-.aoo-touch .sprint { right: 32px; bottom: 124px; width: 64px; height: 64px; background: rgba(120,190,255,0.8); }
-.aoo-touch .sprint.held { background: rgba(170,215,255,0.95); }
 .aoo-touch .gear { left: 10px; top: 64px; width: 40px; height: 40px; background: rgba(255,255,255,0.25);
   color: #fff; font-size: 20px; }
 `;
@@ -120,19 +117,16 @@ export class TouchControls {
    * reticle (aiming, and firing while held) instead of the move stick.
    */
   private aimOnly = false;
-  /** (07-e) Sprint button held ([D49]). */
-  private sprintBtnHeld = false;
   /** (PHASE17) The move stick pushed out to its outer ring ([D144]). */
   private ringSprint = false;
-  /** Sprinting: the button held, or the stick out at its ring. */
+  /** Sprinting: the move stick out at its ring (every touch mode; there's no RUN button). */
   get sprintHeld(): boolean {
-    return this.sprintBtnHeld || this.ringSprint;
+    return this.ringSprint;
   }
   readonly interactLatch = new PressLatch();
   private left: Active | null = null;
   private right: Active | null = null;
   private readonly interactBtn = el('button', 'interact', str('touch.interact'));
-  private readonly sprintBtn = el('button', 'sprint', str('touch.sprint'));
   private aimStickOn = true;
   /** Faint resting sticks showing where to put your thumbs (stick mode; floating sticks). */
   private readonly moveGhost = el('div', 'stick ghost move');
@@ -153,31 +147,16 @@ export class TouchControls {
       this.interactLatch.press();
     });
     this.interactBtn.hidden = true;
-    this.sprintBtn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      this.sprintBtnHeld = true;
-      this.sprintBtn.classList.add('held');
-      this.sprintBtn.setPointerCapture?.(e.pointerId);
-    });
-    const stopSprint = () => {
-      this.sprintBtnHeld = false;
-      this.sprintBtn.classList.remove('held');
-    };
-    this.sprintBtn.addEventListener('pointerup', stopSprint);
-    this.sprintBtn.addEventListener('pointercancel', stopSprint);
     this.bindStick(leftZone, 'left');
     this.bindStick(rightZone, 'right');
-    this.moveGhost.append(el('div', 'knob'), el('div', 'lbl', str('touch.move')));
-    this.aimGhost.append(el('div', 'knob'), el('div', 'lbl', str('touch.aim')));
-    this.root.append(
-      leftZone,
-      rightZone,
-      this.moveGhost,
-      this.aimGhost,
-      this.interactBtn,
-      this.sprintBtn,
-      gear,
+    // The resting move stick shows its sprint ring too (push out to it to run).
+    this.moveGhost.append(
+      el('div', 'ring'),
+      el('div', 'knob'),
+      el('div', 'lbl', str('touch.move')),
     );
+    this.aimGhost.append(el('div', 'knob'), el('div', 'lbl', str('touch.aim')));
+    this.root.append(leftZone, rightZone, this.moveGhost, this.aimGhost, this.interactBtn, gear);
     this.root.hidden = true;
     this.syncGhosts();
     // No scrolling, pinch-zoom or pull-to-refresh while the controls are up.
@@ -263,9 +242,7 @@ export class TouchControls {
   private reset(): void {
     this.endStick('left');
     this.endStick('right');
-    this.sprintBtnHeld = false;
     this.ringSprint = false;
-    this.sprintBtn.classList.remove('held');
     this.endTap();
     for (const id of [...this.firing.keys()]) this.endFire(id);
   }
@@ -324,7 +301,7 @@ export class TouchControls {
       e.preventDefault();
       zone.setPointerCapture?.(e.pointerId);
       const stick = el('div', side === 'left' ? 'stick' : 'stick aim');
-      if (side === 'left' && this.tapAimOn) stick.append(el('div', 'ring'));
+      if (side === 'left') stick.append(el('div', 'ring'));
       stick.append(el('div', 'knob'));
       stick.style.left = `${e.clientX}px`;
       stick.style.top = `${e.clientY}px`;
@@ -380,14 +357,13 @@ export class TouchControls {
     const a = this[side];
     if (!a) return;
     const v = stickVector(a.origin, a.thumb, STICK);
-    // (PHASE17) In tap mode the knob follows the thumb out to the sprint ring ([D144]).
-    const reach = side === 'left' && this.tapAimOn ? STICK.radius * SPRINT_RING : STICK.radius;
+    // (PHASE17) The move stick's knob follows the thumb out to the sprint ring ([D144]).
+    const reach = side === 'left' ? STICK.radius * SPRINT_RING : STICK.radius;
     const k = knobOffset(a.origin, a.thumb, reach);
     (a.el.lastChild as HTMLElement).style.transform = `translate(${k.x}px, ${k.y}px)`;
     if (side === 'left') {
       this.move = v;
-      this.ringSprint =
-        this.tapAimOn && sprintRingReached(a.origin, a.thumb, STICK.radius * SPRINT_RING);
+      this.ringSprint = sprintRingReached(a.origin, a.thumb, STICK.radius * SPRINT_RING);
       a.el.classList.toggle('sprinting', this.ringSprint);
     } else this.aim = v;
   }

@@ -398,7 +398,6 @@ export const STRINGS = {
   'loadout.autoOn': 'Auto (right-click or hold to turn off)',
   'loadout.autoOff': 'Manual (right-click or hold for auto)',
   'touch.interact': 'USE',
-  'touch.sprint': 'RUN',
   'touch.move': 'MOVE',
   'touch.aim': 'AIM',
   'touch.settings': 'Settings',

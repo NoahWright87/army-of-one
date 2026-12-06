@@ -55,7 +55,6 @@ body.aoo-loadout-on .aoo-minimap { bottom: 114px; }
 body.aoo-touch-mode.aoo-loadout-on .aoo-minimap { bottom: auto; }
 /* Touch: the USE / RUN buttons stack above the weapon icon. */
 body.aoo-loadout-on .aoo-touch .interact { bottom: 118px; }
-body.aoo-loadout-on .aoo-touch .sprint { bottom: 198px; }
 `;
 
 const READY = '#ffffff';
