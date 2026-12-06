@@ -214,7 +214,13 @@ export class BattleScene extends Phaser.Scene {
 
   /** Pauses the live battle (not in the respawn view or after the run ended). */
   private requestPause(): void {
-    if (this.rs || this.session.driver?.ended || this.pauseModel.holding) return;
+    if (
+      this.session.sharedClock ||
+      this.rs ||
+      this.session.driver?.ended ||
+      this.pauseModel.holding
+    )
+      return;
     this.pauseModel.pause();
     this.services.emoteUi?.setAvailable(false);
     this.sound.pauseAll();
@@ -286,7 +292,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.setDefaultCursor('none');
     this.services.hud.setVisible(true);
     this.session.overlay?.create(this, this.liveId, this.services.display, this.session.world);
-    this.services.pauseUi?.setAvailable(true);
+    this.services.pauseUi?.setAvailable(!this.session.sharedClock);
   }
 
   override update(time: number): void {
@@ -311,7 +317,7 @@ export class BattleScene extends Phaser.Scene {
       if (!this.pauseModel.holding) this.stepper.accumulatorMs = 0; // resumed: no burst
     }
     this.services.pauseUi?.render(this.pauseModel.state, this.pauseModel.countdownLabel);
-    const speed = Number(display.timeScale) || 1;
+    const speed = this.session.sharedClock ? 1 : Number(display.timeScale) || 1;
     const { steps, alpha } = advance(
       this.stepper,
       deltaMs,

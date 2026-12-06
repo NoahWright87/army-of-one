@@ -98,7 +98,8 @@ import { addToLibrary, readLibrary } from './replay-library';
 import { offerLink, packedFromHash, packRun, shareUrl, unpackRun, type SharedRun } from './share';
 import { Autopilot } from './autoplay';
 import { AUTO_LIVES, parseAutoplay } from './autoplay-lives';
-import { createDefaultSession } from './battle-setup';
+import { BATTLE_MAP, createDefaultSession } from './battle-setup';
+import { startMultiplayer } from './multiplayer/main';
 import {
   GameController,
   type BattleHost,
@@ -176,17 +177,20 @@ const wantsHub =
     !params.has('autoplay') &&
     !params.has('stress') &&
     !packedFromHash(window.location.hash));
-const mode: 'game' | 'gallery' | 'sandbox' | 'arena' | 'textlab' | 'hub' = wantsHub
-  ? 'hub'
-  : sceneParam === 'gallery'
-    ? 'gallery'
-    : sceneParam === 'sandbox'
-      ? 'sandbox'
-      : sceneParam === 'arena' // (PHASE17) the dev arena ([D142])
-        ? 'arena'
-        : sceneParam === 'textlab' // in-world text: signposts, speech, chatter
-          ? 'textlab'
-          : 'game';
+const mode =
+  sceneParam === 'multiplayer'
+    ? 'multiplayer'
+    : wantsHub
+      ? 'hub'
+      : sceneParam === 'gallery'
+        ? 'gallery'
+        : sceneParam === 'sandbox'
+          ? 'sandbox'
+          : sceneParam === 'arena' // (PHASE17) the dev arena ([D142])
+            ? 'arena'
+            : sceneParam === 'textlab' // in-world text: signposts, speech, chatter
+              ? 'textlab'
+              : 'game';
 /** Dev tools: dev builds, or `?dev=1` on any build (for playtesting a preview/production build). */
 const DEV = import.meta.env.DEV || params.get('dev') === '1';
 const SPEED_CHOICES = ['0.25', '0.5', '1', '2', '4'];
@@ -618,7 +622,7 @@ const game = new Phaser.Game({
   loader: { maxParallelDownloads: 6, timeout: 15_000, maxRetries: 2 },
   scene: [
     new PreloadScene(
-      mode === 'game' || mode === 'hub'
+      mode === 'game' || mode === 'hub' || mode === 'multiplayer'
         ? null
         : mode === 'gallery'
           ? 'gallery'
@@ -733,7 +737,7 @@ window.addEventListener('resize', () => {
   if (display.renderScale === 'auto') applyRenderScale();
 });
 
-if (mode !== 'game' && mode !== 'hub') {
+if (mode !== 'game' && mode !== 'hub' && mode !== 'multiplayer') {
   panel.addAction({
     label: str('settings.action.restart'),
     run: () => {
@@ -757,6 +761,13 @@ const aoo: Record<string, unknown> = { game, settings, mode, services, touch: to
 (window as unknown as { __aoo?: unknown }).__aoo = aoo;
 
 // ---------- The game flow (PHASE04) ----------
+
+if (mode === 'multiplayer') {
+  hud.setVisible(false);
+  startMultiplayer(game, uiRoot, assetsReady, (scene, id) =>
+    makeControls(scene, BATTLE_MAP, DEFAULT_TUNING, id),
+  );
+}
 
 export const appReady =
   mode === 'game' ? startGame() : mode === 'arena' ? startArena() : assetsReady;

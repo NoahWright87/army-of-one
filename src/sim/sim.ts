@@ -377,7 +377,7 @@ export function recentEvents(world: World): SimEvent[] {
   return eventLogContents(world.eventLog);
 }
 
-export function getView(world: World): WorldView {
+export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   const { map, state: st, tuning } = world;
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
   const windupTotal = Math.max(1, secondsToTicks(tuning.turret.windupSeconds));
@@ -450,7 +450,7 @@ export function getView(world: World): WorldView {
       z: g.z,
       fuse: 1 - g.fuseTicks / grenadeFuseTotal,
     })),
-    coverArcs: liveCoverArcs(world),
+    coverArcs: liveCoverArcs(world, coverSoldierId),
     ...(st.coverDestroyed?.length ? { coverDestroyed: [...st.coverDestroyed] } : {}),
     turrets: (map.turrets ?? []).map((def, i) => {
       const tu = st.turrets[i]!;
@@ -675,9 +675,10 @@ function loadoutView(
 }
 
 /** (07-c) Cover arcs around the live soldier ([D34]): partial cover, walls and closed gates. */
-function liveCoverArcs(world: World): CoverArc[] {
+function liveCoverArcs(world: World, soldierId?: SoldierId): CoverArc[] {
   const live = world.state.soldiers.find(
     (s) =>
+      (soldierId === undefined || s.id === soldierId) &&
       s.alive &&
       s.team === undefined &&
       (s.viewRole === 'live' || (s.controllable && s.viewRole === undefined)),

@@ -9,6 +9,28 @@
  * Plain data only (imported by Node tools and tests).
  */
 export const STRINGS = {
+  'duo.title': 'Two-player Breach',
+  'duo.host': 'Host battle',
+  'duo.invite': 'Invite link',
+  'duo.share': 'Share invite',
+  'duo.copied': 'Invite copied',
+  'duo.lobby': 'Back to lobby',
+  'duo.loading': 'Loading the battlefield…',
+  'duo.waiting': 'Send this link to your teammate.',
+  'duo.joining': 'Waiting for the host…',
+  'duo.connected': 'Connected. Opening the battle…',
+  'duo.failed': 'Couldn’t connect. Open a fresh invite or host a new battle.',
+  'duo.disconnected': 'Connection to your teammate ended.',
+  'duo.complete': 'Mission complete.',
+  'duo.battle': 'Shared battle',
+  'duo.deploy': 'Choose where to deploy.',
+  'duo.exhausted': 'You’re out of reinforcements.',
+  'duo.you': 'You · {place} · {time} · {state}',
+  'duo.ally': 'Teammate · {place} · {time} · {state}',
+  'duo.active': 'Active',
+  'duo.lost': 'Lost',
+  'duo.unavailable': 'Open the multiplayer preview link from the pull request.',
+  'duo.inviteFriend': 'Host a battle and invite one teammate.',
   // Startup / recovery (available before the renderer loads).
   'loading.opening': 'Opening Army of One…',
   'loading.images': 'Loading images… {done}/{total}',
