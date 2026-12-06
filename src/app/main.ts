@@ -313,6 +313,7 @@ function openSargeEditor(): void {
 function openEditor(): void {
   const url = new URL(window.location.href);
   url.searchParams.delete('mission');
+  url.searchParams.delete('go');
   url.searchParams.set('scene', 'editor');
   url.hash = '';
   window.location.assign(url.toString());
@@ -783,7 +784,7 @@ async function startGame(): Promise<void> {
   const backTo: { label: string; run(): void } | null =
     training && params.get('from') === 'sarge'
       ? { label: str('sarge.back'), run: openSargeEditor }
-      : fromHub && !scenarioMap
+      : fromHub && !previewEditor
         ? { label: str('hub.back'), run: () => openHub() }
         : previewEditor
           ? { label: str('editor.backToEditor'), run: openEditor }

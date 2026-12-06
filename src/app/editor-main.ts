@@ -268,7 +268,8 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
       void openBestStore()
         .then((store) => clearMission(store, EDITOR_PREVIEW_ID))
         .catch(() => undefined)
-        .then(() => go({ mission: EDITOR_PREVIEW_ID }));
+        // Straight into the battle (no title menu), with "← Editor" to come back.
+        .then(() => go({ mission: EDITOR_PREVIEW_ID, go: '1' }));
     },
   });
 
