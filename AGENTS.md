@@ -224,6 +224,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `src/content/blocks/`). Format: `src/gen/block.ts` (v4; old scenario layouts convert via
   `layoutToBlock` in `src/gen/scenario-layout.ts`); budget: `src/gen/budget.ts`. The editor
   sizes scenarios in tiles and blocks in whole 15×15 level slots, 1–4 each way ([D164]).
+  Walls, cover, gates and ladders are drawn as lines (the drag sets the length, the thickness is
+  fixed), props and practice targets are stamps at their game size, areas are drag-to-size
+  (`src/ui/editor/piece-shapes.ts`, sizes in `src/content/editor-pieces.ts`).
 - Big blocks (PHASE22, [D163]–[D170], `todos/PHASE22-big-blocks.md`): boards place the HQ and
   start, then big blocks biggest first, then 1 × 1 fill (`src/gen/grow.ts`); each block has
   `maxCount` (max copies per map, default no limit). After growing, big blocks sit on the board

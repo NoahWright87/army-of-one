@@ -8,7 +8,7 @@
  * All edits go through `EditorModel` (undo, gestures); this file only turns pointer and keys into
  * model calls and draws. Plays the document in the real game via `actions.play`.
  */
-import { imageAsset, type ImageKey } from '../../content/assets';
+import type { ImageKey } from '../../content/assets';
 import { BLOCK_CELLS, EDGE_PRESETS, GROUND, GROUND_KINDS, PAINT_KINDS } from '../../content/ground';
 import { ROLES } from '../../content/roles';
 import { SIGN_KINDS } from '../../content/sign-styles';
@@ -53,6 +53,15 @@ import type { Vec2 } from '../../sim/core/vec';
 import type { ConcealmentArea, CoverMaterial, Rect } from '../../sim/world/map';
 import { el, injectStyle } from '../dom';
 import { defaultItem, snap, type EditorModel } from './editor-model';
+import {
+  lineLength,
+  lineRect,
+  lineThickness,
+  pieceShape,
+  rethickened,
+  stampRect,
+  withLength,
+} from './piece-shapes';
 import { ScenarioGroundCache } from './scenario-ground-cache';
 import { coverTiles, terrainTiles, tileStamp, wallTile } from './scenario-tiles';
 
@@ -674,7 +683,12 @@ export class EditorView {
           select(
             MATERIALS.map((x) => [x, strDynamic(`editor.material.${x}`)]),
             it.material,
-            (v) => m.updateItem(it.id, { material: v as CoverMaterial }),
+            (v) => {
+              // Crates are thicker than sandbags: the line keeps its centre and length.
+              const material = v as CoverMaterial;
+              const rect = rethickened(it, lineThickness('cover', material));
+              m.updateItem(it.id, rect ? { material, rect } : { material });
+            },
           ),
         ),
       );
@@ -734,8 +748,14 @@ export class EditorView {
       };
       num('scenario.x', x, (v) => set([v, y, w, h]));
       num('scenario.y', y, (v) => set([x, v, w, h]));
-      num('scenario.width', w, (v) => set([x, y, v, h]));
-      num('scenario.height', h, (v) => set([x, y, w, v]));
+      // Lines only get longer or shorter; stamps keep their size; areas are any size.
+      const shape = pieceShape(it.kind);
+      if (shape === 'line') {
+        num('editor.prop.length', lineLength(it.rect), (v) => set(withLength(it.rect, v)));
+      } else if (shape === 'area') {
+        num('editor.prop.width', w, (v) => set([x, y, v, h]));
+        num('editor.prop.height', h, (v) => set([x, y, w, v]));
+      }
     } else {
       const [x, y] = it.at;
       num('scenario.x', x, (v) => m.moveItemTo(it.id, v, y));
@@ -1334,7 +1354,15 @@ export class EditorView {
   private helpText(): string {
     switch (this.tool) {
       case 'draw':
-        return str(this.drawKind === 'ladder' ? 'scenario.help.ladder' : 'editor.help.draw');
+        return str(
+          this.drawKind === 'ladder'
+            ? 'scenario.help.ladder'
+            : pieceShape(this.drawKind) === 'line'
+              ? 'editor.help.line'
+              : pieceShape(this.drawKind) === 'stamp'
+                ? 'editor.help.stamp'
+                : 'editor.help.draw',
+        );
       case 'place':
         return str(
           this.model.placeKind === 'spawn'
@@ -1660,55 +1688,61 @@ export class EditorView {
   }
 
   /** The thing a draw stroke makes: a tap gives the usual size, a drag covers what it crossed. */
+  /**
+   * The thing a draw stroke makes ([piece-shapes.ts]): walls, cover, gates and ladders run the
+   * length of the drag at their fixed thickness; props and targets are stamps at their game
+   * size; areas cover what the drag crossed.
+   */
   private drawnItem(stroke: Stroke): DistributiveOmit<BlockItem, 'id' | 'priority'> | undefined {
     const world = this.world;
     const kind = this.drawKind;
-    const tap =
-      Math.abs(stroke.last.x - stroke.start.x) < 0.25 &&
-      Math.abs(stroke.last.y - stroke.start.y) < 0.25;
-    let rect: CellRect;
-    if (tap) {
-      const d = defaultItem(kind, '', stroke.start.x, stroke.start.y) as { rect: CellRect };
-      const [, , w, h] = d.rect;
-      const x = Math.max(0, Math.min(world.x - w, d.rect[0]));
-      const y = Math.max(0, Math.min(world.y - h, d.rect[1]));
-      rect = [x, y, Math.min(w, world.x), Math.min(h, world.y)];
-    } else {
-      const lo = (v: number) => Math.floor(v * 2) / 2;
-      const hi = (v: number) => Math.ceil(v * 2) / 2;
-      const x0 = Math.max(0, lo(Math.min(stroke.start.x, stroke.last.x)));
-      const y0 = Math.max(0, lo(Math.min(stroke.start.y, stroke.last.y)));
-      const x1 = Math.min(world.x, Math.max(x0 + 0.5, hi(Math.max(stroke.start.x, stroke.last.x))));
-      const y1 = Math.min(world.y, Math.max(y0 + 0.5, hi(Math.max(stroke.start.y, stroke.last.y))));
-      rect = [x0, y0, x1 - x0, y1 - y0];
-    }
-    switch (kind) {
-      case 'cover':
-        return { kind, rect, material: this.material };
-      case 'gate':
-        return { kind, rect, open: false };
-      case 'prop': {
-        // Keep the picture's shape, centred in what was drawn.
-        const { w, h } = imageAsset(this.propImage).size;
-        const height = Math.min(rect[3], (rect[2] * h) / w);
-        const width = (height * w) / h;
-        return {
-          kind,
-          image: this.propImage,
-          rect: [rect[0] + (rect[2] - width) / 2, rect[1] + (rect[3] - height) / 2, width, height],
-        };
+    const { start, last } = stroke;
+    switch (pieceShape(kind)) {
+      case 'line': {
+        // A tapped ladder stands up the screen; any other tap makes a one-tile line across.
+        const tap = Math.hypot(last.x - start.x, last.y - start.y) < 0.25;
+        const end = kind === 'ladder' && tap ? { x: start.x, y: start.y - 0.01 } : last;
+        const rect = lineRect(start, end, lineThickness(kind, this.material), world);
+        if (kind === 'cover') return { kind, rect, material: this.material };
+        if (kind === 'gate') return { kind, rect, open: false };
+        if (kind === 'ladder') {
+          // From where the drag started (the bottom) toward where it ended (the top).
+          const along = rect[2] >= rect[3];
+          const forward = along ? end.x >= start.x : end.y >= start.y;
+          const a: CellPoint = along ? [0.08, 0.5] : [0.5, 0.08];
+          const b: CellPoint = along ? [0.92, 0.5] : [0.5, 0.92];
+          return { kind, rect, bottom: forward ? a : b, top: forward ? b : a };
+        }
+        return { kind: 'wall', rect };
       }
-      case 'ladder': {
-        const up = tap || stroke.start.y >= stroke.last.y;
-        return {
-          kind,
-          rect,
-          bottom: [0.5, up ? 0.85 : 0.15],
-          top: [0.5, up ? 0.15 : 0.85],
-        };
+      case 'stamp': {
+        const image = kind === 'target' ? 'target_dummy' : this.propImage;
+        const rect = stampRect(image, last, scenarioCellSize(this.model.block), world);
+        return kind === 'target' ? { kind, rect } : { kind: 'prop', image, rect };
       }
-      default:
-        return { kind, rect };
+      default: {
+        const lo = (v: number) => Math.floor(v * 2) / 2;
+        const hi = (v: number) => Math.ceil(v * 2) / 2;
+        const tap = Math.abs(last.x - start.x) < 0.25 && Math.abs(last.y - start.y) < 0.25;
+        let rect: CellRect;
+        if (tap) {
+          const d = defaultItem(kind, '', start.x, start.y) as { rect: CellRect };
+          const [, , w, h] = d.rect;
+          rect = [
+            Math.max(0, Math.min(world.x - w, d.rect[0])),
+            Math.max(0, Math.min(world.y - h, d.rect[1])),
+            Math.min(w, world.x),
+            Math.min(h, world.y),
+          ];
+        } else {
+          const x0 = Math.max(0, lo(Math.min(start.x, last.x)));
+          const y0 = Math.max(0, lo(Math.min(start.y, last.y)));
+          const x1 = Math.min(world.x, Math.max(x0 + 0.5, hi(Math.max(start.x, last.x))));
+          const y1 = Math.min(world.y, Math.max(y0 + 0.5, hi(Math.max(start.y, last.y))));
+          rect = [x0, y0, x1 - x0, y1 - y0];
+        }
+        return { kind: kind as 'raised' | 'water' | 'mist', rect };
+      }
     }
   }
 
