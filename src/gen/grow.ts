@@ -2,16 +2,24 @@
  * (PHASE13) Growing a board of blocks from both ends ([D101], [D102]).
  *
  * 1. The enemy HQ goes in the top row and the player's start in the bottom row (blocks marked
- *    with those roles; otherwise the likeliest stand-ins).
- * 2. Then the two sides take turns (the enemy `grow.enemyShare` of them): each fills one empty
+ *    with those roles; otherwise the likeliest stand-ins). Either may be a big block.
+ * 2. (PHASE22, [D166]) Big blocks next, biggest first: each at a seeded spot where every edge it
+ *    shares with what's placed matches, and every empty neighbour still has a 1 × 1 block that
+ *    fits. A size keeps going until none of its blocks fits anywhere (or hits its max copies,
+ *    [D167]). No cap on how much of the board they cover: that's the designer's call.
+ * 3. Then the two sides take turns (the enemy `grow.enemyShare` of them): each fills one empty
  *    cell next to its own blocks (the one with the fewest blocks that could fit first), with a
- *    block, in one of its 8 orientations, whose edges match every placed neighbour tile for
+ *    1 × 1 block, in one of its 8 orientations, whose edges match every placed neighbour tile for
  *    tile ([D101]) and that leaves every empty neighbour something that fits (look-ahead).
  *    Concrete spreads from the HQ, grass from the start; in the middle they need transition
  *    blocks to meet.
- * 3. A cell nothing fits clears the neighbours boxing it in and they grow again (a few tries
- *    per cell). Only then is the block whose edge tiles agree best used, and logged.
- * 4. Fit is judged at the end, seam by seam.
+ * 4. A cell nothing fits clears the neighbours boxing it in and they grow again (a few tries
+ *    per cell; a whole big block only when no small neighbour can go, [D170]). Only then is the
+ *    block whose edge tiles agree best used, and logged.
+ * 5. Fit is judged at the end, seam by seam (not inside a big block).
+ *
+ * Big blocks sit on the board as slot-sized slices (`big.ts`), so everything after growing
+ * works one slot at a time.
  *
  * `connect` then cuts a path where the map has none: water becomes a bridge, rocks a pass,
  * walls a breach ([D102]). The search prefers open ground, so it only cuts where it must.
@@ -21,26 +29,54 @@
 import { BLOCK_CELLS, GROUND, isGroundKind, type GroundKind } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
 import { nextFloat, type RngState } from '../sim/core/rng';
-import { isRectItem, type BlockDef, type Side } from './block';
+import { sliceBlock } from './big';
+import { DEFAULT_MAX_COUNT, blockSlots, isRectItem, type BlockDef, type Side } from './block';
 import { EdgeMatcher, edgesMatch, OPPOSITE, SIDE_LIST, sidePassable, sideProfiles } from './edges';
 import { ORIENTATIONS, orientBlock, type Orientation } from './transform';
 
-/** A block placed on the board. */
+/** A block placed on the board (for a big block: one of its slices). */
 export interface GrownCell {
   block: BlockDef;
   o: Orientation;
-  /** Turned and flipped, with any cuts painted in: what's actually played. */
+  /** Turned and flipped, with any cuts painted in: what's actually played (one slot of it). */
   placed: BlockDef;
   edges: Record<Side, string>;
   fit: 'exact' | 'loose';
   side: 'enemy' | 'player';
+  /**
+   * (PHASE22) Part of a big block: `id` numbers the placement, (`r`, `c`) is its north-west
+   * slot, `w` × `h` its size in slots and (`sr`, `sc`) this slice within it.
+   */
+  big?: { id: number; r: number; c: number; w: number; h: number; sr: number; sc: number };
+}
+
+interface Slice {
+  placed: BlockDef;
+  edges: Record<Side, string>;
 }
 
 interface Candidate {
   block: BlockDef;
   o: Orientation;
+  /** Size in slots (1 × 1 for a classic block). */
+  w: number;
+  h: number;
+  /** [slot row][slot col]. */
+  slices: Slice[][];
+  /** The north-west slice (the whole of a 1 × 1 block). */
   placed: BlockDef;
   edges: Record<Side, string>;
+}
+
+function candidates(block: BlockDef): Candidate[] {
+  return ORIENTATIONS.map((o) => {
+    const turned = orientBlock(block, o);
+    const { w, h } = blockSlots(turned);
+    const slices = sliceBlock(turned).map((row) =>
+      row.map((placed) => ({ placed, edges: sideProfiles(placed) })),
+    );
+    return { block, o, w, h, slices, placed: slices[0]![0]!.placed, edges: slices[0]![0]!.edges };
+  });
 }
 
 /** Every block in every orientation, with its edges read once. */
@@ -48,24 +84,33 @@ export class Palette {
   readonly all: Candidate[];
   readonly starts: Candidate[];
   readonly hqs: Candidate[];
+  /** 1 × 1 blocks with no role: what fills the board. */
   readonly fill: Candidate[];
+  /** (PHASE22) Blocks bigger than one slot, biggest first. */
+  readonly big: Candidate[];
   readonly matcher = new EdgeMatcher();
 
   constructor(pool: readonly BlockDef[]) {
-    this.all = pool.flatMap((block) =>
-      ORIENTATIONS.map((o) => {
-        const placed = orientBlock(block, o);
-        return { block, o, placed, edges: sideProfiles(placed) };
-      }),
-    );
+    this.all = pool.flatMap(candidates);
+    const small = this.all.filter((c) => c.w === 1 && c.h === 1);
     const hasObjective = (b: BlockDef) => b.items.some((i) => i.kind === 'objective');
     const marked = (role: 'start' | 'hq') => this.all.filter((c) => c.block.role === role);
-    this.hqs = marked('hq').length ? marked('hq') : this.all.filter((c) => hasObjective(c.block));
+    this.hqs = marked('hq').length ? marked('hq') : small.filter((c) => hasObjective(c.block));
     // A start must open to the south (where the player comes in).
-    const starts = marked('start').length ? marked('start') : this.all;
-    this.starts = starts.filter((c) => sidePassable(c.edges.s));
-    this.fill = this.all.filter((c) => !c.block.role);
-    if (this.fill.length === 0) this.fill = this.all;
+    const starts = marked('start').length ? marked('start') : small;
+    this.starts = starts.filter((c) => c.slices[c.h - 1]!.some((s) => sidePassable(s.edges.s)));
+    this.big = this.all
+      .filter((c) => !c.block.role && c.w * c.h > 1)
+      .sort((a, b) => b.w * b.h - a.w * a.h);
+    let fill = small.filter((c) => !c.block.role);
+    if (fill.length === 0) fill = small;
+    // Only big blocks in the pool: their slices stand in as 1 × 1 blocks.
+    if (fill.length === 0) {
+      fill = this.all.flatMap((c) =>
+        c.slices.flat().map((s) => ({ ...c, w: 1, h: 1, slices: [[s]], ...s })),
+      );
+    }
+    this.fill = fill;
   }
 }
 
@@ -89,6 +134,11 @@ export function growBoard(
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(nextFloat(rng) * xs.length)]!;
   const middle = (n: number) =>
     Math.floor(n / 2) + (n > 2 ? Math.floor(nextFloat(rng) * 3) - 1 : 0);
+  const share = opts.enemyShare ?? BLOCK_TUNING.grow.enemyShare;
+
+  // (PHASE22) Copies placed so far, per block ([D167]).
+  const copies = new Map<BlockDef, number>();
+  const canUse = (b: BlockDef) => (copies.get(b) ?? 0) < (b.maxCount ?? DEFAULT_MAX_COUNT);
 
   // Candidate sets as bitsets over the fill palette, so look-ahead is cheap.
   const fill = palette.fill;
@@ -110,18 +160,17 @@ export function growBoard(
   const all = new Uint32Array(words);
   for (let i = 0; i < fill.length; i++) all[i >>> 5]! |= 1 << (i & 31);
 
+  const inBoard = (r: number, c: number) => r >= 0 && c >= 0 && r < rows && c < cols;
   const neighbours = (r: number, c: number) =>
     SIDE_LIST.flatMap((side) => {
       const [nr, nc] = step(r, c, side);
       const cell = grid[nr]?.[nc];
-      return cell ? [{ side, cell }] : [];
+      return cell ? [{ side, cell, r: nr, c: nc }] : [];
     });
   const emptyNeighbours = (r: number, c: number) =>
     SIDE_LIST.flatMap((side) => {
       const [nr, nc] = step(r, c, side);
-      return nr >= 0 && nc >= 0 && nr < rows && nc < cols && !grid[nr]![nc]
-        ? [{ side, r: nr, c: nc }]
-        : [];
+      return inBoard(nr, nc) && !grid[nr]![nc] ? [{ side, r: nr, c: nc }] : [];
     });
   /** Fill candidates that match every placed neighbour of (r, c). */
   const domain = (r: number, c: number): Uint32Array => {
@@ -153,36 +202,132 @@ export function growBoard(
     return false;
   };
 
+  let placements = 0;
+  /** Puts a candidate (any size) with its north-west slot at (r, c). */
   const set = (r: number, c: number, cand: Candidate, side: GrownCell['side']) => {
-    grid[r]![c] = { ...cand, fit: 'exact', side };
+    copies.set(cand.block, (copies.get(cand.block) ?? 0) + 1);
+    const id = ++placements;
+    cand.slices.forEach((row, sr) =>
+      row.forEach((slice, sc) => {
+        grid[r + sr]![c + sc] = {
+          block: cand.block,
+          o: cand.o,
+          placed: slice.placed,
+          edges: slice.edges,
+          fit: 'exact',
+          side,
+          ...(cand.w * cand.h > 1 ? { big: { id, r, c, w: cand.w, h: cand.h, sr, sc } } : {}),
+        };
+      }),
+    );
+  };
+  /** Takes the block at (r, c) off the board (all of a big block). */
+  const clear = (r: number, c: number) => {
+    const cell = grid[r]?.[c];
+    if (!cell) return;
+    copies.set(cell.block, Math.max(0, (copies.get(cell.block) ?? 0) - 1));
+    if (!cell.big) {
+      grid[r]![c] = null;
+      return;
+    }
+    const b = cell.big;
+    for (let y = b.r; y < b.r + b.h; y++) for (let x = b.c; x < b.c + b.w; x++) grid[y]![x] = null;
   };
   /** Each fitting block equally likely, then one of its fitting orientations. */
-  const choose = (cands: readonly Candidate[]): Candidate => {
-    const block = pick([...new Set(cands.map((x) => x.block))]);
+  const choose = (cands: readonly Candidate[]): Candidate | null => {
+    const blocks = [...new Set(cands.map((x) => x.block))].filter(canUse);
+    if (blocks.length === 0) return null;
+    const block = pick(blocks);
     return pick(cands.filter((x) => x.block === block));
+  };
+
+  /**
+   * Can `cand` go with its north-west slot at (r, c)? Its slots must be empty, every edge it
+   * shares with a placed block must match, and every empty neighbour must keep a 1 × 1 option.
+   */
+  const fits = (r: number, c: number, cand: Candidate): boolean => {
+    if (!inBoard(r, c) || !inBoard(r + cand.h - 1, c + cand.w - 1)) return false;
+    for (let sr = 0; sr < cand.h; sr++)
+      for (let sc = 0; sc < cand.w; sc++) if (grid[r + sr]![c + sc]) return false;
+    for (let sr = 0; sr < cand.h; sr++) {
+      for (let sc = 0; sc < cand.w; sc++) {
+        const slice = cand.slices[sr]![sc]!;
+        for (const side of SIDE_LIST) {
+          const [nr, nc] = step(r + sr, c + sc, side);
+          const inside = nr >= r && nr < r + cand.h && nc >= c && nc < c + cand.w;
+          if (inside || !inBoard(nr, nc)) continue;
+          const other = grid[nr]![nc];
+          if (other) {
+            if (!m.match(slice.edges[side], other.edges[OPPOSITE[side]])) return false;
+          } else if (!overlaps(domain(nr, nc), want(OPPOSITE[side], slice.edges[side]))) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
   };
 
   // 1. The two ends (never cleared by repairs).
   const anchors = new Set<string>();
-  const anchor = (r: number, c: number, from: readonly Candidate[], side: GrownCell['side']) => {
-    set(r, c, choose(from), side);
-    anchors.add(`${r},${c}`);
+  const anchor = (row: 'top' | 'bottom', from: readonly Candidate[], side: GrownCell['side']) => {
+    // The column is drawn before the block (keeps boards of 1 × 1 blocks as they were).
+    const mid = middle(cols);
+    const usable = from.filter((x) => x.h <= rows && x.w <= cols);
+    const cand = choose(usable.length ? usable : palette.fill);
+    if (!cand) return;
+    const r = row === 'top' ? 0 : rows - cand.h;
+    const c = Math.max(0, Math.min(cols - cand.w, mid - Math.floor((cand.w - 1) / 2)));
+    for (let sr = 0; sr < cand.h; sr++)
+      for (let sc = 0; sc < cand.w; sc++) if (grid[r + sr]![c + sc]) return; // no room left
+    set(r, c, cand, side);
+    for (let sr = 0; sr < cand.h; sr++)
+      for (let sc = 0; sc < cand.w; sc++) anchors.add(`${r + sr},${c + sc}`);
   };
-  anchor(0, middle(cols), palette.hqs.length ? palette.hqs : palette.all, 'enemy');
-  anchor(rows - 1, middle(cols), palette.starts.length ? palette.starts : palette.all, 'player');
+  anchor('top', palette.hqs.length ? palette.hqs : palette.all, 'enemy');
+  anchor('bottom', palette.starts.length ? palette.starts : palette.all, 'player');
+
+  // 2. Big blocks, biggest first ([D166]).
+  const sideAt = (r: number, h: number): GrownCell['side'] =>
+    (r + h / 2) / rows < share ? 'enemy' : 'player';
+  const areas = [...new Set(palette.big.map((x) => x.w * x.h))];
+  for (const area of areas) {
+    let blocks = [...new Set(palette.big.filter((x) => x.w * x.h === area).map((x) => x.block))];
+    while (blocks.length) {
+      blocks = blocks.filter(canUse);
+      if (!blocks.length) break;
+      const block = pick(blocks);
+      const options: { r: number; c: number; cand: Candidate }[] = [];
+      for (const cand of palette.big) {
+        if (cand.block !== block) continue;
+        for (let r = 0; r + cand.h <= rows; r++)
+          for (let c = 0; c + cand.w <= cols; c++)
+            if (fits(r, c, cand)) options.push({ r, c, cand });
+      }
+      if (!options.length) {
+        blocks = blocks.filter((b) => b !== block);
+        continue;
+      }
+      const at = pick(options);
+      set(at.r, at.c, at.cand, sideAt(at.r, at.cand.h));
+    }
+  }
 
   /**
-   * Fills (r, c): a block matching every placed neighbour and leaving every empty neighbour
-   * something that fits ([D101]). False at a dead end (nothing matches the neighbours).
+   * Fills (r, c): a 1 × 1 block matching every placed neighbour and leaving every empty
+   * neighbour something that fits ([D101]). False at a dead end (nothing matches the
+   * neighbours, or everything that does has used up its copies).
    */
   const fillCell = (r: number, c: number, side: GrownCell['side']): boolean => {
-    const ids = members(domain(r, c));
+    const ids = members(domain(r, c)).filter((i) => canUse(fill[i]!.block));
     if (ids.length === 0) return false;
     const around = emptyNeighbours(r, c).map((e) => ({ ...e, d: domain(e.r, e.c) }));
     const safe = ids.filter((i) =>
       around.every((e) => overlaps(e.d, want(OPPOSITE[e.side], fill[i]!.edges[e.side]))),
     );
-    set(r, c, choose((safe.length ? safe : ids).map((i) => fill[i]!)), side);
+    const cand = choose((safe.length ? safe : ids).map((i) => fill[i]!));
+    if (!cand) return false;
+    set(r, c, cand, side);
     return true;
   };
 
@@ -191,7 +336,9 @@ export function growBoard(
     const near = neighbours(r, c);
     let best: Candidate[] = [];
     let bestScore = -1;
-    for (const cand of fill) {
+    // Blocks with copies left first; if every one is used up, any block will do.
+    const usable = fill.filter((x) => canUse(x.block));
+    for (const cand of usable.length ? usable : fill) {
       let sc = 0;
       for (const { side: sd, cell } of near) {
         sc += tileAgreement(cand.edges[sd], cell.edges[OPPOSITE[sd]]);
@@ -201,10 +348,11 @@ export function growBoard(
         best = [cand];
       } else if (sc === bestScore) best.push(cand);
     }
-    set(r, c, choose(best), side);
+    const block = pick([...new Set(best.map((x) => x.block))]);
+    set(r, c, pick(best.filter((x) => x.block === block)), side);
   };
 
-  // 2. Take turns growing from each end: the most constrained open cell first.
+  // 3. Take turns growing from each end: the most constrained open cell first.
   const frontier = (side: GrownCell['side']) => {
     const out: { r: number; c: number; placed: number; options: number }[] = [];
     for (let r = 0; r < rows; r++) {
@@ -218,7 +366,6 @@ export function growBoard(
     }
     return out;
   };
-  const share = opts.enemyShare ?? BLOCK_TUNING.grow.enemyShare;
   const repairs = new Map<string, number>();
   const maxRepairs = BLOCK_TUNING.grow.repairsPerCell;
   let budget = BLOCK_TUNING.grow.repairBudget * rows * cols;
@@ -237,15 +384,16 @@ export function growBoard(
     const next = pick(tight.filter((x) => x.placed === most));
     if (!fillCell(next.r, next.c, turn)) {
       // Dead end: clear the neighbours that box it in and grow them again (a few times).
+      // Small blocks go first; a whole big block only when nothing else can ([D170]).
       const key = `${next.r},${next.c}`;
       const tries = repairs.get(key) ?? 0;
-      const clearable = SIDE_LIST.map((sd) => step(next.r, next.c, sd)).filter(
-        ([nr, nc]) => grid[nr]?.[nc] && !anchors.has(`${nr},${nc}`),
-      );
+      const boxing = neighbours(next.r, next.c).filter((x) => !anchors.has(`${x.r},${x.c}`));
+      const small = boxing.filter((x) => !x.cell.big);
+      const clearable = small.length ? small : boxing.slice(0, 1);
       if (tries < maxRepairs && budget > 0 && clearable.length) {
         repairs.set(key, tries + 1);
         budget--;
-        for (const [nr, nc] of clearable) grid[nr]![nc] = null;
+        for (const x of clearable) clear(x.r, x.c);
         continue;
       }
       fallback(next.r, next.c, turn);
@@ -256,15 +404,20 @@ export function growBoard(
       turn = 'enemy';
     } else turn = 'player';
   }
+  // Anything left (a board with no blocks to grow from): the best match anywhere.
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) if (!grid[r]![c]) fallback(r, c, sideAt(r, 1));
 
-  // 3. Fit is judged at the end, seam by seam, against the final neighbours.
+  // 4. Fit is judged at the end, seam by seam, against the final neighbours.
   const warnings: string[] = [];
   const out = grid as GrownCell[][];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const cell = out[r]![c]!;
       const bad = neighbours(r, c).filter(
-        ({ side, cell: o }) => !m.match(cell.edges[side], o.edges[OPPOSITE[side]]),
+        ({ side, cell: o }) =>
+          !(cell.big && o.big?.id === cell.big.id) &&
+          !m.match(cell.edges[side], o.edges[OPPOSITE[side]]),
       );
       cell.fit = bad.length ? 'loose' : 'exact';
       if (bad.length) {
@@ -293,7 +446,9 @@ function tileAgreement(mine: string, theirs: string): number {
 export function seamMatches(grid: GrownCell[][], r: number, c: number, side: Side): boolean {
   const [nr, nc] = step(r, c, side);
   const o = grid[nr]?.[nc];
-  return !o || edgesMatch(grid[r]![c]!.edges[side], o.edges[OPPOSITE[side]]);
+  const cell = grid[r]![c]!;
+  if (!o || (cell.big && o.big?.id === cell.big.id)) return true;
+  return edgesMatch(cell.edges[side], o.edges[OPPOSITE[side]]);
 }
 
 function step(r: number, c: number, side: Side): [number, number] {
@@ -339,9 +494,10 @@ export function connect(
         const [x, y, w, h] = it.rect;
         for (let yy = Math.floor(y); yy < Math.ceil(y + h); yy++) {
           for (let xx = Math.floor(x); xx < Math.ceil(x + w); xx++) {
-            if (xx >= 0 && yy >= 0 && xx < n && yy < n) {
-              blockedByItem[(br * n + yy) * W + bc * n + xx] = 1;
-            }
+            // (PHASE22) Board coords: a big block's slice may hang over the next slot.
+            const gx = bc * n + xx;
+            const gy = br * n + yy;
+            if (gx >= 0 && gy >= 0 && gx < W && gy < H) blockedByItem[gy * W + gx] = 1;
           }
         }
       }
@@ -459,16 +615,25 @@ export function connect(
     t.tiles.push([y % n, x % n]);
   }
   for (const [cell, t] of touched) {
-    const hit = (it: BlockDef['items'][number]) => {
-      if (!isRectItem(it) || (it.kind !== 'wall' && it.kind !== 'cover')) return false;
-      const [x, y, w, h] = it.rect;
-      return t.tiles.some(([ty, tx]) => tx + 1 > x && tx < x + w && ty + 1 > y && ty < y + h);
-    };
-    cell.placed = {
-      ...cell.placed,
-      ground: t.rows.map((r) => r.join('')),
-      items: cell.placed.items.filter((it) => !hit(it)),
-    };
+    cell.placed = { ...cell.placed, ground: t.rows.map((r) => r.join('')) };
+  }
+  // Walls and cover on cut tiles go, wherever their slice is (board coords).
+  const cutTiles = [...cut].map((i) => [Math.floor(i / W), i % W] as const);
+  for (let br = 0; br < rows; br++) {
+    for (let bc = 0; bc < cols; bc++) {
+      const cell = grid[br]![bc]!;
+      const hit = (it: BlockDef['items'][number]) => {
+        if (!isRectItem(it) || (it.kind !== 'wall' && it.kind !== 'cover')) return false;
+        const [x, y, w, h] = it.rect;
+        const gx = bc * n + x;
+        const gy = br * n + y;
+        return cutTiles.some(
+          ([ty, tx]) => tx + 1 > gx && tx < gx + w && ty + 1 > gy && ty < gy + h,
+        );
+      };
+      if (cell.placed.items.some(hit))
+        cell.placed = { ...cell.placed, items: cell.placed.items.filter((it) => !hit(it)) };
+    }
   }
   return [...cut].sort((a, b) => a - b).map((i) => [Math.floor(i / W), i % W] as [number, number]);
 }
@@ -486,4 +651,13 @@ export function blockTiles(br: number, bc: number): [number, number][] {
   const out: [number, number][] = [];
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) out.push([br * n + y, bc * n + x]);
   return out;
+}
+
+/**
+ * The block as placed at a cell, turned, before any cuts: for a big block, its slice for this
+ * slot (PHASE22). What board views draw.
+ */
+export function orientedSlot(g: GrownCell): BlockDef {
+  const turned = orientBlock(g.block, g.o);
+  return g.big ? sliceBlock(turned)[g.big.sr]![g.big.sc]! : turned;
 }

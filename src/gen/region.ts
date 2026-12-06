@@ -21,6 +21,8 @@ import type { Vec2 } from '../sim/core/vec';
 import { borderWalls, type MapDef, type SpawnPointDef, type WeatherKind } from '../sim/world/map';
 import {
   addBlockContent,
+  emptyContent,
+  extraContent,
   addPaintedBushes,
   addPaintedTrenches,
   paintedMist,
@@ -52,10 +54,12 @@ export function clipBlock(
 ): BlockDef | null {
   const n = BLOCK_CELLS;
   const block = grid[br]![bc]!.placed;
+  // Board coords: a big block's slice may hang a thing over the next slot (PHASE22).
+  const H = Math.floor(owner.length / w);
   const mine = (x: number, y: number) => {
-    const tx = Math.min(n - 1, Math.max(0, Math.floor(x)));
-    const ty = Math.min(n - 1, Math.max(0, Math.floor(y)));
-    return owner[(br * n + ty) * w + bc * n + tx] === index;
+    const gx = Math.min(w - 1, Math.max(0, bc * n + Math.floor(x)));
+    const gy = Math.min(H - 1, Math.max(0, br * n + Math.floor(y)));
+    return owner[gy * w + gx] === index;
   };
   let any = false;
   for (let y = 0; y < n && !any; y++) for (let x = 0; x < n && !any; x++) any = mine(x, y);
@@ -76,6 +80,12 @@ export function clipBlock(
     items.some((it) => it.kind === 'rally' && it.group === g.id),
   );
   return { ...block, items, groups };
+}
+
+/** One id prefix per block: all slices of a big block share theirs (PHASE22). */
+function prefixAt(grid: readonly (readonly GrownCell[])[], br: number, bc: number): string {
+  const big = grid[br]?.[bc]?.big;
+  return big ? `b${big.r}x${big.c}-` : `b${br}x${bc}-`;
 }
 
 export interface LevelMapOptions {
@@ -209,7 +219,13 @@ export function worldLevelMap(
           (guarded ? BLOCK_TUNING.carve.exitGuardWeight : 1),
       );
       placed.push({
-        pb: { block: clipped, col: bc, row: br, spawned: new Set(), prefix: `b${br}x${bc}-` },
+        pb: {
+          block: clipped,
+          col: bc,
+          row: br,
+          spawned: new Set(),
+          prefix: prefixAt(world.grid, br, bc),
+        },
         ox: bc * n - x0,
         oy: br * n - y0,
       });
@@ -220,18 +236,7 @@ export function worldLevelMap(
   let carry = 0;
   let spent = 0;
   const seed = mix(world.seed, 1000 + index);
-  const content: Content = {
-    walls,
-    cover: [],
-    concealment: [],
-    gates: [],
-    levers: [],
-    turrets: [],
-    mines: [],
-    squads: [],
-    capturePoints: [],
-    spawnPoints: [],
-  };
+  const content: Content = { ...emptyContent(), walls };
   placed.forEach((p, k) => {
     const share = shares[k]! + carry;
     const res = spendBudget(p.pb.block, Math.floor(share + 1e-6), mix(seed, k));
@@ -499,7 +504,8 @@ export function worldLevelMap(
       ? { weather: generateWeather(opts.weather, `${world.seed}:${index}`, w * cs, h * cs) }
       : {}),
     walls: content.walls,
-    water: waterRects(rows, cs),
+    water: [...waterRects(rows, cs), ...content.water],
+    ...extraContent(content),
     bounds,
     haze,
     cover: content.cover,

@@ -109,7 +109,8 @@ export function buildLevelMap(
           col: c,
           row: r,
           spawned: res.spawned,
-          prefix: `r${r}c${c}-`,
+          // (PHASE22) One prefix per big block: links between its slices hold.
+          prefix: g.big ? `r${g.big.r}c${g.big.c}-` : `r${r}c${c}-`,
         });
         cells[r]![c] = {
           blockId: g.block.id,
