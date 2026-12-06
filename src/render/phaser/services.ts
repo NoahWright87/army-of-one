@@ -28,6 +28,8 @@ export interface BattleSession {
    * lead-in. When present the scene never calls `step` on `world` itself.
    */
   driver?: SessionDriver;
+  /** A shared battle clock keeps running while either player is away. */
+  sharedClock?: boolean;
   /** (PHASE18) Extra things drawn over the world (the HQ's signs and labels). */
   overlay?: SessionOverlay;
   /** (PHASE18) While true the look-ahead holds still (an HQ sign is open: its buttons mustn't slide). */
