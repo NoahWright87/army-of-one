@@ -491,7 +491,7 @@ settings.subscribe((id) => {
     const v = settings.getString(INPUT_SETTING_IDS.touchAim);
     touchControls.setTapAim(v !== 'stick');
     touchControls.setDragAim(v === 'drag');
-    touchControls.setAimStick(v === 'stick' && !scheme().autoAim);
+    touchControls.setAimStick(v === 'stick');
   }
 });
 /** (07-b) The live soldier's input: keyboard/mouse or touch, optionally wrapped in auto-aim. */
@@ -516,7 +516,8 @@ function makeControls(
       settings.getBool(INPUT_SETTING_IDS.dragAccel),
       speed,
     );
-  touchControls.setAimStick(!tap && !sc.autoAim);
+  // The aim stick shows whenever it's picked; with auto-aim on, holding it takes over the aim.
+  touchControls.setAimStick(!tap);
   touchControls.setVisible(sc.touch);
   const toCanvas = (cx: number, cy: number) => {
     const r = scene.game.canvas.getBoundingClientRect();

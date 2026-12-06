@@ -47,6 +47,13 @@ const CSS = `
   background: rgba(120,190,255,0.12); }
 .aoo-touch .tapmark { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px;
   border-radius: 50%; border: 3px solid rgba(255,211,77,0.85); pointer-events: none; }
+/* Stick mode: faint resting sticks show where your thumbs go (they float to wherever you touch). */
+.aoo-touch .stick.ghost { opacity: .5; margin: 0; top: auto; bottom: 290px; }
+.aoo-touch .stick.ghost[hidden] { display: none; }
+.aoo-touch .stick.ghost.move { left: 40px; }
+.aoo-touch .stick.ghost.aim { left: auto; right: 40px; }
+.aoo-touch .stick.ghost .lbl { position: absolute; inset: 0; display: flex; align-items: center;
+  justify-content: center; font: 700 12px system-ui, sans-serif; color: #111; }
 /* (aim test) Drag aim: the finger's ring is only a touch marker; the reticle is elsewhere. */
 .aoo-touch.drag .tapmark { border-color: rgba(255,255,255,0.4); border-width: 2px; }
 .aoo-touch .firemark { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px;
@@ -127,6 +134,9 @@ export class TouchControls {
   private readonly interactBtn = el('button', 'interact', str('touch.interact'));
   private readonly sprintBtn = el('button', 'sprint', str('touch.sprint'));
   private aimStickOn = true;
+  /** Faint resting sticks showing where to put your thumbs (stick mode; floating sticks). */
+  private readonly moveGhost = el('div', 'stick ghost move');
+  private readonly aimGhost = el('div', 'stick aim ghost');
 
   constructor(parent: HTMLElement, onSettings: () => void) {
     injectStyle('aoo-touch-css', CSS);
@@ -157,8 +167,19 @@ export class TouchControls {
     this.sprintBtn.addEventListener('pointercancel', stopSprint);
     this.bindStick(leftZone, 'left');
     this.bindStick(rightZone, 'right');
-    this.root.append(leftZone, rightZone, this.interactBtn, this.sprintBtn, gear);
+    this.moveGhost.append(el('div', 'knob'), el('div', 'lbl', str('touch.move')));
+    this.aimGhost.append(el('div', 'knob'), el('div', 'lbl', str('touch.aim')));
+    this.root.append(
+      leftZone,
+      rightZone,
+      this.moveGhost,
+      this.aimGhost,
+      this.interactBtn,
+      this.sprintBtn,
+      gear,
+    );
     this.root.hidden = true;
+    this.syncGhosts();
     // No scrolling, pinch-zoom or pull-to-refresh while the controls are up.
     this.root.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
     parent.append(this.root);
@@ -179,6 +200,13 @@ export class TouchControls {
     this.tapAimOn = on;
     this.root.classList.toggle('tap', on);
     if (!on) this.endTap();
+    this.syncGhosts();
+  }
+
+  /** The resting sticks show only in stick mode, while that stick isn't held. */
+  private syncGhosts(): void {
+    this.moveGhost.hidden = this.tapAimOn || this.aimOnly || this.left !== null;
+    this.aimGhost.hidden = this.tapAimOn || !this.aimStickOn || this.right !== null;
   }
 
   /** (aim test) Drag aim on (tap mode must be on too): see `dragAimOn`. */
@@ -209,10 +237,11 @@ export class TouchControls {
     this.dragDelta = { x: 0, y: 0 };
   }
 
-  /** The right-hand aim stick (off while auto-aim aims for you). */
+  /** The right-hand aim stick (stick mode; with auto-aim, holding it takes over the aim). */
   setAimStick(on: boolean): void {
     this.aimStickOn = on;
     if (!on && this.right) this.endStick('right');
+    this.syncGhosts();
   }
 
   /** (PHASE20) Braced or deployed: no move stick; the first finger aims and fires. */
@@ -220,6 +249,7 @@ export class TouchControls {
     if (this.aimOnly === on) return;
     this.aimOnly = on;
     if (on) this.endStick('left');
+    this.syncGhosts();
   }
 
   setInteractVisible(on: boolean): void {
@@ -302,6 +332,7 @@ export class TouchControls {
       const p = { x: e.clientX, y: e.clientY };
       this[side] = { pointerId: e.pointerId, origin: p, thumb: p, el: stick };
       this.update(side);
+      this.syncGhosts();
     });
     zone.addEventListener('pointermove', (e) => {
       if (this.tapPointer === e.pointerId) {
@@ -369,5 +400,6 @@ export class TouchControls {
       this.move = { x: 0, y: 0 };
       this.ringSprint = false;
     } else this.aim = null;
+    this.syncGhosts();
   }
 }

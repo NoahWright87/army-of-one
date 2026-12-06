@@ -56,7 +56,8 @@ export class TouchInput implements InputSource {
 
   /** (PHASE12-d) Aiming by hand (a finger on the field): auto-aim yields. */
   manualAim(): boolean {
-    return this.controls.tap !== null;
+    // A finger on the reticle, or a thumb on the aim stick.
+    return this.controls.tap !== null || this.controls.aim !== null;
   }
 
   read(soldierPos: Vec2): SoldierInput {
