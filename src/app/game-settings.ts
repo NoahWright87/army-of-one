@@ -123,9 +123,9 @@ export function inputSettingDefs(): SettingDef[] {
       group: G,
       label: str('settings.input.touchAimOffset'),
       type: 'number',
-      default: 15,
+      default: 50,
       min: 0,
-      max: 80,
+      max: 120,
       step: 1,
     },
     {

@@ -1042,6 +1042,13 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   `input.dragAccel`; the thumb never covers it). Still to decide after the playtest: the
   defaults; whether scope zoom should come only from stance / a scope button rather than how far
   you aim; whether auto-aim should slow the reticle over targets (friction) instead of snapping.
+  Owner 2026-12-07: touch tap aim is a **giant aim stick**: the finger's place on a circle the
+  screen's short side across is a stick vector, aim = soldier + vector × reach (no camera in the
+  loop; the camera settles the reticle under the point). Reticle offset default 50 px; no finger
+  circle. Aim stick fire: a fire ring; **push** weapons (rifle, MG, shotgun, pistol) fire past it,
+  **release** weapons (sniper rifle, bazooka, tank shell, grenade) fire when you let go past it
+  (`src/content/fire-modes.ts`). Open: does release-fire also belong in tap mode (today any other
+  finger fires while held)?
 
 - **[Q71] Senses (PHASE21, owner 2026-11-26, to promote).** Wall muffling of sound: later, not
   now. A distant gunshot wakes dormant soldiers only as the noise builds: more and closer fire

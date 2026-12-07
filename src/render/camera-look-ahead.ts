@@ -238,6 +238,58 @@ export function screenAimWorld(
   return { x: c.x + (px - s.viewW / 2) / v.zoom, y: c.y + (py - s.viewH / 2) / v.zoom };
 }
 
+// ---- Touch: the whole screen is one giant aim stick ------------------------------------------
+//
+// The finger's place on a circle (the screen's shortest side across, centred) is a stick
+// vector `v` (length ≤ 1). The aim is the soldier + v × the reach: a pure function of the
+// finger, like an aim stick, so a still finger is a still aim whatever the camera does. The
+// camera is a pure function of `v` too, chosen so the reticle settles right where you point.
+
+export interface StickLookState extends Omit<LookState, 'aim' | 'aimDistance'> {
+  /** The finger on the giant stick: each axis −1..1, length ≤ 1. */
+  v: Vec2;
+}
+
+/**
+ * How far the giant stick's edge aims (world units). Steady for a still soldier or a walking
+ * one (no `still` bonus: starting to walk mustn't move the aim); a stance looks further. At
+ * least the short half-screen, so pointing at something on screen aims right at it.
+ */
+export function stickReach(
+  s: Pick<LookState, 'range' | 'look' | 'braced' | 'setUp' | 'viewW' | 'viewH' | 'baseZoom'>,
+): number {
+  const half = Math.min(s.viewW, s.viewH) / 2 / (s.baseZoom || 1);
+  return Math.max(lookReach({ ...s, still: false }), half);
+}
+
+/** The giant stick's vector, clamped to length 1. */
+export function clampStick(v: Vec2): Vec2 {
+  const len = Math.hypot(v.x, v.y);
+  return len > 1 ? { x: v.x / len, y: v.y / len } : { x: v.x, y: v.y };
+}
+
+/** Camera offset and zoom for the giant stick at `v`: the reticle settles `v` × the short half-screen from the centre. */
+export function stickLookView(s: StickLookState): { offset: Vec2; zoom: number; reach: number } {
+  const reach = stickReach(s);
+  const v = clampStick(s.v);
+  const len = Math.hypot(v.x, v.y);
+  const z = clamp((len - CAMERA.zoomFrom) / (1 - CAMERA.zoomFrom), 0, 1);
+  const maxZoom = s.scope === false ? 1 : s.look.maxZoom;
+  const zoom = s.baseZoom * (1 + (maxZoom - 1) * z * z * (3 - 2 * z));
+  // The short half-screen in world units at this zoom: aim = v × reach, the reticle at v × half.
+  const half = Math.min(s.viewW, s.viewH) / 2 / zoom;
+  const cap = s.look.keepInView ? Math.min(s.look.maxPan, CAMERA.meOnScreen) : s.look.maxPan;
+  const k = Math.max(0, reach - half);
+  const pan = Math.min(len * k, half * cap);
+  const offset = len > 1e-9 ? { x: (v.x / len) * pan, y: (v.y / len) * pan } : { x: 0, y: 0 };
+  if (s.braceAim !== undefined && len > 1e-9) {
+    const lean = CAMERA.braceShift * Math.max(0, Math.cos(Math.atan2(v.y, v.x) - s.braceAim));
+    offset.x += Math.cos(s.braceAim) * lean;
+    offset.y += Math.sin(s.braceAim) * lean;
+  }
+  return { offset, zoom, reach };
+}
+
 /** Phones: the zoom that keeps at least `CAMERA.minHalfView` world units on the short half-screen. */
 export function phoneFitZoom(cssW: number, cssH: number): number {
   return Math.min(1, Math.min(cssW, cssH) / 2 / CAMERA.minHalfView);

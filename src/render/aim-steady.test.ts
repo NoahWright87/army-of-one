@@ -11,6 +11,8 @@ import {
   lookView,
   screenAimWorld,
   screenLookView,
+  stickLookView,
+  stickReach,
   type ScreenLookState,
 } from './camera-look-ahead';
 import { smoothFollow } from './interp';
@@ -109,5 +111,49 @@ describe('steady aim (aim test)', () => {
     expect(dragGainFor(1.5, false, 0.05)).toBe(1.5);
     expect(dragGainFor(1.5, true, 0.05)).toBeLessThan(1.5);
     expect(dragGainFor(1.5, true, 2)).toBeGreaterThan(1.5);
+  });
+});
+
+describe('touch: the giant aim stick', () => {
+  const base = {
+    range: 700,
+    still: false,
+    braced: false,
+    setUp: false,
+    viewW: 390,
+    viewH: 844,
+    baseZoom: 0.6,
+  };
+  it('the reticle settles where the finger points, for every class and direction', () => {
+    for (const role of ['rifleman', 'gunner', 'sniper'] as const) {
+      for (const v of [
+        { x: 0.3, y: -0.2 },
+        { x: 0, y: -1 },
+        { x: -0.7, y: 0.7 },
+      ]) {
+        const s = { ...base, look: CLASS_LOOK[role], scope: true, v };
+        const view = stickLookView(s);
+        const reach = stickReach(s);
+        // The aim point relative to the camera, in screen px.
+        const sx = (v.x * reach - view.offset.x) * view.zoom;
+        const sy = (v.y * reach - view.offset.y) * view.zoom;
+        const half = Math.min(base.viewW, base.viewH) / 2;
+        const len = Math.hypot(v.x, v.y);
+        // Under the finger unless the pan cap keeps the soldier on screen (then it's further out).
+        if (Math.hypot(view.offset.x, view.offset.y) < 0.99 * len * (reach - half / view.zoom)) {
+          expect(Math.hypot(sx, sy)).toBeGreaterThan(len * half);
+        } else {
+          expect(sx).toBeCloseTo(v.x * half, 3);
+          expect(sy).toBeCloseTo(v.y * half, 3);
+        }
+      }
+    }
+  });
+  it('walking or standing still does not change how far it aims', () => {
+    // stickReach ignores the `still` bonus that lookReach adds.
+    const s = { ...base, look: CLASS_LOOK.rifleman };
+    const walking = { ...s, still: false };
+    const standing = { ...s, still: true };
+    expect(stickReach(standing)).toBe(stickReach(walking));
   });
 });

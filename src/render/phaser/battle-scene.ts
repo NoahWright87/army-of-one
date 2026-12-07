@@ -15,6 +15,8 @@ import {
   phoneFitZoom,
   screenAimWorld,
   screenLookView,
+  stickLookView,
+  stickReach,
   type ScreenLookState,
 } from '../camera-look-ahead';
 import { CAMERA, CLASS_LOOK } from '../../content/camera';
@@ -62,6 +64,12 @@ export class BattleScene extends Phaser.Scene implements AimHost {
     const map = this.world.map;
     return screenAimWorld(sl.pos, sl.state, px, py, map.width, map.height);
   }
+
+  /** Touch: how far the giant aim stick's edge aims (`stickReach`), from the last frame. */
+  aimReach(): number | null {
+    return this.stickReachNow;
+  }
+  private stickReachNow: number | null = null;
 
   private session!: BattleSession;
   private world!: World;
@@ -409,11 +417,14 @@ export class BattleScene extends Phaser.Scene implements AimHost {
       // (aim test) 'screen' look: by where the hand is on screen, so a still hand is a still view.
       const screen =
         !counting && display.aimLook === 'screen' ? (this.source.aimScreen?.() ?? null) : null;
+      // Touch: the finger on the giant aim stick decides the view (and the aim) directly.
+      const stick = counting ? null : (this.source.aimStick?.() ?? null);
       const goal = this.lookAhead(
         target,
         this.lookAim,
         counting ? undefined : this.lastInput.aimDistance,
         screen,
+        stick,
       );
       this.cam = smoothFollow(this.cam, goal, display.cameraSmoothing, deltaMs);
     } else {
@@ -743,6 +754,7 @@ export class BattleScene extends Phaser.Scene implements AimHost {
     aim: number,
     aimDistance?: number,
     screen: { x: number; y: number } | null = null,
+    stick: Vec2 | null = null,
   ): { x: number; y: number } {
     this.screenLook = null;
     // (PHASE18) The HQ holds the view still while a sign is open (its buttons mustn't slide).
@@ -774,6 +786,13 @@ export class BattleScene extends Phaser.Scene implements AimHost {
         viewH: cam.height,
         baseZoom: this.baseZoom,
       };
+      this.stickReachNow = stickReach(state);
+      if (stick) {
+        const v = stickLookView({ ...state, v: stick });
+        this.zoomGoal = v.zoom;
+        this.ahead = v.offset;
+        return { x: pos.x + v.offset.x, y: pos.y + v.offset.y };
+      }
       if (screen) {
         // (aim test) The hand's screen point decides the view; the aim point follows from it.
         const u = {

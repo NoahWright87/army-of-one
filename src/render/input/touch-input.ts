@@ -1,15 +1,19 @@
 /**
  * (07-b) Touch input source ([D41]): reads the on-screen sticks and buttons (`TouchControls`).
  * - Move: the left stick.
- * - Aim: the right stick's direction; pushed past `AIM_FIRE` it also fires (twin-stick style),
- *   and its length sets the throw distance for the Grenadier. Without the aim stick, the soldier
- *   keeps the last aim, or faces the way it moves.
- * - (PHASE18) Tap mode: dragging the reticle aims (auto-aim yields while it's held); another
- *   finger fires.
+ * - Aim: the right stick's direction; pushed past `AIM_FIRE` it fires, at once or on release
+ *   by weapon (`FIRE_MODES`), and its length sets the throw distance for the Grenadier. Without
+ *   the aim stick, the soldier keeps the last aim, or faces the way it moves.
+ * - (PHASE18) Tap mode: the finger on the reticle aims (auto-aim yields while it's held); the
+ *   whole screen is one giant aim stick (`stickLookView`), so a still finger is a still aim.
+ *   Another finger fires.
  * - Fire: another finger (tap mode), or the pushed aim stick. Interact: the interact button, shown only
  *   while a lever is in reach.
  * Usually wrapped in `AutoAimInput`, which overrides the aim when it has a target.
  */
+import { CAMERA } from '../../content/camera';
+import { FIRE_MODES, RELEASE_FIRE_TICKS, type WeaponKind } from '../../content/fire-modes';
+import { roleDef } from '../../content/roles';
 import type { Tuning } from '../../content/tuning';
 import type { Vec2 } from '../../sim/core/vec';
 import type { SoldierInput } from '../../sim/entities/soldier';
@@ -33,26 +37,37 @@ export class TouchInput implements InputSource {
   private view: WorldView | null = null;
   /** (PHASE20) Settled into a stance last view (so a new one turns the reticle across cover). */
   private wasSteady = false;
+  /** The aim stick was past its fire ring last read (a release fires an aimed shot). */
+  private armed = false;
+  /** Ticks left of a fire-on-release shot. */
+  private releaseTicks = 0;
 
   constructor(
     private readonly controls: TouchControls,
     private readonly opts: {
       tuning: Tuning;
-      /** (PHASE12-d) Screen (client px) → world, for tap-to-aim. */
-      toWorld?: (clientX: number, clientY: number) => Vec2 | null;
-      /** (aim test) Screen (client px) → canvas px, for `aimScreen`. */
-      toCanvas?: (clientX: number, clientY: number) => Vec2 | null;
+      /**
+       * The giant aim stick (client px): its centre (the view's) and radius (half the view's
+       * shorter side).
+       */
+      viewport?: () => { x: number; y: number; r: number } | null;
+      /** How far the giant stick's edge aims (world units; the scene's `aimReach`). */
+      aimReach?: () => number | null;
       /** (aim test) World units per client px right now (drag aim). */
       pxToWorld?: () => number;
     },
   ) {}
 
-  /** (aim test) The finger on the reticle (tap mode, not drag), in canvas px. */
-  aimScreen(): Vec2 | null {
+  /** Tap mode: the finger (lifted by the offset) on the giant aim stick, length ≤ 1. */
+  aimStick(): Vec2 | null {
     const c = this.controls;
     const at = c.tapAim;
     if (!at || c.dragAim) return null;
-    return this.opts.toCanvas?.(at.x, at.y) ?? null;
+    const vp = this.opts.viewport?.();
+    if (!vp || vp.r <= 0) return null;
+    const v = { x: (at.x - vp.x) / vp.r, y: (at.y - vp.y) / vp.r };
+    const len = Math.hypot(v.x, v.y);
+    return len > 1 ? { x: v.x / len, y: v.y / len } : v;
   }
 
   /** (PHASE12-d) Aiming by hand (a finger on the field): auto-aim yields. */
@@ -66,13 +81,13 @@ export class TouchInput implements InputSource {
     this.lastPos = soldierPos;
     const a = c.aim;
     const aLen = a ? Math.hypot(a.x, a.y) : 0;
-    // (PHASE18) Aiming by finger ([D158]): the reticle is wherever the finger is, like a mouse
-    // cursor. The camera pans and zooms toward the aim, so holding near the edge looks further.
+    // (PHASE18) Aiming by finger ([D158]): the whole screen is one giant aim stick. The aim is
+    // the soldier + the finger's stick vector × the reach (never read through the camera), and
+    // the camera settles so the reticle sits where you point (a little above the finger,
+    // `input.touchAimOffset`). Holding near the edge looks further.
     // (aim test) Drag aim: the reticle moves by the finger's movement, never sits under it.
     const dragging = c.dragAim && c.tap !== null;
-    // The reticle sits a little above the finger (`input.touchAimOffset`), so you can see it.
-    const at = c.tapAim;
-    const under = at && !c.dragAim ? (this.opts.toWorld?.(at.x, at.y) ?? null) : null;
+    const stick = this.aimStick();
     // (PHASE18) Letting go: the reticle comes back to its walking distance (same direction), so
     // the camera comes back to you. (Drag aim keeps it where you left it.)
     if (this.aiming && !c.tap && !c.dragAim) this.aimDistance = DEFAULT_AIM_DISTANCE;
@@ -92,9 +107,11 @@ export class TouchInput implements InputSource {
       const len = Math.hypot(ax, ay);
       if (len > 1e-6) this.aim = Math.atan2(ay, ax);
       this.aimDistance = Math.min(MAX_DRAG_AIM_DISTANCE, Math.max(30, len));
-    } else if (under) {
-      this.aim = Math.atan2(under.y - soldierPos.y, under.x - soldierPos.x);
-      this.aimDistance = Math.max(30, Math.hypot(under.x - soldierPos.x, under.y - soldierPos.y));
+    } else if (stick) {
+      const len = Math.hypot(stick.x, stick.y);
+      if (len > 1e-6) this.aim = Math.atan2(stick.y, stick.x);
+      const reach = this.opts.aimReach?.() ?? CAMERA.minReach;
+      this.aimDistance = Math.max(30, len * reach);
     } else if (aLen > 0.2 && a) {
       this.aim = Math.atan2(a.y, a.x);
       this.aimDistance = Math.max(60, aLen * this.opts.tuning.grenade.maxRange);
@@ -109,10 +126,36 @@ export class TouchInput implements InputSource {
       move: still ? { x: 0, y: 0 } : { x: c.move.x, y: c.move.y },
       aim: this.aim,
       aimDistance: this.aimDistance,
-      fire: c.fireHeld || aLen >= AIM_FIRE,
+      fire: c.fireHeld || this.stickFire(a !== null, aLen),
       interact: c.interactLatch.consume(),
       ...(c.sprintHeld ? { sprint: true } : {}),
     };
+  }
+
+  /**
+   * The aim stick's trigger: 'push' weapons fire while it's past `AIM_FIRE`; 'release' weapons
+   * fire when you let go past it (back inside the ring first cancels).
+   */
+  private stickFire(held: boolean, aLen: number): boolean {
+    const past = held && aLen >= AIM_FIRE;
+    if (FIRE_MODES[this.weaponKind()] === 'push') {
+      this.armed = false;
+      this.releaseTicks = 0;
+      return past;
+    }
+    if (!held && this.armed) this.releaseTicks = RELEASE_FIRE_TICKS;
+    this.armed = past;
+    if (this.releaseTicks <= 0) return false;
+    this.releaseTicks--;
+    return true;
+  }
+
+  /** The live soldier's weapon right now (a Sniper's pistol or rifle). */
+  private weaponKind(): WeaponKind {
+    const me = this.liveSoldier();
+    if (!me) return 'rifle';
+    if (me.gun) return me.gun;
+    return me.roleId && roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle';
   }
 
   /** The reticle sits along the aim, at the aim distance. */

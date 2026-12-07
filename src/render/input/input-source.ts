@@ -27,10 +27,17 @@ export interface InputSource {
    * on the reticle. Null when the aim isn't a screen point (auto-aim, aim stick, drag, no finger).
    */
   aimScreen?(): Vec2 | null;
+  /**
+   * Touch: the finger on the giant aim stick (the whole screen, `stickLookView`), each axis
+   * −1..1. Null when no finger aims that way.
+   */
+  aimStick?(): Vec2 | null;
 }
 
 /** (aim test) A scene that can map a screen point to its settled aim point (`screenAimWorld`). */
 export interface AimHost {
   /** Null: use the camera as it is now. */
   aimWorldAt?(px: number, py: number): Vec2 | null;
+  /** Touch: how far the giant aim stick's edge aims right now (`stickReach`); null: unknown. */
+  aimReach?(): number | null;
 }

@@ -332,6 +332,10 @@ export class AutoAimInput implements InputSource {
     return this.target ? null : (this.base.aimScreen?.() ?? null);
   }
 
+  aimStick(): Vec2 | null {
+    return this.target ? null : (this.base.aimStick?.() ?? null);
+  }
+
   observe(view: WorldView): void {
     if (this.view && this.view.tick !== view.tick) {
       this.prevSoldiers = new Map([

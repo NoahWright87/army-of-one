@@ -520,14 +520,6 @@ function makeControls(
   // The aim stick shows whenever it's picked; with auto-aim on, holding it takes over the aim.
   touchControls.setAimStick(!tap);
   touchControls.setVisible(sc.touch);
-  const toCanvas = (cx: number, cy: number) => {
-    const r = scene.game.canvas.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return null;
-    return {
-      x: ((cx - r.left) * scene.scale.width) / r.width,
-      y: ((cy - r.top) * scene.scale.height) / r.height,
-    };
-  };
   // (aim test) Canvas px → aim point: the settled camera's, when the scene offers it.
   const canvasToWorld = (px: number, py: number) => {
     const settled = (scene as Phaser.Scene & AimHost).aimWorldAt?.(px, py);
@@ -535,17 +527,26 @@ function makeControls(
     const p = scene.cameras.main.getWorldPoint(px, py);
     return { x: p.x, y: p.y };
   };
-  const toWorld = (cx: number, cy: number) => {
-    const p = toCanvas(cx, cy);
-    return p ? canvasToWorld(p.x, p.y) : null;
-  };
   const pxToWorld = () => {
     const r = scene.game.canvas.getBoundingClientRect();
     const zoom = scene.cameras.main.zoom || 1;
     return r.width > 0 ? scene.scale.width / r.width / zoom : 1 / zoom;
   };
   const base: InputSource = sc.touch
-    ? new TouchInput(touchControls, { tuning, toWorld, toCanvas, pxToWorld })
+    ? new TouchInput(touchControls, {
+        tuning,
+        pxToWorld,
+        viewport: () => {
+          const r = scene.game.canvas.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return null;
+          return {
+            x: r.left + r.width / 2,
+            y: r.top + r.height / 2,
+            r: Math.min(r.width, r.height) / 2,
+          };
+        },
+        aimReach: () => (scene as Phaser.Scene & AimHost).aimReach?.() ?? null,
+      })
     : new KeyboardMouseInput(scene, canvasToWorld);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source =

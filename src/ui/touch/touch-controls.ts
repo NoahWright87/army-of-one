@@ -9,12 +9,15 @@
 import { str } from '../../content/strings';
 import type { Vec2 } from '../../sim/core/vec';
 import { PressLatch } from '../../render/input/input-math';
+import { AIM_FIRE } from '../../render/input/touch-input';
 import { el, injectStyle } from '../dom';
 import { knobOffset, sprintRingReached, stickVector, type StickConfig } from './stick-math';
 
 const STICK: StickConfig = { radius: 56, deadZone: 0.15 };
 /** (PHASE17) Pushing the move stick past this × its radius sprints ([D144]). */
 const SPRINT_RING = 1.45;
+/** The aim stick fires past this ring (px from its centre): `AIM_FIRE` after the dead zone. */
+const FIRE_RING = STICK.radius * STICK.deadZone + AIM_FIRE * STICK.radius * (1 - STICK.deadZone);
 /** (PHASE18) A touch this close to the reticle (client px) grabs it. */
 const GRAB_RADIUS = 64; // TUNE
 /** (aim test) Drag aim: the finger needn't cover the reticle, so it grabs from further away. */
@@ -44,8 +47,13 @@ const CSS = `
   border-radius: 50%; border: 2px dashed rgba(120,190,255,0.45); pointer-events: none; }
 .aoo-touch .stick.sprinting .ring { border-style: solid; border-color: rgba(120,190,255,0.95);
   background: rgba(120,190,255,0.12); }
-.aoo-touch .tapmark { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px;
-  border-radius: 50%; border: 3px solid rgba(255,211,77,0.85); pointer-events: none; }
+/* The aim stick's fire ring: past it, it fires (at once, or on letting go for aimed shots). */
+.aoo-touch .firering { position: absolute; left: 50%; top: 50%;
+  width: ${Math.round(FIRE_RING * 2)}px; height: ${Math.round(FIRE_RING * 2)}px;
+  margin: -${Math.round(FIRE_RING)}px 0 0 -${Math.round(FIRE_RING)}px;
+  border-radius: 50%; border: 2px dashed rgba(255,120,90,0.5); pointer-events: none; }
+.aoo-touch .stick.armed .firering { border-style: solid; border-color: rgba(255,110,80,0.95);
+  background: rgba(255,90,60,0.15); }
 /* Stick mode: faint resting sticks show where your thumbs go (they float to wherever you touch). */
 .aoo-touch .stick.ghost { opacity: .5; margin: 0; top: auto; bottom: 110px; }
 .aoo-touch .stick.ghost[hidden] { display: none; }
@@ -54,8 +62,6 @@ const CSS = `
 .aoo-touch .stick.ghost.aim { left: auto; right: 16px; }
 .aoo-touch .stick.ghost .lbl { position: absolute; inset: 0; display: flex; align-items: center;
   justify-content: center; font: 700 12px system-ui, sans-serif; color: #111; }
-/* (aim test) Drag aim: the finger's ring is only a touch marker; the reticle is elsewhere. */
-.aoo-touch.drag .tapmark { border-color: rgba(255,255,255,0.4); border-width: 2px; }
 .aoo-touch .firemark { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px;
   border-radius: 50%; background: rgba(255,90,60,0.35); border: 2px solid rgba(255,120,90,0.9);
   pointer-events: none; }
@@ -99,7 +105,6 @@ export class TouchControls {
   }
   /** (PHASE18) Where the reticle is on screen (client px), for grabbing it. Set by the app. */
   reticle: (() => Vec2 | null) | null = null;
-  private tapEl: HTMLDivElement | null = null;
   private tapPointer: number | null = null;
   private tapAimOn = false;
   /**
@@ -165,7 +170,11 @@ export class TouchControls {
       el('div', 'knob'),
       el('div', 'lbl', str('touch.move')),
     );
-    this.aimGhost.append(el('div', 'knob'), el('div', 'lbl', str('touch.aim')));
+    this.aimGhost.append(
+      el('div', 'firering'),
+      el('div', 'knob'),
+      el('div', 'lbl', str('touch.aim')),
+    );
     this.root.append(leftZone, rightZone, this.moveGhost, this.aimGhost, this.interactBtn, gear);
     this.root.hidden = true;
     this.syncGhosts();
@@ -216,8 +225,6 @@ export class TouchControls {
   }
 
   private endTap(): void {
-    this.tapEl?.remove();
-    this.tapEl = null;
     this.tap = null;
     this.tapPointer = null;
     this.tapFires = false;
@@ -294,9 +301,6 @@ export class TouchControls {
             this.dragLast = { x: e.clientX, y: e.clientY, t: e.timeStamp };
             this.dragDelta = { x: 0, y: 0 };
           }
-          this.tapEl = el('div', 'tapmark');
-          this.root.append(this.tapEl);
-          this.placeTap();
           return;
         }
         if (this.left || this.tapPointer !== null) {
@@ -314,7 +318,7 @@ export class TouchControls {
       e.preventDefault();
       zone.setPointerCapture?.(e.pointerId);
       const stick = el('div', side === 'left' ? 'stick' : 'stick aim');
-      if (side === 'left') stick.append(el('div', 'ring'));
+      stick.append(el('div', side === 'left' ? 'ring' : 'firering'));
       stick.append(el('div', 'knob'));
       stick.style.left = `${e.clientX}px`;
       stick.style.top = `${e.clientY}px`;
@@ -336,7 +340,6 @@ export class TouchControls {
           this.dragLast = { x: e.clientX, y: e.clientY, t: e.timeStamp };
         }
         this.tap = { x: e.clientX, y: e.clientY };
-        this.placeTap();
         return;
       }
       const a = this[side];
@@ -360,12 +363,6 @@ export class TouchControls {
     zone.addEventListener('pointercancel', end);
   }
 
-  private placeTap(): void {
-    if (!this.tapEl || !this.tap) return;
-    this.tapEl.style.left = `${this.tap.x}px`;
-    this.tapEl.style.top = `${this.tap.y}px`;
-  }
-
   private update(side: 'left' | 'right'): void {
     const a = this[side];
     if (!a) return;
@@ -378,7 +375,10 @@ export class TouchControls {
       this.move = v;
       this.ringSprint = sprintRingReached(a.origin, a.thumb, STICK.radius * SPRINT_RING);
       a.el.classList.toggle('sprinting', this.ringSprint);
-    } else this.aim = v;
+    } else {
+      this.aim = v;
+      a.el.classList.toggle('armed', Math.hypot(v.x, v.y) >= AIM_FIRE);
+    }
   }
 
   private endStick(side: 'left' | 'right'): void {
