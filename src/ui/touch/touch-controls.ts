@@ -23,8 +23,6 @@ const FIRE_RING =
   AIM_STICK.radius * AIM_STICK.deadZone + AIM_FIRE * AIM_STICK.radius * (1 - AIM_STICK.deadZone);
 /** (PHASE18) A touch this close to the reticle (client px) grabs it. */
 const GRAB_RADIUS = 64; // TUNE
-/** (aim test) Drag aim: the finger needn't cover the reticle, so it grabs from further away. */
-const DRAG_GRAB_RADIUS = 130; // TUNE
 
 const CSS = `
 .aoo-touch { position: fixed; inset: 0; z-index: 20; pointer-events: none; user-select: none;
@@ -111,19 +109,6 @@ export class TouchControls {
   reticle: (() => Vec2 | null) | null = null;
   private tapPointer: number | null = null;
   private tapAimOn = false;
-  /**
-   * (aim test) Drag aim (trackpad style): the grabbed reticle moves by how far the finger moves
-   * (× `dragCurve`), instead of sitting under it. `TouchInput` takes the movement each tick.
-   */
-  private dragAimOn = false;
-  /** Gain for a finger moving this fast (client px per ms). Set by the app. */
-  dragCurve: (speed: number) => number = () => 1;
-  /** The reticle's world point (set by the app), so a drag starts from where it's drawn. */
-  reticleWorld: (() => Vec2 | null) | null = null;
-  /** Where the reticle was (world) when it was grabbed; TouchInput starts from there. */
-  dragStart: Vec2 | null = null;
-  private dragDelta: Vec2 = { x: 0, y: 0 };
-  private dragLast: { x: number; y: number; t: number } | null = null;
   /** (PHASE18) Fingers that fire while held (tap mode). */
   private readonly firing = new Map<number, HTMLDivElement>();
   /** The aiming finger also fires (it came down while moving, like the old tap-to-aim). */
@@ -211,30 +196,10 @@ export class TouchControls {
     this.aimGhost.hidden = this.tapAimOn || !this.aimStickOn || this.right !== null;
   }
 
-  /** (aim test) Drag aim on (tap mode must be on too): see `dragAimOn`. */
-  setDragAim(on: boolean): void {
-    this.dragAimOn = on;
-    this.root.classList.toggle('drag', on);
-  }
-
-  get dragAim(): boolean {
-    return this.dragAimOn;
-  }
-
-  /** (aim test) The finger's movement since the last call (client px, gain applied). */
-  takeDrag(): Vec2 {
-    const d = this.dragDelta;
-    this.dragDelta = { x: 0, y: 0 };
-    return d;
-  }
-
   private endTap(): void {
     this.tap = null;
     this.tapPointer = null;
     this.tapFires = false;
-    this.dragStart = null;
-    this.dragLast = null;
-    this.dragDelta = { x: 0, y: 0 };
   }
 
   /** The right-hand aim stick (stick mode; with auto-aim, holding it takes over the aim). */
@@ -277,10 +242,10 @@ export class TouchControls {
   private nearReticle(x: number, y: number): Vec2 | null {
     const r = this.reticle?.() ?? null;
     if (!r) return null;
-    const radius = this.dragAimOn ? DRAG_GRAB_RADIUS : GRAB_RADIUS;
+    const radius = GRAB_RADIUS;
     // Judged from where the finger aims (lifted), so a touch just below the reticle grabs it
     // without a jump.
-    const lift = this.dragAimOn ? 0 : this.tapLift();
+    const lift = this.tapLift();
     return Math.hypot(x - r.x, y - lift - r.y) <= radius ? r : null;
   }
 
@@ -300,11 +265,6 @@ export class TouchControls {
           this.tapPointer = e.pointerId;
           this.tapFires = moving || this.aimOnly;
           this.tap = { x: e.clientX, y: e.clientY };
-          if (this.dragAimOn) {
-            this.dragStart = this.reticleWorld?.() ?? null;
-            this.dragLast = { x: e.clientX, y: e.clientY, t: e.timeStamp };
-            this.dragDelta = { x: 0, y: 0 };
-          }
           return;
         }
         if (this.left || this.tapPointer !== null) {
@@ -334,15 +294,6 @@ export class TouchControls {
     });
     zone.addEventListener('pointermove', (e) => {
       if (this.tapPointer === e.pointerId) {
-        const last = this.dragLast;
-        if (this.dragAimOn && last) {
-          const dx = e.clientX - last.x;
-          const dy = e.clientY - last.y;
-          const dt = Math.max(1, e.timeStamp - last.t);
-          const k = this.dragCurve(Math.hypot(dx, dy) / dt);
-          this.dragDelta = { x: this.dragDelta.x + dx * k, y: this.dragDelta.y + dy * k };
-          this.dragLast = { x: e.clientX, y: e.clientY, t: e.timeStamp };
-        }
         this.tap = { x: e.clientX, y: e.clientY };
         return;
       }

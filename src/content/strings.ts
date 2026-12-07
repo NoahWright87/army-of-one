@@ -331,10 +331,7 @@ export const STRINGS = {
   'settings.input.touchAim': 'Touch aiming',
   'settings.input.touchAim.tap': 'Drag the reticle to aim, tap to fire',
   'settings.input.touchAim.stick': 'Aim stick',
-  'settings.input.touchAim.drag': 'Trackpad: drag near the reticle, it moves with your finger',
   'settings.input.touchAimOffset': 'Reticle above your finger (px)',
-  'settings.input.dragGain': 'Trackpad speed',
-  'settings.input.dragAccel': 'Trackpad acceleration (slow = fine)',
   'settings.input.autoAimRole': 'Auto-aim: {role}',
   // (07-a) Results screen + replay ([D42])
   'results.deaths': 'Deaths',

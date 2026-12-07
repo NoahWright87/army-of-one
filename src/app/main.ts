@@ -122,7 +122,6 @@ import {
   cycleSpeed,
   GAME_SETTING_IDS,
   gameSettingDefs,
-  dragGainFor,
   INPUT_SETTING_IDS,
   autoAimRoleSetting,
   inputSettingDefs,
@@ -490,7 +489,6 @@ settings.subscribe((id) => {
   if (id === INPUT_SETTING_IDS.touchAim) {
     const v = settings.getString(INPUT_SETTING_IDS.touchAim);
     touchControls.setTapAim(v !== 'stick');
-    touchControls.setDragAim(v === 'drag');
     touchControls.setAimStick(v === 'stick');
   }
 });
@@ -508,15 +506,7 @@ function makeControls(
   const touchAim = settings.getString(INPUT_SETTING_IDS.touchAim);
   const tap = touchAim !== 'stick';
   touchControls.setTapAim(tap);
-  // (aim test) Trackpad-style drag aim.
-  touchControls.setDragAim(touchAim === 'drag');
   touchControls.tapLift = () => settings.getNumber(INPUT_SETTING_IDS.touchAimOffset);
-  touchControls.dragCurve = (speed) =>
-    dragGainFor(
-      settings.getNumber(INPUT_SETTING_IDS.dragGain),
-      settings.getBool(INPUT_SETTING_IDS.dragAccel),
-      speed,
-    );
   // The aim stick shows whenever it's picked; with auto-aim on, holding it takes over the aim.
   touchControls.setAimStick(!tap);
   touchControls.setVisible(sc.touch);
@@ -527,15 +517,9 @@ function makeControls(
     const p = scene.cameras.main.getWorldPoint(px, py);
     return { x: p.x, y: p.y };
   };
-  const pxToWorld = () => {
-    const r = scene.game.canvas.getBoundingClientRect();
-    const zoom = scene.cameras.main.zoom || 1;
-    return r.width > 0 ? scene.scale.width / r.width / zoom : 1 / zoom;
-  };
   const base: InputSource = sc.touch
     ? new TouchInput(touchControls, {
         tuning,
-        pxToWorld,
         viewport: () => {
           const r = scene.game.canvas.getBoundingClientRect();
           if (r.width <= 0 || r.height <= 0) return null;
@@ -546,12 +530,12 @@ function makeControls(
           };
         },
         aimReach: () => (scene as Phaser.Scene & AimHost).aimReach?.() ?? null,
+        fingerAim: (pos, v) => (scene as Phaser.Scene & AimHost).fingerAimWorld?.(pos, v) ?? null,
       })
     : new KeyboardMouseInput(scene, canvasToWorld);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source =
     !sc.autoAim || opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
-  touchControls.reticleWorld = () => source.pointerWorld();
   // (PHASE18) Tap mode grabs the reticle where it's drawn ([D158]).
   touchControls.reticle = () => {
     const w = source.pointerWorld();

@@ -290,6 +290,55 @@ export function stickLookView(s: StickLookState): { offset: Vec2; zoom: number; 
   return { offset, zoom, reach };
 }
 
+// ---- Touch: the reticle rides above the finger ---------------------------------------------
+//
+// Tap aim: wherever the finger is, the reticle sits right there (`input.touchAimOffset` above
+// it). How far out that aims comes from the giant stick (the finger on a circle the screen's
+// short side across, × the reach); the camera goes wherever puts that aim point under the
+// finger. Both are pure functions of the finger and the soldier: a still finger is a still aim.
+
+export interface FingerLookState extends Omit<LookState, 'aim' | 'aimDistance'> {
+  /** The (lifted) finger from the screen centre, in short half-screens (not clamped). */
+  v: Vec2;
+}
+
+/** Camera offset and zoom that put the finger's aim point (`aim`, from the soldier) under it. */
+export function fingerLookView(s: FingerLookState): {
+  offset: Vec2;
+  zoom: number;
+  aim: Vec2;
+  /** The finger from the camera centre (world units). */
+  under: Vec2;
+} {
+  const len = Math.hypot(s.v.x, s.v.y);
+  const inside = Math.min(1, len);
+  const z = clamp((inside - CAMERA.zoomFrom) / (1 - CAMERA.zoomFrom), 0, 1);
+  const maxZoom = s.scope === false ? 1 : s.look.maxZoom;
+  const zoom = s.baseZoom * (1 + (maxZoom - 1) * z * z * (3 - 2 * z));
+  const half = Math.min(s.viewW, s.viewH) / 2 / zoom;
+  let reach = stickReach(s);
+  // Keep the soldier on screen (the Sniper's scope may leave them behind).
+  if (s.look.keepInView) reach = Math.min(reach, (1 + CAMERA.meOnScreen) * half);
+  const k = len > 1e-9 ? (inside * reach) / len : 0;
+  const aim = { x: s.v.x * k, y: s.v.y * k };
+  const under = { x: s.v.x * half, y: s.v.y * half };
+  return { offset: { x: aim.x - under.x, y: aim.y - under.y }, zoom, aim, under };
+}
+
+/** The world point the finger aims at: under it once the camera (kept inside the map) is there. */
+export function fingerAimWorld(pos: Vec2, s: FingerLookState, mapW: number, mapH: number): Vec2 {
+  const f = fingerLookView(s);
+  const c = clampCameraCentre(
+    { x: pos.x + f.offset.x, y: pos.y + f.offset.y },
+    f.zoom,
+    s.viewW,
+    s.viewH,
+    mapW,
+    mapH,
+  );
+  return { x: c.x + f.under.x, y: c.y + f.under.y };
+}
+
 /** Phones: the zoom that keeps at least `CAMERA.minHalfView` world units on the short half-screen. */
 export function phoneFitZoom(cssW: number, cssH: number): number {
   return Math.min(1, Math.min(cssW, cssH) / 2 / CAMERA.minHalfView);

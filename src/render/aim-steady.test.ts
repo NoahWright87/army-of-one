@@ -5,13 +5,14 @@
  */
 import { describe, expect, it } from 'vitest';
 import { CAMERA, CLASS_LOOK } from '../content/camera';
-import { dragGainFor } from '../app/game-settings';
 import {
   clampCameraCentre,
   lookView,
   screenAimWorld,
   screenLookView,
   stickLookView,
+  fingerAimWorld,
+  fingerLookView,
   stickReach,
   type ScreenLookState,
 } from './camera-look-ahead';
@@ -106,12 +107,6 @@ describe('steady aim (aim test)', () => {
     // A map narrower than the view: centred.
     expect(clampCameraCentre({ x: 0, y: 0 }, 1, W, H, 1000, 600).x).toBe(500);
   });
-
-  it('trackpad drag: slow drags are finer than fast ones', () => {
-    expect(dragGainFor(1.5, false, 0.05)).toBe(1.5);
-    expect(dragGainFor(1.5, true, 0.05)).toBeLessThan(1.5);
-    expect(dragGainFor(1.5, true, 2)).toBeGreaterThan(1.5);
-  });
 });
 
 describe('touch: the giant aim stick', () => {
@@ -155,5 +150,56 @@ describe('touch: the giant aim stick', () => {
     const walking = { ...s, still: false };
     const standing = { ...s, still: true };
     expect(stickReach(standing)).toBe(stickReach(walking));
+  });
+});
+
+describe('touch: the reticle rides above the finger', () => {
+  const base = {
+    range: 700,
+    still: true,
+    braced: false,
+    setUp: false,
+    viewW: 390,
+    viewH: 844,
+    baseZoom: 0.6,
+    scope: true,
+  };
+  const fingers = [
+    { x: 0.3, y: -0.2 },
+    { x: 0, y: -1 },
+    { x: 0.9, y: -1.8 }, // a top corner, past the circle
+    { x: -0.7, y: 0.7 },
+  ];
+  it('the aim point is right under the finger, wherever it is, for every class', () => {
+    for (const role of ['rifleman', 'gunner', 'sniper'] as const) {
+      for (const v of fingers) {
+        const s = { ...base, look: CLASS_LOOK[role], v };
+        const f = fingerLookView(s);
+        // Screen px of the aim point from the screen centre = the finger's.
+        const half = Math.min(base.viewW, base.viewH) / 2;
+        expect((f.aim.x - f.offset.x) * f.zoom).toBeCloseTo(v.x * half, 6);
+        expect((f.aim.y - f.offset.y) * f.zoom).toBeCloseTo(v.y * half, 6);
+      }
+    }
+  });
+  it('a rifleman stays on screen; a still finger is a still aim', () => {
+    for (const v of fingers) {
+      const f = fingerLookView({ ...base, look: CLASS_LOOK.rifleman, v });
+      expect(Math.abs(f.offset.x * f.zoom)).toBeLessThanOrEqual(base.viewW / 2);
+      expect(Math.abs(f.offset.y * f.zoom)).toBeLessThanOrEqual(base.viewH / 2);
+    }
+    const s = { ...base, look: CLASS_LOOK.sniper, v: { x: 0.4, y: -0.8 } };
+    expect(fingerAimWorld({ x: 800, y: 3000 }, s, 1600, 5400)).toEqual(
+      fingerAimWorld({ x: 800, y: 3000 }, s, 1600, 5400),
+    );
+  });
+  it('at the map edge the camera stops, and the aim is still the point under the finger', () => {
+    const s = { ...base, look: CLASS_LOOK.rifleman, v: { x: 0, y: 0.8 } };
+    // Soldier near the bottom edge, finger below the centre: the camera can't go further down.
+    const pos = { x: 800, y: 5400 };
+    const w = fingerAimWorld(pos, s, 1600, 5450);
+    const f = fingerLookView(s);
+    const camY = 5450 - base.viewH / 2 / f.zoom;
+    expect(w.y).toBeCloseTo(camY + f.under.y, 6);
   });
 });

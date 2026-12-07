@@ -25,8 +25,6 @@ import type { InputSource } from './input-source';
 export const AIM_FIRE = 0.6;
 /** Reticle distance when nothing else says how far (world units). */
 const DEFAULT_AIM_DISTANCE = 220;
-/** (aim test) Drag aim goes no further than this (world units; the camera caps the view). */
-const MAX_DRAG_AIM_DISTANCE = 3000;
 
 export class TouchInput implements InputSource {
   private aim = -Math.PI / 2;
@@ -51,26 +49,29 @@ export class TouchInput implements InputSource {
        * shorter side).
        */
       viewport?: () => { x: number; y: number; r: number } | null;
+      /** Tap aim: the world point a finger at `v` aims at (the scene's `fingerAimWorld`). */
+      fingerAim?: (pos: Vec2, v: Vec2) => Vec2 | null;
       /** How far the giant stick's edge aims (world units; the scene's `aimReach`). */
       aimReach?: () => number | null;
-      /** (aim test) World units per client px right now (drag aim). */
-      pxToWorld?: () => number;
     },
   ) {}
 
-  /** The aim stick, or (tap mode) the finger, lifted by the offset, on the giant aim stick; length ≤ 1. */
+  /** Stick mode: the aim stick (full tilt looks as far as the soldier can); length ≤ 1. */
   aimStick(): Vec2 | null {
-    const c = this.controls;
-    // Stick mode: the aim stick itself (full tilt looks as far as the soldier can).
-    const a = c.aim;
-    if (a) return Math.hypot(a.x, a.y) > 0.2 ? { x: a.x, y: a.y } : null;
-    const at = c.tapAim;
-    if (!at || c.dragAim) return null;
+    const a = this.controls.aim;
+    return a && Math.hypot(a.x, a.y) > 0.2 ? { x: a.x, y: a.y } : null;
+  }
+
+  /**
+   * Tap aim: the finger, lifted by the offset, from the screen centre in short half-screens
+   * (the giant aim stick; not clamped, so the camera can keep the reticle right there).
+   */
+  aimFinger(): Vec2 | null {
+    const at = this.controls.tapAim;
+    if (!at) return null;
     const vp = this.opts.viewport?.();
     if (!vp || vp.r <= 0) return null;
-    const v = { x: (at.x - vp.x) / vp.r, y: (at.y - vp.y) / vp.r };
-    const len = Math.hypot(v.x, v.y);
-    return len > 1 ? { x: v.x / len, y: v.y / len } : v;
+    return { x: (at.x - vp.x) / vp.r, y: (at.y - vp.y) / vp.r };
   }
 
   /** (PHASE12-d) Aiming by hand (a finger on the field): auto-aim yields. */
@@ -84,42 +85,36 @@ export class TouchInput implements InputSource {
     this.lastPos = soldierPos;
     const a = c.aim;
     const aLen = a ? Math.hypot(a.x, a.y) : 0;
-    // (PHASE18) Aiming by finger ([D158]): the whole screen is one giant aim stick. The aim is
-    // the soldier + the finger's stick vector × the reach (never read through the camera), and
-    // the camera settles so the reticle sits where you point (a little above the finger,
-    // `input.touchAimOffset`). Holding near the edge looks further.
-    // (aim test) Drag aim: the reticle moves by the finger's movement, never sits under it.
-    const dragging = c.dragAim && c.tap !== null;
-    const stick = this.aimStick();
+    // (PHASE18) Aiming by finger ([D158]): the whole screen is one giant aim stick. How far
+    // out it aims is the finger's place on it × the reach (never read through the camera), and
+    // the camera goes wherever keeps the reticle right above the finger
+    // (`input.touchAimOffset`, `fingerLookView`). Holding near the edge looks further.
+    const finger = this.aimFinger();
+    const stick = finger ? null : this.aimStick();
     // (PHASE18) Letting go: the reticle comes back to its walking distance (same direction), so
-    // the camera comes back to you. (Drag aim keeps it where you left it.)
-    if (this.aiming && !c.tap && !c.dragAim) this.aimDistance = DEFAULT_AIM_DISTANCE;
+    // the camera comes back to you.
+    if (this.aiming && !c.tap) this.aimDistance = DEFAULT_AIM_DISTANCE;
     this.aiming = c.tap !== null;
-    if (dragging) {
-      // Start from wherever the reticle was drawn (auto-aim's, if it had one).
-      if (c.dragStart) {
-        const w = c.dragStart;
-        this.aim = Math.atan2(w.y - soldierPos.y, w.x - soldierPos.x);
-        this.aimDistance = Math.max(30, Math.hypot(w.x - soldierPos.x, w.y - soldierPos.y));
-        c.dragStart = null;
-      }
-      const d = c.takeDrag();
-      const k = this.opts.pxToWorld?.() ?? 1;
-      const ax = Math.cos(this.aim) * this.aimDistance + d.x * k;
-      const ay = Math.sin(this.aim) * this.aimDistance + d.y * k;
-      const len = Math.hypot(ax, ay);
-      if (len > 1e-6) this.aim = Math.atan2(ay, ax);
-      this.aimDistance = Math.min(MAX_DRAG_AIM_DISTANCE, Math.max(30, len));
+    const at = finger ? this.opts.fingerAim?.(soldierPos, finger) : null;
+    if (at) {
+      this.aim = Math.atan2(at.y - soldierPos.y, at.x - soldierPos.x);
+      this.aimDistance = Math.max(30, Math.hypot(at.x - soldierPos.x, at.y - soldierPos.y));
+    } else if (finger) {
+      // No scene to ask (tests, the first frame): the giant stick alone.
+      const len = Math.hypot(finger.x, finger.y);
+      if (len > 1e-6) this.aim = Math.atan2(finger.y, finger.x);
+      const reach = this.opts.aimReach?.() ?? CAMERA.minReach;
+      this.aimDistance = Math.max(30, Math.min(1, len) * reach);
     } else if (stick) {
-      // The giant stick (tap mode) or the aim stick: full tilt is the soldier's whole look
-      // reach (a Sniper sees far); a Grenadier's aim stick, the throw range.
+      // The aim stick: full tilt is the soldier's whole look reach (a Sniper sees far); a
+      // Grenadier's, the throw range.
       const len = Math.hypot(stick.x, stick.y);
       if (len > 1e-6) this.aim = Math.atan2(stick.y, stick.x);
       const reach =
-        a && this.weaponKind() === 'grenade'
+        this.weaponKind() === 'grenade'
           ? this.opts.tuning.grenade.maxRange
           : (this.opts.aimReach?.() ?? CAMERA.minReach);
-      this.aimDistance = Math.max(a ? 60 : 30, len * reach);
+      this.aimDistance = Math.max(60, len * reach);
     } else if (Math.hypot(c.move.x, c.move.y) > 0.3) {
       this.aim = Math.atan2(c.move.y, c.move.x);
       this.aimDistance = DEFAULT_AIM_DISTANCE;

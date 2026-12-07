@@ -9,7 +9,6 @@ function fakeControls(lift = 0) {
     move: { x: 0, y: 0 },
     aim: null as { x: number; y: number } | null,
     tap: null as { x: number; y: number } | null,
-    dragAim: false,
     // The reticle sits `lift` px above the finger (input.touchAimOffset).
     get tapAim() {
       return this.tap ? { x: this.tap.x, y: this.tap.y - lift } : null;

@@ -16,6 +16,9 @@ import {
   screenAimWorld,
   screenLookView,
   stickLookView,
+  fingerAimWorld,
+  fingerLookView,
+  type FingerLookState,
   stickReach,
   type ScreenLookState,
 } from '../camera-look-ahead';
@@ -70,6 +73,16 @@ export class BattleScene extends Phaser.Scene implements AimHost {
     return this.stickReachNow;
   }
   private stickReachNow: number | null = null;
+
+  /** Touch, tap aim: the world point a finger at `v` aims at (`fingerAimWorld`). */
+  fingerAimWorld(pos: Vec2, v: Vec2): Vec2 | null {
+    const st = this.lookState;
+    if (!st) return null;
+    const map = this.world.map;
+    return fingerAimWorld(pos, { ...st, v }, map.width, map.height);
+  }
+  /** The last frame's look (class, stance, view), for `fingerAimWorld`. */
+  private lookState: Omit<FingerLookState, 'v'> | null = null;
 
   private session!: BattleSession;
   private world!: World;
@@ -419,14 +432,18 @@ export class BattleScene extends Phaser.Scene implements AimHost {
         !counting && display.aimLook === 'screen' ? (this.source.aimScreen?.() ?? null) : null;
       // Touch: the finger on the giant aim stick decides the view (and the aim) directly.
       const stick = counting ? null : (this.source.aimStick?.() ?? null);
+      const finger = counting ? null : (this.source.aimFinger?.() ?? null);
       const goal = this.lookAhead(
         target,
         this.lookAim,
         counting ? undefined : this.lastInput.aimDistance,
         screen,
         stick,
+        finger,
       );
-      this.cam = smoothFollow(this.cam, goal, display.cameraSmoothing, deltaMs);
+      // A finger on the reticle moves the camera directly: the reticle stays right above it.
+      this.cam = finger ? goal : smoothFollow(this.cam, goal, display.cameraSmoothing, deltaMs);
+      if (finger) this.zoomNow = this.zoomGoal;
     } else {
       this.zoomGoal = this.baseZoom;
     }
@@ -755,6 +772,7 @@ export class BattleScene extends Phaser.Scene implements AimHost {
     aimDistance?: number,
     screen: { x: number; y: number } | null = null,
     stick: Vec2 | null = null,
+    finger: Vec2 | null = null,
   ): { x: number; y: number } {
     this.screenLook = null;
     // (PHASE18) The HQ holds the view still while a sign is open (its buttons mustn't slide).
@@ -787,6 +805,13 @@ export class BattleScene extends Phaser.Scene implements AimHost {
         baseZoom: this.baseZoom,
       };
       this.stickReachNow = stickReach(state);
+      this.lookState = state;
+      if (finger) {
+        const f = fingerLookView({ ...state, v: finger });
+        this.zoomGoal = f.zoom;
+        this.ahead = f.offset;
+        return { x: pos.x + f.offset.x, y: pos.y + f.offset.y };
+      }
       if (stick) {
         const v = stickLookView({ ...state, v: stick });
         this.zoomGoal = v.zoom;

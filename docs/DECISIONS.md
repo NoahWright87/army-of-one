@@ -1037,14 +1037,14 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   options to compare: Camera → "Camera follows the aim by" (`aim.look`: **screen**, the new default,
   where the cursor/finger is on screen, top-down-shooter style; or **world**, the old way) and
   "Aim point" (`aim.lock`: **stays put** while the view glides, default; or **under the cursor**,
-  settles in ~0.4 s). Controls → Touch aiming gains **Trackpad** (`input.touchAim: drag`: drag near
-  the reticle, it moves by the finger's movement × `input.dragGain`, finer when slow with
-  `input.dragAccel`; the thumb never covers it). Still to decide after the playtest: the
+  settles in ~0.4 s). A **Trackpad** touch aim was tried and removed (owner: "the worst of all
+  of them"). Still to decide after the playtest: the
   defaults; whether scope zoom should come only from stance / a scope button rather than how far
   you aim; whether auto-aim should slow the reticle over targets (friction) instead of snapping.
   Owner 2026-12-07: touch tap aim is a **giant aim stick**: the finger's place on a circle the
   screen's short side across is a stick vector, aim = soldier + vector × reach (no camera in the
-  loop; the camera settles the reticle under the point). Reticle offset default 50 px; no finger
+  loop). The camera follows the finger directly so the reticle always sits the offset above it,
+  even where the map edge stops the camera (the aim is then the point under the finger). Reticle offset default 50 px; no finger
   circle. Aim stick fire: a fire ring; **push** weapons (rifle, MG, shotgun, pistol) fire past it,
   **release** weapons (sniper rifle, bazooka, tank shell, grenade) fire when you let go past it
   (`src/content/fire-modes.ts`). Open: does release-fire also belong in tap mode (today any other

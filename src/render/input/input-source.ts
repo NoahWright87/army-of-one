@@ -32,6 +32,11 @@ export interface InputSource {
    * −1..1. Null when no finger aims that way.
    */
   aimStick?(): Vec2 | null;
+  /**
+   * Touch, tap aim: the (lifted) finger from the screen centre in short half-screens (not
+   * clamped); the camera puts the reticle right there (`fingerLookView`). Null: no finger.
+   */
+  aimFinger?(): Vec2 | null;
 }
 
 /** (aim test) A scene that can map a screen point to its settled aim point (`screenAimWorld`). */
@@ -40,4 +45,6 @@ export interface AimHost {
   aimWorldAt?(px: number, py: number): Vec2 | null;
   /** Touch: how far the giant aim stick's edge aims right now (`stickReach`); null: unknown. */
   aimReach?(): number | null;
+  /** Touch, tap aim: the world point a finger at `v` aims at (`fingerAimWorld`); null: unknown. */
+  fingerAimWorld?(pos: Vec2, v: Vec2): Vec2 | null;
 }
