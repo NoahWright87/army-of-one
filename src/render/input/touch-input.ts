@@ -58,9 +58,12 @@ export class TouchInput implements InputSource {
     },
   ) {}
 
-  /** Tap mode: the finger (lifted by the offset) on the giant aim stick, length ≤ 1. */
+  /** The aim stick, or (tap mode) the finger, lifted by the offset, on the giant aim stick; length ≤ 1. */
   aimStick(): Vec2 | null {
     const c = this.controls;
+    // Stick mode: the aim stick itself (full tilt looks as far as the soldier can).
+    const a = c.aim;
+    if (a) return Math.hypot(a.x, a.y) > 0.2 ? { x: a.x, y: a.y } : null;
     const at = c.tapAim;
     if (!at || c.dragAim) return null;
     const vp = this.opts.viewport?.();
@@ -108,13 +111,15 @@ export class TouchInput implements InputSource {
       if (len > 1e-6) this.aim = Math.atan2(ay, ax);
       this.aimDistance = Math.min(MAX_DRAG_AIM_DISTANCE, Math.max(30, len));
     } else if (stick) {
+      // The giant stick (tap mode) or the aim stick: full tilt is the soldier's whole look
+      // reach (a Sniper sees far); a Grenadier's aim stick, the throw range.
       const len = Math.hypot(stick.x, stick.y);
       if (len > 1e-6) this.aim = Math.atan2(stick.y, stick.x);
-      const reach = this.opts.aimReach?.() ?? CAMERA.minReach;
-      this.aimDistance = Math.max(30, len * reach);
-    } else if (aLen > 0.2 && a) {
-      this.aim = Math.atan2(a.y, a.x);
-      this.aimDistance = Math.max(60, aLen * this.opts.tuning.grenade.maxRange);
+      const reach =
+        a && this.weaponKind() === 'grenade'
+          ? this.opts.tuning.grenade.maxRange
+          : (this.opts.aimReach?.() ?? CAMERA.minReach);
+      this.aimDistance = Math.max(a ? 60 : 30, len * reach);
     } else if (Math.hypot(c.move.x, c.move.y) > 0.3) {
       this.aim = Math.atan2(c.move.y, c.move.x);
       this.aimDistance = DEFAULT_AIM_DISTANCE;

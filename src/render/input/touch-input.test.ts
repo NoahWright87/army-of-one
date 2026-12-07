@@ -147,3 +147,16 @@ describe('aim stick firing by weapon', () => {
     expect(input.read({ x: 0, y: 0 }).fire).toBe(true);
   });
 });
+
+describe('the aim stick looks as far as the soldier can', () => {
+  it('full tilt aims at the look reach (a Sniper sees far); a grenade at its throw range', () => {
+    const c = fakeControls();
+    const input = make(c);
+    withGun(input, 'sniper', 'sniper');
+    c.aim = { x: 0, y: -1 };
+    expect(input.read({ x: 0, y: 0 }).aimDistance).toBeCloseTo(REACH);
+    expect(input.aimStick()).toEqual({ x: 0, y: -1 });
+    withGun(input, undefined, 'grenadier');
+    expect(input.read({ x: 0, y: 0 }).aimDistance).toBeCloseTo(DEFAULT_TUNING.grenade.maxRange);
+  });
+});

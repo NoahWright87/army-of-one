@@ -14,10 +14,13 @@ import { el, injectStyle } from '../dom';
 import { knobOffset, sprintRingReached, stickVector, type StickConfig } from './stick-math';
 
 const STICK: StickConfig = { radius: 56, deadZone: 0.15 };
+/** The aim stick is bigger: finer aim over a long look reach. */
+const AIM_STICK: StickConfig = { radius: 80, deadZone: 0.12 }; // TUNE
 /** (PHASE17) Pushing the move stick past this × its radius sprints ([D144]). */
 const SPRINT_RING = 1.45;
 /** The aim stick fires past this ring (px from its centre): `AIM_FIRE` after the dead zone. */
-const FIRE_RING = STICK.radius * STICK.deadZone + AIM_FIRE * STICK.radius * (1 - STICK.deadZone);
+const FIRE_RING =
+  AIM_STICK.radius * AIM_STICK.deadZone + AIM_FIRE * AIM_STICK.radius * (1 - AIM_STICK.deadZone);
 /** (PHASE18) A touch this close to the reticle (client px) grabs it. */
 const GRAB_RADIUS = 64; // TUNE
 /** (aim test) Drag aim: the finger needn't cover the reticle, so it grabs from further away. */
@@ -35,7 +38,8 @@ const CSS = `
   border: 2px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.18); pointer-events: none; }
 .aoo-touch .knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
   margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,0.45); }
-.aoo-touch .stick.aim { border-color: rgba(255,211,77,0.55); }
+.aoo-touch .stick.aim { border-color: rgba(255,211,77,0.55); width: ${AIM_STICK.radius * 2}px;
+  height: ${AIM_STICK.radius * 2}px; margin: -${AIM_STICK.radius}px 0 0 -${AIM_STICK.radius}px; }
 .aoo-touch .stick.aim .knob { background: rgba(255,211,77,0.6); }
 /* (PHASE17) Tap-to-aim ([D144]): the first finger anywhere is the move stick; a second finger
    aims there (hold to fire). Pushing the stick out to its outer ring sprints. */
@@ -366,9 +370,9 @@ export class TouchControls {
   private update(side: 'left' | 'right'): void {
     const a = this[side];
     if (!a) return;
-    const v = stickVector(a.origin, a.thumb, STICK);
+    const v = stickVector(a.origin, a.thumb, side === 'left' ? STICK : AIM_STICK);
     // (PHASE17) The move stick's knob follows the thumb out to the sprint ring ([D144]).
-    const reach = side === 'left' ? STICK.radius * SPRINT_RING : STICK.radius;
+    const reach = side === 'left' ? STICK.radius * SPRINT_RING : AIM_STICK.radius;
     const k = knobOffset(a.origin, a.thumb, reach);
     (a.el.lastChild as HTMLElement).style.transform = `translate(${k.x}px, ${k.y}px)`;
     if (side === 'left') {
