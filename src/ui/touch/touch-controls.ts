@@ -47,10 +47,11 @@ const CSS = `
 .aoo-touch .tapmark { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px;
   border-radius: 50%; border: 3px solid rgba(255,211,77,0.85); pointer-events: none; }
 /* Stick mode: faint resting sticks show where your thumbs go (they float to wherever you touch). */
-.aoo-touch .stick.ghost { opacity: .5; margin: 0; top: auto; bottom: 290px; }
+.aoo-touch .stick.ghost { opacity: .5; margin: 0; top: auto; bottom: 110px; }
 .aoo-touch .stick.ghost[hidden] { display: none; }
-.aoo-touch .stick.ghost.move { left: 40px; }
-.aoo-touch .stick.ghost.aim { left: auto; right: 40px; }
+/* Low at the edges, just above the stance (left) and weapon (right) icons. */
+.aoo-touch .stick.ghost.move { left: 16px; }
+.aoo-touch .stick.ghost.aim { left: auto; right: 16px; }
 .aoo-touch .stick.ghost .lbl { position: absolute; inset: 0; display: flex; align-items: center;
   justify-content: center; font: 700 12px system-ui, sans-serif; color: #111; }
 /* (aim test) Drag aim: the finger's ring is only a touch marker; the reticle is elsewhere. */
@@ -87,6 +88,15 @@ export class TouchControls {
    * goes right under it.
    */
   tap: Vec2 | null = null;
+  /**
+   * How far above the finger the reticle sits (client px), so the finger doesn't hide it.
+   * Set by the app from `input.touchAimOffset`.
+   */
+  tapLift: () => number = () => 0;
+  /** Where the finger aims (client px): `tap`, lifted by `tapLift`. Null while no finger aims. */
+  get tapAim(): Vec2 | null {
+    return this.tap ? { x: this.tap.x, y: this.tap.y - this.tapLift() } : null;
+  }
   /** (PHASE18) Where the reticle is on screen (client px), for grabbing it. Set by the app. */
   reticle: (() => Vec2 | null) | null = null;
   private tapEl: HTMLDivElement | null = null;
@@ -257,7 +267,10 @@ export class TouchControls {
     const r = this.reticle?.() ?? null;
     if (!r) return null;
     const radius = this.dragAimOn ? DRAG_GRAB_RADIUS : GRAB_RADIUS;
-    return Math.hypot(x - r.x, y - r.y) <= radius ? r : null;
+    // Judged from where the finger aims (lifted), so a touch just below the reticle grabs it
+    // without a jump.
+    const lift = this.dragAimOn ? 0 : this.tapLift();
+    return Math.hypot(x - r.x, y - lift - r.y) <= radius ? r : null;
   }
 
   private bindStick(zone: HTMLDivElement, side: 'left' | 'right'): void {

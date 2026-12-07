@@ -47,6 +47,8 @@ export const INPUT_SETTING_IDS = {
   autoFire: 'input.autoFire',
   /** (PHASE12-d) Touch aiming without auto-aim: 'tap' (touch the field) or 'stick'. */
   touchAim: 'input.touchAim',
+  /** Touch aiming: the reticle sits this many px above the finger, so it isn't hidden. */
+  touchAimOffset: 'input.touchAimOffset',
   /** (aim test) Drag aim: reticle px moved per finger px. */
   dragGain: 'input.dragGain',
   /** (aim test) Drag aim: slow drags are finer, fast ones go further. */
@@ -115,6 +117,16 @@ export function inputSettingDefs(): SettingDef[] {
         { value: 'drag', label: str('settings.input.touchAim.drag') },
         { value: 'stick', label: str('settings.input.touchAim.stick') },
       ],
+    },
+    {
+      id: INPUT_SETTING_IDS.touchAimOffset,
+      group: G,
+      label: str('settings.input.touchAimOffset'),
+      type: 'number',
+      default: 15,
+      min: 0,
+      max: 80,
+      step: 1,
     },
     {
       id: INPUT_SETTING_IDS.dragGain,

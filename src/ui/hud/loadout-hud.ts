@@ -53,7 +53,7 @@ body.aoo-touch-mode .aoo-loadout .key { display: none; }
 /* The minimap shares the bottom-right corner on a desktop: it moves up while the weapon shows. */
 body.aoo-loadout-on .aoo-minimap { bottom: 114px; }
 body.aoo-touch-mode.aoo-loadout-on .aoo-minimap { bottom: auto; }
-/* Touch: the USE / RUN buttons stack above the weapon icon. */
+/* Touch: the USE button stacks above the weapon icon. */
 body.aoo-loadout-on .aoo-touch .interact { bottom: 118px; }
 `;
 

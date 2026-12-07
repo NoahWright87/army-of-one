@@ -50,8 +50,9 @@ export class TouchInput implements InputSource {
   /** (aim test) The finger on the reticle (tap mode, not drag), in canvas px. */
   aimScreen(): Vec2 | null {
     const c = this.controls;
-    if (!c.tap || c.dragAim) return null;
-    return this.opts.toCanvas?.(c.tap.x, c.tap.y) ?? null;
+    const at = c.tapAim;
+    if (!at || c.dragAim) return null;
+    return this.opts.toCanvas?.(at.x, at.y) ?? null;
   }
 
   /** (PHASE12-d) Aiming by hand (a finger on the field): auto-aim yields. */
@@ -69,7 +70,9 @@ export class TouchInput implements InputSource {
     // cursor. The camera pans and zooms toward the aim, so holding near the edge looks further.
     // (aim test) Drag aim: the reticle moves by the finger's movement, never sits under it.
     const dragging = c.dragAim && c.tap !== null;
-    const under = c.tap && !c.dragAim ? (this.opts.toWorld?.(c.tap.x, c.tap.y) ?? null) : null;
+    // The reticle sits a little above the finger (`input.touchAimOffset`), so you can see it.
+    const at = c.tapAim;
+    const under = at && !c.dragAim ? (this.opts.toWorld?.(at.x, at.y) ?? null) : null;
     // (PHASE18) Letting go: the reticle comes back to its walking distance (same direction), so
     // the camera comes back to you. (Drag aim keeps it where you left it.)
     if (this.aiming && !c.tap && !c.dragAim) this.aimDistance = DEFAULT_AIM_DISTANCE;

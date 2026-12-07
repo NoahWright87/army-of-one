@@ -510,6 +510,7 @@ function makeControls(
   touchControls.setTapAim(tap);
   // (aim test) Trackpad-style drag aim.
   touchControls.setDragAim(touchAim === 'drag');
+  touchControls.tapLift = () => settings.getNumber(INPUT_SETTING_IDS.touchAimOffset);
   touchControls.dragCurve = (speed) =>
     dragGainFor(
       settings.getNumber(INPUT_SETTING_IDS.dragGain),
