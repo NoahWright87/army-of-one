@@ -128,7 +128,7 @@ import {
   resolvePace,
 } from './game-settings';
 import { AutoAimInput, type AutoFireMode } from '../render/input/auto-aim';
-import type { InputSource } from '../render/input/input-source';
+import type { AimHost, InputSource } from '../render/input/input-source';
 import { TouchInput } from '../render/input/touch-input';
 import { TouchControls } from '../ui/touch/touch-controls';
 import { looksLikeTouch } from '../ui/touch/stick-math';
@@ -485,6 +485,12 @@ settings.subscribe((id) => {
   if (id === INPUT_SETTING_IDS.mode || id === INPUT_SETTING_IDS.autoAim) {
     quickHint.setBig(scheme().touch);
   }
+  // (aim test) Switch touch aiming without redeploying, to compare quickly.
+  if (id === INPUT_SETTING_IDS.touchAim) {
+    const v = settings.getString(INPUT_SETTING_IDS.touchAim);
+    touchControls.setTapAim(v !== 'stick');
+    touchControls.setAimStick(v === 'stick');
+  }
 });
 /** (07-b) The live soldier's input: keyboard/mouse or touch, optionally wrapped in auto-aim. */
 function makeControls(
@@ -497,23 +503,36 @@ function makeControls(
   const sc = scheme();
   // (PHASE12-d) Touch aiming: tap-to-aim (touch the field; also overrides auto-aim while held),
   // or the old aim stick when auto-aim is off.
-  const tap = settings.getString(INPUT_SETTING_IDS.touchAim) !== 'stick';
+  const touchAim = settings.getString(INPUT_SETTING_IDS.touchAim);
+  const tap = touchAim !== 'stick';
   touchControls.setTapAim(tap);
-  touchControls.setAimStick(!tap && !sc.autoAim);
+  touchControls.tapLift = () => settings.getNumber(INPUT_SETTING_IDS.touchAimOffset);
+  // The aim stick shows whenever it's picked; with auto-aim on, holding it takes over the aim.
+  touchControls.setAimStick(!tap);
   touchControls.setVisible(sc.touch);
-  const toWorld = (cx: number, cy: number) => {
-    const canvas = scene.game.canvas;
-    const r = canvas.getBoundingClientRect();
-    if (r.width <= 0 || r.height <= 0) return null;
-    const p = scene.cameras.main.getWorldPoint(
-      ((cx - r.left) * scene.scale.width) / r.width,
-      ((cy - r.top) * scene.scale.height) / r.height,
-    );
+  // (aim test) Canvas px → aim point: the settled camera's, when the scene offers it.
+  const canvasToWorld = (px: number, py: number) => {
+    const settled = (scene as Phaser.Scene & AimHost).aimWorldAt?.(px, py);
+    if (settled) return settled;
+    const p = scene.cameras.main.getWorldPoint(px, py);
     return { x: p.x, y: p.y };
   };
   const base: InputSource = sc.touch
-    ? new TouchInput(touchControls, { tuning, toWorld })
-    : new KeyboardMouseInput(scene);
+    ? new TouchInput(touchControls, {
+        tuning,
+        viewport: () => {
+          const r = scene.game.canvas.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return null;
+          return {
+            x: r.left + r.width / 2,
+            y: r.top + r.height / 2,
+            r: Math.min(r.width, r.height) / 2,
+          };
+        },
+        aimReach: () => (scene as Phaser.Scene & AimHost).aimReach?.() ?? null,
+        fingerAim: (pos, v) => (scene as Phaser.Scene & AimHost).fingerAimWorld?.(pos, v) ?? null,
+      })
+    : new KeyboardMouseInput(scene, canvasToWorld);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source =
     !sc.autoAim || opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
