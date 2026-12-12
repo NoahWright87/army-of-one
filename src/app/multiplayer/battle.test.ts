@@ -6,6 +6,7 @@ import { damageSoldier } from '../../sim/combat/damage';
 import { IDLE_INPUT } from '../../sim/entities/soldier';
 import { getSoldier } from '../../sim/sim';
 import { BATTLE_MAP } from '../battle-setup';
+import { LiveRun } from '../live-run';
 import { createInlineResolveRunner } from '../resolve-runner';
 import { BattleParty, canJoinRun, type PartyDeployment } from './battle';
 import type { Envelope, Seat } from './room';
@@ -143,9 +144,32 @@ it('schedules a near-future respawn inside the surviving player’s branch', asy
   const survivor = attempt(h);
   survivor.runHeadless(120);
   expect(getSoldier(survivor.world, next.live.soldierId)?.controllable).toBe(true);
+
+  const incoming = attempt(next);
+  incoming.runHeadless(next.catchUpTo()!);
+  const leadIn = new LiveRun(
+    incoming,
+    next.option,
+    0,
+    { x: 0, y: 0 },
+    {
+      onControl: () => {},
+      onTick: () => {},
+      onOver: () => {},
+    },
+    next,
+  );
+  next.prepared();
+  await vi.waitFor(() => expect(next.canStart()).toBe(true));
+  expect(leadIn.step(IDLE_INPUT)).toBe(false);
+  h.input(120, IDLE_INPUT);
+  await vi.waitFor(() => expect(next.catchUpTo()).toBe(120));
+  for (let i = 0; i < 90; i++) expect(leadIn.step(IDLE_INPUT)).toBe(true);
+  expect(leadIn.tick).toBe(120);
+  expect(leadIn.willHonorInput).toBe(true);
 });
 
-it('joins shortly ahead of the active run and branches for past and distant spawns', () => {
+it('joins shortly ahead of the active leadIn and branches for past and distant spawns', () => {
   expect(canJoinRun(15 * 60, 20 * 60)).toBe(true);
   expect(canJoinRun(15 * 60, 25 * 60)).toBe(false);
   expect(canJoinRun(15 * 60, 10 * 60)).toBe(false);

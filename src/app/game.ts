@@ -467,7 +467,7 @@ export class GameController {
           this.lastSpawnPointId);
     const rules = spawnRules(this.tuning);
     const start = leadInStart(option, rules);
-    const ffTarget = Math.max(0, start, deployment?.catchUpTo() ?? 0);
+    const ffTarget = deployment?.catchUpTo() ?? Math.max(0, start);
     const controlTick = option.kind === 'new' ? option.entryTick : option.resumeTick;
     const hold = deployment?.together
       ? Math.max(0, secondsToTicks(3) - (controlTick - ffTarget))
@@ -505,9 +505,11 @@ export class GameController {
         : { snapshots: this.snapshots, tape: this.tape }),
     });
     if (deployment) {
-      while (attempt.tick < ffTarget && !attempt.isOver()) {
-        attempt.runHeadless(Math.min(ffTarget, attempt.tick + 120));
-        if (attempt.tick < ffTarget && !attempt.isOver()) await this.yieldFrame();
+      let target = ffTarget;
+      while (attempt.tick < target && !attempt.isOver()) {
+        attempt.runHeadless(Math.min(target, attempt.tick + 120));
+        if (attempt.tick < target && !attempt.isOver()) await this.yieldFrame();
+        target = Math.max(target, deployment.catchUpTo() ?? target);
       }
     } else attempt.runHeadless(ffTarget);
     if (ff0 !== undefined && ffTicks >= 120) {

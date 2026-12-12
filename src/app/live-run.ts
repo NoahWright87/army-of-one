@@ -96,6 +96,9 @@ export class LiveRun {
   /** One fixed step. Returns true if the world advanced a tick. */
   step(input: SoldierInput): boolean {
     if (this.over || this.deployment?.canStart() === false) return false;
+    // An incoming player waits on the active branch's clock during the lead-in.
+    const frontier = this.deployment?.catchUpTo();
+    if (!this.willHonorInput && frontier != null && this.tick >= frontier) return false;
     if (this.holdLeft > 0) {
       this.holdLeft--;
       this.checkControl();

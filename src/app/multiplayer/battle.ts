@@ -31,6 +31,7 @@ interface Plan {
   live: LiveSpec;
   group: number;
   together: boolean;
+  join: boolean;
 }
 
 interface Sample {
@@ -57,7 +58,7 @@ export interface PartyDeployment {
   simulation: AttemptParty;
   together: boolean;
   canStart(): boolean;
-  catchUpTo(): number;
+  catchUpTo(): number | null;
   prepared(): void;
   input(tick: number, input: SoldierInput): void;
   finish(tick: number, segment: RecordingSegment | null): void;
@@ -339,6 +340,7 @@ export class BattleParty {
         option,
         live,
         together,
+        join,
         branch: join ? other!.plan.branch : common ? group : id,
         revision: join ? other!.plan.revision : this.state.attemptCount,
       };
@@ -388,9 +390,11 @@ export class BattleParty {
       },
       canStart: () => performance.now() >= (this.starts.get(own.group) ?? Infinity),
       catchUpTo: () => {
-        if (own.together) return 0;
-        const tick = this.othersOnBranch(own).at(-1)?.samples.at(-1)?.tick ?? 0;
-        return Math.min(tick, spawnTick(own.option));
+        if (!own.join) return null;
+        const tick = this.othersOnBranch(own)
+          .find((item) => item.end === undefined)
+          ?.samples.at(-1)?.tick;
+        return tick === undefined ? null : Math.min(tick, spawnTick(own.option));
       },
       prepared: () => {
         if (this.seat === 'host') this.prepared('host', own.id);

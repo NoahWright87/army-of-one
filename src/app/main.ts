@@ -1198,7 +1198,7 @@ async function startGame(): Promise<void> {
       // Deploying glides back into the lead-in, then the run takes over in the same scene.
       onDeploy: (o) => {
         const c = controls;
-        if (!c) return onDeploy(o);
+        if (party || !c) return onDeploy(o);
         c.setRate(0);
         const from = Math.max(c.start, leadInStart(o, spawnRules(tuning)));
         void c.travelTo(from).then(() => {
