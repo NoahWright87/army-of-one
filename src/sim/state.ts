@@ -76,6 +76,7 @@ export interface World {
   readonly cover: readonly CoverPiece[];
   /** Walkability grid for pathfinding. Derived from map + state; synced lazily. */
   readonly nav: NavGrid;
+  readonly vehicleNav?: NavGrid;
   /** Ring buffer of recent events across ticks. A log, not part of the sim's state. */
   readonly eventLog: EventLog;
   /** True while `step` runs; events emitted outside a step are queued for the next tick. */

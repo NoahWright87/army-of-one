@@ -4,7 +4,7 @@
  */
 import { BLOCK_CELLS } from '../../content/ground';
 import { str } from '../../content/strings';
-import { weatherForLevel } from '../../gen/weather';
+import type { WeatherKind } from '../../sim/world/map';
 import { orientBlock } from '../../gen/transform';
 import type { LevelTag, RoleCounts } from '../../gen/campaign';
 import type { GeneratedWorld, WorldLevel } from '../../gen/world';
@@ -21,7 +21,16 @@ import {
   type Rgba,
 } from '../worldmap/map-draw';
 
+const WEATHER_ICONS = {
+  clear: '☀️',
+  fog: '≋',
+  rain: '🌧️',
+  thunderstorm: '⛈️',
+  snow: '🌨️',
+} as const;
+
 export interface CampaignViewModel {
+  weather: readonly { kind?: WeatherKind; ice?: boolean }[];
   world: GeneratedWorld;
   taken: readonly number[];
   attackable: readonly number[];
@@ -332,9 +341,10 @@ export class CampaignView {
           );
     const markers = [{ icon, label: status }];
     if (lv.index === m.hq) markers.push({ icon: '⚑', label: str('campaign.label.hq') });
-    if (weatherForLevel(m.world.seed, lv.index) === 'fog') {
-      markers.push({ icon: '≋', label: str('campaign.fog') });
-    }
+    const conditions = m.weather[lv.index];
+    const weather = conditions?.kind ?? 'clear';
+    markers.push({ icon: WEATHER_ICONS[weather], label: str(`campaign.${weather}`) });
+    if (conditions?.ice) markers.push({ icon: '🧊', label: str('campaign.ice') });
     for (const tag of m.tags[lv.index] ?? []) {
       markers.push({ icon: tagIcon(tag), label: tagText(tag) });
     }

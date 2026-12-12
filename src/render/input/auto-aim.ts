@@ -122,17 +122,12 @@ export function rankTargets(
   const consider = (t: AimTarget, tier: number, visibility?: number) => {
     const { id, x, y } = t;
     const d = Math.hypot(x - me.x, y - me.y);
-    if (
-      d > range ||
-      d >
-        range *
-          visibilityFrom(me, t, visibility, map.concealment, view.smoke, view.sight, {
-            map,
-            tick: view.tick,
-          }) ||
-      !clearLine(me, t, blockers)
-    )
-      return;
+    if (d > range) return;
+    const sight = visibilityFrom(me, t, visibility, map.concealment, view.smoke, view.sight, {
+      map,
+      tick: view.tick,
+    });
+    if (sight <= 0 || d > range * sight || !clearLine(me, t, blockers)) return;
     out.push({ id, x, y, tier, d });
   };
   for (const t of view.turrets) {

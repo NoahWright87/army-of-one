@@ -83,6 +83,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
   ];
   const cover: CoverDef[] = [];
   const concealment: ConcealmentArea[] = [];
+  const roofs: Rect[] = [];
   const gates: GateDef[] = [];
   const levers: LeverDef[] = [];
   const turrets: TurretDef[] = [];
@@ -98,6 +99,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
   }));
 
   const acc: Content = {
+    roofs,
     walls,
     cover,
     concealment,
@@ -146,6 +148,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     height,
     ground: { cellSize: cs, rows: groundRows },
     ...(mist.length ? { mist } : {}),
+    ...(roofs.length ? { roofs, rev: 1 } : {}),
     walls,
     water: waterRects(groundRows, cs),
     cover,
@@ -162,6 +165,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
 
 /** Everything a map collects from its blocks. */
 export interface Content {
+  roofs: Rect[];
   walls: Rect[];
   cover: CoverDef[];
   concealment: ConcealmentArea[];
@@ -206,6 +210,9 @@ export function addBlockContent(pb: PlacedBlock, ox: number, oy: number, acc: Co
     const items = pb.block.items.filter((i) => pb.spawned.has(i.id));
     for (const it of items) {
       switch (it.kind) {
+        case 'roof':
+          acc.roofs.push(rect(it.rect));
+          break;
         case 'wall':
           walls.push(rect(it.rect));
           break;

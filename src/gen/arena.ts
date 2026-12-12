@@ -7,7 +7,7 @@
  */
 import { DIFFICULTY } from '../content/difficulty';
 import { ROLES } from '../content/roles';
-import { DEFAULT_TUNING, withTuning, type Tuning } from '../content/tuning';
+import { DEFAULT_TUNING, WEATHER_TUNING, withTuning, type Tuning } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
 import { createRng, nextFloat } from '../sim/core/rng';
 import { secondsToTicks, type Tick } from '../sim/core/time';
@@ -20,7 +20,9 @@ import {
   type MapDef,
   type Rect,
   type SquadDef,
+  type WeatherKind,
 } from '../sim/world/map';
+import { generateWeather } from './weather';
 
 export type ArenaPreset = 'human' | 'easy' | 'normal' | 'hard';
 export const ARENA_PRESETS: readonly ArenaPreset[] = ['human', 'easy', 'normal', 'hard'];
@@ -50,7 +52,18 @@ export const BARRIER_KINDS: readonly ArenaPiece['kind'][] = [
   'rock',
 ];
 
+export const ARENA_WEATHER = [
+  'clear',
+  'fog',
+  'rain',
+  'thunderstorm',
+  'snow',
+] as const satisfies readonly ('clear' | WeatherKind)[];
+
 export interface ArenaConfig {
+  weather?: (typeof ARENA_WEATHER)[number];
+  water?: 'liquid' | 'frozen';
+  roof?: BarrierSides;
   left: ArenaSide;
   right: ArenaSide;
   /** Each kind of barrier, on neither, one or both halves (at its fixed spots). */
@@ -102,7 +115,7 @@ export function arenaPieces(cfg: ArenaConfig): ArenaPiece[] {
 /** A stored setup, or the defaults for anything missing (old setups had hand-placed pieces). */
 export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConfig {
   if (!raw || typeof raw !== 'object') return fallback;
-  const o = raw as Partial<ArenaConfig>;
+  const o = raw as Omit<Partial<ArenaConfig>, 'roof'> & { roof?: unknown };
   const side = (s: unknown, d: ArenaSide): ArenaSide =>
     s && typeof s === 'object' && 'preset' in s && 'units' in s ? (s as ArenaSide) : d;
   const barriers: ArenaConfig['barriers'] = {};
@@ -110,7 +123,15 @@ export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConf
     const v = (o.barriers as Record<string, unknown> | undefined)?.[k];
     if (BARRIER_SIDES.includes(v as BarrierSides)) barriers[k] = v as BarrierSides;
   }
-  return { left: side(o.left, fallback.left), right: side(o.right, fallback.right), barriers };
+  const weather = ARENA_WEATHER.find((kind) => kind === o.weather) ?? fallback.weather;
+  return {
+    left: side(o.left, fallback.left),
+    right: side(o.right, fallback.right),
+    barriers,
+    weather,
+    water: o.water === 'liquid' || o.water === 'frozen' ? o.water : undefined,
+    roof: o.roof === true ? 'both' : BARRIER_SIDES.find((side) => side === o.roof),
+  };
 }
 
 export const ARENA_W = 1600;
@@ -213,14 +234,30 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
     if (p.kind === 'rock') walls.push(pieceRect(p));
     else cover.push({ id: `piece-${i}`, rect: pieceRect(p), material: p.kind });
   });
+  const weather =
+    cfg.weather && cfg.weather !== 'clear'
+      ? generateWeather(cfg.weather, `arena:${seed}`, ARENA_W, ARENA_H)
+      : undefined;
+  if (weather?.kind === 'thunderstorm') {
+    weather.openingStrikeTick = secondsToTicks(WEATHER_TUNING.arenaOpeningStrikeSeconds);
+  }
+  const leftRoof = { x: 520, y: 425, w: 250, h: 150 };
+  const roofs: Rect[] = [];
+  if (cfg.roof === 'left' || cfg.roof === 'both') roofs.push(leftRoof);
+  if (cfg.roof === 'right' || cfg.roof === 'both') {
+    roofs.push({ ...leftRoof, x: ARENA_W - leftRoof.x - leftRoof.w });
+  }
   return {
     id: 'dev-arena',
     nameKey: 'arena.title',
     width: ARENA_W,
     height: ARENA_H,
     walls,
-    water: [],
+    water: cfg.water ? [{ x: 355, y: 260, w: 65, h: 480 }] : [],
+    ...(cfg.water === 'frozen' ? { ice: true } : {}),
+    ...(roofs.length ? { roofs } : {}),
     cover,
+    ...(weather ? { weather } : {}),
     // Unused (nobody deploys here), but every map has one.
     spawnPoints: [
       {

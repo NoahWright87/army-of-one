@@ -26,6 +26,7 @@
  * Retreats go to the best point too, and depend on position as well as health.
  */
 import type { Tuning } from '../../content/tuning';
+import { weatherSight } from '../world/atmosphere';
 import { roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
@@ -326,13 +327,17 @@ function perceive(
   const maxVisibility = world.map.raisedGround?.length
     ? Math.max(1, world.tuning.ladder.visibility)
     : 1;
-  const maxSight2 = (sightRange * (maxVisibility + sprintBonus + firingBonus)) ** 2;
+  const maxSight2 =
+    (sightRange *
+      (maxVisibility + sprintBonus + firingBonus) *
+      weatherSight(world.map.weather, tick)) **
+    2;
   // Concealed targets out of sight range don't use up a candidate slot.
   const cands = ours
     .map((o) => ({ o, d2: distanceSq(o, s) }))
     .filter(({ d2 }) => d2 <= maxSight2)
     .map(({ o, d2 }) => ({ o, d2, reach: sightRange * perceivedVisibility(world, s, o) }))
-    .filter(({ d2, reach }) => d2 <= reach * reach)
+    .filter(({ d2, reach }) => reach > 0 && d2 <= reach * reach)
     .sort((a, b) => a.d2 - b.d2 || compareIds(a.o.id, b.o.id))
     .slice(0, Math.max(1, t.maxCandidates));
   const visible: SoldierState[] = [];
@@ -771,7 +776,7 @@ function setDest(world: World, s: SoldierState, ai: AiState, dest: Vec2 | null):
     return;
   }
   if (!moved && since < minGap * 3 && ai.path) return;
-  ai.path = findPath(world, s, ai.dest, { maxLength: PATH_MAX_LENGTH }) ?? null;
+  ai.path = findPath(world, s, ai.dest, { maxLength: PATH_MAX_LENGTH, vehicle: !!s.drive }) ?? null;
   ai.pathIdx = 1;
   ai.planTick = tick;
 }
@@ -796,7 +801,7 @@ export function findCoverSpot(
       if (kind !== 'trench') continue;
       const spot = { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
       const d = distance(s, spot);
-      if (d > R || d >= bestD || !isWalkable(world, spot)) continue;
+      if (d > R || d >= bestD || !isWalkable(world, spot, !!s.drive)) continue;
       if (distance(spot, threat) < distance(s, threat) - t.ai.coverAdvance) continue;
       best = spot;
       bestD = d;
@@ -819,7 +824,7 @@ export function findCoverSpot(
       spot = { x: dx < 0 ? r.x + r.w + off : r.x - off, y };
     }
     const d = distance(s, spot);
-    if (d > R || d >= bestD || !isWalkable(world, spot)) continue;
+    if (d > R || d >= bestD || !isWalkable(world, spot, !!s.drive)) continue;
     // (PHASE17) Cover that guards you: not a dash toward the shooter to reach it, and the
     // cover really is between the spot and the shooter.
     if (distance(spot, threat) < distance(s, threat) - t.ai.coverAdvance) continue;
@@ -860,7 +865,7 @@ function screenSpot(world: World, s: SoldierState, threat: Vec2): Vec2 | null {
   if (ahead <= 0) return null;
   const side = (hash01(`${salt(world)}${s.id}:screen`) - 0.5) * 140;
   const spot = { x: c.x + ux * ahead - uy * side, y: c.y + uy * ahead + ux * side };
-  return isWalkable(world, spot) ? spot : null;
+  return isWalkable(world, spot, !!s.drive) ? spot : null;
 }
 
 /** (PHASE17) Where the danger is: the middle of the foes it can see nearby (null: none). */
@@ -918,10 +923,10 @@ export function retreatSpot(
     n++;
   }
   const behind = n > 0 ? { x: fx / n + ux * 60, y: fy / n + uy * 60 } : null;
-  if (behind && isWalkable(world, behind)) return behind;
+  if (behind && isWalkable(world, behind, !!s.drive)) return behind;
   for (let k = 1; k >= 0.25; k -= 0.25) {
     const p = { x: s.x + ux * t.retreatDistance * k, y: s.y + uy * t.retreatDistance * k };
-    if (isWalkable(world, p)) return p;
+    if (isWalkable(world, p, !!s.drive)) return p;
   }
   return { x: s.x, y: s.y };
 }
@@ -1333,7 +1338,7 @@ export function pickSpot(world: World, s: SoldierState, p: Vec2): Vec2 {
   let best = p;
   let bestScore = -Infinity;
   for (const c of cands) {
-    if (!isWalkable(world, c)) continue;
+    if (!isWalkable(world, c, !!s.drive)) continue;
     let score = -distance(c, p) / 200;
     for (const o of others) {
       const d = distance(c, o);

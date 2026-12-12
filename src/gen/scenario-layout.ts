@@ -28,7 +28,7 @@ export const SCENARIO_MATERIALS = [
   'window',
   'bunkerWindow',
 ] as const satisfies readonly CoverMaterial[];
-export const AREA_KINDS = ['water', 'raised', 'bush', 'trench', 'mist'] as const;
+export const AREA_KINDS = ['water', 'raised', 'bush', 'trench', 'mist', 'roof'] as const;
 export type AreaKind = (typeof AREA_KINDS)[number];
 export type LayoutItem = { rect: Rect; id?: string } & (
   | { kind: 'wall'; firingSurface?: string }
@@ -279,6 +279,7 @@ export function scenarioPreviewMap(layout: ScenarioLayout, id: string): MapDef |
     gates: [] as NonNullable<MapDef['gates']>,
     raisedGround: [] as Rect[],
     groundMist: [] as Rect[],
+    roofs: [] as Rect[],
     ladders: [] as NonNullable<MapDef['ladders']>,
     scenery: [] as NonNullable<MapDef['scenery']>,
     objectives: [] as NonNullable<MapDef['objectives']>,
@@ -329,6 +330,9 @@ export function scenarioPreviewMap(layout: ScenarioLayout, id: string): MapDef |
         break;
       case 'mist':
         map.groundMist.push(rect);
+        break;
+      case 'roof':
+        map.roofs.push(rect);
         break;
       case 'bush':
       case 'trench':

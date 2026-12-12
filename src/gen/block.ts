@@ -63,7 +63,7 @@ export interface BlockGroup {
 export type BlockItem =
   | (ItemBase & { kind: 'wall'; rect: CellRect })
   | (ItemBase & { kind: 'cover'; rect: CellRect; material: CoverMaterial })
-  | (ItemBase & { kind: 'bush' | 'trench'; rect: CellRect })
+  | (ItemBase & { kind: 'bush' | 'trench' | 'roof'; rect: CellRect })
   | (ItemBase & { kind: 'gate'; rect: CellRect; open?: boolean })
   | (ItemBase & { kind: 'lever'; at: CellPoint; target: string })
   | (ItemBase & { kind: 'turret'; at: CellPoint; facing: number })
@@ -84,6 +84,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'cover', shape: 'rect' },
   { kind: 'bush', shape: 'rect' },
   { kind: 'trench', shape: 'rect' },
+  { kind: 'roof', shape: 'rect' },
   { kind: 'gate', shape: 'rect' },
   { kind: 'lever', shape: 'point' },
   { kind: 'turret', shape: 'point' },
@@ -94,7 +95,12 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
 ];
 
 /** Kinds that are always priority 0 ([D85]: capture points and objectives always spawn). */
-export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set(['capture', 'objective', 'rally']);
+export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
+  'capture',
+  'objective',
+  'rally',
+  'roof',
+]);
 
 export interface BlockDef {
   v: typeof BLOCK_VERSION;
@@ -165,7 +171,7 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
     if (!inside(it)) {
       out.push({ key: 'editor.problem.outside', params: { id: it.id }, itemId: it.id });
     }
-    if (isRectItem(it) && it.kind !== 'gate' && touchesEdge(it.rect)) {
+    if (isRectItem(it) && it.kind !== 'gate' && it.kind !== 'roof' && touchesEdge(it.rect)) {
       out.push({ key: 'editor.problem.blocksEdge', params: { id: it.id }, itemId: it.id });
     }
     if (ALWAYS_KINDS.has(it.kind) && it.priority !== 0) {

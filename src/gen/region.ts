@@ -82,6 +82,7 @@ export interface LevelMapOptions {
   id: string;
   nameKey: string;
   weather?: WeatherKind;
+  ice?: boolean;
   /** Default: the level's own. */
   budget?: number;
   /**
@@ -221,6 +222,7 @@ export function worldLevelMap(
   let spent = 0;
   const seed = mix(world.seed, 1000 + index);
   const content: Content = {
+    roofs: [],
     walls,
     cover: [],
     concealment: [],
@@ -500,10 +502,12 @@ export function worldLevelMap(
       : {}),
     walls: content.walls,
     water: waterRects(rows, cs),
+    ...(opts.ice ? { ice: true } : {}),
     bounds,
     haze,
     cover: content.cover,
     concealment: content.concealment,
+    ...(content.roofs.length ? { roofs: content.roofs, rev: 1 } : {}),
     gates: content.gates,
     levers: content.levers,
     turrets: content.turrets,

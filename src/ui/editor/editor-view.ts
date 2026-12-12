@@ -1058,7 +1058,13 @@ export class EditorView {
       const fill =
         it.kind === 'cover'
           ? COVER_COLOR[it.material]
-          : { wall: '#2b2f33', gate: '#d08a2a', bush: '#526e3b', trench: '#76553c' }[it.kind];
+          : {
+              wall: '#2b2f33',
+              gate: '#d08a2a',
+              bush: '#526e3b',
+              trench: '#76553c',
+              roof: '#5462769c',
+            }[it.kind];
       const alpha = ctx.globalAlpha;
       if (it.kind === 'gate' && it.open) ctx.globalAlpha = alpha * 0.45;
       ctx.fillStyle = fill;
