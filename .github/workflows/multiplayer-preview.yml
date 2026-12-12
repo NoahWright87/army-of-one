@@ -113,7 +113,7 @@ jobs:
           id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
             --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- army-of-one-multiplayer-preview -->"))) | .id' | head -n 1)"
           if [[ -n "$PLAY_URL" ]]; then
-            printf '%s\n\n[**Play multiplayer preview**](%s)\n\nBuilt from `%s`. Tap **Host battle**, then **Share invite**.\n' \
+            printf '%s\n\n[**Play multiplayer preview**](%s)\n\nBuilt from `%s`. Open **Multiplayer** in HQ, then create or enter a room code.\n' \
               "$marker" "$PLAY_URL" "${HEAD_SHA:0:7}" > "$RUNNER_TEMP/multiplayer-comment.md"
             cat "$RUNNER_TEMP/multiplayer-comment.md" >> "$GITHUB_STEP_SUMMARY"
           elif [[ -n "$id" ]]; then

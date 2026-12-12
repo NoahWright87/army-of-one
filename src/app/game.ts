@@ -71,6 +71,7 @@ import {
   type FlowNotice,
   type FlowState,
 } from './flow';
+import type { BattleParty, PartyDeployment } from './multiplayer/battle';
 import { LiveRun } from './live-run';
 import type { ResolveJob, ResolveRunner } from './resolve-runner';
 
@@ -165,6 +166,7 @@ export interface GameAdapters {
   battle: BattleHost;
   clock: Clock;
   resolver: ResolveRunner;
+  party?: BattleParty;
   options: GameOptions;
   /** Notifications for dev tools / autoplay / tests. */
   onEvent?: (e: GameEvent) => void;
@@ -367,6 +369,8 @@ export class GameController {
       spawnRules(this.tuning),
       this.mission.captureTruth ?? [],
       this.mission.lossTruth,
+    ).filter(
+      (option) => option.kind === 'new' || !this.a.party || this.a.party.owns(option.soldierId),
     );
   }
 
@@ -398,11 +402,30 @@ export class GameController {
   /** Deploys a spawn option from the respawn screen. */
   async deploy(option: SpawnOption): Promise<void> {
     if (this.flow.kind !== 'respawn') return;
+    if (this.a.party) {
+      this.a.party.choose(
+        option,
+        option.kind === 'new' ? this.affordableRole(option.entryTick) : DEFAULT_ROLE,
+      );
+      return;
+    }
+    await this.deployNow(option);
+  }
+
+  async deployWithParty(deployment: PartyDeployment): Promise<void> {
+    if (this.flow.kind !== 'respawn') {
+      deployment.finish(0, null);
+      return;
+    }
+    await this.deployNow(deployment.option, deployment);
+  }
+
+  private async deployNow(option: SpawnOption, deployment?: PartyDeployment): Promise<void> {
     this.cancelResolve();
     this.respawn?.destroy();
     this.respawn = null;
     this.go({ type: 'deploy', option });
-    await this.prepare(option);
+    await this.prepare(option, deployment);
   }
 
   /** (06-c) The option R / Space would deploy now, or null when quick redeploy isn't possible. */
@@ -417,6 +440,7 @@ export class GameController {
    * Returns false when it isn't possible right now.
    */
   async quickRedeploy(): Promise<boolean> {
+    if (this.a.party && this.flow.kind !== 'respawn') return false;
     const option = this.quickRedeployOption();
     if (!option) return false;
     if (this.flow.kind === 'respawn') {
@@ -435,7 +459,7 @@ export class GameController {
   }
 
   /** Snapshot ≤ lead-in start, headless fast-forward, then the countdown on screen. */
-  private async prepare(option: SpawnOption): Promise<void> {
+  private async prepare(option: SpawnOption, deployment?: PartyDeployment): Promise<void> {
     this.lastSpawnPointId =
       option.kind === 'new'
         ? option.spawnPointId
@@ -443,13 +467,17 @@ export class GameController {
           this.lastSpawnPointId);
     const rules = spawnRules(this.tuning);
     const start = leadInStart(option, rules);
-    const ffTarget = Math.max(0, start);
-    const hold = Math.max(0, -start);
-    const snap = this.snapshots.nearestValidSnapshot(ffTarget);
+    const ffTarget = Math.max(0, start, deployment?.catchUpTo() ?? 0);
+    const controlTick = option.kind === 'new' ? option.entryTick : option.resumeTick;
+    const hold = deployment?.together
+      ? Math.max(0, secondsToTicks(3) - (controlTick - ffTarget))
+      : Math.max(0, -start - ffTarget);
+    const snap = deployment ? null : this.snapshots.nearestValidSnapshot(ffTarget);
     const from: AttemptFrom = snap ? { kind: 'snapshot', snapshot: snap } : { kind: 'start' };
     const role = option.kind === 'new' ? this.affordableRole(option.entryTick) : DEFAULT_ROLE;
     const live: LiveSpec =
-      option.kind === 'new'
+      deployment?.live ??
+      (option.kind === 'new'
         ? {
             mode: 'new',
             soldierId: nextSoldierId(this.mission.soldiers),
@@ -457,7 +485,7 @@ export class GameController {
             entryTick: option.entryTick,
             ...(role !== DEFAULT_ROLE ? { roleId: role } : {}),
           }
-        : { mode: 'resume', soldierId: option.soldierId, controlFromTick: option.resumeTick };
+        : { mode: 'resume', soldierId: option.soldierId, controlFromTick: option.resumeTick });
 
     const ffTicks = ffTarget - (snap?.tick ?? 0);
     if (this.spinnerFor(ffTicks)) {
@@ -468,14 +496,20 @@ export class GameController {
     const attempt = startAttempt({
       map: this.a.map,
       tuning: this.tuning,
-      soldiers: this.mission.soldiers,
-      attempt: this.mission.attemptCount + 1,
+      soldiers: deployment?.history.soldiers ?? this.mission.soldiers,
+      attempt: (deployment?.history.attemptCount ?? this.mission.attemptCount) + 1,
       from,
       live,
-      snapshots: this.snapshots,
-      tape: this.tape, // (PHASE19) the lead-in replays the tape; the sim takes over at control
+      ...(deployment
+        ? { party: deployment.simulation }
+        : { snapshots: this.snapshots, tape: this.tape }),
     });
-    attempt.runHeadless(ffTarget);
+    if (deployment) {
+      while (attempt.tick < ffTarget && !attempt.isOver()) {
+        attempt.runHeadless(Math.min(ffTarget, attempt.tick + 120));
+        if (attempt.tick < ffTarget && !attempt.isOver()) await this.yieldFrame();
+      }
+    } else attempt.runHeadless(ffTarget);
     if (ff0 !== undefined && ffTicks >= 120) {
       const k = (this.a.clock.nowMs!() - ff0) / ffTicks;
       this.ffMsPerTick = this.ffMsPerTick === null ? k : this.ffMsPerTick * 0.5 + k * 0.5;
@@ -483,16 +517,28 @@ export class GameController {
     // (05-a) A forward spawn's capture may no longer happen. Probe the rest of the way to the
     // entry tick on a copy first: if the point won't be ours, run the real attempt there so the
     // shift is seen (and folded into the truth) before the countdown, not at its end ([D23]).
-    if (!attempt.isOver() && live.mode === 'new' && this.isCaptureSpawn(live.spawnPointId)) {
+    if (
+      !deployment &&
+      !attempt.isOver() &&
+      live.mode === 'new' &&
+      this.isCaptureSpawn(live.spawnPointId)
+    ) {
       if (this.probeShifts(attempt, live)) attempt.runHeadless(live.entryTick);
     }
     this.a.ui.showBusy(false);
 
-    const run = new LiveRun(attempt, option, hold, this.cameraHome(attempt, option), {
-      onControl: (r) => this.onControl(r),
-      onTick: (r) => this.onTick(r),
-      onOver: (r) => this.onOver(r),
-    });
+    const run = new LiveRun(
+      attempt,
+      option,
+      hold,
+      this.cameraHome(attempt, option),
+      {
+        onControl: (r) => this.onControl(r),
+        onTick: (r) => this.onTick(r),
+        onOver: (r) => this.onOver(r),
+      },
+      deployment,
+    );
     run.money = () => this.liveMoney(run);
     if (attempt.isOver()) {
       // The fast-forward itself ended it: the choice was invalidated ("History shifted", [D23]),
@@ -501,7 +547,7 @@ export class GameController {
         this.run = run;
         this.a.battle.start(run);
       }
-      this.endAttempt(attempt, option);
+      this.endAttempt(attempt, option, deployment);
       return;
     }
     this.run = run;
@@ -509,6 +555,7 @@ export class GameController {
     // Make sure a mission save exists, so an in-progress autosave can be loaded ([D6]).
     this.saveMission();
     this.a.battle.start(run);
+    deployment?.prepared();
     this.emit({ type: 'runStarted', run });
   }
 
@@ -577,6 +624,7 @@ export class GameController {
 
   /** Autosave the life in progress now (interval, `visibilitychange`, `pagehide`). */
   saveInProgressNow(trigger: 'tick' | 'hidden' = 'hidden'): void {
+    if (this.a.party) return;
     const run = this.run;
     if (!run || run.ended || !run.attempt.inControl) return;
     if (!shouldSaveInProgress(this.policy, run.tick, trigger)) return;
@@ -602,7 +650,7 @@ export class GameController {
 
   private onOver(run: LiveRun): void {
     if (run !== this.run) return;
-    this.endAttempt(run.attempt, run.option);
+    this.endAttempt(run.attempt, run.option, run.deployment);
   }
 
   /** Dev tool: kill the live soldier. */
@@ -613,7 +661,11 @@ export class GameController {
   // ---------- Attempt end ----------
 
   /** finish → addSegment → applyObservation → save → clear in-progress → (beat) → respawn. */
-  private endAttempt(attempt: Attempt, option: SpawnOption): void {
+  private endAttempt(attempt: Attempt, option: SpawnOption, deployment?: PartyDeployment): void {
+    if (deployment) {
+      this.endPartyAttempt(attempt, deployment);
+      return;
+    }
     const over = attempt.overReason();
     const reason = over === 'missionComplete' || over === 'historyShifted' ? over : 'death';
     const res = attempt.finish();
@@ -677,6 +729,70 @@ export class GameController {
       this.go({ type: 'beatDone' });
       if (complete) this.showComplete();
       else this.showRespawn();
+    });
+  }
+
+  private partyHistory: { state: MissionState; frames?: TapeFrame[] } | undefined;
+
+  /** Live attempts finish on their pinned history. Planning sees the host's latest revision. */
+  applyPartyHistory(state: MissionState, frames?: TapeFrame[]): void {
+    this.partyHistory = { state, frames };
+    if (this.flow.kind === 'respawn' || state.completed) this.refreshPartyHistory();
+  }
+
+  private refreshPartyHistory(): void {
+    const update = this.partyHistory;
+    if (!update) return;
+    this.partyHistory = undefined;
+    const prior = this.mission.lanes;
+    this.mission = update.state;
+    if (update.frames) this.tape.splice(0, update.frames);
+    const changes = prior.flatMap((lane) => {
+      const after = this.mission.lanes.find((next) => next.soldierId === lane.soldierId)?.end;
+      return after && after.kind !== lane.end.kind
+        ? [{ soldierId: lane.soldierId, before: lane.end, after }]
+        : [];
+    });
+    this.rescues += changes.filter(isRescue).length;
+    if (this.mission.completed && update.frames && this.flow.kind !== 'complete') {
+      this.teardown();
+      this.flow = { kind: 'complete' };
+      this.showComplete();
+    } else {
+      this.respawn?.update({
+        soldiers: this.mission.soldiers,
+        lanes: this.mission.lanes,
+        captures: this.mission.captureTruth ?? [],
+        attemptsPlayed: this.mission.attemptCount,
+        changes,
+        options: this.options(),
+        economy: this.ledger(),
+      });
+    }
+  }
+
+  private endPartyAttempt(attempt: Attempt, deployment: PartyDeployment): void {
+    const result = attempt.finish();
+    this.tape.splice(attempt.tapeFromTick, attempt.drainTape());
+    this.reachedTick = result.observation.toTick;
+    this.run = null;
+    deployment.finish(attempt.tick, result.liveSegment);
+    if (result.historyShifted) {
+      this.a.battle.stop();
+      this.go({ type: 'attemptEnded', reason: 'historyShifted' });
+      this.refreshPartyHistory();
+      if (this.flow.kind === 'respawn') this.showRespawn();
+      return;
+    }
+    this.go({ type: 'attemptEnded', reason: 'death' });
+    if (attempt.overReason() !== 'missionComplete') this.a.ui.showCaption('kia');
+    this.beatTimer = this.a.clock.after(50, () => {
+      this.beatTimer = null;
+      this.a.ui.showCaption(null);
+      this.a.battle.stop();
+      this.go({ type: 'beatDone' });
+      this.refreshPartyHistory();
+      if (this.flow.kind === 'respawn') this.showRespawn();
     });
   }
 
@@ -970,6 +1086,7 @@ export class GameController {
   // ---------- Saving ----------
 
   private saveMission(): void {
+    if (this.a.party) return;
     const state: MissionState = { ...this.mission };
     const stats = { rescues: this.rescues, reachedTick: this.reachedTick };
     this.queue(async () => {

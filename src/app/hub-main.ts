@@ -34,7 +34,9 @@ import {
   type SignContent,
 } from '../render/worldtext/signpost-layer';
 import { parseBests } from '../ui/results/results-model';
-import { createCampaign, openCampaignMap, readCampaign } from './campaign-storage';
+import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
+import { mountPartyHq } from './multiplayer/hq';
+import { multiplayerAvailable } from './multiplayer/room';
 import { HubDriver } from './hub';
 import { readLibrary, type LibraryEntry } from './replay-library';
 
@@ -78,6 +80,7 @@ export function startHub(deps: HubDeps): void {
   const role = ROLES.find((r) => r.id === savedRole)?.id ?? 'rifleman';
 
   const leave = (id: HubExitId) => {
+    if (party?.arrive(id)) return;
     if (id === 'skirmish' && skirmish) {
       try {
         storage()?.setItem('army-of-one.mission', skirmish.id);
@@ -91,8 +94,31 @@ export function startHub(deps: HubDeps): void {
       openCampaignMap();
     }
   };
-  const driver = new HubDriver(deps.tuning, leave, role);
+  const driver = new HubDriver(deps.tuning, leave, role, (id) => party?.canArrive(id) ?? true);
   let signs: SignpostLayer | null = null;
+  const party = multiplayerAvailable()
+    ? mountPartyHq(
+        deps.uiRoot,
+        (choice) => {
+          if (choice.mission) pickSkirmish(choice.mission, choice.label ?? choice.mission);
+          else if (choice.campaign) pickCampaign(choice.campaign);
+        },
+        (choice, state) => {
+          if (choice.mission) {
+            go({ mission: choice.mission, go: '1', partyBattle: choice.id });
+          } else {
+            if (state) writeCampaign(state);
+            openCampaignMap();
+          }
+        },
+        (choice) =>
+          choice.door === 'campaign'
+            ? choice.campaign === 'new'
+              ? createCampaign()
+              : (readCampaign() ?? createCampaign())
+            : undefined,
+      )
+    : null;
   let hudShown = true;
 
   const watchButtons = (entries: LibraryEntry[]): SignButton[] =>
@@ -121,17 +147,22 @@ export function startHub(deps: HubDeps): void {
           text: skirmish
             ? str('hub.sign.skirmishPicked', { mission: skirmish.label })
             : str('hub.sign.skirmish'),
-          buttons: [
-            ...MISSIONS.map((m) => ({
-              label: strDynamic(m.nameKey),
-              run: () => pickSkirmish(m.id, strDynamic(m.nameKey)),
-            })),
-            {
-              label: str('hub.btn.random'),
-              run: () =>
-                pickSkirmish(genMissionId(Math.floor(Math.random() * 1e9)), str('hub.btn.random')),
-            },
-          ],
+          buttons: party?.guest
+            ? []
+            : [
+                ...MISSIONS.map((m) => ({
+                  label: strDynamic(m.nameKey),
+                  run: () => pickSkirmish(m.id, strDynamic(m.nameKey)),
+                })),
+                {
+                  label: str('hub.btn.random'),
+                  run: () =>
+                    pickSkirmish(
+                      genMissionId(Math.floor(Math.random() * 1e9)),
+                      str('hub.btn.random'),
+                    ),
+                },
+              ],
         };
       case 'skirmishTv':
       case 'campaignTv': {
@@ -154,18 +185,20 @@ export function startHub(deps: HubDeps): void {
         }
         return {
           text: str(on ? 'hub.sign.campaignOn' : 'hub.sign.campaignNew'),
-          buttons: [
-            ...(on
-              ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
-              : []),
-            {
-              label: str('hub.btn.new'),
-              run: () => {
-                if (on && !window.confirm(str('title.newConfirm'))) return;
-                pickCampaign('new');
-              },
-            },
-          ],
+          buttons: party?.guest
+            ? []
+            : [
+                ...(on
+                  ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
+                  : []),
+                {
+                  label: str('hub.btn.new'),
+                  run: () => {
+                    if (on && !window.confirm(str('title.newConfirm'))) return;
+                    pickCampaign('new');
+                  },
+                },
+              ],
         };
       }
       case 'trophies': {
@@ -256,11 +289,13 @@ export function startHub(deps: HubDeps): void {
   const go = (p: Record<string, string>) => window.location.assign(pageUrl(p));
   const pickSkirmish = (id: string, label: string) => {
     skirmish = { id, label };
+    party?.pick({ door: 'skirmish', mission: id, label });
     driver.openExit('skirmish');
     signs?.rebuild();
   };
   const pickCampaign = (what: 'continue' | 'new') => {
     campaign = what;
+    party?.pick({ door: 'campaign', campaign: what });
     driver.openExit('campaign');
     signs?.rebuild();
   };
@@ -269,7 +304,26 @@ export function startHub(deps: HubDeps): void {
     const session: BattleSession = {
       world: driver.world,
       liveId: driver.liveId,
-      driver,
+      driver: party
+        ? {
+            step: (input) => driver.step(input),
+            view: () => {
+              const view = driver.view();
+              const own = view.soldiers.find((item) => item.id === driver.liveId);
+              const teammate = own && party.pose(performance.now(), own);
+              return teammate ? { ...view, soldiers: [...view.soldiers, teammate] } : view;
+            },
+            countdown: () => driver.countdown(),
+            get ended() {
+              return driver.ended;
+            },
+            get willHonorInput() {
+              return driver.willHonorInput;
+            },
+            cameraHome: driver.cameraHome,
+            arrivals: () => driver.arrivals(),
+          }
+        : driver,
       // No firing while pressing a sign's button (the game hears clicks anywhere on the page).
       makeInput: (scene: Phaser.Scene) => {
         const base = deps.makeInput(scene, driver.liveId);

@@ -1,29 +1,152 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { DEFAULT_TUNING } from '../../content/tuning';
+import type { MissionState, SpawnOption } from '../../contracts/mission';
+import { startAttempt } from '../../sim/attempt';
+import { damageSoldier } from '../../sim/combat/damage';
 import { IDLE_INPUT } from '../../sim/entities/soldier';
 import { getSoldier } from '../../sim/sim';
-import { SharedBattle } from './battle';
+import { BATTLE_MAP } from '../battle-setup';
+import { createInlineResolveRunner } from '../resolve-runner';
+import { BattleParty, canJoinRun, type PartyDeployment } from './battle';
+import type { Envelope, Seat } from './room';
 
-it('applies a teammate’s action to both views without granting control of the host soldier', () => {
-  const battle = new SharedBattle();
-  expect(battle.deploy('host', 'west')).toBe(true);
-  expect(battle.step()).toBe(false);
-  expect(battle.deploy('guest', 'forward')).toBe(false);
-  expect(battle.deploy('guest', 'east')).toBe(true);
-  const [host, guest] = battle.frame('host').lives;
-  const hostSoldier = getSoldier(battle.world, host!.id)!;
-  const guestSoldier = getSoldier(battle.world, guest!.id)!;
-  const hostX = hostSoldier.x;
-  const lever = battle.world.map.levers!.find((item) => item.id === 'm3-lever-gate-s')!;
-  Object.assign(guestSoldier, lever.position);
-  battle.input('guest', hostSoldier.id, { ...IDLE_INPUT, move: { x: 1, y: 0 } });
-  battle.input('guest', guestSoldier.id, { ...IDLE_INPUT, interact: true });
-  expect(battle.step()).toBe(true);
-  expect(hostSoldier.x).toBe(hostX);
-  for (const seat of ['host', 'guest'] as const) {
-    const { view } = battle.frame(seat);
-    expect(view.gates[0]?.open).toBe(true);
-    expect(view.events).toContainEqual(
-      expect.objectContaining({ kind: 'interacted', by: guestSoldier.id, targetId: lever.id }),
+function pair() {
+  const handlers = new Map<Seat, (message: Envelope) => void>();
+  function player(seat: Seat) {
+    function send(scope: string, type: string, data?: unknown) {
+      queueMicrotask(() =>
+        handlers.get(seat === 'host' ? 'guest' : 'host')?.({
+          scope,
+          type,
+          data: structuredClone(data),
+        }),
+      );
+    }
+    const room = {
+      seat,
+      paired: true,
+      watch: (fn: () => void) => {
+        fn();
+        return () => {};
+      },
+      subscribe: (fn: (message: Envelope) => void) => {
+        handlers.set(seat, fn);
+        return () => {
+          handlers.delete(seat);
+        };
+      },
+      send,
+      sendPacked: async (scope: string, type: string, data: unknown) => send(scope, type, data),
+      connect: () => {},
+    };
+    const party = new BattleParty(
+      room,
+      'battle',
+      BATTLE_MAP,
+      DEFAULT_TUNING,
+      createInlineResolveRunner(),
     );
+    const plans: PartyDeployment[] = [];
+    const revisions: MissionState[] = [];
+    party.attach({
+      deploy: (deployment) => plans.push(deployment),
+      history: (state) => revisions.push(state),
+    });
+    return { party, plans, revisions };
   }
+  return [player('host'), player('guest')] as const;
+}
+
+function attempt(plan: PartyDeployment) {
+  return startAttempt({
+    map: BATTLE_MAP,
+    tuning: DEFAULT_TUNING,
+    soldiers: plan.history.soldiers,
+    attempt: plan.history.attemptCount + 1,
+    from: { kind: 'start' },
+    live: plan.live,
+    party: plan.simulation,
+  });
+}
+
+const west: SpawnOption = { kind: 'new', spawnPointId: 'west', entryTick: 0 };
+const east: SpawnOption = { kind: 'new', spawnPointId: 'east', entryTick: 0 };
+
+it('coordinates the normal spawn, simulates teammate controls, and orders finished lives on the host', async () => {
+  const [host, guest] = pair();
+  await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
+  host.party.choose(west, 'rifleman');
+  expect(host.plans).toHaveLength(0);
+  guest.party.choose(east, 'rifleman');
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(1));
+  const h = host.plans[0]!;
+  const g = guest.plans[0]!;
+  expect(h.together && g.together).toBe(true);
+  expect(h.simulation.companions()[0]?.live).toEqual(g.live);
+  h.prepared();
+  expect(h.canStart()).toBe(false);
+  g.prepared();
+  await vi.waitFor(() => expect(h.canStart() && g.canStart()).toBe(true));
+
+  const first = attempt(h);
+  const second = attempt(g);
+  const teammate = getSoldier(first.world, g.live.soldierId)!;
+  const startX = teammate.x;
+  const move = { ...IDLE_INPUT, move: { x: 1, y: 0 } };
+  g.input(0, move);
+  await vi.waitFor(() => expect(host.party.teammateTick).toBe(0));
+  first.step(IDLE_INPUT);
+  second.step(move);
+  expect(teammate.x).toBeGreaterThan(startX);
+  expect(first.view().soldiers.find((s) => s.id === teammate.id)?.teammate).toBe(true);
+  expect(host.party.owns(g.live.soldierId)).toBe(false);
+
+  const finish = (run: ReturnType<typeof attempt>, plan: PartyDeployment) => {
+    const live = run.liveSoldier()!;
+    damageSoldier(run.world, live, live.hp + 100, undefined, 'dev');
+    run.step();
+    plan.finish(run.tick, run.finish().liveSegment);
+  };
+  finish(second, g);
+  await vi.waitFor(() => expect(host.revisions.at(-1)?.attemptCount).toBe(1));
+  expect(host.revisions.at(-1)?.soldiers[0]?.id).toBe(g.live.soldierId);
+  finish(first, h);
+  await vi.waitFor(() => expect(guest.revisions.at(-1)?.attemptCount).toBe(2));
+  expect(guest.revisions.at(-1)).toEqual(host.revisions.at(-1));
+  expect(host.party.teammateTick).toBeNull();
+});
+
+it('schedules a near-future respawn inside the surviving player’s branch', async () => {
+  const [host, guest] = pair();
+  await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
+  host.party.choose(west, 'rifleman');
+  guest.party.choose(east, 'rifleman');
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(1));
+  const h = host.plans[0]!;
+  const g = guest.plans[0]!;
+  const run = attempt(g);
+  run.step();
+  const live = run.liveSoldier()!;
+  damageSoldier(run.world, live, live.hp + 100, undefined, 'dev');
+  run.step();
+  g.finish(run.tick, run.finish().liveSegment);
+  h.input(30, IDLE_INPUT);
+  await vi.waitFor(() => expect(guest.revisions.at(-1)?.attemptCount).toBe(1));
+  guest.party.choose({ ...east, entryTick: 120 }, 'rifleman');
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(2));
+  const next = guest.plans[1]!;
+  expect(next.together).toBe(false);
+  expect(next.history.attemptCount).toBe(0);
+  expect(next.catchUpTo()).toBe(30);
+  expect(next.simulation.companions()[0]?.live).toEqual(h.live);
+  expect(h.simulation.companions().at(-1)?.live).toEqual(next.live);
+  const survivor = attempt(h);
+  survivor.runHeadless(120);
+  expect(getSoldier(survivor.world, next.live.soldierId)?.controllable).toBe(true);
+});
+
+it('joins shortly ahead of the active run and branches for past and distant spawns', () => {
+  expect(canJoinRun(15 * 60, 20 * 60)).toBe(true);
+  expect(canJoinRun(15 * 60, 25 * 60)).toBe(false);
+  expect(canJoinRun(15 * 60, 10 * 60)).toBe(false);
 });

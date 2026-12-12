@@ -16,6 +16,8 @@ import type { TapeFrame } from '../sim/tape/tape';
 
 export interface ResolveRequest {
   mapId: string;
+  /** Generated party maps are sent explicitly so they can resolve off the render thread. */
+  map?: MapDef;
   tuning: Tuning;
   soldiers: readonly SoldierRecord[];
   /** The attempt this pass follows. */
@@ -87,7 +89,7 @@ export function createResolveDriver(req: ResolveRequest, cb: ResolveCallbacks) {
   let finished = false;
   let r: ReturnType<typeof startResolve> | undefined = undefined;
   r = startResolve({
-    map: mapById(req.mapId),
+    map: req.map ?? mapById(req.mapId),
     tuning: req.tuning,
     soldiers: req.soldiers,
     attempt: req.attempt,

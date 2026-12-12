@@ -13,7 +13,10 @@ function pieces(
   shape: 'round' | 'octagon' | 'square',
   ally: ImageKey,
   enemy: ImageKey,
-): Record<'live' | 'echo' | 'enemy' | 'fallenLive' | 'fallenAlly' | 'fallenEnemy', MiniaturePiece> {
+): Record<
+  'live' | 'echo' | 'teammate' | 'enemy' | 'fallenLive' | 'fallenAlly' | 'fallenEnemy',
+  MiniaturePiece
+> {
   const gold = `mini_base_${shape}_gold` as const;
   const tarnished = `mini_base_${shape}_gold_tarnished` as const;
   const silver = `mini_base_${shape}_silver` as const;
@@ -21,6 +24,7 @@ function pieces(
     live: { base: gold, figure: ally },
     echo: { base: tarnished, figure: ally },
     enemy: { base: silver, figure: enemy },
+    teammate: { base: `mini_base_${shape}_silver_tarnished`, figure: ally },
     fallenLive: { base: null, figure: 'mini_figure_fallen_ally' },
     fallenAlly: { base: null, figure: 'mini_figure_fallen_ally' },
     fallenEnemy: { base: null, figure: 'mini_figure_fallen_enemy' },
@@ -42,6 +46,7 @@ export function pilotMiniature(
   roleId: RoleId = 'rifleman',
   role: SoldierRole = 'live',
   alive = true,
+  teammate = false,
 ): MiniaturePiece | null {
   const set = INFANTRY[roleId];
   if (!set) {
@@ -50,6 +55,7 @@ export function pilotMiniature(
   }
   if (!alive)
     return role === 'enemy' ? set.fallenEnemy : role === 'live' ? set.fallenLive : set.fallenAlly;
+  if (teammate) return set.teammate;
   return role === 'live' ? set.live : role === 'enemy' ? set.enemy : set.echo;
 }
 

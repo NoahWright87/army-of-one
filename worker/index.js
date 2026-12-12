@@ -5,9 +5,10 @@ export default {
   fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api/health') return Response.json({ ok: true });
-    const room = /^\/api\/rooms\/([a-f0-9]{32})$/.exec(url.pathname)?.[1];
+    const code = /^\/api\/rooms\/([2-9A-HJ-NP-Z]{7})$/.exec(url.pathname)?.[1];
     const seat = url.searchParams.get('seat');
-    if (!room || (seat !== 'host' && seat !== 'guest')) {
+    const token = url.searchParams.get('token');
+    if (!code || !/^[a-f0-9]{32}$/.test(token ?? '') || (seat !== 'host' && seat !== 'guest')) {
       return new Response(null, { status: 404 });
     }
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
@@ -16,28 +17,48 @@ export default {
     if (request.headers.get('Origin') !== url.origin) {
       return new Response(null, { status: 403 });
     }
-    return env.ROOM.getByName(room).fetch(request);
+    return env.ROOM.getByName(code).fetch(request);
   },
 };
+
+const ROOM_TTL = 10 * 60_000;
 
 export class Room extends DurableObject {
   traffic = new WeakMap();
 
-  fetch(request) {
-    const seat = new URL(request.url).searchParams.get('seat');
-    if (this.socket(seat)) return new Response(null, { status: 409 });
+  async fetch(request) {
+    const url = new URL(request.url);
+    const seat = url.searchParams.get('seat');
+    const token = url.searchParams.get('token');
+    const host = await this.ctx.storage.get('host');
+    if (seat === 'guest' && !host) return new Response(null, { status: 404 });
+    const prior = seat === 'host' ? host : await this.ctx.storage.get('guest');
+    if (prior && prior !== token) return new Response(null, { status: 409 });
+    // Only the original tab's secret may reclaim its seat across navigation.
+    await this.ctx.storage.put(seat, token);
+    await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+    this.socket(seat)?.close(1000, 'Seat reconnected');
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [seat]);
-    const partner = this.partner(server);
-    if (partner) {
+    if (this.partner(server)) {
       server.send('paired');
-      partner.send('paired');
-    }
+      this.partner(server).send('paired');
+    } else server.send('alone');
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  webSocketMessage(socket, message) {
-    const seat = this.ctx.getTags(socket)[0];
+  async webSocketMessage(socket, message) {
+    if (message === 'leave') {
+      const seat = this.ctx.getTags(socket)[0];
+      if (seat === 'host') {
+        await this.ctx.storage.deleteAll();
+        this.partner(socket)?.close(4001, 'Host left');
+      } else {
+        await this.ctx.storage.delete('guest');
+      }
+      socket.close(1000, 'Left room');
+      return;
+    }
     const second = Math.floor(Date.now() / 1000);
     let traffic = this.traffic.get(socket);
     if (traffic?.second !== second) {
@@ -46,22 +67,32 @@ export class Room extends DurableObject {
     }
     if (
       typeof message !== 'string' ||
-      message.length > (seat === 'host' ? 256_000 : 2_048) ||
+      message.length > 4_000_000 ||
       ++traffic.count > 120 ||
-      (traffic.bytes += message.length) > 1_500_000
+      (traffic.bytes += message.length) > 8_000_000
     ) {
       socket.close(1008, 'Invalid or excessive room traffic');
       return;
     }
-    this.partner(socket)?.send(message);
+    if (message.startsWith('{') || message.startsWith('~')) this.partner(socket)?.send(message);
   }
 
-  webSocketClose(socket) {
-    this.partner(socket)?.close(1000, 'Teammate left');
+  async alarm() {
+    if (this.socket('host') || this.socket('guest')) {
+      await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+    } else {
+      await this.ctx.storage.deleteAll();
+    }
   }
 
-  webSocketError(socket) {
-    this.partner(socket)?.close(1011, 'Room connection ended');
+  async webSocketClose(socket) {
+    const seat = this.ctx.getTags(socket)[0];
+    if (this.socket(seat)) return;
+    this.partner(socket)?.send('alone');
+    // Room credentials last just long enough for a navigation or incidental disconnect.
+    if (!this.socket('host') && !this.socket('guest')) {
+      await this.ctx.storage.setAlarm(Date.now() + ROOM_TTL);
+    }
   }
 
   socket(seat) {

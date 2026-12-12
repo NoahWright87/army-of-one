@@ -61,6 +61,17 @@ export type LiveSpec =
     }
   | { mode: 'resume'; soldierId: SoldierId; controlFromTick: Tick };
 
+export interface Companion {
+  live: LiveSpec;
+  /** First tick on which the other player has stopped controlling this life. */
+  until?: Tick;
+}
+
+export interface AttemptParty {
+  companions(): readonly Companion[];
+  input(id: SoldierId, tick: Tick): SoldierInput | undefined;
+}
+
 export interface AttemptParams {
   map: MapDef;
   tuning: Tuning;
@@ -80,6 +91,7 @@ export interface AttemptParams {
    * tape at every frame it has (the lead-in is a replay); the sim takes over at control.
    */
   tape?: Tape;
+  party?: AttemptParty;
 }
 
 export interface TickResult {
@@ -129,8 +141,11 @@ export class Attempt {
   /** (PHASE19) What happened so far, played back until control (see `AttemptParams.tape`). */
   private readonly truth: Tape | null;
   private drift: string | null = null;
+  private readonly party?: AttemptParty;
+  private readonly companions = new Set<SoldierId>();
 
   constructor(p: AttemptParams) {
+    this.party = p.party;
     this.kind = p.kind ?? 'attempt';
     this.truth = p.tape ?? null;
     this.attemptNumber = p.attempt;
@@ -287,7 +302,21 @@ export class Attempt {
   }
 
   view(): WorldView {
-    return getView(this.world);
+    const view = getView(this.world, this.party ? (this.liveSoldierId ?? '') : undefined);
+    if (this.party) {
+      for (const soldier of view.soldiers) {
+        if (
+          soldier.id !== this.liveSoldierId &&
+          this.companions.has(soldier.id) &&
+          soldier.alive &&
+          soldier.role === 'live'
+        ) {
+          soldier.role = 'echo';
+          soldier.teammate = true;
+        }
+      }
+    }
+    return view;
   }
 
   /** Advances one tick. `input` is ignored until `controlFromTick`. */
@@ -298,6 +327,21 @@ export class Attempt {
     const controlled = this.controlling && !!live?.alive && live.controllable;
     if (controlled) inputs.set(live.id, input);
 
+    if (this.party) {
+      for (const { live, until } of this.party.companions()) {
+        if (!this.companions.has(live.soldierId)) continue;
+        const soldier = getSoldier(this.world, live.soldierId);
+        if (!soldier?.alive) continue;
+        if (until !== undefined && this.tick >= until) {
+          soldier.controllable = false;
+          soldier.interactive = false;
+          delete soldier.viewRole;
+        } else {
+          const input = this.party.input(soldier.id, this.tick);
+          inputs.set(soldier.id, input ?? { ...IDLE_INPUT, aim: soldier.facing });
+        }
+      }
+    }
     const events = step(this.world, inputs, this.hooks);
     if (this.recorder && controlled) {
       this.recorder.recordEvents(events, this.world);
@@ -448,20 +492,45 @@ export class Attempt {
       }
     }
 
+    this.activateCompanions(tick);
     // Echoes that just played their last recorded tick alive turn static (O, [D4]).
     this.echoes.finishEnded(w);
     this.obs.ingestTransitions(this.echoes.drainTransitions());
   }
 
+  private activateCompanions(tick: Tick): void {
+    if (!this.party) return;
+    for (const { live, until } of this.party.companions()) {
+      if (live.soldierId === this.liveSoldierId || this.companions.has(live.soldierId)) continue;
+      if (until !== undefined && tick >= until) continue;
+      if (live.mode === 'new') {
+        if (tick !== live.entryTick || !isSpawnPointOpen(this.world, live.spawnPointId, tick))
+          continue;
+        spawnSoldier(this.world, live.spawnPointId, { id: live.soldierId, roleId: live.roleId });
+      } else {
+        const echo = this.echoes.echo(live.soldierId);
+        if (tick !== live.controlFromTick || !echo || !this.releaseEcho(live.soldierId)) continue;
+      }
+      this.companions.add(live.soldierId);
+    }
+  }
+
   private handOver(): void {
-    const live = this.live!;
-    const s = getSoldier(this.world, live.soldierId);
-    const echo = this.echoes.echo(live.soldierId);
-    if (!s || !s.alive || !echo || (echo.mode !== 'following' && echo.mode !== 'offSchedule')) {
+    const id = this.live!.soldierId;
+    if (!this.releaseEcho(id)) {
       this.shifted = { tick: this.tick, reason: 'leadInLost' };
       return;
     }
-    this.echoes.release(live.soldierId);
+    this.controlling = true;
+    this.recorder = new Recorder(id);
+  }
+
+  private releaseEcho(id: SoldierId): boolean {
+    const s = getSoldier(this.world, id);
+    const echo = this.echoes.echo(id);
+    if (!s?.alive || !echo || (echo.mode !== 'following' && echo.mode !== 'offSchedule'))
+      return false;
+    this.echoes.release(id);
     applyFlags(s, 'external');
     s.controllable = true;
     s.interactive = true;
@@ -470,9 +539,7 @@ export class Attempt {
     s.interactHeld = false;
     s.stanceHeld = false;
     s.swapHeld = false;
-    // A lead-in echo may be mid-stance: carry on from where it is ([D160]).
-    this.controlling = true;
-    this.recorder = new Recorder(live.soldierId);
+    return true;
   }
 }
 

@@ -309,6 +309,8 @@ export class BattleScene extends Phaser.Scene {
       this.updateRespawn(time, deltaMs);
       return;
     }
+    // The party's timer drives the attempt while a same-device teammate has focus.
+    if (this.session.sharedClock && document.hidden) return;
     // Paused (or counting back in): no time passes, the last frame stays drawn.
     const wasHolding = this.pauseModel.holding;
     this.pauseModel.tick(deltaMs);

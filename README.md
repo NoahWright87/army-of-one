@@ -21,14 +21,23 @@ Contributors (human or AI): start with [`AGENTS.md`](AGENTS.md).
 
 ## Multiplayer PR previews
 
-Open **Play multiplayer preview** in the PR comment. Tap **Host battle** and **Share invite**.
-Open that invite on a second phone or tab. Both players choose a spawn. This is a shared,
-forward-only Breach playtest with one rifleman at a time per player.
+Open **Play multiplayer preview** in the PR comment. In HQ, tap **Multiplayer**.
+One player creates a seven-character room code and the other enters it. The host picks a
+skirmish or campaign, and both players walk through its door. On the campaign map, the host
+chooses the next battle.
 
-The Multiplayer preview workflow builds the site and deploys it alongside the room relay as a
-separate Cloudflare Worker for each in-repository PR. It posts the verified link and deletes
-that Worker when the PR closes. Gameplay messages go through the relay, so the devices don't
-need a direct peer connection. The room has no database or persistent battle data.
+Both players use the ordinary battlefield timeline and spawn picker. When both are picking,
+both choices are locked in before the countdown. A surviving teammate's clock appears on the
+timeline. If a spawn is within five seconds ahead on a compatible branch, the incoming player
+joins it. Other spawns start their own attempt. Players can resume only their own soldiers.
+
+Each device simulates the battlefield. The room carries player input, spawn decisions, and
+finished recordings. The host resolves completed lives in the order it receives them and
+publishes the resulting history. A player's active attempt keeps its original history.
+
+The workflow deploys the game and relay as a separate Cloudflare Worker for each in-repository
+PR. It posts the verified link and deletes the Worker when the PR closes. Cloudflare keeps
+temporary room seats across navigation. Battle history lives in the playing browsers.
 
 ### One-time account setup
 

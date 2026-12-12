@@ -92,6 +92,7 @@ export class HubDriver implements SessionDriver {
     base: Tuning,
     private readonly onExit: (id: HubExitId) => void,
     roleId: RoleId = 'rifleman',
+    private readonly canExit: (id: HubExitId) => boolean = () => true,
   ) {
     this.world = createWorld(HUB_MAP, hubTuning(base));
     const sp = HUB_MAP.spawnPoints[0]!;
@@ -222,7 +223,7 @@ export class HubDriver implements SessionDriver {
     // Out through an open gate.
     if (me.alive) {
       for (const e of HUB_EXITS) {
-        if (!this.open.has(e.id)) continue;
+        if (!this.open.has(e.id) || !this.canExit(e.id)) continue;
         const z = e.zone;
         if (me.x >= z.x && me.x <= z.x + z.w && me.y >= z.y && me.y <= z.y + z.h) {
           this.ended = true;

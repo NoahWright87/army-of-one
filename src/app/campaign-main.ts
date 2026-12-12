@@ -34,6 +34,8 @@ import {
   writeCampaign,
 } from './campaign-storage';
 
+import { partyCode, partyRoom } from './multiplayer/room';
+import { el, setText } from '../ui/dom';
 import { animate, CampaignFlight } from './campaign-flight';
 import type { CampaignBattleFrame } from './campaign-frame';
 
@@ -42,6 +44,17 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   let state: CampaignState = readCampaign() ?? createCampaign();
 
   let frame: CampaignBattleFrame | null = null;
+  const party = partyCode() ? partyRoom() : null;
+  let teammateOnMap = false;
+  const status = el('div');
+  status.setAttribute('role', 'status');
+  status.style.cssText =
+    'position:fixed;z-index:20;top:12px;right:12px;background:#172022;color:#fff;padding:8px;pointer-events:none';
+  function refreshParty() {
+    if (!party) return;
+    status.hidden = !!frame || (party.seat === 'host' && teammateOnMap && party.paired);
+    setText(status, str(party.seat === 'guest' ? 'duo.campaignGuest' : 'duo.waitInMission'));
+  }
   const mapUrl = new URL(location.href);
   mapUrl.search = '';
   const dev = new URLSearchParams(location.search).get('dev');
@@ -64,21 +77,29 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       return { budget, enemies };
     },
     attack: (index) => {
-      if (frame) return;
+      if (frame || (party && (party.seat !== 'host' || !teammateOnMap || !party.paired))) return;
       const url = prepareCampaignBattle(state, index);
-      if (url) enterBattle(url, true);
+      if (!url) return;
+      if (party) {
+        url.searchParams.set('partyBattle', crypto.randomUUID());
+        party.send('campaign', 'battle', { query: url.search, state: readCampaign() });
+      }
+      enterBattle(url, true);
     },
     newCampaign: () => {
+      if (party?.seat === 'guest') return;
       state = createCampaign();
       show();
     },
     menu: openMainMenu,
     buyRole: (r) => {
+      if (party?.seat === 'guest') return;
       state = buyRole(state, r);
       writeCampaign(state);
       show();
     },
     setDifficulty: (d) => {
+      if (party?.seat === 'guest') return;
       state = withDifficulty(state, d);
       writeCampaign(state);
       show();
@@ -131,6 +152,8 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       'position:fixed;inset:0;width:100%;height:100%;z-index:21;border:0;opacity:0';
     battle.inert = true;
     frame = battle;
+    party?.send('campaign', 'away');
+    refreshParty();
     view.setInteractive(false);
     const canFlyIn = flyIn && !mission.turns;
     view.setLoading(flyIn);
@@ -157,6 +180,8 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       flight = null;
       battle.remove();
       frame = null;
+      party?.send('campaign', 'here');
+      refreshParty();
       view.setInteractive(true);
       view.setLoading(false);
       state = readCampaign() ?? state;
@@ -227,6 +252,41 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     window.addEventListener('popstate', cleanup);
   }
 
+  if (party) {
+    host.append(status);
+    const unsubscribe = party.subscribe(({ scope, type, data }) => {
+      if (scope !== 'campaign') return;
+      if (type === 'here' || type === 'ack') {
+        teammateOnMap = true;
+        if (type === 'here' && !frame) party.send('campaign', 'ack');
+        refreshParty();
+      } else if (type === 'away') {
+        teammateOnMap = false;
+        refreshParty();
+      } else if (type === 'battle' && party.seat === 'guest' && !frame) {
+        const next = data as { query: string; state: CampaignState };
+        const url = new URL(location.href);
+        url.search = next.query;
+        state = next.state;
+        writeCampaign(state);
+        enterBattle(url, true);
+      }
+    });
+    const unwatch = party.watch(() => {
+      if (party.paired && !frame) party.send('campaign', 'here');
+      else if (!party.paired) teammateOnMap = false;
+      refreshParty();
+    });
+    party.connect();
+    window.addEventListener(
+      'pagehide',
+      () => {
+        unsubscribe();
+        unwatch();
+      },
+      { once: true },
+    );
+  }
   show();
   if (initialBattle) enterBattle(initialBattle, false);
   window.addEventListener('popstate', () => {
