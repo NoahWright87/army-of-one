@@ -12,7 +12,7 @@ import { createRng, nextFloat, type RngState } from '../sim/core/rng';
 import type { Vec2 } from '../sim/core/vec';
 import type { MapDef, Rect } from '../sim/world/map';
 import { assembleMap, type PlacedBlock } from './assemble';
-import type { BlockDef } from './block';
+import { nearestSide, type BlockDef } from './block';
 import { blockTotalCost, spendBudget } from './budget';
 import { bottomTiles, connect, growBoard, Palette, type GrownCell } from './grow';
 import type { Orientation } from './transform';
@@ -109,7 +109,8 @@ export function buildLevelMap(
           col: c,
           row: r,
           spawned: res.spawned,
-          prefix: `r${r}c${c}-`,
+          // (PHASE22) One prefix per big block: links between its slices hold.
+          prefix: g.big ? `r${g.big.r}c${g.big.c}-` : `r${r}c${c}-`,
         });
         cells[r]![c] = {
           blockId: g.block.id,
@@ -129,7 +130,15 @@ export function buildLevelMap(
     const candidates = objectiveCandidates(placed, cols, createRng(mix(opts.seed, 0x51ab)));
     let map: MapDef | null = null;
     for (const objective of candidates) {
-      map = assembleMap({ id: opts.id, nameKey: opts.nameKey, cols, rows, placed, objective });
+      map = assembleMap({
+        id: opts.id,
+        nameKey: opts.nameKey,
+        cols,
+        rows,
+        placed,
+        objective,
+        entrances: southEntrances(placed, rows),
+      });
       if (objectiveReachable(map)) {
         return { map, cells, warnings: [], spent, cut, reachable: true };
       }
@@ -204,6 +213,29 @@ function objectiveCandidates(placed: readonly PlacedBlock[], cols: number, rng: 
     .sort((a, b) => a.row - b.row || a.col - b.col)
     .map((pb) => ({ x: (pb.col * n + n / 2) * cs, y: (pb.row * n + n / 2) * cs }));
   return [...slots(true), ...slots(false), { x: (cols * n * cs) / 2, y: 1.5 * cs }, ...centres];
+}
+
+/**
+ * (PHASE23) Where you come in: the bottom row's entrances on its south side ([D171]), in world
+ * units. None: the strip's own spawns.
+ */
+function southEntrances(placed: readonly PlacedBlock[], rows: number) {
+  const cs = BLOCK_TUNING.cellSize;
+  const n = BLOCK_CELLS;
+  return placed.flatMap((pb) =>
+    pb.row !== rows - 1
+      ? []
+      : pb.block.items.flatMap((it) =>
+          it.kind === 'entrance' && nearestSide(pb.block, it.at) === 's'
+            ? [
+                {
+                  position: { x: (pb.col * n + it.at[0]) * cs, y: (pb.row * n + it.at[1]) * cs },
+                  facing: -Math.PI / 2,
+                },
+              ]
+            : [],
+        ),
+  );
 }
 
 function shuffled<T>(arr: T[], rng: RngState): T[] {

@@ -1,5 +1,5 @@
 {
-  "v": 3,
+  "v": 4,
   "id": "starter-lake-corner",
   "name": "Starter: lake corner",
   "ground": [
@@ -25,7 +25,12 @@
     {"id":"rally3","kind":"rally","at":[4,5.4],"group":"corner","priority":0},
     {"id":"rally4","kind":"rally","at":[10,9.4],"group":"corner","priority":0},
     {"id":"rally5","kind":"rally","at":[3,11],"group":"corner","priority":0},
-    {"id":"obj6","kind":"objective","at":[4,3],"priority":0}
+    {"id":"obj6","kind":"objective","at":[4,3],"priority":0},
+    {"id":"entrance-1","priority":0,"kind":"entrance","at":[3.5,0.5]},
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[14.5,10.5]},
+    {"id":"entrance-3","priority":0,"kind":"entrance","at":[7.5,14.5]},
+    {"id":"entrance-4","priority":0,"kind":"entrance","at":[0.5,7.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[7.5,7.5]}
   ],
   "groups": [
     {"id":"corner","units":[{"role":"rifleman","priority":1},{"role":"grenadier","priority":2},{"role":"gunner","priority":3},{"role":"rifleman","priority":5}]}

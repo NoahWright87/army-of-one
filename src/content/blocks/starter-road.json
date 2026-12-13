@@ -1,5 +1,5 @@
 {
-  "v": 3,
+  "v": 4,
   "id": "starter-road",
   "name": "Starter: road checkpoint",
   "ground": [
@@ -29,7 +29,10 @@
     {"id":"rally7","kind":"rally","at":[5,3.5],"group":"check","priority":0},
     {"id":"m8","kind":"mine","at":[7,11],"priority":4},
     {"id":"m9","kind":"mine","at":[8,12],"priority":5},
-    {"id":"obj10","kind":"objective","at":[7.5,2],"priority":0}
+    {"id":"obj10","kind":"objective","at":[7.5,2],"priority":0},
+    {"id":"entrance-1","priority":0,"kind":"entrance","at":[7.5,0.5]},
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[7.5,14.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[7.5,7.5]}
   ],
   "groups": [
     {"id":"check","units":[{"role":"rifleman","priority":1},{"role":"rifleman","priority":2},{"role":"grenadier","priority":3},{"role":"gunner","priority":4}]}

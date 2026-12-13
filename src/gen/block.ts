@@ -1,23 +1,36 @@
 /**
  * (PHASE13-a) Map blocks: the human-authored pieces levels are stitched from ([D80]–[D86]).
  *
- * A block is a 15×15 grid of painted ground plus placed things (walls, cover, soldiers…). All
+ * A block is a grid of painted ground plus placed things (walls, cover, soldiers…). All
  * coordinates are in cells (floats; the editor snaps to half cells), with (0, 0) the block's
  * north-west corner. Facings are degrees, clockwise from east: 90 faces south (down the map,
  * toward an attacker coming up from the bottom).
+ *
+ * The same document is also a **scenario** (`kind: 'scenario'`): a hand-made map of any size,
+ * played as is. Scenarios have starting spawns (and later triggers), no budget (everything
+ * spawns), and are never used to generate levels. Level generation needs blocks of exactly
+ * `BLOCK_CELLS` × `BLOCK_CELLS` tiles (`validateBlock` says so); the editor doesn't constrain
+ * the size.
  *
  * Blocks are plain JSON (`BLOCK_VERSION`), so they can be downloaded, shared and committed as
  * official blocks. Pure TS: no DOM, no Phaser.
  */
 import type { RoleId } from '../contracts/mission';
-import { BLOCK_CELLS, isGroundKind } from '../content/ground';
+import { isImageKey, type ImageKey } from '../content/assets';
+import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
+import { BLOCK_TUNING } from '../content/tuning';
 import type { CoverMaterial } from '../sim/world/map';
 
 /**
+ * 4: blocks and scenarios share one format: any size, `kind`, the scenario editor's pieces
+ * (raised ground, water, ground mist, ladders, props, practice targets, spawns).
  * 3: no edge tags, edges are the painted tiles ([D101]); a block may be a player start or an
- * enemy HQ. 2 had edge tags; 1 had placed soldiers. Both still load.
+ * enemy HQ. 2 had edge tags; 1 had placed soldiers. All still load.
  */
-export const BLOCK_VERSION = 3;
+export const BLOCK_VERSION = 4;
+/** Smallest and largest side, in tiles, the editor and loader accept. */
+export const MIN_CELLS = 3;
+export const MAX_CELLS = 256;
 export const MAX_MIST_COATS = 3;
 
 /** (PHASE13) What a block is for when a level is grown from both ends ([D102]). */
@@ -61,9 +74,35 @@ export interface BlockGroup {
 }
 
 export type BlockItem =
-  | (ItemBase & { kind: 'wall'; rect: CellRect })
-  | (ItemBase & { kind: 'cover'; rect: CellRect; material: CoverMaterial })
-  | (ItemBase & { kind: 'bush' | 'trench' | 'roof'; rect: CellRect })
+  /** `firingSurface`: the id of a `raised` item soldiers fire over this from. */
+  | (ItemBase & { kind: 'wall'; rect: CellRect; firingSurface?: string })
+  | (ItemBase & {
+      kind: 'cover';
+      rect: CellRect;
+      material: CoverMaterial;
+      firingSurface?: string;
+      /** Overrides of the material's share of stopped shots / lobbed things (0..1). */
+      bullet?: number;
+      lobbed?: number;
+    })
+  | (ItemBase & { kind: 'bush' | 'trench'; rect: CellRect })
+  /** A roof: hides what's under it from above until you're inside. */
+  | (ItemBase & { kind: 'roof'; rect: CellRect })
+  /** Exact areas (painted tiles cover most needs): walkable raised ground, water, ground mist. */
+  | (ItemBase & { kind: 'raised' | 'water' | 'mist'; rect: CellRect })
+  /** A ladder from `bottom` to `top`, both as fractions (0..1) of `rect`. */
+  | (ItemBase & { kind: 'ladder'; rect: CellRect; bottom: CellPoint; top: CellPoint })
+  /** Scenery: a picture drawn over `rect`. */
+  | (ItemBase & { kind: 'prop'; rect: CellRect; image: ImageKey })
+  /** A practice target: shot down, never part of winning. */
+  | (ItemBase & { kind: 'target'; rect: CellRect; hp?: number })
+  /** A scenario's starting spawn (the player deploys here). Blocks don't use them. */
+  | (ItemBase & { kind: 'spawn'; at: CellPoint })
+  /**
+   * (PHASE23) A way into the block from the edge it's next to ([D171]): where you deploy when
+   * you play the block, and where campaign levels' seams (ways in and out) go.
+   */
+  | (ItemBase & { kind: 'entrance'; at: CellPoint })
   | (ItemBase & { kind: 'gate'; rect: CellRect; open?: boolean })
   | (ItemBase & { kind: 'lever'; at: CellPoint; target: string })
   | (ItemBase & { kind: 'turret'; at: CellPoint; facing: number })
@@ -85,6 +124,12 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'bush', shape: 'rect' },
   { kind: 'trench', shape: 'rect' },
   { kind: 'roof', shape: 'rect' },
+  { kind: 'raised', shape: 'rect' },
+  { kind: 'water', shape: 'rect' },
+  { kind: 'mist', shape: 'rect' },
+  { kind: 'ladder', shape: 'rect' },
+  { kind: 'prop', shape: 'rect' },
+  { kind: 'target', shape: 'rect' },
   { kind: 'gate', shape: 'rect' },
   { kind: 'lever', shape: 'point' },
   { kind: 'turret', shape: 'point' },
@@ -92,6 +137,8 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'rally', shape: 'point' },
   { kind: 'capture', shape: 'point' },
   { kind: 'objective', shape: 'point' },
+  { kind: 'spawn', shape: 'point' },
+  { kind: 'entrance', shape: 'point' },
 ];
 
 /** Kinds that are always priority 0 ([D85]: capture points and objectives always spawn). */
@@ -99,23 +146,71 @@ export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
   'capture',
   'objective',
   'rally',
+  'spawn',
+  'entrance',
   'roof',
+  'raised',
+  'water',
+  'mist',
+  'ladder',
+  'prop',
+  'target',
 ]);
+
+/** Placed things that stop movement, so a block's edge tiles must stay clear of them. */
+const EDGE_BLOCKING: ReadonlySet<ItemKind> = new Set([
+  'wall',
+  'cover',
+  'bush',
+  'trench',
+  'water',
+  'raised',
+  'target',
+]);
+
+/** A block (stitched into generated levels) or a scenario (a whole map, played as is). */
+export type DocKind = 'block' | 'scenario';
 
 export interface BlockDef {
   v: typeof BLOCK_VERSION;
   id: string;
   /** Author-facing name (shown in the editor, not in the game). */
   name: string;
+  /** A scenario; absent for a block. */
+  kind?: 'scenario';
   /** (PHASE13) A player start (levels grow from it) or an enemy HQ (the objective). */
   role?: BlockRole;
-  /** BLOCK_CELLS rows (north first) of BLOCK_CELLS ground letters each. */
+  /**
+   * (PHASE22) Max copies of this block on one generated board (a campaign's world or a random
+   * level). Absent = no limit (999, [D167]); 1 = a unique place.
+   */
+  maxCount?: number;
+  /** Rows (north first) of ground letters, all the same length. */
   ground: string[];
-  /** Optional layer of mist coats, 0–3 per tile. */
+  /** Optional layer of mist coats, 0–3 per tile (same size as `ground`). */
   mist?: string[];
   items: BlockItem[];
   /** (PHASE13) Squads: rosters; their rally points are `rally` items. */
   groups: BlockGroup[];
+  /** Scenarios only: world units per tile (default `BLOCK_TUNING.cellSize`). */
+  cellSize?: number;
+  /**
+   * Scenarios only: exact size in world units, for maps whose edges fall between tiles (the HQ).
+   * Such maps draw their own border walls.
+   */
+  extent?: { width: number; height: number };
+}
+
+export const docKind = (b: BlockDef): DocKind => b.kind ?? 'block';
+export const isScenario = (b: BlockDef) => b.kind === 'scenario';
+export const blockCols = (b: BlockDef) => b.ground[0]?.length ?? 0;
+export const blockRows = (b: BlockDef) => b.ground.length;
+
+/** The playable area in cells (smaller than the ground when `extent` cuts the last tiles). */
+export function blockSize(b: BlockDef): { w: number; h: number } {
+  const cs = b.cellSize;
+  if (b.extent && cs) return { w: b.extent.width / cs, h: b.extent.height / cs };
+  return { w: blockCols(b), h: blockRows(b) };
 }
 
 /** Budget id of a squad's `i`th unit ([D85]). */
@@ -124,22 +219,41 @@ export const unitId = (group: string, i: number) => `${group}#${i}`;
 export const isRectItem = (i: BlockItem): i is RectItem => 'rect' in i;
 
 /** A fresh block: all grass, grass on every side. */
-export function newBlock(id = 'block-1', name = 'New block'): BlockDef {
+export function newBlock(
+  id = 'block-1',
+  name = 'New block',
+  cols = BLOCK_CELLS,
+  rows = cols,
+): BlockDef {
   return {
     v: BLOCK_VERSION,
     id,
     name,
-    ground: Array.from({ length: BLOCK_CELLS }, () => 'G'.repeat(BLOCK_CELLS)),
+    ground: Array.from({ length: rows }, () => 'G'.repeat(cols)),
     items: [],
     groups: [],
   };
 }
 
-/** Is (col, row) on the block's outer row of tiles (its edges)? */
-export function onEdge(col: number, row: number): boolean {
-  const last = BLOCK_CELLS - 1;
-  return col === 0 || row === 0 || col === last || row === last;
+/** Is (col, row) on the outer row of tiles (its edges) of a `cols` × `rows` block? */
+export function onEdge(col: number, row: number, cols = BLOCK_CELLS, rows = cols): boolean {
+  return col === 0 || row === 0 || col === cols - 1 || row === rows - 1;
 }
+
+/** (PHASE22) Blocks are 1 to `MAX_SLOTS` level slots of `BLOCK_CELLS` tiles each way ([D164]). */
+export const MAX_SLOTS = 4;
+export const DEFAULT_MAX_COUNT = 999;
+export const slotSide = (tiles: number) =>
+  tiles % BLOCK_CELLS === 0 && tiles >= BLOCK_CELLS && tiles <= MAX_SLOTS * BLOCK_CELLS;
+/** A block's size in level slots (1 × 1 for a classic block). */
+export function blockSlots(b: BlockDef): { w: number; h: number } {
+  return {
+    w: Math.max(1, Math.round(blockCols(b) / BLOCK_CELLS)),
+    h: Math.max(1, Math.round(blockRows(b) / BLOCK_CELLS)),
+  };
+}
+
+export const validSide = (n: number) => Number.isInteger(n) && n >= MIN_CELLS && n <= MAX_CELLS;
 
 // ---------------------------------------------------------------------------------------------
 // Validation
@@ -158,9 +272,23 @@ const RESERVED_ID = /^[SEVGR]\d+$/;
 export function validateBlock(block: BlockDef): BlockProblem[] {
   const out: BlockProblem[] = [];
   const n = BLOCK_CELLS;
-  if (block.ground.length !== n || block.ground.some((r) => r.length !== n)) {
-    out.push({ key: 'editor.problem.groundSize' });
+  const scenario = isScenario(block);
+  const cols = blockCols(block);
+  if (
+    !scenario &&
+    (!slotSide(cols) ||
+      !slotSide(block.ground.length) ||
+      block.ground.some((r) => r.length !== cols))
+  ) {
+    out.push({ key: 'editor.problem.groundSize', params: { n, max: MAX_SLOTS } });
   }
+  if (block.maxCount !== undefined && !(Number.isInteger(block.maxCount) && block.maxCount >= 1)) {
+    out.push({ key: 'editor.problem.maxCount' });
+  }
+  if (scenario && (!validSide(cols) || !validSide(block.ground.length))) {
+    out.push({ key: 'editor.problem.scenarioSize', params: { min: MIN_CELLS, max: MAX_CELLS } });
+  }
+  const size = blockSize(block);
 
   const ids = new Set<string>();
   for (const it of block.items) {
@@ -168,11 +296,19 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
       out.push({ key: 'editor.problem.badId', params: { id: it.id }, itemId: it.id });
     }
     ids.add(it.id);
-    if (!inside(it)) {
+    if (!inside(it, size.w, size.h)) {
       out.push({ key: 'editor.problem.outside', params: { id: it.id }, itemId: it.id });
     }
-    if (isRectItem(it) && it.kind !== 'gate' && it.kind !== 'roof' && touchesEdge(it.rect)) {
+    if (
+      !scenario &&
+      isRectItem(it) &&
+      EDGE_BLOCKING.has(it.kind) &&
+      touchesEdge(it.rect, cols, block.ground.length)
+    ) {
       out.push({ key: 'editor.problem.blocksEdge', params: { id: it.id }, itemId: it.id });
+    }
+    if (!validDetails(it, block)) {
+      out.push({ key: 'editor.problem.badItem', params: { id: it.id }, itemId: it.id });
     }
     if (ALWAYS_KINDS.has(it.kind) && it.priority !== 0) {
       out.push({ key: 'editor.problem.alwaysPriority', params: { id: it.id }, itemId: it.id });
@@ -181,6 +317,33 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
       const target = block.items.find((t) => t.id === it.target);
       if (!target || target.kind !== 'gate') {
         out.push({ key: 'editor.problem.leverTarget', params: { id: it.id }, itemId: it.id });
+      }
+    }
+  }
+
+  if (!scenario) {
+    // (PHASE23) Every block that can be walked into has a way in ([D171]).
+    const entrances = block.items.flatMap((i) => (i.kind === 'entrance' ? [i] : []));
+    if (entrances.length === 0 && walkableEdge(block)) {
+      out.push({ key: 'editor.problem.noEntrance' });
+    }
+    const band = BLOCK_TUNING.carve.entranceEdgeTiles;
+    for (const e of entrances) {
+      const [x, y] = e.at;
+      const edge = Math.min(x, y, size.w - x, size.h - y);
+      if (edge > band) {
+        out.push({ key: 'editor.problem.entranceInside', params: { id: e.id }, itemId: e.id });
+      } else if (spawnBlocked(block, e.at)) {
+        out.push({ key: 'editor.problem.entranceBlocked', params: { id: e.id }, itemId: e.id });
+      }
+    }
+  }
+  if (scenario) {
+    const spawns = block.items.filter((i) => i.kind === 'spawn');
+    if (spawns.length === 0) out.push({ key: 'editor.problem.noSpawn' });
+    for (const sp of spawns) {
+      if (spawnBlocked(block, sp.at)) {
+        out.push({ key: 'editor.problem.spawnBlocked', params: { id: sp.id }, itemId: sp.id });
       }
     }
   }
@@ -214,24 +377,102 @@ export function groupIds(block: BlockDef): string[] {
   return block.groups.map((g) => g.id);
 }
 
-function inside(it: BlockItem): boolean {
-  const n = BLOCK_CELLS;
+function inside(it: BlockItem, cols: number, rows: number): boolean {
+  const ok = (...v: number[]) => v.every(Number.isFinite);
+  const eps = 1e-8;
   if (isRectItem(it)) {
     const [x, y, w, h] = it.rect;
-    return x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= n && y + h <= n;
+    return (
+      ok(x, y, w, h) &&
+      x >= 0 &&
+      y >= 0 &&
+      w > 0 &&
+      h > 0 &&
+      x + w <= cols + eps &&
+      y + h <= rows + eps
+    );
   }
   const [x, y] = it.at;
-  return x >= 0 && y >= 0 && x <= n && y <= n;
+  return ok(x, y) && x >= 0 && y >= 0 && x <= cols && y <= rows;
+}
+
+const fraction = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+const unitPoint = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(fraction);
+
+/** Kind-specific fields that a hand-edited file could get wrong. */
+function validDetails(it: BlockItem, block: BlockDef): boolean {
+  const surface = (id: string | undefined) =>
+    id === undefined || block.items.some((r) => r.kind === 'raised' && r.id === id);
+  switch (it.kind) {
+    case 'wall':
+      return surface(it.firingSurface);
+    case 'cover':
+      return (
+        surface(it.firingSurface) &&
+        (it.bullet === undefined || fraction(it.bullet)) &&
+        (it.lobbed === undefined || fraction(it.lobbed))
+      );
+    case 'ladder':
+      return (
+        unitPoint(it.bottom) &&
+        unitPoint(it.top) &&
+        (it.bottom[0] !== it.top[0] || it.bottom[1] !== it.top[1])
+      );
+    case 'prop':
+      return typeof it.image === 'string' && isImageKey(it.image);
+    case 'target':
+      return it.hp === undefined || (Number.isFinite(it.hp) && it.hp > 0);
+    default:
+      return true;
+  }
+}
+
+/** Can you walk onto the block from any side (a walkable tile on its outer row)? */
+export function walkableEdge(block: BlockDef): boolean {
+  const g = block.ground;
+  const rows = g.length;
+  const cols = g[0]?.length ?? 0;
+  const ok = (ch: string | undefined) => !!ch && isGroundKind(ch) && GROUND[ch].passable;
+  for (let x = 0; x < cols; x++) if (ok(g[0]![x]) || ok(g[rows - 1]![x])) return true;
+  for (let y = 0; y < rows; y++) if (ok(g[y]![0]) || ok(g[y]![cols - 1])) return true;
+  return false;
+}
+
+/** The side of its block an entrance (or any point) is nearest. */
+export function nearestSide(block: BlockDef, [x, y]: CellPoint): Side {
+  const { w, h } = blockSize(block);
+  const d: [Side, number][] = [
+    ['n', y],
+    ['s', h - y],
+    ['w', x],
+    ['e', w - x],
+  ];
+  return d.reduce((m, c) => (c[1] < m[1] ? c : m))[0];
+}
+
+/** A spawn must stand on open ground: walkable tile, not in a wall, cover, water or shut gate. */
+export function spawnBlocked(block: BlockDef, [x, y]: CellPoint): boolean {
+  const tile = block.ground[Math.floor(y)]?.[Math.floor(x)];
+  if (!tile || !isGroundKind(tile) || !GROUND[tile].passable) return true;
+  return block.items.some((it) => {
+    if (!isRectItem(it)) return false;
+    const solid =
+      it.kind === 'wall' ||
+      it.kind === 'cover' ||
+      it.kind === 'water' ||
+      (it.kind === 'gate' && !it.open);
+    const [rx, ry, w, h] = it.rect;
+    return solid && x >= rx && x < rx + w && y >= ry && y < ry + h;
+  });
 }
 
 /**
  * A placed wall or cover on the outer row of tiles would block what the tiles say is open, and
  * the neighbour can't see it ([D101]): edges are paint only (use wall or rock tiles there).
  */
-function touchesEdge(rect: CellRect): boolean {
+function touchesEdge(rect: CellRect, cols: number, rows: number): boolean {
   const [x, y, w, h] = rect;
-  const n = BLOCK_CELLS;
-  return x < 1 || y < 1 || x + w > n - 1 || y + h > n - 1;
+  return x < 1 || y < 1 || x + w > cols - 1 || y + h > rows - 1;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -255,20 +496,40 @@ export function parseBlockObject(raw: unknown): ParseResult {
   if (!raw || typeof raw !== 'object') return { ok: false, key: 'editor.load.notBlock' };
   const b = raw as Partial<BlockDef>;
   const version = (raw as { v?: unknown }).v;
-  if (version !== BLOCK_VERSION && version !== 1 && version !== 2) {
+  if (version !== BLOCK_VERSION && version !== 1 && version !== 2 && version !== 3) {
     return { ok: false, key: 'editor.load.version' };
   }
   if (typeof b.id !== 'string' || !Array.isArray(b.ground) || !Array.isArray(b.items)) {
     return { ok: false, key: 'editor.load.notBlock' };
   }
-  if (!b.ground.every((r) => typeof r === 'string' && [...r].every(isGroundKind))) {
+  const cols = typeof b.ground[0] === 'string' ? b.ground[0].length : 0;
+  if (
+    !validSide(cols) ||
+    !validSide(b.ground.length) ||
+    !b.ground.every((r) => typeof r === 'string' && r.length === cols && [...r].every(isGroundKind))
+  ) {
     return { ok: false, key: 'editor.load.notBlock' };
   }
   if (
     b.mist !== undefined &&
     (!Array.isArray(b.mist) ||
-      b.mist.length !== BLOCK_CELLS ||
-      !b.mist.every((r) => typeof r === 'string' && r.length === BLOCK_CELLS && /^[0-3]+$/.test(r)))
+      b.mist.length !== b.ground.length ||
+      !b.mist.every((r) => typeof r === 'string' && r.length === cols && /^[0-3]+$/.test(r)))
+  ) {
+    return { ok: false, key: 'editor.load.notBlock' };
+  }
+  if (
+    (b.kind !== undefined && b.kind !== 'scenario') ||
+    (b.cellSize !== undefined && !(Number.isSafeInteger(b.cellSize) && b.cellSize > 0)) ||
+    (b.extent !== undefined && !validExtent(b.extent, b.cellSize, cols, b.ground.length)) ||
+    !b.items.every((i) => {
+      if (version === 1 && i?.kind === ('soldier' as string)) return true;
+      const def = i && typeof i === 'object' && ITEM_KINDS.find((k) => k.kind === i.kind);
+      if (!def) return false;
+      return def.shape === 'rect'
+        ? validTuple((i as { rect?: unknown }).rect, 4)
+        : validTuple((i as { at?: unknown }).at, 2);
+    })
   ) {
     return { ok: false, key: 'editor.load.notBlock' };
   }
@@ -284,6 +545,25 @@ export function parseBlockObject(raw: unknown): ParseResult {
   if (version === 1) return { ok: true, block: migrateV1(named as unknown as V1Block) };
   if (!Array.isArray(b.groups)) return { ok: false, key: 'editor.load.notBlock' };
   return { ok: true, block: named };
+}
+
+const validTuple = (v: unknown, n: number) =>
+  Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x));
+
+function validExtent(
+  e: { width: number; height: number },
+  cs: number | undefined,
+  cols: number,
+  rows: number,
+): boolean {
+  return (
+    !!e &&
+    cs !== undefined &&
+    Number.isSafeInteger(e.width) &&
+    Number.isSafeInteger(e.height) &&
+    Math.ceil(e.width / cs) === cols &&
+    Math.ceil(e.height / cs) === rows
+  );
 }
 
 type V1Item = (BlockItem | { kind: 'soldier'; at: CellPoint; role: RoleId }) & {
@@ -343,10 +623,52 @@ export function blockToJson(block: BlockDef): string {
   return (
     `{\n  "v": ${block.v},\n  "id": ${JSON.stringify(block.id)},\n` +
     `  "name": ${JSON.stringify(block.name)},\n` +
+    (block.kind ? `  "kind": ${JSON.stringify(block.kind)},\n` : '') +
     (block.role ? `  "role": ${JSON.stringify(block.role)},\n` : '') +
+    (block.maxCount !== undefined ? `  "maxCount": ${block.maxCount},\n` : '') +
+    (block.cellSize ? `  "cellSize": ${block.cellSize},\n` : '') +
+    (block.extent ? `  "extent": ${JSON.stringify(block.extent)},\n` : '') +
     `  "ground": [\n${rows}\n  ],\n` +
     (block.mist ? `  "mist": ${JSON.stringify(block.mist)},\n` : '') +
     `  "items": [${items ? `\n${items}\n  ` : ''}],\n` +
     `  "groups": [${groups ? `\n${groups}\n  ` : ''}]\n}\n`
   );
+}
+
+// ---------------------------------------------------------------------------------------------
+// (PHASE23) Many blocks in one file: My blocks' Export all, and what a set of blocks is handed
+// over as to become the official ones.
+
+export const BUNDLE_FORMAT = 'army-of-one-blocks';
+
+/** Every block in one JSON file. */
+export function blocksToBundle(blocks: readonly BlockDef[]): string {
+  return `${JSON.stringify({ format: BUNDLE_FORMAT, v: 1, blocks }, null, 1)}\n`;
+}
+
+/**
+ * The blocks in a file: an Export all, a list of blocks, or one block. Blocks that don't read are
+ * counted, not returned. Null if the file isn't JSON or holds no blocks at all.
+ */
+export function parseBundle(text: string): { blocks: BlockDef[]; bad: number } | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const list: unknown[] = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && (raw as { format?: unknown }).format === BUNDLE_FORMAT
+      ? (((raw as { blocks?: unknown }).blocks as unknown[]) ?? [])
+      : [raw];
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const blocks: BlockDef[] = [];
+  let bad = 0;
+  for (const item of list) {
+    const res = parseBlockObject(item);
+    if (res.ok) blocks.push(res.block);
+    else bad++;
+  }
+  return blocks.length || bad ? { blocks, bad } : null;
 }

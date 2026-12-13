@@ -4,7 +4,10 @@ import { BLOCK_TUNING, DEFAULT_TUNING } from '../../content/tuning';
 import { createWorld, step } from '../../sim/sim';
 import { validateMap } from '../../sim/world/map';
 import {
+  BLOCK_VERSION,
+  blocksToBundle,
   blockToJson,
+  parseBundle,
   newBlock,
   parseBlock,
   validateBlock,
@@ -29,6 +32,7 @@ function fort(): BlockDef {
     { id: 'r2', kind: 'rally', priority: 0, at: [9, 2.5], group: 'g' },
     { id: 't', kind: 'turret', priority: 2, at: [11, 2], facing: 90 },
     { id: 'mine', kind: 'mine', priority: 4, at: [3, 11] },
+    { id: 'in', kind: 'entrance', priority: 0, at: [7.5, 14.5] },
     { id: 'obj', kind: 'objective', priority: 0, at: [7.5, 1.5] },
   ];
   // A crossing through the stream where the gate is.
@@ -46,9 +50,21 @@ function fort(): BlockDef {
 }
 
 describe('validateBlock', () => {
-  it('a fresh block and the fort are clean', () => {
-    expect(keys(newBlock())).toEqual([]);
+  it('a fresh block only needs an entrance; the fort is clean', () => {
+    expect(keys(newBlock())).toEqual(['editor.problem.noEntrance']);
     expect(keys(fort())).toEqual([]);
+  });
+
+  it('(PHASE23) entrances sit on open ground at the edge; all-water blocks need none', () => {
+    const b = newBlock();
+    b.items.push({ id: 'e', kind: 'entrance', priority: 0, at: [7.5, 7.5] });
+    expect(keys(b)).toContain('editor.problem.entranceInside');
+    b.items[0] = { id: 'e', kind: 'entrance', priority: 0, at: [7.5, 0.5] };
+    expect(keys(b)).toEqual([]);
+    b.ground[0] = 'W'.repeat(15);
+    expect(keys(b)).toContain('editor.problem.entranceBlocked');
+    const lake = { ...newBlock(), ground: newBlock().ground.map((r) => r.replace(/G/g, 'W')) };
+    expect(keys(lake)).toEqual([]);
   });
 
   it('flags placed walls on the edge tiles (edges are paint only, [D101])', () => {
@@ -95,7 +111,7 @@ describe('block JSON', () => {
     const res = parseBlock(JSON.stringify(v2));
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.block.v).toBe(3);
+    expect(res.block.v).toBe(BLOCK_VERSION);
     expect('edges' in res.block).toBe(false);
     expect(res.block.ground).toEqual(fort().ground);
   });
@@ -133,7 +149,7 @@ describe('block JSON', () => {
     const res = parseBlock(JSON.stringify(v1));
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    expect(res.block.v).toBe(3);
+    expect(res.block.v).toBe(BLOCK_VERSION);
     expect(res.block.groups).toEqual([
       {
         id: 'nest',
@@ -149,17 +165,27 @@ describe('block JSON', () => {
       'squad',
     ]);
     expect(res.block.items.find((i) => i.id === 'cp')?.group).toBe('nest');
-    expect(keys(res.block)).toEqual([]);
+    // Old blocks load as they were; they just need an entrance to be used in levels now.
+    expect(keys(res.block)).toEqual(['editor.problem.noEntrance']);
   });
 });
 
 describe('blockToPreviewMap', () => {
   const opts = { id: 'preview', nameKey: 'map.editorPreview.name' };
 
-  it('makes a valid map with spawns below, an objective, squads and water', () => {
+  it('makes a valid map with spawns at its entrances, an objective, squads and water', () => {
     const map = blockToPreviewMap(fort(), opts);
+    const cs = BLOCK_TUNING.cellSize;
     expect(() => validateMap(map)).not.toThrow();
-    expect(map.spawnPoints.filter((s) => s.kind === 'initial')).toHaveLength(3);
+    // (PHASE23) You deploy at the block's entrance, facing in ([D171]).
+    expect(map.spawnPoints.filter((s) => s.kind === 'initial')).toEqual([
+      expect.objectContaining({ position: { x: 7.5 * cs, y: 14.5 * cs }, facing: -Math.PI / 2 }),
+    ]);
+    // Without entrances: the three spawns on the strip below.
+    const bare = { ...fort(), items: fort().items.filter((i) => i.kind !== 'entrance') };
+    expect(
+      blockToPreviewMap(bare, opts).spawnPoints.filter((s) => s.kind === 'initial'),
+    ).toHaveLength(3);
     expect(map.capturePoints?.find((c) => c.objective)?.position).toEqual({ x: 480, y: 96 });
     expect(map.squads).toEqual([expect.objectContaining({ id: 'sq-g', capturePointId: 'cp' })]);
     expect(map.squads?.[0]?.members).toHaveLength(2);
@@ -203,5 +229,18 @@ describe('waterRects', () => {
       { x: 10, y: 0, w: 20, h: 20 },
       { x: 0, y: 20, w: 10, h: 10 },
     ]);
+  });
+});
+
+describe('(PHASE23) many blocks in one file', () => {
+  it('Export all reads back; a list or one block reads too; bad entries are counted', () => {
+    const a = newBlock('a', 'A');
+    const b = { ...fort(), id: 'b' };
+    const res = parseBundle(blocksToBundle([a, b]));
+    expect(res?.blocks.map((x) => x.id)).toEqual(['a', 'b']);
+    expect(res?.bad).toBe(0);
+    expect(parseBundle(JSON.stringify([a, { nope: 1 }]))).toMatchObject({ bad: 1 });
+    expect(parseBundle(blockToJson(a))?.blocks).toHaveLength(1);
+    expect(parseBundle('not json')).toBeNull();
   });
 });

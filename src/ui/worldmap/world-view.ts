@@ -5,12 +5,12 @@
  */
 import { BLOCK_CELLS } from '../../content/ground';
 import { OPPOSITE, SIDE_LIST, sideProfiles } from '../../gen/edges';
-import { seamMatches } from '../../gen/grow';
+import { orientedSlot, seamMatches } from '../../gen/grow';
 import { ROLES } from '../../content/roles';
 import { str, type StringKey } from '../../content/strings';
 import type { Crossing } from '../../gen/carve';
 import type { WorldLevelMap } from '../../gen/region';
-import { orientBlock } from '../../gen/transform';
+import type { orientBlock } from '../../gen/transform';
 import type { GeneratedWorld, WorldLevel } from '../../gen/world';
 import { el, injectStyle } from '../dom';
 import {
@@ -151,7 +151,7 @@ export class WorldView {
     const fresh = this.world?.seed !== world.seed || !this.shown;
     this.world = world;
     this.genMs = ms;
-    this.oriented = world.grid.map((row) => row.map((g) => orientBlock(g.block, g.o)));
+    this.oriented = world.grid.map((row) => row.map(orientedSlot));
     this.disp = displayOwner(world.owner, world.tiles.w, world.tiles.h);
     if (this.selected !== null && !world.levels[this.selected]) this.selected = null;
     if (this.picked && (this.picked.r >= world.rows || this.picked.c >= world.cols)) {

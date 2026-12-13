@@ -159,6 +159,8 @@ import {
   writeCampaign,
 } from './campaign-storage';
 import { browserStorage } from './storage';
+import { SEED_TAG_SETTING, seedTagSettingDef, seedTagText, showSeedTag } from '../ui/hud/seed-tag';
+import { buildInfo } from './build-info';
 import { campaignFrame, type BattleProjection } from './campaign-frame';
 
 export const SETTINGS_STORAGE_KEY = 'army-of-one.settings.v1';
@@ -320,10 +322,11 @@ function openSargeEditor(): void {
   window.location.assign(url.toString());
 }
 
-function openEditor(scene: 'editor' | 'scenario' = 'editor'): void {
+function openEditor(): void {
   const url = new URL(window.location.href);
   url.searchParams.delete('mission');
-  url.searchParams.set('scene', scene);
+  url.searchParams.delete('go');
+  url.searchParams.set('scene', 'editor');
   url.hash = '';
   window.location.assign(url.toString());
 }
@@ -343,6 +346,14 @@ function pickMission(id: string): void {
 // Settings: display/debug, respawn screen, game flow, and every sim tuning value.
 const settings = new SettingsStore(browserStorage(), SETTINGS_STORAGE_KEY);
 settings.register(displaySettingDefs());
+// The seed tag: which map is this? On by default in preview builds.
+settings.register([seedTagSettingDef(buildInfo().preview)]);
+const applySeedTag = () =>
+  showSeedTag(settings.get(SEED_TAG_SETTING) === true ? seedTagText(MISSION.id) : null);
+applySeedTag();
+settings.subscribe((id) => {
+  if (id === SEED_TAG_SETTING) applySeedTag();
+});
 settings.register(minimapSettingDefs()); // (06-b)
 settings.register(respawnSettingDefs());
 settings.register(gameSettingDefs());
@@ -806,18 +817,14 @@ async function startGame(): Promise<void> {
     frame.returnToMap(projection, controller.flushSaves());
   }
 
-  const previewEditor = scenarioMap
-    ? 'scenario'
-    : MISSION.id === EDITOR_PREVIEW_ID
-      ? 'editor'
-      : null;
+  const previewEditor = Boolean(scenarioMap) || MISSION.id === EDITOR_PREVIEW_ID;
   const backTo: { label: string; run(): void } | null =
     training && params.get('from') === 'sarge'
       ? { label: str('sarge.back'), run: openSargeEditor }
-      : fromHub && !scenarioMap
+      : fromHub && !previewEditor
         ? { label: str('hub.back'), run: () => openHub() }
         : previewEditor
-          ? { label: str('editor.backToEditor'), run: () => openEditor(previewEditor) }
+          ? { label: str('editor.backToEditor'), run: openEditor }
           : worldPlaytest
             ? {
                 label: str(campaignBattle ? 'campaign.back' : 'world.back'),

@@ -1324,6 +1324,8 @@ export const BLOCK_TUNING = {
   },
   /** (PHASE13-d, PHASE14) A random campaign across a world map ([D106], [D116]–[D126]). */
   campaign: {
+    /** (PHASE23) A block set smaller than this gets a warning: too few to vary a world. */
+    fewBlocks: 10, // TUNE
     /**
      * Enemy funds ([D119], [Q60]): a level's budget moves from its own toward its full budget
      * as campaign battle time adds up, reaching full after this many minutes.
@@ -1381,8 +1383,6 @@ export const BLOCK_TUNING = {
     exitGuardWeight: 3, // TUNE
     /** (PHASE16) The nearest squad within this many units of an exit holds it ([D136]). */
     exitHoldRadius: 1500, // TUNE
-    /** (PHASE17) The key position keeps this many tiles from exits and entries ([D139]). */
-    keyKeepAway: 12, // TUNE
     ingressEvery: 18, // TUNE: about 1.2 blocks
     ingressKeepAway: 10, // TUNE
     ingressEndMargin: 6, // TUNE
@@ -1396,6 +1396,37 @@ export const BLOCK_TUNING = {
     safeEntry: 12, // TUNE
     /** A crossing narrower than this many tiles doesn't count. */
     minCrossing: 2, // TUNE
+    /**
+     * (PHASE23, [D171]) Blocks' entrance points: a level's ways in and out. Ground within this
+     * many tiles of an entrance counts as "at" it: a seam there is a crossing.
+     */
+    entranceReach: 2, // TUNE
+    /** Cutting a seam across walkable ground at an entrance costs this (open ground costs 1). */
+    entranceCost: 0, // TUNE
+    /** …and across walkable ground away from any entrance, this: seams avoid closed ground. */
+    closedCost: 3, // TUNE
+    /** An entrance must sit within this many tiles of its block's edge. */
+    entranceEdgeTiles: 2, // TUNE
+    /**
+     * (PHASE23, [D175]) A level whose ways in and out are all within this many tiles of each
+     * other joins a neighbour: crossing it would take seconds.
+     */
+    minWaySpread: 20, // TUNE
+    /**
+     * (PHASE23, [D175]) Two ways in or out of a level closer than this many tiles (they met at
+     * one block's corner): only the one to the earlier level is kept.
+     */
+    minWayGap: 12, // TUNE
+    /**
+     * (PHASE23, [D172]) Blocks' own capture points are kept (all must be taken), but no two
+     * closer than this many blocks: a seeded few go so there isn't one in every block.
+     */
+    captureSpacingBlocks: 2, // TUNE
+    /**
+     * (PHASE23, [D174]) …and none within this many tiles of a way in or out of a level (or the
+     * HQ's flag): you don't spawn on top of one, and a level's flags spread through it.
+     */
+    captureFromWayTiles: 12, // TUNE
     /** Crossings between the same two levels within this many tiles are one. */
     mergeCrossings: 24, // TUNE
     /** Border line costs: per tile drawn, and per tile of straying from the nominal line. */

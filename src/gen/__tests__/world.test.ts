@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_BLOCKS } from '../../content/blocks';
+import { BLOCK_CELLS } from '../../content/ground';
 import { BLOCK_TUNING } from '../../content/tuning';
 import { createRng } from '../../sim/core/rng';
 import { validateMap } from '../../sim/world/map';
@@ -323,20 +324,76 @@ describe('walled bases ([D143], PHASE17)', () => {
   });
 });
 
-describe('no trivially short levels ([D143], PHASE17)', () => {
-  it('the key position is well away from every entry and exit', () => {
-    const w = generateWorld(OFFICIAL_BLOCKS, { seed: 11 });
-    const cs = BLOCK_TUNING.cellSize;
-    const min = BLOCK_TUNING.carve.keyKeepAway * cs;
-    for (const lv of w.levels) {
-      const cps = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x' }).map.capturePoints ?? [];
-      const key = cps.find((c) => c.id === 'key');
-      if (!key) continue;
-      for (const c of cps) {
-        if (c.id === 'key') continue;
-        const d = Math.hypot(c.position.x - key.position.x, c.position.y - key.position.y);
-        expect(d, `level ${lv.index}: ${c.id}`).toBeGreaterThanOrEqual(min - cs);
+describe('entrances and capture points (PHASE23, [D171], [D172])', () => {
+  it('ways between levels go through entrances; every level can be reached', () => {
+    for (const seed of [1, 2, 3]) {
+      const w = generateWorld(OFFICIAL_BLOCKS, { seed });
+      const marked = w.crossings.filter((c) => c.entrance).length;
+      expect(marked / w.crossings.length, `seed ${seed}`).toBeGreaterThan(0.8);
+      // Each level touches an earlier one (or the start): taking them in order always works.
+      for (const lv of w.levels) {
+        const ways = w.crossings.filter((c) => c.a === lv.index || c.b === lv.index);
+        expect(
+          ways.some((c) => Math.min(c.a, c.b) < lv.index),
+          `seed ${seed} level ${lv.index}`,
+        ).toBe(true);
       }
     }
+  });
+
+  it('levels make you go somewhere: no flag at your feet, the farthest well in ([D174], [D175])', () => {
+    const cs = BLOCK_TUNING.cellSize;
+    let atFeet = 0;
+    let levels = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const w = generateWorld(OFFICIAL_BLOCKS, { seed });
+      for (const lv of w.levels) {
+        const map = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x' }).map;
+        const entries = map.spawnPoints.filter((p) => p.kind === 'initial').map((p) => p.position);
+        const flags = (map.capturePoints ?? []).filter(
+          (c) => c.objective && c.initialStage !== 'ours',
+        );
+        const tiles = (p: { x: number; y: number }) =>
+          Math.min(...entries.map((e) => Math.hypot(e.x - p.x, e.y - p.y))) / cs;
+        levels++;
+        if (flags.some((f) => tiles(f.position) < 8)) atFeet++;
+        expect(
+          Math.max(...flags.map((f) => tiles(f.position))),
+          `seed ${seed} level ${lv.index}`,
+        ).toBeGreaterThanOrEqual(15);
+      }
+    }
+    // A rare sliver (a dead end whose far end is close) is allowed; a pattern isn't.
+    expect(atFeet / levels).toBeLessThan(0.02);
+  }, 60_000);
+
+  it("blocks' capture points stay, a couple of blocks apart, all needed to win", () => {
+    const w = generateWorld(OFFICIAL_BLOCKS, { seed: 5 });
+    const n = BLOCK_CELLS;
+    const min = BLOCK_TUNING.carve.captureSpacingBlocks * n;
+    expect(w.captures.length).toBeGreaterThan(3);
+    // None at a way in or out.
+    for (const p of w.captures)
+      for (const c of w.crossings)
+        for (const q of [c.atA, c.atB])
+          expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeGreaterThanOrEqual(
+            BLOCK_TUNING.carve.captureFromWayTiles,
+          );
+    for (const p of w.captures)
+      for (const q of w.captures)
+        if (p !== q) expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeGreaterThanOrEqual(min);
+    let kept = 0;
+    for (const lv of w.levels) {
+      const cps = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x' }).map.capturePoints ?? [];
+      expect(
+        cps.find((c) => c.id === 'key'),
+        'no automatic key position',
+      ).toBeUndefined();
+      for (const c of cps.filter((c) => c.nameKey === 'capture.block.point')) {
+        expect(c.objective).toBe(true);
+        kept++;
+      }
+    }
+    expect(kept).toBeGreaterThan(0);
   });
 });

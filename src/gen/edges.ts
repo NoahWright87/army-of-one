@@ -12,18 +12,40 @@ import type { BlockDef, Side } from './block';
 
 export const SIDE_LIST: readonly Side[] = ['n', 'e', 's', 'w'];
 
-/** A side's tiles, read clockwise around the block (corners included). */
+/** A side's tiles, read clockwise around the block (corners included). Any size. */
 export function sideProfile(block: BlockDef, side: Side): string {
-  const n = BLOCK_CELLS;
   const g = block.ground;
+  const w = g[0]?.length ?? 0;
+  const h = g.length;
   let out = '';
-  for (let i = 0; i < n; i++) {
+  const len = side === 'n' || side === 's' ? w : h;
+  for (let i = 0; i < len; i++) {
     if (side === 'n') out += g[0]![i];
-    else if (side === 'e') out += g[i]![n - 1];
-    else if (side === 's') out += g[n - 1]![n - 1 - i];
-    else out += g[n - 1 - i]![0];
+    else if (side === 'e') out += g[i]![w - 1];
+    else if (side === 's') out += g[h - 1]![w - 1 - i];
+    else out += g[h - 1 - i]![0];
   }
   return out;
+}
+
+/**
+ * (PHASE22) A side in level-slot pieces of `BLOCK_CELLS` tiles, each read clockwise: what a
+ * 1 × 1 neighbour sees. A 1 × 1 block's side is one piece.
+ */
+export function sidePieces(block: BlockDef, side: Side): string[] {
+  const p = sideProfile(block, side);
+  const out: string[] = [];
+  for (let i = 0; i < p.length; i += BLOCK_CELLS) out.push(p.slice(i, i + BLOCK_CELLS));
+  return out;
+}
+
+export function sidePieceSets(block: BlockDef): Record<Side, string[]> {
+  return {
+    n: sidePieces(block, 'n'),
+    e: sidePieces(block, 'e'),
+    s: sidePieces(block, 's'),
+    w: sidePieces(block, 'w'),
+  };
 }
 
 export function sideProfiles(block: BlockDef): Record<Side, string> {
@@ -75,14 +97,26 @@ export function sidePassable(profile: string): boolean {
  */
 export function countFits(
   block: BlockDef,
-  others: readonly Record<Side, string>[],
+  others: readonly (Record<Side, string> | Record<Side, string[]>)[],
   matcher: EdgeMatcher,
 ): Record<Side, number> {
-  const mine = sideProfiles(block);
+  // (PHASE22) Long sides count per 15-tile piece; a side shows its tightest piece. Another
+  // block fits a piece if any piece of its touching side does.
+  const mine = sidePieceSets(block);
   const out = { n: 0, e: 0, s: 0, w: 0 };
   for (const side of SIDE_LIST) {
     const theirSide = OPPOSITE[side];
-    for (const o of others) if (matcher.match(mine[side], o[theirSide])) out[side]++;
+    out[side] = Math.min(
+      ...mine[side].map((piece) => {
+        let n = 0;
+        for (const o of others) {
+          const theirs = o[theirSide];
+          const list = typeof theirs === 'string' ? [theirs] : theirs;
+          if (list.some((t) => matcher.match(piece, t))) n++;
+        }
+        return n;
+      }),
+    );
   }
   return out;
 }

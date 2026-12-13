@@ -14,7 +14,8 @@
  */
 import { BLOCK_CELLS } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
-import { createRng } from '../sim/core/rng';
+import { createRng, nextFloat } from '../sim/core/rng';
+import { mix } from './level';
 import type { BlockDef } from './block';
 import { blockTotalCost } from './budget';
 import {
@@ -63,6 +64,11 @@ export interface GeneratedWorld {
   outposts: [number, number][];
   /** (PHASE17) Walled pockets breached into play ([D143]): a tile near each one's middle. */
   fortresses: [number, number][];
+  /**
+   * (PHASE23) Blocks' capture points kept on this board ([D172]): [y, x] board tiles. The rest
+   * were too close to one of these.
+   */
+  captures: [number, number][];
 }
 
 export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): GeneratedWorld {
@@ -86,7 +92,11 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
   // (PHASE17) Walled bases get a way in, and are played ([D143]).
   const fortresses = breachPockets(grid, tiles);
   if (fortresses.length) tiles = boardTiles(grid);
-  const carving = carveBoard(tiles, rng);
+  const carved = carveBoard(tiles, rng, bigFootprints(grid));
+  const carving = renumbered(
+    carved,
+    openCrossings(apart(carved.crossings), carved.levels.length, warnings),
+  );
   const { owner, crossings } = carving;
   const hq = levelAtBlock(owner, tiles.w, 0, hqCol, carving.levels.length);
   const topBand = Math.max(0, ...carving.levels.map((l) => l.band));
@@ -124,7 +134,179 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
     hq,
     outposts,
     fortresses,
+    captures: keptCaptures(grid, opts.seed, [
+      ...crossings.flatMap((c) => [c.atA, c.atB]),
+      ...hqFlagTile(grid, hqCol),
+    ]),
   };
+}
+
+/**
+ * (PHASE23, [D175]) Ways in and out of one level that bunch at a corner (closer than
+ * `carve.minWayGap` tiles): the one to the later level goes, so you don't spawn by an exit. The
+ * start (-1) counts as earliest. Unmarked crossings are left to `openCrossings`.
+ */
+function apart(all: Crossing[]): Crossing[] {
+  const gap = BLOCK_TUNING.carve.minWayGap;
+  const gone = new Set<Crossing>();
+  const marked = all.filter((c) => c.entrance);
+  const tileIn = (c: Crossing, lv: number) => (c.a === lv ? c.atA : c.atB);
+  const other = (c: Crossing, lv: number) => (c.a === lv ? c.b : c.a);
+  const levels = [...new Set(marked.flatMap((c) => [c.a, c.b]))].filter((l) => l >= 0);
+  for (const lv of levels.sort((p, q) => p - q)) {
+    const mine = marked.filter((c) => !gone.has(c) && (c.a === lv || c.b === lv));
+    for (const p of mine) {
+      for (const q of mine) {
+        if (p === q || gone.has(p) || gone.has(q) || other(p, lv) === other(q, lv)) continue;
+        const [py, px] = tileIn(p, lv);
+        const [qy, qx] = tileIn(q, lv);
+        if (Math.hypot(py - qy, px - qx) >= gap) continue;
+        gone.add(other(p, lv) > other(q, lv) ? p : q);
+      }
+    }
+  }
+  return all.filter((c) => !gone.has(c));
+}
+
+/**
+ * (PHASE23) The ways between levels ([D171]): crossings through a block's entrance. A level no
+ * marked crossing reaches gets its widest crossing to a reached level opened (and a warning), so
+ * a campaign can always go on.
+ */
+function openCrossings(all: Crossing[], levels: number, warnings: string[]): Crossing[] {
+  const kept = new Set(all.filter((c) => c.entrance));
+  const reached = new Set<number>([-1]);
+  const spread = () => {
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const c of kept) {
+        if (reached.has(c.a) !== reached.has(c.b)) {
+          reached.add(c.a);
+          reached.add(c.b);
+          grew = true;
+        }
+      }
+    }
+  };
+  spread();
+  while (reached.size < levels + 1) {
+    const way = all
+      .filter((c) => !kept.has(c) && reached.has(c.a) !== reached.has(c.b))
+      .sort((p, q) => q.width - p.width || p.a - q.a || p.b - q.b)[0];
+    if (!way) break;
+    kept.add(way);
+    const [y, x] = reached.has(way.a) ? way.atB : way.atA;
+    warnings.push(`tile row ${y} col ${x}: no entrance leads into this level; opened a way in`);
+    spread();
+  }
+  return all.filter((c) => kept.has(c));
+}
+
+/**
+ * (PHASE23) Levels numbered in the order you can reach them through the open crossings
+ * ([D171]): each level touches an earlier one (or the start) through a way in, so "everything
+ * before it is held" always gives it an entry. Ties keep the carving's order.
+ */
+function renumbered(
+  carving: ReturnType<typeof carveBoard>,
+  crossings: Crossing[],
+): ReturnType<typeof carveBoard> {
+  const count = carving.levels.length;
+  const depth = new Array<number>(count).fill(Infinity);
+  let front = [-1];
+  for (let d = 0; front.length; d++) {
+    const next: number[] = [];
+    for (const c of crossings) {
+      for (const [from, to] of [
+        [c.a, c.b],
+        [c.b, c.a],
+      ] as const) {
+        if (front.includes(from) && to >= 0 && depth[to] === Infinity) {
+          depth[to] = d;
+          next.push(to);
+        }
+      }
+    }
+    front = next;
+  }
+  const order = Array.from({ length: count }, (_, i) => i).sort(
+    (p, q) => depth[p]! - depth[q]! || p - q,
+  );
+  const to = new Int16Array(count);
+  order.forEach((old, neu) => (to[old] = neu));
+  const owner = carving.owner.map((o) => (o >= 0 ? to[o]! : o));
+  return {
+    ...carving,
+    owner,
+    levels: order.map((old, neu) => ({ ...carving.levels[old]!, index: neu })),
+    crossings: crossings.map((c) => ({
+      ...c,
+      a: c.a >= 0 ? to[c.a]! : c.a,
+      b: c.b >= 0 ? to[c.b]! : c.b,
+    })),
+  };
+}
+
+/**
+ * (PHASE23) Which blocks' capture points stay ([D172]): all of them, in a seeded order, except
+ * any closer than `carve.captureSpacingBlocks` blocks to one already kept.
+ */
+function keptCaptures(
+  grid: GrownCell[][],
+  seed: number,
+  /** Ways in and out of levels and the HQ's flag ([y, x] board tiles): none near these. */
+  ways: readonly (readonly [number, number])[],
+): [number, number][] {
+  const n = BLOCK_CELLS;
+  const all: [number, number][] = [];
+  grid.forEach((row, br) =>
+    row.forEach((cell, bc) => {
+      for (const it of cell.placed.items) {
+        if (it.kind === 'capture') {
+          all.push([br * n + Math.floor(it.at[1]), bc * n + Math.floor(it.at[0])]);
+        }
+      }
+    }),
+  );
+  const rng = createRng(mix(seed, 0xc4a7));
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(nextFloat(rng) * (i + 1));
+    [all[i], all[j]] = [all[j]!, all[i]!];
+  }
+  const min = BLOCK_TUNING.carve.captureSpacingBlocks * n;
+  const fromWay = BLOCK_TUNING.carve.captureFromWayTiles;
+  const out: [number, number][] = [];
+  for (const p of all) {
+    if (ways.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < fromWay)) continue;
+    if (out.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= min)) out.push(p);
+  }
+  return out.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+}
+
+/** Where the HQ's flag goes ([y, x] board tiles): its block's objective slot, or its middle. */
+function hqFlagTile(grid: GrownCell[][], hqCol: number): [number, number][] {
+  const n = BLOCK_CELLS;
+  const cell = grid[0]?.[hqCol];
+  if (!cell) return [];
+  const slot = cell.placed.items.find((i) => i.kind === 'objective');
+  const [x, y] = slot && 'at' in slot ? slot.at : [n / 2, n / 2];
+  return [[Math.floor(y), hqCol * n + Math.floor(x)]];
+}
+
+/** (PHASE22) Each big block's footprint in board tiles, once. */
+function bigFootprints(grid: GrownCell[][]): { x: number; y: number; w: number; h: number }[] {
+  const n = BLOCK_CELLS;
+  const seen = new Set<number>();
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  for (const row of grid) {
+    for (const cell of row) {
+      const b = cell.big;
+      if (!b || seen.has(b.id)) continue;
+      seen.add(b.id);
+      out.push({ x: b.c * n, y: b.r * n, w: b.w * n, h: b.h * n });
+    }
+  }
+  return out;
 }
 
 /** The top row's HQ block (else its first enemy block). */

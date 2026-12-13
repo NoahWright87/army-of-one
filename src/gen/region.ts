@@ -14,13 +14,15 @@
  */
 import { ingressPoints } from './ingress';
 import { generateWeather } from './weather';
-import { keyPosition } from './key-position';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
 import type { Vec2 } from '../sim/core/vec';
 import { borderWalls, type MapDef, type SpawnPointDef, type WeatherKind } from '../sim/world/map';
 import {
   addBlockContent,
+  emptyContent,
+  GENERATED_MAP_REV,
+  extraContent,
   addPaintedBushes,
   addPaintedTrenches,
   paintedMist,
@@ -52,10 +54,12 @@ export function clipBlock(
 ): BlockDef | null {
   const n = BLOCK_CELLS;
   const block = grid[br]![bc]!.placed;
+  // Board coords: a big block's slice may hang a thing over the next slot (PHASE22).
+  const H = Math.floor(owner.length / w);
   const mine = (x: number, y: number) => {
-    const tx = Math.min(n - 1, Math.max(0, Math.floor(x)));
-    const ty = Math.min(n - 1, Math.max(0, Math.floor(y)));
-    return owner[(br * n + ty) * w + bc * n + tx] === index;
+    const gx = Math.min(w - 1, Math.max(0, bc * n + Math.floor(x)));
+    const gy = Math.min(H - 1, Math.max(0, br * n + Math.floor(y)));
+    return owner[gy * w + gx] === index;
   };
   let any = false;
   for (let y = 0; y < n && !any; y++) for (let x = 0; x < n && !any; x++) any = mine(x, y);
@@ -76,6 +80,12 @@ export function clipBlock(
     items.some((it) => it.kind === 'rally' && it.group === g.id),
   );
   return { ...block, items, groups };
+}
+
+/** One id prefix per block: all slices of a big block share theirs (PHASE22). */
+function prefixAt(grid: readonly (readonly GrownCell[])[], br: number, bc: number): string {
+  const big = grid[br]?.[bc]?.big;
+  return big ? `b${big.r}x${big.c}-` : `b${br}x${bc}-`;
 }
 
 export interface LevelMapOptions {
@@ -210,7 +220,13 @@ export function worldLevelMap(
           (guarded ? BLOCK_TUNING.carve.exitGuardWeight : 1),
       );
       placed.push({
-        pb: { block: clipped, col: bc, row: br, spawned: new Set(), prefix: `b${br}x${bc}-` },
+        pb: {
+          block: clipped,
+          col: bc,
+          row: br,
+          spawned: new Set(),
+          prefix: prefixAt(world.grid, br, bc),
+        },
         ox: bc * n - x0,
         oy: br * n - y0,
       });
@@ -221,19 +237,7 @@ export function worldLevelMap(
   let carry = 0;
   let spent = 0;
   const seed = mix(world.seed, 1000 + index);
-  const content: Content = {
-    roofs: [],
-    walls,
-    cover: [],
-    concealment: [],
-    gates: [],
-    levers: [],
-    turrets: [],
-    mines: [],
-    squads: [],
-    capturePoints: [],
-    spawnPoints: [],
-  };
+  const content: Content = { ...emptyContent(), walls };
   placed.forEach((p, k) => {
     const share = shares[k]! + carry;
     const res = spendBudget(p.pb.block, Math.floor(share + 1e-6), mix(seed, k));
@@ -241,11 +245,30 @@ export function worldLevelMap(
     spent += res.spent;
     addBlockContent({ ...p.pb, spawned: res.spawned }, p.ox, p.oy, content);
   });
-  // (PHASE16) Only the exits are capture points ([D136]): blocks' own points (and the forward
-  // spawns and squad holds on them) go, unless `carve.extraCapturePoints`.
-  if (!BLOCK_TUNING.carve.extraCapturePoints) {
-    const gone = new Set(content.capturePoints.map((c) => c.id));
-    content.capturePoints = [];
+  // (PHASE23) Blocks' capture points stay, all needed to win ([D172]), except the few the
+  // world left out so there isn't one in every block (with their forward spawns and holds).
+  {
+    const kept = new Set(world.captures.map(([y, x]) => `${y},${x}`));
+    const gone = new Set<string>();
+    // A point you can't walk to from this level's entries (across water, beyond its edge)
+    // can't be a flag you must take: it goes too.
+    const walkable = (tx: number, ty: number) => {
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const x = tx + dx;
+          const y = ty + dy;
+          if (x >= 0 && y >= 0 && x < w && y < h && far[y * w + x]! >= 0) return true;
+        }
+      return false;
+    };
+    content.capturePoints = content.capturePoints.filter((c) => {
+      const tx = Math.floor(c.position.x / cs);
+      const ty = Math.floor(c.position.y / cs);
+      if (kept.has(`${y0 + ty},${x0 + tx}`) && walkable(tx, ty)) return true;
+      gone.add(c.id);
+      return false;
+    });
+    for (const c of content.capturePoints) c.objective = true;
     content.spawnPoints = content.spawnPoints.filter(
       (sp) => !(sp.capturePointId && gone.has(sp.capturePointId)),
     );
@@ -351,38 +374,9 @@ export function worldLevelMap(
       initialStage: 'ours',
     });
   });
-  // (PHASE17) One key position to take besides the exits ([D139]), with a spawn once taken.
-  const tile = (p: Vec2): [number, number] => [Math.floor(p.y / cs), Math.floor(p.x / cs)];
-  const key = keyPosition({
-    w,
-    h,
-    rows,
-    own,
-    far,
-    walls: content.walls,
-    cellSize: cs,
-    avoid: content.capturePoints.map((c) => tile(c.position)),
-    keepAway: BLOCK_TUNING.carve.keyKeepAway,
-  });
-  if (key) {
-    const at = centre(key[0] + y0, key[1] + x0);
-    content.capturePoints.push({
-      id: 'key',
-      nameKey: 'capture.cross.key',
-      position: at,
-      objective: true,
-    });
-    const back = downhill(far, w, h, key[1], key[0], 2);
-    const [sy, sx] = back[Math.min(2, back.length - 1)] ?? key;
-    content.spawnPoints.push({
-      id: 'key-spawn',
-      nameKey: 'spawn.block.forward',
-      position: { x: (sx + 0.5) * cs, y: (sy + 0.5) * cs },
-      facing: -Math.PI / 2,
-      kind: 'capture',
-      capturePointId: 'key',
-    });
-  }
+  // (PHASE23) No automatic key position: the blocks' own capture points are the places to
+  // take besides the exits ([D172]).
+
   // (PHASE16) The nearest squad to each exit holds (and retakes) it ([D136]).
   exits.forEach((_, k) => {
     const at = content.capturePoints.find((c) => c.id === `exit-${k}`)?.position;
@@ -496,18 +490,19 @@ export function worldLevelMap(
     width: w * cs,
     height: h * cs,
     ground: { cellSize: cs, rows },
+    rev: GENERATED_MAP_REV,
     ...(mist.length ? { mist } : {}),
     ...(opts.weather
       ? { weather: generateWeather(opts.weather, `${world.seed}:${index}`, w * cs, h * cs) }
       : {}),
     walls: content.walls,
-    water: waterRects(rows, cs),
+    water: [...waterRects(rows, cs), ...content.water],
     ...(opts.ice ? { ice: true } : {}),
+    ...extraContent(content),
     bounds,
     haze,
     cover: content.cover,
     concealment: content.concealment,
-    ...(content.roofs.length ? { roofs: content.roofs, rev: 1 } : {}),
     gates: content.gates,
     levers: content.levers,
     turrets: content.turrets,

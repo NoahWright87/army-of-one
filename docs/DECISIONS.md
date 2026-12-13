@@ -970,6 +970,62 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   pass. Keep existing gameplay and interactions. Campaign art surrounds the real generated map;
   title text and controls remain native UI.
 
+## Map editor and big blocks (owner session 2026-11, PHASE22)
+
+- **[D163] One editor for blocks and scenarios.** A scenario is a block marked as a scenario: any
+  size, starting spawns, no budget (everything spawns), never used to generate levels. Later it
+  gets triggers. Blocks get the scenario pieces too (props, ladders, raised ground…).
+- **[D164] Blocks come in whole level slots (15 × 15 tiles).** In Block mode the editor never
+  asks for a tile size: you pick a number of slots, 1 to 4 each way (tied to how wide a campaign
+  is). Scenarios are sized in tiles.
+- **[D165] Big blocks turn and flip like small ones.** Everything is seen from straight above, so
+  orientation doesn't matter for play and more of them means fewer dead ends.
+- **[D166] Big blocks first.** A board places its HQ and start, then the biggest blocks, then
+  smaller and smaller, then fills in with 1 × 1 blocks. Big blocks feel designed; that's why
+  they go first. No system cap on how much of the board they cover: that's the designer's call.
+- **[D167] Max copies per map.** Each block has a "max copies" setting (default 999: no limit).
+  1 makes a unique place, once per campaign.
+- **[D168] A big block stays in one level.** Carving never splits a big block between levels,
+  so a designed 3 × 3 place is played as a whole.
+- **[D169] Budget by area.** A 2 × 1 block's enemy budget is twice a 1 × 1's.
+- **[D170] The board always gets built.** When nothing fits a slot, clear its neighbours and try
+  again, up to a limit; then place the best match anyway (and cut a path through if needed).
+
+## Entrances and capture points (owner session 2026-12, PHASE23)
+
+- **[D171] Blocks say where you can get in.** Every block you can walk onto has at least one
+  **entrance** on its edge (roads, bridges, gates: the obvious ways in). Playing a block, you
+  deploy at its entrances. In a campaign, levels are still cut by terrain, but the seams between
+  them run through entrances: an entrance on a seam is your way in when you hold the level next
+  door, and the flag to take when you don't. Entrances inside a level are nothing. A side with no
+  entrance is closed (a crossroads can be entered from one side only).
+- **[D172] Blocks' capture points count, and are all needed.** A level is won by taking every flag
+  (its exits and the blocks' capture points) or killing every enemy; there is no automatic key
+  position any more. More flags means more places to spawn as you push on. So there isn't one in
+  every block, no two capture points are closer than a couple of blocks (`carve.captureSpacingBlocks`)
+  ; a point you can't walk to from the level's way in is dropped too.
+- **[D174] Most blocks carry a capture point; the generator spaces them out** (after the first
+  playtest of D172: a level whose only flag was its exit, steps from the entry, was over without
+  a fight). After the board is cut into levels, a seeded few go: none within a couple of blocks
+  of another (`carve.captureSpacingBlocks`), none within `carve.captureFromWayTiles` of a way in
+  or out or the HQ's flag. There's no forced "deep" objective; spacing makes one most of the
+  time, and a level that's a long slog from one side to the other is fine.
+- **[D175] A level's ways in and out don't bunch.** A level whose ways are all within
+  `carve.minWaySpread` tiles of each other joins a neighbour; two ways of one level closer than
+  `carve.minWayGap` (met at one block's corner) keep only the one to the earlier level.
+- **[D176] The seed tag.** Preview builds show the campaign seed and level (or a random level's
+  seed) at the bottom of the screen, to report exactly which map was played; off in the released
+  game, F2 → Debug → "Show seed" either way.
+- **[D177] A campaign's block set.** Picked on the campaign map before the first attack, like the
+  difficulty: **Official**, **Official + mine** or **Only mine** (your saved blocks, copied into
+  the campaign when picked). Only mine warns when the set has no Enemy HQ or Player start block,
+  or few blocks. My blocks has **Export all** / **Import…**: every block in one file
+  (`army-of-one-blocks`), which is also how a set of blocks is handed over to become the official
+  ones.
+- **[D173] The campaign always goes on.** If no entrance leads into a level (seams follow the
+  terrain, so it can happen), its widest crossing is opened anyway, and the world viewer says
+  where, so the block that needs an entrance can be fixed.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures

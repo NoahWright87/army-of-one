@@ -1,5 +1,5 @@
 {
-  "v": 3,
+  "v": 4,
   "id": "starter-lake-inner",
   "name": "Starter: lake inlet",
   "ground": [
@@ -23,7 +23,10 @@
     {"id":"c1","kind":"cover","rect":[2,10,2.5,0.5],"material":"sandbags","priority":0},
     {"id":"rally2","kind":"rally","at":[3,9.4],"group":"inlet","priority":0},
     {"id":"rally3","kind":"rally","at":[5.5,12],"group":"inlet","priority":0},
-    {"id":"obj4","kind":"objective","at":[2.5,12.5],"priority":0}
+    {"id":"obj4","kind":"objective","at":[2.5,12.5],"priority":0},
+    {"id":"entrance-1","priority":0,"kind":"entrance","at":[3.5,14.5]},
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[0.5,10.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[7.5,7.5]}
   ],
   "groups": [
     {"id":"inlet","units":[{"role":"rifleman","priority":2},{"role":"gunner","priority":4}]}

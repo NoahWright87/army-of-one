@@ -17,8 +17,15 @@ function git(args: string): string {
 const BUILD_INFO = {
   version: (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version,
   sha: git('rev-parse --short=7 HEAD'),
-  branch: process.env.GITHUB_HEAD_REF || git('rev-parse --abbrev-ref HEAD'),
+  branch: process.env.GITHUB_HEAD_REF || process.env.HEAD || git('rev-parse --abbrev-ref HEAD'),
   time: new Date().toISOString(),
+  /**
+   * A preview (not the released game): Netlify's deploy previews and branch deploys, GitHub's PR
+   * previews, local builds of any branch but main. Debug aids (the seed tag) default on there.
+   */
+  preview: process.env.CONTEXT
+    ? process.env.CONTEXT !== 'production'
+    : (process.env.GITHUB_HEAD_REF || git('rev-parse --abbrev-ref HEAD')) !== 'main',
 };
 
 export default defineConfig({
