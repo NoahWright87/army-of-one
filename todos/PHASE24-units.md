@@ -32,8 +32,8 @@ only for 24-b.
 
 ## 24-c Scout ([D182])
 
-- [ ] Role: low HP, tiny damage, fast, long sight; sees through mist/fog/concealment better
-      ([Q72]: how much).
+- [ ] Role: low HP, tiny damage, fast, long sight; `concealmentPierce` 0.5 ([D188]; the Sniper
+      0.2).
 - [ ] Team-wide reveal: enemies the Scout sees are visible to (and targetable by auto-aim of)
       every soldier.
 
@@ -41,13 +41,14 @@ only for 24-b.
 
 - [ ] Mines hidden for everyone until you're about to trigger one (a short warning radius).
 - [ ] The Engineer reveals mines it can see, for the whole team.
-- [ ] Sandbags: place a cover piece (recorded action; [Q72]: limit / cost).
+- [ ] Sandbags: place a cover piece (recorded action); recharges like a reload ([D189]).
 
 ## 24-e Mortar team and Medic ([D184], [D185])
 
 - [ ] Mortar: weak pistol on the move, slow, low HP; deploy like the MG; set up: long look reach
-      and lobbed shells that clear cover (reuse the grenade arc; [Q72]: minimum range).
-- [ ] Medic: weak gun; nearby soldiers regen faster (`soldier.regen` × an aura). No revive.
+      and lobbed shells that clear cover (reuse the grenade arc), with a minimum range ([D190]).
+- [ ] Medic: weak gun; nearby soldiers, the Medic included, regen faster (`soldier.regen` × an
+      aura); its own base regen a bit lower ([D191]). No revive.
 
 ## Later ([D186])
 
@@ -55,6 +56,11 @@ Sidecar bike, troop transport, aircraft + AA, boats. The Logistics officer is pa
 
 ## Notes from implementation
 
+- [D187] supersedes the next two notes: basic training's squads no longer hold their posts and
+  have no `skill` overrides. Its tests now assert the lesson with redeploys allowed: R1C (more
+  guns go down from beside the wall than from the path), R4 (Shields clear the corner within 2
+  lives), R6 (Grenadiers get the parapet man within 5 lives; 4 today, and the rifle half of the
+  lesson is gone). A `hunt` helper walks toward a moving target. Revisit when retraining roles.
 - 24-a: the Shotgunner buff made basic training's R4 (Shield vs the corridor Shotgunner, then the
   MG nest) unwinnable. It was already razor-thin: before this phase the scripted Shield finished
   on 5 HP. Fixed by level design ([D157]): the R4 MG nest squad has `skill: { aimError: 0.12,

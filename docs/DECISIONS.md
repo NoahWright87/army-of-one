@@ -1061,6 +1061,18 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   boats from water-only spawns. Not now. The **Logistics officer** (a negative-cost unit) is
   parked: unclear what it would do.
 
+- **[D187] Basic training is the real game.** No special unit stats, held posts or hardwired
+  behaviour, only Sarge's instructions (and the level itself). If you die, you die: redeploy.
+  (The squads' `hold` posts were removed; `SquadDef.hold` is unused.) Basic training gets
+  revisited later to teach the new roles.
+- **[D188] Concealment piercing.** Like armor pierce, but for eyes: a unit's `concealmentPierce`
+  cuts how much concealment (bushes, mist, fog) hides things from it. A bush that hides XX from
+  everyone hides 0.8 × XX from a Sniper and 0.5 × XX from a Scout.
+- **[D189] Sandbags recharge** like any weapon's reload: unlimited, but not spammable.
+- **[D190] The mortar has a minimum range.**
+- **[D191] The Medic's aura heals the Medic too.** To keep Medics from being oddly hard to kill,
+  their own base regen is a bit lower.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1124,11 +1136,9 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
 - **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
   (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)
-  with a 1.4 s fuse (was 2.2 s). The SMG got the tenth hotkey slot problem: roles are keys
-  1–9 and now **0** for the tenth (the Tank). The SMG borrows the Rifleman's miniature until its
-  own sculpt exists (brief in `src/content/miniatures.ts`). Open: how much does the Scout's sight
-  beat mist (more range in it, or ignore it)? Is there a sandbag limit (per Engineer, or cost)?
-  Does the Mortar have a minimum range? What does the Medic's aura do to the Medic itself?
+  with a 1.4 s fuse (was 2.2 s). Roles are keys 1–9 and now **0** for the tenth (the Tank).
+  The SMG borrows the Rifleman's miniature until its own sculpt exists. Answered by
+  [D187]–[D191]. Still open: a stepped-out soldier's key and look (built: `X`, a hollow O).
 
 - **[Q71] Senses (PHASE21, owner 2026-11-26, to promote).** Wall muffling of sound: later, not
   now. A distant gunshot wakes dormant soldiers only as the noise builds: more and closer fire
