@@ -23,7 +23,7 @@ import type { Tuning } from '../content/tuning';
 import { cloneWorldText } from '../content/world-text';
 import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
 import { formatBattleTime } from '../sim/core/time';
-import type { WorldView } from '../sim/view';
+import type { SoldierView, WorldView } from '../sim/view';
 import type { InputSource } from '../render/input/input-source';
 import { DEPTH } from '../render/depth';
 import { loadWorldTextFonts } from '../render/worldtext/fonts';
@@ -302,17 +302,22 @@ export function startHub(deps: HubDeps): void {
   };
 
   void deps.assetsReady.then(() => {
+    let teammate: SoldierView | null = null;
     const session: BattleSession = {
       world: driver.world,
       partyMenu: true,
       liveId: driver.liveId,
       driver: party
         ? {
-            step: (input) => driver.step(input),
+            step: (input) => {
+              const playback = party.teammate(performance.now());
+              teammate = playback.soldier;
+              const advanced = driver.step(input, playback.actions);
+              if (advanced) party.publish(driver.view(), driver.liveId);
+              return advanced;
+            },
             view: () => {
               const view = driver.view();
-              const own = view.soldiers.find((item) => item.id === driver.liveId);
-              const teammate = own && party.pose(performance.now(), own);
               return teammate ? { ...view, soldiers: [...view.soldiers, teammate] } : view;
             },
             countdown: () => driver.countdown(),

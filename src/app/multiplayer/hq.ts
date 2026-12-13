@@ -1,7 +1,8 @@
 import type { HubExitId } from '../../content/hub';
-import type { SoldierView } from '../../sim/view';
+import type { WorldView } from '../../sim/view';
 import type { CampaignState } from '../../gen/campaign';
 import { partyRoom } from './room';
+import { HQ_SAMPLE_TICKS, HqPlayback, hqSample } from './hq-playback';
 
 export interface DoorChoice {
   id: string;
@@ -22,8 +23,8 @@ export function coordinatePartyHq(
   let atDoor = false;
   let teammateAtDoor = false;
   let launching = false;
-  let teammate: Pick<SoldierView, 'x' | 'y' | 'facing' | 'roleId'> | null = null;
-  let lastPose = 0;
+  const playback = new HqPlayback();
+  let lastSampleTick = -HQ_SAMPLE_TICKS;
 
   function launch() {
     if (room.seat !== 'host' || !choice || !atDoor || !teammateAtDoor || !room.paired || launching)
@@ -36,15 +37,8 @@ export function coordinatePartyHq(
 
   const unsubscribe = room.subscribe(({ scope, type, data }) => {
     if (scope !== 'hq') return;
-    if (type === 'pose') {
-      const pose = data as typeof teammate;
-      if (
-        pose &&
-        Number.isFinite(pose.x) &&
-        Number.isFinite(pose.y) &&
-        Number.isFinite(pose.facing)
-      )
-        teammate = pose;
+    if (type === 'sample') {
+      playback.receive(data, performance.now());
     } else if (room.seat === 'guest' && type === 'door') {
       const door = data as DoorChoice;
       if (door.id === choice?.id) return;
@@ -71,7 +65,7 @@ export function coordinatePartyHq(
       }
       launch();
     }
-    if (!room.paired) teammate = null;
+    if (!room.paired) playback.clear();
   });
   window.addEventListener(
     'pagehide',
@@ -84,24 +78,19 @@ export function coordinatePartyHq(
   room.connect();
 
   return {
-    pose(now: number, soldier: SoldierView) {
-      if (!room.paired) return null;
-      if (now - lastPose >= 100) {
-        lastPose = now;
-        const { x, y, facing, roleId } = soldier;
-        room.send('hq', 'pose', { x, y, facing, roleId });
-      }
-      return teammate
-        ? {
-            ...soldier,
-            ...teammate,
-            alive: true,
-            leadIn: false,
-            id: 'party-hq-teammate',
-            role: 'echo' as const,
-            teammate: true,
-          }
-        : null;
+    teammate(now: number) {
+      return playback.step(now);
+    },
+    publish(view: WorldView, id: string) {
+      if (!room.paired) return;
+      const due = view.tick - lastSampleTick >= HQ_SAMPLE_TICKS;
+      if (!due && !view.events.length) return;
+      const own = view.soldiers.find((soldier) => soldier.id === id);
+      if (!own) return;
+      const sample = hqSample(view, own);
+      if (!due && !sample.actions.length) return;
+      lastSampleTick = view.tick;
+      room.send('hq', 'sample', sample);
     },
     canArrive(door: HubExitId) {
       return !room.code || choice?.door === door;

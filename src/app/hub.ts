@@ -33,6 +33,7 @@ import {
 } from '../sim/sim';
 import type { WorldView } from '../sim/view';
 import type { PendingArrival, SessionDriver } from '../render/phaser/services';
+import { playHqActions, type HqAction } from './multiplayer/hq-playback';
 
 /** Seconds before a fallen target / you get back up. */
 export const HUB_TARGET_RESPAWN_S = 2; // TUNE
@@ -175,14 +176,20 @@ export class HubDriver implements SessionDriver {
     return getSoldier(this.world, this.liveId)?.roleId ?? 'rifleman';
   }
 
-  step(input: SoldierInput): boolean {
+  step(input: SoldierInput, teammateActions: readonly HqAction[] = []): boolean {
     if (this.ended) return false;
     const w = this.world;
     if (this.pendingRole) {
       resetSoldier(w, this.liveId, { roleId: this.pendingRole });
       this.pendingRole = null;
     }
-    step(w, new Map([[this.liveId, input]]));
+    step(
+      w,
+      new Map([[this.liveId, input]]),
+      teammateActions.length
+        ? { afterMovement: () => playHqActions(w, teammateActions) }
+        : undefined,
+    );
     const tick = w.state.tick;
     // Back on your feet: on the range if that's where you fell, else in the lobby.
     const me = getSoldier(w, this.liveId)!;
