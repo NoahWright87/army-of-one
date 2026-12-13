@@ -9,10 +9,11 @@ export function helmetSvg(size = 20): string {
  * in one colour (`fill`), drawn tall and narrow in a 24 × 64 box. Replace with real silhouettes.
  */
 export type WeaponIcon =
-  'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'grenade' | 'rocket' | 'cannon';
+  'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'grenade' | 'rocket' | 'cannon';
 
 const WEAPON_PATHS: Record<WeaponIcon, string> = {
   rifle: 'M11 1h2v30h-2zM9 28h6v18H9zM15 34h4v9h-4zM8 44h8v6l-2 12H9l-1-12zM13 28h4v4h-4z',
+  smg: 'M10 6h4v20h-4zM8 22h8v12H8zM9 34h6v10H9zM14 26h5v4h-5z',
   sniper: 'M11 0h2v14h-2zM11 14h2v28h-2zM8 12h8v14H8zM9 38h6v10H9zM8 46h8v6l-2 10H9l-1-10z',
   pistol: 'M9 12h6v22H9zM9 32h5v22l-5 2zM14 32h3v4h-3z',
   mg: 'M11 0h2v18h-2zM8 16h8v22H8zM6 36h12v14H6zM16 40h6v10h-6zM7 50h10v12H7zM4 24h4v2H4zM16 24h4v2h-4z',

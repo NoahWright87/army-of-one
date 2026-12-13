@@ -60,6 +60,7 @@ const plain: ClassLook = { reach: 1, setUp: 1, maxZoom: 1.05, maxPan: 0.85, keep
 
 export const CLASS_LOOK: Record<RoleId, ClassLook> = {
   rifleman: plain,
+  smg: plain,
   grenadier: plain,
   shield: plain,
   shotgun: plain,

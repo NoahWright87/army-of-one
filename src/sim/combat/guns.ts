@@ -36,7 +36,7 @@ import { trenchAt, trenchExitDistance } from '../world/concealment';
 import type { Rect } from '../world/map';
 import { fireShot, type ShotResult } from './shots';
 
-export type GunKind = 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
+export type GunKind = 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
 
 /**
  * The gun a soldier fires right now, or null (the Grenadier throws, the Bazooka launches). A
@@ -45,7 +45,7 @@ export type GunKind = 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
 export function gunOf(s: SoldierState, _tuning?: Tuning): GunKind | null {
   const w = roleDef(s.roleId).weapon;
   if (w === 'sniper') return s.sidearm ? 'pistol' : 'sniper';
-  return w === 'rifle' || w === 'mg' || w === 'pistol' || w === 'shotgun' ? w : null;
+  return w === 'rifle' || w === 'smg' || w === 'mg' || w === 'pistol' || w === 'shotgun' ? w : null;
 }
 
 interface GunStats extends GunSpread {
@@ -56,6 +56,8 @@ interface GunStats extends GunSpread {
 
 function gunTuning(t: Tuning, gun: GunKind): GunStats {
   switch (gun) {
+    case 'smg':
+      return t.smg;
     case 'mg':
       return t.mg;
     case 'pistol':

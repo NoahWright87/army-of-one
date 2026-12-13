@@ -431,6 +431,8 @@ function weaponRange(world: World, s: SoldierState): number {
   const w = roleDef(s.roleId).weapon;
   const t = world.tuning;
   switch (w) {
+    case 'smg':
+      return t.smg.range;
     case 'mg':
       return t.mg.range;
     case 'grenade':

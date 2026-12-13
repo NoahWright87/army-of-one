@@ -18,7 +18,7 @@ export interface RoleDef {
    * What the fire button does. (PHASE12-a) 'sniper': a pistol, or the rifle once set up
    * ([D59]); 'pistol': the Shield's sidearm ([D60]); 'shotgun' ([D61]); 'rocket' ([D62]).
    */
-  weapon: 'rifle' | 'grenade' | 'mg' | 'sniper' | 'pistol' | 'shotgun' | 'rocket' | 'shell';
+  weapon: 'rifle' | 'smg' | 'grenade' | 'mg' | 'sniper' | 'pistol' | 'shotgun' | 'rocket' | 'shell';
   /** (PHASE12-b) A vehicle you drive ([D55], [D63]): its driving numbers are `tuning.drive.*`. */
   vehicle?: 'truck' | 'tank';
   /** (07-d) How an AI soldier of this role behaves ([D46]). */
@@ -104,6 +104,38 @@ export const ROLES: readonly RoleDef[] = [
       coverPreference: 0.5, // TUNE
       preferredRange: 0.75, // TUNE
       aggression: 0.55, // TUNE
+      bravery: 2.5, // TUNE
+      retreatHp: 0.35, // TUNE
+      leash: 650, // TUNE
+      burstTolerance: 1.2, // TUNE
+      threat: 1, // TUNE
+      roam: {
+        loiter: [3, 8],
+        travel: 0.3,
+        stay: 0.1,
+        danger: -0.2,
+        assist: 0.8,
+        crowd: 0.4,
+        cover: 0.3,
+        rear: 0,
+        jitter: 0.6,
+        walk: 0.55,
+      }, // TUNE
+      outranged: 'charge', // TUNE
+      protect: 0.3, // TUNE
+    },
+  },
+  // (PHASE24, [D178]) Free like the Rifleman: faster, weaker, shorter-ranged.
+  {
+    id: 'smg',
+    nameKey: 'role.smg',
+    blurbKey: 'role.smg.blurb',
+    cost: 0,
+    weapon: 'smg',
+    ai: {
+      coverPreference: 0.5, // TUNE
+      preferredRange: 0.6, // TUNE
+      aggression: 0.7, // TUNE [D178]: closes in
       bravery: 2.5, // TUNE
       retreatHp: 0.35, // TUNE
       leash: 650, // TUNE

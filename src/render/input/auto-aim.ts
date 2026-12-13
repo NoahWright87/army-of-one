@@ -41,6 +41,8 @@ export function autoAimRange(
   gun?: SoldierView['gun'],
 ): number {
   switch (gun ?? roleDef(roleId).weapon) {
+    case 'smg':
+      return tuning.smg.range;
     case 'mg':
       return tuning.mg.range;
     case 'grenade':

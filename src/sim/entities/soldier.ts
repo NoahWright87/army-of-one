@@ -12,6 +12,7 @@ import {
 } from '../world/map';
 import { roofAt, snowDepth } from '../world/atmosphere';
 import type { EmoteId, RoleId, StanceId } from '../../contracts/mission';
+import { roleDef } from '../../content/roles';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
@@ -313,7 +314,10 @@ export function stepSoldierMovement(
   }
   const dir = clampLength(input.move, 1);
   const walk = soldierSpeed(tuning, s.roleId) * DT;
-  const sprinting = !!input.sprint && (dir.x !== 0 || dir.y !== 0);
+  // (PHASE24, [D179]) A Shotgunner's trigger ends its sprint, so it fires this tick.
+  const triggerStops =
+    !!input.fire && tuning.shotgun.fireCancelsSprint && roleDef(s.roleId).weapon === 'shotgun';
+  const sprinting = !!input.sprint && !triggerStops && (dir.x !== 0 || dir.y !== 0);
   // (PHASE20) Prone, a Sniper crawls ([D160]).
   const crawl = s.stance === 'prone' ? tuning.stance.proneMoveMultiplier : 1;
   const step = sprinting ? walk * tuning.soldier.sprintMultiplier : walk * crawl;

@@ -45,7 +45,12 @@ describe('reacting to being shot', () => {
   it('a shotgunner shot from far out of its range charges in; a grenadier falls back', () => {
     const outcome = (role: 'shotgun' | 'grenadier') => {
       const w = createWorld(
-        arena({ squads: [guard('sq', [{ role, position: { x: 800, y: 500 } }])] }),
+        // (PHASE24, [D180]) The grenade reaches 560 now: start the grenadier well past that.
+        arena({
+          squads: [
+            guard('sq', [{ role, position: { x: role === 'shotgun' ? 800 : 940, y: 500 } }]),
+          ],
+        }),
         T,
       );
       soldierAt(w, { x: 120, y: 500 });

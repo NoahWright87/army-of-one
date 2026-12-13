@@ -132,6 +132,7 @@ export const BASES: Record<BaseShape, BaseSpec> = {
  */
 export const BASE_SHAPE_BY_ROLE: Record<RoleId, BaseShape> = {
   rifleman: 'round',
+  smg: 'round',
   grenadier: 'round',
   sniper: 'round',
   gunner: 'square',
@@ -144,6 +145,7 @@ export const BASE_SHAPE_BY_ROLE: Record<RoleId, BaseShape> = {
 
 export const INFANTRY_ROLES: readonly RoleId[] = [
   'rifleman',
+  // (PHASE24) 'smg' joins once its sculpt is delivered (brief below); until then a placeholder.
   'grenadier',
   'gunner',
   'sniper',
@@ -182,6 +184,7 @@ const PILOT_ROLES: readonly RoleId[] = ['rifleman', 'shield', 'sniper'];
 const PILOT_SHAPES: readonly BaseShape[] = ['round', 'octagon'];
 
 const FIGURE_BRIEF: Record<RoleId, string> = {
+  smg: 'SMG trooper: soft cap, compact submachine gun held low at the hip, light vest with spare magazines.',
   rifleman:
     'Standard rifleman: steel helmet, rifle held forward in both hands, small pack on the back.',
   grenadier:

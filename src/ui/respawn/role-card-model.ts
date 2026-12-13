@@ -116,6 +116,17 @@ function rawLethality(t: Tuning, roleId: RoleId): Raw {
         ),
         explosive: false,
       };
+    case 'smg':
+      return {
+        ...gun(
+          t.smg.damage,
+          t.smg.cooldownSeconds,
+          t.smg.range,
+          t.smg.baseSpread,
+          t.smg.movingSpread,
+        ),
+        explosive: false,
+      };
     case 'mg':
       return {
         ...gun(t.mg.damage, t.mg.cooldownSeconds, t.mg.range, t.mg.baseSpread, t.mg.movingSpread),
@@ -227,6 +238,8 @@ function spreadOf(t: Tuning, roleId: RoleId): { stand: number; move: number } {
   switch (roleDef(roleId).weapon) {
     case 'rifle':
       return g(t.rifle);
+    case 'smg':
+      return g(t.smg);
     case 'mg':
       return g(t.mg);
     case 'pistol':

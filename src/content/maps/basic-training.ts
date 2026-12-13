@@ -435,6 +435,9 @@ export const BASIC_TRAINING: MapDef = {
       hold: true,
       members: [{ role: 'gunner', position: { x: 1110, y: 2460 }, facing: Math.PI }],
       order: { kind: 'guard' },
+      // (PHASE24) The Shotgunner before it got tougher ([D179]); a shakier gunner keeps the
+      // Shield's R4 run winnable (only the Shield fights this nest).
+      skill: { aimError: 0.12, burstPauseSeconds: 1 },
     },
     // The corridor: a shotgunner round the corner, waiting.
     {

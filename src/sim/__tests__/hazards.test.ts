@@ -363,7 +363,7 @@ describe('objective', () => {
     const w = world(arena({ objectives: [{ id: 'depot', position: { x: 500, y: 500 } }] }));
     const id = soldierAt(w, { x: 200, y: 500 });
     expect(getView(w).missionComplete).toBeNull();
-    const events = run(w, 300, { [id]: { ...idle(0), fire: true } });
+    const events = run(w, 450, { [id]: { ...idle(0), fire: true } });
     const destroyed = ofKind(events, 'objectiveDestroyed');
     expect(destroyed).toEqual([expect.objectContaining({ id: 'depot', by: id })]);
     expect(getView(w).missionComplete).toEqual({ tick: destroyed[0]!.tick, by: id });

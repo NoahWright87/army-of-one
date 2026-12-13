@@ -1026,6 +1026,41 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   terrain, so it can happen), its widest crossing is opened anyway, and the world viewer says
   where, so the block that needs an entrance can be fixed.
 
+## More units and stepping out (owner session 2026-12, PHASE24)
+
+- **[D178] Rifle and SMG, both free.** The Rifleman fires slower (`rifle.cooldownSeconds`
+  0.15 → 0.22) and stays the accurate, longer-range default. The **SMG** is a second free role:
+  fast fire, more spread, short range (`tuning.smg`), and its bullets fall off quickly past it.
+- **[D179] The Shotgunner gets in close.** More HP and armor (`roleStats.shotgun`,
+  `armor.roles.shotgun`). Pulling the trigger mid-sprint ends the sprint and fires on that tick
+  (`shotgun.fireCancelsSprint`); there is no settle delay after a sprint.
+- **[D180] Grenades reach and bite.** The Grenadier can throw while sprinting
+  (`grenade.throwWhileSprinting`), throws further (`grenade.maxRange`) and the fuse is shorter
+  (`grenade.fuseSeconds`). **No cooking** (holding to set the fuse): too fiddly, above all on
+  mobile.
+- **[D181] Step out.** A button stops playing the current soldier without dying. Their lane ends
+  there, in an **O** (no rescue needed), and they can be resumed from that point at a later
+  respawn, like a soldier who died and was saved. While stepped out, they're out of the fight like
+  a dead, not-yet-resumed soldier: enemies don't target them. Once resumed, stray fire can hit
+  them. You still control every soldier's actions; nobody continues on AI. **No abuse guard**:
+  spawning already costs time on the timeline, and abusing the mechanics is half the fun (the
+  end-of-run score/style graphs are the counterweight). The lane should look different from a
+  saved O (it's a choice, not a rescue).
+- **[D182] Scout.** Very weak (low HP, tiny damage), fast, with a much longer sight range. It sees
+  through mist, fog and concealment better than others. **What it sees, the team sees** (it
+  reveals enemies for every soldier). Also a decoy: running around and drawing fire.
+- **[D183] Engineer.** Lays sandbags (placeable cover). **Mines become hidden for everyone**
+  unless you're about to trigger one; an Engineer reveals the mines it can see to the whole team.
+- **[D184] Mortar team.** A very weak pistol while moving, walks slowly, low HP. Sets up its tube
+  like the MG deploys; set up, it looks far away and lobs shells over cover.
+- **[D185] Medic.** Very weak weapon. Raises the health regen of nearby soldiers. **No reviving**
+  (that's not how the game works), but regen during a replay can turn a past death into a
+  survivor on low HP: a save made by healing. Pairs with the Shield (both fragile otherwise).
+- **[D186] Later.** Bike + sidecar MG (faster, little armor, front-only arc); the troop transport
+  (a giant mobile shield that soldiers ride and shoot from); aircraft with anti-aircraft weapons;
+  boats from water-only spawns. Not now. The **Logistics officer** (a negative-cost unit) is
+  parked: unclear what it would do.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1086,6 +1121,14 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
+
+- **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
+  (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)
+  with a 1.4 s fuse (was 2.2 s). The SMG got the tenth hotkey slot problem: roles are keys
+  1–9 and now **0** for the tenth (the Tank). The SMG borrows the Rifleman's miniature until its
+  own sculpt exists (brief in `src/content/miniatures.ts`). Open: how much does the Scout's sight
+  beat mist (more range in it, or ignore it)? Is there a sandbag limit (per Engineer, or cost)?
+  Does the Mortar have a minimum range? What does the Medic's aura do to the Medic itself?
 
 - **[Q71] Senses (PHASE21, owner 2026-11-26, to promote).** Wall muffling of sound: later, not
   now. A distant gunshot wakes dormant soldiers only as the noise builds: more and closer fire

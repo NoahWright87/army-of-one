@@ -39,6 +39,8 @@ const INFANTRY: Partial<Record<RoleId, ReturnType<typeof pieces>>> = {
   rifleman: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
   sniper: pieces('round', 'mini_figure_sniper_ally', 'mini_figure_sniper_enemy'),
   shield: pieces('octagon', 'mini_figure_shield_ally', 'mini_figure_shield_enemy'),
+  // (PHASE24) Until the SMG sculpt is delivered it borrows the Rifleman's (its role icon differs).
+  smg: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
 };
 
 /** Cached layer choices: no allocations in the render loop. */

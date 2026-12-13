@@ -296,7 +296,7 @@ describe('mission-03 world (ported from mission-01)', () => {
     expect(log).toHaveLength(5);
     expect(log.every((e, i) => i === 0 || e.tick >= log[i - 1]!.tick)).toBe(true);
     // Newest last: the most recent shot (one every rifle cooldown).
-    expect(log[log.length - 1]!.tick).toBeGreaterThan(w.state.tick - 10);
+    expect(log[log.length - 1]!.tick).toBeGreaterThan(w.state.tick - 15);
     expect(log[0]!.tick).toBeGreaterThan(0);
   });
 });

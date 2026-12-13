@@ -58,13 +58,27 @@ export interface Tuning {
    */
   bullets: {
     enabled: boolean;
-    speed: { rifle: number; mg: number; pistol: number; sniper: number; shotgun: number };
+    speed: {
+      rifle: number;
+      smg: number;
+      mg: number;
+      pistol: number;
+      sniper: number;
+      shotgun: number;
+    };
     /**
      * (PHASE17) Past its range a bullet slows by this share per second (exponentially), its
      * damage falling with its speed, until it's below `minSpeedShare` of full and lands
      * ([D146]). Bigger = drops sooner. 0 = stops dead at range.
      */
-    drag: { rifle: number; mg: number; pistol: number; sniper: number; shotgun: number };
+    drag: {
+      rifle: number;
+      smg: number;
+      mg: number;
+      pistol: number;
+      sniper: number;
+      shotgun: number;
+    };
     minSpeedShare: number;
   };
   soldier: {
@@ -99,6 +113,8 @@ export interface Tuning {
     /** Minimum time between shots while fire is held. */
     cooldownSeconds: number;
   } & GunSpread;
+  /** (PHASE24, [D178]) The SMG: a free, faster, weaker, shorter-ranged rifle. */
+  smg: GunSpread & { damage: number; range: number; cooldownSeconds: number };
   /**
    * (07-c) The Machine Gunner's MG ([D40]): fast fire, big recoil, unless mounted. Standing still
    * next to non-solid cover for `mountSeconds` mounts it; while mounted and firing across that
@@ -158,6 +174,8 @@ export interface Tuning {
     range: number;
     falloffTo: number;
     cooldownSeconds: number;
+    /** (PHASE24, [D179]) Pulling the trigger mid-sprint ends the sprint and fires that tick. */
+    fireCancelsSprint: boolean;
   } & GunSpread;
   /**
    * (PHASE12-a) The Bazooka's rockets ([D62]): fire launches at once (PHASE18, [D159]), then
@@ -312,6 +330,8 @@ export interface Tuning {
    * fragments that fly like bullets. Hurts everyone, your own soldiers included.
    */
   grenade: {
+    /** (PHASE24, [D180]) The Grenadier may throw while sprinting (no slowdown). */
+    throwWhileSprinting: boolean;
     /** Throws land no nearer than this, and no farther than `maxRange`. */
     minRange: number;
     maxRange: number;
@@ -371,6 +391,7 @@ export interface Tuning {
     bearingErrorMax: number;
     sounds: Record<
       | 'rifle'
+      | 'smg'
       | 'mg'
       | 'pistol'
       | 'sniper'
@@ -748,6 +769,7 @@ export interface Tuning {
     /** One-time bounty per enemy loss ([D53]). */
     bounty: {
       rifleman: number;
+      smg: number;
       grenadier: number;
       gunner: number;
       sniper: number;
@@ -770,10 +792,10 @@ export const DEFAULT_TUNING: Tuning = {
   bullets: {
     enabled: true,
     // TUNE [D145]: a rifle bullet takes ~0.25 s to its full range; a sprinter can step out of it
-    speed: { rifle: 2100, mg: 2300, pistol: 1600, sniper: 3600, shotgun: 1500 },
+    speed: { rifle: 2100, smg: 1800, mg: 2300, pistol: 1600, sniper: 3600, shotgun: 1500 },
     // TUNE [D146]: about how much further each carries past its range before landing:
     // rifle ~490, MG ~640, pistol ~220, sniper ~840, shotgun ~130
-    drag: { rifle: 3, mg: 2.5, pistol: 5, sniper: 3, shotgun: 8 },
+    drag: { rifle: 3, smg: 6, mg: 2.5, pistol: 5, sniper: 3, shotgun: 8 },
     minSpeedShare: 0.3, // TUNE [D146]
   },
   soldier: {
@@ -789,12 +811,23 @@ export const DEFAULT_TUNING: Tuning = {
   rifle: {
     damage: 25, // TUNE
     range: 520, // TUNE
-    cooldownSeconds: 0.15, // TUNE
+    cooldownSeconds: 0.22, // TUNE [D178]: was 0.15; the SMG is the fast gun now
     baseSpread: 0, // TUNE: a tap from a standing rifleman is exact
     movingSpread: 0.1, // TUNE: about ±6° at a full run
     kick: 0.04, // TUNE
     maxRecoil: 0.12, // TUNE
-    recoveryPerSecond: 0.2, // TUNE: held fire blooms slowly; a tap every 0.2 s stays exact
+    recoveryPerSecond: 0.15, // TUNE: held fire blooms slowly; a tap every 0.3 s stays exact ([D178])
+  },
+  /** (PHASE24, [D178]) The SMG: fast, sprays, short reach, falls off fast past its range. */
+  smg: {
+    damage: 14, // TUNE
+    range: 340, // TUNE: well under the rifle's 520
+    cooldownSeconds: 0.08, // TUNE: ~12 shots/s
+    baseSpread: 0.03, // TUNE
+    movingSpread: 0.12, // TUNE: fine on the move
+    kick: 0.03, // TUNE
+    maxRecoil: 0.18, // TUNE
+    recoveryPerSecond: 0.5, // TUNE
   },
   mg: {
     damage: 14, // TUNE
@@ -847,6 +880,7 @@ export const DEFAULT_TUNING: Tuning = {
     range: 300, // TUNE: useless at long range [D61]
     falloffTo: 0.15, // TUNE: useless far away [D61]
     cooldownSeconds: 0.8, // TUNE
+    fireCancelsSprint: true, // [D179]
     baseSpread: 0, // TUNE
     movingSpread: 0.05, // TUNE
     kick: 0.08, // TUNE
@@ -872,11 +906,12 @@ export const DEFAULT_TUNING: Tuning = {
   armor: {
     roles: {
       rifleman: NONE,
+      smg: NONE,
       grenadier: NONE,
       gunner: NONE,
       sniper: NONE,
       shield: { front: 0.8, side: 0, rear: 0, frontArc: 135, rearArc: 0 }, // TUNE [D60], [D70]
-      shotgun: all(0.2), // TUNE [D70]: bumped from 0.1, it was underpowered
+      shotgun: all(0.3), // TUNE [D70], [D179]: 0.1 → 0.2 → 0.3, a breacher
       bazooka: NONE,
       truck: all(0.6), // TUNE [D70]: 50–75 %
       tank: { front: 0.99, side: 0.99, rear: 0.9, frontArc: 180, rearArc: 90 }, // TUNE [D70]
@@ -945,11 +980,12 @@ export const DEFAULT_TUNING: Tuning = {
   },
   roleStats: {
     rifleman: { hp: 1, speed: 1 },
+    smg: { hp: 1, speed: 1.05 }, // TUNE [D178]: light
     grenadier: { hp: 1, speed: 1 },
     gunner: { hp: 1, speed: 1 },
     sniper: { hp: 1, speed: 1 }, // TUNE
     shield: { hp: 1.2, speed: 0.9 }, // TUNE: heavy
-    shotgun: { hp: 1.5, speed: 1 }, // TUNE [D61]: more HP than average
+    shotgun: { hp: 1.8, speed: 1 }, // TUNE [D61], [D179]: was 1.5; it has to survive the run in
     bazooka: { hp: 1, speed: 0.8 }, // TUNE [D62]: bazookas are heavy
     truck: { hp: 4, speed: 1 }, // TUNE (driving speed is `drive.truck`)
     tank: { hp: 10, speed: 1 }, // TUNE (driving speed is `drive.tank`)
@@ -1015,11 +1051,12 @@ export const DEFAULT_TUNING: Tuning = {
     indicatorRadius: 30, // TUNE: same as fireOverDistance
   },
   grenade: {
+    throwWhileSprinting: true, // [D180]
     minRange: 60, // TUNE
-    maxRange: 420, // TUNE: a bit under the rifle's range
+    maxRange: 560, // TUNE [D180]: was 420; now past the rifle's 520
     cooldownSeconds: 1.3, // TUNE (PHASE18, [D159]): the reload after a throw (no wind-up)
-    fuseSeconds: 2.2, // TUNE
-    throwSpeed: 640, // TUNE (PHASE18: was 480; grenades felt weak)
+    fuseSeconds: 1.4, // TUNE [D180]: was 2.2, too easy to walk away from
+    throwSpeed: 760, // TUNE (PHASE18: was 480; [D180]: was 640, for the longer throw and fuse)
     gravity: 900, // TUNE
     groundRestitution: 0.3, // TUNE
     groundFriction: 0.25, // TUNE (PHASE18: was 0.45; grenades skidded well past the cursor)
@@ -1048,6 +1085,7 @@ export const DEFAULT_TUNING: Tuning = {
     sounds: {
       // TUNE [D161]: how far each can be heard (metres) and how suspicious it is up close.
       rifle: { audibleMeters: 40, heat: 0.12 },
+      smg: { audibleMeters: 30, heat: 0.1 },
       mg: { audibleMeters: 50, heat: 0.1 },
       pistol: { audibleMeters: 20, heat: 0.08 },
       sniper: { audibleMeters: 70, heat: 0.25 },
@@ -1228,6 +1266,7 @@ export const DEFAULT_TUNING: Tuning = {
     captureIncomePerSecond: 2, // TUNE [D51]
     bounty: {
       rifleman: 5, // TUNE
+      smg: 5, // TUNE
       grenadier: 8, // TUNE
       gunner: 10, // TUNE
       sniper: 12, // TUNE
@@ -1281,6 +1320,7 @@ export const BLOCK_TUNING = {
   threat: {
     role: {
       rifleman: 10, // TUNE
+      smg: 10, // TUNE
       grenadier: 15, // TUNE
       gunner: 20, // TUNE
       sniper: 20, // TUNE

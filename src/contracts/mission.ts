@@ -10,6 +10,8 @@ export type EmoteId = 'countdown' | 'ready' | 'hold';
  */
 export type RoleId =
   | 'rifleman'
+  /** (PHASE24, [D178]) Free, fast-firing, short-ranged. */
+  | 'smg'
   | 'grenadier'
   | 'gunner'
   /** (PHASE12-a) [D59]–[D62]. */
@@ -25,7 +27,8 @@ export type RoleId =
  * (PHASE12-a) What fired a recorded shot. Absent on a shot action = the role's own gun (older
  * recordings). Needed because a Sniper fires a pistol or a rifle depending on its set-up.
  */
-export type ShotWeapon = 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+export type ShotWeapon =
+  'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
 
 /**
  * (PHASE20) A stance a soldier has settled into ([D160]); standing is the absence of one.

@@ -38,6 +38,7 @@ describe('respawn money (PHASE11)', () => {
     const m = roleMoney(at(0), { economy: ledger(40) });
     expect(m.map((r) => [r.roleId, r.price, r.affordable])).toEqual([
       ['rifleman', 'Free', true],
+      ['smg', 'Free', true],
       ['grenadier', '$30', true],
       ['gunner', '$50', false],
       ['sniper', '$40', true], // exactly enough

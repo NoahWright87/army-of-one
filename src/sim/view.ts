@@ -25,7 +25,8 @@ export interface LoadoutView {
   /** …and it works now (not mid-climb, not driving). */
   stanceEnabled: boolean;
   /** The weapon in hand (a silhouette each). `cannon`: the tank's turret. */
-  weapon: 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'grenade' | 'rocket' | 'cannon';
+  weapon:
+    'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'grenade' | 'rocket' | 'cannon';
   /** Time left until it can fire again, 0..1 (1 = just fired); absent when ready. */
   cooldown?: number;
   /** Swapping weapons: 0..1; absent otherwise. */
@@ -80,7 +81,7 @@ export interface SoldierView {
    * (PHASE12-a) Live soldier: the weapon in hand now (a Sniper's pistol or rifle, [D59]). The
    * camera looks further ahead with the rifle up; auto-aim uses its reach.
    */
-  gun?: 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+  gun?: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
   /** (PHASE12-b) A vehicle's turret angle (its `facing` is the hull) ([D63]). */
   turret?: number;
   /** (07-c) Live Machine Gunner: mount progress 0..1 while braced on cover ([D40]). */

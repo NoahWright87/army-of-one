@@ -62,8 +62,9 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
     stepBazooka(world, s, input, weapon);
     return;
   }
-  // (07-e) Sprinting: no firing ([D49]).
-  if (s.sprinting) input = { ...input, fire: false };
+  // (07-e) Sprinting: no firing ([D49]); (PHASE24, [D180]) except a Grenadier's throw.
+  const throwsOnTheRun = weapon === 'grenade' && world.tuning.grenade.throwWhileSprinting;
+  if (s.sprinting && !throwsOnTheRun) input = { ...input, fire: false };
   const gun = gunOf(s, world.tuning);
   if (gun) {
     stepGunner(world, s, input, gun);
