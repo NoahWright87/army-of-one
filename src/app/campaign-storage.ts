@@ -17,6 +17,7 @@ import type { BlockDef } from '../gen/block';
 import { generateWorld, type GeneratedWorld } from '../gen/world';
 import type { MapDef } from '../sim/world/map';
 import { generationPool, worldFor, worldLevelMissionId } from './editor-storage';
+import { partyCode } from './multiplayer/room';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
 
 /** v1 held PHASE13-d's campaigns; v3 state is parsed by `parseCampaign` (older ones dropped). */
@@ -26,7 +27,10 @@ const INCLUDE_MINE_KEY = 'army-of-one.world.includeMine';
 
 export function readCampaign(): CampaignState | null {
   try {
-    const raw = window.localStorage.getItem(CAMPAIGN_KEY);
+    const room = partyCode();
+    const raw = room
+      ? sessionStorage.getItem(`${CAMPAIGN_KEY}:${room}`)
+      : localStorage.getItem(CAMPAIGN_KEY);
     return raw ? parseCampaign(JSON.parse(raw)) : null;
   } catch {
     return null;
@@ -35,7 +39,9 @@ export function readCampaign(): CampaignState | null {
 
 export function writeCampaign(c: CampaignState): void {
   try {
-    window.localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(c));
+    const room = partyCode();
+    if (room) sessionStorage.setItem(`${CAMPAIGN_KEY}:${room}`, JSON.stringify(c));
+    else localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(c));
   } catch {
     // No storage (private mode): the campaign lasts this page only.
   }

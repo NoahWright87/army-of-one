@@ -56,6 +56,7 @@ export interface SoldierView {
   /** Progress along the current ladder, 0..1. */
   climb?: number;
   role: SoldierRole;
+  teammate?: boolean;
   /** In a lead-in ([D5]): unkillable, shown with a shield ring. */
   leadIn: boolean;
   /** (02-a) Dead soldiers only: what killed them ('turret', 'mine', 'vehicle', 'bridgeCollapse'). */

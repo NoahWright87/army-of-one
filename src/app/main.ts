@@ -15,7 +15,7 @@ import { loadScenarioPreview } from './scenario-storage';
 import { recordedTo } from '../sim/recording/records';
 import { str, strDynamic } from '../content/strings';
 import type { SpawnOption } from '../contracts/mission';
-import { formatBattleTime } from '../sim/core/time';
+import { formatBattleTime, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
 import { DEFAULT_TUNING, withTuning } from '../content/tuning';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
@@ -99,6 +99,9 @@ import { offerLink, packedFromHash, packRun, shareUrl, unpackRun, type SharedRun
 import { Autopilot } from './autoplay';
 import { AUTO_LIVES, parseAutoplay } from './autoplay-lives';
 import { createDefaultSession } from './battle-setup';
+import { BattleParty, rebuildPartyHistory } from './multiplayer/battle';
+import { multiplayerAvailable, partyCode, partyRoom } from './multiplayer/room';
+import { PartyMenu } from './multiplayer/menu';
 import {
   GameController,
   type BattleHost,
@@ -165,7 +168,7 @@ export const SETTINGS_STORAGE_KEY = 'army-of-one.settings.v1';
 const params = new URLSearchParams(window.location.search);
 /** (PHASE19) Share links are hidden until there's a backend (`?share=1` brings them back). */
 const SHARE_LINKS = params.get('share') === '1';
-const sceneParam = params.get('scene');
+const sceneParam = params.get('scene') === 'multiplayer' ? 'hub' : params.get('scene');
 /** `?scene=gallery` (visual test page), `?scene=sandbox` (old free-play battle), else the game. */
 /**
  * (PHASE18) The HQ ([D153]) is the front door: `/` with nothing else asked for. `?scene=title`
@@ -178,7 +181,7 @@ const wantsHub =
     !params.has('autoplay') &&
     !params.has('stress') &&
     !packedFromHash(window.location.hash));
-const mode: 'game' | 'gallery' | 'sandbox' | 'arena' | 'textlab' | 'hub' = wantsHub
+const mode = wantsHub
   ? 'hub'
   : sceneParam === 'gallery'
     ? 'gallery'
@@ -270,6 +273,13 @@ function openHub(): void {
   if (dev) url.searchParams.set('dev', dev);
   url.hash = '';
   window.location.assign(url.toString());
+}
+
+function openPartyHq(): void {
+  const url = new URL(window.location.href);
+  url.search = new URLSearchParams({ scene: 'hub', partyMenu: '1' }).toString();
+  url.hash = '';
+  (campaignFrame() ? window.parent : window).location.assign(url.toString());
 }
 
 function readStoredMission(): string | null {
@@ -372,6 +382,9 @@ const hud = new Hud(uiRoot);
 const countdown = new CountdownOverlay(uiRoot);
 const pauseUi = new PauseOverlay(uiRoot);
 const emoteUi = new EmoteOverlay(uiRoot);
+const partyUi = multiplayerAvailable()
+  ? new PartyMenu(uiRoot, mode === 'hub', openPartyHq, params.get('partyMenu') === '1')
+  : undefined;
 const leadInHint = new LeadInHint(uiRoot);
 const debug = new DebugOverlay(uiRoot);
 const caption = new Caption(uiRoot);
@@ -582,6 +595,7 @@ const services: SceneServices = {
   countdown,
   pauseUi,
   emoteUi,
+  partyUi,
   debug,
   commands: {},
   leadInHint,
@@ -678,6 +692,7 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
     game,
     tuning: gameTuning(),
     uiRoot,
+    partyMenu: partyUi,
     assetsReady,
     makeInput: (scene, liveId) =>
       makeControls(scene, HUB_MAP, gameTuning(), liveId, { autoAim: false }),
@@ -774,8 +789,20 @@ export const appReady =
 
 async function startGame(): Promise<void> {
   hud.setVisible(false);
+  const partyScope = params.get('partyBattle');
+  const shared = Boolean(partyScope && partyCode());
+  const tuningForMission = () =>
+    shared
+      ? campaignBattle
+        ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
+        : DEFAULT_TUNING
+      : gameTuning();
+  const resolver = makeResolver(shared);
+  const party = shared
+    ? new BattleParty(partyRoom(), partyScope!, MISSION, tuningForMission(), resolver)
+    : null;
   countdown.setPlacement('upper');
-  const store = scenarioMap ? new MemoryStore() : await openBestStore();
+  const store = scenarioMap || party ? new MemoryStore() : await openBestStore();
 
   const frame = campaignBattle ? campaignFrame() : undefined;
   function returnToCampaign(): void {
@@ -845,7 +872,8 @@ async function startGame(): Promise<void> {
     if (isRespawnSetting(id)) respawn?.setSettings(readRespawnSettings(settings));
   });
   /** (PHASE19) Respawn in the battle scene (one continuous view) instead of the respawn screen. */
-  const unifiedOn = () => settings.getBool(GAME_SETTING_IDS.inWorldRespawn) && !autopilot.active;
+  const unifiedOn = () =>
+    !!party || (settings.getBool(GAME_SETTING_IDS.inWorldRespawn) && !autopilot.active);
   const ui: GameUi = {
     showTitle: (p) => {
       // (PHASE13-d) A campaign battle goes straight in (or carries on where you left it).
@@ -972,7 +1000,8 @@ async function startGame(): Promise<void> {
         complete.show(stats, onPlayAgain);
         return;
       }
-      showResults(extra, onPlayAgain);
+      if (party) showResults(extra, openHub, { playLabel: str('hub.back') });
+      else showResults(extra, onPlayAgain);
     },
     hideScreens: () => {
       if (!unifiedOn()) stopBattleScene();
@@ -1147,6 +1176,7 @@ async function startGame(): Promise<void> {
 
   /** A session with no run: the scene opens straight into respawn mode (a fresh mission). */
   const viewerSession = (tuning: Tuning) => ({
+    partyMenu: true,
     world: createWorld(MISSION, tuning),
     liveId: '',
     makeInput: () => ({
@@ -1174,10 +1204,22 @@ async function startGame(): Promise<void> {
     let live = true;
     let stopPulse: (() => void) | null = null;
     const overlay = new InWorldRespawn(uiRoot, props, {
+      ...(party
+        ? {
+            party: () => ({
+              tick: party.teammateTick,
+              status: !party.ready
+                ? str('duo.waitInMission')
+                : party.waiting
+                  ? str('duo.waitSpawn')
+                  : null,
+            }),
+          }
+        : {}),
       // Deploying glides back into the lead-in, then the run takes over in the same scene.
       onDeploy: (o) => {
         const c = controls;
-        if (!c) return onDeploy(o);
+        if (party || !c) return onDeploy(o);
         c.setRate(0);
         const from = Math.max(c.start, leadInStart(o, spawnRules(tuning)));
         void c.travelTo(from).then(() => {
@@ -1229,7 +1271,10 @@ async function startGame(): Promise<void> {
       })
       .catch(reportFatalError);
     return {
-      update: (u) => overlay.update(u),
+      update: (u) => {
+        overlay.update(u);
+        if (party && controls && u.soldiers) startRespawnMinimap(controls);
+      },
       destroy: () => {
         live = false;
         stopPulse?.();
@@ -1250,13 +1295,13 @@ async function startGame(): Promise<void> {
     const m = controller.mission;
     const grid = new RevealGrid(MISSION, revealOptions(controller.tuning));
     grid.update(m.soldiers, m.lanes);
-    const soldiers = m.soldiers;
-    const lanes = m.lanes;
-    const captures = m.captureTruth ?? [];
     minimap.start({
       map: MISSION,
       grid,
-      known: () => knownThings(MISSION, grid, soldiers, lanes, captures),
+      known: () => {
+        const state = controller.mission;
+        return knownThings(MISSION, grid, state.soldiers, state.lanes, state.captureTruth ?? []);
+      },
       view: () => c.currentView,
       liveId: '',
       camera: () => c.viewport(),
@@ -1417,6 +1462,8 @@ async function startGame(): Promise<void> {
       world: run.attempt.world,
       liveId: run.liveId,
       driver: run,
+      sharedClock: !!party,
+      partyMenu: true,
       makeInput: (scene: Phaser.Scene) =>
         autopilot.inputFor(run) ??
         makeControls(scene, run.attempt.world.map, run.attempt.world.tuning, run.liveId),
@@ -1482,9 +1529,29 @@ async function startGame(): Promise<void> {
     });
   }
   // Fast autoplay plays its lives headless; everything else is drawn.
+  let partyTimer: number | undefined;
   const battle: BattleHost = {
-    start: (run) => (autopilot.playHeadless ? headless : phaserHost).start(run),
+    start(run) {
+      (autopilot.playHeadless ? headless : phaserHost).start(run);
+      if (!party) return;
+      window.clearInterval(partyTimer);
+      let last = performance.now();
+      const stepMs = 1000 / TICKS_PER_SECOND;
+      partyTimer = window.setInterval(() => {
+        const now = performance.now();
+        if (!document.hidden || run.ended) {
+          last = now;
+          return;
+        }
+        const ticks = Math.min(TICKS_PER_SECOND, Math.floor((now - last) / stepMs));
+        if (!ticks) return;
+        last = now;
+        const idle = { ...IDLE_INPUT, aim: run.attempt.liveSoldier()?.facing ?? 0 };
+        for (let i = 0; i < ticks && !run.ended; i++) run.step(idle);
+      }, 50);
+    },
     stop: () => {
+      window.clearInterval(partyTimer);
       headless.stop();
       phaserHost.stop();
     },
@@ -1493,12 +1560,13 @@ async function startGame(): Promise<void> {
   let diedAt = -Infinity;
   const controller = new GameController({
     map: MISSION,
-    tuning: () => gameTuning(),
+    tuning: tuningForMission,
     store,
     ui,
     battle,
     clock,
-    resolver: makeResolver(),
+    resolver,
+    ...(party ? { party } : {}),
     options: {
       resolvePace: (span) => resolvePace(settings, span),
       resumeOnReload: settings.getBool(GAME_SETTING_IDS.resumeOnReload),
@@ -1506,8 +1574,9 @@ async function startGame(): Promise<void> {
       deathBeatSeconds: () => (unifiedOn() ? 0.05 : null),
       // Autoplay deploys its own first life from the respawn screen.
       skipEmptyRespawn: () =>
-        Boolean(scenarioMap) ||
-        (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) && !autopilot.active && !training),
+        !party &&
+        (Boolean(scenarioMap) ||
+          (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) && !autopilot.active && !training)),
       spinnerThresholdMs: () => settings.getNumber(GAME_SETTING_IDS.spinnerThresholdMs),
     },
     onEvent: (e) => {
@@ -1624,6 +1693,28 @@ async function startGame(): Promise<void> {
       firstStrictDrift(controller.tape, MISSION, controller.tuning, controller.mission.soldiers),
   });
 
+  if (party) {
+    let revision = 0;
+    await controller.newMission({ deploy: false });
+    party.attach({
+      deploy: (plan) => void controller.deployWithParty(plan).catch(reportFatalError),
+      history(state, frames) {
+        revision = state.attemptCount;
+        controller.applyPartyHistory(state, frames);
+        // Assemble the view locally from the host's recordings and truth.
+        if (!frames && state.soldiers.length) {
+          void rebuildPartyHistory(resolver, MISSION, tuningForMission(), state)
+            .then((next) => {
+              if (revision === state.attemptCount) controller.applyPartyHistory(state, next.frames);
+            })
+            .catch(reportFatalError);
+        }
+      },
+    });
+    window.addEventListener('pagehide', () => party.dispose(), { once: true });
+    return;
+  }
+
   const spec = params.get('autoplay');
   if (spec) {
     const { lives, unknown } = parseAutoplay(spec);
@@ -1696,12 +1787,12 @@ function quickHintText(option: SpawnOption, touch = false): string {
   });
 }
 
-function makeResolver(): ResolveRunner {
+function makeResolver(shared = false): ResolveRunner {
   // The worker can't see a runtime map (the editor's Play map), so those resolve inline.
   if (
     typeof Worker !== 'undefined' &&
     params.get('resolveWorker') !== '0' &&
-    !isRuntimeMission(MISSION.id)
+    (shared || !isRuntimeMission(MISSION.id))
   ) {
     try {
       return createWorkerResolveRunner(

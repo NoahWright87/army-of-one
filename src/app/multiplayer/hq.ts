@@ -1,0 +1,120 @@
+import type { HubExitId } from '../../content/hub';
+import type { WorldView } from '../../sim/view';
+import type { CampaignState } from '../../gen/campaign';
+import { partyRoom } from './room';
+import { HQ_SAMPLE_TICKS, HqPlayback, hqSample } from './hq-playback';
+
+export interface DoorChoice {
+  id: string;
+  door: HubExitId;
+  mission?: string;
+  label?: string;
+  campaign?: 'continue' | 'new';
+}
+
+export function coordinatePartyHq(
+  setWaiting: (waiting: boolean) => void,
+  onDoor: (door: DoorChoice) => void,
+  onLaunch: (choice: DoorChoice, campaign?: CampaignState) => void,
+  prepareCampaign: (choice: DoorChoice) => CampaignState | undefined,
+) {
+  const room = partyRoom();
+  let choice: DoorChoice | undefined;
+  let atDoor = false;
+  let teammateAtDoor = false;
+  let launching = false;
+  const playback = new HqPlayback();
+  let lastSampleTick = -HQ_SAMPLE_TICKS;
+
+  function launch() {
+    if (room.seat !== 'host' || !choice || !atDoor || !teammateAtDoor || !room.paired || launching)
+      return;
+    launching = true;
+    const campaign = prepareCampaign(choice);
+    room.send('hq', 'launch', { choice, campaign });
+    onLaunch(choice, campaign);
+  }
+
+  const unsubscribe = room.subscribe(({ scope, type, data }) => {
+    if (scope !== 'hq') return;
+    if (type === 'sample') {
+      playback.receive(data, performance.now());
+    } else if (room.seat === 'guest' && type === 'door') {
+      const door = data as DoorChoice;
+      if (door.id === choice?.id) return;
+      choice = door;
+      atDoor = false;
+      setWaiting(false);
+      onDoor(door);
+    } else if (room.seat === 'host' && type === 'atDoor' && choice && data === choice.id) {
+      teammateAtDoor = true;
+      launch();
+    } else if (room.seat === 'guest' && type === 'launch' && atDoor) {
+      const next = data as { choice: DoorChoice; campaign?: CampaignState };
+      if (choice?.id === next.choice.id) onLaunch(next.choice, next.campaign);
+    } else if (room.seat === 'host' && type === 'hello' && choice) {
+      room.send('hq', 'door', choice);
+    }
+  });
+  const unwatch = room.watch(() => {
+    if (room.paired) {
+      if (room.seat === 'host' && choice) room.send('hq', 'door', choice);
+      else if (room.seat === 'guest') {
+        room.send('hq', 'hello');
+        if (atDoor && choice) room.send('hq', 'atDoor', choice.id);
+      }
+      launch();
+    }
+    if (!room.paired) playback.clear();
+  });
+  window.addEventListener(
+    'pagehide',
+    () => {
+      unsubscribe();
+      unwatch();
+    },
+    { once: true },
+  );
+  room.connect();
+
+  return {
+    teammate(now: number) {
+      return playback.step(now);
+    },
+    publish(view: WorldView, id: string) {
+      if (!room.paired) return;
+      const due = view.tick - lastSampleTick >= HQ_SAMPLE_TICKS;
+      if (!due && !view.events.length) return;
+      const own = view.soldiers.find((soldier) => soldier.id === id);
+      if (!own) return;
+      const sample = hqSample(view, own);
+      if (!due && !sample.actions.length) return;
+      lastSampleTick = view.tick;
+      room.send('hq', 'sample', sample);
+    },
+    canArrive(door: HubExitId) {
+      return !room.code || choice?.door === door;
+    },
+    get active() {
+      return !!room.code;
+    },
+    get guest() {
+      return room.seat === 'guest';
+    },
+    pick(door: Omit<DoorChoice, 'id'>) {
+      if (room.seat !== 'host' || atDoor) return;
+      choice = { ...door, id: crypto.randomUUID() };
+      teammateAtDoor = false;
+      room.send('hq', 'door', choice);
+    },
+    arrive(door: HubExitId) {
+      if (!room.code) return false;
+      if (choice?.door !== door) return false;
+      atDoor = true;
+      if (room.seat === 'guest') room.send('hq', 'atDoor', choice.id);
+      setWaiting(true);
+      launch();
+      return true;
+    },
+  };
+}

@@ -23,7 +23,7 @@ import type { Tuning } from '../content/tuning';
 import { cloneWorldText } from '../content/world-text';
 import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
 import { formatBattleTime } from '../sim/core/time';
-import type { WorldView } from '../sim/view';
+import type { SoldierView, WorldView } from '../sim/view';
 import type { InputSource } from '../render/input/input-source';
 import { DEPTH } from '../render/depth';
 import { loadWorldTextFonts } from '../render/worldtext/fonts';
@@ -34,7 +34,9 @@ import {
   type SignContent,
 } from '../render/worldtext/signpost-layer';
 import { parseBests } from '../ui/results/results-model';
-import { createCampaign, openCampaignMap, readCampaign } from './campaign-storage';
+import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
+import { coordinatePartyHq } from './multiplayer/hq';
+import type { PartyMenu } from './multiplayer/menu';
 import { HubDriver } from './hub';
 import { readLibrary, type LibraryEntry } from './replay-library';
 
@@ -42,6 +44,7 @@ export interface HubDeps {
   game: Phaser.Game;
   tuning: Tuning;
   uiRoot: HTMLElement;
+  partyMenu?: PartyMenu;
   assetsReady: Promise<void>;
   makeInput(scene: Phaser.Scene, liveId: string): InputSource;
   /** The HUD (and the stance and weapon icons) is shown, except while a sign is open. */
@@ -78,6 +81,7 @@ export function startHub(deps: HubDeps): void {
   const role = ROLES.find((r) => r.id === savedRole)?.id ?? 'rifleman';
 
   const leave = (id: HubExitId) => {
+    if (party?.arrive(id)) return;
     if (id === 'skirmish' && skirmish) {
       try {
         storage()?.setItem('army-of-one.mission', skirmish.id);
@@ -91,8 +95,31 @@ export function startHub(deps: HubDeps): void {
       openCampaignMap();
     }
   };
-  const driver = new HubDriver(deps.tuning, leave, role);
+  const driver = new HubDriver(deps.tuning, leave, role, (id) => party?.canArrive(id) ?? true);
   let signs: SignpostLayer | null = null;
+  const party = deps.partyMenu
+    ? coordinatePartyHq(
+        (waiting) => deps.partyMenu?.setDoorWaiting(waiting),
+        (choice) => {
+          if (choice.mission) pickSkirmish(choice.mission, choice.label ?? choice.mission);
+          else if (choice.campaign) pickCampaign(choice.campaign);
+        },
+        (choice, state) => {
+          if (choice.mission) {
+            go({ mission: choice.mission, go: '1', partyBattle: choice.id });
+          } else {
+            if (state) writeCampaign(state);
+            openCampaignMap();
+          }
+        },
+        (choice) =>
+          choice.door === 'campaign'
+            ? choice.campaign === 'new'
+              ? createCampaign()
+              : (readCampaign() ?? createCampaign())
+            : undefined,
+      )
+    : null;
   let hudShown = true;
 
   const watchButtons = (entries: LibraryEntry[]): SignButton[] =>
@@ -121,17 +148,22 @@ export function startHub(deps: HubDeps): void {
           text: skirmish
             ? str('hub.sign.skirmishPicked', { mission: skirmish.label })
             : str('hub.sign.skirmish'),
-          buttons: [
-            ...MISSIONS.map((m) => ({
-              label: strDynamic(m.nameKey),
-              run: () => pickSkirmish(m.id, strDynamic(m.nameKey)),
-            })),
-            {
-              label: str('hub.btn.random'),
-              run: () =>
-                pickSkirmish(genMissionId(Math.floor(Math.random() * 1e9)), str('hub.btn.random')),
-            },
-          ],
+          buttons: party?.guest
+            ? []
+            : [
+                ...MISSIONS.map((m) => ({
+                  label: strDynamic(m.nameKey),
+                  run: () => pickSkirmish(m.id, strDynamic(m.nameKey)),
+                })),
+                {
+                  label: str('hub.btn.random'),
+                  run: () =>
+                    pickSkirmish(
+                      genMissionId(Math.floor(Math.random() * 1e9)),
+                      str('hub.btn.random'),
+                    ),
+                },
+              ],
         };
       case 'skirmishTv':
       case 'campaignTv': {
@@ -154,18 +186,20 @@ export function startHub(deps: HubDeps): void {
         }
         return {
           text: str(on ? 'hub.sign.campaignOn' : 'hub.sign.campaignNew'),
-          buttons: [
-            ...(on
-              ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
-              : []),
-            {
-              label: str('hub.btn.new'),
-              run: () => {
-                if (on && !window.confirm(str('title.newConfirm'))) return;
-                pickCampaign('new');
-              },
-            },
-          ],
+          buttons: party?.guest
+            ? []
+            : [
+                ...(on
+                  ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
+                  : []),
+                {
+                  label: str('hub.btn.new'),
+                  run: () => {
+                    if (on && !window.confirm(str('title.newConfirm'))) return;
+                    pickCampaign('new');
+                  },
+                },
+              ],
         };
       }
       case 'trophies': {
@@ -256,20 +290,47 @@ export function startHub(deps: HubDeps): void {
   const go = (p: Record<string, string>) => window.location.assign(pageUrl(p));
   const pickSkirmish = (id: string, label: string) => {
     skirmish = { id, label };
+    party?.pick({ door: 'skirmish', mission: id, label });
     driver.openExit('skirmish');
     signs?.rebuild();
   };
   const pickCampaign = (what: 'continue' | 'new') => {
     campaign = what;
+    party?.pick({ door: 'campaign', campaign: what });
     driver.openExit('campaign');
     signs?.rebuild();
   };
 
   void deps.assetsReady.then(() => {
+    let teammate: SoldierView | null = null;
     const session: BattleSession = {
       world: driver.world,
+      partyMenu: true,
       liveId: driver.liveId,
-      driver,
+      driver: party
+        ? {
+            step: (input) => {
+              const playback = party.teammate(performance.now());
+              teammate = playback.soldier;
+              const advanced = driver.step(input, playback.actions);
+              if (advanced) party.publish(driver.view(), driver.liveId);
+              return advanced;
+            },
+            view: () => {
+              const view = driver.view();
+              return teammate ? { ...view, soldiers: [...view.soldiers, teammate] } : view;
+            },
+            countdown: () => driver.countdown(),
+            get ended() {
+              return driver.ended;
+            },
+            get willHonorInput() {
+              return driver.willHonorInput;
+            },
+            cameraHome: driver.cameraHome,
+            arrivals: () => driver.arrivals(),
+          }
+        : driver,
       // No firing while pressing a sign's button (the game hears clicks anywhere on the page).
       makeInput: (scene: Phaser.Scene) => {
         const base = deps.makeInput(scene, driver.liveId);

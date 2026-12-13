@@ -13,6 +13,7 @@ import { damageSoldier } from '../sim/combat/damage';
 import { TICKS_PER_SECOND, type Tick } from '../sim/core/time';
 import type { Vec2 } from '../sim/core/vec';
 import type { SoldierInput } from '../sim/entities/soldier';
+import type { PartyDeployment } from './multiplayer/battle';
 import type { WorldView } from '../sim/view';
 
 /** How long the countdown keeps reporting 0 ("GO") after control starts. */
@@ -60,6 +61,7 @@ export class LiveRun {
     /** Where the camera sits until the soldier exists (its spawn point). */
     readonly cameraHome: Vec2,
     private readonly hooks: LiveRunHooks,
+    readonly deployment?: PartyDeployment,
   ) {
     this.liveId = attempt.liveSoldierId!;
     this.holdLeft = holdTicks;
@@ -81,7 +83,7 @@ export class LiveRun {
 
   /** Ticks left in the countdown (0 = GO, lingers ~1 s), or null when none is shown. */
   countdown(): number | null {
-    if (this.over) return null;
+    if (this.over || this.deployment?.canStart() === false) return null;
     if (!this.willHonorInput) return this.holdLeft + this.attempt.leadInTicksLeft();
     return this.goTicks < GO_TICKS ? 0 : null;
   }
@@ -93,7 +95,10 @@ export class LiveRun {
 
   /** One fixed step. Returns true if the world advanced a tick. */
   step(input: SoldierInput): boolean {
-    if (this.over) return false;
+    if (this.over || this.deployment?.canStart() === false) return false;
+    // An incoming player waits on the active branch's clock during the lead-in.
+    const frontier = this.deployment?.catchUpTo();
+    if (!this.willHonorInput && frontier != null && this.tick >= frontier) return false;
     if (this.holdLeft > 0) {
       this.holdLeft--;
       this.checkControl();
@@ -104,6 +109,7 @@ export class LiveRun {
       const s = this.attempt.liveSoldier();
       if (s?.alive) damageSoldier(this.attempt.world, s, s.hp + 1000, undefined, 'dev');
     }
+    if (this.willHonorInput) this.deployment?.input(this.tick, input);
     const r = this.attempt.step(input);
     this.cached = null;
     if (this.controlFired) this.goTicks++;
@@ -121,7 +127,9 @@ export class LiveRun {
     if (this.cached) return this.cached;
     const v = this.attempt.view();
     if (this.holdLeft > 0 && this.option.kind === 'new') {
-      v.soldiers = v.soldiers.filter((s) => s.id !== this.liveId);
+      v.soldiers = v.soldiers.filter(
+        (s) => s.id !== this.liveId && !(this.deployment?.together && s.teammate),
+      );
     }
     this.cached = v;
     return v;
