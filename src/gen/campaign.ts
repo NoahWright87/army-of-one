@@ -24,7 +24,8 @@ import { TICKS_PER_SECOND, type Tick } from '../sim/core/time';
 import { parseBlockObject, type BlockDef } from './block';
 import type { GeneratedWorld } from './world';
 
-export const CAMPAIGN_VERSION = 3;
+/** 4: (PHASE23) entrances shape the world's levels; older campaigns' levels no longer match. */
+export const CAMPAIGN_VERSION = 4;
 
 /** A count per role (reserves, survivors). */
 export type RoleCounts = Partial<Record<RoleId, number>>;

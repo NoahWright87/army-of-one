@@ -1381,8 +1381,6 @@ export const BLOCK_TUNING = {
     exitGuardWeight: 3, // TUNE
     /** (PHASE16) The nearest squad within this many units of an exit holds it ([D136]). */
     exitHoldRadius: 1500, // TUNE
-    /** (PHASE17) The key position keeps this many tiles from exits and entries ([D139]). */
-    keyKeepAway: 12, // TUNE
     ingressEvery: 18, // TUNE: about 1.2 blocks
     ingressKeepAway: 10, // TUNE
     ingressEndMargin: 6, // TUNE
@@ -1396,6 +1394,22 @@ export const BLOCK_TUNING = {
     safeEntry: 12, // TUNE
     /** A crossing narrower than this many tiles doesn't count. */
     minCrossing: 2, // TUNE
+    /**
+     * (PHASE23, [D171]) Blocks' entrance points: a level's ways in and out. Ground within this
+     * many tiles of an entrance counts as "at" it: a seam there is a crossing.
+     */
+    entranceReach: 2, // TUNE
+    /** Cutting a seam across walkable ground at an entrance costs this (open ground costs 1). */
+    entranceCost: 0, // TUNE
+    /** …and across walkable ground away from any entrance, this: seams avoid closed ground. */
+    closedCost: 3, // TUNE
+    /** An entrance must sit within this many tiles of its block's edge. */
+    entranceEdgeTiles: 2, // TUNE
+    /**
+     * (PHASE23, [D172]) Blocks' own capture points are kept (all must be taken), but no two
+     * closer than this many blocks: a seeded few go so there isn't one in every block.
+     */
+    captureSpacingBlocks: 2, // TUNE
     /** Crossings between the same two levels within this many tiles are one. */
     mergeCrossings: 24, // TUNE
     /** Border line costs: per tile drawn, and per tile of straying from the nominal line. */

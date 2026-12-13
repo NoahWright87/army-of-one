@@ -991,6 +991,23 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D170] The board always gets built.** When nothing fits a slot, clear its neighbours and try
   again, up to a limit; then place the best match anyway (and cut a path through if needed).
 
+## Entrances and capture points (owner session 2026-12, PHASE23)
+
+- **[D171] Blocks say where you can get in.** Every block you can walk onto has at least one
+  **entrance** on its edge (roads, bridges, gates: the obvious ways in). Playing a block, you
+  deploy at its entrances. In a campaign, levels are still cut by terrain, but the seams between
+  them run through entrances: an entrance on a seam is your way in when you hold the level next
+  door, and the flag to take when you don't. Entrances inside a level are nothing. A side with no
+  entrance is closed (a crossroads can be entered from one side only).
+- **[D172] Blocks' capture points count, and are all needed.** A level is won by taking every flag
+  (its exits and the blocks' capture points) or killing every enemy; there is no automatic key
+  position any more. More flags means more places to spawn as you push on. So there isn't one in
+  every block, no two capture points are closer than a couple of blocks (`carve.captureSpacingBlocks`)
+  ; a point you can't walk to from the level's way in is dropped too.
+- **[D173] The campaign always goes on.** If no entrance leads into a level (seams follow the
+  terrain, so it can happen), its widest crossing is opened anyway, and the world viewer says
+  where, so the block that needs an entrance can be fixed.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures

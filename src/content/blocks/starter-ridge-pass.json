@@ -1,5 +1,5 @@
 {
-  "v": 3,
+  "v": 4,
   "id": "starter-ridge-pass",
   "name": "Starter: pass through a ridge",
   "ground": [
@@ -28,7 +28,9 @@
     {"id":"rally6","kind":"rally","at":[11,10.5],"group":"pass","priority":0},
     {"id":"t7","kind":"turret","at":[10.5,7.5],"facing":180,"priority":3},
     {"id":"m8","kind":"mine","at":[4,7.5],"priority":4},
-    {"id":"obj9","kind":"objective","at":[12,2],"priority":0}
+    {"id":"obj9","kind":"objective","at":[12,2],"priority":0},
+    {"id":"entrance-1","priority":0,"kind":"entrance","at":[14.5,7.5]},
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[0.5,7.5]}
   ],
   "groups": [
     {"id":"pass","units":[{"role":"gunner","priority":2},{"role":"rifleman","priority":2},{"role":"rifleman","priority":3},{"role":"grenadier","priority":4}]}

@@ -29,6 +29,7 @@ import {
   isRectItem,
   isScenario,
   onEdge,
+  nearestSide,
   spawnBlocked,
   unitId,
   validSide,
@@ -231,6 +232,7 @@ function itemLayer(kind: ItemKind): Layer {
     case 'mist':
       return 'weather';
     case 'spawn':
+    case 'entrance':
     case 'lever':
     case 'capture':
     case 'objective':
@@ -568,9 +570,10 @@ export class EditorView {
 
     // Logic: where you start, what you capture, what opens gates.
     const logic = el('div', 'row');
-    for (const kind of ['spawn', 'capture', 'objective', 'lever'] as const) {
+    for (const kind of ['entrance', 'spawn', 'capture', 'objective', 'lever'] as const) {
       const b = this.placeButton(kind);
       if (kind === 'spawn') this.onlyFor.set(b, 'scenario');
+      if (kind === 'entrance') this.onlyFor.set(b, 'block');
       logic.append(b);
     }
     panel('logic').append(logic, eraser());
@@ -1329,7 +1332,11 @@ export class EditorView {
       el('b', '', m.block.name),
     );
     for (const [elmt, kind] of this.onlyFor) elmt.hidden = (kind === 'scenario') !== scenario;
-    if (this.tool === 'place' && m.placeKind === 'spawn' && !scenario) this.tool = 'select';
+    if (
+      this.tool === 'place' &&
+      (m.placeKind === 'spawn' ? !scenario : m.placeKind === 'entrance' && scenario)
+    )
+      this.tool = 'select';
     for (const [tab, { button, panel, dynamic, help }] of this.tabs) {
       const active = this.tab === tab;
       button.setAttribute('aria-selected', String(active));
@@ -1371,7 +1378,9 @@ export class EditorView {
             ? 'scenario.help.spawn'
             : this.model.placeKind === 'rally'
               ? 'editor.help.rally'
-              : 'editor.help.place',
+              : this.model.placeKind === 'entrance'
+                ? 'editor.help.entrance'
+                : 'editor.help.place',
         );
       case 'paint':
         return str(this.model.paintKind === 'mist' ? 'editor.mistHelp' : 'scenario.help.paint');
@@ -2123,6 +2132,27 @@ export class EditorView {
     const r = Math.max(0.3, 7 * px);
     ctx.lineWidth = 2 * px;
     switch (it.kind) {
+      case 'entrance': {
+        // An arrow pointing into the block from the edge it's at.
+        const side = nearestSide(this.model.block, it.at);
+        const turn = { n: Math.PI / 2, s: -Math.PI / 2, w: 0, e: Math.PI }[side];
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(turn);
+        ctx.fillStyle = spawnBlocked(this.model.block, it.at) ? '#ff8b74' : '#7ee08a';
+        ctx.beginPath();
+        ctx.moveTo(r * 1.2, 0);
+        ctx.lineTo(-r * 0.6, -r);
+        ctx.lineTo(-r * 0.2, 0);
+        ctx.lineTo(-r * 0.6, r);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#10301a';
+        ctx.lineWidth = 1.5 * px;
+        ctx.stroke();
+        ctx.restore();
+        break;
+      }
       case 'spawn':
         ctx.fillStyle = spawnBlocked(this.model.block, it.at) ? '#ff8b74' : '#a4e7f9';
         ctx.beginPath();

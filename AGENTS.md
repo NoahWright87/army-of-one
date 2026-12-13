@@ -233,6 +233,13 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   as 15×15 slices (`src/gen/big.ts`, `GrownCell.big`) sharing one id prefix; items keep their full
   size and may hang over a slice edge (read in board coordinates). Carving keeps a big block in
   one level (`carveBoard`'s `bigs`).
+- Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
+  walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
+  level's bottom row) deploys you there. In the campaign, seams are cut through entrances
+  (`carve.entranceCost` / `closedCost`, `BoardTiles.entrance`), only crossings through an entrance
+  are kept (`openCrossings` in `world.ts`; one is opened where a level would be cut off, with a
+  warning), and levels are numbered by how you reach them. Blocks' capture points are kept, all
+  required, no two within `carve.captureSpacingBlocks` blocks (`world.captures`); no key position.
 - Generated levels (PHASE13-b): `?mission=gen-<seed>` (or `gen-<seed>-<budget>`) stitches official
   + your valid blocks (`src/gen/level.ts`); the title screen's "Random mission" link and the
   editor's "Play a random level" pick a seed. `starter-*` blocks are placeholders.

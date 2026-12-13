@@ -18,6 +18,7 @@
 import type { RoleId } from '../contracts/mission';
 import { isImageKey, type ImageKey } from '../content/assets';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
+import { BLOCK_TUNING } from '../content/tuning';
 import type { CoverMaterial } from '../sim/world/map';
 
 /**
@@ -97,6 +98,11 @@ export type BlockItem =
   | (ItemBase & { kind: 'target'; rect: CellRect; hp?: number })
   /** A scenario's starting spawn (the player deploys here). Blocks don't use them. */
   | (ItemBase & { kind: 'spawn'; at: CellPoint })
+  /**
+   * (PHASE23) A way into the block from the edge it's next to ([D171]): where you deploy when
+   * you play the block, and where campaign levels' seams (ways in and out) go.
+   */
+  | (ItemBase & { kind: 'entrance'; at: CellPoint })
   | (ItemBase & { kind: 'gate'; rect: CellRect; open?: boolean })
   | (ItemBase & { kind: 'lever'; at: CellPoint; target: string })
   | (ItemBase & { kind: 'turret'; at: CellPoint; facing: number })
@@ -132,6 +138,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'capture', shape: 'point' },
   { kind: 'objective', shape: 'point' },
   { kind: 'spawn', shape: 'point' },
+  { kind: 'entrance', shape: 'point' },
 ];
 
 /** Kinds that are always priority 0 ([D85]: capture points and objectives always spawn). */
@@ -140,6 +147,7 @@ export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
   'objective',
   'rally',
   'spawn',
+  'entrance',
   'roof',
   'raised',
   'water',
@@ -313,6 +321,23 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
     }
   }
 
+  if (!scenario) {
+    // (PHASE23) Every block that can be walked into has a way in ([D171]).
+    const entrances = block.items.flatMap((i) => (i.kind === 'entrance' ? [i] : []));
+    if (entrances.length === 0 && walkableEdge(block)) {
+      out.push({ key: 'editor.problem.noEntrance' });
+    }
+    const band = BLOCK_TUNING.carve.entranceEdgeTiles;
+    for (const e of entrances) {
+      const [x, y] = e.at;
+      const edge = Math.min(x, y, size.w - x, size.h - y);
+      if (edge > band) {
+        out.push({ key: 'editor.problem.entranceInside', params: { id: e.id }, itemId: e.id });
+      } else if (spawnBlocked(block, e.at)) {
+        out.push({ key: 'editor.problem.entranceBlocked', params: { id: e.id }, itemId: e.id });
+      }
+    }
+  }
   if (scenario) {
     const spawns = block.items.filter((i) => i.kind === 'spawn');
     if (spawns.length === 0) out.push({ key: 'editor.problem.noSpawn' });
@@ -400,6 +425,29 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
     default:
       return true;
   }
+}
+
+/** Can you walk onto the block from any side (a walkable tile on its outer row)? */
+export function walkableEdge(block: BlockDef): boolean {
+  const g = block.ground;
+  const rows = g.length;
+  const cols = g[0]?.length ?? 0;
+  const ok = (ch: string | undefined) => !!ch && isGroundKind(ch) && GROUND[ch].passable;
+  for (let x = 0; x < cols; x++) if (ok(g[0]![x]) || ok(g[rows - 1]![x])) return true;
+  for (let y = 0; y < rows; y++) if (ok(g[y]![0]) || ok(g[y]![cols - 1])) return true;
+  return false;
+}
+
+/** The side of its block an entrance (or any point) is nearest. */
+export function nearestSide(block: BlockDef, [x, y]: CellPoint): Side {
+  const { w, h } = blockSize(block);
+  const d: [Side, number][] = [
+    ['n', y],
+    ['s', h - y],
+    ['w', x],
+    ['e', w - x],
+  ];
+  return d.reduce((m, c) => (c[1] < m[1] ? c : m))[0];
 }
 
 /** A spawn must stand on open ground: walkable tile, not in a wall, cover, water or shut gate. */

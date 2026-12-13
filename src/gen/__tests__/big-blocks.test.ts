@@ -24,6 +24,7 @@ function base(id = 'big-base', maxCount?: number): BlockDef {
     { id: 'gate', priority: 0, kind: 'gate', rect: [20, 5, 3, 0.5] },
     { id: 'lever', priority: 0, kind: 'lever', at: [5, 20], target: 'gate' },
     { id: 'seam-wall', priority: 0, kind: 'wall', rect: [13, 10, 4, 0.5] },
+    { id: 'in', priority: 0, kind: 'entrance', at: [15, 29.5] },
   );
   b.groups.push({
     id: 'garrison',

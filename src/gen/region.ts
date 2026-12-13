@@ -14,7 +14,6 @@
  */
 import { ingressPoints } from './ingress';
 import { generateWeather } from './weather';
-import { keyPosition } from './key-position';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
 import type { Vec2 } from '../sim/core/vec';
@@ -22,6 +21,7 @@ import { borderWalls, type MapDef, type SpawnPointDef, type WeatherKind } from '
 import {
   addBlockContent,
   emptyContent,
+  GENERATED_MAP_REV,
   extraContent,
   addPaintedBushes,
   addPaintedTrenches,
@@ -245,11 +245,30 @@ export function worldLevelMap(
     spent += res.spent;
     addBlockContent({ ...p.pb, spawned: res.spawned }, p.ox, p.oy, content);
   });
-  // (PHASE16) Only the exits are capture points ([D136]): blocks' own points (and the forward
-  // spawns and squad holds on them) go, unless `carve.extraCapturePoints`.
-  if (!BLOCK_TUNING.carve.extraCapturePoints) {
-    const gone = new Set(content.capturePoints.map((c) => c.id));
-    content.capturePoints = [];
+  // (PHASE23) Blocks' capture points stay, all needed to win ([D172]), except the few the
+  // world left out so there isn't one in every block (with their forward spawns and holds).
+  {
+    const kept = new Set(world.captures.map(([y, x]) => `${y},${x}`));
+    const gone = new Set<string>();
+    // A point you can't walk to from this level's entries (across water, beyond its edge)
+    // can't be a flag you must take: it goes too.
+    const walkable = (tx: number, ty: number) => {
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const x = tx + dx;
+          const y = ty + dy;
+          if (x >= 0 && y >= 0 && x < w && y < h && far[y * w + x]! >= 0) return true;
+        }
+      return false;
+    };
+    content.capturePoints = content.capturePoints.filter((c) => {
+      const tx = Math.floor(c.position.x / cs);
+      const ty = Math.floor(c.position.y / cs);
+      if (kept.has(`${y0 + ty},${x0 + tx}`) && walkable(tx, ty)) return true;
+      gone.add(c.id);
+      return false;
+    });
+    for (const c of content.capturePoints) c.objective = true;
     content.spawnPoints = content.spawnPoints.filter(
       (sp) => !(sp.capturePointId && gone.has(sp.capturePointId)),
     );
@@ -355,38 +374,9 @@ export function worldLevelMap(
       initialStage: 'ours',
     });
   });
-  // (PHASE17) One key position to take besides the exits ([D139]), with a spawn once taken.
-  const tile = (p: Vec2): [number, number] => [Math.floor(p.y / cs), Math.floor(p.x / cs)];
-  const key = keyPosition({
-    w,
-    h,
-    rows,
-    own,
-    far,
-    walls: content.walls,
-    cellSize: cs,
-    avoid: content.capturePoints.map((c) => tile(c.position)),
-    keepAway: BLOCK_TUNING.carve.keyKeepAway,
-  });
-  if (key) {
-    const at = centre(key[0] + y0, key[1] + x0);
-    content.capturePoints.push({
-      id: 'key',
-      nameKey: 'capture.cross.key',
-      position: at,
-      objective: true,
-    });
-    const back = downhill(far, w, h, key[1], key[0], 2);
-    const [sy, sx] = back[Math.min(2, back.length - 1)] ?? key;
-    content.spawnPoints.push({
-      id: 'key-spawn',
-      nameKey: 'spawn.block.forward',
-      position: { x: (sx + 0.5) * cs, y: (sy + 0.5) * cs },
-      facing: -Math.PI / 2,
-      kind: 'capture',
-      capturePointId: 'key',
-    });
-  }
+  // (PHASE23) No automatic key position: the blocks' own capture points are the places to
+  // take besides the exits ([D172]).
+
   // (PHASE16) The nearest squad to each exit holds (and retakes) it ([D136]).
   exits.forEach((_, k) => {
     const at = content.capturePoints.find((c) => c.id === `exit-${k}`)?.position;
@@ -500,6 +490,7 @@ export function worldLevelMap(
     width: w * cs,
     height: h * cs,
     ground: { cellSize: cs, rows },
+    rev: GENERATED_MAP_REV,
     ...(mist.length ? { mist } : {}),
     ...(opts.weather
       ? { weather: generateWeather(opts.weather, `${world.seed}:${index}`, w * cs, h * cs) }
@@ -512,7 +503,6 @@ export function worldLevelMap(
     haze,
     cover: content.cover,
     concealment: content.concealment,
-    ...(content.roofs.length ? { roofs: content.roofs, rev: 1 } : {}),
     gates: content.gates,
     levers: content.levers,
     turrets: content.turrets,

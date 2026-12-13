@@ -472,6 +472,7 @@ export function defaultItem(
     case 'capture':
     case 'objective':
     case 'spawn':
+    case 'entrance':
       return { ...base, kind, at: [x, y] };
     case 'raised':
     case 'water':

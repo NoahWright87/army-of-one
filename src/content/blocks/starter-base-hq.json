@@ -1,5 +1,5 @@
 {
-  "v": 3,
+  "v": 4,
   "id": "starter-base-hq",
   "name": "Starter: base HQ",
   "role": "hq",
@@ -31,7 +31,11 @@
     {"id":"rally7","kind":"rally","at":[9,11.5],"group":"porch","priority":0},
     {"id":"t8","kind":"turret","at":[1.5,12.5],"facing":45,"priority":5},
     {"id":"t9","kind":"turret","at":[13.5,12.5],"facing":135,"priority":5},
-    {"id":"obj10","kind":"objective","at":[7.5,5],"priority":0}
+    {"id":"obj10","kind":"objective","at":[7.5,5],"priority":0},
+    {"id":"entrance-1","priority":0,"kind":"entrance","at":[7.5,0.5]},
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[14.5,7.5]},
+    {"id":"entrance-3","priority":0,"kind":"entrance","at":[7.5,14.5]},
+    {"id":"entrance-4","priority":0,"kind":"entrance","at":[0.5,7.5]}
   ],
   "groups": [
     {"id":"hq","units":[{"role":"gunner","priority":2},{"role":"rifleman","priority":2},{"role":"rifleman","priority":2},{"role":"shotgun","priority":4}]},

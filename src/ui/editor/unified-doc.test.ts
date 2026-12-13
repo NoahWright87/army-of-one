@@ -74,6 +74,7 @@ describe('blocks and scenarios share one document', () => {
         top: [0.5, 0],
       },
       { id: 'sign', priority: 0, kind: 'prop', rect: [2, 2, 1, 1], image: 'hub_banner' },
+      { id: 'in', priority: 0, kind: 'entrance', at: [7.5, 14.5] },
     );
     expect(validateBlock(b)).toEqual([]);
     const map = blockToPreviewMap(b, { id: 'p', nameKey: 'p' });

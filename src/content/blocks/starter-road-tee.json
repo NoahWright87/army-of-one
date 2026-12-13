@@ -1,5 +1,5 @@
 {
-  "v": 3,
+  "v": 4,
   "id": "starter-road-tee",
   "name": "Starter: T-junction",
   "ground": [
@@ -27,7 +27,10 @@
     {"id":"rally5","kind":"rally","at":[4.5,9.4],"group":"west","priority":0},
     {"id":"rally6","kind":"rally","at":[11,3.9],"group":"east","priority":0},
     {"id":"rally7","kind":"rally","at":[11.5,10.5],"group":"east","priority":0},
-    {"id":"obj8","kind":"objective","at":[4,2],"priority":0}
+    {"id":"obj8","kind":"objective","at":[4,2],"priority":0},
+    {"id":"entrance-1","priority":0,"kind":"entrance","at":[7.5,0.5]},
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[14.5,7.5]},
+    {"id":"entrance-3","priority":0,"kind":"entrance","at":[7.5,14.5]}
   ],
   "groups": [
     {"id":"west","units":[{"role":"rifleman","priority":1},{"role":"gunner","priority":3}]},

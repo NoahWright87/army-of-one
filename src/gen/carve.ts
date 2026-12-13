@@ -32,6 +32,8 @@ export interface BoardTiles {
   walk: Uint8Array;
   /** 1: walkable ground, reachable or not (islands too). */
   open: Uint8Array;
+  /** (PHASE23) 1: within `carve.entranceReach` tiles of a block's entrance ([D171]). */
+  entrance: Uint8Array;
 }
 
 export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles {
@@ -72,6 +74,23 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
       }
     }
   }
+  // (PHASE23) Near a block's entrance: where seams (ways between levels) go ([D171]).
+  const entrance = new Uint8Array(w * h);
+  const reach = BLOCK_TUNING.carve.entranceReach;
+  for (let br = 0; br < rows; br++) {
+    for (let bc = 0; bc < cols; bc++) {
+      for (const it of grid[br]![bc]!.placed.items) {
+        if (it.kind !== 'entrance') continue;
+        const ex = bc * n + Math.floor(it.at[0]);
+        const ey = br * n + Math.floor(it.at[1]);
+        for (let y = ey - reach; y <= ey + reach; y++) {
+          for (let x = ex - reach; x <= ex + reach; x++) {
+            if (x >= 0 && y >= 0 && x < w && y < h) entrance[y * w + x] = 1;
+          }
+        }
+      }
+    }
+  }
   // Joined to the start: flood from the walkable south edge.
   const walk = new Uint8Array(w * h);
   const queue: number[] = [];
@@ -91,7 +110,7 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
       }
     }
   }
-  return { w, h, ground, walk, open };
+  return { w, h, ground, walk, open, entrance };
 }
 
 /**
@@ -209,6 +228,11 @@ export interface Crossing {
   /** A tile on each side, near the middle of the crossing ([y, x] board tiles). */
   atA: [number, number];
   atB: [number, number];
+  /**
+   * (PHASE23) Passes a block's entrance ([D171]): a way in or out. Unmarked crossings are
+   * closed (`generateWorld` drops them), unless one is needed to reach a level at all.
+   */
+  entrance?: boolean;
 }
 
 export interface Carving {
@@ -540,7 +564,7 @@ export function carveBoard(
     lv.blocks = Math.round((lv.tiles / (n * n)) * 10) / 10;
   }
 
-  return { owner, levels, crossings: findCrossings(owner, w, h), dist };
+  return { owner, levels, crossings: findCrossings(owner, w, h, t.entrance), dist };
 }
 
 /**
@@ -548,7 +572,14 @@ export function carveBoard(
  * tiles along the board's south edge, from the start). Runs narrower than
  * `carve.minCrossing` tiles don't count.
  */
-export function findCrossings(owner: Int16Array, w: number, h: number): Crossing[] {
+export function findCrossings(
+  owner: Int16Array,
+  w: number,
+  h: number,
+  /** (PHASE23) Tiles near an entrance: crossings through them are marked. */
+  entrance?: Uint8Array,
+): Crossing[] {
+  const marked = (i: number) => !!entrance?.[i];
   const minW = BLOCK_TUNING.carve.minCrossing;
   // Border pairs by level pair, keyed by the lower-numbered side's tile.
   const pairs = new Map<string, { i: number; j: number }[]>();
@@ -611,8 +642,17 @@ export function findCrossings(owner: Int16Array, w: number, h: number): Crossing
         run.map((r) => r.i),
         w,
       );
-      const pick = run.find((r) => r.i === mid)!;
-      out.push({ a, b, width: run.length, atA: at(pick.i), atB: at(pick.j) });
+      // (PHASE23) A crossing through an entrance is centred on it.
+      const near = run.filter((r) => marked(r.i) || marked(r.j));
+      const pick = near.length ? near[Math.floor(near.length / 2)]! : run.find((r) => r.i === mid)!;
+      out.push({
+        a,
+        b,
+        width: run.length,
+        atA: at(pick.i),
+        atB: at(pick.j),
+        ...(near.length ? { entrance: true } : {}),
+      });
     }
   }
   // From the start: runs of each level's tiles along the south edge.
@@ -626,8 +666,17 @@ export function findCrossings(owner: Int16Array, w: number, h: number): Crossing
     let x1 = x;
     while (x1 + 1 < w && owner[y * w + x1 + 1] === lv) x1++;
     if (x1 - x + 1 >= minW) {
-      const mx = Math.floor((x + x1) / 2);
-      out.push({ a: -1, b: lv, width: x1 - x + 1, atA: [h, mx], atB: [y, mx] });
+      const xs: number[] = [];
+      for (let k = x; k <= x1; k++) if (marked(y * w + k)) xs.push(k);
+      const mx = xs.length ? xs[Math.floor(xs.length / 2)]! : Math.floor((x + x1) / 2);
+      out.push({
+        a: -1,
+        b: lv,
+        width: x1 - x + 1,
+        atA: [h, mx],
+        atB: [y, mx],
+        ...(xs.length ? { entrance: true } : {}),
+      });
     }
     x = x1 + 1;
   }
@@ -664,7 +713,9 @@ function mergeNear(list: Crossing[], gap: number): Crossing[] {
           }
         }
       }
-      const widest = cluster.reduce((m, c) => (c.width > m.width ? c : m));
+      // (PHASE23) A marked crossing wins: the merged way runs through the entrance.
+      const pool = cluster.some((c) => c.entrance) ? cluster.filter((c) => c.entrance) : cluster;
+      const widest = pool.reduce((m, c) => (c.width > m.width ? c : m));
       out.push({ ...widest, width: cluster.reduce((n, c) => n + c.width, 0) });
     }
   }
@@ -781,7 +832,11 @@ function cheapestLine(
 ): Uint8Array {
   const { w, h, walk } = t;
   const tune = BLOCK_TUNING.carve;
-  const cost = (i: number) => (walk[i] ? 1 : 0) + tune.stepCost + tune.strayCost * q.off(i);
+  // (PHASE23) Crossing walkable ground is a way between levels: cheap at an entrance, dear
+  // anywhere else, so seams run through entrances (and along water, rocks and walls).
+  const ground = (i: number) =>
+    walk[i] ? (t.entrance[i] ? tune.entranceCost : tune.closedCost) : 0;
+  const cost = (i: number) => ground(i) + tune.stepCost + tune.strayCost * q.off(i);
   const dist = new Float64Array(w * h).fill(Infinity);
   const prev = new Int32Array(w * h).fill(-1);
   const heap = new MinHeap();

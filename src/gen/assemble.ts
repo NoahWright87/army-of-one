@@ -32,6 +32,7 @@ import {
 import type { ImageKey } from '../content/assets';
 import { hash01 } from '../sim/core/hash';
 import {
+  type Side,
   MAX_MIST_COATS,
   unitId,
   type BlockDef,
@@ -57,6 +58,11 @@ export interface AssembleOptions {
   rows: number;
   placed: readonly PlacedBlock[];
   objective: Vec2;
+  /**
+   * (PHASE23) Where the player deploys: blocks' entrances ([D171]), in world units. Empty or
+   * missing: three spawns on the grass strip south of the blocks.
+   */
+  entrances?: readonly { position: Vec2; facing: number }[];
 }
 
 export function assembleMap(opts: AssembleOptions): MapDef {
@@ -93,13 +99,21 @@ export function assembleMap(opts: AssembleOptions): MapDef {
   const mines: MineDef[] = [];
   const squads: SquadDef[] = [];
   const capturePoints: CapturePointDef[] = [];
-  const spawnPoints: SpawnPointDef[] = (['west', 'centre', 'east'] as const).map((k, i) => ({
-    id: `spawn-${k}`,
-    nameKey: `spawn.block.${k}`,
-    position: { x: (width * (i + 1)) / 4, y: (opts.rows * n + staging / 2) * cs },
-    facing: -Math.PI / 2,
-    kind: 'initial' as const,
-  }));
+  const spawnPoints: SpawnPointDef[] = opts.entrances?.length
+    ? opts.entrances.map((e, i) => ({
+        id: `entrance-${i}`,
+        nameKey: 'spawn.block.entrance',
+        position: e.position,
+        facing: e.facing,
+        kind: 'initial' as const,
+      }))
+    : (['west', 'centre', 'east'] as const).map((k, i) => ({
+        id: `spawn-${k}`,
+        nameKey: `spawn.block.${k}`,
+        position: { x: (width * (i + 1)) / 4, y: (opts.rows * n + staging / 2) * cs },
+        facing: -Math.PI / 2,
+        kind: 'initial' as const,
+      }));
 
   const acc: Content = {
     ...emptyContent(),
@@ -150,6 +164,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     width,
     height,
     ground: { cellSize: cs, rows: groundRows },
+    rev: GENERATED_MAP_REV,
     ...(mist.length ? { mist } : {}),
     walls,
     water: [...waterRects(groundRows, cs), ...acc.water],
@@ -165,6 +180,20 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     squads,
   };
 }
+
+/** Facing (radians) for walking into a block from its `side`. */
+export const INWARD: Readonly<Record<Side, number>> = {
+  n: Math.PI / 2,
+  s: -Math.PI / 2,
+  w: 0,
+  e: Math.PI,
+};
+
+/**
+ * Generated maps' layout revision (`MapDef.rev`): saved battles from another revision are
+ * dropped, not replayed onto different ground. 1: roofs. 2: (PHASE23) entrances shape levels.
+ */
+export const GENERATED_MAP_REV = 2;
 
 /** Everything a map collects from its blocks. */
 export interface Content {
@@ -213,13 +242,9 @@ export function emptyContent(): Content {
 /** The optional `MapDef` fields from `acc` that have anything in them. */
 export function extraContent(
   acc: Content,
-): Pick<
-  MapDef,
-  'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'objectives' | 'roofs' | 'rev'
-> {
+): Pick<MapDef, 'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'objectives' | 'roofs'> {
   return {
-    // Roofs change what's seen: maps with them are a new revision of their layout.
-    ...(acc.roofs.length ? { roofs: acc.roofs, rev: 1 } : {}),
+    ...(acc.roofs.length ? { roofs: acc.roofs } : {}),
     ...(acc.raisedGround.length ? { raisedGround: acc.raisedGround } : {}),
     ...(acc.groundMist.length ? { groundMist: acc.groundMist } : {}),
     ...(acc.ladders.length ? { ladders: acc.ladders } : {}),
