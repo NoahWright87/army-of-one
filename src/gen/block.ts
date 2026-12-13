@@ -85,6 +85,8 @@ export type BlockItem =
       lobbed?: number;
     })
   | (ItemBase & { kind: 'bush' | 'trench'; rect: CellRect })
+  /** A roof: hides what's under it from above until you're inside. */
+  | (ItemBase & { kind: 'roof'; rect: CellRect })
   /** Exact areas (painted tiles cover most needs): walkable raised ground, water, ground mist. */
   | (ItemBase & { kind: 'raised' | 'water' | 'mist'; rect: CellRect })
   /** A ladder from `bottom` to `top`, both as fractions (0..1) of `rect`. */
@@ -115,6 +117,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'cover', shape: 'rect' },
   { kind: 'bush', shape: 'rect' },
   { kind: 'trench', shape: 'rect' },
+  { kind: 'roof', shape: 'rect' },
   { kind: 'raised', shape: 'rect' },
   { kind: 'water', shape: 'rect' },
   { kind: 'mist', shape: 'rect' },
@@ -137,6 +140,7 @@ export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
   'objective',
   'rally',
   'spawn',
+  'roof',
   'raised',
   'water',
   'mist',

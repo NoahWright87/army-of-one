@@ -1,8 +1,16 @@
-import type { Tuning, VehicleDrive } from '../../content/tuning';
+import { WEATHER_TUNING, type Tuning, type VehicleDrive } from '../../content/tuning';
 import { DT, type Tick } from '../core/time';
 import { clampLength, type Vec2 } from '../core/vec';
 import { moveCircle } from '../world/collision';
-import type { ConcealmentArea, LadderDef, MapDef, Rect, SpawnPointId } from '../world/map';
+import {
+  rectContains,
+  type ConcealmentArea,
+  type LadderDef,
+  type MapDef,
+  type Rect,
+  type SpawnPointId,
+} from '../world/map';
+import { roofAt, snowDepth } from '../world/atmosphere';
 import type { EmoteId, RoleId, StanceId } from '../../contracts/mission';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
@@ -53,6 +61,7 @@ export const IDLE_INPUT: SoldierInput = Object.freeze({
 
 /** Plain-data soldier state (structured-clone safe for snapshots). */
 export interface SoldierState {
+  iceStep?: Vec2;
   id: SoldierId;
   ordinal: number;
   spawnPointId: SpawnPointId;
@@ -255,11 +264,23 @@ export function soldierSpeed(tuning: Tuning, roleId: RoleId | undefined): number
 }
 
 /** Static geometry that blocks soldier movement. */
-export function movementSolids(map: MapDef): Rect[] {
+function shelteredWater(map: MapDef): Rect[] {
+  return (map.roofs ?? []).flatMap((roof) =>
+    map.water.flatMap((water) => {
+      const x = Math.max(roof.x, water.x);
+      const y = Math.max(roof.y, water.y);
+      const w = Math.min(roof.x + roof.w, water.x + water.w) - x;
+      const h = Math.min(roof.y + roof.h, water.y + water.h) - y;
+      return w > 0 && h > 0 ? [{ x, y, w, h }] : [];
+    }),
+  );
+}
+
+export function movementSolids(map: MapDef, vehicle = false): Rect[] {
   return [
     ...map.walls,
     ...(map.raisedGround ?? []).flatMap(raisedEdges),
-    ...map.water,
+    ...(map.ice && !vehicle ? shelteredWater(map) : map.water),
     ...(map.bounds ?? []),
     ...(map.cover ?? []).map((c) => c.rect),
   ];
@@ -273,11 +294,21 @@ export function stepSoldierMovement(
   tuning: Tuning,
   areas?: readonly ConcealmentArea[],
   ladders?: readonly LadderDef[],
+  map?: MapDef,
+  tick: Tick = 0,
 ): void {
   if (!s.alive) return;
+  const depth =
+    map &&
+    map.weather?.kind === 'snow' &&
+    !roofAt(map, s) &&
+    !map.water.some((water) => rectContains(water, s))
+      ? snowDepth(map, tick)
+      : 0;
+  const speedScale = 1 - depth * WEATHER_TUNING.snowMaxSlowdown;
   const drive = driveOf(tuning, s.roleId);
   if (drive) {
-    stepVehicleMovement(s, input, solids, tuning, drive);
+    stepVehicleMovement(s, input, solids, tuning, drive, speedScale);
     return;
   }
   const dir = clampLength(input.move, 1);
@@ -286,7 +317,14 @@ export function stepSoldierMovement(
   // (PHASE20) Prone, a Sniper crawls ([D160]).
   const crawl = s.stance === 'prone' ? tuning.stance.proneMoveMultiplier : 1;
   const step = sprinting ? walk * tuning.soldier.sprintMultiplier : walk * crawl;
-  const delta = { x: dir.x * step, y: dir.y * step };
+  const delta = { x: dir.x * step * speedScale, y: dir.y * step * speedScale };
+  const onIce = (p: Vec2) =>
+    !!map?.ice && !roofAt(map, p) && map.water.some((water) => rectContains(water, p));
+  if (onIce(s)) {
+    const grip = WEATHER_TUNING.iceSteering;
+    delta.x = (s.iceStep?.x ?? 0) * (1 - grip) + delta.x * grip;
+    delta.y = (s.iceStep?.y ?? 0) * (1 - grip) + delta.y * grip;
+  }
   const wasClimbing = !!(s.trenchClimb || s.ladderClimb);
   const ladderPosition = ladders?.length && climbLadder(s, dir, walk, solids, tuning, ladders);
   if (ladderPosition) delete s.trenchClimb;
@@ -297,6 +335,8 @@ export function stepSoldierMovement(
       : moveCircle(s, delta, tuning.soldier.wallRadius, solids));
   // (07-e) Relative to a walk: a sprint is above 1 (more spread, harder to hit, [D49], [D50]).
   const moved = Math.hypot(next.x - s.x, next.y - s.y);
+  if (!ladderPosition && onIce(next)) s.iceStep = { x: next.x - s.x, y: next.y - s.y };
+  else if (s.iceStep) delete s.iceStep;
   s.moveFrac = ladderPosition
     ? 0
     : walk > 0
@@ -325,6 +365,7 @@ function stepVehicleMovement(
   solids: readonly Rect[],
   tuning: Tuning,
   d: VehicleDrive,
+  speedScale: number,
 ): void {
   const dv = (s.drive ??= { speed: 0, turret: s.facing, hits: {} });
   const mag = Math.min(1, Math.hypot(input.move.x, input.move.y));
@@ -347,7 +388,7 @@ function stepVehicleMovement(
   const slowing =
     Math.sign(target) !== Math.sign(dv.speed) || Math.abs(target) < Math.abs(dv.speed);
   dv.speed = approach(dv.speed, target, (slowing ? d.brake : d.accel) * DT);
-  const step = dv.speed * DT;
+  const step = dv.speed * DT * speedScale;
   const dir = { x: Math.cos(s.facing) * step, y: Math.sin(s.facing) * step };
   const next = moveCircle({ x: s.x, y: s.y }, dir, d.bodyRadius, solids);
   const moved = Math.hypot(next.x - s.x, next.y - s.y);

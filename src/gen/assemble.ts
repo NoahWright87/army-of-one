@@ -168,6 +168,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
 
 /** Everything a map collects from its blocks. */
 export interface Content {
+  roofs: Rect[];
   walls: WallDef[];
   cover: CoverDef[];
   concealment: ConcealmentArea[];
@@ -189,6 +190,7 @@ export interface Content {
 
 export function emptyContent(): Content {
   return {
+    roofs: [],
     walls: [],
     cover: [],
     concealment: [],
@@ -211,8 +213,13 @@ export function emptyContent(): Content {
 /** The optional `MapDef` fields from `acc` that have anything in them. */
 export function extraContent(
   acc: Content,
-): Pick<MapDef, 'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'objectives'> {
+): Pick<
+  MapDef,
+  'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'objectives' | 'roofs' | 'rev'
+> {
   return {
+    // Roofs change what's seen: maps with them are a new revision of their layout.
+    ...(acc.roofs.length ? { roofs: acc.roofs, rev: 1 } : {}),
     ...(acc.raisedGround.length ? { raisedGround: acc.raisedGround } : {}),
     ...(acc.groundMist.length ? { groundMist: acc.groundMist } : {}),
     ...(acc.ladders.length ? { ladders: acc.ladders } : {}),
@@ -265,6 +272,9 @@ export function addBlockContent(
     };
     for (const it of items) {
       switch (it.kind) {
+        case 'roof':
+          acc.roofs.push(rect(it.rect));
+          break;
         case 'wall':
           walls.push({ ...rect(it.rect), ...surface(it.firingSurface) });
           break;

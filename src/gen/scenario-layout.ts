@@ -22,7 +22,7 @@ export const SCENARIO_MATERIALS = [
   'window',
   'bunkerWindow',
 ] as const satisfies readonly CoverMaterial[];
-export const AREA_KINDS = ['water', 'raised', 'bush', 'trench', 'mist'] as const;
+export const AREA_KINDS = ['water', 'raised', 'bush', 'trench', 'mist', 'roof'] as const;
 export type AreaKind = (typeof AREA_KINDS)[number];
 export type LayoutItem = { rect: Rect; id?: string } & (
   | { kind: 'wall'; firingSurface?: string }

@@ -96,6 +96,16 @@ export const MISSION_04: MapDef = {
   nameKey: 'map.mission04.name',
   width: M4_W,
   height: M4_H,
+  rev: 1,
+  roofs: [
+    { x: T, y: M4.backWallY + T, w: M4_W - 2 * T, h: M4.frontWallY - M4.backWallY - T },
+    {
+      x: BUNKER_X[0] + T,
+      y: M4.bunkerTopY + T,
+      w: BUNKER_X[1] - BUNKER_X[0] - 2 * T,
+      h: M4.bunkerFrontY - M4.bunkerTopY - T,
+    },
+  ],
   walls: [
     ...borderWalls(M4_W, M4_H, T),
     // Building front wall: two windows and a door.

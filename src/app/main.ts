@@ -1737,6 +1737,7 @@ async function startArena(): Promise<void> {
   const arena = await import('../gen/arena');
   const KEY = 'army-of-one.arena.v1';
   const defaults: ArenaConfig = {
+    weather: 'clear',
     left: { preset: 'human', units: { rifleman: 1 } },
     right: { preset: 'normal', units: { rifleman: 3 } },
     barriers: {},

@@ -9,6 +9,7 @@ import { str } from '../../content/strings';
 import {
   ARENA_MAX_PER_SIDE,
   ARENA_PRESETS,
+  ARENA_WEATHER,
   type ArenaBatch,
   type ArenaConfig,
   type ArenaPiece,
@@ -146,21 +147,64 @@ export class ArenaPanel {
 
     // Barriers ([D142]): each kind at its fixed spots, off / left / right / both halves.
     const tools = el('div', 'tools');
-    for (const b of BARRIERS) {
-      const cur = this.cfg.barriers[b.kind] ?? 'none';
+    const sideButton = (
+      icon: string,
+      label: string,
+      cur: BarrierSides,
+      set: (next: BarrierSides) => void,
+    ) => {
       const btn = el('button', cur === 'none' ? '' : 'on');
-      btn.innerHTML = `${b.icon}<small>${SIDE_MARK[cur]}</small>`;
-      btn.title = `${str(b.key)}: ${str(`arena.sides.${cur}` as Parameters<typeof str>[0])}`;
+      btn.innerHTML = `${icon}<small>${SIDE_MARK[cur]}</small>`;
+      btn.title = `${label}: ${str(`arena.sides.${cur}`)}`;
+      btn.setAttribute('aria-label', btn.title);
       btn.onclick = () => {
         const next = BARRIER_SIDES[(BARRIER_SIDES.indexOf(cur) + 1) % BARRIER_SIDES.length]!;
-        if (next === 'none') delete this.cfg.barriers[b.kind];
-        else this.cfg.barriers[b.kind] = next;
+        set(next);
         this.actions.change(this.cfg);
         this.render();
       };
       tools.append(btn);
+    };
+    for (const b of BARRIERS) {
+      sideButton(b.icon, str(b.key), this.cfg.barriers[b.kind] ?? 'none', (next) => {
+        if (next === 'none') delete this.cfg.barriers[b.kind];
+        else this.cfg.barriers[b.kind] = next;
+      });
     }
-    r.append(tools);
+    sideButton('🏠', str('arena.weather.roof'), this.cfg.roof ?? 'none', (next) => {
+      this.cfg.roof = next;
+    });
+    const weather = el('select');
+    for (const kind of ARENA_WEATHER) {
+      const option = el('option', '', str(`arena.weather.${kind}`));
+      option.value = kind;
+      weather.append(option);
+    }
+    weather.value = this.cfg.weather ?? 'clear';
+    weather.onchange = () => {
+      this.cfg.weather = ARENA_WEATHER.find((kind) => kind === weather.value);
+      this.actions.change(this.cfg);
+    };
+    const weatherRow = el('label', 'row', str('arena.weather'));
+    weatherRow.append(weather);
+    r.append(tools, weatherRow);
+    const groundOptions = el('div', 'row');
+    const water = el('select');
+    for (const kind of ['none', 'liquid', 'frozen'] as const) {
+      const option = el('option', '', str(`arena.water.${kind}`));
+      option.value = kind;
+      water.append(option);
+    }
+    water.value = this.cfg.water ?? 'none';
+    water.onchange = () => {
+      this.cfg.water =
+        water.value === 'liquid' || water.value === 'frozen' ? water.value : undefined;
+      this.actions.change(this.cfg);
+    };
+    const waterLabel = el('label');
+    waterLabel.append(str('arena.water'), ' ', water);
+    groundOptions.append(waterLabel);
+    r.append(groundOptions);
 
     const row = el('div', 'row');
     const go = el('button', 'go', '▶ GO');

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { fireShot } from '../combat/shots';
-import { atmosphericTransmission, fogBanksAt } from '../world/atmosphere';
-import { addSmoke, perceivedVisibility } from '../world/concealment';
+import {
+  atmosphericTransmission,
+  fogBanksAt,
+  lightningAge,
+  lightningLight,
+} from '../world/atmosphere';
+import { addSmoke, perceivedVisibility, visibilityFrom } from '../world/concealment';
 import { getSoldier } from '../sim';
 import { arena, soldierAt, world } from './helpers';
 
@@ -53,5 +58,29 @@ describe('atmospheric concealment', () => {
     const fog = (x: number) => atmosphericTransmission(from, { x, y: 500 }, context, 0, 0.002);
     expect(fog(160)).toBeGreaterThan(0.9);
     expect(fog(750)).toBeLessThan(0.45);
+  });
+
+  it('reduces sight in rain and briefly restores it beyond clear-weather visibility in a storm', () => {
+    const from = { x: 130, y: 500 };
+    const to = { x: 750, y: 500 };
+    const storm = { kind: 'thunderstorm', seed: 'test' } as const;
+    const rain = { kind: 'rain' } as const;
+    const fog = { kind: 'fog', banks: [{ x: 430, y: 500, radius: 310 }] } as const;
+    const strikeTimes = (weather: typeof storm) =>
+      Array.from({ length: 60 * 45 }, (_, tick) => tick).filter(
+        (tick) => lightningAge(weather, tick) === 0,
+      );
+    const strikes = strikeTimes(storm);
+    expect(strikes.length).toBeGreaterThan(2);
+    expect(strikeTimes(structuredClone(storm))).toEqual(strikes);
+    const strike = strikes[0]!;
+    const visible = (weather: Parameters<typeof lightningAge>[0], tick = 0) =>
+      visibilityFrom(from, to, 1, undefined, undefined, undefined, { map: { weather }, tick });
+    expect(visible(rain)).toBeLessThan(visible(undefined));
+    expect(visible(rain)).toBeGreaterThan(visible({ ...fog, banks: [...fog.banks] }));
+    expect(visible(storm, strike - 1)).toBe(visible(rain));
+    expect(visible(storm, strike)).toBeGreaterThan(visible(undefined));
+    expect(lightningLight(storm, strike + 60)).toBe(0);
+    expect(visible(storm, strike + 60)).toBe(visible(rain));
   });
 });

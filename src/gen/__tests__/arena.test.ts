@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { lightningAge } from '../../sim/world/atmosphere';
 import {
   ARENA_W,
   BARRIER_KINDS,
@@ -61,6 +62,60 @@ describe('dev arena (PHASE17, [D142])', () => {
     const old = { left: d.left, right: d.right, pieces: [{ kind: 'rock', x: 1, y: 1 }] };
     expect(parseArenaConfig(old, d).barriers).toEqual({});
     expect(parseArenaConfig(null, d)).toBe(d);
+  });
+
+  it('restores weather from saved setups and defaults missing or invalid weather to clear', () => {
+    const defaults = { ...cfg(1, 1), weather: 'clear' } satisfies ArenaConfig;
+    expect(parseArenaConfig(cfg(1, 1), defaults).weather).toBe('clear');
+    expect(parseArenaConfig({ weather: 'hail' }, defaults).weather).toBe('clear');
+    expect(parseArenaConfig({ weather: 'rain' }, defaults).weather).toBe('rain');
+  });
+
+  it.each(['clear', 'fog', 'rain', 'thunderstorm', 'snow'] as const)(
+    'builds a deterministic %s arena without changing the formations or cover',
+    (weather) => {
+      const setup = cfg(3, 3);
+      const base = arenaMap(setup, 7);
+      const { weather: conditions, ...map } = createArenaWorld({ ...setup, weather }, 7).map;
+      expect(conditions?.kind).toBe(weather === 'clear' ? undefined : weather);
+      expect(conditions).toEqual(arenaMap({ ...setup, weather }, 7).weather);
+      expect(map).toEqual(base);
+    },
+  );
+
+  it('can freeze an arena water strip with or without snow, and add shelter independently', () => {
+    const base = { ...cfg(1, 1), water: 'frozen', roof: 'left' } satisfies ArenaConfig;
+    const clear = arenaMap(base);
+    expect(clear.weather).toBeUndefined();
+    expect(clear.ice).toBe(true);
+    expect(clear.water).toHaveLength(1);
+    expect(clear.roofs).toHaveLength(1);
+    const snowy = arenaMap({ ...base, weather: 'snow' });
+    expect(snowy.weather?.kind).toBe('snow');
+    expect(snowy.ice).toBe(true);
+    expect(arenaMap({ ...base, water: 'liquid' }).ice).toBeUndefined();
+  });
+
+  it('places roof footprints independently on each half and restores old roof settings', () => {
+    const base = cfg(1, 1);
+    const left = arenaMap({ ...base, roof: 'left' }).roofs![0]!;
+    const right = arenaMap({ ...base, roof: 'right' }).roofs![0]!;
+    expect(left.x + left.w).toBeLessThan(ARENA_W / 2);
+    expect(right).toEqual({ ...left, x: ARENA_W - left.x - left.w });
+    expect(arenaMap({ ...base, roof: 'both' }).roofs).toEqual([left, right]);
+    expect(arenaMap({ ...base, roof: 'none' }).roofs).toBeUndefined();
+    expect(parseArenaConfig({ ...base, roof: 'right' }, base).roof).toBe('right');
+    expect(parseArenaConfig({ ...base, roof: true }, base).roof).toBe('both');
+  });
+
+  it('shows a lightning strike before the default arena fight ends', () => {
+    const setup = cfg(1, 3);
+    setup.left.preset = 'human';
+    setup.barriers = {};
+    setup.weather = 'thunderstorm';
+    const weather = arenaMap(setup, 1).weather!;
+    const { tick } = runArena(setup, 1);
+    expect(Array.from({ length: tick }, (_, t) => lightningAge(weather, t))).toContain(0);
   });
 
   it('fights to the end, deterministically', () => {

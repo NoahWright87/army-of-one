@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { BLOCK_TUNING } from '../content/tuning';
-import { parseWorldMissionId } from '../gen/mission-id';
+import { parseWorldMissionId, worldMissionId } from '../gen/mission-id';
 import { worldLevelOrigin } from '../gen/region';
 import { generatedMap, worldFor, worldLevelMissionId } from './editor-storage';
 
@@ -27,7 +27,16 @@ it('keeps the campaign mission id and terrain aligned across screen orientations
     expect(row).toEqual(world.tiles.ground[boardY]!.slice(origin.x, origin.x + cols));
   }
 
-  const legacy = generatedMap(portrait.replace(/(-fog)?$/, '-r1$1'), { world })!;
+  const { seed, level: index, budget, ...extra } = parseWorldMissionId(portrait)!;
+  const rotated = worldMissionId(seed, index, budget, { ...extra, turns: 1 });
+  const legacy = generatedMap(rotated, { world })!;
   expect(legacy.width).toBe(map.height);
   expect(legacy.height).toBe(map.width);
+});
+
+it.each(['rain', 'thunderstorm'] as const)('loads %s from campaign mission IDs', (weather) => {
+  const world = worldFor(19, false);
+  const id = worldMissionId(world.seed, 0, undefined, { weather });
+  expect(generatedMap(id, { world })?.weather?.kind).toBe(weather);
+  expect(generatedMap(worldMissionId(world.seed, 0), { world })?.weather).toBeUndefined();
 });

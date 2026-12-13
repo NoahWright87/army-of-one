@@ -7,6 +7,7 @@
  * It reads a source the app provides; it never touches the sim.
  */
 import { str } from '../../content/strings';
+import { canSeeUnderRoof, roofAt } from '../../sim/world/atmosphere';
 import { visibilityFrom } from '../../sim/world/concealment';
 import type { MapDef } from '../../sim/world/map';
 import type { WorldView } from '../../sim/view';
@@ -248,17 +249,19 @@ export class Minimap {
     if (!ctx || !this.box) return;
     const u = 1 / this.box.scale;
     ctx.clearRect(0, 0, src.map.width, src.map.height);
+    const live = view.soldiers.find((s) => s.alive && s.id === src.liveId);
     // Turrets as the battle has them now (destroyed this attempt shows at once), if seen.
     for (const t of view.turrets) {
       if (!src.grid.isRevealedAt(t.x, t.y)) continue;
+      if (live ? !canSeeUnderRoof(src.map, live, t) : roofAt(src.map, t)) continue;
       ctx.fillStyle = t.state === 'destroyed' ? '#59626c' : '#ff4d5e';
       ctx.fillRect(t.x - 2.5 * u, t.y - 2.5 * u, 5 * u, 5 * u);
     }
-    const live = view.soldiers.find((s) => s.alive && s.id === src.liveId);
     for (const s of view.soldiers) {
       const kind = dotKind(s, src.liveId);
       if (!kind) continue;
       if (kind === 'live') continue;
+      if (!live && roofAt(src.map, s)) continue;
       const st = DOT_STYLE[kind];
       ctx.globalAlpha = Math.min(
         1,

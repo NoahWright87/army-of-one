@@ -10,7 +10,8 @@ import { stepAi } from '../ai/brain';
 import { heatNow, soundsOf } from '../ai/senses';
 import type { SimEvent } from '../events';
 import { createWorld, getSoldier } from '../sim';
-import type { SquadDef } from '../world/map';
+import { lightningAge } from '../world/atmosphere';
+import type { SquadDef, Weather } from '../world/map';
 import { arena, idle, run, soldierAt } from './helpers';
 
 // Proximity waking is off (tiny radii) so only what's heard counts.
@@ -106,6 +107,25 @@ describe('hearing and heat', () => {
     };
     expect(heatAfter(8)).toBeGreaterThan(heatAfter(20));
     expect(heatAfter(10)).toBeGreaterThan(heatAfter(10, 'pistol'));
+  });
+
+  it('masks gunfire in rain and more strongly during a thunderclap', () => {
+    const storm = { kind: 'thunderstorm', seed: 'test' } as const;
+    const strike = Array.from({ length: 840 }, (_, tick) => tick).find(
+      (tick) => lightningAge(storm, tick) === 0,
+    )!;
+    const heatAfter = (weather?: Weather, tick = 0) => {
+      const { w, me, x, e } = setup(12);
+      w.map.weather = weather;
+      w.state.tick = tick;
+      stepAi(w, [shot(w, me, x)]);
+      return heatNow(w, e.ai!.heat, tick);
+    };
+    const rain = heatAfter({ kind: 'rain' });
+    expect(rain).toBeGreaterThan(0);
+    expect(rain).toBeLessThan(heatAfter());
+    expect(heatAfter(storm, strike)).toBe(0);
+    expect(heatAfter(storm, strike + 90)).toBe(rain);
   });
 
   it("an enemy's own side's gunfire is not suspicious", () => {

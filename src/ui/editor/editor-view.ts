@@ -222,6 +222,7 @@ function itemLayer(kind: ItemKind): Layer {
     case 'cover':
     case 'gate':
     case 'raised':
+    case 'roof':
     case 'ladder':
       return 'structures';
     case 'prop':
@@ -267,6 +268,7 @@ const PROP_IMAGES: readonly { image: ImageKey; label: StringKey }[] = [
 const AREA_COLORS: Partial<Record<ItemKind, string>> = {
   raised: '#937d5e',
   mist: '#d1d9c47a',
+  roof: '#5462769c',
 };
 
 type Stroke = {
@@ -493,7 +495,7 @@ export class EditorView {
 
     // Build: walls, gates, ladders, raised ground, cover.
     const objects = el('div', 'row');
-    for (const kind of ['wall', 'gate', 'ladder', 'raised'] as const) {
+    for (const kind of ['wall', 'gate', 'ladder', 'raised', 'roof'] as const) {
       const button = this.drawButton(kind, `editor.kind.${kind}`);
       if (kind === 'wall') {
         button.classList.add('swatch');
