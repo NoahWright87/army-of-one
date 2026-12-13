@@ -1,11 +1,14 @@
 import { TERRAIN_ART } from '../../content/terrain-art';
 import type { GroundKind } from '../../content/ground';
+import { drawPaintedBushes } from './concealment-art';
+import { canvasConcealmentPainter } from './concealment-canvas';
 import {
   TERRAIN_LAYERS,
   TRANSITION_MASKS,
   edgeStyle,
   transitionDistance,
   terrainEdges,
+  terrainSurfaceRows,
   kindAt,
   type EdgeStyle,
 } from './transition-rules';
@@ -83,10 +86,20 @@ export function buildTerrainAtlas(images: TerrainImages): TerrainAtlas {
           pixels.data[k + 3] = Math.round(Math.max(shadow, ripple) * 255);
           continue;
         }
-        // A thin bank/foam line, rock rim or built-surface outline.
-        if (style === 'shore' && Math.abs(d) < 0.045) {
-          const col = d < 0.012 ? [187, 194, 163] : [155, 133, 91];
-          const mix = 0.65;
+        // Paint into the water beyond the bank. Fade the silt into the existing water
+        // texture, using the same edge distance at straight edges and corners.
+        if (style === 'shore' && d < 0) {
+          const silt = Math.max(0, 1 + d / 0.14);
+          const ripple = Math.max(0, 1 - Math.abs(d + 0.052) / 0.032);
+          const waterColor = [102 + 62 * ripple, 134 + 51 * ripple, 121 + 56 * ripple];
+          for (let channel = 0; channel < 3; channel++)
+            pixels.data[k + channel] = Math.round(waterColor[channel]!);
+          pixels.data[k + 3] = Math.round((silt * 0.32 + ripple * 0.26) * 255);
+          continue;
+        }
+        if (style === 'shore' && d < 0.075) {
+          const col = [173, 151, 107];
+          const mix = 0.8 * (1 - d / 0.075);
           for (let channel = 0; channel < 3; channel++)
             pixels.data[k + channel] = Math.round(
               pixels.data[k + channel]! * (1 - mix) + col[channel]! * mix,
@@ -129,9 +142,10 @@ export function drawTerrainCanvas(
   images: TerrainImages,
   atlas: TerrainAtlas,
 ): void {
-  rows.forEach((row, y) => {
+  const surfaceRows = terrainSurfaceRows(rows);
+  surfaceRows.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
-      const kind = kindAt(rows, x, y);
+      const kind = kindAt(surfaceRows, x, y);
       if (!kind) continue;
       ctx.drawImage(
         images[kind],
@@ -146,9 +160,9 @@ export function drawTerrainCanvas(
       );
     }
   });
-  rows.forEach((row, y) => {
+  surfaceRows.forEach((row, y) => {
     for (let x = 0; x < row.length; x++)
-      for (const edge of terrainEdges(rows, x, y)) {
+      for (const edge of terrainEdges(surfaceRows, x, y)) {
         const box = atlas.frames.get(edgeFrame(edge.kind, edge.style, edge.mask, x, y))!;
         ctx.drawImage(
           atlas.canvas,
@@ -163,6 +177,7 @@ export function drawTerrainCanvas(
         );
       }
   });
+  drawPaintedBushes(canvasConcealmentPainter(ctx), rows, cellPx);
 }
 
 /** UI-only image loading. Phaser supplies its already-loaded sources instead. */

@@ -18,8 +18,10 @@ previously showed only flat colours; it now previews the same textured transitio
   same rule; no hand-selected edge tiles are saved in the map.
 - Masks cut the **actual neighbouring texture** into the fringe. Natural edges have a narrow,
   irregular antialiased silhouette; road/concrete/bridge/wall edges stay straight; rock has a
-  dark rim. Natural land on water gets a small bank accent. Concrete keeps a square edge
-  against water, with a dark waterline and a broken ripple on the water side.
+  dark rim. Natural land on water gets a bank, a thin ripple and a silt fade that follows the
+  contour on the water side. Concrete keeps a square edge, with a dark waterline and a broken ripple.
+- Painted bushes use the nearest grass, dirt or sand as their visible ground. Deterministic foliage
+  clumps join across painted cells and thin out across an exposed natural edge.
 - A shared runtime atlas contains the textured mask variants, including four source-image
   phases so a repeating texture continues across cell boundaries. Border pixels are extruded
   into its gutters to prevent filtering seams. Geometry is calculated once per shape/style.
@@ -49,9 +51,9 @@ Small world-map/minimap diagrams retain their existing terrain colours for reada
 
 ## Review and verification
 
-- `?scene=gallery&transitions=1`: start with concrete and water, a three-material junction,
-  an island and a crossing. Use the page controls to inspect a straight edge and corners for
-  every terrain pair through the game renderer.
+- `?scene=gallery&transitions=1`: start with a grass island, a grassy bay and the same
+  bush patch on grass and on dirt. The second page shows concrete and water, a three-material
+  junction, an island and a crossing. The remaining pages show every terrain pair.
 - `?scene=gallery&transitions=examples`: the larger corner, bay, beach and road fixtures.
 - `?scene=editor`: paint Grass/Dirt/Sand/Water/etc.; neighbours update immediately. Undo/redo
   and Play this block keep the same painted terrain types.

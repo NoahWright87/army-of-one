@@ -1,5 +1,5 @@
 import { GROUND, GROUND_KINDS, type GroundKind } from '../../content/ground';
-import { str, strDynamic } from '../../content/strings';
+import { str, strDynamic, type StringKey } from '../../content/strings';
 import { addPaintedBushes, addPaintedTrenches, maskRects } from '../../gen/assemble';
 import type { MapDef } from '../../sim/world/map';
 
@@ -30,7 +30,7 @@ function pairSample([first, second]: readonly [GroundKind, GroundKind]): Sample 
   };
 }
 
-const showcase: readonly Sample[] = [
+const concreteShowcase: readonly Sample[] = [
   pairSample(['C', 'W']),
   {
     label: str('gallery.transition.junction'),
@@ -46,12 +46,38 @@ const showcase: readonly Sample[] = [
   },
 ];
 
+const bushSample = (soil: 'G' | 'D', label: StringKey): Sample => ({
+  label: str(label),
+  rows: [
+    soil.repeat(6),
+    `${soil}UUU${soil.repeat(2)}`,
+    `${soil}UUUU${soil}`,
+    `${soil.repeat(2)}UU${soil.repeat(2)}`,
+    soil.repeat(6),
+  ],
+});
+
+const naturalShowcase: readonly Sample[] = [
+  {
+    label: str('gallery.transition.grassIsland'),
+    rows: ['WWWWWW', 'WWGGWW', 'WWGGGW', 'WGGWWW', 'WWWWWW'],
+  },
+  {
+    label: str('gallery.transition.grassBay'),
+    rows: ['GGGGGG', 'GGWWGG', 'GGWWWG', 'GWWWWG', 'GWWWWG'],
+  },
+  bushSample('G', 'gallery.transition.bushGrass'),
+  bushSample('D', 'gallery.transition.bushDirt'),
+];
+
+const FEATURED_SAMPLES = [naturalShowcase, concreteShowcase] as const;
+export const TRANSITION_FEATURE_PAGES = FEATURED_SAMPLES.length;
+
 export function transitionPairGallery(page: number) {
-  const start = (page - 1) * TRANSITION_PAIRS_PER_PAGE;
+  const start = (page - TRANSITION_FEATURE_PAGES) * TRANSITION_PAIRS_PER_PAGE;
   const samples =
-    page === 0
-      ? showcase
-      : TRANSITION_PAIRS.slice(start, start + TRANSITION_PAIRS_PER_PAGE).map(pairSample);
+    FEATURED_SAMPLES[page] ??
+    TRANSITION_PAIRS.slice(start, start + TRANSITION_PAIRS_PER_PAGE).map(pairSample);
   const pitchX = COLS + 1;
   const pitchY = ROWS + 1;
   const width = pitchX * 2 - 1;

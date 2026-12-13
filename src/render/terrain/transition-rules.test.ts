@@ -3,6 +3,7 @@ import {
   canonicalMask,
   TRANSITION_MASKS,
   terrainEdges,
+  terrainSurfaceRows,
   transitionDistance,
   isPaintedRect,
   N,
@@ -63,6 +64,22 @@ describe('automatic terrain transitions', () => {
     expect(transitionDistance(N | W, 0.09, 0.09, 'concrete-shore')).toBe(
       transitionDistance(N | W, 0.09, 0.09, 'hard'),
     );
+  });
+  it('selects a natural bank on every side and around a diagonal corner', () => {
+    expect(terrainEdges(['GGG', 'GWG', 'GGG'], 1, 1)).toEqual([
+      { kind: 'G', mask: N | E | S | W, style: 'shore' },
+    ]);
+    expect(terrainEdges(['GWW', 'WWW', 'WWW'], 1, 1)).toEqual([
+      { kind: 'G', mask: NW, style: 'shore' },
+    ]);
+  });
+  it('infers dirt and sand through connected bushes without changing painted cells', () => {
+    const rows = Object.freeze(['DUUUUS', 'DUUUUS', 'DUUUUS']);
+    expect(terrainSurfaceRows(rows)).toEqual(['DDDSSS', 'DDDSSS', 'DDDSSS']);
+    expect(rows[1]).toBe('DUUUUS');
+    expect(terrainSurfaceRows(['WUW'])).toEqual(['WGW']);
+    const dirt = terrainSurfaceRows(['DDD', 'DUD', 'DDD']);
+    expect(terrainEdges(dirt, 1, 0)).toEqual([]);
   });
   it('only suppresses duplicate terrain rectangles when the entire rect is painted', () => {
     const ground = { cellSize: 64, rows: ['WWGG', 'WWKX'] };

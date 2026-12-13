@@ -1,5 +1,8 @@
 import { hash01 } from '../../sim/core/hash';
 import type { ConcealmentArea } from '../../sim/world/map';
+import { NEIGHBOURS } from './transition-rules';
+
+const CARDINAL = NEIGHBOURS.slice(0, 4);
 
 export interface ConcealmentPainter {
   fillRect(
@@ -76,6 +79,72 @@ export function drawTrenchRims(
       if (row[x + 1] !== 'T') edge(right, top, right, bottom);
       if (rows[y - 1]?.[x] !== 'T') edge(left, top, right, top);
       if (rows[y + 1]?.[x] !== 'T') edge(left, bottom, right, bottom);
+    }
+  }
+}
+
+/** Paint foliage over the soil, with open gaps and a few leaves past exposed edges. */
+export function drawPaintedBushes(
+  painter: ConcealmentPainter,
+  rows: readonly string[],
+  size: number,
+  bounds = { left: 0, top: 0, right: rows[0]?.length ?? 0, bottom: rows.length },
+): void {
+  const clump = (x: number, y: number, radius: number, seed: string) => {
+    const angle = hash01(seed) * Math.PI * 2;
+    const dx = Math.cos(angle) * radius;
+    const dy = Math.sin(angle) * radius;
+    painter.circle(x + radius * 0.24, y + radius * 0.34, radius * 1.03, 0x18261b, 0.42);
+    painter.circle(x, y, radius, 0x31482b, 0.98);
+    painter.circle(x + dx * 0.45, y + dy * 0.45, radius * 0.66, 0x4b6535, 1);
+    painter.circle(x - dx * 0.48, y - dy * 0.48, radius * 0.54, 0x587641, 1);
+    painter.circle(x - dx * 0.48, y - dy * 0.48 - radius * 0.22, radius * 0.29, 0x799351, 0.85);
+  };
+  // One cell of padding lets foliage cross a scenario editor cache chunk boundary.
+  for (let y = Math.max(0, bounds.top - 1); y < Math.min(rows.length, bounds.bottom + 1); y++) {
+    const row = rows[y]!;
+    for (let x = Math.max(0, bounds.left - 1); x < Math.min(row.length, bounds.right + 1); x++) {
+      if (row[x] !== 'U') continue;
+      const seed = `bush:${x}:${y}`;
+      const cx = x + 0.43 + hash01(`${seed}:x`) * 0.14;
+      const cy = y + 0.43 + hash01(`${seed}:y`) * 0.14;
+      clump(cx * size, cy * size, size * 0.25, seed);
+      if (row[x + 1] === 'U' && rows[y + 1]?.[x] === 'U' && rows[y + 1]?.[x + 1] === 'U')
+        clump((x + 1) * size, (y + 1) * size, size * 0.23, `${seed}:junction`);
+      for (let i = 0; i < 5; i++) {
+        const angle = ((i + hash01(`${seed}:${i}:angle`) * 0.65) * Math.PI * 2) / 5;
+        const offset = 0.2 + hash01(`${seed}:${i}:offset`) * 0.095;
+        const radius = (0.13 + hash01(`${seed}:${i}:radius`) * 0.055) * size;
+        clump(
+          (cx + Math.cos(angle) * offset) * size,
+          (cy + Math.sin(angle) * offset) * size,
+          radius,
+          `${seed}:${i}`,
+        );
+      }
+      for (const [dx, dy] of CARDINAL) {
+        const neighbour = rows[y + dy]?.[x + dx];
+        const edgeSeed = `${seed}:${dx}:${dy}`;
+        const tangent = (hash01(edgeSeed) - 0.5) * 0.48;
+        if (neighbour === 'U') {
+          if (dx + dy > 0)
+            clump((x + 0.5 + dx * 0.5) * size, (y + 0.5 + dy * 0.5) * size, size * 0.18, edgeSeed);
+        } else if (neighbour === 'G' || neighbour === 'D' || neighbour === 'S') {
+          clump(
+            (x + 0.5 + dx * 0.48 + dy * tangent) * size,
+            (y + 0.5 + dy * 0.48 + dx * tangent) * size,
+            size * 0.09,
+            edgeSeed,
+          );
+          if (hash01(`${edgeSeed}:leaf`) > 0.35)
+            clump(
+              (x + 0.5 + dx * 0.57 + dy * tangent * 1.4) * size,
+              (y + 0.5 + dy * 0.57 + dx * tangent * 1.4) * size,
+              size * 0.042,
+              `${edgeSeed}:leaf`,
+            );
+        }
+      }
     }
   }
 }

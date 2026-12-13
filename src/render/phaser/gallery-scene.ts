@@ -39,6 +39,7 @@ import {
   transitionGalleryView,
 } from './transition-gallery';
 import {
+  TRANSITION_FEATURE_PAGES,
   TRANSITION_PAIR_PAGES,
   TRANSITION_PAIRS,
   TRANSITION_PAIRS_PER_PAGE,
@@ -175,11 +176,17 @@ export class GalleryScene extends Phaser.Scene {
     select.setAttribute('aria-label', str('gallery.transition.pages'));
     select.style.cssText = 'min-width:0;max-width:100%;min-height:44px;font:16px system-ui;';
     select.add(new Option(str('gallery.transition.showcase'), '0'));
+    select.add(new Option(str('gallery.transition.builtShowcase'), '1'));
     for (let i = 1; i <= TRANSITION_PAIR_PAGES; i++) {
       const total = TRANSITION_PAIRS.length;
       const first = (i - 1) * TRANSITION_PAIRS_PER_PAGE + 1;
       const last = Math.min(i * TRANSITION_PAIRS_PER_PAGE, total);
-      select.add(new Option(str('gallery.transition.pairs', { first, last, total }), String(i)));
+      select.add(
+        new Option(
+          str('gallery.transition.pairs', { first, last, total }),
+          String(i + TRANSITION_FEATURE_PAGES - 1),
+        ),
+      );
     }
     select.value = String(page);
     select.onchange = () => this.scene.restart({ page: Number(select.value) });
@@ -187,7 +194,7 @@ export class GalleryScene extends Phaser.Scene {
       const element = document.createElement('button');
       element.type = 'button';
       element.textContent = label;
-      element.disabled = target < 0 || target > TRANSITION_PAIR_PAGES;
+      element.disabled = target < 0 || target >= TRANSITION_PAIR_PAGES + TRANSITION_FEATURE_PAGES;
       element.style.cssText = 'min-height:44px;font:14px system-ui;';
       element.onclick = () => this.scene.restart({ page: target });
       return element;

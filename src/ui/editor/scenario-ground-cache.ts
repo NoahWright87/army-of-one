@@ -4,7 +4,9 @@ import {
   type TerrainAtlas,
   type TerrainImages,
 } from '../../render/terrain/transition-atlas';
-import { terrainEdges } from '../../render/terrain/transition-rules';
+import { drawPaintedBushes } from '../../render/terrain/concealment-art';
+import { canvasConcealmentPainter } from '../../render/terrain/concealment-canvas';
+import { terrainEdges, terrainSurfaceRows } from '../../render/terrain/transition-rules';
 
 const CHUNK = 16;
 const CACHE_BYTES = 16 * 1024 * 1024;
@@ -20,6 +22,7 @@ interface GroundChunk {
 export class ScenarioGroundCache {
   private textures: { images: TerrainImages; atlas: TerrainAtlas } | null = null;
   private pixelsPerCell = 0;
+  private surface: { rows: readonly string[]; resolved: readonly string[] } | null = null;
   private readonly chunks = new Map<string, GroundChunk>();
 
   constructor(private readonly fallback: ReadonlyMap<GroundKind, HTMLCanvasElement>) {}
@@ -40,6 +43,8 @@ export class ScenarioGroundCache {
       this.chunks.clear();
       this.pixelsPerCell = pixels;
     }
+    if (this.surface?.rows !== rows) this.surface = { rows, resolved: terrainSurfaceRows(rows) };
+    const resolved = this.surface.resolved;
     const cols = rows[0]!.length;
     for (let y = Math.floor(bounds.top / CHUNK) * CHUNK; y < bounds.bottom; y += CHUNK) {
       for (let x = Math.floor(bounds.left / CHUNK) * CHUNK; x < bounds.right; x += CHUNK) {
@@ -48,10 +53,12 @@ export class ScenarioGroundCache {
         const key = `${x}:${y}`;
         let chunk = this.chunks.get(key);
         if (chunk?.rows !== rows) {
-          const signature = rows
-            .slice(Math.max(0, y - 1), y + h + 1)
-            .map((row) => row.slice(Math.max(0, x - 1), x + w + 1))
-            .join('\n');
+          const localRows = (source: readonly string[]) =>
+            source
+              .slice(Math.max(0, y - 1), y + h + 1)
+              .map((row) => row.slice(Math.max(0, x - 1), x + w + 1))
+              .join('\n');
+          const signature = localRows(rows) + '\n\n' + localRows(resolved);
           if (
             !chunk ||
             chunk.signature !== signature ||
@@ -59,7 +66,7 @@ export class ScenarioGroundCache {
             chunk.canvas.height !== h * pixels
           ) {
             const canvas = chunk?.canvas ?? document.createElement('canvas');
-            this.paintChunk(canvas, rows, x, y, w, h, pixels);
+            this.paintChunk(canvas, rows, resolved, x, y, w, h, pixels);
             chunk = { canvas, rows, signature };
           } else {
             chunk.rows = rows;
@@ -82,6 +89,7 @@ export class ScenarioGroundCache {
   private paintChunk(
     canvas: HTMLCanvasElement,
     rows: readonly string[],
+    resolved: readonly string[],
     x: number,
     y: number,
     w: number,
@@ -94,7 +102,7 @@ export class ScenarioGroundCache {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     for (let row = y; row < y + h; row++) {
       for (let col = x; col < x + w; col++) {
-        const kind = rows[row]![col] as GroundKind;
+        const kind = resolved[row]![col] as GroundKind;
         const dx = (col - x) * pixels;
         const dy = (row - y) * pixels;
         const texture = this.textures?.images[kind];
@@ -104,12 +112,21 @@ export class ScenarioGroundCache {
 
         const atlas = this.textures?.atlas;
         if (!atlas) continue;
-        for (const edge of terrainEdges(rows, col, row)) {
+        for (const edge of terrainEdges(resolved, col, row)) {
           const frame = atlas.frames.get(edgeFrame(edge.kind, edge.style, edge.mask, col, row));
           if (frame)
             ctx.drawImage(atlas.canvas, frame.x, frame.y, frame.w, frame.h, dx, dy, pixels, pixels);
         }
       }
     }
+    ctx.save();
+    ctx.translate(-x * pixels, -y * pixels);
+    drawPaintedBushes(canvasConcealmentPainter(ctx), rows, pixels, {
+      left: x,
+      top: y,
+      right: x + w,
+      bottom: y + h,
+    });
+    ctx.restore();
   }
 }

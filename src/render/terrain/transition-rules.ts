@@ -56,6 +56,38 @@ export function kindAt(rows: readonly string[], x: number, y: number): GroundKin
   const kind = rows[y]?.[x];
   return kind !== undefined && isGroundKind(kind) ? kind : null;
 }
+/** Bush paint describes foliage. Infer the visible soil from the nearest natural ground. */
+export function terrainSurfaceRows(rows: readonly string[]): readonly string[] {
+  if (!rows.some((row) => row.includes('U'))) return rows;
+
+  const surfaces = rows.map((row) => [...row]);
+  const queue: [number, number, string][] = [];
+  const cardinal = NEIGHBOURS.slice(0, 4);
+  rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (row[x] !== 'U') continue;
+      for (const [dx, dy] of cardinal) {
+        const soil = rows[y + dy]?.[x + dx];
+        if (soil !== 'G' && soil !== 'D' && soil !== 'S') continue;
+        surfaces[y]![x] = soil;
+        queue.push([x, y, soil]);
+        break;
+      }
+    }
+  });
+  // Visit each bush cell once, in order of distance to a natural surface.
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y, soil] = queue[i]!;
+    for (const [dx, dy] of cardinal) {
+      const row = surfaces[y + dy];
+      if (row?.[x + dx] !== 'U') continue;
+      row[x + dx] = soil;
+      queue.push([x + dx, y + dy, soil]);
+    }
+  }
+  return surfaces.map((row) => row.join('').replaceAll('U', 'G'));
+}
+
 export function edgeStyle(kind: GroundKind, under: GroundKind): EdgeStyle {
   if (kind === 'C' && under === 'W') return 'concrete-shore';
   if (kind === 'R' || kind === 'C' || kind === 'X' || kind === 'B') return 'hard';

@@ -1173,7 +1173,10 @@ export class ScenarioView {
       );
       const firstPainted = areas.length;
       addScenarioPaintedConcealment(this.layout, areas);
-      this.paintedConcealment = { layout: this.layout, areas: areas.slice(firstPainted) };
+      this.paintedConcealment = {
+        layout: this.layout,
+        areas: areas.slice(firstPainted).filter((area) => area.kind === 'trench'),
+      };
     }
     if (this.paintedConcealment.areas.length) {
       ctx.save();

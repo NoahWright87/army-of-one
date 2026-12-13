@@ -51,6 +51,7 @@ import {
 } from '../../sim/world/atmosphere';
 import {
   drawConcealment,
+  drawPaintedBushes,
   drawTrenchRims,
   type ConcealmentPainter,
 } from '../terrain/concealment-art';
@@ -441,10 +442,17 @@ export class WorldRenderer {
     outline.lineStyle(2, 0x0e2a44, 0.9);
     for (const w of map.water)
       if (!isPaintedRect(map.ground, w, ['W'])) outline.strokeRect(w.x, w.y, w.w, w.h);
-    if (map.concealment?.length) {
+    const paintedBushes = map.ground?.rows.some((row) => row.includes('U'));
+    if (map.concealment?.length || paintedBushes) {
       const g = scene.add.graphics().setDepth(DEPTH.walls - 0.6);
       const painter = graphicsConcealmentPainter(g);
-      for (const area of map.concealment) drawConcealment(painter, area);
+      if (paintedBushes && map.ground)
+        drawPaintedBushes(painter, map.ground.rows, map.ground.cellSize);
+      for (const area of map.concealment ?? []) {
+        // The foliage pass draws the painted cells represented by these concealment rectangles.
+        if (paintedBushes && area.kind === 'bush' && area.id.startsWith('painted-bush-')) continue;
+        drawConcealment(painter, area);
+      }
     }
     this.drawPaintedTrenchRims();
     for (const { image, rect } of map.scenery ?? []) {
