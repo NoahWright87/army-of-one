@@ -21,7 +21,7 @@ import type { RoleId, SpawnOption } from '../../contracts/mission';
 import type { TimeControls } from '../../render/time-controls';
 import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
 import { availableAt, formatMoney } from '../../timeline/economy';
-import { el, injectStyle } from '../dom';
+import { el, injectStyle, setText } from '../dom';
 import {
   ordinalFromId,
   roleLocked,
@@ -54,6 +54,11 @@ const FAST = 4;
 const UNLIMITED_MONEY = 1_000_000;
 
 const CSS = `
+.aoo-iw .party-status { color: #9fe1eb; font-weight: 700; }
+.aoo-iw .scrub .teammate { position: absolute; top: 4px; height: 24px;
+  border-left: 3px solid #90e3ef; pointer-events: none; }
+.aoo-iw .scrub .teammate::after { content: '◆'; position: absolute; left: -8px; top: -11px; color: #90e3ef; }
+
 .aoo-iw { position: fixed; inset: 0; z-index: 24; pointer-events: none; font: 14px system-ui, sans-serif; color: #e6e9ec;
   opacity: 0; transition: opacity .45s ease; }
 .aoo-iw.on { opacity: 1; }
@@ -137,6 +142,7 @@ export function selectKey(o: SpawnOption): string {
 export interface InWorldOptions {
   /** Deploy `o` (the caller glides into the lead-in first). */
   onDeploy(o: SpawnOption): void;
+  party?(): { tick: Tick | null; status: string | null };
   /** A way out ("← HQ", "← Campaign"…). */
   back?: { label: string; run(): void };
 }
@@ -151,6 +157,8 @@ export class InWorldRespawn {
   private readonly unknown = el('div', 'unknown');
   private readonly marks = el('div', 'marks');
   private readonly chevs = el('div', 'chevs');
+  private readonly teammate = el('div', 'teammate');
+  private readonly partyStatus = el('div', 'party-status');
   private readonly headEl = el('div', 'head');
   private readonly scrub = el('div', 'scrub');
   private readonly time = el('span', 'time');
@@ -167,6 +175,7 @@ export class InWorldRespawn {
   private chevEls = new Map<string, HTMLButtonElement>();
   private raf = 0;
   private lastFrontier = -1;
+  private lastSpan = -1;
   private destroyed = false;
   private readonly labels: Map<string, SpawnLabel>;
 
@@ -178,7 +187,8 @@ export class InWorldRespawn {
     injectStyle('aoo-iw-css', CSS);
     this.labels = spawnLabels(props.map, str('inworld.nato').split(','), strDynamic);
     const top = el('div', 'top');
-    top.append(this.money, this.clock);
+    top.append(this.money, this.clock, this.partyStatus);
+    this.teammate.hidden = true;
     this.root.append(el('div', 'vignette'), this.spots, top, this.cardLayer, this.buildBar());
     if (opts.back) {
       const b = el('button', 'back', opts.back.label);
@@ -286,6 +296,7 @@ export class InWorldRespawn {
       this.unknown,
       this.marks,
       this.headEl,
+      this.teammate,
       this.chevs,
     );
     const tickAt = (clientX: number) => {
@@ -341,9 +352,12 @@ export class InWorldRespawn {
 
   /** The timeline's length: what has played, plus room for spawns past it. */
   private span(): number {
+    const tick = this.opts.party?.().tick ?? 0;
+    const step = 5 * TICKS_PER_SECOND;
+    const teammate = Math.ceil(tick / step) * step;
     const c = this.controls;
     const latest = this.props.options.reduce((t, o) => Math.max(t, optionTick(o)), 0);
-    return Math.max(60, c?.frontier ?? 0, latest, this.props.reachedTick ?? 0);
+    return Math.max(60, c?.frontier ?? 0, latest, this.props.reachedTick ?? 0, teammate);
   }
 
   // ---------- controls ----------
@@ -433,13 +447,23 @@ export class InWorldRespawn {
       c.setRate(0);
       this.pauseAt = null;
     }
+    const party = this.opts.party?.();
+    const teammate = party?.tick;
     const span = this.span();
+    this.teammate.hidden = teammate == null;
+    if (teammate != null) this.teammate.style.left = `${(teammate / span) * 100}%`;
+    setText(
+      this.partyStatus,
+      party?.status ??
+        (teammate != null ? str('duo.teammateAt', { time: formatBattleTime(teammate) }) : ''),
+    );
     const pct = (t: number) => `${Math.min(100, (t / span) * 100).toFixed(2)}%`;
     this.fill.style.width = pct(c.tick);
     this.headEl.style.left = pct(c.tick);
     const f = c.frontier;
-    if (f !== this.lastFrontier) {
+    if (f !== this.lastFrontier || span !== this.lastSpan) {
       this.lastFrontier = f;
+      this.lastSpan = span;
       this.unknown.style.left = pct(f);
       this.renderMarks();
     }

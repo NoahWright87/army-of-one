@@ -9,3 +9,5 @@ tools/fixtures
 art-source
 # Block JSON keeps the editor's download format (one item per line, diff-friendly)
 src/content/blocks/*.json
+
+worker/.wrangler

@@ -54,6 +54,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/**',
+      'worker/.wrangler/**',
       'node_modules/**',
       'tools/fixtures/**',
       'assets/**',

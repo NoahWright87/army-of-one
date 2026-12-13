@@ -1266,7 +1266,7 @@ export class WorldRenderer {
       ) {
         v.label = null;
       }
-      const mini = pilotMiniature(s.roleId, s.role, s.alive);
+      const mini = pilotMiniature(s.roleId, s.role, s.alive, s.teammate);
       const vehicle = vehicleMiniature(s.roleId, s.role, s.alive);
       const vBody = s.roleId === 'truck' || s.roleId === 'tank' ? VEHICLE_BODY[s.roleId] : 0;
       const texture = vehicle?.hull ?? mini?.figure ?? v.texture;
@@ -1410,7 +1410,7 @@ export class WorldRenderer {
       }
       if (s.alive) {
         const isLive = s.role === 'live';
-        if (isLive || !this.settings.dimEchoes) {
+        if (isLive || s.teammate || !this.settings.dimEchoes) {
           this.hpBar(
             px,
             py - r - 9,

@@ -202,6 +202,7 @@ export class BattleScene extends Phaser.Scene {
         emoteUi.setAvailable(false);
         emoteUi.onSelect = () => {};
       }
+      this.services.partyUi?.setAvailable(false);
       this.source.destroy();
       this.sounds.destroy();
       this.services.countdown.update(null);
@@ -214,7 +215,13 @@ export class BattleScene extends Phaser.Scene {
 
   /** Pauses the live battle (not in the respawn view or after the run ended). */
   private requestPause(): void {
-    if (this.rs || this.session.driver?.ended || this.pauseModel.holding) return;
+    if (
+      this.session.sharedClock ||
+      this.rs ||
+      this.session.driver?.ended ||
+      this.pauseModel.holding
+    )
+      return;
     this.pauseModel.pause();
     this.services.emoteUi?.setAvailable(false);
     this.sound.pauseAll();
@@ -286,7 +293,8 @@ export class BattleScene extends Phaser.Scene {
     this.input.setDefaultCursor('none');
     this.services.hud.setVisible(true);
     this.session.overlay?.create(this, this.liveId, this.services.display, this.session.world);
-    this.services.pauseUi?.setAvailable(true);
+    this.services.pauseUi?.setAvailable(!this.session.sharedClock);
+    this.services.partyUi?.setAvailable(!!this.session.partyMenu);
   }
 
   override update(time: number): void {
@@ -303,6 +311,8 @@ export class BattleScene extends Phaser.Scene {
       this.updateRespawn(time, deltaMs);
       return;
     }
+    // The party's timer drives the attempt while a same-device teammate has focus.
+    if (this.session.sharedClock && document.hidden) return;
     // Paused (or counting back in): no time passes, the last frame stays drawn.
     const wasHolding = this.pauseModel.holding;
     this.pauseModel.tick(deltaMs);
@@ -311,7 +321,7 @@ export class BattleScene extends Phaser.Scene {
       if (!this.pauseModel.holding) this.stepper.accumulatorMs = 0; // resumed: no burst
     }
     this.services.pauseUi?.render(this.pauseModel.state, this.pauseModel.countdownLabel);
-    const speed = Number(display.timeScale) || 1;
+    const speed = this.session.sharedClock ? 1 : Number(display.timeScale) || 1;
     const { steps, alpha } = advance(
       this.stepper,
       deltaMs,
@@ -521,6 +531,7 @@ export class BattleScene extends Phaser.Scene {
     this.services.hud.loadout.update(undefined);
     this.services.pauseUi?.setAvailable(false);
     this.services.emoteUi?.setAvailable(false);
+    this.services.partyUi?.setAvailable(!!this.session.partyMenu);
     this.worldRenderer.speech.resetEmotes();
     this.services.countdown.update(null);
     this.services.leadInHint?.set(false);

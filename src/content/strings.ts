@@ -9,6 +9,23 @@
  * Plain data only (imported by Node tools and tests).
  */
 export const STRINGS = {
+  'duo.title': 'Multiplayer',
+  'duo.fromBattle': 'Create or join a room to group up in HQ.',
+  'duo.createRoom': 'Create room',
+  'duo.joinRoom': 'Join room',
+  'duo.leaveRoom': 'Leave room',
+  'duo.code': 'Room code',
+  'duo.room': 'Room {code}',
+  'duo.roomError': 'Room unavailable. Check the code or create a room.',
+  'duo.joining': 'Connecting to room…',
+  'duo.waitGuest': 'Share your room code with a teammate.',
+  'duo.hqHost': 'Teammate joined. Pick a mission or campaign.',
+  'duo.hqGuest': 'Joined. Follow the host to the mission or campaign door.',
+  'duo.waitDoor': 'At the door. Waiting for your teammate.',
+  'duo.waitInMission': 'Waiting for your teammate to enter.',
+  'duo.waitSpawn': 'Spawn locked in. Waiting to deploy.',
+  'duo.teammateAt': 'Teammate · {time}',
+  'duo.campaignGuest': 'The host chooses the campaign’s next mission.',
   // Startup / recovery (available before the renderer loads).
   'loading.opening': 'Opening Army of One…',
   'loading.images': 'Loading images… {done}/{total}',

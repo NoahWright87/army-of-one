@@ -52,7 +52,7 @@ export function soldierVisual(
   out: SoldierVisual = emptyVisual(),
 ): SoldierVisual {
   const v = baseVisual(s, settings, timeMs, out);
-  if (!settings.dimEchoes || (s.alive && s.role === 'live')) return v;
+  if (!settings.dimEchoes || (s.alive && (s.role === 'live' || s.teammate))) return v;
   // Dimmed: the live soldier (and incoming fire, drawn separately) stays the brightest thing.
   const level = settings.dimEchoesLevel ?? 0.25;
   const k = Math.min(1, level / Math.max(0.01, settings.echoOpacity));
@@ -112,6 +112,10 @@ function baseVisual(
       v.label = null;
       return v;
     case 'echo':
+      if (s.teammate) {
+        v.alpha = 1;
+        v.label = null;
+      }
       return v;
     case 'enemy':
       // (07-d) Enemy soldiers: solid, no ordinal label ([D44]).
