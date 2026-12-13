@@ -100,7 +100,8 @@ import { Autopilot } from './autoplay';
 import { AUTO_LIVES, parseAutoplay } from './autoplay-lives';
 import { createDefaultSession } from './battle-setup';
 import { BattleParty, rebuildPartyHistory } from './multiplayer/battle';
-import { partyCode, partyRoom } from './multiplayer/room';
+import { multiplayerAvailable, partyCode, partyRoom } from './multiplayer/room';
+import { PartyMenu } from './multiplayer/menu';
 import {
   GameController,
   type BattleHost,
@@ -272,6 +273,13 @@ function openHub(): void {
   window.location.assign(url.toString());
 }
 
+function openPartyHq(): void {
+  const url = new URL(window.location.href);
+  url.search = new URLSearchParams({ scene: 'hub', partyMenu: '1' }).toString();
+  url.hash = '';
+  (campaignFrame() ? window.parent : window).location.assign(url.toString());
+}
+
 function readStoredMission(): string | null {
   try {
     return window.localStorage.getItem(MISSION_STORAGE_KEY);
@@ -363,6 +371,9 @@ const hud = new Hud(uiRoot);
 const countdown = new CountdownOverlay(uiRoot);
 const pauseUi = new PauseOverlay(uiRoot);
 const emoteUi = new EmoteOverlay(uiRoot);
+const partyUi = multiplayerAvailable()
+  ? new PartyMenu(uiRoot, mode === 'hub', openPartyHq, params.get('partyMenu') === '1')
+  : undefined;
 const leadInHint = new LeadInHint(uiRoot);
 const debug = new DebugOverlay(uiRoot);
 const caption = new Caption(uiRoot);
@@ -573,6 +584,7 @@ const services: SceneServices = {
   countdown,
   pauseUi,
   emoteUi,
+  partyUi,
   debug,
   commands: {},
   leadInHint,
@@ -669,6 +681,7 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
     game,
     tuning: gameTuning(),
     uiRoot,
+    partyMenu: partyUi,
     assetsReady,
     makeInput: (scene, liveId) =>
       makeControls(scene, HUB_MAP, gameTuning(), liveId, { autoAim: false }),
@@ -1156,6 +1169,7 @@ async function startGame(): Promise<void> {
 
   /** A session with no run: the scene opens straight into respawn mode (a fresh mission). */
   const viewerSession = (tuning: Tuning) => ({
+    partyMenu: true,
     world: createWorld(MISSION, tuning),
     liveId: '',
     makeInput: () => ({
@@ -1442,6 +1456,7 @@ async function startGame(): Promise<void> {
       liveId: run.liveId,
       driver: run,
       sharedClock: !!party,
+      partyMenu: true,
       makeInput: (scene: Phaser.Scene) =>
         autopilot.inputFor(run) ??
         makeControls(scene, run.attempt.world.map, run.attempt.world.tuning, run.liveId),

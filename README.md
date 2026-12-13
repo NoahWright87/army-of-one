@@ -21,10 +21,10 @@ Contributors (human or AI): start with [`AGENTS.md`](AGENTS.md).
 
 ## Multiplayer PR previews
 
-Open **Play multiplayer preview** in the PR comment. In HQ, tap **Multiplayer**.
-One player creates a seven-character room code and the other enters it. The host picks a
-skirmish or campaign, and both players walk through its door. On the campaign map, the host
-chooses the next battle.
+Open the regular PR preview and tap **👥 Multiplayer** beside pause and callouts. One player
+creates a seven-character room code and the other enters it. Creating or joining from a
+battle takes you to HQ to group up. The host picks a skirmish or campaign, and both players
+walk through its door. On the campaign map, the host chooses the next battle.
 
 Both players use the ordinary battlefield timeline and spawn picker. When both are picking,
 both choices are locked in before the countdown. A surviving teammate's clock appears on the
@@ -35,16 +35,18 @@ Each device simulates the battlefield. The room carries player input, spawn deci
 finished recordings. The host resolves completed lives in the order it receives them and
 publishes the resulting history. A player's active attempt keeps its original history.
 
-The workflow deploys the game and relay as a separate Cloudflare Worker for each in-repository
-PR. It posts the verified link and deletes the Worker when the PR closes. Cloudflare keeps
-temporary room seats across navigation. Battle history lives in the playing browsers.
+Each in-repository PR has a Cloudflare Worker used by its GitHub Pages preview. It also serves
+the game from the verified link in the PR comment and is deleted when the PR closes. The main
+GitHub Pages build uses its own Worker. Cloudflare keeps temporary room seats across navigation.
+Battle history lives in the playing browsers.
 
 ### One-time account setup
 
 1. In the Cloudflare account you use for VR or Bet on Anything, open **My Profile → API Tokens**.
    Create a token from **Edit Cloudflare Workers** and scope it to that account. If you already
    have a token with the account and Workers permissions, you can reuse it. The account needs
-   a `workers.dev` subdomain, which you already have if those previews use it.
+   a `workers.dev` subdomain, which you already have if those previews use it. Set the GitHub
+   Actions variable `CLOUDFLARE_WORKERS_SUBDOMAIN` if using a subdomain other than `noahwright87`.
 2. In **Army of One → Settings → Secrets and variables → Actions**, add the
    `CLOUDFLARE_API_TOKEN` repository secret and the `CLOUDFLARE_ACCOUNT_ID` repository
    variable. The account ID is available in the Cloudflare Workers & Pages overview. A

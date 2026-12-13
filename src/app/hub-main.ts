@@ -35,8 +35,8 @@ import {
 } from '../render/worldtext/signpost-layer';
 import { parseBests } from '../ui/results/results-model';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
-import { mountPartyHq } from './multiplayer/hq';
-import { multiplayerAvailable } from './multiplayer/room';
+import { coordinatePartyHq } from './multiplayer/hq';
+import type { PartyMenu } from './multiplayer/menu';
 import { HubDriver } from './hub';
 import { readLibrary, type LibraryEntry } from './replay-library';
 
@@ -44,6 +44,7 @@ export interface HubDeps {
   game: Phaser.Game;
   tuning: Tuning;
   uiRoot: HTMLElement;
+  partyMenu?: PartyMenu;
   assetsReady: Promise<void>;
   makeInput(scene: Phaser.Scene, liveId: string): InputSource;
   /** The HUD (and the stance and weapon icons) is shown, except while a sign is open. */
@@ -96,9 +97,9 @@ export function startHub(deps: HubDeps): void {
   };
   const driver = new HubDriver(deps.tuning, leave, role, (id) => party?.canArrive(id) ?? true);
   let signs: SignpostLayer | null = null;
-  const party = multiplayerAvailable()
-    ? mountPartyHq(
-        deps.uiRoot,
+  const party = deps.partyMenu
+    ? coordinatePartyHq(
+        (waiting) => deps.partyMenu?.setDoorWaiting(waiting),
         (choice) => {
           if (choice.mission) pickSkirmish(choice.mission, choice.label ?? choice.mission);
           else if (choice.campaign) pickCampaign(choice.campaign);
@@ -303,6 +304,7 @@ export function startHub(deps: HubDeps): void {
   void deps.assetsReady.then(() => {
     const session: BattleSession = {
       world: driver.world,
+      partyMenu: true,
       liveId: driver.liveId,
       driver: party
         ? {

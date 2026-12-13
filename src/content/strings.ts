@@ -10,6 +10,7 @@
  */
 export const STRINGS = {
   'duo.title': 'Multiplayer',
+  'duo.fromBattle': 'Create or join a room to group up in HQ.',
   'duo.createRoom': 'Create room',
   'duo.joinRoom': 'Join room',
   'duo.leaveRoom': 'Leave room',

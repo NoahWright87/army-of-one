@@ -14,7 +14,9 @@ export default {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       return new Response(null, { status: 426 });
     }
-    if (request.headers.get('Origin') !== url.origin) {
+    const origin = request.headers.get('Origin');
+    const pages = env.PAGES_ORIGIN ? new URL(env.PAGES_ORIGIN).origin : undefined;
+    if (origin !== url.origin && origin !== pages) {
       return new Response(null, { status: 403 });
     }
     return env.ROOM.getByName(code).fetch(request);

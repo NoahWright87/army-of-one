@@ -202,6 +202,7 @@ export class BattleScene extends Phaser.Scene {
         emoteUi.setAvailable(false);
         emoteUi.onSelect = () => {};
       }
+      this.services.partyUi?.setAvailable(false);
       this.source.destroy();
       this.sounds.destroy();
       this.services.countdown.update(null);
@@ -293,6 +294,7 @@ export class BattleScene extends Phaser.Scene {
     this.services.hud.setVisible(true);
     this.session.overlay?.create(this, this.liveId, this.services.display, this.session.world);
     this.services.pauseUi?.setAvailable(!this.session.sharedClock);
+    this.services.partyUi?.setAvailable(!!this.session.partyMenu);
   }
 
   override update(time: number): void {
@@ -529,6 +531,7 @@ export class BattleScene extends Phaser.Scene {
     this.services.hud.loadout.update(undefined);
     this.services.pauseUi?.setAvailable(false);
     this.services.emoteUi?.setAvailable(false);
+    this.services.partyUi?.setAvailable(!!this.session.partyMenu);
     this.worldRenderer.speech.resetEmotes();
     this.services.countdown.update(null);
     this.services.leadInHint?.set(false);

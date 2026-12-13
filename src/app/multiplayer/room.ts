@@ -12,8 +12,18 @@ interface Member {
   token: string;
 }
 
+function workerOrigin(): string | undefined {
+  const configured = import.meta.env.VITE_MULTIPLAYER_WORKER_URL;
+  if (configured) return new URL(configured).origin;
+  if (import.meta.env.VITE_MULTIPLAYER_PREVIEW === '1') return location.origin;
+}
+
 export function multiplayerAvailable(): boolean {
-  return import.meta.env.VITE_MULTIPLAYER_PREVIEW === '1';
+  return !!workerOrigin();
+}
+
+function storageKey() {
+  return `${KEY}:${workerOrigin()}`;
 }
 
 export function partyCode(): string | undefined {
@@ -23,7 +33,7 @@ export function partyCode(): string | undefined {
 function savedMember(): Member | null {
   if (!multiplayerAvailable()) return null;
   try {
-    const raw = sessionStorage.getItem(KEY);
+    const raw = sessionStorage.getItem(storageKey());
     return raw ? (JSON.parse(raw) as Member) : null;
   } catch {
     return null;
@@ -120,7 +130,7 @@ export class PartyRoom {
     this.member = null;
     this.partner = this.online = this.accepted = this.error = false;
     try {
-      sessionStorage.removeItem(KEY);
+      sessionStorage.removeItem(storageKey());
     } catch {
       /* this tab still works */
     }
@@ -130,8 +140,8 @@ export class PartyRoom {
   connect(): void {
     if (!this.member || this.socket) return;
     const { code, seat, token } = this.member;
-    const url = new URL(`/api/rooms/${code}`, location.origin);
-    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = new URL(`/api/rooms/${code}`, workerOrigin());
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     url.search = new URLSearchParams({ seat, token }).toString();
     const socket = new WebSocket(url);
     this.socket = socket;
@@ -140,7 +150,7 @@ export class PartyRoom {
       this.online = this.accepted = true;
       this.error = false;
       try {
-        sessionStorage.setItem(KEY, JSON.stringify(this.member));
+        sessionStorage.setItem(storageKey(), JSON.stringify(this.member));
       } catch {
         /* this tab still works */
       }
