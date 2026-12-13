@@ -1,6 +1,6 @@
 import { TERRAIN_ART } from '../../content/terrain-art';
 import type { GroundKind } from '../../content/ground';
-import { drawPaintedBushes } from './concealment-art';
+import { drawPaintedFeatures } from './concealment-art';
 import { canvasConcealmentPainter } from './concealment-canvas';
 import {
   TERRAIN_LAYERS,
@@ -189,7 +189,7 @@ export function drawTerrainCanvas(
         );
       }
   });
-  drawPaintedBushes(canvasConcealmentPainter(ctx), rows, cellPx);
+  drawPaintedFeatures(canvasConcealmentPainter(ctx), rows, cellPx);
 }
 
 /** UI-only image loading. Phaser supplies its already-loaded sources instead. */

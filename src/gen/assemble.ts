@@ -116,6 +116,10 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     tileRects(groundRows, cs, (kind) => kind === 'U'),
     concealment,
   );
+  addPaintedOutcrops(
+    tileRects(groundRows, cs, (kind) => kind === 'O'),
+    concealment,
+  );
   addPaintedTrenches(
     tileRects(groundRows, cs, (kind) => kind === 'T'),
     concealment,
@@ -311,6 +315,12 @@ export function addPaintedBushes(rects: readonly Rect[], concealment: Concealmen
     while (used.has(`painted-bush-${next}`)) next++;
     concealment.push({ id: `painted-bush-${next++}`, kind: 'bush', rect });
   }
+}
+
+export function addPaintedOutcrops(rects: readonly Rect[], concealment: ConcealmentArea[]): void {
+  rects.forEach((rect, index) => {
+    concealment.push({ id: `painted-outcrop-${index}`, kind: 'outcrop', rect, painted: true });
+  });
 }
 
 export function addPaintedTrenches(rects: readonly Rect[], concealment: ConcealmentArea[]): void {

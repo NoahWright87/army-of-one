@@ -3,6 +3,7 @@ import type { GroundKind } from './ground';
 export const TERRAIN_ART = {
   G: 'terrain_grass',
   U: 'terrain_grass',
+  O: 'terrain_grass',
   T: 'terrain_dirt',
   D: 'terrain_dirt',
   R: 'terrain_road',

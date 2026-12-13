@@ -39,6 +39,7 @@ import {
   transitionGalleryView,
 } from './transition-gallery';
 import {
+  OUTCROP_GALLERY_PAGE,
   TRANSITION_FEATURE_PAGES,
   TRANSITION_PAIR_PAGES,
   TRANSITION_PAIRS,
@@ -62,7 +63,7 @@ export class GalleryScene extends Phaser.Scene {
     super('gallery');
   }
 
-  create({ page = 0 }: { page?: number } = {}): void {
+  create(data: { page?: number } = {}): void {
     const { display } = this.services;
     this.tick = 0;
     this.stepper = createFixedStepper(TICKS_PER_SECOND);
@@ -73,6 +74,7 @@ export class GalleryScene extends Phaser.Scene {
     const terrain = params.has('terrain');
     const vehicles = params.has('vehicles');
     const transitions = params.has('transitions');
+    const page = data.page ?? (params.get('transitions') === 'outcrops' ? OUTCROP_GALLERY_PAGE : 0);
     const trails = params.has('trails');
     const props = params.has('props');
     const finished = params.has('finished');
@@ -177,6 +179,7 @@ export class GalleryScene extends Phaser.Scene {
     select.style.cssText = 'min-width:0;max-width:100%;min-height:44px;font:16px system-ui;';
     select.add(new Option(str('gallery.transition.showcase'), '0'));
     select.add(new Option(str('gallery.transition.builtShowcase'), '1'));
+    select.add(new Option(str('gallery.transition.outcrops'), String(OUTCROP_GALLERY_PAGE)));
     for (let i = 1; i <= TRANSITION_PAIR_PAGES; i++) {
       const total = TRANSITION_PAIRS.length;
       const first = (i - 1) * TRANSITION_PAIRS_PER_PAGE + 1;

@@ -203,7 +203,7 @@ export class Minimap {
       ctx.fillRect(r.x, r.y, Math.max(r.w, u), Math.max(r.h, u));
     }
     for (const { kind, rect } of map.concealment ?? []) {
-      ctx.fillStyle = kind === 'bush' ? '#526e3b' : '#76553c';
+      ctx.fillStyle = kind === 'outcrop' ? '#828176' : kind === 'bush' ? '#526e3b' : '#76553c';
       ctx.fillRect(rect.x, rect.y, Math.max(rect.w, u), Math.max(rect.h, u));
     }
     ctx.restore();

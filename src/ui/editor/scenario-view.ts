@@ -3,7 +3,7 @@ import { SIGN_KINDS } from '../../content/sign-styles';
 import { TERRAIN_ART } from '../../content/terrain-art';
 import { assetUrl } from '../../render/assets/asset-urls';
 import { buildTerrainAtlas, loadTerrainImages } from '../../render/terrain/transition-atlas';
-import { drawConcealment, drawTrenchRims } from '../../render/terrain/concealment-art';
+import { drawConcealment, drawPaintedFeatures, drawTrenchRims } from '../../render/terrain/concealment-art';
 import { canvasConcealmentPainter } from '../../render/terrain/concealment-canvas';
 import { coverArtLayout } from '../../render/cover-art';
 import { scenarioTemplate, type ScenarioTemplate } from '../../gen/scenario-templates';
@@ -320,8 +320,8 @@ export class ScenarioView {
       const icon = tileStamp(terrainTiles[kind]);
       icon.setAttribute('aria-hidden', 'true');
       swatch.prepend(
-        kind === 'U' || kind === 'T'
-          ? this.concealmentThumbnail(kind === 'U' ? 'bush' : 'trench')
+        kind === 'U' || kind === 'T' || kind === 'O'
+          ? this.concealmentThumbnail(kind === 'O' ? 'outcrop' : kind === 'U' ? 'bush' : 'trench')
           : this.thumbnail(TERRAIN_ART[kind], icon),
       );
       paint.append(swatch);
@@ -515,13 +515,15 @@ export class ScenarioView {
     this.resizeButton.classList.toggle('pending', pending);
   }
 
-  private concealmentThumbnail(kind: 'bush' | 'trench'): HTMLCanvasElement {
+  private concealmentThumbnail(kind: ConcealmentArea['kind']): HTMLCanvasElement {
     const canvas = el('canvas');
     canvas.setAttribute('aria-hidden', 'true');
     canvas.width = canvas.height = 80;
     const ctx = canvas.getContext('2d')!;
     const rect = { x: 12, y: 12, w: 56, h: 56 };
-    drawConcealment(canvasConcealmentPainter(ctx), { id: kind, kind, rect });
+    const painter = canvasConcealmentPainter(ctx);
+    if (kind === 'outcrop') drawPaintedFeatures(painter, ['O'], 80);
+    else drawConcealment(painter, { id: kind, kind, rect });
     return canvas;
   }
 

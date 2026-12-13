@@ -1,6 +1,11 @@
 import { GROUND, GROUND_KINDS, type GroundKind } from '../../content/ground';
 import { str, strDynamic, type StringKey } from '../../content/strings';
-import { addPaintedBushes, addPaintedTrenches, maskRects } from '../../gen/assemble';
+import {
+  addPaintedBushes,
+  addPaintedOutcrops,
+  addPaintedTrenches,
+  maskRects,
+} from '../../gen/assemble';
 import type { MapDef } from '../../sim/world/map';
 
 const CELL = 64;
@@ -70,7 +75,27 @@ const naturalShowcase: readonly Sample[] = [
   bushSample('D', 'gallery.transition.bushDirt'),
 ];
 
-const FEATURED_SAMPLES = [naturalShowcase, concreteShowcase] as const;
+const rockShowcase: readonly Sample[] = [
+  {
+    label: str('gallery.transition.outcropGrass'),
+    rows: ['GGGGGG', 'GOOGGG', 'GOOOGG', 'GGOOOG', 'GGGGGG'],
+  },
+  {
+    label: str('gallery.transition.outcropSand'),
+    rows: ['SSSSSS', 'SOOSSS', 'SOOOSS', 'SSOOOS', 'SSSSSS'],
+  },
+  {
+    label: str('gallery.transition.outcropBush'),
+    rows: ['GGGGGG', 'GUUOGG', 'GUUOOG', 'GGUOGG', 'GGGGGG'],
+  },
+  {
+    label: str('gallery.transition.outcropWall'),
+    rows: ['DDDDDD', 'DKKODD', 'DKOODD', 'DDOOOD', 'DDDDDD'],
+  },
+];
+
+export const OUTCROP_GALLERY_PAGE = 2;
+const FEATURED_SAMPLES = [naturalShowcase, concreteShowcase, rockShowcase] as const;
 export const TRANSITION_FEATURE_PAGES = FEATURED_SAMPLES.length;
 
 export function transitionPairGallery(page: number) {
@@ -95,6 +120,7 @@ export function transitionPairGallery(page: number) {
   const rects = (kind: GroundKind) =>
     maskRects(width, height, CELL, (x, y) => cells[y]?.[x] === kind);
   addPaintedBushes(rects('U'), concealment);
+  addPaintedOutcrops(rects('O'), concealment);
   addPaintedTrenches(rects('T'), concealment);
   const map: MapDef = {
     id: 'transition-pair-gallery',

@@ -4,7 +4,7 @@ import {
   type TerrainAtlas,
   type TerrainImages,
 } from '../../render/terrain/transition-atlas';
-import { drawPaintedBushes } from '../../render/terrain/concealment-art';
+import { drawPaintedFeatures } from '../../render/terrain/concealment-art';
 import { canvasConcealmentPainter } from '../../render/terrain/concealment-canvas';
 import { terrainEdges, terrainSurfaceRows } from '../../render/terrain/transition-rules';
 
@@ -121,7 +121,7 @@ export class ScenarioGroundCache {
     }
     ctx.save();
     ctx.translate(-x * pixels, -y * pixels);
-    drawPaintedBushes(canvasConcealmentPainter(ctx), rows, pixels, {
+    drawPaintedFeatures(canvasConcealmentPainter(ctx), rows, pixels, {
       left: x,
       top: y,
       right: x + w,

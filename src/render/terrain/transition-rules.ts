@@ -13,6 +13,7 @@ export const TERRAIN_LAYERS: readonly GroundKind[] = [
   'B',
   'T',
   'U',
+  'O',
   'X',
 ];
 const rank = (kind: GroundKind) => TERRAIN_LAYERS.indexOf(kind);
@@ -56,16 +57,20 @@ export function kindAt(rows: readonly string[], x: number, y: number): GroundKin
   const kind = rows[y]?.[x];
   return kind !== undefined && isGroundKind(kind) ? kind : null;
 }
-/** Bush paint describes foliage. Infer the visible soil from the nearest natural ground. */
+export function isPaintedSurfaceFeature(kind: string | undefined): kind is 'U' | 'O' {
+  return kind === 'U' || kind === 'O';
+}
+
+/** Infer the soil beneath surface details from the nearest natural ground. */
 export function terrainSurfaceRows(rows: readonly string[]): readonly string[] {
-  if (!rows.some((row) => row.includes('U'))) return rows;
+  if (!rows.some((row) => /[UO]/.test(row))) return rows;
 
   const surfaces = rows.map((row) => [...row]);
   const queue: [number, number, string][] = [];
   const cardinal = NEIGHBOURS.slice(0, 4);
   rows.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
-      if (row[x] !== 'U') continue;
+      if (!isPaintedSurfaceFeature(row[x])) continue;
       for (const [dx, dy] of cardinal) {
         const soil = rows[y + dy]?.[x + dx];
         if (soil !== 'G' && soil !== 'D' && soil !== 'S') continue;
@@ -75,17 +80,17 @@ export function terrainSurfaceRows(rows: readonly string[]): readonly string[] {
       }
     }
   });
-  // Visit each bush cell once, in order of distance to a natural surface.
+  // Visit each feature cell once, in order of distance to a natural surface.
   for (let i = 0; i < queue.length; i++) {
     const [x, y, soil] = queue[i]!;
     for (const [dx, dy] of cardinal) {
       const row = surfaces[y + dy];
-      if (row?.[x + dx] !== 'U') continue;
+      if (!row || !isPaintedSurfaceFeature(row[x + dx])) continue;
       row[x + dx] = soil;
       queue.push([x + dx, y + dy, soil]);
     }
   }
-  return surfaces.map((row) => row.join('').replaceAll('U', 'G'));
+  return surfaces.map((row) => row.join('').replace(/[UO]/g, 'G'));
 }
 
 export function edgeStyle(kind: GroundKind, under: GroundKind): EdgeStyle {

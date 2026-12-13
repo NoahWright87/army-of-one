@@ -11,6 +11,7 @@ import {
 import type { Vec2 } from '../sim/core/vec';
 import {
   addPaintedBushes,
+  addPaintedOutcrops,
   addPaintedTrenches,
   maskRects,
   solidRects,
@@ -391,6 +392,11 @@ export function addScenarioPaintedConcealment(
   if (layout.ground.some((row) => row.includes('U')))
     addPaintedBushes(
       maskRects(cols, rows, cs, (x, y) => layout.ground[y]?.[x] === 'U').map(clip),
+      concealment,
+    );
+  if (layout.ground.some((row) => row.includes('O')))
+    addPaintedOutcrops(
+      maskRects(cols, rows, cs, (x, y) => layout.ground[y]?.[x] === 'O').map(clip),
       concealment,
     );
   if (layout.ground.some((row) => row.includes('T')))

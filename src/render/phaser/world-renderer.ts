@@ -51,7 +51,7 @@ import {
 } from '../../sim/world/atmosphere';
 import {
   drawConcealment,
-  drawPaintedBushes,
+  drawPaintedFeatures,
   drawTrenchRims,
   type ConcealmentPainter,
 } from '../terrain/concealment-art';
@@ -442,15 +442,15 @@ export class WorldRenderer {
     outline.lineStyle(2, 0x0e2a44, 0.9);
     for (const w of map.water)
       if (!isPaintedRect(map.ground, w, ['W'])) outline.strokeRect(w.x, w.y, w.w, w.h);
-    const paintedBushes = map.ground?.rows.some((row) => row.includes('U'));
-    if (map.concealment?.length || paintedBushes) {
+    const paintedFeatures = map.ground?.rows.some((row) => /[UO]/.test(row));
+    if (map.concealment?.length || paintedFeatures) {
       const g = scene.add.graphics().setDepth(DEPTH.walls - 0.6);
       const painter = graphicsConcealmentPainter(g);
-      if (paintedBushes && map.ground)
-        drawPaintedBushes(painter, map.ground.rows, map.ground.cellSize);
+      if (paintedFeatures && map.ground)
+        drawPaintedFeatures(painter, map.ground.rows, map.ground.cellSize);
       for (const area of map.concealment ?? []) {
         // The foliage pass draws the painted cells represented by these concealment rectangles.
-        if (paintedBushes && area.kind === 'bush' && area.id.startsWith('painted-bush-')) continue;
+        if (paintedFeatures && area.kind === 'bush' && area.id.startsWith('painted-bush-')) continue;
         drawConcealment(painter, area);
       }
     }
@@ -1873,6 +1873,12 @@ function graphicsConcealmentPainter(g: Phaser.GameObjects.Graphics): Concealment
     },
     circle(x, y, radius, color, alpha) {
       g.fillStyle(color, alpha).fillCircle(x, y, radius);
+    },
+    polygon(points, color, alpha) {
+      g.fillStyle(color, alpha).beginPath();
+      g.moveTo(points[0]!.x, points[0]!.y);
+      for (const point of points.slice(1)) g.lineTo(point.x, point.y);
+      g.closePath().fillPath();
     },
     line(ax, ay, bx, by, color, width) {
       g.lineStyle(width, color).lineBetween(ax, ay, bx, by);

@@ -114,6 +114,16 @@ export function moveInConcealment(
   const dir = { x: dx / length, y: dy / length };
   let allowed = length;
   for (const { kind, rect } of areas) {
+    if (kind === 'outcrop') {
+      if (rectContains(rect, s)) {
+        allowed = Math.min(allowed, length * tuning.concealment.outcrop.speed);
+      } else {
+        const entry = rayRect(s, dir, rect);
+        if (entry !== null && entry < length && rectContains(rect, next))
+          allowed = Math.min(allowed, entry + (length - entry) * tuning.concealment.outcrop.speed);
+      }
+      continue;
+    }
     if (kind !== 'bush') continue;
     if (rectContains(rect, s)) {
       const depth = depthInRect(s, rect);

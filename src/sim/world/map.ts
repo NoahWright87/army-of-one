@@ -173,9 +173,9 @@ export type CoverMaterial = 'fence' | 'sandbags' | 'halfWall' | 'window' | 'bunk
 
 export interface ConcealmentArea {
   id: string;
-  kind: 'bush' | 'trench';
+  kind: 'bush' | 'trench' | 'outcrop';
   rect: Rect;
-  /** Painted ground supplies the rim artwork for this section. */
+  /** Painted ground supplies the artwork for this section. */
   painted?: true;
 }
 

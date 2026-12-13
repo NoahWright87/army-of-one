@@ -1,6 +1,6 @@
 import { hash01 } from '../../sim/core/hash';
 import type { ConcealmentArea } from '../../sim/world/map';
-import { NEIGHBOURS } from './transition-rules';
+import { isPaintedSurfaceFeature, NEIGHBOURS } from './transition-rules';
 
 const CARDINAL = NEIGHBOURS.slice(0, 4);
 
@@ -24,6 +24,7 @@ export interface ConcealmentPainter {
     radius: number,
   ): void;
   circle(x: number, y: number, radius: number, color: number, alpha: number): void;
+  polygon(points: readonly { x: number; y: number }[], color: number, alpha: number): void;
   line(ax: number, ay: number, bx: number, by: number, color: number, width: number): void;
 }
 
@@ -35,6 +36,7 @@ export function drawConcealment(painter: ConcealmentPainter, area: ConcealmentAr
     painted,
     rect: { x, y, w, h },
   } = area;
+  if (kind === 'outcrop') return; // The ground grid supplies the rocks.
   if (painted) {
     painter.fillRect(x, y, w, h, 0x3f3028, 0.9);
   } else if (kind === 'trench') {
@@ -83,14 +85,41 @@ export function drawTrenchRims(
   }
 }
 
-/** Paint foliage over the soil, with open gaps and a few leaves past exposed edges. */
-export function drawPaintedBushes(
+function drawStone(
+  painter: ConcealmentPainter,
+  x: number,
+  y: number,
+  radius: number,
+  seed: string,
+): void {
+  const rotation = hash01(seed) * Math.PI * 2;
+  const edge = Array.from({ length: 5 }, (_, i) => {
+    const angle = rotation + (i * Math.PI * 2) / 5;
+    const size = radius * (0.8 + hash01(`${seed}:corner:${i}`) * 0.26);
+    return { x: x + Math.cos(angle) * size, y: y + Math.sin(angle) * size * 0.81 };
+  });
+  const apex = { x: x - radius * 0.15, y: y - radius * 0.33 };
+  painter.polygon(
+    edge.map((point) => ({ x: point.x + radius * 0.15, y: point.y + radius * 0.27 })),
+    0x272724,
+    0.56,
+  );
+  painter.polygon(edge, 0x504f48, 1);
+  edge.forEach((a, i) => {
+    const b = edge[(i + 1) % edge.length]!;
+    const light = a.y + b.y < 2 * y;
+    painter.polygon([apex, a, b], light ? 0xa5a291 : 0x716f62, 1);
+  });
+}
+
+/** Paint foliage and scattered stones over the soil, with open gaps at the edges. */
+export function drawPaintedFeatures(
   painter: ConcealmentPainter,
   rows: readonly string[],
   size: number,
   bounds = { left: 0, top: 0, right: rows[0]?.length ?? 0, bottom: rows.length },
 ): void {
-  const clump = (x: number, y: number, radius: number, seed: string) => {
+  const foliage = (x: number, y: number, radius: number, seed: string) => {
     const angle = hash01(seed) * Math.PI * 2;
     const dx = Math.cos(angle) * radius;
     const dy = Math.sin(angle) * radius;
@@ -104,15 +133,27 @@ export function drawPaintedBushes(
   for (let y = Math.max(0, bounds.top - 1); y < Math.min(rows.length, bounds.bottom + 1); y++) {
     const row = rows[y]!;
     for (let x = Math.max(0, bounds.left - 1); x < Math.min(row.length, bounds.right + 1); x++) {
-      if (row[x] !== 'U') continue;
-      const seed = `bush:${x}:${y}`;
+      const kind = row[x];
+      if (!isPaintedSurfaceFeature(kind)) continue;
+      const rocky = kind === 'O';
+      const clump = rocky
+        ? (cx: number, cy: number, radius: number, seed: string) =>
+            drawStone(painter, cx, cy, radius, seed)
+        : foliage;
+      const seed = `${rocky ? 'outcrop' : 'bush'}:${x}:${y}`;
       const cx = x + 0.43 + hash01(`${seed}:x`) * 0.14;
       const cy = y + 0.43 + hash01(`${seed}:y`) * 0.14;
       clump(cx * size, cy * size, size * 0.25, seed);
-      if (row[x + 1] === 'U' && rows[y + 1]?.[x] === 'U' && rows[y + 1]?.[x + 1] === 'U')
+      if (
+        !rocky &&
+        row[x + 1] === kind &&
+        rows[y + 1]?.[x] === kind &&
+        rows[y + 1]?.[x + 1] === kind
+      )
         clump((x + 1) * size, (y + 1) * size, size * 0.23, `${seed}:junction`);
-      for (let i = 0; i < 5; i++) {
-        const angle = ((i + hash01(`${seed}:${i}:angle`) * 0.65) * Math.PI * 2) / 5;
+      const count = rocky ? 3 : 5;
+      for (let i = 0; i < count; i++) {
+        const angle = ((i + hash01(`${seed}:${i}:angle`) * 0.65) * Math.PI * 2) / count;
         const offset = 0.2 + hash01(`${seed}:${i}:offset`) * 0.095;
         const radius = (0.13 + hash01(`${seed}:${i}:radius`) * 0.055) * size;
         clump(
@@ -126,8 +167,8 @@ export function drawPaintedBushes(
         const neighbour = rows[y + dy]?.[x + dx];
         const edgeSeed = `${seed}:${dx}:${dy}`;
         const tangent = (hash01(edgeSeed) - 0.5) * 0.48;
-        if (neighbour === 'U') {
-          if (dx + dy > 0)
+        if (neighbour === kind) {
+          if (!rocky && dx + dy > 0)
             clump((x + 0.5 + dx * 0.5) * size, (y + 0.5 + dy * 0.5) * size, size * 0.18, edgeSeed);
         } else if (neighbour === 'G' || neighbour === 'D' || neighbour === 'S') {
           clump(

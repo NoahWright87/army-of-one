@@ -23,6 +23,20 @@ export const terrainTiles: Record<GroundKind, Tile> = {
       '..###...',
     ],
   },
+  O: {
+    background: '#6c634a',
+    ink: '#c3bba1',
+    marks: [
+      '........',
+      '.##.....',
+      '###..#..',
+      '....###.',
+      '....##..',
+      '..##....',
+      '.###....',
+      '........',
+    ],
+  },
   G: {
     background: '#527c3c',
     ink: '#688e47',
