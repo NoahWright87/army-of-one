@@ -634,3 +634,41 @@ export function blockToJson(block: BlockDef): string {
     `  "groups": [${groups ? `\n${groups}\n  ` : ''}]\n}\n`
   );
 }
+
+// ---------------------------------------------------------------------------------------------
+// (PHASE23) Many blocks in one file: My blocks' Export all, and what a set of blocks is handed
+// over as to become the official ones.
+
+export const BUNDLE_FORMAT = 'army-of-one-blocks';
+
+/** Every block in one JSON file. */
+export function blocksToBundle(blocks: readonly BlockDef[]): string {
+  return `${JSON.stringify({ format: BUNDLE_FORMAT, v: 1, blocks }, null, 1)}\n`;
+}
+
+/**
+ * The blocks in a file: an Export all, a list of blocks, or one block. Blocks that don't read are
+ * counted, not returned. Null if the file isn't JSON or holds no blocks at all.
+ */
+export function parseBundle(text: string): { blocks: BlockDef[]; bad: number } | null {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const list: unknown[] = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object' && (raw as { format?: unknown }).format === BUNDLE_FORMAT
+      ? (((raw as { blocks?: unknown }).blocks as unknown[]) ?? [])
+      : [raw];
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const blocks: BlockDef[] = [];
+  let bad = 0;
+  for (const item of list) {
+    const res = parseBlockObject(item);
+    if (res.ok) blocks.push(res.block);
+    else bad++;
+  }
+  return blocks.length || bad ? { blocks, bad } : null;
+}

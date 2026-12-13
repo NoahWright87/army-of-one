@@ -5,7 +5,9 @@ import { createWorld, step } from '../../sim/sim';
 import { validateMap } from '../../sim/world/map';
 import {
   BLOCK_VERSION,
+  blocksToBundle,
   blockToJson,
+  parseBundle,
   newBlock,
   parseBlock,
   validateBlock,
@@ -227,5 +229,18 @@ describe('waterRects', () => {
       { x: 10, y: 0, w: 20, h: 20 },
       { x: 0, y: 20, w: 10, h: 10 },
     ]);
+  });
+});
+
+describe('(PHASE23) many blocks in one file', () => {
+  it('Export all reads back; a list or one block reads too; bad entries are counted', () => {
+    const a = newBlock('a', 'A');
+    const b = { ...fort(), id: 'b' };
+    const res = parseBundle(blocksToBundle([a, b]));
+    expect(res?.blocks.map((x) => x.id)).toEqual(['a', 'b']);
+    expect(res?.bad).toBe(0);
+    expect(parseBundle(JSON.stringify([a, { nope: 1 }]))).toMatchObject({ bad: 1 });
+    expect(parseBundle(blockToJson(a))?.blocks).toHaveLength(1);
+    expect(parseBundle('not json')).toBeNull();
   });
 });

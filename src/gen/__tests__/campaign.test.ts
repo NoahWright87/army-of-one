@@ -22,10 +22,14 @@ import {
   roleTechCost,
   difficultyOpen,
   withDifficulty,
+  withBlockSet,
+  blockSetWarnings,
+  campaignBlocks,
   type CampaignState,
   type LevelResult,
 } from '../campaign';
 import { generateWorld } from '../world';
+import { newBlock } from '../block';
 
 const world = generateWorld(OFFICIAL_BLOCKS, { seed: 11 });
 const MIN = 60 * 60; // ticks per minute
@@ -280,5 +284,43 @@ describe('difficulty (PHASE16, [D134])', () => {
     const old = JSON.parse(JSON.stringify(normal));
     delete old.difficulty;
     expect(parseCampaign(old)?.difficulty).toBe('normal');
+  });
+});
+
+describe('(PHASE23) block sets ([D177])', () => {
+  const mine = [
+    { ...newBlock('my-hq', 'HQ'), role: 'hq' as const },
+    { ...newBlock('my-start', 'Start'), role: 'start' as const },
+    newBlock('my-field', 'Field'),
+  ];
+  it('official, official + mine, only mine; chosen before the first attack only', () => {
+    const c = newCampaign(7, mine, 'normal', 'mine');
+    expect(campaignBlocks(c).map((b) => b.id)).toEqual(['my-hq', 'my-start', 'my-field']);
+    const mixed = withBlockSet(c, 'mixed', mine);
+    expect(campaignBlocks(mixed).length).toBe(OFFICIAL_BLOCKS.length + 3);
+    const official = withBlockSet(c, 'official', mine);
+    expect(official.blocks).toEqual([]);
+    expect(campaignBlocks(official).length).toBe(OFFICIAL_BLOCKS.length);
+    // Not without saved blocks, and not once a level has been taken.
+    expect(withBlockSet(newCampaign(7), 'mine', []).blockSet).toBe('official');
+    expect(withBlockSet({ ...c, taken: [0] }, 'official', mine).blockSet).toBe('mine');
+  });
+
+  it('warns what a set lacks', () => {
+    expect(blockSetWarnings(mine)).toEqual(['campaign.blocks.few']);
+    expect(blockSetWarnings([newBlock('x', 'x')])).toEqual([
+      'campaign.blocks.noHq',
+      'campaign.blocks.noStart',
+      'campaign.blocks.few',
+    ]);
+  });
+
+  it('old saves keep their blocks: includeMine became official + mine', () => {
+    const c = newCampaign(7, mine, 'normal', 'mixed');
+    const { blockSet: _b, ...rest } = c;
+    void _b;
+    expect(
+      parseCampaign(JSON.parse(JSON.stringify({ ...rest, includeMine: true })))?.blockSet,
+    ).toBe('mixed');
   });
 });

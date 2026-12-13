@@ -1016,6 +1016,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D176] The seed tag.** Preview builds show the campaign seed and level (or a random level's
   seed) at the bottom of the screen, to report exactly which map was played; off in the released
   game, F2 → Debug → "Show seed" either way.
+- **[D177] A campaign's block set.** Picked on the campaign map before the first attack, like the
+  difficulty: **Official**, **Official + mine** or **Only mine** (your saved blocks, copied into
+  the campaign when picked). Only mine warns when the set has no Enemy HQ or Player start block,
+  or few blocks. My blocks has **Export all** / **Import…**: every block in one file
+  (`army-of-one-blocks`), which is also how a set of blocks is handed over to become the official
+  ones.
 - **[D173] The campaign always goes on.** If no entrance leads into a level (seams follow the
   terrain, so it can happen), its widest crossing is opened anyway, and the world viewer says
   where, so the block that needs an entrance can be fixed.

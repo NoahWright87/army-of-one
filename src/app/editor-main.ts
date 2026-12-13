@@ -10,7 +10,15 @@
  */
 import { OFFICIAL_BLOCKS } from '../content/blocks';
 import { str, type StringKey } from '../content/strings';
-import { blockToJson, isScenario, newBlock, parseBlock, type BlockDef } from '../gen/block';
+import {
+  blocksToBundle,
+  blockToJson,
+  isScenario,
+  newBlock,
+  parseBlock,
+  parseBundle,
+  type BlockDef,
+} from '../gen/block';
 import { layoutToBlock, parseScenarioLayout } from '../gen/scenario-layout';
 import { scenarioTemplate, type ScenarioTemplate } from '../gen/scenario-templates';
 import { countFits, EdgeMatcher, sidePieceSets } from '../gen/edges';
@@ -247,6 +255,41 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
       view.refresh();
     },
     budgetChanged: (budget) => writePlayBudget(budget),
+    exportAll: () => {
+      const blob = new Blob([blocksToBundle(lib.blocks)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'army-of-one-blocks.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    },
+    importAll: (file) => {
+      void file.text().then((text) => {
+        const res = parseBundle(text);
+        if (!res || res.blocks.length === 0) {
+          window.alert(str('editor.importNone'));
+          return;
+        }
+        let added = 0;
+        let renamed = 0;
+        let skipped = res.bad;
+        for (const b of res.blocks) {
+          const same = lib.blocks.find((x) => x.id === b.id);
+          if (same && blockToJson(same) === blockToJson(b)) {
+            skipped++; // already there
+            continue;
+          }
+          const id = taken(b.id) ? freeId(b.id) : b.id;
+          if (id !== b.id) renamed++;
+          lib.blocks.push({ ...b, id });
+          added++;
+        }
+        writeLibrary(lib);
+        poolSides = null;
+        window.alert(str('editor.imported', { n: added, renamed, skipped }));
+        view.refresh();
+      });
+    },
     exit: () => go({}),
     playLevel: () => go({ mission: genMissionId(Math.floor(Math.random() * 1e9)), pool: 'mine' }),
     openGraph: () =>

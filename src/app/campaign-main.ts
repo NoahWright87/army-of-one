@@ -11,6 +11,9 @@ import {
   campaignBudget,
   campaignWon,
   difficultyOpen,
+  withBlockSet,
+  blockSetWarnings,
+  campaignBlocks,
   enemyGrowth,
   heldSet,
   hqLevel,
@@ -33,6 +36,7 @@ import { browserStorage } from './storage';
 import {
   campaignWorld,
   createCampaign,
+  myCampaignBlocks,
   prepareCampaignBattle,
   openMainMenu,
   readCampaign,
@@ -87,7 +91,8 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       if (url) enterBattle(url, true);
     },
     newCampaign: () => {
-      state = createCampaign();
+      // The same block set as the campaign before.
+      state = createCampaign(state.blockSet);
       show();
     },
     menu: openMainMenu,
@@ -98,6 +103,11 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     },
     setDifficulty: (d) => {
       state = withDifficulty(state, d);
+      writeCampaign(state);
+      show();
+    },
+    setBlockSet: (set) => {
+      state = withBlockSet(state, set, myCampaignBlocks());
       writeCampaign(state);
       show();
     },
@@ -135,6 +145,11 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
         roleCosts: Object.fromEntries(lockedRoles().map((r) => [r, roleTechCost(r)])),
         difficulty: state.difficulty,
         difficultyOpen: difficultyOpen(state),
+        blocks: {
+          set: state.blockSet,
+          mine: myCampaignBlocks().length,
+          warnings: state.blockSet === 'mine' ? blockSetWarnings(campaignBlocks(state)) : [],
+        },
       },
       keepScroll,
     );

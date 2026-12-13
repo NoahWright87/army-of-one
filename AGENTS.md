@@ -242,6 +242,11 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   required, no two within `carve.captureSpacingBlocks` blocks nor `carve.captureFromWayTiles` of a
   way in or out (`world.captures`); no key position. Most official blocks carry one ([D174]).
   Levels whose ways bunch are merged or thinned (`carve.minWaySpread`, `minWayGap`, [D175]).
+- Block sets and export ([D177]): the campaign map's ⚙ panel picks Official / Official + mine /
+  Only mine before the first attack (`CampaignState.blockSet`, `withBlockSet`, `campaignBlocks`);
+  My blocks' **Export all** / **Import…** read and write `blocksToBundle` / `parseBundle`
+  (`src/gen/block.ts`). To make a handed-over set official: split it into
+  `src/content/blocks/<id>.json` and list them in its `index.ts`.
 - Seed tag ([D176]): preview builds show the campaign seed and level at the bottom of the screen
   (`src/ui/hud/seed-tag.ts`; F2 → Debug → "Show seed"; `BuildInfo.preview` from `vite.config.ts`).
 - Generated levels (PHASE13-b): `?mission=gen-<seed>` (or `gen-<seed>-<budget>`) stitches official

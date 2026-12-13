@@ -1324,6 +1324,8 @@ export const BLOCK_TUNING = {
   },
   /** (PHASE13-d, PHASE14) A random campaign across a world map ([D106], [D116]–[D126]). */
   campaign: {
+    /** (PHASE23) A block set smaller than this gets a warning: too few to vary a world. */
+    fewBlocks: 10, // TUNE
     /**
      * Enemy funds ([D119], [Q60]): a level's budget moves from its own toward its full budget
      * as campaign battle time adds up, reaching full after this many minutes.

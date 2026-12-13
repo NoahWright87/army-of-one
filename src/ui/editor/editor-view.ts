@@ -106,6 +106,10 @@ export interface EditorActions {
   openGraph(): void;
   /** The budget slider moved (saved for Play). */
   budgetChanged(budget: number | null): void;
+  /** Downloads every block and scenario in My blocks as one file. */
+  exportAll(): void;
+  /** Adds the blocks in a file (an export, or one block) to My blocks. */
+  importAll(file: File): void;
 }
 
 const css = `
@@ -1221,6 +1225,18 @@ export class EditorView {
       b.onclick = run;
       return b;
     };
+    // Import: a file of blocks (Export all) or one block, added to My blocks.
+    const picker = el('input');
+    picker.type = 'file';
+    picker.accept = '.json,application/json';
+    picker.hidden = true;
+    picker.onchange = () => {
+      const f = picker.files?.[0];
+      picker.value = '';
+      if (!f) return;
+      this.actions.importAll(f);
+      setTimeout(() => overlay.replaceChildren(render(), picker), 300);
+    };
     const render = () => {
       const { official, custom, current } = this.actions.library();
       const panel = el('div', 'panel');
@@ -1240,6 +1256,8 @@ export class EditorView {
           this.actions.openGraph();
         }),
         button('editor.playLevel', () => this.actions.playLevel(), 'go'),
+        button('editor.exportAll', () => this.actions.exportAll()),
+        button('editor.importAll', () => picker.click()),
         button('editor.close', close),
       );
       panel.append(header, el('p', 'hint', str('editor.libraryHint')));
@@ -1285,7 +1303,7 @@ export class EditorView {
       }
       return panel;
     };
-    overlay.append(render());
+    overlay.append(render(), picker);
     document.body.append(overlay);
   }
 

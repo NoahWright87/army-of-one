@@ -9,9 +9,11 @@ import {
   newCampaign,
   parseCampaign,
   startLevel,
+  type BlockSet,
   type CampaignState,
   type LevelSettings,
 } from '../gen/campaign';
+import type { BlockDef } from '../gen/block';
 import { generateWorld, type GeneratedWorld } from '../gen/world';
 import type { MapDef } from '../sim/world/map';
 import { generationPool, worldFor, worldLevelMissionId } from './editor-storage';
@@ -49,10 +51,20 @@ export function campaignIncludesMine(): boolean {
 }
 
 /** A new campaign on a random seed, keeping copies of your blocks if it uses them ([D126]). */
-export function createCampaign(): CampaignState {
+/** (PHASE23) Your saved blocks a campaign can use: valid ones, not scenarios ([D177]). */
+export function myCampaignBlocks(): BlockDef[] {
   const official = new Set(OFFICIAL_BLOCKS.map((b) => b.id));
-  const mine = campaignIncludesMine() ? generationPool().filter((b) => !official.has(b.id)) : [];
-  const c = newCampaign(Math.floor(Math.random() * 1e9), mine);
+  return generationPool().filter((b) => !official.has(b.id));
+}
+
+/**
+ * A new campaign on a fresh seed. Its block set is `set` (the last campaign's), else official +
+ * yours when the world viewer's "Use my saved blocks too" is on; official without saved blocks.
+ */
+export function createCampaign(set?: BlockSet): CampaignState {
+  const mine = myCampaignBlocks();
+  const blockSet: BlockSet = set ?? (campaignIncludesMine() ? 'mixed' : 'official');
+  const c = newCampaign(Math.floor(Math.random() * 1e9), mine, 'normal', blockSet);
   writeCampaign(c);
   return c;
 }
@@ -60,8 +72,8 @@ export function createCampaign(): CampaignState {
 /** The campaign's world, from the blocks it keeps (cached). */
 const worlds = new Map<string, GeneratedWorld>();
 export function campaignWorld(c: CampaignState): GeneratedWorld {
-  if (!c.includeMine) return worldFor(c.seed, false);
-  const key = `${c.seed}:${c.blocks.map((b) => b.id).join(',')}`;
+  if (c.blockSet === 'official' || c.blocks.length === 0) return worldFor(c.seed, false);
+  const key = `${c.seed}:${c.blockSet}:${c.blocks.map((b) => b.id).join(',')}`;
   let w = worlds.get(key);
   if (!w) {
     w = generateWorld(campaignBlocks(c), { seed: c.seed });

@@ -77,15 +77,23 @@ export interface LevelResult {
   settings?: LevelSettings;
 }
 
+/**
+ * (PHASE23, [D177]) Which blocks a campaign's world is made from: the official ones, the official
+ * ones and yours, or only yours.
+ */
+export type BlockSet = 'official' | 'mixed' | 'mine';
+export const BLOCK_SETS: readonly BlockSet[] = ['official', 'mixed', 'mine'];
+const isBlockSet = (v: unknown): v is BlockSet => BLOCK_SETS.includes(v as BlockSet);
+
 export interface CampaignState {
   version: typeof CAMPAIGN_VERSION;
   /** The world's seed. */
   seed: number;
-  /** Whether the world uses your saved blocks as well as the official ones. */
-  includeMine: boolean;
+  /** (PHASE23) Which blocks the world is made from ([D177]). */
+  blockSet: BlockSet;
   /** (PHASE16) Easy / Normal / Hard ([D134]): fixed once a level has been attacked. */
   difficulty: Difficulty;
-  /** Copies of your blocks the world was made from ([D126]); empty without `includeMine`. */
+  /** Copies of your blocks the world was made from ([D126]); empty for the official set. */
   blocks: BlockDef[];
   /** Levels taken, in the order they were taken. */
   taken: number[];
@@ -113,13 +121,15 @@ export function newCampaign(
   seed: number,
   myBlocks: readonly BlockDef[] = [],
   difficulty: Difficulty = 'normal',
+  blockSet: BlockSet = myBlocks.length > 0 ? 'mixed' : 'official',
 ): CampaignState {
+  const set = myBlocks.length > 0 ? blockSet : 'official';
   return {
     version: CAMPAIGN_VERSION,
     seed: seed >>> 0,
-    includeMine: myBlocks.length > 0,
+    blockSet: set,
     difficulty,
-    blocks: myBlocks.map((b) => structuredClone(b)),
+    blocks: set === 'official' ? [] : myBlocks.map((b) => structuredClone(b)),
     taken: [],
     money: DIFFICULTY[difficulty].startMoney,
     incomeBonus: 0,
@@ -133,10 +143,46 @@ export function newCampaign(
   };
 }
 
-/** The blocks this campaign's world is made from: official + the copies it keeps ([D126]). */
+/**
+ * The blocks this campaign's world is made from ([D126], [D177]): the official ones, plus or
+ * instead of the copies of yours it keeps.
+ */
 export function campaignBlocks(c: CampaignState): BlockDef[] {
   const official = new Set(OFFICIAL_BLOCKS.map((b) => b.id));
-  return [...OFFICIAL_BLOCKS, ...c.blocks.filter((b) => !official.has(b.id))];
+  const mine = c.blocks.filter((b) => !official.has(b.id));
+  if (c.blockSet === 'mine' && mine.length) return mine;
+  if (c.blockSet === 'official') return [...OFFICIAL_BLOCKS];
+  return [...OFFICIAL_BLOCKS, ...mine];
+}
+
+/**
+ * (PHASE23, [D177]) The campaign on another block set: only before any level is attacked (it
+ * makes a different world from the same seed). `mine` are your usable saved blocks, copied in.
+ */
+export function withBlockSet(
+  state: CampaignState,
+  set: BlockSet,
+  mine: readonly BlockDef[],
+): CampaignState {
+  if (!difficultyOpen(state) || state.blockSet === set) return state;
+  if (set !== 'official' && mine.length === 0) return state;
+  return {
+    ...state,
+    blockSet: set,
+    blocks: set === 'official' ? [] : mine.map((b) => structuredClone(b)),
+  };
+}
+
+/**
+ * (PHASE23) What a block set lacks for a good campaign, as strings.ts keys: an enemy HQ block, a
+ * player start block, enough blocks to vary. The world is still made without them (stand-ins).
+ */
+export function blockSetWarnings(blocks: readonly BlockDef[]): string[] {
+  const out: string[] = [];
+  if (!blocks.some((b) => b.role === 'hq')) out.push('campaign.blocks.noHq');
+  if (!blocks.some((b) => b.role === 'start')) out.push('campaign.blocks.noStart');
+  if (blocks.length < BLOCK_TUNING.campaign.fewBlocks) out.push('campaign.blocks.few');
+  return out;
 }
 
 // ---------- Parsing ----------
@@ -237,7 +283,8 @@ export function parseCampaign(raw: unknown): CampaignState | null {
   return {
     version: CAMPAIGN_VERSION,
     seed: o.seed >>> 0,
-    includeMine: o.includeMine === true,
+    // Saved before PHASE23: `includeMine` said official + yours, or official only.
+    blockSet: isBlockSet(o.blockSet) ? o.blockSet : o.includeMine === true ? 'mixed' : 'official',
     // Absent in campaigns saved before PHASE16: Normal.
     difficulty: isDifficulty(o.difficulty) ? o.difficulty : 'normal',
     blocks,
