@@ -10,10 +10,10 @@ export const TERRAIN_LAYERS: readonly GroundKind[] = [
   'R',
   'C',
   'K',
-  'X',
   'B',
   'T',
   'U',
+  'X',
 ];
 const rank = (kind: GroundKind) => TERRAIN_LAYERS.indexOf(kind);
 export const NEIGHBOURS = [
@@ -40,7 +40,7 @@ const CORNERS = [
   [SE, S, E],
   [SW, S, W],
 ] as const;
-export type EdgeStyle = 'natural' | 'shore' | 'hard' | 'rock' | 'concrete-shore';
+export type EdgeStyle = 'natural' | 'shore' | 'hard' | 'rock' | 'concrete-shore' | 'wall';
 
 /** A diagonal contributes only when neither adjoining edge already covers that corner. */
 export function canonicalMask(mask: number): number {
@@ -90,7 +90,8 @@ export function terrainSurfaceRows(rows: readonly string[]): readonly string[] {
 
 export function edgeStyle(kind: GroundKind, under: GroundKind): EdgeStyle {
   if (kind === 'C' && under === 'W') return 'concrete-shore';
-  if (kind === 'R' || kind === 'C' || kind === 'X' || kind === 'B') return 'hard';
+  if (kind === 'X') return 'wall';
+  if (kind === 'R' || kind === 'C' || kind === 'B') return 'hard';
   if (kind === 'K') return 'rock';
   return under === 'W' ? 'shore' : 'natural';
 }
@@ -115,8 +116,9 @@ export function terrainEdges(rows: readonly string[], x: number, y: number): Ter
 /** Signed distance inside the foreground fringe, in cell units. A narrow antialias edge,
  * rather than a broad colour gradient, cuts the actual neighbouring texture into the cell. */
 export function transitionDistance(mask: number, x: number, y: number, style: EdgeStyle): number {
-  const hard = style === 'hard' || style === 'concrete-shore';
-  const width = hard ? 0.045 : style === 'rock' ? 0.14 : 0.19;
+  const wall = style === 'wall';
+  const hard = wall || style === 'hard' || style === 'concrete-shore';
+  const width = wall || style === 'rock' ? 0.14 : hard ? 0.045 : 0.19;
   const rough = hard
     ? 0
     : (Math.sin(x * Math.PI * 10) * Math.sin(y * Math.PI * 6) +

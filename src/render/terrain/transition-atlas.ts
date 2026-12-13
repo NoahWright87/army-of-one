@@ -72,6 +72,18 @@ export function buildTerrainAtlas(images: TerrainImages): TerrainAtlas {
         const k = (y * TILE + x) * 4,
           d = shape[y * TILE + x]!;
         const alpha = Math.max(0, Math.min(1, d * TILE + 0.5));
+        // A square cap over a dark face makes a wall read as raised above the floor.
+        if (style === 'wall') {
+          const color = d >= 0.102 ? [143, 149, 149] : [25, 30, 33];
+          const mix = d >= 0.102 ? 0.7 : 0.74;
+          for (let channel = 0; channel < 3; channel++)
+            pixels.data[k + channel] = Math.round(
+              pixels.data[k + channel]! * (1 - mix) + color[channel]! * mix,
+            );
+          const shadow = Math.max(0, 1 + Math.min(0, d) / 0.045) * 0.46;
+          pixels.data[k + 3] = Math.round(Math.max(alpha, shadow) * 255);
+          continue;
+        }
         // Keep the slab square. Tint the water just outside its edge, then leave a small gap
         // before the broken ripple. The periodic pattern meets at opposite cell borders.
         if (style === 'concrete-shore' && d < 0) {

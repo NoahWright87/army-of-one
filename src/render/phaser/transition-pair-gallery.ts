@@ -37,8 +37,8 @@ const concreteShowcase: readonly Sample[] = [
     rows: ['GGCCCC', 'GGCCCC', 'GGCWWW', 'GWWWWW', 'WWWWWW'],
   },
   {
-    label: str('gallery.transition.island'),
-    rows: ['WWWWWW', 'WWSSWW', 'WSSGSW', 'WWSSWW', 'WWWWWW'],
+    label: str('gallery.transition.wallFloor'),
+    rows: ['CCCCCC', 'CXXXCC', 'CCCXCC', 'CCCXCC', 'CCCCCC'],
   },
   {
     label: str('gallery.transition.crossing'),

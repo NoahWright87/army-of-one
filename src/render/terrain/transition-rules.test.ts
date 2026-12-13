@@ -65,6 +65,15 @@ describe('automatic terrain transitions', () => {
       transitionDistance(N | W, 0.09, 0.09, 'hard'),
     );
   });
+  it('draws a square raised wall edge over flat and built ground', () => {
+    for (const ground of ['C', 'R', 'B', 'T', 'W'])
+      expect(terrainEdges(['XX', ground.repeat(2)], 0, 1)).toEqual([
+        { kind: 'X', mask: N, style: 'wall' },
+      ]);
+    expect(transitionDistance(N | W, 0.18, 0.18, 'wall')).toBeLessThan(0);
+    expect(transitionDistance(N, 0.5, 0.09, 'wall')).toBeGreaterThan(0);
+    expect(transitionDistance(N, 0.5, 0.09, 'hard')).toBeLessThan(0);
+  });
   it('selects a natural bank on every side and around a diagonal corner', () => {
     expect(terrainEdges(['GGG', 'GWG', 'GGG'], 1, 1)).toEqual([
       { kind: 'G', mask: N | E | S | W, style: 'shore' },
