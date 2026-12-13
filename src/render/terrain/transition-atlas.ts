@@ -69,7 +69,21 @@ export function buildTerrainAtlas(images: TerrainImages): TerrainAtlas {
         const k = (y * TILE + x) * 4,
           d = shape[y * TILE + x]!;
         const alpha = Math.max(0, Math.min(1, d * TILE + 0.5));
-        // Symmetric material edges: a thin bank/foam line, rock rim or built-surface outline.
+        // Keep the slab square. Tint the water just outside its edge, then leave a small gap
+        // before the broken ripple. The periodic pattern meets at opposite cell borders.
+        if (style === 'concrete-shore' && d < 0) {
+          const u = (x + 0.5) / TILE;
+          const v = (y + 0.5) / TILE;
+          const wave = Math.sin(u * Math.PI * 6) * Math.sin(v * Math.PI * 6);
+          const shadow = Math.max(0, 1 + d / 0.041) * 0.9;
+          const ripple =
+            Math.max(0, 1 - Math.abs(d + 0.075 + wave * 0.012) / 0.022) * (0.3 + wave * 0.2);
+          const color = shadow > 0 ? [14, 33, 43] : [161, 198, 200];
+          for (let channel = 0; channel < 3; channel++) pixels.data[k + channel] = color[channel]!;
+          pixels.data[k + 3] = Math.round(Math.max(shadow, ripple) * 255);
+          continue;
+        }
+        // A thin bank/foam line, rock rim or built-surface outline.
         if (style === 'shore' && Math.abs(d) < 0.045) {
           const col = d < 0.012 ? [187, 194, 163] : [155, 133, 91];
           const mix = 0.65;

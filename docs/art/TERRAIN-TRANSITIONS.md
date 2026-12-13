@@ -18,7 +18,8 @@ previously showed only flat colours; it now previews the same textured transitio
   same rule; no hand-selected edge tiles are saved in the map.
 - Masks cut the **actual neighbouring texture** into the fringe. Natural edges have a narrow,
   irregular antialiased silhouette; road/concrete/bridge/wall edges stay straight; rock has a
-  dark rim. Land on water uses a small bank/foam accent. This is not a broad crossfade.
+  dark rim. Natural land on water gets a small bank accent. Concrete keeps a square edge
+  against water, with a dark waterline and a broken ripple on the water side.
 - A shared runtime atlas contains the textured mask variants, including four source-image
   phases so a repeating texture continues across cell boundaries. Border pixels are extruded
   into its gutters to prevent filtering seams. Geometry is calculated once per shape/style.
@@ -48,8 +49,10 @@ Small world-map/minimap diagrams retain their existing terrain colours for reada
 
 ## Review and verification
 
-- `?scene=gallery&transitions=1`: inside/outside corners, islands, bays, a beach, road bend,
-  bridge and mixed surfaces through the real renderer.
+- `?scene=gallery&transitions=1`: start with concrete and water, a three-material junction,
+  an island and a crossing. Use the page controls to inspect a straight edge and corners for
+  every terrain pair through the game renderer.
+- `?scene=gallery&transitions=examples`: the larger corner, bay, beach and road fixtures.
 - `?scene=editor`: paint Grass/Dirt/Sand/Water/etc.; neighbours update immediately. Undo/redo
   and Play this block keep the same painted terrain types.
 - `?scene=gallery&terrain=1`: all nine material swatches with transitions at their boundaries.

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { advance, createFixedStepper, type FixedStepper } from '../../app/fixed-step';
+import { str } from '../../content/strings';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { hashState } from '../../sim/core/hash';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
@@ -37,6 +38,12 @@ import {
   TRANSITION_CAPTIONS,
   transitionGalleryView,
 } from './transition-gallery';
+import {
+  TRANSITION_PAIR_PAGES,
+  TRANSITION_PAIRS,
+  TRANSITION_PAIRS_PER_PAGE,
+  transitionPairGallery,
+} from './transition-pair-gallery';
 
 /**
  * `?scene=gallery`: renders the hand-written fixture (one of every entity kind and soldier
@@ -54,8 +61,9 @@ export class GalleryScene extends Phaser.Scene {
     super('gallery');
   }
 
-  create(): void {
+  create({ page = 0 }: { page?: number } = {}): void {
     const { display } = this.services;
+    this.tick = 0;
     this.stepper = createFixedStepper(TICKS_PER_SECOND);
     const params = new URLSearchParams(window.location.search);
     const infantry = params.has('infantry');
@@ -99,6 +107,11 @@ export class GalleryScene extends Phaser.Scene {
     if (trails) this.makeView = trailGalleryView;
     if (props) this.makeView = propsGalleryView;
     if (finished) this.makeView = finishedGalleryView;
+    const pairs =
+      transitions && params.get('transitions') !== 'examples' && !trails && !props && !finished
+        ? transitionPairGallery(page)
+        : null;
+    if (pairs) this.galleryMap = pairs.map;
     this.view = this.makeView(0);
     const sounds = new SoundBank(this, display);
     this.worldRenderer = new WorldRenderer(this, this.galleryMap, this.view, display, sounds, {
@@ -107,14 +120,14 @@ export class GalleryScene extends Phaser.Scene {
     this.worldRenderer.onCue = (c) => {
       if (c.type === 'liveDamaged' && display.incomingFire) this.services.hud.flashDamage(0.5);
     };
-    for (const c of finished
+    const captions = finished
       ? FINISHED_CAPTIONS
       : props
         ? PROPS_CAPTIONS
         : trails
           ? TRAIL_CAPTIONS
           : transitions
-            ? TRANSITION_CAPTIONS
+            ? (pairs?.captions ?? TRANSITION_CAPTIONS)
             : vehicles
               ? VEHICLE_CAPTIONS
               : terrain
@@ -125,11 +138,14 @@ export class GalleryScene extends Phaser.Scene {
                     ? EXPLOSION_CAPTIONS
                     : infantry
                       ? INFANTRY_CAPTIONS
-                      : GALLERY_CAPTIONS) {
+                      : GALLERY_CAPTIONS;
+    for (const c of captions) {
       this.add
         .text(c.x, c.y, c.text, {
           fontFamily: 'ui-monospace, monospace',
-          fontSize: '12px',
+          fontSize: pairs ? '24px' : '12px',
+          align: 'center',
+          ...(pairs ? { wordWrap: { width: 374 } } : {}),
           color: '#e6e9ec',
           backgroundColor: 'rgba(0,0,0,0.55)',
           padding: { x: 4, y: 2 },
@@ -138,17 +154,60 @@ export class GalleryScene extends Phaser.Scene {
         .setDepth(DEPTH.prompts)
         .setResolution(2);
     }
-    this.fit();
-    this.scale.on(Phaser.Scale.Events.RESIZE, () => this.fit());
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => sounds.destroy());
+    const navigation = pairs ? this.transitionNavigation(page) : null;
+    const fit = () => this.fit(navigation?.offsetHeight ?? 0);
+    fit();
+    this.scale.on(Phaser.Scale.Events.RESIZE, fit);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Phaser.Scale.Events.RESIZE, fit);
+      navigation?.remove();
+      sounds.destroy();
+    });
   }
 
-  private fit(): void {
-    const cam = this.cameras.main;
-    const zoom = Math.min(
-      this.scale.width / this.galleryMap.width,
-      this.scale.height / this.galleryMap.height,
+  private transitionNavigation(page: number): HTMLElement {
+    const nav = document.createElement('nav');
+    nav.setAttribute('aria-label', str('gallery.transition.pages'));
+    nav.style.cssText =
+      'position:fixed;z-index:20;inset:0 0 auto;display:flex;justify-content:center;gap:6px;' +
+      'padding:max(8px, env(safe-area-inset-top)) 8px 8px;background:#111418;';
+    const select = document.createElement('select');
+    select.setAttribute('aria-label', str('gallery.transition.pages'));
+    select.style.cssText = 'min-width:0;max-width:100%;min-height:44px;font:16px system-ui;';
+    select.add(new Option(str('gallery.transition.showcase'), '0'));
+    for (let i = 1; i <= TRANSITION_PAIR_PAGES; i++) {
+      const total = TRANSITION_PAIRS.length;
+      const first = (i - 1) * TRANSITION_PAIRS_PER_PAGE + 1;
+      const last = Math.min(i * TRANSITION_PAIRS_PER_PAGE, total);
+      select.add(new Option(str('gallery.transition.pairs', { first, last, total }), String(i)));
+    }
+    select.value = String(page);
+    select.onchange = () => this.scene.restart({ page: Number(select.value) });
+    const button = (label: string, target: number) => {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.textContent = label;
+      element.disabled = target < 0 || target > TRANSITION_PAIR_PAGES;
+      element.style.cssText = 'min-height:44px;font:14px system-ui;';
+      element.onclick = () => this.scene.restart({ page: target });
+      return element;
+    };
+    nav.append(
+      button(str('gallery.transition.previous'), page - 1),
+      select,
+      button(str('gallery.transition.next'), page + 1),
     );
+    document.body.append(nav);
+    return nav;
+  }
+
+  private fit(headerHeight: number): void {
+    const cam = this.cameras.main;
+    const { width, height } = this.scale;
+    const canvasHeight = this.game.canvas.getBoundingClientRect().height || height;
+    const top = Math.min(height - 1, Math.ceil((headerHeight * height) / canvasHeight));
+    cam.setViewport(0, top, width, height - top);
+    const zoom = Math.min(width / this.galleryMap.width, (height - top) / this.galleryMap.height);
     cam.setZoom(zoom);
     cam.centerOn(this.galleryMap.width / 2, this.galleryMap.height / 2);
   }

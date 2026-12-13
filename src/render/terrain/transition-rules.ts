@@ -40,7 +40,7 @@ const CORNERS = [
   [SE, S, E],
   [SW, S, W],
 ] as const;
-export type EdgeStyle = 'natural' | 'shore' | 'hard' | 'rock';
+export type EdgeStyle = 'natural' | 'shore' | 'hard' | 'rock' | 'concrete-shore';
 
 /** A diagonal contributes only when neither adjoining edge already covers that corner. */
 export function canonicalMask(mask: number): number {
@@ -57,6 +57,7 @@ export function kindAt(rows: readonly string[], x: number, y: number): GroundKin
   return kind !== undefined && isGroundKind(kind) ? kind : null;
 }
 export function edgeStyle(kind: GroundKind, under: GroundKind): EdgeStyle {
+  if (kind === 'C' && under === 'W') return 'concrete-shore';
   if (kind === 'R' || kind === 'C' || kind === 'X' || kind === 'B') return 'hard';
   if (kind === 'K') return 'rock';
   return under === 'W' ? 'shore' : 'natural';
@@ -82,7 +83,7 @@ export function terrainEdges(rows: readonly string[], x: number, y: number): Ter
 /** Signed distance inside the foreground fringe, in cell units. A narrow antialias edge,
  * rather than a broad colour gradient, cuts the actual neighbouring texture into the cell. */
 export function transitionDistance(mask: number, x: number, y: number, style: EdgeStyle): number {
-  const hard = style === 'hard';
+  const hard = style === 'hard' || style === 'concrete-shore';
   const width = hard ? 0.045 : style === 'rock' ? 0.14 : 0.19;
   const rough = hard
     ? 0

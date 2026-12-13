@@ -54,6 +54,16 @@ describe('automatic terrain transitions', () => {
     expect(terrainEdges(['KKK', 'KGK', 'KKK'], 1, 1)[0]?.style).toBe('rock');
     expect(terrainEdges(['BBB', 'BWB', 'BBB'], 1, 1)[0]?.style).toBe('hard');
   });
+  it('keeps the concrete shoreline square and reserves the waterline for concrete on water', () => {
+    expect(terrainEdges(['CC', 'WW'], 0, 1)).toEqual([
+      { kind: 'C', mask: N, style: 'concrete-shore' },
+    ]);
+    expect(terrainEdges(['CC', 'GG'], 0, 1)[0]?.style).toBe('hard');
+    expect(terrainEdges(['RR', 'WW'], 0, 1)[0]?.style).toBe('hard');
+    expect(transitionDistance(N | W, 0.09, 0.09, 'concrete-shore')).toBe(
+      transitionDistance(N | W, 0.09, 0.09, 'hard'),
+    );
+  });
   it('only suppresses duplicate terrain rectangles when the entire rect is painted', () => {
     const ground = { cellSize: 64, rows: ['WWGG', 'WWKX'] };
     expect(isPaintedRect(ground, { x: 0, y: 0, w: 128, h: 128 }, ['W'])).toBe(true);

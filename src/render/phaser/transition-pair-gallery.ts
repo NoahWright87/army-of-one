@@ -1,0 +1,85 @@
+import { GROUND, GROUND_KINDS, type GroundKind } from '../../content/ground';
+import { str, strDynamic } from '../../content/strings';
+import { addPaintedBushes, addPaintedTrenches, maskRects } from '../../gen/assemble';
+import type { MapDef } from '../../sim/world/map';
+
+const CELL = 64;
+const COLS = 6;
+const ROWS = 5;
+export const TRANSITION_PAIRS_PER_PAGE = 4;
+
+type Sample = { rows: readonly string[]; label: string };
+
+export const TRANSITION_PAIRS = GROUND_KINDS.flatMap((first, i) =>
+  GROUND_KINDS.slice(i + 1).map((second) => [first, second] as const),
+);
+export const TRANSITION_PAIR_PAGES = Math.ceil(TRANSITION_PAIRS.length / TRANSITION_PAIRS_PER_PAGE);
+
+const names = (kind: GroundKind) => strDynamic(GROUND[kind].nameKey);
+
+function pairSample([first, second]: readonly [GroundKind, GroundKind]): Sample {
+  return {
+    label: `${names(first)} / ${names(second)}`,
+    rows: [
+      first.repeat(6),
+      first.repeat(6),
+      second.repeat(3) + first.repeat(3),
+      second.repeat(6),
+      second.repeat(6),
+    ],
+  };
+}
+
+const showcase: readonly Sample[] = [
+  pairSample(['C', 'W']),
+  {
+    label: str('gallery.transition.junction'),
+    rows: ['GGCCCC', 'GGCCCC', 'GGCWWW', 'GWWWWW', 'WWWWWW'],
+  },
+  {
+    label: str('gallery.transition.island'),
+    rows: ['WWWWWW', 'WWSSWW', 'WSSGSW', 'WWSSWW', 'WWWWWW'],
+  },
+  {
+    label: str('gallery.transition.crossing'),
+    rows: ['GWWWWG', 'GWWWWG', 'RBBBBR', 'GWWWWG', 'GWWWWG'],
+  },
+];
+
+export function transitionPairGallery(page: number) {
+  const start = (page - 1) * TRANSITION_PAIRS_PER_PAGE;
+  const samples =
+    page === 0
+      ? showcase
+      : TRANSITION_PAIRS.slice(start, start + TRANSITION_PAIRS_PER_PAGE).map(pairSample);
+  const pitchX = COLS + 1;
+  const pitchY = ROWS + 1;
+  const width = pitchX * 2 - 1;
+  const height = pitchY * 2;
+  const cells = Array.from({ length: height }, () => Array<string>(width).fill(' '));
+  const captions = samples.map(({ rows, label }, i) => {
+    const x = (i % 2) * pitchX;
+    const y = Math.floor(i / 2) * pitchY;
+    rows.forEach((row, dy) => {
+      cells[y + dy]!.splice(x, COLS, ...row);
+    });
+    return { x: (x + COLS / 2) * CELL, y: (y + ROWS) * CELL + 8, text: label };
+  });
+  const concealment: NonNullable<MapDef['concealment']> = [];
+  const rects = (kind: GroundKind) =>
+    maskRects(width, height, CELL, (x, y) => cells[y]?.[x] === kind);
+  addPaintedBushes(rects('U'), concealment);
+  addPaintedTrenches(rects('T'), concealment);
+  const map: MapDef = {
+    id: 'transition-pair-gallery',
+    nameKey: 'map.gallery.name',
+    width: width * CELL,
+    height: height * CELL,
+    spawnPoints: [],
+    walls: [],
+    water: [],
+    concealment,
+    ground: { cellSize: CELL, rows: cells.map((row) => row.join('')) },
+  };
+  return { map, captions };
+}
