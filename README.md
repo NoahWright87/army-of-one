@@ -37,8 +37,10 @@ publishes the resulting history. A player's active attempt keeps its original hi
 
 Each in-repository PR has a Cloudflare Worker used by its GitHub Pages preview. It also serves
 the game from the verified link in the PR comment and is deleted when the PR closes. The main
-GitHub Pages build uses its own Worker. Cloudflare keeps temporary room seats across navigation.
-Battle history lives in the playing browsers.
+GitHub Pages build and Netlify's production site at `https://army.noahwright.dev` use the same
+production Worker. The main workflow deploys that Worker with both site origins allowed, and
+`netlify.toml` supplies its URL to the production build. Cloudflare keeps temporary room seats
+across navigation. Battle history lives in the playing browsers.
 
 ### One-time account setup
 
@@ -46,7 +48,8 @@ Battle history lives in the playing browsers.
    Create a token from **Edit Cloudflare Workers** and scope it to that account. If you already
    have a token with the account and Workers permissions, you can reuse it. The account needs
    a `workers.dev` subdomain, which you already have if those previews use it. Set the GitHub
-   Actions variable `CLOUDFLARE_WORKERS_SUBDOMAIN` if using a subdomain other than `noahwright87`.
+   Actions variable `CLOUDFLARE_WORKERS_SUBDOMAIN` and update the production Worker URL in
+   `netlify.toml` if using a subdomain other than `noahwright87`.
 2. In **Army of One → Settings → Secrets and variables → Actions**, add the
    `CLOUDFLARE_API_TOKEN` repository secret and the `CLOUDFLARE_ACCOUNT_ID` repository
    variable. The account ID is available in the Cloudflare Workers & Pages overview. A

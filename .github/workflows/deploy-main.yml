@@ -67,7 +67,10 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.169.1'
-          command: deploy --config worker/wrangler.toml --var PAGES_ORIGIN:https://${{ github.repository_owner }}.github.io
+          command: >-
+            deploy --config worker/wrangler.toml
+            --var PAGES_ORIGIN:https://${{ github.repository_owner }}.github.io
+            --var PRODUCTION_ORIGIN:https://army.noahwright.dev
 
       - name: Publish to the root of gh-pages
         env:

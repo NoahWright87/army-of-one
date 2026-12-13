@@ -16,7 +16,8 @@ export default {
     }
     const origin = request.headers.get('Origin');
     const pages = env.PAGES_ORIGIN ? new URL(env.PAGES_ORIGIN).origin : undefined;
-    if (origin !== url.origin && origin !== pages) {
+    const production = env.PRODUCTION_ORIGIN ? new URL(env.PRODUCTION_ORIGIN).origin : undefined;
+    if (origin !== url.origin && origin !== pages && origin !== production) {
       return new Response(null, { status: 403 });
     }
     return env.ROOM.getByName(code).fetch(request);
