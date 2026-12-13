@@ -29,7 +29,8 @@
     {"id":"m7","kind":"mine","at":[11,12],"priority":5},
     {"id":"obj8","kind":"objective","at":[4,4.5],"priority":0},
     {"id":"entrance-1","priority":0,"kind":"entrance","at":[14.5,7.5]},
-    {"id":"entrance-2","priority":0,"kind":"entrance","at":[7.5,14.5]}
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[7.5,14.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[7.5,7.5]}
   ],
   "groups": [
     {"id":"bend","units":[{"role":"rifleman","priority":1},{"role":"rifleman","priority":2},{"role":"sniper","priority":4},{"role":"gunner","priority":4}]}

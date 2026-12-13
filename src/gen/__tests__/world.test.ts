@@ -341,11 +341,44 @@ describe('entrances and capture points (PHASE23, [D171], [D172])', () => {
     }
   });
 
+  it('levels make you go somewhere: no flag at your feet, the farthest well in ([D174], [D175])', () => {
+    const cs = BLOCK_TUNING.cellSize;
+    let atFeet = 0;
+    let levels = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const w = generateWorld(OFFICIAL_BLOCKS, { seed });
+      for (const lv of w.levels) {
+        const map = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x' }).map;
+        const entries = map.spawnPoints.filter((p) => p.kind === 'initial').map((p) => p.position);
+        const flags = (map.capturePoints ?? []).filter(
+          (c) => c.objective && c.initialStage !== 'ours',
+        );
+        const tiles = (p: { x: number; y: number }) =>
+          Math.min(...entries.map((e) => Math.hypot(e.x - p.x, e.y - p.y))) / cs;
+        levels++;
+        if (flags.some((f) => tiles(f.position) < 8)) atFeet++;
+        expect(
+          Math.max(...flags.map((f) => tiles(f.position))),
+          `seed ${seed} level ${lv.index}`,
+        ).toBeGreaterThanOrEqual(15);
+      }
+    }
+    // A rare sliver (a dead end whose far end is close) is allowed; a pattern isn't.
+    expect(atFeet / levels).toBeLessThan(0.02);
+  }, 60_000);
+
   it("blocks' capture points stay, a couple of blocks apart, all needed to win", () => {
     const w = generateWorld(OFFICIAL_BLOCKS, { seed: 5 });
     const n = BLOCK_CELLS;
     const min = BLOCK_TUNING.carve.captureSpacingBlocks * n;
     expect(w.captures.length).toBeGreaterThan(3);
+    // None at a way in or out.
+    for (const p of w.captures)
+      for (const c of w.crossings)
+        for (const q of [c.atA, c.atB])
+          expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeGreaterThanOrEqual(
+            BLOCK_TUNING.carve.captureFromWayTiles,
+          );
     for (const p of w.captures)
       for (const q of w.captures)
         if (p !== q) expect(Math.hypot(p[0] - q[0], p[1] - q[1])).toBeGreaterThanOrEqual(min);

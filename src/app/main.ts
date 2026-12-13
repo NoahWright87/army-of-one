@@ -156,6 +156,8 @@ import {
   writeCampaign,
 } from './campaign-storage';
 import { browserStorage } from './storage';
+import { SEED_TAG_SETTING, seedTagSettingDef, seedTagText, showSeedTag } from '../ui/hud/seed-tag';
+import { buildInfo } from './build-info';
 import { campaignFrame, type BattleProjection } from './campaign-frame';
 
 export const SETTINGS_STORAGE_KEY = 'army-of-one.settings.v1';
@@ -334,6 +336,14 @@ function pickMission(id: string): void {
 // Settings: display/debug, respawn screen, game flow, and every sim tuning value.
 const settings = new SettingsStore(browserStorage(), SETTINGS_STORAGE_KEY);
 settings.register(displaySettingDefs());
+// The seed tag: which map is this? On by default in preview builds.
+settings.register([seedTagSettingDef(buildInfo().preview)]);
+const applySeedTag = () =>
+  showSeedTag(settings.get(SEED_TAG_SETTING) === true ? seedTagText(MISSION.id) : null);
+applySeedTag();
+settings.subscribe((id) => {
+  if (id === SEED_TAG_SETTING) applySeedTag();
+});
 settings.register(minimapSettingDefs()); // (06-b)
 settings.register(respawnSettingDefs());
 settings.register(gameSettingDefs());

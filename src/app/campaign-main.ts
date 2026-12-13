@@ -26,6 +26,10 @@ import { parseWorldMissionId, worldMissionId } from '../gen/mission-id';
 import { worldLevelMap } from '../gen/world';
 import { iceForLevel, weatherForLevel } from '../gen/weather';
 import { CampaignView } from '../ui/campaign/campaign-view';
+import { SEED_TAG_SETTING, seedTagSettingDef, showSeedTag } from '../ui/hud/seed-tag';
+import { SettingsStore } from '../ui/settings/registry';
+import { buildInfo } from './build-info';
+import { browserStorage } from './storage';
 import {
   campaignWorld,
   createCampaign,
@@ -38,9 +42,22 @@ import {
 import { animate, CampaignFlight } from './campaign-flight';
 import type { CampaignBattleFrame } from './campaign-frame';
 
+/** The settings blob (same key as the game's, app/main.ts; not imported: that pulls in Phaser). */
+const SETTINGS_STORAGE_KEY = 'army-of-one.settings.v1';
+
 export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   document.title = str('campaign.title');
   let state: CampaignState = readCampaign() ?? createCampaign();
+  // The seed tag (F2 → Debug): which campaign is this? On by default in preview builds.
+  const settings = new SettingsStore(browserStorage(), SETTINGS_STORAGE_KEY);
+  settings.register([seedTagSettingDef(buildInfo().preview)]);
+  const applySeedTag = () =>
+    showSeedTag(
+      settings.get(SEED_TAG_SETTING) === true
+        ? str('seedTag.campaign', { seed: state.seed })
+        : null,
+    );
+  applySeedTag();
 
   let frame: CampaignBattleFrame | null = null;
   const mapUrl = new URL(location.href);

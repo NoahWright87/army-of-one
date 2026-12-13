@@ -26,7 +26,8 @@
     {"id":"rally3","kind":"rally","at":[4,3.4],"group":"pickets","priority":0},
     {"id":"rally4","kind":"rally","at":[10.5,3.4],"group":"pickets","priority":0},
     {"id":"entrance-1","priority":0,"kind":"entrance","at":[7.5,0.5]},
-    {"id":"entrance-2","priority":0,"kind":"entrance","at":[7.5,14.5]}
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[7.5,14.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[7.5,7.5]}
   ],
   "groups": [
     {"id":"pickets","units":[{"role":"rifleman","priority":2},{"role":"rifleman","priority":4}]}

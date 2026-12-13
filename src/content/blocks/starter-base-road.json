@@ -28,7 +28,8 @@
     {"id":"t6","kind":"turret","at":[7.5,3],"facing":90,"priority":4},
     {"id":"obj7","kind":"objective","at":[7.5,2],"priority":0},
     {"id":"entrance-1","priority":0,"kind":"entrance","at":[7.5,0.5]},
-    {"id":"entrance-2","priority":0,"kind":"entrance","at":[7.5,14.5]}
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[7.5,14.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[7.5,7.5]}
   ],
   "groups": [
     {"id":"road","units":[{"role":"rifleman","priority":1},{"role":"gunner","priority":2},{"role":"shield","priority":3},{"role":"rifleman","priority":4}]}

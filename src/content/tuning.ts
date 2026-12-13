@@ -1406,10 +1406,25 @@ export const BLOCK_TUNING = {
     /** An entrance must sit within this many tiles of its block's edge. */
     entranceEdgeTiles: 2, // TUNE
     /**
+     * (PHASE23, [D175]) A level whose ways in and out are all within this many tiles of each
+     * other joins a neighbour: crossing it would take seconds.
+     */
+    minWaySpread: 20, // TUNE
+    /**
+     * (PHASE23, [D175]) Two ways in or out of a level closer than this many tiles (they met at
+     * one block's corner): only the one to the earlier level is kept.
+     */
+    minWayGap: 12, // TUNE
+    /**
      * (PHASE23, [D172]) Blocks' own capture points are kept (all must be taken), but no two
      * closer than this many blocks: a seeded few go so there isn't one in every block.
      */
     captureSpacingBlocks: 2, // TUNE
+    /**
+     * (PHASE23, [D174]) …and none within this many tiles of a way in or out of a level (or the
+     * HQ's flag): you don't spawn on top of one, and a level's flags spread through it.
+     */
+    captureFromWayTiles: 12, // TUNE
     /** Crossings between the same two levels within this many tiles are one. */
     mergeCrossings: 24, // TUNE
     /** Border line costs: per tile drawn, and per tile of straying from the nominal line. */

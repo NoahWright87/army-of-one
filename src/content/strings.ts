@@ -436,6 +436,10 @@ export const STRINGS = {
   'settings.voiceVolume': 'Soldier voices',
   'settings.muted': 'Mute',
   'settings.debugOverlay': 'Debug overlay (`)',
+  'settings.seedTag': 'Show seed (map and level, at the bottom)',
+  'seedTag.level': 'seed {seed} · level {level} · {id}',
+  'seedTag.random': 'seed {seed} · {id}',
+  'seedTag.campaign': 'campaign seed {seed}',
   'settings.interpolation': 'Interpolate between ticks',
   'settings.timeScale': 'Sim speed',
 

@@ -490,6 +490,40 @@ export function carveBoard(
     }
     if (!merged) break;
   }
+  // (PHASE23, [D175]) A level whose ways in and out all bunch together (a sliver between two of
+  // one block's entrances) is over before it starts: it joins the neighbour it shares the most
+  // border with. Ways through entrances count; a level with none counts them all.
+  const spread = tune.minWaySpread;
+  for (let guard = 0; guard < levelCount; guard++) {
+    const ways = findCrossings(owner, w, h, t.entrance);
+    let merged = false;
+    const present = new Set<number>();
+    for (let i = 0; i < w * h; i++) if (owner[i]! >= 0) present.add(owner[i]!);
+    for (const lv of [...present].sort((a, b) => a - b)) {
+      const all = ways.filter((c) => c.a === lv || c.b === lv);
+      const mine = all.some((c) => c.entrance) ? all.filter((c) => c.entrance) : all;
+      if (mine.length < 2) continue;
+      let far = 0;
+      for (const p of mine)
+        for (const q of mine)
+          far = Math.max(far, Math.hypot(p.atA[0] - q.atA[0], p.atA[1] - q.atA[1]));
+      if (far >= spread) continue;
+      const contact = new Map<number, number>();
+      for (let i = 0; i < w * h; i++) {
+        if (owner[i] !== lv) continue;
+        for (const j of neighbours4(i, w, h)) {
+          const o = owner[j]!;
+          if (o >= 0 && o !== lv) contact.set(o, (contact.get(o) ?? 0) + 1);
+        }
+      }
+      const best = [...contact].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+      if (!best) continue;
+      for (let i = 0; i < w * h; i++) if (owner[i] === lv) owner[i] = best[0];
+      merged = true;
+      break;
+    }
+    if (!merged) break;
+  }
   // Number the levels left 0…n-1.
   {
     const used = new Map<number, number>();

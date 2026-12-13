@@ -1004,6 +1004,18 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   position any more. More flags means more places to spawn as you push on. So there isn't one in
   every block, no two capture points are closer than a couple of blocks (`carve.captureSpacingBlocks`)
   ; a point you can't walk to from the level's way in is dropped too.
+- **[D174] Most blocks carry a capture point; the generator spaces them out** (after the first
+  playtest of D172: a level whose only flag was its exit, steps from the entry, was over without
+  a fight). After the board is cut into levels, a seeded few go: none within a couple of blocks
+  of another (`carve.captureSpacingBlocks`), none within `carve.captureFromWayTiles` of a way in
+  or out or the HQ's flag. There's no forced "deep" objective; spacing makes one most of the
+  time, and a level that's a long slog from one side to the other is fine.
+- **[D175] A level's ways in and out don't bunch.** A level whose ways are all within
+  `carve.minWaySpread` tiles of each other joins a neighbour; two ways of one level closer than
+  `carve.minWayGap` (met at one block's corner) keep only the one to the earlier level.
+- **[D176] The seed tag.** Preview builds show the campaign seed and level (or a random level's
+  seed) at the bottom of the screen, to report exactly which map was played; off in the released
+  game, F2 → Debug → "Show seed" either way.
 - **[D173] The campaign always goes on.** If no entrance leads into a level (seams follow the
   terrain, so it can happen), its widest crossing is opened anyway, and the world viewer says
   where, so the block that needs an entrance can be fixed.

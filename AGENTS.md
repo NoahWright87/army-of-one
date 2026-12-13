@@ -239,7 +239,11 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   (`carve.entranceCost` / `closedCost`, `BoardTiles.entrance`), only crossings through an entrance
   are kept (`openCrossings` in `world.ts`; one is opened where a level would be cut off, with a
   warning), and levels are numbered by how you reach them. Blocks' capture points are kept, all
-  required, no two within `carve.captureSpacingBlocks` blocks (`world.captures`); no key position.
+  required, no two within `carve.captureSpacingBlocks` blocks nor `carve.captureFromWayTiles` of a
+  way in or out (`world.captures`); no key position. Most official blocks carry one ([D174]).
+  Levels whose ways bunch are merged or thinned (`carve.minWaySpread`, `minWayGap`, [D175]).
+- Seed tag ([D176]): preview builds show the campaign seed and level at the bottom of the screen
+  (`src/ui/hud/seed-tag.ts`; F2 → Debug → "Show seed"; `BuildInfo.preview` from `vite.config.ts`).
 - Generated levels (PHASE13-b): `?mission=gen-<seed>` (or `gen-<seed>-<budget>`) stitches official
   + your valid blocks (`src/gen/level.ts`); the title screen's "Random mission" link and the
   editor's "Play a random level" pick a seed. `starter-*` blocks are placeholders.

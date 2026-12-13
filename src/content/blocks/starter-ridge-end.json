@@ -29,7 +29,8 @@
     {"id":"entrance-1","priority":0,"kind":"entrance","at":[7.5,0.5]},
     {"id":"entrance-2","priority":0,"kind":"entrance","at":[14.5,7.5]},
     {"id":"entrance-3","priority":0,"kind":"entrance","at":[2.5,14.5]},
-    {"id":"entrance-4","priority":0,"kind":"entrance","at":[0.5,7.5]}
+    {"id":"entrance-4","priority":0,"kind":"entrance","at":[0.5,7.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[6.5,6.5]}
   ],
   "groups": [
     {"id":"end","units":[{"role":"rifleman","priority":1},{"role":"gunner","priority":2},{"role":"rifleman","priority":4}]}

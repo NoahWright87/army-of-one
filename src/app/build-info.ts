@@ -9,6 +9,8 @@ export interface BuildInfo {
   branch: string;
   /** ISO timestamp (UTC) of the build. */
   time: string;
+  /** A preview build (PR / branch / local), not the released game: debug aids default on. */
+  preview: boolean;
 }
 
 declare const __AOO_BUILD__: BuildInfo | undefined;
@@ -20,6 +22,7 @@ export function buildInfo(): BuildInfo {
     sha: b?.sha || 'unknown',
     branch: b?.branch || 'unknown',
     time: b?.time || '',
+    preview: b?.preview ?? true,
   };
 }
 

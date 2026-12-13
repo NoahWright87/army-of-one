@@ -30,7 +30,8 @@
     {"id":"m8","kind":"mine","at":[4,7],"priority":5},
     {"id":"obj9","kind":"objective","at":[12,2],"priority":0},
     {"id":"entrance-1","priority":0,"kind":"entrance","at":[14.5,7.5]},
-    {"id":"entrance-2","priority":0,"kind":"entrance","at":[0.5,7.5]}
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[0.5,7.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[7.5,7.5]}
   ],
   "groups": [
     {"id":"bridge","units":[{"role":"rifleman","priority":1},{"role":"gunner","priority":2},{"role":"grenadier","priority":3},{"role":"rifleman","priority":4}]}

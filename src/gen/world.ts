@@ -95,7 +95,7 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
   const carved = carveBoard(tiles, rng, bigFootprints(grid));
   const carving = renumbered(
     carved,
-    openCrossings(carved.crossings, carved.levels.length, warnings),
+    openCrossings(apart(carved.crossings), carved.levels.length, warnings),
   );
   const { owner, crossings } = carving;
   const hq = levelAtBlock(owner, tiles.w, 0, hqCol, carving.levels.length);
@@ -134,8 +134,38 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
     hq,
     outposts,
     fortresses,
-    captures: keptCaptures(grid, opts.seed),
+    captures: keptCaptures(grid, opts.seed, [
+      ...crossings.flatMap((c) => [c.atA, c.atB]),
+      ...hqFlagTile(grid, hqCol),
+    ]),
   };
+}
+
+/**
+ * (PHASE23, [D175]) Ways in and out of one level that bunch at a corner (closer than
+ * `carve.minWayGap` tiles): the one to the later level goes, so you don't spawn by an exit. The
+ * start (-1) counts as earliest. Unmarked crossings are left to `openCrossings`.
+ */
+function apart(all: Crossing[]): Crossing[] {
+  const gap = BLOCK_TUNING.carve.minWayGap;
+  const gone = new Set<Crossing>();
+  const marked = all.filter((c) => c.entrance);
+  const tileIn = (c: Crossing, lv: number) => (c.a === lv ? c.atA : c.atB);
+  const other = (c: Crossing, lv: number) => (c.a === lv ? c.b : c.a);
+  const levels = [...new Set(marked.flatMap((c) => [c.a, c.b]))].filter((l) => l >= 0);
+  for (const lv of levels.sort((p, q) => p - q)) {
+    const mine = marked.filter((c) => !gone.has(c) && (c.a === lv || c.b === lv));
+    for (const p of mine) {
+      for (const q of mine) {
+        if (p === q || gone.has(p) || gone.has(q) || other(p, lv) === other(q, lv)) continue;
+        const [py, px] = tileIn(p, lv);
+        const [qy, qx] = tileIn(q, lv);
+        if (Math.hypot(py - qy, px - qx) >= gap) continue;
+        gone.add(other(p, lv) > other(q, lv) ? p : q);
+      }
+    }
+  }
+  return all.filter((c) => !gone.has(c));
 }
 
 /**
@@ -221,7 +251,12 @@ function renumbered(
  * (PHASE23) Which blocks' capture points stay ([D172]): all of them, in a seeded order, except
  * any closer than `carve.captureSpacingBlocks` blocks to one already kept.
  */
-function keptCaptures(grid: GrownCell[][], seed: number): [number, number][] {
+function keptCaptures(
+  grid: GrownCell[][],
+  seed: number,
+  /** Ways in and out of levels and the HQ's flag ([y, x] board tiles): none near these. */
+  ways: readonly (readonly [number, number])[],
+): [number, number][] {
   const n = BLOCK_CELLS;
   const all: [number, number][] = [];
   grid.forEach((row, br) =>
@@ -239,11 +274,23 @@ function keptCaptures(grid: GrownCell[][], seed: number): [number, number][] {
     [all[i], all[j]] = [all[j]!, all[i]!];
   }
   const min = BLOCK_TUNING.carve.captureSpacingBlocks * n;
+  const fromWay = BLOCK_TUNING.carve.captureFromWayTiles;
   const out: [number, number][] = [];
   for (const p of all) {
+    if (ways.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < fromWay)) continue;
     if (out.every((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= min)) out.push(p);
   }
   return out.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+}
+
+/** Where the HQ's flag goes ([y, x] board tiles): its block's objective slot, or its middle. */
+function hqFlagTile(grid: GrownCell[][], hqCol: number): [number, number][] {
+  const n = BLOCK_CELLS;
+  const cell = grid[0]?.[hqCol];
+  if (!cell) return [];
+  const slot = cell.placed.items.find((i) => i.kind === 'objective');
+  const [x, y] = slot && 'at' in slot ? slot.at : [n / 2, n / 2];
+  return [[Math.floor(y), hqCol * n + Math.floor(x)]];
 }
 
 /** (PHASE22) Each big block's footprint in board tiles, once. */

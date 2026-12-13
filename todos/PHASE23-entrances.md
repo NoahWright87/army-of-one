@@ -40,3 +40,25 @@ Logic tab, `src/content/blocks/` (entrances added).
 - Flags per level (entries, exits, block capture points): 2–11. Only the crossroads and base
   yard starter blocks have capture points, so how many you see depends on the board.
 - To make [D173] rarer: more entrances on blocks, or a larger `entranceReach`.
+
+## After the first playtest ([D174]–[D176])
+
+The first campaign on this build was a step backwards: a level whose only flag was its exit, a few
+steps from the entry (won in 16 s without a fight), and capture points right beside the spawn.
+Causes: removing the key position left 92 of 234 levels with a single flag; only two starter blocks
+had capture points; nothing kept capture points from entries; ways in and out snapped to one
+block's entrances and bunched. Fixes:
+
+- [x] Every official block you can stand on got a capture point near its middle; the world keeps a
+      seeded selection: none within 2 blocks of another, none within 12 tiles of a way or the HQ
+      flag. Levels with one flag or fewer: 92 → 1 (of ~230); median flags to take: 5.
+- [x] A level whose ways are all within 20 tiles joins a neighbour; two ways of one level within
+      12 tiles keep only the one to the earlier level (the "east" entry that sat by the start one).
+      Levels with a flag within 8 tiles of an entry: 14 → 1.
+- [x] Test: no flag at your feet (under 2% of levels), every level's farthest flag at least 15
+      tiles in, capture points away from ways.
+- [x] Seed tag (`src/ui/hud/seed-tag.ts`): on in preview builds.
+- Pacing bots (seeds 11, 42, normal, 3 levels): 4 of 6 won, as before; battles run longer (more
+  flags to take).
+- Levels aren't forced 3 across: each band of block rows is split into pieces of about
+  `carve.levelBlocks` (10) blocks of walkable ground; an 8-wide board usually gives 2–4.
