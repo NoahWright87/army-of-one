@@ -217,6 +217,7 @@ export class BattleScene extends Phaser.Scene {
   private requestPause(): void {
     if (
       this.session.sharedClock ||
+      this.session.noPause ||
       this.rs ||
       this.session.driver?.ended ||
       this.pauseModel.holding
@@ -293,7 +294,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.setDefaultCursor('none');
     this.services.hud.setVisible(true);
     this.session.overlay?.create(this, this.liveId, this.services.display, this.session.world);
-    this.services.pauseUi?.setAvailable(!this.session.sharedClock);
+    this.services.pauseUi?.setAvailable(!this.session.sharedClock && !this.session.noPause);
     this.services.partyUi?.setAvailable(!!this.session.partyMenu);
   }
 
