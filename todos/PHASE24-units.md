@@ -37,10 +37,18 @@ only for 24-b.
 
 ## 24-c Scout ([D182])
 
-- [ ] Role: low HP, tiny damage, fast, long sight; `concealmentPierce` 0.5 ([D188]; the Sniper
-      0.2).
-- [ ] Team-wide reveal: enemies the Scout sees are visible to (and targetable by auto-aim of)
-      every soldier.
+- [x] Role `scout` ($20): 0.55× HP, 1.3× speed, the pistol (its "tiny" gun), AI sight 1.6×,
+      camera look reach 2.4× its pistol's range. Borrows the Sniper's miniature (brief in
+      `miniatures.ts`). Icon: binoculars.
+- [x] Concealment piercing: `tuning.concealment.pierce` (Sniper 0.2, Scout 0.5): visibility
+      becomes 1 − (1 − v) × (1 − pierce) (`pierced`, `visibilityFrom`'s `pierce`). Applies to
+      AI sight, auto-aim, the renderer's fade of hidden enemies and the minimap.
+- [x] Team reveal: a side sees a target as well as its best observer among itself and its
+      Scouts within `ai.sightRange × concealment.scoutRevealRange` of the target
+      (`sideVisibility`, `perceivedVisibility`; enemy Scouts share with their side). Scouts
+      that stepped out (static) or died don't count. Tests: `scout.test.ts`.
+- [ ] Tank lost its hotkey: 11 roles, keys 1–9 and 0 cover the first 10.
+- [ ] Playtest the Scout as a decoy and spotter (arena, Compound).
 
 ## 24-d Engineer and hidden mines ([D183])
 

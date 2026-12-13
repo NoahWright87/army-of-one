@@ -3,7 +3,8 @@ import { hash01 } from '../core/hash';
 import { POSITION_QUANTUM } from '../../contracts/quantize';
 import { secondsToTicks, type Tick } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
-import type { SoldierState } from '../entities/soldier';
+import { teamOf, type SoldierState } from '../entities/soldier';
+import type { RoleId } from '../../contracts/mission';
 import { soldierIndex } from '../soldier-index';
 import type { World } from '../state';
 import { rayCircle, rayRect } from './collision';
@@ -144,10 +145,16 @@ export interface SightSettings {
   bushVisibility: number;
   mistAttenuation: number;
   fogAttenuation: number;
+  /** (PHASE24, [D188]) Concealment piercing by observer role (`tuning.concealment.pierce`). */
+  pierce?: Partial<Record<RoleId, number>>;
+  /** (PHASE24, [D182]) How far a Scout reveals for its team (world units). */
+  scoutReach?: number;
 }
 
-export function sightSettings(t: Tuning['concealment']): SightSettings {
+export function sightSettings(t: Tuning['concealment'], sightRange?: number): SightSettings {
   return {
+    pierce: t.pierce,
+    ...(sightRange !== undefined ? { scoutReach: sightRange * t.scoutRevealRange } : {}),
     minVisibility: t.minVisibility,
     bushVisibility: t.bush.visibility,
     mistAttenuation: t.mistAttenuation,
@@ -166,6 +173,8 @@ export function visibilityFrom(
   smoke: readonly SmokeView[] | undefined,
   sight = DEFAULT_SIGHT,
   atmosphere?: Atmosphere,
+  /** (PHASE24, [D188]) The observer's concealment piercing (0..1). */
+  pierce = 0,
 ): number {
   if (from && atmosphere && !canSeeUnderRoof(atmosphere.map, from, to)) return 0;
   const across = from
@@ -175,7 +184,62 @@ export function visibilityFrom(
         ? weatherSight(atmosphere.map.weather, atmosphere.tick)
         : 1)
     : 1;
-  return Math.max(sight.minVisibility, (base ?? 1) * across);
+  return Math.max(sight.minVisibility, pierced((base ?? 1) * across, pierce));
+}
+
+/** (PHASE24, [D188]) Sees through `pierce` of what concealment hides: 1 − (1 − v) × (1 − pierce). */
+export function pierced(visibility: number, pierce: number): number {
+  return pierce > 0 && visibility < 1 ? 1 - (1 - visibility) * (1 - pierce) : visibility;
+}
+
+/** (PHASE24, [D188]) An observer role's concealment piercing. */
+export function pierceFor(sight: SightSettings | undefined, roleId: RoleId | undefined): number {
+  return sight?.pierce?.[roleId ?? 'rifleman'] ?? 0;
+}
+
+/** Someone looking: where they are and, for piercing, what they are. */
+export interface Observer {
+  x: number;
+  y: number;
+  roleId?: RoleId;
+}
+
+/**
+ * (PHASE24, [D182]) How well a side sees `to`: from `me`, or from any of its Scouts within
+ * `sight.scoutReach` of it (what a Scout sees, the whole team sees). Same arguments as
+ * `visibilityFrom`; `me` undefined = looking at yourself.
+ */
+export function sideVisibility(
+  me: Observer | undefined,
+  scouts: readonly Observer[],
+  to: Vec2,
+  base: number | undefined,
+  areas: readonly ConcealmentArea[] | undefined,
+  smoke: readonly SmokeView[] | undefined,
+  sight: SightSettings = DEFAULT_SIGHT,
+  atmosphere?: Atmosphere,
+): number {
+  let v = visibilityFrom(
+    me,
+    to,
+    base,
+    areas,
+    smoke,
+    sight,
+    atmosphere,
+    pierceFor(sight, me?.roleId),
+  );
+  if (!me) return v;
+  const reach = sight.scoutReach ?? 0;
+  for (const sc of scouts) {
+    if (v >= 1) break;
+    if (sc === me || distanceSq(sc, to) > reach * reach) continue;
+    v = Math.max(
+      v,
+      visibilityFrom(sc, to, base, areas, smoke, sight, atmosphere, pierceFor(sight, sc.roleId)),
+    );
+  }
+  return v;
 }
 
 function transmissionBetween(
@@ -213,16 +277,53 @@ function transmissionBetween(
   return visibility;
 }
 
-export function perceivedVisibility(world: World, from: Vec2, to: SoldierState): number {
-  return visibilityFrom(
-    from,
-    to,
-    soldierVisibility(world, to),
-    world.map.concealment,
-    smokeView(world),
-    sightSettings(world.tuning.concealment),
-    { map: world.map, tick: world.state.tick },
+/** (PHASE24) A side's Scouts in the fight, worked out once per world tick (id order). */
+// Keyed by the state object (a snapshot restore swaps it), then by tick.
+const scoutCache = new WeakMap<object, { tick: Tick; bySide: Map<string, SoldierState[]> }>();
+function scoutsOf(world: World, side: string): readonly SoldierState[] {
+  let c = scoutCache.get(world.state);
+  if (!c || c.tick !== world.state.tick) {
+    const bySide = new Map<string, SoldierState[]>();
+    for (const s of world.state.soldiers) {
+      if (!s.alive || !s.interactive || s.roleId !== 'scout') continue;
+      const list = bySide.get(teamOf(s)) ?? [];
+      list.push(s);
+      bySide.set(teamOf(s), list);
+    }
+    c = { tick: world.state.tick, bySide };
+    scoutCache.set(world.state, c);
+  }
+  return c.bySide.get(side) ?? [];
+}
+
+/** (PHASE24, [D182]) The player's side's Scouts in a view (live, echoes, teammates). */
+export function viewScouts(
+  soldiers: readonly { x: number; y: number; roleId?: RoleId; alive: boolean; role: string }[],
+): Observer[] {
+  return soldiers.filter(
+    (s) => s.alive && s.roleId === 'scout' && s.role !== 'enemy' && s.role !== 'static',
   );
+}
+
+/**
+ * How well `from` sees `to`. (PHASE24) A soldier observer pierces concealment by its role
+ * ([D188]) and also sees what its side's Scouts see ([D182]); a turret is a plain observer.
+ */
+export function perceivedVisibility(
+  world: World,
+  from: Vec2 | SoldierState,
+  to: SoldierState,
+): number {
+  const t = world.tuning;
+  const sight = sightSettings(t.concealment, t.ai.sightRange);
+  const atmosphere = { map: world.map, tick: world.state.tick };
+  const smoke = smokeView(world);
+  const base = soldierVisibility(world, to);
+  if (!('alive' in from)) {
+    return visibilityFrom(from, to, base, world.map.concealment, smoke, sight, atmosphere);
+  }
+  const scouts = scoutsOf(world, teamOf(from));
+  return sideVisibility(from, scouts, to, base, world.map.concealment, smoke, sight, atmosphere);
 }
 
 /** Applies the same concealment-related jitter to AI and auto-aim. */

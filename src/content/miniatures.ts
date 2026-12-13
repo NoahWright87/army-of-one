@@ -133,6 +133,7 @@ export const BASES: Record<BaseShape, BaseSpec> = {
 export const BASE_SHAPE_BY_ROLE: Record<RoleId, BaseShape> = {
   rifleman: 'round',
   smg: 'round',
+  scout: 'round',
   grenadier: 'round',
   sniper: 'round',
   gunner: 'square',
@@ -184,6 +185,8 @@ const PILOT_ROLES: readonly RoleId[] = ['rifleman', 'shield', 'sniper'];
 const PILOT_SHAPES: readonly BaseShape[] = ['round', 'octagon'];
 
 const FIGURE_BRIEF: Record<RoleId, string> = {
+  scout:
+    'Scout: soft boonie hat, binoculars raised in one hand, pistol in the other, light pack, no armor.',
   smg: 'SMG trooper: soft cap, compact submachine gun held low at the hip, light vest with spare magazines.',
   rifleman:
     'Standard rifleman: steel helmet, rifle held forward in both hands, small pack on the back.',

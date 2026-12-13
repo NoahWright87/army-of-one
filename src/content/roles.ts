@@ -253,6 +253,39 @@ export const ROLES: readonly RoleDef[] = [
       sight: 1.42, // TUNE (PHASE18): ~850, it opens fire well before you're close
     },
   },
+  // (PHASE24, [D182]) The Scout: a pistol, little HP, fast, sees far and through concealment.
+  {
+    id: 'scout',
+    nameKey: 'role.scout',
+    blurbKey: 'role.scout.blurb',
+    cost: 20, // TUNE
+    weapon: 'pistol',
+    ai: {
+      coverPreference: 0.4, // TUNE
+      preferredRange: 0.9, // TUNE: keeps its distance
+      aggression: 0.3, // TUNE
+      bravery: 1.2, // TUNE: spots, then runs
+      retreatHp: 0.6, // TUNE
+      leash: 700, // TUNE: ranges wide
+      burstTolerance: 1.2, // TUNE
+      threat: 0.4, // TUNE
+      roam: {
+        loiter: [2, 5],
+        travel: 0.8,
+        stay: -0.2,
+        danger: 0.2,
+        assist: 0.3,
+        crowd: 0.6,
+        cover: 0.2,
+        rear: -0.2,
+        jitter: 0.7,
+        walk: 0.7,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0, // TUNE
+      sight: 1.6, // TUNE [D182]: ~960, sees well past everyone else
+    },
+  },
   {
     id: 'shield',
     nameKey: 'role.shield',

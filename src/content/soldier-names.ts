@@ -35,6 +35,7 @@ export type RankId = keyof typeof RANKS;
 export const ROLE_RANKS: Record<RoleId, readonly RankId[]> = {
   rifleman: ['pvt', 'pvt', 'pvt', 'spc', 'cpl'],
   smg: ['pvt', 'pvt', 'spc'],
+  scout: ['pvt', 'spc', 'cpl'],
   grenadier: ['pvt', 'spc', 'cpl'],
   gunner: ['cpl', 'cpl', 'sgt'],
   sniper: ['spc', 'sgt'],

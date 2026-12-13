@@ -16,6 +16,8 @@ export type RoleId =
   | 'gunner'
   /** (PHASE12-a) [D59]–[D62]. */
   | 'sniper'
+  /** (PHASE24, [D182]) Fragile and fast; sees far and through concealment; reveals for the team. */
+  | 'scout'
   | 'shield'
   | 'shotgun'
   | 'bazooka'

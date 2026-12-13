@@ -255,6 +255,14 @@ export interface Tuning {
     sight: number;
   };
   concealment: {
+    /**
+     * (PHASE24, [D188]) Concealment piercing by the observer's role: the share of what bushes,
+     * trenches, smoke, mist and fog would hide that this role still sees through. A bush that
+     * hides XX from everyone hides (1 − pierce) × XX from this role.
+     */
+    pierce: Partial<Record<RoleId, number>>;
+    /** (PHASE24, [D182]) What a Scout sees, its whole team sees, out to `ai.sightRange` × this. */
+    scoutRevealRange: number;
     minVisibility: number;
     /**
      * (PHASE21) Lying prone (settled) makes a soldier this much × as visible: a little harder to
@@ -773,6 +781,7 @@ export interface Tuning {
       grenadier: number;
       gunner: number;
       sniper: number;
+      scout: number;
       shield: number;
       shotgun: number;
       bazooka: number;
@@ -910,6 +919,7 @@ export const DEFAULT_TUNING: Tuning = {
       grenadier: NONE,
       gunner: NONE,
       sniper: NONE,
+      scout: NONE,
       shield: { front: 0.8, side: 0, rear: 0, frontArc: 135, rearArc: 0 }, // TUNE [D60], [D70]
       shotgun: all(0.3), // TUNE [D70], [D179]: 0.1 → 0.2 → 0.3, a breacher
       bazooka: NONE,
@@ -984,6 +994,7 @@ export const DEFAULT_TUNING: Tuning = {
     grenadier: { hp: 1, speed: 1 },
     gunner: { hp: 1, speed: 1 },
     sniper: { hp: 1, speed: 1 }, // TUNE
+    scout: { hp: 0.55, speed: 1.3 }, // TUNE [D182]: very weak, fast
     shield: { hp: 1.2, speed: 0.9 }, // TUNE: heavy
     shotgun: { hp: 1.8, speed: 1 }, // TUNE [D61], [D179]: was 1.5; it has to survive the run in
     bazooka: { hp: 1, speed: 0.8 }, // TUNE [D62]: bazookas are heavy
@@ -996,6 +1007,8 @@ export const DEFAULT_TUNING: Tuning = {
     sight: 1.15, // TUNE: observer range on raised ground
   },
   concealment: {
+    pierce: { sniper: 0.2, scout: 0.5 }, // TUNE [D188]: 0.8× and 0.5× what concealment hides
+    scoutRevealRange: 1.6, // TUNE [D182]: the Scout's own sight (`roles.ts` ai.sight)
     minVisibility: 0.1, // TUNE
     proneVisibility: 0.75, // TUNE [D161]: a bush is 0.28, a trench 0.55
     sprintBonus: 0.3, // TUNE: added to the terrain-adjusted visibility
@@ -1270,6 +1283,7 @@ export const DEFAULT_TUNING: Tuning = {
       grenadier: 8, // TUNE
       gunner: 10, // TUNE
       sniper: 12, // TUNE
+      scout: 6, // TUNE
       shield: 10, // TUNE
       shotgun: 10, // TUNE
       bazooka: 12, // TUNE
@@ -1324,6 +1338,7 @@ export const BLOCK_TUNING = {
       grenadier: 15, // TUNE
       gunner: 20, // TUNE
       sniper: 20, // TUNE
+      scout: 8, // TUNE
       shield: 15, // TUNE
       shotgun: 15, // TUNE
       bazooka: 20, // TUNE

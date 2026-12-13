@@ -39,7 +39,7 @@ import { str, strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
 import type { Vec2 } from '../../sim/core/vec';
 import { rectContains, uncoveredRects, type MapDef, type Rect } from '../../sim/world/map';
-import { visibilityFrom } from '../../sim/world/concealment';
+import { sideVisibility, viewScouts } from '../../sim/world/concealment';
 import {
   fogBanksAt,
   isRaining,
@@ -1218,6 +1218,7 @@ export class WorldRenderer {
     // always drawn.
     const view = this.settings.cullOffscreen ? this.cameraView(r * 4) : null;
     const live = f.liveId ? this.cur.soldiers.find((x) => x.id === f.liveId) : undefined;
+    const scouts = viewScouts(this.cur.soldiers); // (PHASE24, [D182])
     const labelR = this.settings.echoLabelRadius;
     let culled = 0;
     const soldiers = this.cur.soldiers;
@@ -1273,8 +1274,9 @@ export class WorldRenderer {
       const visibility = s.alive
         ? Math.min(
             1,
-            visibilityFrom(
+            sideVisibility(
               live === s ? undefined : live,
+              scouts,
               s,
               s.visibility,
               this.map.concealment,

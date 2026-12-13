@@ -392,7 +392,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   return {
     tick: st.tick,
     smoke: smokeView(world),
-    sight: sightSettings(tuning.concealment),
+    sight: sightSettings(tuning.concealment, tuning.ai.sightRange),
     soldiers: st.soldiers.map((s) => ({
       kind: 'soldier',
       id: s.id,

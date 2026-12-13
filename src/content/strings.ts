@@ -154,6 +154,8 @@ export const STRINGS = {
   'role.rifleman': 'Rifleman',
   'role.rifleman.blurb': 'Standard, well-rounded soldier.',
   'role.smg': 'SMG',
+  'role.scout': 'Scout',
+  'role.scout.blurb': 'Fast and fragile. Sees far, through bushes and mist, for the whole team.',
   'role.smg.blurb': 'Sprays fast up close. Free.',
   'role.grenadier': 'Grenadier',
   'role.grenadier.blurb': 'Throws explosives over obstacles. Blasts hurt friends too.',
