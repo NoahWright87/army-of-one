@@ -138,7 +138,8 @@ respawn screen → lead-in → battle → …, PHASE04); `?mission=<id>` also go
 `/?scene=gallery` renders every entity/soldier state from a fixture (visual test page),
 `/?scene=sandbox` is the old free-play battle, `/?screen=respawn&fixture=<name>` the respawn
 screen dev page. Hotkeys: `` ` `` debug overlay, `F2` settings panel (display/debug options,
-game flow, sim tuning; saved in localStorage), `F4` play the countdown overlay, `R` / `Space`
+game flow, sim tuning; saved in localStorage), `F4` play the countdown overlay, `X` (or the pause card's Step out) leaves the live soldier alive, its lane ending in an O
+(PHASE24, [D181]), `R` / `Space`
 quick redeploy on the death beat or respawn screen (PHASE06-c; a fresh mission skips the empty
 respawn screen). `Esc` / `P` (or the ⏸ button) pauses a live battle: no battle time passes, then a 3-2-1
 resume; it also auto-pauses when the tab is hidden, the phone locks or the window loses focus

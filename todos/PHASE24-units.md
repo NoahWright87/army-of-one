@@ -22,13 +22,18 @@ only for 24-b.
 
 ## 24-b Step out ([D181]): do this next, it unlocks the setup roles
 
-- [ ] An input + HUD button ("Step out"), keyboard key TBD, touch button.
-- [ ] Ends the soldier's recording like a death, but the lane ends in a new **stepped-out O**
-      (own look) that is resumable without a rescue.
-- [ ] Before resume: the soldier is out of the fight (not targetable), like a dead, not-yet-resumed soldier.
-      After resume: normal (stray fire can hit them).
-- [ ] Flow: stepping out opens the in-world respawn like a death (no death slow-mo).
-- [ ] Naive-player test: deploy, step out, resume at the next respawn, carry on.
+- [x] **X**, or **Step out** on the pause card (Esc / P / ⏸, so touch has it too and nobody
+      taps it by accident mid-fight). `LiveRun.stepOut`, `GameController.stepOut`.
+- [x] Ends the life like a death, alive: the segment's `endReason` is `'stepOut'` (saved by the
+      codec), the lane ends in an O and is resumable without a rescue.
+- [x] Before resume: the echo plays to its end and turns static (non-interactive: not
+      targeted, [D181]). After resume: a normal soldier.
+- [x] Flow: `attemptEnded` reason `'stepOut'` goes through the death beat to the in-world
+      respawn view, without the KIA caption.
+- [x] Headless test (`game.test.ts` "step out"): step out → O → resume → step out again; autoplay
+      lives `west-stepout`, `resume-stepout`. Browser check: pause card + X, resume, no errors.
+- [ ] The stepped-out O's own look on the timeline (it's drawn like a saved O today).
+- [ ] Multiplayer (party) battles: not offered yet.
 
 ## 24-c Scout ([D182])
 

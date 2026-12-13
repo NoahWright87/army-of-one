@@ -35,6 +35,7 @@ export class LiveRun {
   private controlFired = false;
   private goTicks = 0;
   private killRequested = false;
+  private stepped = false;
   private cached: WorldView | null = null;
   /** (PHASE11) The money at the current tick, for the HUD; null/absent = economy off. */
   money?: () => { balance: number; rate: number } | null;
@@ -86,6 +87,23 @@ export class LiveRun {
     if (this.over || this.deployment?.canStart() === false) return null;
     if (!this.willHonorInput) return this.holdLeft + this.attempt.leadInTicksLeft();
     return this.goTicks < GO_TICKS ? 0 : null;
+  }
+
+  /** (PHASE24) The player stepped out of this soldier ([D181]): it ended alive, on purpose. */
+  get steppedOut(): boolean {
+    return this.stepped;
+  }
+
+  /**
+   * (PHASE24, [D181]) Stops playing this soldier now, alive: the run ends at the current tick
+   * and its recording ends there (an O). Only while in control; returns whether it happened.
+   */
+  stepOut(): boolean {
+    if (!this.willHonorInput || !this.attempt.liveSoldier()?.alive) return false;
+    this.over = true;
+    this.stepped = true;
+    this.hooks.onOver(this);
+    return true;
   }
 
   /** Dev tool (`K`): the live soldier dies before the next step. Ignored during the lead-in. */

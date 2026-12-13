@@ -250,6 +250,20 @@ export const AUTO_LIVES: AutoLife[] = [
   },
   // ---- Idlers ----
   {
+    name: 'west-stepout',
+    about: 'West: stands still 3 s, then steps out alive (PHASE24): the lane ends in an O.',
+    pick: { kind: 'new', spawnPointId: 'west' },
+    steps: idle(3),
+    end: 'stepOut',
+  },
+  {
+    name: 'resume-stepout',
+    about: 'Resumes the first O, stands 2 s, then steps out again (PHASE24).',
+    pick: { kind: 'resume' },
+    steps: idle(2),
+    end: 'stepOut',
+  },
+  {
     name: 'west-idle',
     about: 'West: stands still 3 s, then is killed.',
     pick: { kind: 'new', spawnPointId: 'west' },

@@ -75,7 +75,8 @@ export type RecordedAction =
       on?: boolean;
     };
 
-export type SegmentEndReason = 'death' | 'missionComplete' | 'suspended';
+/** (PHASE24) 'stepOut': the player left this soldier alive on purpose ([D181]); its lane ends in O. */
+export type SegmentEndReason = 'death' | 'missionComplete' | 'suspended' | 'stepOut';
 
 export interface RecordingSegment {
   startTick: Tick; // first tick under direct control

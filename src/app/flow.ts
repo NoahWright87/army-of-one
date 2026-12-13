@@ -52,7 +52,7 @@ export type FlowEvent =
   | { type: 'prepared' }
   /** The countdown hit zero: the player has control. */
   | { type: 'controlStarted' }
-  | { type: 'attemptEnded'; reason: 'death' | 'missionComplete' | 'historyShifted' }
+  | { type: 'attemptEnded'; reason: 'death' | 'missionComplete' | 'historyShifted' | 'stepOut' }
   | { type: 'beatDone' }
   | { type: 'playAgain' }
   /** Dev "Reset mission" (and "New mission" from anywhere). */
@@ -111,7 +111,8 @@ export function transition(s: FlowState, e: FlowEvent): FlowState {
   throw new FlowError(`Flow: '${e.type}' is not valid in state '${s.kind}'`);
 }
 
-function endOf(reason: 'death' | 'missionComplete' | 'historyShifted'): FlowState {
+/** (PHASE24) Stepping out ends a life like a death does, without the soldier dying ([D181]). */
+function endOf(reason: 'death' | 'missionComplete' | 'historyShifted' | 'stepOut'): FlowState {
   if (reason === 'historyShifted') return { kind: 'respawn', notice: 'historyShifted' };
   return { kind: 'deathBeat', next: reason === 'missionComplete' ? 'complete' : 'respawn' };
 }

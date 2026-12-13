@@ -81,6 +81,9 @@ export const STRINGS = {
   'pause.resume': 'Resume',
   'pause.hint': 'Esc or P',
   'pause.button': 'Pause',
+  // (PHASE24, [D181]) Leave this soldier alive and pick another (they can be resumed later).
+  'pause.stepOut': 'Step out',
+  'pause.stepOutHint': 'X: leave this soldier, pick another',
 
   'emote.button': 'Soldier emotes',
   'emote.countdown': '3, 2, 1, Go!',

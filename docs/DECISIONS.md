@@ -1138,7 +1138,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)
   with a 1.4 s fuse (was 2.2 s). Roles are keys 1–9 and now **0** for the tenth (the Tank).
   The SMG borrows the Rifleman's miniature until its own sculpt exists. Answered by
-  [D187]–[D191]. Still open: a stepped-out soldier's key and look (built: `X`, a hollow O).
+  [D187]–[D191]. Step out is built as **X** and a **Step out** button on the pause card; its O still looks like a
+  saved O (own look: open), and it isn't offered in multiplayer yet.
 
 - **[Q71] Senses (PHASE21, owner 2026-11-26, to promote).** Wall muffling of sound: later, not
   now. A distant gunshot wakes dormant soldiers only as the noise builds: more and closer fire

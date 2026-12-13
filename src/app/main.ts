@@ -1587,6 +1587,8 @@ async function startGame(): Promise<void> {
     log: (m) => console.warn(`[game] ${m}`),
   });
   autopilot.attach(controller);
+  // (PHASE24, [D181]) X / the pause card's Step out: leave the live soldier alive.
+  services.commands.stepOut = () => controller.stepOut();
   // (07-b) Tapping the quick-redeploy hint redeploys (the touch death beat's big button).
   quickHint.onTap = () => {
     if (!quickHint.visible) return;

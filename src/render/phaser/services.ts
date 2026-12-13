@@ -96,6 +96,8 @@ export interface SessionDriver {
 /** Commands a running scene exposes to app-level UI (settings panel buttons, hotkeys). */
 export interface SceneCommands {
   playCountdown?: () => void;
+  /** (PHASE24, [D181]) Step out of the live soldier; true if it happened. */
+  stepOut?: () => boolean;
 }
 
 /** App-wide services handed to scenes at construction (built in src/app/main.ts). */
