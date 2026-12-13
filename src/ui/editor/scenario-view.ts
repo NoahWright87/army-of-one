@@ -3,7 +3,11 @@ import { SIGN_KINDS } from '../../content/sign-styles';
 import { TERRAIN_ART } from '../../content/terrain-art';
 import { assetUrl } from '../../render/assets/asset-urls';
 import { buildTerrainAtlas, loadTerrainImages } from '../../render/terrain/transition-atlas';
-import { drawConcealment, drawPaintedFeatures, drawTrenchRims } from '../../render/terrain/concealment-art';
+import {
+  drawConcealment,
+  drawPaintedFeatures,
+  drawTrenchRims,
+} from '../../render/terrain/concealment-art';
 import { canvasConcealmentPainter } from '../../render/terrain/concealment-canvas';
 import { coverArtLayout } from '../../render/cover-art';
 import { scenarioTemplate, type ScenarioTemplate } from '../../gen/scenario-templates';

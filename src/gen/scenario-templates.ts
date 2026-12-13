@@ -56,11 +56,9 @@ function geometry(map: MapDef): ScenarioLayout {
     spawn: spawn ? { x: spawn.x / cs - 0.5, y: spawn.y / cs - 0.5 } : null,
     items: [
       ...map.water.map((rect): LayoutItem => ({ kind: 'water', rect: cells(rect) })),
-      ...(map.concealment ?? []).map(({ id, rect, kind }): LayoutItem => ({
-        id,
-        kind,
-        rect: cells(rect),
-      })),
+      ...(map.concealment ?? []).flatMap(({ id, rect, kind }): LayoutItem[] =>
+        kind === 'outcrop' ? [] : [{ id, kind, rect: cells(rect) }],
+      ),
       ...(map.groundMist ?? []).map((rect): LayoutItem => ({ kind: 'mist', rect: cells(rect) })),
       ...(map.roofs ?? []).map((rect): LayoutItem => ({ kind: 'roof', rect: cells(rect) })),
       ...raised.map((rect, i): LayoutItem => ({

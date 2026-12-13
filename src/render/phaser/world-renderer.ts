@@ -446,11 +446,13 @@ export class WorldRenderer {
     if (map.concealment?.length || paintedFeatures) {
       const g = scene.add.graphics().setDepth(DEPTH.walls - 0.6);
       const painter = graphicsConcealmentPainter(g);
-      if (paintedFeatures && map.ground)
+      if (paintedFeatures && map.ground) {
         drawPaintedFeatures(painter, map.ground.rows, map.ground.cellSize);
+      }
       for (const area of map.concealment ?? []) {
         // The foliage pass draws the painted cells represented by these concealment rectangles.
-        if (paintedFeatures && area.kind === 'bush' && area.id.startsWith('painted-bush-')) continue;
+        const generatedBush = area.kind === 'bush' && area.id.startsWith('painted-bush-');
+        if (paintedFeatures && generatedBush) continue;
         drawConcealment(painter, area);
       }
     }

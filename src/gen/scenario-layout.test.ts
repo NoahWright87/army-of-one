@@ -124,6 +124,7 @@ it('preserves painted outcrops and keeps them passable in a scenario preview', (
   const draft: ScenarioLayout = {
     ...newScenarioLayout(),
     ground: ['GGG', 'GOK', 'GGG'],
+    extent: { width: 192, height: 192 },
     items: [],
     spawn: { x: 0, y: 0 },
   };

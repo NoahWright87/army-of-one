@@ -120,7 +120,8 @@ export function castRay(
   }
   if (opts.coverKey !== undefined && opts.bulletOrigin) {
     for (const { id, kind, rect } of map.concealment ?? []) {
-      if ((kind !== 'bush' && kind !== 'outcrop') || rectContains(rect, opts.bulletOrigin)) continue;
+      if (kind !== 'bush' && kind !== 'outcrop') continue;
+      if (rectContains(rect, opts.bulletOrigin)) continue;
       const entry = rayRect(from, dir, rect);
       if (
         entry !== null &&
