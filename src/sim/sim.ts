@@ -21,7 +21,8 @@ import {
 import { createGates, toggleGate } from './entities/gate';
 import { stepTriggers } from './world/triggers';
 import { interact, isLeverOn } from './entities/lever';
-import { createMines, stepMines } from './entities/mine';
+import { createMines, mineHidden, stepMines } from './entities/mine';
+import { buildRecharge } from './entities/sandbags';
 import { createObjectives, objectiveMaxHp, objectiveRadius } from './entities/objective';
 import {
   createSoldier,
@@ -49,7 +50,7 @@ import { createNavGrid } from './world/nav';
 import { separateSoldiers } from './world/separation';
 import { coverArcs, resolveCover, standingCover, type CoverArc } from './world/cover';
 import { dynamicBlockers } from './world/blockers';
-import { reloadProgress } from './combat/weapons';
+import { mortarReload, reloadProgress } from './combat/weapons';
 import {
   braceAim,
   braceCover,
@@ -392,7 +393,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   return {
     tick: st.tick,
     smoke: smokeView(world),
-    sight: sightSettings(tuning.concealment),
+    sight: sightSettings(tuning.concealment, tuning.ai.sightRange),
     soldiers: st.soldiers.map((s) => ({
       kind: 'soldier',
       id: s.id,
@@ -424,9 +425,16 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       ...(s.roleId ? { roleId: s.roleId } : {}),
       ...(s.ai && alertOf(world, s, s.ai) ? { alert: alertOf(world, s, s.ai)! } : {}),
       ...(s.drive ? { turret: s.drive.turret } : {}),
+      ...(s.alive && s.healTick !== undefined && world.state.tick - s.healTick <= 1
+        ? { healing: true }
+        : {}),
       // (PHASE18, [D159]) The Grenadier's reload fills the ring where it's aiming.
       ...(roleDef(s.roleId).weapon === 'grenade' && reloadProgress(world, s) !== null
         ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
+        : {}),
+      // (PHASE24, [D184]) A set-up Mortar: the ring shows where the shell lands, filling as it reloads.
+      ...(s.roleId === 'mortar' && s.settled === 'deployed' && s.alive
+        ? { windup: mortarReload(world, s), windupAim: s.windupAim }
         : {}),
       ...aimView(world, s),
     })),
@@ -460,6 +468,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
     })),
     coverArcs: liveCoverArcs(world, coverSoldierId),
     ...(st.coverDestroyed?.length ? { coverDestroyed: [...st.coverDestroyed] } : {}),
+    ...(st.built?.length ? { builtCover: st.built.map((b) => ({ id: b.id, rect: b.rect })) } : {}),
     turrets: (map.turrets ?? []).map((def, i) => {
       const tu = st.turrets[i]!;
       return {
@@ -485,6 +494,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       triggerRadius: tuning.mine.triggerRadius,
       blastRadius: tuning.mine.blastRadius,
       radius: tuning.mine.radius,
+      ...(mineHidden(world, i) ? { hidden: true } : {}),
     })),
     vehicles: st.vehicles.map((v) => {
       const info = lanes[v.lane]!;
@@ -634,22 +644,34 @@ function loadoutView(
   gun: SoldierView['gun'] | null,
 ): LoadoutView | undefined {
   const t = world.tuning;
-  const kind: LoadoutView['weapon'] =
-    gun === 'shell' || weapon === 'shell'
-      ? 'cannon'
-      : gun === 'rocket' || weapon === 'rocket'
-        ? 'rocket'
-        : (gun ?? (weapon === 'grenade' ? 'grenade' : 'rifle'));
-  const total =
-    weapon === 'grenade' || weapon === 'rocket' || weapon === 'shell'
+  const lobs = s.roleId === 'mortar' && s.settled === 'deployed';
+  const kind: LoadoutView['weapon'] = s.building
+    ? 'sandbags'
+    : lobs
+      ? 'mortar'
+      : gun === 'shell' || weapon === 'shell'
+        ? 'cannon'
+        : gun === 'rocket' || weapon === 'rocket'
+          ? 'rocket'
+          : (gun ?? (weapon === 'grenade' ? 'grenade' : 'rifle'));
+  const total = lobs
+    ? secondsToTicks(t.mortar.cooldownSeconds)
+    : weapon === 'grenade' || weapon === 'rocket' || weapon === 'shell'
       ? secondsToTicks(t[weapon].cooldownSeconds)
       : gun && gun !== 'rocket' && gun !== 'shell'
         ? gunCooldownTicks(t, gun)
         : 1;
   const left = s.nextFireTick - world.state.tick;
-  const cooldown = left > 0 ? Math.min(1, left / Math.max(1, total)) : undefined;
+  const recharge = s.building ? buildRecharge(world, s) : null;
+  const cooldown = s.building
+    ? recharge === null
+      ? undefined
+      : 1 - recharge
+    : left > 0
+      ? Math.min(1, left / Math.max(1, total))
+      : undefined;
   const swapping = swapProgress(world, s);
-  const own = weapon === 'mg' || weapon === 'sniper';
+  const own = weapon === 'mg' || weapon === 'sniper' || s.roleId === 'mortar';
   const stance: LoadoutView['stance'] =
     s.trenchClimb || s.ladderClimb
       ? 'climbing'
@@ -677,7 +699,7 @@ function loadoutView(
     weapon: kind,
     ...(cooldown !== undefined ? { cooldown } : {}),
     ...(swapping !== null ? { swapping } : {}),
-    canSwap: weapon === 'sniper',
+    canSwap: weapon === 'sniper' || s.roleId === 'engineer',
     bonus: stanceBonus(world, s, s.facing) > 0,
   };
 }

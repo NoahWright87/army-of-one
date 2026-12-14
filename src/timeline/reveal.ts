@@ -13,7 +13,7 @@
  * recording, and the grid keeps per-cell reference counts, so `update` only re-samples lanes
  * that changed and the result always equals a full recompute.
  */
-import type { Tuning } from '../content/tuning';
+import { DEFAULT_TUNING, type Tuning } from '../content/tuning';
 import type {
   CaptureTruth,
   LaneTruth,
@@ -575,6 +575,8 @@ export function knownThings(
   soldiers: readonly SoldierRecord[],
   lanes: readonly LaneTruth[],
   captures: readonly CaptureTruth[] = [],
+  /** (PHASE24, [D183]) Hidden mines: only ones that went off are known between lives. */
+  hiddenMines: boolean = DEFAULT_TUNING.mine.hidden,
 ): RevealedMap {
   const destroyed = destroyedRefs(lanes);
   const ours = new Map<string, Tick>();
@@ -613,6 +615,7 @@ export function knownThings(
   }
   for (const m of map.mines ?? []) {
     if (!grid.isRevealedAt(m.position.x, m.position.y)) continue;
+    if (hiddenMines && !destroyed.has(m.id)) continue;
     threats.push({
       kind: 'mine',
       id: m.id,

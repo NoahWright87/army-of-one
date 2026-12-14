@@ -101,6 +101,7 @@ the player wants**. Combat is deliberately simple. Polish waits.
 | [19](PHASE19-tape.md) | Battle tape and one continuous view (in-world respawn) | 18 | — | Built |
 | [20](PHASE20-stances.md) | **Stances and the weapon swap**: manual braced / prone / deployed, weapon icon ([D160]) | 19 | — | Built |
 | [21](PHASE21-senses.md) | **Enemy senses**: noise, hearing, heat, reaction delays, visible chatter ([D161]) | 17 | — | Steps 1–4 built (first pass); more chatter and a debug overlay open |
+| [24](PHASE24-units.md) | **More units**: rifle/SMG split, Shotgunner and Grenadier buffs (built); step out, Scout, Engineer, Mortar, Medic ([D178]–[D186]) | 20, 21 | — | 24-a built; 24-b…e planned |
 
 Later phases are intentionally thin. Flesh out phase N+1 when phase N lands, using its
 "Notes from implementation".

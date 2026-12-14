@@ -122,7 +122,12 @@ export function decodeSegment(encoded: string): RecordingSegment {
   } else {
     throw new Error('segment codec: malformed waypoints');
   }
-  if (enc.r !== 'death' && enc.r !== 'missionComplete' && enc.r !== 'suspended') {
+  if (
+    enc.r !== 'death' &&
+    enc.r !== 'missionComplete' &&
+    enc.r !== 'suspended' &&
+    enc.r !== 'stepOut' // (PHASE24, [D181])
+  ) {
     throw new Error('segment codec: bad end reason');
   }
   return { startTick: enc.s, endTick: enc.e, endReason: enc.r, waypoints, actions: enc.a };

@@ -38,8 +38,14 @@ import { fitPx, type ImageKey } from '../../content/assets';
 import { str, strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
 import type { Vec2 } from '../../sim/core/vec';
-import { rectContains, uncoveredRects, type MapDef, type Rect } from '../../sim/world/map';
-import { visibilityFrom } from '../../sim/world/concealment';
+import {
+  rectContains,
+  uncoveredRects,
+  type CoverDef,
+  type MapDef,
+  type Rect,
+} from '../../sim/world/map';
+import { sideVisibility, viewScouts } from '../../sim/world/concealment';
 import {
   fogBanksAt,
   isRaining,
@@ -141,6 +147,10 @@ type Img = Phaser.GameObjects.Image;
 type Txt = Phaser.GameObjects.Text;
 type Tile = Phaser.GameObjects.TileSprite;
 type MutableVec2 = { x: number; y: number };
+
+/** (PHASE24) Medic healing marks: colour and how long a plus takes to drift up. */
+const HEAL_COLOR = 0x7dffa0;
+const HEAL_PLUS_MS = 1400;
 
 export class WorldRenderer {
   /** (07-c) Cover arcs, grenades and the throw ring, redrawn each frame. */
@@ -466,20 +476,7 @@ export class WorldRenderer {
     }
 
     // Tiled sections retain material proportions at every authored length/orientation.
-    for (const c of map.cover ?? []) {
-      const l = coverArtLayout(c, false);
-      const make = (dx: number, dy: number) =>
-        scene.add
-          .tileSprite(l.x + dx, l.y + dy, l.width, l.height, l.key)
-          .setRotation(l.rotation)
-          .setTileScale(l.tileScale);
-      const sprite = make(0, 0).setDepth(DEPTH.walls);
-      const contact = make(3, 3)
-        .setTint(0x000000)
-        .setAlpha(0.28)
-        .setDepth(DEPTH.walls - 0.25);
-      this.coverPieces.set(c.id, { sprite, shadow: contact });
-    }
+    for (const c of map.cover ?? []) this.addCoverPiece(c);
     for (const sp of map.spawnPoints) {
       // Forward (capture) spawn markers are drawn with their capture point, only while ours.
       if (sp.kind === 'capture' || sp.team === 'enemy') continue;
@@ -609,13 +606,47 @@ export class WorldRenderer {
     this.speech.render(f.nowMs, (id) => this.soldierRenderPos(id, a));
   }
 
+  private addCoverPiece(c: CoverDef): void {
+    const l = coverArtLayout(c, false);
+    const make = (dx: number, dy: number) =>
+      this.scene.add
+        .tileSprite(l.x + dx, l.y + dy, l.width, l.height, l.key)
+        .setRotation(l.rotation)
+        .setTileScale(l.tileScale);
+    const sprite = make(0, 0).setDepth(DEPTH.walls);
+    const contact = make(3, 3)
+      .setTint(0x000000)
+      .setAlpha(0.28)
+      .setDepth(DEPTH.walls - 0.25);
+    this.coverPieces.set(c.id, { sprite, shadow: contact });
+  }
+
+  /** (PHASE24, [D183]) Engineers' sandbags, as map-like cover defs. */
+  private builtDefs(): CoverDef[] {
+    return (this.cur.builtCover ?? []).map((b) => ({
+      id: b.id,
+      rect: b.rect,
+      material: 'sandbags',
+    }));
+  }
+
   /** Texture swap only; destruction/collision still belongs entirely to the sim. */
   private drawRubble(): void {
     const down = this.cur.coverDestroyed ?? [];
-    const key = down.join(',');
+    const built = this.builtDefs();
+    const key = `${down.join(',')}|${built.map((b) => b.id).join(',')}`;
     if (key === this.rubbleKey) return;
     this.rubbleKey = key;
-    for (const def of this.map.cover ?? []) {
+    // Built pieces come and go with the timeline (a replay restarts, an echo builds again).
+    for (const id of [...this.coverPieces.keys()]) {
+      if (!id.startsWith('sb:') || built.some((b) => b.id === id)) continue;
+      const p = this.coverPieces.get(id)!;
+      p.sprite.destroy();
+      p.shadow.destroy();
+      this.coverPieces.delete(id);
+    }
+    for (const b of built) if (!this.coverPieces.has(b.id)) this.addCoverPiece(b);
+    for (const def of [...(this.map.cover ?? []), ...built]) {
       const destroyed = down.includes(def.id);
       const piece = this.coverPieces.get(def.id)!;
       const l = coverArtLayout(def, destroyed);
@@ -1220,6 +1251,22 @@ export class WorldRenderer {
     }
   }
 
+  /** (PHASE24, [D185]) Being healed by a Medic: a faint ring and two small pluses drifting up. */
+  private drawHealing(x: number, y: number, r: number, now: number, seed: number): void {
+    const g = this.hpGfx;
+    g.lineStyle(1.5, HEAL_COLOR, 0.22).strokeCircle(x, y, r * 1.25);
+    for (let k = 0; k < 2; k++) {
+      const t = (((now / HEAL_PLUS_MS + k / 2 + seed * 0.37) % 1) + 1) % 1;
+      const px = x + (k === 0 ? -0.45 : 0.4) * r;
+      const py = y - r * (1.1 + 0.9 * t);
+      const alpha = 0.55 * Math.sin(Math.PI * t);
+      const s = 2.5;
+      g.fillStyle(HEAL_COLOR, alpha);
+      g.fillRect(px - s, py - 0.75, 2 * s, 1.5);
+      g.fillRect(px - 0.75, py - s, 1.5, 2 * s);
+    }
+  }
+
   private drawSoldiers(a: number, f: RenderFrame): void {
     const r = this.opts.spriteRadius;
     const now = f.nowMs;
@@ -1228,6 +1275,7 @@ export class WorldRenderer {
     // always drawn.
     const view = this.settings.cullOffscreen ? this.cameraView(r * 4) : null;
     const live = f.liveId ? this.cur.soldiers.find((x) => x.id === f.liveId) : undefined;
+    const scouts = viewScouts(this.cur.soldiers); // (PHASE24, [D182])
     const labelR = this.settings.echoLabelRadius;
     let culled = 0;
     const soldiers = this.cur.soldiers;
@@ -1266,6 +1314,7 @@ export class WorldRenderer {
         this.hpGfx.fillStyle(0x202024, 0.9).fillRect(px - r, y, 2 * r, 4);
         this.hpGfx.fillStyle(0xe2bf80).fillRect(px - r, y, 2 * r * s.climb, 4);
       }
+      if (s.healing) this.drawHealing(px, py, r, now, i);
       const facing = prev ? lerpAngle(prev.facing, s.facing, a) : s.facing;
       const v = soldierVisual(s, this.settings, now, this.scratchVisual);
       if (
@@ -1283,8 +1332,9 @@ export class WorldRenderer {
       const visibility = s.alive
         ? Math.min(
             1,
-            visibilityFrom(
+            sideVisibility(
               live === s ? undefined : live,
+              scouts,
               s,
               s.visibility,
               this.map.concealment,
@@ -1506,6 +1556,7 @@ export class WorldRenderer {
     const g = this.overlayGfx;
     const mode = this.settings.mineRadii;
     for (const m of this.cur.mines) {
+      if (m.hidden) continue; // (PHASE24, [D183]) not spotted, not about to be stepped on
       const spr = this.mines.get(m.id);
       if (m.state === 'detonated') {
         spr

@@ -138,7 +138,8 @@ respawn screen → lead-in → battle → …, PHASE04); `?mission=<id>` also go
 `/?scene=gallery` renders every entity/soldier state from a fixture (visual test page),
 `/?scene=sandbox` is the old free-play battle, `/?screen=respawn&fixture=<name>` the respawn
 screen dev page. Hotkeys: `` ` `` debug overlay, `F2` settings panel (display/debug options,
-game flow, sim tuning; saved in localStorage), `F4` play the countdown overlay, `R` / `Space`
+game flow, sim tuning; saved in localStorage), `F4` play the countdown overlay, `X` (or the pause card's Step out) leaves the live soldier alive, its lane ending in an O
+(PHASE24, [D181]), `R` / `Space`
 quick redeploy on the death beat or respawn screen (PHASE06-c; a fresh mission skips the empty
 respawn screen). `Esc` / `P` (or the ⏸ button) pauses a live battle: no battle time passes, then a 3-2-1
 resume; it also auto-pauses when the tab is hidden, the phone locks or the window loses focus
@@ -184,7 +185,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `stepStance` in `src/sim/combat/guns.ts`, tuning `tuning.stance`/`brace`, the recorded `stance`
   action; UI: `src/ui/hud/loadout-hud.ts`, `src/render/input/loadout-controls.ts`.
 - Cover and roles (PHASE07-c): partial cover is `map.cover` (materials in `tuning.cover`);
-  roles are picked on the respawn screen (keys 1–9; PHASE12-a added Sniper, Shield,
+  roles are picked on the respawn screen (keys 1–9, then 0; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
   Shotgunner and Bazooka; PHASE12-b the Gun truck and Tank). The Grenadier throws at the cursor;
   grenades, rockets and shells fire at once, then reload ([D159]). Guns have spread + recoil (`src/sim/combat/guns.ts`); the
   reticle grows with the current cone. The Machine Gunner deploys by choice ([D160]; auto mode mounts by standing still at cover).
@@ -299,7 +300,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   side by role, HUMAN / CPU presets, barrier buttons (each kind off / left / right / both halves,
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for
   win rates
-  (`src/gen/arena.ts`). The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
+  (`src/gen/arena.ts`). No arena-only AI: both squads share an X of 9 rally points (corners,
+  arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
   Spawn points carry an `approach` path: new soldiers and echoes run in along it during the
   lead-in (`src/render/run-in.ts`, drawn by the battle scene; for show only, [D112]).
 - World map generator (PHASE13-c): `?scene=world[&seed=N]` (title-screen link). The whole board

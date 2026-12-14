@@ -156,19 +156,22 @@ describe('carry-over ([D117], [D118], [D120])', () => {
   it('starts with the starter roles; taking levels earns tech points to buy the rest', () => {
     let c = newCampaign(11);
     expect(openRoles(c)).toEqual(['rifleman', 'grenadier', 'gunner', 'shield']);
-    expect(buyRole(c, 'shotgun')).toBe(c); // no tech yet
+    expect(c.tech).toBe(BLOCK_TUNING.campaign.techStart); // one point to start: the SMG
+    expect(openRoles(buyRole(c, 'smg'))).toContain('smg');
+    expect(buyRole(c, 'shotgun')).toBe(c); // not enough yet
     const tags = levelTags(world);
     const lv = attackable(world, c)[0]!;
     c = takeLevel(world, c, lv);
     const earned = tags[lv]!.reduce((n, t) => n + (t.kind === 'tech' ? t.n : 0), 0);
     expect(earned).toBeGreaterThanOrEqual(1);
-    expect(c.tech).toBe(earned);
+    expect(c.tech).toBe(BLOCK_TUNING.campaign.techStart + earned);
     c = { ...c, tech: 10 };
     const bought = buyRole(c, 'shotgun');
     expect(openRoles(bought)).toContain('shotgun');
     expect(bought.tech).toBe(10 - roleTechCost('shotgun'));
     expect(buyRole(bought, 'shotgun')).toBe(bought); // already open
     expect(buyRole(c, 'rifleman')).toBe(c); // a starter
+    for (const r of lockedRoles()) expect(roleTechCost(r)).toBeGreaterThan(0); // all buyable
     expect(c.active).toBeNull();
   });
 

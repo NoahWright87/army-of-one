@@ -34,6 +34,11 @@ export type RankId = keyof typeof RANKS;
 /** Ranks each role is drawn from (repeats weight the pick), like a real unit's make-up. */
 export const ROLE_RANKS: Record<RoleId, readonly RankId[]> = {
   rifleman: ['pvt', 'pvt', 'pvt', 'spc', 'cpl'],
+  smg: ['pvt', 'pvt', 'spc'],
+  scout: ['pvt', 'spc', 'cpl'],
+  engineer: ['spc', 'cpl', 'sgt'],
+  mortar: ['pvt', 'cpl', 'sgt'],
+  medic: ['spc', 'cpl', 'sgt'],
   grenadier: ['pvt', 'spc', 'cpl'],
   gunner: ['cpl', 'cpl', 'sgt'],
   sniper: ['spc', 'sgt'],

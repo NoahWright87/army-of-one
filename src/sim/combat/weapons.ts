@@ -14,6 +14,7 @@ import { roleDef } from '../../content/roles';
 import { isEligible, teamOf, type SoldierInput, type SoldierState } from '../entities/soldier';
 import { launchRocket } from '../entities/rocket';
 import { throwGrenade } from '../entities/grenade';
+import { stepBuilder } from '../entities/sandbags';
 import type { World } from '../state';
 import { movingAimOffset } from './shots';
 import {
@@ -62,8 +63,19 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
     stepBazooka(world, s, input, weapon);
     return;
   }
-  // (07-e) Sprinting: no firing ([D49]).
-  if (s.sprinting) input = { ...input, fire: false };
+  // (07-e) Sprinting: no firing ([D49]); (PHASE24, [D180]) except a Grenadier's throw.
+  const throwsOnTheRun = weapon === 'grenade' && world.tuning.grenade.throwWhileSprinting;
+  if (s.sprinting && !throwsOnTheRun) input = { ...input, fire: false };
+  // (PHASE24, [D184], [D190]) A Mortar set up lobs a shell to the aimed distance.
+  if (s.roleId === 'mortar' && s.settled === 'deployed') {
+    if (isEligible(s)) stepMortar(world, s, input);
+    return;
+  }
+  // (PHASE24, [D183]) An Engineer holding sandbags builds instead of shooting.
+  if (s.building) {
+    if (isEligible(s)) stepBuilder(world, s, !!input.fire, input.aim);
+    return;
+  }
   const gun = gunOf(s, world.tuning);
   if (gun) {
     stepGunner(world, s, input, gun);
@@ -108,4 +120,32 @@ function stepBazooka(
     );
   launchRocket(world, s.id, s, angle, teamOf(s) === 'enemy' ? 'enemy' : 'player', weapon);
   s.nextFireTick = tick + Math.max(1, secondsToTicks(rt.cooldownSeconds));
+}
+
+/** (PHASE24, [D184], [D190]) The aimed shell distance, clamped to the Mortar's band. */
+export function mortarDistance(world: World, input: SoldierInput): number {
+  const mt = world.tuning.mortar;
+  const d = input.aimDistance ?? (mt.minRange + mt.maxRange) / 2;
+  return Math.max(mt.minRange, Math.min(mt.maxRange, d));
+}
+
+/** One live tick of a set-up Mortar: fire launches a shell (with a little scatter), then reloads. */
+function stepMortar(world: World, s: SoldierState, input: SoldierInput): void {
+  const mt = world.tuning.mortar;
+  const aimDist = mortarDistance(world, input);
+  s.windupAim = aimDist;
+  const tick = world.state.tick;
+  if (!input.fire || tick < s.nextFireTick) return;
+  const angle = input.aim + (hash01(`${s.id}@${tick}:mortarA`) * 2 - 1) * mt.spread;
+  const distance = aimDist * (1 + (hash01(`${s.id}@${tick}:mortarD`) * 2 - 1) * mt.distanceSpread);
+  throwGrenade(world, s.id, s, angle, distance, true);
+  s.nextFireTick = tick + Math.max(1, secondsToTicks(mt.cooldownSeconds));
+}
+
+/** (PHASE24) A set-up Mortar's reload, 0..1 (1 = ready). */
+export function mortarReload(world: World, s: SoldierState): number {
+  const left = s.nextFireTick - world.state.tick;
+  if (left <= 0) return 1;
+  const total = Math.max(1, secondsToTicks(world.tuning.mortar.cooldownSeconds));
+  return Math.max(0, Math.min(1, 1 - left / total));
 }

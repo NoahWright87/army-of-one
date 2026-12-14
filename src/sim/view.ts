@@ -7,7 +7,7 @@
  */
 import type { Tick } from './core/time';
 import type { BridgeState, SimEvent } from './events';
-import type { CaptureStage } from './world/map';
+import type { CaptureStage, Rect } from './world/map';
 import type { CoverArc } from './world/cover';
 import type { SightSettings, SmokeView } from './world/concealment';
 import type { RoleId } from '../contracts/mission';
@@ -25,12 +25,23 @@ export interface LoadoutView {
   /** …and it works now (not mid-climb, not driving). */
   stanceEnabled: boolean;
   /** The weapon in hand (a silhouette each). `cannon`: the tank's turret. */
-  weapon: 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'grenade' | 'rocket' | 'cannon';
+  weapon:
+    | 'rifle'
+    | 'smg'
+    | 'mg'
+    | 'pistol'
+    | 'sniper'
+    | 'shotgun'
+    | 'grenade'
+    | 'rocket'
+    | 'cannon'
+    | 'sandbags'
+    | 'mortar';
   /** Time left until it can fire again, 0..1 (1 = just fired); absent when ready. */
   cooldown?: number;
   /** Swapping weapons: 0..1; absent otherwise. */
   swapping?: number;
-  /** The weapon button swaps guns (a Sniper's). */
+  /** The weapon button swaps guns (a Sniper's), or an Engineer's gun and sandbags. */
   canSwap: boolean;
   /** The stance's aim bonus applies right now (the silhouette and reticle turn cyan). */
   bonus: boolean;
@@ -70,6 +81,8 @@ export interface SoldierView {
    * calm ([D161]). Drives the "?" / "!" and the chatter.
    */
   alert?: 1 | 2 | 3;
+  /** (PHASE24, [D185]) A Medic's aura is healing it right now (a faint ring and pluses). */
+  healing?: boolean;
   /** (07-c) Grenadier winding up a throw: 0..1 of the ring ([D37]). */
   windup?: number;
   /** (07-c) While winding up: the aimed throw distance (where the ring's throw would land). */
@@ -80,7 +93,7 @@ export interface SoldierView {
    * (PHASE12-a) Live soldier: the weapon in hand now (a Sniper's pistol or rifle, [D59]). The
    * camera looks further ahead with the rifle up; auto-aim uses its reach.
    */
-  gun?: 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+  gun?: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
   /** (PHASE12-b) A vehicle's turret angle (its `facing` is the hull) ([D63]). */
   turret?: number;
   /** (07-c) Live Machine Gunner: mount progress 0..1 while braced on cover ([D40]). */
@@ -154,6 +167,8 @@ export interface MineView {
   blastRadius: number;
   /** (02-a) Body radius (what a shot must hit to set it off). */
   radius?: number;
+  /** (PHASE24, [D183]) Hidden from us: not drawn, not aimed at. */
+  hidden?: boolean;
 }
 
 export interface VehicleView {
@@ -273,6 +288,8 @@ export interface WorldView {
   grenades?: GrenadeView[];
   /** (PHASE12-a) Optional so older fixtures still type-check. */
   rockets?: RocketView[];
+  /** (PHASE24, [D183]) Sandbag walls built by Engineers, in build order. */
+  builtCover?: { id: string; rect: Rect }[];
   /** (PHASE17) Bullets in flight ([D145]). */
   bullets?: {
     id: string;

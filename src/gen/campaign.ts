@@ -134,7 +134,7 @@ export function newCampaign(
     money: DIFFICULTY[difficulty].startMoney,
     incomeBonus: 0,
     unlocked: [],
-    tech: 0,
+    tech: BLOCK_TUNING.campaign.techStart,
     reserves: {},
     battleTicks: 0,
     active: null,

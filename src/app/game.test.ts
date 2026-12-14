@@ -270,6 +270,33 @@ describe('dev kill and autosave', () => {
   });
 });
 
+describe('step out (PHASE24, [D181])', () => {
+  it('ends the life alive: no KIA, the lane ends in an O, and the soldier can be resumed', async () => {
+    const h = createHarness();
+    await h.game.boot();
+    await h.game.newMission();
+    await h.play('west-stepout');
+    await h.settle();
+    expect(h.ui.captions).not.toContain('kia');
+    expect(h.game.flow.kind).toBe('respawn');
+    const s1 = lane(h.game.mission.lanes, 'S1');
+    expect(s1.end.kind).toBe('open');
+    const out = (s1.end as { tick: number }).tick;
+    expect(out).toBeLessThanOrEqual(secondsToTicks(3) + 2);
+    const record = h.game.mission.soldiers.find((s) => s.id === 'S1')!;
+    expect(record.segments.at(-1)!.endReason).toBe('stepOut');
+    const resume = h.ui.current!.latest.options.find((o) => o.kind === 'resume');
+    expect(resume).toMatchObject({ kind: 'resume', soldierId: 'S1', resumeTick: out });
+
+    // Resume them: the same soldier carries on from where they stepped out, then steps out again.
+    await h.play('resume-stepout');
+    await h.settle();
+    const again = lane(h.game.mission.lanes, 'S1');
+    expect(again.end.kind).toBe('open');
+    expect((again.end as { tick: number }).tick).toBeGreaterThan(out);
+  });
+});
+
 describe('acceptance scenarios, headless', () => {
   it('make it worse: S3 sets off a mine next to a rescued, resumed S1 → X earlier, dashed remainder', async () => {
     const h = createHarness();

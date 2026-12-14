@@ -12,6 +12,7 @@ import {
 } from '../world/map';
 import { roofAt, snowDepth } from '../world/atmosphere';
 import type { EmoteId, RoleId, StanceId } from '../../contracts/mission';
+import { roleDef } from '../../content/roles';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
@@ -108,6 +109,10 @@ export interface SoldierState {
   sidearm?: boolean;
   /** (PHASE20) No firing until this tick: a weapon swap in progress. */
   swapUntil?: Tick;
+  /** (PHASE24, [D183]) An Engineer holding sandbags instead of its gun (Q). */
+  building?: boolean;
+  /** (PHASE24, [D189]) The next tick an Engineer may build again. */
+  nextBuildTick?: Tick;
   /** (PHASE20) The stance / weapon buttons were held last tick (they're edge-triggered). */
   stanceHeld?: boolean;
   swapHeld?: boolean;
@@ -126,6 +131,8 @@ export interface SoldierState {
   ladderClimb?: LadderClimb;
   /** (PHASE16) Last tick this soldier took damage ([D133]: regeneration waits after it). */
   hurtTick?: Tick;
+  /** (PHASE24, [D185]) Last tick a Medic's aura healed this soldier (drawn, not used by rules). */
+  healTick?: Tick;
   /**
    * (PHASE12-b) A vehicle's driving state ([D63], [D64]); absent for soldiers. For a vehicle,
    * `facing` is the hull's heading (what's recorded); the turret aims separately.
@@ -313,7 +320,10 @@ export function stepSoldierMovement(
   }
   const dir = clampLength(input.move, 1);
   const walk = soldierSpeed(tuning, s.roleId) * DT;
-  const sprinting = !!input.sprint && (dir.x !== 0 || dir.y !== 0);
+  // (PHASE24, [D179]) A Shotgunner's trigger ends its sprint, so it fires this tick.
+  const triggerStops =
+    !!input.fire && tuning.shotgun.fireCancelsSprint && roleDef(s.roleId).weapon === 'shotgun';
+  const sprinting = !!input.sprint && !triggerStops && (dir.x !== 0 || dir.y !== 0);
   // (PHASE20) Prone, a Sniper crawls ([D160]).
   const crawl = s.stance === 'prone' ? tuning.stance.proneMoveMultiplier : 1;
   const step = sprinting ? walk * tuning.soldier.sprintMultiplier : walk * crawl;

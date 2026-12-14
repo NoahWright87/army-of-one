@@ -60,6 +60,13 @@ const plain: ClassLook = { reach: 1, setUp: 1, maxZoom: 1.05, maxPan: 0.85, keep
 
 export const CLASS_LOOK: Record<RoleId, ClassLook> = {
   rifleman: plain,
+  smg: plain,
+  // (PHASE24, [D182]) The Scout looks far past its pistol's reach.
+  engineer: plain,
+  // (PHASE24, [D184]) Set up, the Mortar looks far: its shells outrange every gun.
+  mortar: { reach: 1, setUp: 3.2, maxZoom: 1.2, maxPan: 2.2, keepInView: true },
+  medic: plain,
+  scout: { ...plain, reach: 2.4, maxZoom: 1.3, maxPan: 1.6 },
   grenadier: plain,
   shield: plain,
   shotgun: plain,

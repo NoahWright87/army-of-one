@@ -431,6 +431,8 @@ function weaponRange(world: World, s: SoldierState): number {
   const w = roleDef(s.roleId).weapon;
   const t = world.tuning;
   switch (w) {
+    case 'smg':
+      return t.smg.range;
     case 'mg':
       return t.mg.range;
     case 'grenade':
@@ -509,6 +511,14 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   const cautious =
     ai.shakenUntil !== undefined && tick < ai.shakenUntil + secondsToTicks(t.cautiousSeconds);
   if (hpFrac < retreatHp) ai.wounded = true;
+  // (PHASE24) Healed up again (regen, a Medic): back to roaming and fighting.
+  else if (
+    ai.wounded &&
+    hpFrac >= Math.min(1, Math.max(retreatHp, prof.retreatHp) + t.woundedRecoverMargin)
+  ) {
+    ai.wounded = false;
+    ai.fellBack = false;
+  }
   if (ai.wounded && ai.fellBack && underFire && !covered) ai.fellBack = false;
   if (ai.wounded) {
     if (!ai.fellBack) scores.retreat = 1.2;
@@ -641,6 +651,18 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     'hold',
   ] as const) {
     if (scores[b] > scores[best]) best = b;
+  }
+  // (PHASE24) Setting up to fire (prone, deployed): see it through to one shot before anything but
+  // a grenade changes its mind. Otherwise a Sniper stands up again before its rifle is out.
+  if (
+    ai.behavior === 'engage' &&
+    best !== 'evade' &&
+    s.stance !== undefined &&
+    s.stance !== 'braced' &&
+    (s.lastFiredTick ?? -1) < ai.behaviorSince &&
+    tick - ai.behaviorSince < secondsToTicks(t.setupShotSeconds)
+  ) {
+    best = 'engage';
   }
   if (best !== ai.behavior) {
     ai.behavior = best;
@@ -1419,8 +1441,16 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
   const target = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
   const candidate = target && isEligible(target) && target.team !== s.team ? target : undefined;
   const visibility = candidate ? perceivedVisibility(world, s, candidate) : 1;
+  // A soldier settling in to shoot (a Sniper going prone) keeps the target it engaged until its
+  // first shot, even if that target has since gone to ground: it gets a shot off.
+  const setupShot =
+    ai.behavior === 'engage' &&
+    s.stance !== undefined &&
+    s.stance !== 'braced' &&
+    (s.lastFiredTick ?? -1) < ai.behaviorSince &&
+    tick - ai.behaviorSince < secondsToTicks(world.tuning.ai.setupShotSeconds);
   const live =
-    candidate && distance(s, candidate) <= sightRangeOf(world, s) * visibility
+    candidate && distance(s, candidate) <= sightRangeOf(world, s) * (setupShot ? 1 : visibility)
       ? candidate
       : undefined;
   const aimAt: Vec2 | null = live ? live : ai.lastSeen;

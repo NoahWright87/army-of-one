@@ -409,7 +409,8 @@ export class RespawnScreen {
       if (!this.props.onRole || e.ctrlKey || e.metaKey || e.altKey) return;
       if (t && (t.closest('input, select, textarea') || t.closest('.aoo-settings'))) return;
       const n = Number(e.key);
-      const role = Number.isInteger(n) && n >= 1 ? ROLES[n - 1] : undefined;
+      // (PHASE24) 1–9, then 0 for the tenth role.
+      const role = Number.isInteger(n) && e.key.length === 1 ? ROLES[(n + 9) % 10] : undefined;
       if (role) {
         e.preventDefault();
         this.pickRole(role.id);

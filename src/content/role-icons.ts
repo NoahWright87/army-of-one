@@ -8,6 +8,18 @@ const ICONS: Record<RoleId, string> = {
   // A single rifle bullet, pointing up.
   rifleman:
     '<path d="M8 1c1.7 1.6 2.4 3.4 2.4 5.4V12H5.6V6.4C5.6 4.4 6.3 2.6 8 1z"/><path d="M5 12.8h6v2H5z" opacity=".55"/>',
+  // (PHASE24) Three small bullets side by side: the SMG.
+  smg: '<path d="M3 4h2.4v8H3zM6.8 3h2.4v9H6.8zM10.6 4H13v8h-2.4z"/><path d="M2.6 12.8h10.8v2H2.6z" opacity=".55"/>',
+  // (PHASE24) A tube on a baseplate: the Mortar.
+  mortar: '<path d="M7 2h3l-1.5 9H7z" transform="rotate(20 8 8)"/><path d="M3 12h10v2H3z"/>',
+  // (PHASE24) A cross: the Medic.
+  medic: '<path d="M6 2h4v4h4v4h-4v4H6v-4H2V6h4z"/>',
+  // (PHASE24) A sandbag: the Engineer.
+  engineer:
+    '<path d="M2 7c2-2 10-2 12 0v4c-2 2-10 2-12 0z"/><path d="M4 9h8" stroke="#000" stroke-width=".8" opacity=".4"/>',
+  // (PHASE24) Binoculars: the Scout.
+  scout:
+    '<circle cx="5" cy="10" r="3.2"/><circle cx="11" cy="10" r="3.2"/><path d="M6.5 5h3v4h-3z" opacity=".55"/>',
   // A frag grenade: round body, safety lever on top.
   grenadier:
     '<path fill-rule="evenodd" d="M3 8a5 5 0 0110 0v2a5 5 0 01-10 0zm2.5-1v1h5V7zm0 3v1h5v-1z"/><rect x="6" y="2" width="4" height="2.5" rx=".5"/><path d="M10 3h2l1 5" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/>',

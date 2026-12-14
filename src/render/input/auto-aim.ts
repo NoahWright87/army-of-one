@@ -16,7 +16,7 @@
  *   winding up on you.
  */
 import type { Tuning } from '../../content/tuning';
-import { visibilityFrom, concealmentAimError } from '../../sim/world/concealment';
+import { concealmentAimError, sideVisibility, viewScouts } from '../../sim/world/concealment';
 import { roleDef } from '../../content/roles';
 import { hash01 } from '../../sim/core/hash';
 import { damageShare, WORTH_SHOOTING } from '../../sim/combat/armor';
@@ -41,6 +41,8 @@ export function autoAimRange(
   gun?: SoldierView['gun'],
 ): number {
   switch (gun ?? roleDef(roleId).weapon) {
+    case 'smg':
+      return tuning.smg.range;
     case 'mg':
       return tuning.mg.range;
     case 'grenade':
@@ -119,14 +121,27 @@ export function rankTargets(
 ): Candidate[] {
   const blockers = solidBlockers(map, view);
   const out: Candidate[] = [];
+  // (PHASE24) Our role's concealment piercing, and what our Scouts see ([D182], [D188]).
+  const meRole = view.soldiers.find((s) => s.id === me.id)?.roleId;
+  const eye = { x: me.x, y: me.y, ...(meRole ? { roleId: meRole } : {}) };
+  const scouts = viewScouts(view.soldiers);
   const consider = (t: AimTarget, tier: number, visibility?: number) => {
     const { id, x, y } = t;
     const d = Math.hypot(x - me.x, y - me.y);
     if (d > range) return;
-    const sight = visibilityFrom(me, t, visibility, map.concealment, view.smoke, view.sight, {
-      map,
-      tick: view.tick,
-    });
+    const sight = sideVisibility(
+      eye,
+      scouts,
+      t,
+      visibility,
+      map.concealment,
+      view.smoke,
+      view.sight,
+      {
+        map,
+        tick: view.tick,
+      },
+    );
     if (sight <= 0 || d > range * sight || !clearLine(me, t, blockers)) return;
     out.push({ id, x, y, tier, d });
   };
@@ -274,8 +289,9 @@ export class AutoAimInput implements InputSource {
       { id: tgt.id, soldier: !!sv && !isVehicle, speedFrac },
       view.tick,
     );
-    const visibility = visibilityFrom(
+    const visibility = sideVisibility(
       me,
+      viewScouts(view.soldiers),
       tgt,
       sv?.visibility,
       this.opts.map.concealment,

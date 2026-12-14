@@ -166,7 +166,13 @@ export class BattleScene extends Phaser.Scene {
     if (pauseUi) {
       pauseUi.onPause = () => this.requestPause();
       pauseUi.onResume = () => this.requestResume();
+      pauseUi.onStepOut = this.services.commands.stepOut ? () => this.stepOut() : null;
     }
+    // (PHASE24, [D181]) X: step out of the live soldier (also on the pause card).
+    const onStepOutKey = (e: KeyboardEvent) => {
+      if (!e.repeat) this.stepOut();
+    };
+    this.input.keyboard?.on('keydown-X', onStepOutKey);
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
       if (this.pauseModel.paused) this.requestResume();
@@ -191,10 +197,12 @@ export class BattleScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-P', onKey);
       this.input.keyboard?.off('keydown-Z', onStance);
       this.input.keyboard?.off('keydown-Q', onSwap);
+      this.input.keyboard?.off('keydown-X', onStepOutKey);
       this.pauseModel.reset();
       if (pauseUi) {
         pauseUi.onPause = () => {};
         pauseUi.onResume = () => {};
+        pauseUi.onStepOut = null;
         pauseUi.setAvailable(false);
         pauseUi.render('running', null);
       }
@@ -227,6 +235,17 @@ export class BattleScene extends Phaser.Scene {
     this.sound.pauseAll();
     this.input.setDefaultCursor('default');
     this.services.pauseUi?.render('paused', null);
+  }
+
+  /** (PHASE24, [D181]) Leaves the live soldier alive; unpauses straight away (no countdown). */
+  private stepOut(): void {
+    if (this.session.sharedClock || this.rs || this.session.driver?.ended) return;
+    if (!this.services.commands.stepOut?.()) return;
+    if (this.pauseModel.paused) {
+      this.pauseModel.reset();
+      this.sound.resumeAll();
+      this.services.pauseUi?.render('running', null);
+    }
   }
 
   private requestResume(): void {

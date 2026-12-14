@@ -151,7 +151,7 @@ describe('Shotgunner ([D61])', () => {
     expect(at(100 + T.shotgun.range + 60)).toBe(0); // out of range
     const w = world(arena());
     const id = soldierAt(w, { x: 500, y: 500 }, { roleId: 'shotgun' });
-    expect(getSoldier(w, id)!.hp).toBe(150);
+    expect(getSoldier(w, id)!.hp).toBe(180); // [D179]: was 150
   });
 
   it('an echo replays every recorded pellet', () => {

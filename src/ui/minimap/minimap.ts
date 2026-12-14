@@ -8,7 +8,7 @@
  */
 import { str } from '../../content/strings';
 import { canSeeUnderRoof, roofAt } from '../../sim/world/atmosphere';
-import { visibilityFrom } from '../../sim/world/concealment';
+import { sideVisibility, viewScouts } from '../../sim/world/concealment';
 import type { MapDef } from '../../sim/world/map';
 import type { WorldView } from '../../sim/view';
 import { revealedRuns, type RevealedMap, type RevealGrid } from '../../timeline/reveal';
@@ -257,6 +257,7 @@ export class Minimap {
       ctx.fillStyle = t.state === 'destroyed' ? '#59626c' : '#ff4d5e';
       ctx.fillRect(t.x - 2.5 * u, t.y - 2.5 * u, 5 * u, 5 * u);
     }
+    const scouts = viewScouts(view.soldiers); // (PHASE24, [D182])
     for (const s of view.soldiers) {
       const kind = dotKind(s, src.liveId);
       if (!kind) continue;
@@ -265,7 +266,7 @@ export class Minimap {
       const st = DOT_STYLE[kind];
       ctx.globalAlpha = Math.min(
         1,
-        visibilityFrom(live, s, s.visibility, src.map.concealment, view.smoke, view.sight, {
+        sideVisibility(live, scouts, s, s.visibility, src.map.concealment, view.smoke, view.sight, {
           map: src.map,
           tick: view.tick,
         }),

@@ -10,10 +10,20 @@ export type EmoteId = 'countdown' | 'ready' | 'hold';
  */
 export type RoleId =
   | 'rifleman'
+  /** (PHASE24, [D178]) Free, fast-firing, short-ranged. */
+  | 'smg'
   | 'grenadier'
   | 'gunner'
   /** (PHASE12-a) [D59]–[D62]. */
   | 'sniper'
+  /** (PHASE24, [D182]) Fragile and fast; sees far and through concealment; reveals for the team. */
+  | 'scout'
+  /** (PHASE24, [D183]) Builds sandbags; spots hidden mines for the team. */
+  | 'engineer'
+  /** (PHASE24, [D184], [D190]) Deploys to lob shells over cover, with a minimum range. */
+  | 'mortar'
+  /** (PHASE24, [D185], [D191]) Nearby soldiers (and itself) regenerate faster. */
+  | 'medic'
   | 'shield'
   | 'shotgun'
   | 'bazooka'
@@ -25,7 +35,8 @@ export type RoleId =
  * (PHASE12-a) What fired a recorded shot. Absent on a shot action = the role's own gun (older
  * recordings). Needed because a Sniper fires a pistol or a rifle depending on its set-up.
  */
-export type ShotWeapon = 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+export type ShotWeapon =
+  'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
 
 /**
  * (PHASE20) A stance a soldier has settled into ([D160]); standing is the absence of one.
@@ -56,12 +67,23 @@ export type RecordedAction =
       gun?: ShotWeapon;
     }
   /** (07-c) A grenade throw: where it left from, its final angle and throw distance ([D37]). */
-  | { kind: 'throw'; t: Tick; x: number; y: number; angle: number; distance: number }
+  | {
+      kind: 'throw';
+      t: Tick;
+      x: number;
+      y: number;
+      angle: number;
+      distance: number;
+      /** (PHASE24, [D184]) A Mortar's shell, not a grenade. */
+      mortar?: true;
+    }
   /**
    * (PHASE20) The soldier settled into a stance, or (absent) stood up ([D160]). Echoes need it
    * for what it does to them (a prone soldier is harder to hit) and to their shots' range.
    */
   | { kind: 'stance'; t: Tick; x: number; y: number; stance?: StanceId }
+  /** (PHASE24, [D183]) An Engineer built sandbags from (x, y), facing `angle`. */
+  | { kind: 'build'; t: Tick; x: number; y: number; angle: number }
   | {
       kind: 'interact';
       t: Tick;
@@ -72,7 +94,8 @@ export type RecordedAction =
       on?: boolean;
     };
 
-export type SegmentEndReason = 'death' | 'missionComplete' | 'suspended';
+/** (PHASE24) 'stepOut': the player left this soldier alive on purpose ([D181]); its lane ends in O. */
+export type SegmentEndReason = 'death' | 'missionComplete' | 'suspended' | 'stepOut';
 
 export interface RecordingSegment {
   startTick: Tick; // first tick under direct control

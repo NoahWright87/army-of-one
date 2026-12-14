@@ -153,7 +153,7 @@ function soldiers(tick: Tick): SoldierView[] {
     soldier('S2', 2, col(0), r0, 'live', { facing: spin }),
     soldier('S3', 3, col(1), r0, 'live', { leadIn: true, hp: 1 }),
     soldier('S4', 4, col(2), r0, 'echo', { facing: -0.6 }),
-    soldier('S5', 5, col(3), r0, 'echo', { hp: 35, facing: 2.4 }),
+    soldier('S5', 5, col(3), r0, 'echo', { hp: 35, facing: 2.4, healing: true }),
     soldier('S6', 6, col(4), r0, 'interrupted', { facing: 1.2 }),
     soldier('S7', 7, col(5), r0, 'static', { facing: 3.6 }),
     soldier('S8', 8, col(6), r0, 'echo', { alive: false, hp: 0, facing: 0.7 }),
@@ -458,6 +458,10 @@ export function galleryView(tick: Tick): WorldView {
     capturePoints: capturePoints(tick),
     grenades: grenades(tick),
     coverDestroyed: ['cv-broken'],
+    // (PHASE24) An Engineer's sandbag wall.
+    builtCover: [
+      { id: 'sb:E1@1', rect: { x: col(5) - 60 + 7 * 64, y: ROW[3] + 28, w: 70, h: 20 } },
+    ],
     // (PHASE12-a) A rocket flying across the grenade column.
     // (PHASE17) A friendly and a hostile bullet in flight ([D145]).
     bullets: [

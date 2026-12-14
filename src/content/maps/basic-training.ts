@@ -432,21 +432,18 @@ export const BASIC_TRAINING: MapDef = {
     // R3: the MG nest.
     {
       id: 'bt-nest',
-      hold: true,
       members: [{ role: 'gunner', position: { x: 1110, y: 2460 }, facing: Math.PI }],
       order: { kind: 'guard' },
     },
     // The corridor: a shotgunner round the corner, waiting.
     {
       id: 'bt-ambush',
-      hold: true,
       members: [{ role: 'shotgun', position: { x: 1262, y: 1902 }, facing: -Math.PI / 4 }],
       order: { kind: 'guard' },
     },
     // R5: five riflemen in the open, firing the moment you're through the door.
     {
       id: 'bt-r5',
-      hold: true,
       members: [
         { position: { x: 1300, y: 960 }, facing: Math.PI },
         { position: { x: 1320, y: 1040 }, facing: Math.PI },
@@ -459,21 +456,18 @@ export const BASIC_TRAINING: MapDef = {
     // R5: a grenadier with them: a Shield walking up gets one.
     {
       id: 'bt-r5g',
-      hold: true,
       members: [{ role: 'grenadier', position: { x: 1330, y: 1160 }, facing: Math.PI }],
       order: { kind: 'guard' },
     },
     // R6: one rifleman behind a parapet.
     {
       id: 'bt-r6',
-      hold: true,
       members: [{ position: { x: 984, y: 570 }, facing: Math.PI }],
       order: { kind: 'guard' },
     },
     // R7: snipers and machine gunners brace on the trench lip and guard the graduation flag.
     {
       id: 'bt-r7',
-      hold: true,
       members: BT_R7_GUNS.map((g) => ({ ...g, facing: Math.PI })),
       order: { kind: 'guard' },
     },
@@ -482,7 +476,6 @@ export const BASIC_TRAINING: MapDef = {
     // hit less than you'd think: the wall and the bushes).
     {
       id: BT_MG_SQUAD,
-      hold: true,
       members: [
         { role: 'gunner', position: { x: 720, y: 3500 }, facing: Math.PI / 2 },
         { role: 'gunner', position: { x: 1020, y: 3660 }, facing: Math.PI / 2 },

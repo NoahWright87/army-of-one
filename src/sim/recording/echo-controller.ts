@@ -22,6 +22,7 @@ import type { Tuning } from '../../content/tuning';
 import type { SoldierId, SoldierRecord, Waypoint, RoleId } from '../../contracts/mission';
 import { fireGun, gunCooldownTicks, gunOf, type GunKind } from '../combat/guns';
 import { throwGrenade } from '../entities/grenade';
+import { buildSandbags } from '../entities/sandbags';
 import { launchRocket } from '../entities/rocket';
 import { compareIds } from '../core/ids';
 import { DT, secondsToTicks, type Tick } from '../core/time';
@@ -512,10 +513,15 @@ export class EchoController {
           s,
         );
         s.nextFireTick = t + gunCooldownTicks(this.tuning, gun);
+      } else if (a.kind === 'build') {
+        // (PHASE24, [D183]) The same wall from where the echo is now; blocked = diverged.
+        if (!buildSandbags(world, s, a.angle))
+          emit(world, { kind: 'echoDivergence', tick: t, id: s.id, action: a.kind, distance: d });
       } else if (a.kind === 'throw') {
         // (07-c) Same throw from where the echo is now ([D37]).
-        throwGrenade(world, s.id, s, a.angle, a.distance);
-        s.nextFireTick = t + Math.max(1, secondsToTicks(this.tuning.grenade.cooldownSeconds));
+        throwGrenade(world, s.id, s, a.angle, a.distance, !!a.mortar);
+        const cd = a.mortar ? this.tuning.mortar : this.tuning.grenade;
+        s.nextFireTick = t + Math.max(1, secondsToTicks(cd.cooldownSeconds));
       } else if (
         this.tuning.echo.replayInteract === 'restoreState' &&
         a.on !== undefined &&

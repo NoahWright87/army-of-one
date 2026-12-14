@@ -1,8 +1,8 @@
 /**
  * (PHASE17) The dev arena ([D142]): a TABS-style balance test. Two sides of AI soldiers (roles and
  * counts), each with a skill preset (HUMAN = the player's stats with no AI handicaps, or the CPU
- * at a difficulty), barriers switched on per side at fixed spots, and GO. Both sides walk to the middle and fight
- * until one side is gone. `runArena` plays it headless; `runArenaBatch` repeats it with the
+ * at a difficulty), barriers switched on per side at fixed spots, and GO. Both sides roam the same rally points,
+ * meet by sight and fight until one side is gone. `runArena` plays it headless; `runArenaBatch` repeats it with the
  * formations jittered for win rates. Pure and deterministic.
  */
 import { DIFFICULTY } from '../content/difficulty';
@@ -136,6 +136,21 @@ export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConf
 
 export const ARENA_W = 1600;
 export const ARENA_H = 1000;
+/**
+ * Where both sides roam: an X of points, corner to corner through the middle, with a point halfway
+ * along each arm (so every role's leash reaches from one to the next and from its start).
+ */
+export const ARENA_RALLY: readonly Vec2[] = [
+  { x: 200, y: 150 },
+  { x: ARENA_W - 200, y: 150 },
+  { x: 200, y: ARENA_H - 150 },
+  { x: ARENA_W - 200, y: ARENA_H - 150 },
+  { x: 500, y: 325 },
+  { x: ARENA_W - 500, y: 325 },
+  { x: 500, y: ARENA_H - 325 },
+  { x: ARENA_W - 500, y: ARENA_H - 325 },
+  { x: ARENA_W / 2, y: ARENA_H / 2 },
+];
 /** Most soldiers per side. */
 export const ARENA_MAX_PER_SIDE = 40;
 
@@ -198,7 +213,6 @@ function formation(n: number, cx: number, rng: ReturnType<typeof createRng>): Ve
 /** The arena's map: an open field, the pieces, and one squad per side (formations jittered by seed). */
 export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
   const rng = createRng(seed >>> 0);
-  const centre = { x: ARENA_W / 2, y: ARENA_H / 2 };
   const squad = (side: 'left' | 'right'): SquadDef | null => {
     const s = cfg[side];
     const roles: RoleId[] = [];
@@ -217,15 +231,9 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
         facing: side === 'left' ? 0 : Math.PI,
       })),
       order: { kind: 'guard' },
-      // Their own ground and the middle, so every role's leash reaches from where it starts to
-      // where the fight is.
-      rally: [
-        { x: home, y: centre.y },
-        { x: (home + centre.x) / 2, y: centre.y },
-        centre,
-        { x: centre.x, y: centre.y - 160 },
-        { x: centre.x, y: centre.y + 160 },
-      ],
+      // (PHASE24) Both sides roam the same points: an X from corner to corner through the
+      // middle. They meet by sight, as in a real level.
+      rally: ARENA_RALLY.map((p) => ({ ...p })),
     };
   };
   const cover: CoverDef[] = [];
@@ -310,35 +318,28 @@ export function arenaState(world: World, maxTicks: Tick = secondsToTicks(180)): 
 export function createArenaWorld(cfg: ArenaConfig, seed = 0, base?: Tuning): World {
   const w = createWorld(arenaMap(cfg, seed), arenaTuning(base));
   // Everyone awake and thinking from the first tick: no staggered wake-ups.
+  // (PHASE24) Each soldier heads for a random rally point at GO (seeded), so both sides spread out
+  // and run into each other.
+  const rng = createRng((seed ^ 0x5eed) >>> 0);
   for (const s of w.state.soldiers) {
     if (!s.ai) continue;
     s.ai.awake = true;
     s.ai.nextThink = 0;
+    // A point on its own half or the middle: the far corners are past the AI's path search.
+    const near = ARENA_RALLY.map((p, k) => k).filter(
+      (k) => k === ARENA_RALLY.length - 1 || ARENA_RALLY[k]!.x < ARENA_W / 2 === s.x < ARENA_W / 2,
+    );
+    const i = near[Math.min(near.length - 1, Math.floor(nextFloat(rng) * near.length))]!;
+    s.ai.roamIdx = i;
+    s.ai.roamSpot = { ...ARENA_RALLY[i]! };
+    s.ai.loiterUntil = undefined;
+    s.ai.planTick = -secondsToTicks(60); // plan the first path at once
   }
   return w;
 }
 
-/**
- * One arena tick. Before it, every soldier with no target knows where the nearest enemy is (a
- * radar: the arena is about the fight, not finding each other), so both sides move in at once
- * and the AI's own sight takes over once they meet.
- */
+/** One arena tick: the plain sim, no arena-only AI (PHASE24: the old enemy radar is gone). */
 export function arenaStep(world: World): void {
-  const st = world.state;
-  for (const s of st.soldiers) {
-    if (!s.ai || !s.alive || s.ai.targetId) continue;
-    let best: { x: number; y: number } | null = null;
-    let bestD = Infinity;
-    for (const o of st.soldiers) {
-      if (!o.alive || !o.ai || o.team === s.team) continue;
-      const d = (o.x - s.x) ** 2 + (o.y - s.y) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        best = o;
-      }
-    }
-    if (best) s.ai.lastSeen = { x: best.x, y: best.y, tick: st.tick };
-  }
   step(world, NO_INPUT);
 }
 

@@ -25,6 +25,7 @@ import type { World } from '../state';
 /** What makes a noise. One tuning row each (`tuning.senses.sounds`). */
 export type SoundKind =
   | 'rifle'
+  | 'smg'
   | 'mg'
   | 'pistol'
   | 'sniper'
@@ -38,6 +39,7 @@ export type SoundKind =
 
 export const SOUND_KINDS: readonly SoundKind[] = [
   'rifle',
+  'smg',
   'mg',
   'pistol',
   'sniper',

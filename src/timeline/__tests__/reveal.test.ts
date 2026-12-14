@@ -269,7 +269,7 @@ describe('known things', () => {
     );
     const g = new RevealGrid(MAP, OPTS);
     g.update([S1], lanes);
-    const k = knownThings(MAP, g, [S1], lanes);
+    const k = knownThings(MAP, g, [S1], lanes, [], false);
     const ids = k.threats.map((t) => t.id).sort();
     expect(ids).toEqual(['lane-1', 'mine-1', 'turret-near']);
     const near = k.threats.find((t) => t.id === 'turret-near');

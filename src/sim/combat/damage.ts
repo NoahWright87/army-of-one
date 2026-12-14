@@ -213,10 +213,25 @@ export function stepRegen(world: World): void {
   if (!(r.perSecond > 0)) return;
   const tick = world.state.tick;
   const wait = secondsToTicks(r.delaySeconds);
+  // (PHASE24, [D185], [D191]) Medics: faster, sooner regen around them, themselves included.
+  const md = world.tuning.medic;
+  const medics = world.state.soldiers.filter((s) => s.roleId === 'medic' && isEligible(s));
+  const aura2 = md.auraRadius * md.auraRadius;
   for (const s of world.state.soldiers) {
     if (!isEligible(s) || s.drive || (s.team === 'enemy' && !r.enemies)) continue;
-    if (s.hurtTick !== undefined && tick - s.hurtTick < wait) continue;
+    const healed =
+      medics.length > 0 && medics.some((m) => m.team === s.team && distanceSq(m, s) <= aura2);
+    const delay = healed ? Math.round(wait * md.delayMultiplier) : wait;
+    if (s.hurtTick !== undefined && tick - s.hurtTick < delay) continue;
+    const rate = healed
+      ? r.perSecond * md.regenMultiplier
+      : s.roleId === 'medic'
+        ? r.perSecond * md.ownRegenMultiplier
+        : r.perSecond;
     const max = soldierMaxHp(world.tuning, s.roleId, s.team);
-    if (s.hp < max) s.hp = Math.min(max, s.hp + r.perSecond / 60);
+    if (s.hp < max) {
+      s.hp = Math.min(max, s.hp + rate / 60);
+      if (healed) s.healTick = tick;
+    }
   }
 }

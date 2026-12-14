@@ -18,7 +18,7 @@ export interface RoleDef {
    * What the fire button does. (PHASE12-a) 'sniper': a pistol, or the rifle once set up
    * ([D59]); 'pistol': the Shield's sidearm ([D60]); 'shotgun' ([D61]); 'rocket' ([D62]).
    */
-  weapon: 'rifle' | 'grenade' | 'mg' | 'sniper' | 'pistol' | 'shotgun' | 'rocket' | 'shell';
+  weapon: 'rifle' | 'smg' | 'grenade' | 'mg' | 'sniper' | 'pistol' | 'shotgun' | 'rocket' | 'shell';
   /** (PHASE12-b) A vehicle you drive ([D55], [D63]): its driving numbers are `tuning.drive.*`. */
   vehicle?: 'truck' | 'tank';
   /** (07-d) How an AI soldier of this role behaves ([D46]). */
@@ -104,6 +104,38 @@ export const ROLES: readonly RoleDef[] = [
       coverPreference: 0.5, // TUNE
       preferredRange: 0.75, // TUNE
       aggression: 0.55, // TUNE
+      bravery: 2.5, // TUNE
+      retreatHp: 0.35, // TUNE
+      leash: 650, // TUNE
+      burstTolerance: 1.2, // TUNE
+      threat: 1, // TUNE
+      roam: {
+        loiter: [3, 8],
+        travel: 0.3,
+        stay: 0.1,
+        danger: -0.2,
+        assist: 0.8,
+        crowd: 0.4,
+        cover: 0.3,
+        rear: 0,
+        jitter: 0.6,
+        walk: 0.55,
+      }, // TUNE
+      outranged: 'charge', // TUNE
+      protect: 0.3, // TUNE
+    },
+  },
+  // (PHASE24, [D178]) Free like the Rifleman: faster, weaker, shorter-ranged.
+  {
+    id: 'smg',
+    nameKey: 'role.smg',
+    blurbKey: 'role.smg.blurb',
+    cost: 0,
+    weapon: 'smg',
+    ai: {
+      coverPreference: 0.5, // TUNE
+      preferredRange: 0.6, // TUNE
+      aggression: 0.7, // TUNE [D178]: closes in
       bravery: 2.5, // TUNE
       retreatHp: 0.35, // TUNE
       leash: 650, // TUNE
@@ -219,6 +251,139 @@ export const ROLES: readonly RoleDef[] = [
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
       sight: 1.42, // TUNE (PHASE18): ~850, it opens fire well before you're close
+    },
+  },
+  // (PHASE24, [D182]) The Scout: a pistol, little HP, fast, sees far and through concealment.
+  {
+    id: 'scout',
+    nameKey: 'role.scout',
+    blurbKey: 'role.scout.blurb',
+    cost: 20, // TUNE
+    weapon: 'pistol',
+    ai: {
+      coverPreference: 0.4, // TUNE
+      preferredRange: 0.9, // TUNE: keeps its distance
+      aggression: 0.3, // TUNE
+      bravery: 1.2, // TUNE: spots, then runs
+      retreatHp: 0.6, // TUNE
+      leash: 700, // TUNE: ranges wide
+      burstTolerance: 1.2, // TUNE
+      threat: 0.4, // TUNE
+      roam: {
+        loiter: [2, 5],
+        travel: 0.8,
+        stay: -0.2,
+        danger: 0.2,
+        assist: 0.3,
+        crowd: 0.6,
+        cover: 0.2,
+        rear: -0.2,
+        jitter: 0.7,
+        walk: 0.7,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0, // TUNE
+      sight: 1.6, // TUNE [D182]: ~960, sees well past everyone else
+    },
+  },
+  // (PHASE24, [D183]) The Engineer: an SMG, sandbags on Q, spots hidden mines for the team.
+  {
+    id: 'engineer',
+    nameKey: 'role.engineer',
+    blurbKey: 'role.engineer.blurb',
+    cost: 25, // TUNE
+    weapon: 'smg',
+    ai: {
+      coverPreference: 0.8, // TUNE
+      preferredRange: 0.7, // TUNE
+      aggression: 0.4, // TUNE
+      bravery: 1, // TUNE
+      retreatHp: 0.4, // TUNE
+      leash: 400, // TUNE
+      burstTolerance: 1, // TUNE
+      threat: 0.6, // TUNE
+      roam: {
+        loiter: [8, 16],
+        travel: 0,
+        stay: 0.4,
+        danger: -0.3,
+        assist: 0.2,
+        crowd: 0.2,
+        cover: 0.8,
+        rear: 0.3,
+        jitter: 0.4,
+        walk: 0.6,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0, // TUNE
+      sight: 1, // TUNE
+    },
+  },
+  // (PHASE24, [D184], [D190]) The Mortar: a pistol on the move; deployed (Z), it lobs shells over
+  // cover, out past everyone's guns but not close in.
+  {
+    id: 'mortar',
+    nameKey: 'role.mortar',
+    blurbKey: 'role.mortar.blurb',
+    cost: 45, // TUNE
+    weapon: 'pistol',
+    ai: {
+      coverPreference: 0.9, // TUNE
+      preferredRange: 1, // TUNE
+      aggression: 0.2, // TUNE
+      bravery: 0.8, // TUNE
+      retreatHp: 0.5, // TUNE
+      leash: 300, // TUNE
+      burstTolerance: 1, // TUNE
+      threat: 0.7, // TUNE
+      roam: {
+        loiter: [8, 16],
+        travel: 0,
+        stay: 0.4,
+        danger: -0.3,
+        assist: 0.4,
+        crowd: 0.3,
+        cover: 0.8,
+        rear: 0.6,
+        jitter: 0.4,
+        walk: 0.6,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0, // TUNE
+      sight: 1.3, // TUNE
+    },
+  },
+  // (PHASE24, [D185], [D191]) The Medic: a pistol; soldiers near it (itself too) regenerate faster.
+  {
+    id: 'medic',
+    nameKey: 'role.medic',
+    blurbKey: 'role.medic.blurb',
+    cost: 30, // TUNE
+    weapon: 'pistol',
+    ai: {
+      coverPreference: 0.7, // TUNE
+      preferredRange: 0.8, // TUNE
+      aggression: 0.3, // TUNE
+      bravery: 1, // TUNE
+      retreatHp: 0.4, // TUNE
+      leash: 350, // TUNE
+      burstTolerance: 1, // TUNE
+      threat: 0.5, // TUNE
+      roam: {
+        loiter: [8, 16],
+        travel: 0,
+        stay: 0.4,
+        danger: -0.3,
+        assist: 0.4,
+        crowd: 0.3,
+        cover: 0.8,
+        rear: 0.6,
+        jitter: 0.4,
+        walk: 0.6,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0, // TUNE
+      sight: 1, // TUNE
     },
   },
   {

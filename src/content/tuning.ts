@@ -58,13 +58,27 @@ export interface Tuning {
    */
   bullets: {
     enabled: boolean;
-    speed: { rifle: number; mg: number; pistol: number; sniper: number; shotgun: number };
+    speed: {
+      rifle: number;
+      smg: number;
+      mg: number;
+      pistol: number;
+      sniper: number;
+      shotgun: number;
+    };
     /**
      * (PHASE17) Past its range a bullet slows by this share per second (exponentially), its
      * damage falling with its speed, until it's below `minSpeedShare` of full and lands
      * ([D146]). Bigger = drops sooner. 0 = stops dead at range.
      */
-    drag: { rifle: number; mg: number; pistol: number; sniper: number; shotgun: number };
+    drag: {
+      rifle: number;
+      smg: number;
+      mg: number;
+      pistol: number;
+      sniper: number;
+      shotgun: number;
+    };
     minSpeedShare: number;
   };
   soldier: {
@@ -99,6 +113,8 @@ export interface Tuning {
     /** Minimum time between shots while fire is held. */
     cooldownSeconds: number;
   } & GunSpread;
+  /** (PHASE24, [D178]) The SMG: a free, faster, weaker, shorter-ranged rifle. */
+  smg: GunSpread & { damage: number; range: number; cooldownSeconds: number };
   /**
    * (07-c) The Machine Gunner's MG ([D40]): fast fire, big recoil, unless mounted. Standing still
    * next to non-solid cover for `mountSeconds` mounts it; while mounted and firing across that
@@ -158,6 +174,8 @@ export interface Tuning {
     range: number;
     falloffTo: number;
     cooldownSeconds: number;
+    /** (PHASE24, [D179]) Pulling the trigger mid-sprint ends the sprint and fires that tick. */
+    fireCancelsSprint: boolean;
   } & GunSpread;
   /**
    * (PHASE12-a) The Bazooka's rockets ([D62]): fire launches at once (PHASE18, [D159]), then
@@ -237,6 +255,14 @@ export interface Tuning {
     sight: number;
   };
   concealment: {
+    /**
+     * (PHASE24, [D188]) Concealment piercing by the observer's role: the share of what bushes,
+     * trenches, smoke, mist and fog would hide that this role still sees through. A bush that
+     * hides XX from everyone hides (1 − pierce) × XX from this role.
+     */
+    pierce: Partial<Record<RoleId, number>>;
+    /** (PHASE24, [D182]) What a Scout sees, its whole team sees, out to `ai.sightRange` × this. */
+    scoutRevealRange: number;
     minVisibility: number;
     /**
      * (PHASE21) Lying prone (settled) makes a soldier this much × as visible: a little harder to
@@ -273,6 +299,49 @@ export interface Tuning {
    * standing still. Braced on cover and Deployed (Machine Gunner) are set up by the numbers
    * above; these are the rest.
    */
+  /** (PHASE24, [D184], [D190]) The Mortar, set up: lobbed shells that clear cover. */
+  mortar: {
+    /** Seconds to set up (deploy) and pack up. */
+    setupSeconds: number;
+    /** Shells land no closer than this, no farther than `maxRange` ([D190]). */
+    minRange: number;
+    maxRange: number;
+    cooldownSeconds: number;
+    /** Horizontal shell speed (slower than a throw: a high arc). */
+    shellSpeed: number;
+    /** Scatter: ± radians and ± share of the distance. */
+    spread: number;
+    distanceSpread: number;
+    blastRadius: number;
+    blastDamage: number;
+    hazardDamage: number;
+    fragments: number;
+    fragmentRange: number;
+    fragmentDamage: number;
+  };
+  /** (PHASE24, [D185], [D191]) The Medic's aura. */
+  medic: {
+    /** Our soldiers this close to a live Medic (the Medic too) regen faster. */
+    auraRadius: number;
+    /** × `soldier.regen.perSecond` inside the aura (a few Medics don't stack). */
+    regenMultiplier: number;
+    /** …and the aura's regen starts this much sooner after a hit (× `delaySeconds`). */
+    delayMultiplier: number;
+    /** The Medic's own base regen, outside any aura: × `soldier.regen.perSecond`. */
+    ownRegenMultiplier: number;
+  };
+  /** (PHASE24, [D183], [D189]) The Engineer's sandbags and mine spotting. */
+  engineer: {
+    /** A sandbag wall's length (across the aim) and thickness. */
+    sandbagLength: number;
+    sandbagThickness: number;
+    /** How far in front of the Engineer the wall's centre goes. */
+    buildDistance: number;
+    /** Recharge between walls, like a reload ([D189]). */
+    sandbagCooldownSeconds: number;
+    /** × `ai.sightRange`: how far an Engineer spots hidden mines (concealment still applies). */
+    mineSightRange: number;
+  };
   stance: {
     /** Seconds to swap a Sniper's pistol and rifle; no firing meanwhile. */
     swapSeconds: number;
@@ -313,6 +382,8 @@ export interface Tuning {
    * fragments that fly like bullets. Hurts everyone, your own soldiers included.
    */
   grenade: {
+    /** (PHASE24, [D180]) The Grenadier may throw while sprinting (no slowdown). */
+    throwWhileSprinting: boolean;
     /** Throws land no nearer than this, and no farther than `maxRange`. */
     minRange: number;
     maxRange: number;
@@ -372,6 +443,7 @@ export interface Tuning {
     bearingErrorMax: number;
     sounds: Record<
       | 'rifle'
+      | 'smg'
       | 'mg'
       | 'pistol'
       | 'sniper'
@@ -515,6 +587,16 @@ export interface Tuning {
     sleepRoamTicks: number;
     /** After being shaken, a soldier doesn't advance again for this long. */
     cautiousSeconds: number;
+    /**
+     * (PHASE24) A wounded soldier is well again once its HP is back above its retreat share +
+     * this: it stops hanging back and roams / fights as before.
+     */
+    woundedRecoverMargin: number;
+    /**
+     * (PHASE24) A soldier that started setting up to fire (Sniper prone, MG or Mortar deployed)
+     * keeps engaging until it has fired once, for at most this long (a grenade still sends it off).
+     */
+    setupShotSeconds: number;
     /** Squadmates within this of a hurt ally may come to protect it. */
     protectRadius: number;
     /** A squad below this share of its strength (HP of everyone it started with) routs… */
@@ -571,6 +653,10 @@ export interface Tuning {
     hazardDamage: number;
     /** Whether blasts damage hazards/objectives at all (soldiers are always hurt). */
     damagesHazards: boolean;
+    /** [D183] Mines are hidden from everyone until spotted by an Engineer or almost stepped on. */
+    hidden: boolean;
+    /** A player-side soldier this close sees a hidden mine (a little beyond `triggerRadius`). */
+    warnRadius: number;
   };
   vehicle: {
     maxHp: number;
@@ -749,9 +835,14 @@ export interface Tuning {
     /** One-time bounty per enemy loss ([D53]). */
     bounty: {
       rifleman: number;
+      smg: number;
       grenadier: number;
       gunner: number;
       sniper: number;
+      scout: number;
+      engineer: number;
+      mortar: number;
+      medic: number;
       shield: number;
       shotgun: number;
       bazooka: number;
@@ -771,10 +862,10 @@ export const DEFAULT_TUNING: Tuning = {
   bullets: {
     enabled: true,
     // TUNE [D145]: a rifle bullet takes ~0.25 s to its full range; a sprinter can step out of it
-    speed: { rifle: 2100, mg: 2300, pistol: 1600, sniper: 3600, shotgun: 1500 },
+    speed: { rifle: 2100, smg: 1800, mg: 2300, pistol: 1600, sniper: 3600, shotgun: 1500 },
     // TUNE [D146]: about how much further each carries past its range before landing:
     // rifle ~490, MG ~640, pistol ~220, sniper ~840, shotgun ~130
-    drag: { rifle: 3, mg: 2.5, pistol: 5, sniper: 3, shotgun: 8 },
+    drag: { rifle: 3, smg: 6, mg: 2.5, pistol: 5, sniper: 3, shotgun: 8 },
     minSpeedShare: 0.3, // TUNE [D146]
   },
   soldier: {
@@ -790,12 +881,23 @@ export const DEFAULT_TUNING: Tuning = {
   rifle: {
     damage: 25, // TUNE
     range: 520, // TUNE
-    cooldownSeconds: 0.15, // TUNE
+    cooldownSeconds: 0.22, // TUNE [D178]: was 0.15; the SMG is the fast gun now
     baseSpread: 0, // TUNE: a tap from a standing rifleman is exact
     movingSpread: 0.1, // TUNE: about ±6° at a full run
     kick: 0.04, // TUNE
     maxRecoil: 0.12, // TUNE
-    recoveryPerSecond: 0.2, // TUNE: held fire blooms slowly; a tap every 0.2 s stays exact
+    recoveryPerSecond: 0.15, // TUNE: held fire blooms slowly; a tap every 0.3 s stays exact ([D178])
+  },
+  /** (PHASE24, [D178]) The SMG: fast, sprays, short reach, falls off fast past its range. */
+  smg: {
+    damage: 14, // TUNE
+    range: 340, // TUNE: well under the rifle's 520
+    cooldownSeconds: 0.08, // TUNE: ~12 shots/s
+    baseSpread: 0.03, // TUNE
+    movingSpread: 0.12, // TUNE: fine on the move
+    kick: 0.03, // TUNE
+    maxRecoil: 0.18, // TUNE
+    recoveryPerSecond: 0.5, // TUNE
   },
   mg: {
     damage: 14, // TUNE
@@ -848,6 +950,7 @@ export const DEFAULT_TUNING: Tuning = {
     range: 300, // TUNE: useless at long range [D61]
     falloffTo: 0.15, // TUNE: useless far away [D61]
     cooldownSeconds: 0.8, // TUNE
+    fireCancelsSprint: true, // [D179]
     baseSpread: 0, // TUNE
     movingSpread: 0.05, // TUNE
     kick: 0.08, // TUNE
@@ -873,11 +976,16 @@ export const DEFAULT_TUNING: Tuning = {
   armor: {
     roles: {
       rifleman: NONE,
+      smg: NONE,
       grenadier: NONE,
       gunner: NONE,
       sniper: NONE,
+      scout: NONE,
+      engineer: NONE,
+      mortar: NONE,
+      medic: NONE,
       shield: { front: 0.8, side: 0, rear: 0, frontArc: 135, rearArc: 0 }, // TUNE [D60], [D70]
-      shotgun: all(0.2), // TUNE [D70]: bumped from 0.1, it was underpowered
+      shotgun: all(0.3), // TUNE [D70], [D179]: 0.1 → 0.2 → 0.3, a breacher
       bazooka: NONE,
       truck: all(0.6), // TUNE [D70]: 50–75 %
       tank: { front: 0.99, side: 0.99, rear: 0.9, frontArc: 180, rearArc: 90 }, // TUNE [D70]
@@ -946,11 +1054,16 @@ export const DEFAULT_TUNING: Tuning = {
   },
   roleStats: {
     rifleman: { hp: 1, speed: 1 },
+    smg: { hp: 1, speed: 1.05 }, // TUNE [D178]: light
     grenadier: { hp: 1, speed: 1 },
     gunner: { hp: 1, speed: 1 },
     sniper: { hp: 1, speed: 1 }, // TUNE
+    scout: { hp: 0.55, speed: 1.3 }, // TUNE [D182]: very weak, fast
+    engineer: { hp: 1, speed: 0.95 }, // TUNE [D183]: carries sandbags
+    mortar: { hp: 0.75, speed: 0.85 }, // TUNE [D184]: slow, low HP
+    medic: { hp: 0.9, speed: 1 }, // TUNE [D185]
     shield: { hp: 1.2, speed: 0.9 }, // TUNE: heavy
-    shotgun: { hp: 1.5, speed: 1 }, // TUNE [D61]: more HP than average
+    shotgun: { hp: 1.8, speed: 1 }, // TUNE [D61], [D179]: was 1.5; it has to survive the run in
     bazooka: { hp: 1, speed: 0.8 }, // TUNE [D62]: bazookas are heavy
     truck: { hp: 4, speed: 1 }, // TUNE (driving speed is `drive.truck`)
     tank: { hp: 10, speed: 1 }, // TUNE (driving speed is `drive.tank`)
@@ -961,6 +1074,8 @@ export const DEFAULT_TUNING: Tuning = {
     sight: 1.15, // TUNE: observer range on raised ground
   },
   concealment: {
+    pierce: { sniper: 0.2, scout: 0.5 }, // TUNE [D188]: 0.8× and 0.5× what concealment hides
+    scoutRevealRange: 1.6, // TUNE [D182]: the Scout's own sight (`roles.ts` ai.sight)
     minVisibility: 0.1, // TUNE
     proneVisibility: 0.75, // TUNE [D161]: a bush is 0.28, a trench 0.55
     sprintBonus: 0.3, // TUNE: added to the terrain-adjusted visibility
@@ -998,6 +1113,34 @@ export const DEFAULT_TUNING: Tuning = {
     spreadMultiplier: 0.6, // TUNE
     reach: 60, // TUNE
   },
+  mortar: {
+    setupSeconds: 1.2, // TUNE
+    minRange: meters(9), // TUNE [D190]
+    maxRange: meters(30), // TUNE: past the sniper's reach
+    cooldownSeconds: 3.5, // TUNE
+    shellSpeed: 420, // TUNE
+    spread: 0.06, // TUNE
+    distanceSpread: 0.08, // TUNE
+    blastRadius: 80, // TUNE
+    blastDamage: 90, // TUNE
+    hazardDamage: 120, // TUNE
+    fragments: 10, // TUNE
+    fragmentRange: 110, // TUNE
+    fragmentDamage: 15, // TUNE
+  },
+  medic: {
+    auraRadius: meters(4), // TUNE
+    regenMultiplier: 4, // TUNE [D185]
+    delayMultiplier: 0.5, // TUNE
+    ownRegenMultiplier: 0.6, // TUNE [D191]: a bit lower
+  },
+  engineer: {
+    sandbagLength: meters(1.6), // TUNE: covers a soldier and a half
+    sandbagThickness: meters(0.45), // TUNE
+    buildDistance: meters(0.9), // TUNE: just in front
+    sandbagCooldownSeconds: 6, // TUNE [D189]: not spammable
+    mineSightRange: 0.6, // TUNE: mines are small; ~6.5 m
+  },
   stance: {
     swapSeconds: 0.2, // TUNE (PHASE20)
     noCoverShare: { prone: 0.7, deployed: 0.6 }, // TUNE (PHASE20)
@@ -1021,11 +1164,12 @@ export const DEFAULT_TUNING: Tuning = {
     indicatorRadius: 30, // TUNE: same as fireOverDistance
   },
   grenade: {
+    throwWhileSprinting: true, // [D180]
     minRange: 60, // TUNE
-    maxRange: 420, // TUNE: a bit under the rifle's range
+    maxRange: 560, // TUNE [D180]: was 420; now past the rifle's 520
     cooldownSeconds: 1.3, // TUNE (PHASE18, [D159]): the reload after a throw (no wind-up)
-    fuseSeconds: 2.2, // TUNE
-    throwSpeed: 640, // TUNE (PHASE18: was 480; grenades felt weak)
+    fuseSeconds: 1.4, // TUNE [D180]: was 2.2, too easy to walk away from
+    throwSpeed: 760, // TUNE (PHASE18: was 480; [D180]: was 640, for the longer throw and fuse)
     gravity: 900, // TUNE
     groundRestitution: 0.3, // TUNE
     groundFriction: 0.25, // TUNE (PHASE18: was 0.45; grenades skidded well past the cursor)
@@ -1054,6 +1198,7 @@ export const DEFAULT_TUNING: Tuning = {
     sounds: {
       // TUNE [D161]: how far each can be heard (metres) and how suspicious it is up close.
       rifle: { audibleMeters: 40, heat: 0.12 },
+      smg: { audibleMeters: 30, heat: 0.1 },
       mg: { audibleMeters: 50, heat: 0.1 },
       pistol: { audibleMeters: 20, heat: 0.08 },
       sniper: { audibleMeters: 70, heat: 0.25 },
@@ -1122,6 +1267,8 @@ export const DEFAULT_TUNING: Tuning = {
     attackedSeconds: 3, // TUNE
     sleepRoamTicks: 20, // TUNE
     cautiousSeconds: 8, // TUNE
+    woundedRecoverMargin: 0.25, // TUNE
+    setupShotSeconds: 2.5, // TUNE: prone/deploy + the swap + a shot
     protectRadius: 450, // TUNE
     routStrength: 0.4, // TUNE
     healthyStrength: 0.6, // TUNE
@@ -1158,6 +1305,8 @@ export const DEFAULT_TUNING: Tuning = {
     blastDamage: 150, // TUNE
     hazardDamage: 100, // TUNE
     damagesHazards: true, // TUNE
+    hidden: true, // TUNE [D183]
+    warnRadius: meters(1.4), // TUNE [D183]: just outside the trigger radius (40)
   },
   vehicle: {
     maxHp: 100, // TUNE
@@ -1234,9 +1383,14 @@ export const DEFAULT_TUNING: Tuning = {
     captureIncomePerSecond: 2, // TUNE [D51]
     bounty: {
       rifleman: 5, // TUNE
+      smg: 5, // TUNE
       grenadier: 8, // TUNE
       gunner: 10, // TUNE
       sniper: 12, // TUNE
+      scout: 6, // TUNE
+      engineer: 8, // TUNE
+      mortar: 12, // TUNE
+      medic: 10, // TUNE
       shield: 10, // TUNE
       shotgun: 10, // TUNE
       bazooka: 12, // TUNE
@@ -1287,9 +1441,14 @@ export const BLOCK_TUNING = {
   threat: {
     role: {
       rifleman: 10, // TUNE
+      smg: 10, // TUNE
       grenadier: 15, // TUNE
       gunner: 20, // TUNE
       sniper: 20, // TUNE
+      scout: 8, // TUNE
+      engineer: 12, // TUNE
+      mortar: 18, // TUNE
+      medic: 14, // TUNE
       shield: 15, // TUNE
       shotgun: 15, // TUNE
       bazooka: 20, // TUNE
@@ -1348,11 +1507,24 @@ export const BLOCK_TUNING = {
     /** Extra levels marked Elite at random (besides those holding big rewards), as a share. */
     eliteShare: 0.1, // TUNE
     /** (PHASE17) Tech points for taking a level ([D141]): base, + dead end, + elite. */
+    /** Tech points a new campaign starts with (enough to buy the SMG, or save). */
+    techStart: 1, // TUNE
     techBase: 1, // TUNE
     techDeadEnd: 1, // TUNE
     techElite: 1, // TUNE
     /** (PHASE17) Tech points each locked role costs ([D141]). */
-    roleTech: { shotgun: 2, sniper: 3, bazooka: 3, truck: 4, tank: 6 }, // TUNE
+    roleTech: {
+      smg: 1,
+      shotgun: 2,
+      scout: 2,
+      engineer: 2,
+      medic: 2,
+      sniper: 3,
+      bazooka: 3,
+      mortar: 3,
+      truck: 4,
+      tank: 6,
+    }, // TUNE (PHASE24: smg 1, starting tech 1)
   },
   /** (PHASE13-d) Carving the world into levels by its terrain ([D107]–[D110], `gen/carve.ts`). */
   carve: {

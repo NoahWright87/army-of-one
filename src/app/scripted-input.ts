@@ -11,7 +11,8 @@ import type { InputSource } from '../render/input/input-source';
 import type { LiveRun } from './live-run';
 
 /** What a scripted soldier does when its script runs out. */
-export type ScriptEnd = 'kill' | 'idle';
+/** (PHASE24) 'stepOut': leaves the soldier alive ([D181]), the lane ends in an O. */
+export type ScriptEnd = 'kill' | 'idle' | 'stepOut';
 
 export class ScriptedInput implements InputSource {
   private readonly driver: ScriptDriver;
@@ -41,6 +42,7 @@ export class ScriptedInput implements InputSource {
     if (!input) {
       this.done = true;
       if (this.end === 'kill') run.requestKill();
+      else if (this.end === 'stepOut') run.stepOut();
       return IDLE_INPUT;
     }
     this.aimPoint = { x: me.x + Math.cos(input.aim) * 90, y: me.y + Math.sin(input.aim) * 90 };

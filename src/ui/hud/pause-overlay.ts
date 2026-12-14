@@ -20,6 +20,8 @@ body.aoo-touch-mode .aoo-pausebtn { right: auto; left: 58px; top: 62px; }
 .aoo-pause button { font: 700 24px system-ui; padding: 14px 40px; border: 0; border-radius: 10px;
   background: #ffd34d; color: #111; cursor: pointer; }
 .aoo-pause .h { opacity: .7; font-size: 14px; }
+.aoo-pause button.so { background: rgba(255,255,255,.2); color: #fff; font-size: 18px; padding: 10px 28px; }
+.aoo-pause button.so[hidden] { display: none; }
 .aoo-pause .n { font-size: 140px; font-weight: 800; line-height: 1; text-shadow: 0 0 24px rgba(53,224,255,.8); }
 .aoo-pause.resuming { background: rgba(0,0,0,.25); pointer-events: none; }
 `;
@@ -28,11 +30,14 @@ export class PauseOverlay {
   /** Wired by the scene: the button or the card was pressed. */
   onPause: () => void = () => {};
   onResume: () => void = () => {};
+  /** (PHASE24, [D181]) Step out of the live soldier; null hides the button. */
+  onStepOut: (() => void) | null = null;
   private readonly btn = el('button', 'aoo-pausebtn', '⏸');
   private readonly card = el('div', 'aoo-pause');
   private readonly title = el('div', 't', str('pause.title'));
   private readonly resumeBtn = el('button', undefined, str('pause.resume'));
   private readonly hint = el('div', 'h', str('pause.hint'));
+  private readonly stepOutBtn = el('button', 'so', str('pause.stepOut'));
   private readonly num = el('div', 'n');
   private mode: 'running' | 'paused' | 'resuming' = 'running';
 
@@ -41,7 +46,8 @@ export class PauseOverlay {
     this.btn.setAttribute('aria-label', str('pause.button'));
     this.btn.hidden = true;
     this.card.hidden = true;
-    this.card.append(this.title, this.resumeBtn, this.hint, this.num);
+    this.stepOutBtn.title = str('pause.stepOutHint');
+    this.card.append(this.title, this.resumeBtn, this.stepOutBtn, this.hint, this.num);
     parent.append(this.btn, this.card);
     // pointerdown, not click: the game also listens for pointers and a touch must not fire a shot.
     this.btn.addEventListener('pointerdown', (e) => {
@@ -50,6 +56,7 @@ export class PauseOverlay {
       this.onPause();
     });
     this.resumeBtn.addEventListener('click', () => this.onResume());
+    this.stepOutBtn.addEventListener('click', () => this.onStepOut?.());
   }
 
   /** Whether the on-screen pause button shows (only in a live battle). */
@@ -65,6 +72,7 @@ export class PauseOverlay {
       this.title.hidden = state === 'resuming';
       this.resumeBtn.hidden = state === 'resuming';
       this.hint.hidden = state === 'resuming';
+      this.stepOutBtn.hidden = state !== 'paused' || !this.onStepOut;
       this.num.hidden = state !== 'resuming';
       if (state === 'paused') this.resumeBtn.focus({ preventScroll: true });
       else this.resumeBtn.blur();

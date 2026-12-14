@@ -1026,6 +1026,53 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   terrain, so it can happen), its widest crossing is opened anyway, and the world viewer says
   where, so the block that needs an entrance can be fixed.
 
+## More units and stepping out (owner session 2026-12, PHASE24)
+
+- **[D178] Rifle and SMG, both free.** The Rifleman fires slower (`rifle.cooldownSeconds`
+  0.15 → 0.22) and stays the accurate, longer-range default. The **SMG** is a second free role:
+  fast fire, more spread, short range (`tuning.smg`), and its bullets fall off quickly past it.
+- **[D179] The Shotgunner gets in close.** More HP and armor (`roleStats.shotgun`,
+  `armor.roles.shotgun`). Pulling the trigger mid-sprint ends the sprint and fires on that tick
+  (`shotgun.fireCancelsSprint`); there is no settle delay after a sprint.
+- **[D180] Grenades reach and bite.** The Grenadier can throw while sprinting
+  (`grenade.throwWhileSprinting`), throws further (`grenade.maxRange`) and the fuse is shorter
+  (`grenade.fuseSeconds`). **No cooking** (holding to set the fuse): too fiddly, above all on
+  mobile.
+- **[D181] Step out.** A button stops playing the current soldier without dying. Their lane ends
+  there, in an **O** (no rescue needed), and they can be resumed from that point at a later
+  respawn, like a soldier who died and was saved. While stepped out, they're out of the fight like
+  a dead, not-yet-resumed soldier: enemies don't target them. Once resumed, stray fire can hit
+  them. You still control every soldier's actions; nobody continues on AI. **No abuse guard**:
+  spawning already costs time on the timeline, and abusing the mechanics is half the fun (the
+  end-of-run score/style graphs are the counterweight). The lane should look different from a
+  saved O (it's a choice, not a rescue).
+- **[D182] Scout.** Very weak (low HP, tiny damage), fast, with a much longer sight range. It sees
+  through mist, fog and concealment better than others. **What it sees, the team sees** (it
+  reveals enemies for every soldier). Also a decoy: running around and drawing fire.
+- **[D183] Engineer.** Lays sandbags (placeable cover). **Mines become hidden for everyone**
+  unless you're about to trigger one; an Engineer reveals the mines it can see to the whole team.
+- **[D184] Mortar team.** A very weak pistol while moving, walks slowly, low HP. Sets up its tube
+  like the MG deploys; set up, it looks far away and lobs shells over cover.
+- **[D185] Medic.** Very weak weapon. Raises the health regen of nearby soldiers. **No reviving**
+  (that's not how the game works), but regen during a replay can turn a past death into a
+  survivor on low HP: a save made by healing. Pairs with the Shield (both fragile otherwise).
+- **[D186] Later.** Bike + sidecar MG (faster, little armor, front-only arc); the troop transport
+  (a giant mobile shield that soldiers ride and shoot from); aircraft with anti-aircraft weapons;
+  boats from water-only spawns. Not now. The **Logistics officer** (a negative-cost unit) is
+  parked: unclear what it would do.
+
+- **[D187] Basic training is the real game.** No special unit stats, held posts or hardwired
+  behaviour, only Sarge's instructions (and the level itself). If you die, you die: redeploy.
+  (The squads' `hold` posts were removed; `SquadDef.hold` is unused.) Basic training gets
+  revisited later to teach the new roles.
+- **[D188] Concealment piercing.** Like armor pierce, but for eyes: a unit's `concealmentPierce`
+  cuts how much concealment (bushes, mist, fog) hides things from it. A bush that hides XX from
+  everyone hides 0.8 × XX from a Sniper and 0.5 × XX from a Scout.
+- **[D189] Sandbags recharge** like any weapon's reload: unlimited, but not spammable.
+- **[D190] The mortar has a minimum range.**
+- **[D191] The Medic's aura heals the Medic too.** To keep Medics from being oddly hard to kill,
+  their own base regen is a bit lower.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1086,6 +1133,29 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
+
+- **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
+  (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)
+  with a 1.4 s fuse (was 2.2 s). Roles are keys 1–9 and now **0** for the tenth (the Tank).
+  The SMG borrows the Rifleman's miniature until its own sculpt exists. Answered by
+  [D187]–[D191]. The Scout is built ($20, a pistol, 0.55× HP, 1.3× speed); with 11 roles the Tank has no
+  number key. Step out is built as **X** and a **Step out** button on the pause card; its O still looks like a
+  saved O (own look: open), and it isn't offered in multiplayer yet.
+  The Engineer is built ($25, **an SMG**: open, 0.95× speed): **Q** swaps the gun for sandbags,
+  fire builds a 1.6 m wall 0.9 m in front, across the aim (axis-aligned), every 6 s; walls are
+  ordinary breakable sandbag cover. Open: its gun, the wall's size, whether walls should
+  rotate with the aim, and whether the AI should build. Hidden mines: shown once one of ours is
+  within 1.4 m (the trigger is 0.9 m), or once an Engineer of ours has seen one within ~6.5 m
+  (it then stays shown). Open: between lives, the respawn map only lists mines that went off;
+  should a spotted mine be remembered too?
+  The Mortar is built ($45, 0.75× HP, 0.85× speed, a pistol): **Z** sets it up (1.2 s, anywhere;
+  auto stance sets up when standing still), then fire lobs a shell to the cursor between 9 m and
+  30 m ([D190]: closer aims land at 9 m). Shells fly over walls and cover and go off where they
+  land (a grenade-like blast, a bit bigger). Set up, the camera looks ~3× further. Open: do shells
+  clear *walls* too (now yes), and should the enemy AI use it (now only when it stands still).
+  The Medic is built ($30, 0.9× HP, a pistol): our soldiers within 4 m of a live Medic, the
+  Medic too, regen 4× faster and start 2× sooner; a Medic outside any aura regens at 0.6×
+  ([D191]). Auras don't stack. Open: with regen off (Hard), the aura does nothing; should it?
 
 - **[Q71] Senses (PHASE21, owner 2026-11-26, to promote).** Wall muffling of sound: later, not
   now. A distant gunshot wakes dormant soldiers only as the noise builds: more and closer fire

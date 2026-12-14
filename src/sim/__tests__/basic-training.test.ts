@@ -73,6 +73,22 @@ function shootAt(w: World, id: string, at: () => P, done: () => boolean, max = 6
   }
 }
 
+/**
+ * (PHASE24) Goes after `foe` the obvious way: walks the path toward it (closer than `stopAt`
+ * it stands), aims at it and taps fire, until one of them falls or `max` ticks pass.
+ */
+function hunt(w: World, id: string, foe: P & { alive: boolean }, stopAt = 160, max = 60 * 20) {
+  let path: P[] = [];
+  for (let i = 0; i < max && foe.alive && alive(w, id); i++) {
+    const s = getSoldier(w, id)!;
+    if (i % 30 === 0) path = findPath(w, s, foe) ?? [];
+    while (path.length > 1 && Math.hypot(path[0]!.x - s.x, path[0]!.y - s.y) < 14) path.shift();
+    const near = Math.hypot(foe.x - s.x, foe.y - s.y) < stopAt;
+    const to = near || !path.length ? s : path[0]!;
+    run(w, 1, { [id]: { ...toward(s, to, { aim: foe }), fire: i % 6 < 4 } });
+  }
+}
+
 /** Takes a flag: stands on it until it's ours. */
 function capture(w: World, id: string, cp: string) {
   const def = w.map.capturePoints!.find((c) => c.id === cp)!;
@@ -195,7 +211,7 @@ describe('basic training (PHASE18): on rails', () => {
     expect(gateOpen(w, 'bt-g1b')).toBe(true);
   });
 
-  it('R1C: beside the concrete wall the guns go down; out on the path they hardly do', () => {
+  it('R1C: beside the concrete wall most guns go down; out on the path fewer do', () => {
     const guns = (w: World) => enemiesOf(w, BT_MG_SQUAD);
     /** Works along the wall from gun to gun, standing at `y`, firing at each until it falls. */
     const fight = (y: number, secs: number) => {
@@ -213,12 +229,13 @@ describe('basic training (PHASE18): on rails', () => {
       }
       return { w, alive: guns(w).filter((g) => alive(w, g.id)).length, me: getSoldier(w, me)! };
     };
-    const wall = fight(3872, 12); // next to the wall, in the bushes
-    expect(wall.alive).toBe(0); // fire over the concrete: all down...
-    expect(wall.me.alive).toBe(true); // ...and he lives
-    expect(gateOpen(wall.w, 'bt-g1')).toBe(true); // the way out opens
-    const path = fight(4040, 6); // out on the path: across the wall, not enough
-    expect(path.alive).toBeGreaterThan(0);
+    // (PHASE24) No posts held: the crews leave the nest and come for you. Dying is fine (you
+    // redeploy), but from beside the wall one soldier takes most of them down; on the path, fewer.
+    const total = guns(bt()).length;
+    const wall = fight(3872, 20); // next to the wall, in the bushes
+    const path = fight(4040, 6); // out on the path: across the wall
+    expect(total - wall.alive).toBeGreaterThanOrEqual(3);
+    expect(total - wall.alive).toBeGreaterThan(total - path.alive);
   });
 
   it('R1B: the sandbag lane has no way round the bags', () => {
@@ -382,37 +399,26 @@ describe('basic training (PHASE18): on rails', () => {
     expect(sg.alive).toBe(true);
   });
 
-  it('R4: as the Shield, the same walk wins: shotgunner and MG down, then the lever', () => {
+  it('R4: Shields take the shotgunner and the MG; if one falls, the next finishes the job', () => {
+    // (PHASE24) No special stats or held posts here: you may die, and you redeploy.
     const w = bt();
-    const me = spawnAt(w, 'bt-sp-b', 'shield');
-    capture(w, me, 'bt-b');
-    walkPath(w, me, [
-      { x: 970, y: 1760 },
-      { x: 1100, y: 1760 },
-      { x: 1320, y: 1800 },
-      { x: 1320, y: 1880 }, // round the corner: there he is
-    ]);
     const sg = enemiesOf(w, 'bt-ambush')[0]!;
-    shootAt(
-      w,
-      me,
-      () => sg,
-      () => !sg.alive,
-      60 * 12,
-    );
-    expect(sg.alive).toBe(false);
-    expect(alive(w, me)).toBe(true);
     const mg = enemiesOf(w, 'bt-nest')[0]!;
-    walkPath(w, me, [{ x: 1300, y: 2250 }]);
-    shootAt(
-      w,
-      me,
-      () => mg,
-      () => !mg.alive,
-      60 * 15,
-    );
+    let shields = 0;
+    for (; shields < 3 && (sg.alive || mg.alive); shields++) {
+      const me = spawnAt(w, 'bt-sp-b', 'shield');
+      capture(w, me, 'bt-b');
+      walkPath(w, me, [
+        { x: 970, y: 1760 },
+        { x: 1100, y: 1760 },
+        { x: 1320, y: 1800 },
+        { x: 1320, y: 1880 }, // round the corner: there he is
+      ]);
+      for (const foe of [sg, mg]) hunt(w, me, foe);
+    }
+    expect(sg.alive).toBe(false);
     expect(mg.alive).toBe(false);
-    expect(alive(w, me)).toBe(true);
+    expect(shields).toBeLessThanOrEqual(2);
   });
 
   /** Into R5 through its door, up to the sandbags. */
@@ -489,27 +495,15 @@ describe('basic training (PHASE18): on rails', () => {
     expect(gateOpen(w, 'bt-g6')).toBe(true);
   });
 
-  it("R6: a rifleman can't touch the parapet man; a grenade can", () => {
+  it('R6: grenadiers get the parapet man, redeploying as needed', () => {
+    // (PHASE24) He no longer holds his post: he comes down and out-duels a lone grenadier, so it
+    // takes a few lives (4 today). The rifle-vs-parapet lesson is gone; revisit with the new roles.
     const w = bt();
-    const rifle = spawnAt(w, 'bt-sp-d');
-    capture(w, rifle, 'bt-d');
     const enemy = enemiesOf(w, 'bt-r6')[0]!;
-    walkPath(w, rifle, [{ x: 600, y: 650 }]);
-    shootAt(
-      w,
-      rifle,
-      () => enemy,
-      () => !alive(w, rifle),
-      60 * 12,
-    );
-    expect(alive(w, rifle)).toBe(false);
-    expect(enemy.alive).toBe(true);
-    const nade = spawnAt(w, 'bt-sp-d', 'grenadier');
-    walkPath(w, nade, [{ x: 640, y: 650 }]);
-    for (let i = 0; i < 60 * 12 && enemy.alive && alive(w, nade); i++) {
-      const s = getSoldier(w, nade)!;
-      // Hold to wind up, let go to throw (what auto-aim does too).
-      run(w, 1, { [nade]: { ...toward(s, s, { aim: enemy }), fire: i % 60 < 46 } });
+    for (let n = 0; n < 5 && enemy.alive; n++) {
+      const nade = spawnAt(w, 'bt-sp-d', 'grenadier');
+      if (n === 0) capture(w, nade, 'bt-d');
+      hunt(w, nade, enemy, 300);
     }
     expect(enemy.alive).toBe(false);
     run(w, 1);

@@ -53,6 +53,11 @@ export interface GrenadeEntity {
   passing: string[];
   /** Contacts so far: part of each roll's key, so repeated contacts roll afresh. */
   contacts: number;
+  /**
+   * (PHASE24, [D184]) A mortar shell: flies high over walls and cover and goes off where it
+   * lands, with `tuning.mortar`'s blast.
+   */
+  mortar?: true;
 }
 
 /** Grenades in flight (`state.grenades`), sorted by id. */
@@ -70,28 +75,32 @@ export function throwGrenade(
   from: Vec2,
   angle: number,
   distance: number,
+  mortar = false,
 ): GrenadeEntity {
   const gt = world.tuning.grenade;
   const st = world.state;
   const id = allocateId(st.ids, 'G');
   const d = Math.max(0, distance);
-  const flight = d / gt.throwSpeed;
+  const speed = mortar ? world.tuning.mortar.shellSpeed : gt.throwSpeed;
+  const flight = d / speed;
   const g: GrenadeEntity = {
     id,
     by,
     x: from.x,
     y: from.y,
     z: 0,
-    vx: Math.cos(angle) * gt.throwSpeed,
-    vy: Math.sin(angle) * gt.throwSpeed,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
     vz: (gt.gravity * flight) / 2,
-    fuseTicks: Math.max(1, secondsToTicks(gt.fuseSeconds)),
+    // A shell goes off as it lands (the tick its flight ends).
+    fuseTicks: Math.max(1, mortar ? Math.round(flight * 60) + 1 : secondsToTicks(gt.fuseSeconds)),
     firstFlight: true,
     thrownOver: standingCover(world)
       .filter((c) => canFireOver(from, c, c.lobbed, world.tuning))
       .map((c) => c.id),
     passing: [],
     contacts: 0,
+    ...(mortar ? { mortar: true as const } : {}),
   };
   const list = liveGrenades(world);
   list.push(g);
@@ -106,6 +115,7 @@ export function throwGrenade(
     fromY: from.y,
     angle,
     distance: d,
+    ...(mortar ? { mortar: true as const } : {}),
   });
   return g;
 }
@@ -163,6 +173,14 @@ function obstacles(world: World): Obstacle[] {
 /** Moves one grenade one tick: gravity, ground bounce/roll, wall and cover bounces. */
 function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): void {
   const gt = world.tuning.grenade;
+  // (PHASE24, [D184]) A shell's arc clears everything: no contacts, it just flies.
+  if (g.mortar) {
+    g.vz -= gt.gravity * DT;
+    g.z = Math.max(0, g.z + g.vz * DT);
+    g.x += g.vx * DT;
+    g.y += g.vy * DT;
+    return;
+  }
   // Vertical.
   if (g.z > 0 || g.vz > 0) {
     g.vz -= gt.gravity * DT;
@@ -240,7 +258,7 @@ function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): 
 /** Blast + fragments at the grenade's position. */
 function explode(world: World, g: GrenadeEntity): void {
   const { map, state: st, tuning } = world;
-  const gt = tuning.grenade;
+  const gt = g.mortar ? tuning.mortar : tuning.grenade;
   const c = { x: g.x, y: g.y };
   const r2 = gt.blastRadius * gt.blastRadius;
 

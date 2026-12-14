@@ -36,7 +36,7 @@ import { trenchAt, trenchExitDistance } from '../world/concealment';
 import type { Rect } from '../world/map';
 import { fireShot, type ShotResult } from './shots';
 
-export type GunKind = 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
+export type GunKind = 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
 
 /**
  * The gun a soldier fires right now, or null (the Grenadier throws, the Bazooka launches). A
@@ -45,7 +45,9 @@ export type GunKind = 'rifle' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
 export function gunOf(s: SoldierState, _tuning?: Tuning): GunKind | null {
   const w = roleDef(s.roleId).weapon;
   if (w === 'sniper') return s.sidearm ? 'pistol' : 'sniper';
-  return w === 'rifle' || w === 'mg' || w === 'pistol' || w === 'shotgun' ? w : null;
+  // (PHASE24, [D184]) A Mortar set up lobs shells instead (`weapons.ts`).
+  if (s.roleId === 'mortar' && s.settled === 'deployed') return null;
+  return w === 'rifle' || w === 'smg' || w === 'mg' || w === 'pistol' || w === 'shotgun' ? w : null;
 }
 
 interface GunStats extends GunSpread {
@@ -56,6 +58,8 @@ interface GunStats extends GunSpread {
 
 function gunTuning(t: Tuning, gun: GunKind): GunStats {
   switch (gun) {
+    case 'smg':
+      return t.smg;
     case 'mg':
       return t.mg;
     case 'pistol':
@@ -94,6 +98,7 @@ export function spreadOffset(key: string, spread: number): number {
 /** The stance this class takes when it isn't told which (what its `mountTicksNeeded` means). */
 function ownStance(role?: SoldierState['roleId']): StanceId {
   const w = roleDef(role).weapon;
+  if (role === 'mortar') return 'deployed'; // (PHASE24, [D184])
   return w === 'sniper' ? 'prone' : w === 'mg' ? 'deployed' : 'braced';
 }
 
@@ -112,7 +117,9 @@ export function mountTicksNeeded(
     st === 'prone'
       ? t.sniper.setupSeconds
       : st === 'deployed'
-        ? t.mg.mountSeconds
+        ? roleId === 'mortar'
+          ? t.mortar.setupSeconds
+          : t.mg.mountSeconds
         : (t.brace.secondsByRole[roleId ?? 'rifleman'] ?? t.brace.seconds);
   return Math.max(1, secondsToTicks(secs));
 }
@@ -352,7 +359,7 @@ export function stepStance(world: World, s: SoldierState, input: SoldierInput): 
     if (letGo || (s.stance === 'braced' && !cover)) standUp(s);
   } else if (auto ? !moving : pressed) {
     const target: StanceId | undefined =
-      w === 'mg' && (!auto || cover)
+      s.roleId === 'mortar' || (w === 'mg' && (!auto || cover))
         ? 'deployed'
         : cover
           ? 'braced'
@@ -387,6 +394,15 @@ export function stepStance(world: World, s: SoldierState, input: SoldierInput): 
       // The very first look at an auto soldier just picks the gun it should have.
       if (!(first && autoWeapon))
         s.swapUntil = world.state.tick + Math.max(1, secondsToTicks(t.stance.swapSeconds));
+    }
+  }
+  // (PHASE24, [D183]) The Engineer: Q swaps the gun for sandbags and back. Auto keeps the gun.
+  if (s.roleId === 'engineer') {
+    const want = (input.autoWeapon ?? true) ? false : swapPressed !== !!s.building;
+    if (want !== !!s.building) {
+      if (want) s.building = true;
+      else delete s.building;
+      s.swapUntil = world.state.tick + Math.max(1, secondsToTicks(t.stance.swapSeconds));
     }
   }
 }

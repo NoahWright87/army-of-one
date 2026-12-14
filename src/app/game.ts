@@ -652,7 +652,17 @@ export class GameController {
 
   private onOver(run: LiveRun): void {
     if (run !== this.run) return;
-    this.endAttempt(run.attempt, run.option, run.deployment);
+    this.endAttempt(run.attempt, run.option, run.deployment, run.steppedOut);
+  }
+
+  /**
+   * (PHASE24, [D181]) Step out: stop playing the live soldier without dying. Their lane ends in
+   * an O at this tick and they can be resumed later. Not in a shared (party) battle yet.
+   */
+  stepOut(): boolean {
+    const run = this.run;
+    if (!run || run.deployment) return false;
+    return run.stepOut();
   }
 
   /** Dev tool: kill the live soldier. */
@@ -663,14 +673,23 @@ export class GameController {
   // ---------- Attempt end ----------
 
   /** finish → addSegment → applyObservation → save → clear in-progress → (beat) → respawn. */
-  private endAttempt(attempt: Attempt, option: SpawnOption, deployment?: PartyDeployment): void {
+  private endAttempt(
+    attempt: Attempt,
+    option: SpawnOption,
+    deployment?: PartyDeployment,
+    steppedOut = false,
+  ): void {
     if (deployment) {
       this.endPartyAttempt(attempt, deployment);
       return;
     }
     const over = attempt.overReason();
-    const reason = over === 'missionComplete' || over === 'historyShifted' ? over : 'death';
-    const res = attempt.finish();
+    const reason = steppedOut
+      ? 'stepOut'
+      : over === 'missionComplete' || over === 'historyShifted'
+        ? over
+        : 'death';
+    const res = attempt.finish(steppedOut ? 'stepOut' : undefined);
     this.tape.splice(attempt.tapeFromTick, attempt.drainTape());
     this.keepTapeUntil = -1;
     const live = attempt.live!;
@@ -718,7 +737,8 @@ export class GameController {
     }
     this.go({ type: 'attemptEnded', reason });
     const complete = reason === 'missionComplete';
-    this.a.ui.showCaption(complete ? 'complete' : 'kia');
+    // (PHASE24) Stepping out isn't a death: no KIA.
+    this.a.ui.showCaption(complete ? 'complete' : reason === 'stepOut' ? null : 'kia');
     // The scrubber starts at once, during the beat ([D23]).
     if (!complete) this.startResolve(res.endSnapshot);
     const beat = complete
