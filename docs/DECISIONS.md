@@ -279,6 +279,9 @@ revise with justification in a PR).
   (How it works: [Q39].)
 - **[D66] Vehicles run people over,** ours included. The damage comes from speed and weight: the
   tank crushes slowly, the truck has to hit hard and only hurts at low speed.
+- **[D192] Vehicles bumping each other (2026-12).** Vehicles on the same side only hurt each
+  other when going fast (`drive.friendlyRamMinSpeed`), so a column of trucks can jostle without
+  wrecking itself. Tanks aren't hurt by any vehicle running into them (nor by ramming one).
 - **[D67] Vehicle wrecks block paths.**
 - **[D68] Vehicles can capture points,** behind a setting so it can be turned off later.
 - **[D69] Longer levels.** Missions need more room for vehicles and everything else. A new,

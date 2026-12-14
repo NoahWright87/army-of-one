@@ -37,6 +37,7 @@ import { hasLineOfSight } from '../combat/shots';
 import { attackKind, currentSpread, gunOf } from '../combat/guns';
 import { damageShare, WORTH_SHOOTING } from '../combat/armor';
 import {
+  driveOf,
   isEligible,
   isOurEligible,
   soldierMaxHp,
@@ -1749,6 +1750,9 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
   }
   // Holding still steadies the aim: engaging soldiers stand; others move.
   if (ai.behavior === 'engage') move = { x: 0, y: 0 };
+  // (2026-12) Vehicles ease off and steer round a vehicle of ours close ahead instead of
+  // ramming it (squads of trucks used to pile into each other on the way out).
+  if (s.drive && (move.x !== 0 || move.y !== 0)) move = giveWay(world, s, move);
   // (Prototype) Spread out in a fight, and step round known mines (run from armed ones).
   let fleeMine = false;
   if (tac && !s.drive) {
@@ -1834,4 +1838,47 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     ...(sprinting ? { sprint: true } : {}),
     ...(aimDistance !== undefined ? { aimDistance } : {}),
   };
+}
+
+/**
+ * A vehicle's stick, eased off and turned aside for any vehicle of ours close ahead: full
+ * throttle beyond `gap` m of clearance, nothing when touching, and a sideways nudge (to the side
+ * it's already on, so two never pick the same way).
+ */
+function giveWay(world: World, s: SoldierState, move: Vec2): Vec2 {
+  const t = world.tuning;
+  const me = driveOf(t, s.roleId);
+  if (!me) return move;
+  const ml = Math.hypot(move.x, move.y);
+  const fx = move.x / ml;
+  const fy = move.y / ml;
+  const gap = t.ai.vehicleGiveWay;
+  let throttle = 1;
+  let side = 0;
+  for (const o of world.state.soldiers) {
+    if (o === s || !o.drive || !isEligible(o) || o.team !== s.team) continue;
+    const od = driveOf(t, o.roleId);
+    if (!od) continue;
+    const dx = o.x - s.x;
+    const dy = o.y - s.y;
+    const d = Math.hypot(dx, dy);
+    const clear = d - me.bodyRadius - od.bodyRadius;
+    if (clear > gap || d === 0) continue;
+    const ahead = (dx * fx + dy * fy) / d;
+    if (ahead < 0.3) continue;
+    throttle = Math.min(throttle, Math.max(0, clear / gap));
+    // Which side of our heading it's on: steer to the other.
+    const cross = fx * dy - fy * dx;
+    side += cross >= 0 ? -1 : 1;
+  }
+  if (throttle >= 1) return move;
+  const sx = side === 0 ? 0 : Math.sign(side);
+  // Turn up to ~60° away; keep a crawl so it can come round.
+  const px = -fy * sx;
+  const py = fx * sx;
+  const nx = fx + px * 1.7 * (1 - throttle);
+  const ny = fy + py * 1.7 * (1 - throttle);
+  const nl = Math.hypot(nx, ny) || 1;
+  const k = ml * Math.max(0.25, throttle);
+  return { x: (nx / nl) * k, y: (ny / nl) * k };
 }

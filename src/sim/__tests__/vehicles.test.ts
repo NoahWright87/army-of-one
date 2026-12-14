@@ -87,10 +87,22 @@ describe('running people over ([D66])', () => {
     expect(o.hp).toBeLessThan(T.soldier.maxHp / 2);
   });
 
-  it('ramming a tank with a truck hurts the truck too', () => {
+  it('ramming a tank with a truck hurts the truck, not the tank ([D192])', () => {
     const { v, o } = ramAt('truck', 400, 'tank');
     expect(v.hp).toBeLessThan(T.soldier.maxHp * T.roleStats.truck.hp);
-    expect(o.hp).toBeLessThan(T.soldier.maxHp * T.roleStats.tank.hp);
+    expect(o.hp).toBe(T.soldier.maxHp * T.roleStats.tank.hp);
+  });
+
+  it('our trucks bumping slowly leave each other alone; a fast ram hurts ([D192])', () => {
+    const bump = (throttle: number) => {
+      const w = world(big());
+      const v = soldierAt(w, { x: 200, y: 500 }, { roleId: 'truck', facing: 0 });
+      const o = soldierAt(w, { x: 600, y: 500 }, { roleId: 'truck', facing: 0 });
+      const ev = run(w, 600, { [v]: walk(throttle, 0), [o]: idle() });
+      return ofKind(ev, 'damaged').filter((e) => e.target === o).length;
+    };
+    expect(bump(0.25)).toBe(0);
+    expect(bump(1)).toBeGreaterThan(0);
   });
 
   it('a tank batters through sandbags', () => {

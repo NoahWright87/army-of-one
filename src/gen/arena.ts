@@ -32,7 +32,7 @@ import { generateWeather } from './weather';
 import { arenaMines, arenaTerrain, ARENA_TERRAINS, type ArenaTerrain } from './arena-terrain';
 import type { Behavior } from '../sim/ai/brain';
 import type { SimEvent } from '../sim/events';
-import { isEligible } from '../sim/entities/soldier';
+import { driveOf, isEligible } from '../sim/entities/soldier';
 
 export { ARENA_TERRAINS, type ArenaTerrain };
 
@@ -235,7 +235,7 @@ export function arenaHome(cfg: Pick<ArenaConfig, 'size'>, side: 'left' | 'right'
 function formationZone(cfg: Pick<ArenaConfig, 'size'>, side: 'left' | 'right'): Rect {
   const { h } = arenaDims(cfg);
   const x = arenaHome(cfg, side);
-  return { x: x - 130, y: h / 2 - 200, w: 260, h: 400 };
+  return { x: x - 150, y: h / 2 - 240, w: 300, h: 480 };
 }
 
 /** How long a fight may run before it's a draw: longer on the large field. */
@@ -301,10 +301,22 @@ function pieceRect(p: ArenaPiece): Rect {
 }
 
 /** Grid positions for `n` soldiers in a block centred at x, facing the other side. */
-function formation(n: number, cx: number, cy: number, rng: ReturnType<typeof createRng>): Vec2[] {
+/**
+ * A side's starting block, roomy enough that nobody starts touching: soldiers ~1.3 m apart,
+ * vehicles a body's width apart (they used to start bumper to bumper and ram each other).
+ */
+function formation(
+  roles: readonly RoleId[],
+  cx: number,
+  cy: number,
+  rng: ReturnType<typeof createRng>,
+): Vec2[] {
+  const n = roles.length;
   const rows = Math.max(1, Math.ceil(Math.sqrt(n * 1.6)));
   const cols = Math.ceil(n / rows);
-  const gap = 46;
+  let body = 0;
+  for (const r of roles) body = Math.max(body, driveOf(DEFAULT_TUNING, r)?.bodyRadius ?? 0);
+  const gap = body > 0 ? body * 2 + 40 : 58;
   const out: Vec2[] = [];
   for (let i = 0; i < n; i++) {
     const c = Math.floor(i / rows);
@@ -383,7 +395,7 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
     const s = cfg[side];
     const list = rolesOf(side);
     if (list.length === 0) return null;
-    const at = dugLines.get(side) ?? formation(list.length, arenaHome(cfg, side), H / 2, rng);
+    const at = dugLines.get(side) ?? formation(list, arenaHome(cfg, side), H / 2, rng);
     return {
       id: side,
       ...(side === 'left' ? { team: 'player' as const } : {}),

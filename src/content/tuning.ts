@@ -279,6 +279,8 @@ export interface Tuning {
     crushRepeatSeconds: number;
     /** Below this speed (units/s) a vehicle hurts nobody. */
     crushMinSpeed: number;
+    /** [D192]: below this speed (units/s), a vehicle doesn't hurt a vehicle on its own side. */
+    friendlyRamMinSpeed: number;
     ramSelfShare: number;
     truck: VehicleDrive;
     tank: VehicleDrive;
@@ -523,6 +525,8 @@ export interface Tuning {
     sightRange: number;
     /** Remembers a target's last seen position this long. */
     memorySeconds: number;
+    /** Clearance (world units) at which an AI vehicle starts easing off for one of ours ahead. */
+    vehicleGiveWay: number;
     /** Delay between first seeing a target and firing at it. */
     reactionSeconds: number;
     /** ± aim error (radians) on top of the gun's own spread; re-rolled each decision. */
@@ -1067,6 +1071,7 @@ export const DEFAULT_TUNING: Tuning = {
     crushDamage: 0.1, // TUNE [D66]: truck at full speed ≈ 78, tank ≈ 110
     crushRepeatSeconds: 0.5, // TUNE
     crushMinSpeed: 12, // TUNE
+    friendlyRamMinSpeed: 130, // TUNE [D192]: half a truck's top speed
     ramSelfShare: 0.5, // TUNE
     truck: {
       bodyRadius: 26, // TUNE
@@ -1271,6 +1276,7 @@ export const DEFAULT_TUNING: Tuning = {
     thinkSeconds: 0.25, // TUNE
     sightRange: 600, // TUNE [D137]: past the rifle's 520 again
     memorySeconds: 4, // TUNE
+    vehicleGiveWay: meters(2.5), // TUNE
     reactionSeconds: 0.35, // TUNE: [D47] beatable on purpose; [D137] quicker again
     aimError: 0.05, // TUNE: about ±3°
     commitSeconds: 0.8, // TUNE
