@@ -1,0 +1,215 @@
+# Arena findings and AI proposal (2026-12)
+
+What the improved dev arena shows about the enemy AI, what a squad-tactics prototype changes,
+and what I recommend. Everything here is reproducible:
+
+```
+npm run arena -- --runs 30 --stats                # every scenario, the current AI
+npm run arena -- --runs 30 --stats --tactics both # every scenario, the tactics prototype
+npm run arena -- --ab --runs 20 --presets easy,normal,hard  # prototype vs current, same squads
+```
+
+AI against AI is not a player, so win rates are a proxy. The behaviour numbers (what soldiers do
+once in contact, how close they stand) are the more direct read on "does it look smart".
+30 fights per scenario gives roughly ±9 % on a win rate; differences smaller than that are noise.
+
+## What's new in the arena
+
+- **Terrain** (one menu, mirrored so both halves match): open, 🌳 woods (bushes + boulders),
+  🧱 rubble (lots of mixed low cover), 〰️ trenches, 🏘️ town (buildings with doors, windows and
+  roofs), 🏢 indoors (one big building of rooms). Roofs are drawn see-through in the arena so you
+  can watch fights inside.
+- **Large field** (2600 × 1600, about 2.6× the ground) for long sight lines and room to flank.
+- **💣 Minefield** per half (only the blue side sets mines off: the map's mines are the enemy's).
+  Hidden mines are drawn in the arena so you can see the trap.
+- **⛺ Dig in** per side: holds its ground behind a sandbag line in front of its start. For
+  "attack into a position" tests (a minefield, an MG nest).
+- **🧠 tactics** per side: the AI prototype below (off = the current AI).
+- **🧪 Scenario** menu: 34 set-ups where one side *should* win (your list plus a few more); the
+  ×20 batch button shows ✓/✗ against the expectation.
+- `npm run arena` plays them all headless (about 3 minutes) with per-side stats.
+- Fixed: the arena page opened two overlapping setup panels (and ran two auto-repeat timers).
+
+## What the current AI does (baseline)
+
+From `npm run arena -- --stats`, current AI on both sides:
+
+- **It retreats a lot.** Once a foe is known, soldiers spend 20–45 % of their time retreating
+  (5 v 5 riflemen: 23 %; the outnumbered side of 4 v 5: 44 %). Retreats sprint, and sprinting
+  can't fire. Causes, in `brain.ts`: the "shaken" rule (visible threat ÷ nearby friends' threat
+  over its bravery) fires constantly once friends are spread out; "outranged → fall back" sends
+  Snipers/MGs away from their posts; "outnumbered → flee" counts heads.
+- **It huddles.** In contact, a squadmate is within 1.5 m 30–40 % of the time in even fights, and
+  60–95 % for the winning side as it pushes in. The main cause is *protect*: every squadmate
+  near a hit soldier runs to the same point 55 units in front of it (15–30 % of all contact
+  time). Wounded soldiers also retreat to the same "behind the nearest friends" spot.
+- **Vehicles flee from riflemen.** "Outnumbered" counts heads, so a Tank alone sees 1 v 8 and
+  retreats 67–80 % of the time (it still wins, but drives away from the fight). The **Gun truck
+  loses to 4 riflemen in 100 % of fights**, retreating 83 % of the time.
+- **Close-range roles plink at the edge of their reach.** A Shotgunner engages as soon as its
+  target is within 95 % of its range (where its pellets are weakest), standing in the open.
+- **Grenadiers and Mortars only fire at what they can see**, so cover they could lob over
+  protects the enemy anyway. Grenadiers never throw on the run ([D180] allows it). The Mortar's
+  AI thinks its range is its pistol's.
+- **Nobody avoids mines**, even ones an Engineer has spotted, so an Engineer doesn't help an AI
+  squad cross a minefield.
+- **Difficulty barely shows AI vs AI**: Hard beats Normal only ~55–60 % with 5 riflemen each
+  (Normal beats Easy ~70–80 %). Hard's edge is aim and reactions; it doesn't *play* differently.
+
+## The prototype: `tuning.ai.tactics`
+
+Built in `src/sim/ai/tactics.ts` plus switches in `brain.ts`, behind `tuning.ai.tactics.enabled`
+(**false**: the campaign plays exactly as before; a test checks that). Per-difficulty knobs are
+in `difficulty.ts`.
+
+| Knob | What it does |
+| --- | --- |
+| `hunker` | Behind cover, a scare doesn't move it (it just stops advancing). In the open, a scare sends it to nearby cover rather than away. Outranged but covered, it stays and fires back. It withdraws walking and firing unless badly hurt or blind. **Anchors** (Sniper, MG, Mortar) keep firing from their spot until below `anchorRetreatHp` (an MG still digs in first, to mount). Indoors, anchors move like everyone else. |
+| `spacing` (m) | In a fight, soldiers drift apart from squadmates closer than this, fan out into lanes when advancing, and form a line (not a pile) when covering a hit squadmate. Off indoors (no room; it shoved them through doorways). |
+| `flank` | × each role's new `flank` keenness (Shotgun 1, SMG 0.7, Scout 0.6, Grenadier 0.5, Rifle 0.4, …). Flankers approach a point swung up to ~75° off the squad's line of advance, to the side they're already on. Close-range roles (keenness ≥ 0.7) don't stop at the edge of their reach: they sprint in and fire when close (the trigger ends the sprint, [D179]). |
+| `coverHops` | Advancing, it moves cover to cover (spots beside cover or walls, hidden from the target) instead of walking straight in. |
+| `coordinate` | Riflemen etc. advance in a screening Shield's lee; Medics stay just behind the most hurt squadmate, inside the aura, on the far side from the threat; anchors hold on overwatch while squadmates fight and change their minds 3× less often. |
+| `threatNumbers` | Rush/flee ([D137]) weighs role `threat`, not heads: a Tank is a squad, a Medic isn't. |
+| `lobUnseen` | Grenadiers and Mortars lob at where a foe was last seen (≤ 3 s ago, a squadmate's sighting counts), if no wall is in the way (grenades bounce off walls; shells fly over). Grenadiers throw on the run. The Mortar fights at its tube's range. |
+| `avoidMines` | Steers round mines an Engineer has spotted (not the last-moment warning: that's for a person), and runs from armed ones. |
+
+## Results
+
+### Scenarios: current AI vs tactics (both sides), 30 fights each
+
+| Scenario | Current AI (L / R / draw) | Tactics (L / R / draw) |
+| --- | --- | --- |
+| mirror | ✓ 53 / 47 / 0 | ✓ 47 / 50 / 3 |
+| mirror-mixed-town | ✓ 47 / 30 / 23 | ✓ 40 / 43 / 17 |
+| hard-vs-normal | ✗ 60 / 40 / 0 | ✗ 53 / 47 / 0 |
+| normal-vs-easy | ✓ 67 / 33 / 0 | ✓ 83 / 17 / 0 |
+| blob-vs-one | ✓ 100 / 0 / 0 | ✓ 100 / 0 / 0 |
+| medics-not-invincible | ✓ 0 / 100 / 0 | ✓ 0 / 100 / 0 |
+| medic-baseline | ✓ 3 / 97 / 0 | ✓ 10 / 90 / 0 |
+| snipers-open | ✗ 63 / 0 / 37 | ✗ 47 / 0 / 53 |
+| snipers-town | ✗ 73 / 17 / 10 | ✗ 27 / 7 / 67 |
+| snipers-indoors | ✗ 37 / 40 / 23 | ✗ 7 / 30 / 63 |
+| snipers-open-small | ✓ 0 / 100 / 0 | ✓ 0 / 80 / 20 |
+| shotgun-vs-rifle-indoors | ✗ 30 / 67 / 3 | ✓ 87 / 13 / 0 |
+| shotgun-vs-rifle-open | ✓ 10 / 90 / 0 | ✓ 27 / 70 / 3 |
+| tank-vs-rifles | ✓ 100 / 0 / 0 | ✓ 97 / 0 / 3 |
+| tank-vs-bazookas | ✗ 70 / 27 / 3 | ✗ 53 / 27 / 20 |
+| bazookas-vs-rifles | ✓ 13 / 87 / 0 | ✓ 13 / 87 / 0 |
+| truck-vs-rifles | ✗ 0 / 100 / 0 | ✗ 0 / 100 / 0 |
+| mixed-vs-rifles | ✗ 20 / 80 / 0 | ✗ 40 / 60 / 0 |
+| mixed-vs-shotguns | ✗ 53 / 40 / 7 | ✗ 23 / 60 / 17 |
+| mixed-vs-mgs | ✗ 0 / 90 / 10 | ✗ 17 / 17 / 67 |
+| grenadiers-open | ✓ 7 / 93 / 0 | ✓ 27 / 70 / 3 |
+| grenadiers-trenches | ✓ 100 / 0 / 0 | ✓ 97 / 3 / 0 |
+| mortars-trenches | ✓ 70 / 17 / 13 | ✓ 100 / 0 / 0 |
+| mg-dug-in | ✓ 30 / 0 / 70 | ✓ 27 / 3 / 70 |
+| shield-wall | ✗ 33 / 63 / 3 | ✗ 40 / 57 / 3 |
+| scout-fog | ✗ 57 / 30 / 13 | ✓ 67 / 33 / 0 |
+| scout-clear | ✓ 43 / 50 / 7 | ✓ 43 / 53 / 3 |
+| mines-no-engineer | ✓ 7 / 20 / 73 | ✓ 27 / 3 / 70 |
+| human-vs-hard | ✓ 97 / 3 / 0 | ✓ 93 / 7 / 0 |
+| medic-helps | ✓ 20 / 80 / 0 | ✓ 37 / 63 / 0 |
+| snipers-fog | ✓ 47 / 30 / 23 | ✓ 50 / 7 / 43 |
+| grenadiers-rubble | ✓ 23 / 73 / 3 | ✗ 33 / 60 / 7 |
+| mines-baseline | ✓ 73 / 0 / 27 | ✗ 37 / 10 / 53 |
+| mines-engineer | ✗ 20 / 23 / 57 | ✗ 30 / 7 / 63 |
+| **passed** | **21 / 34** | **21 / 34** |
+
+Expectations are in `src/gen/arena-scenarios.ts` (L is the left/blue side). Big moves with tactics: Shotgunners indoors 30 → 87 %, Mortars in trenches 70 → 100 %, Scouts in fog 57 → 67 %, mixed vs riflemen 20 → 40 %, Medic helps 20 → 37 %. New failures are mostly more draws (soldiers holding cover): snipers in town/indoors, mines-baseline (73 → 37 % attacker wins, 53 % draws), grenadiers in rubble.
+
+### Tactics AI vs current AI, same squads on both sides
+
+1440 fights: 4 squad types × 6 grounds × 3 difficulties × 20 fights, each AI on each side half the time.
+**Tactics won 673, current 634** (47 % vs 44 %, the rest draws): about even, which is the point:
+it mostly changes *how* they fight, not how often they win.
+
+| Split | Tactics – current (draws) |
+| --- | --- |
+| Easy | 217 – 219 (44) |
+| Normal | 230 – 196 (54) |
+| Hard | 226 – 219 (35) |
+| 5 riflemen | 166 – 191 (3) |
+| mixed squad | 155 – 135 (70) |
+| shotguns + rifles | 204 – 143 (13) |
+| support (MG, sniper, grenadier, medic, rifles) | 148 – 165 (47) |
+| open (small + large) | 241 – 199 (40) |
+| rubble | 104 – 117 (19) |
+| town | 103 – 105 (32) |
+| woods, fog | 108 – 110 (22) |
+| indoors | 117 – 103 (20) |
+
+Behaviour in contact (from `--stats`, share of time once a foe is known):
+
+| | Current AI | Tactics |
+| --- | --- | --- |
+| Tank vs 8 riflemen: Tank retreating | 80 % | 0 % (engages 28 %) |
+| 3 Snipers, large open field: Snipers holding / retreating | 36 % / 1 % | 69 % / 0 % |
+| Mixed squads in town: retreating | 15–17 % | 9–10 % |
+| Mixed squads in town: huddled (a squadmate within 1.5 m) | 29–33 % | 20–23 % |
+| 5 v 5 riflemen: huddled | 32–37 % | 20–30 % |
+| 5 v 5 riflemen: retreating | 23 % | 21–28 % |
+
+The honest gap: **riflemen in the open still retreat about as much.** What's left is mostly
+wounded soldiers falling back below `retreatHp` (to heal by regen, [D133]) and the outnumbered
+side's flee rule, which the prototype only softens when there's cover nearby. On an open field
+there isn't any. Lowering `retreatHp` per difficulty, or making a wounded soldier drop prone
+instead, are the next knobs to try. Pure-rifle squads also lose a little: spacing spreads their
+fire (below).
+
+### What I learned tuning it
+
+- **Spreading out costs firepower.** In this sim fights are won by concentrating fire (more guns
+  on fewer targets). Against squads without explosives, every metre of spacing loses fights:
+  2.5 m spacing turned an even match into ~40/60. It only pays against grenades, rockets,
+  mortars and blind fire. So spacing is a *difficulty and feel* choice, not a free win. I set
+  Normal to 1.5 m and Hard to 2.5 m.
+- **Indoors is different.** Lanes, spacing pushes and anchors holding a room all hurt indoors;
+  the prototype now turns them off under a roof. Indoors is also where the prototype's
+  Shotgunners shine (4 v 4 against riflemen: 30 % → ~85 %).
+- **Hunkering means fewer decisive attacks.** With tactics both sides draw more often (they sit
+  behind cover and trade shots). For the campaign that's probably right for defenders, but an
+  AI that has to *take* ground (the arena's attackers) gets more passive. If the enemy ever
+  attacks in the campaign, it needs an "assault" order that switches hunkering down.
+- **Single knobs interact.** Each knob alone was neutral; spacing + capping protectors together
+  lost 70/30. Capping how many squadmates run to cover a hit soldier (the huddle's main cause)
+  removes a strong counter-attack; I removed the cap and spread the protectors into a line
+  instead.
+
+## Recommendations
+
+1. **Fix the clear bugs now, regardless of the rest** (small, low risk, each its own switch):
+   rush/flee by threat (vehicles stop fleeing), the Mortar AI's range, Grenadiers throwing on the
+   run. Then look at the **Gun truck** balance (it loses to 4 riflemen every time either way).
+2. **Turn on `hunker` + anchors for every difficulty.** This is the "retreats frantically"
+   complaint, and it barely changes win rates while making soldiers look like they're fighting
+   from cover. Snipers and MGs stop running away.
+3. **Make difficulty change behaviour, not just aim**:
+   - *Easy*: hunker, but bunch up (no spacing), walk straight in (no flanking), no teamwork, no
+     lobbing at unseen positions. Exploitable: a grenade into a cluster, a flank they don't
+     cover.
+   - *Normal*: 1.5 m spacing, some flanking (rifles rarely, shotguns usually), teamwork (Shield
+     lee, Medics, overwatch), lobbing.
+   - *Hard*: 2.5 m spacing, full flanking with cover hops; plus its sharper aim and reactions.
+4. **Keep the arena scenarios as the AI's regression suite.** Several still fail, and they're
+   useful findings rather than bugs in the suite:
+   - *Snipers vs Shotgunners in town/indoors* end in draws: with tactics the Snipers hold and
+     the Shotgunners never find them. Shotgunners need a "hunt" mode (search last-seen spots
+     room by room) when they can't see anyone.
+   - *Shield wall* (2 Shields + 4 v 6) still loses: the lee is only used while advancing.
+     Shields probably need to lead the advance (move first, others follow), not just screen.
+   - *Bazookas vs a Tank* loses: bazookas die to the Tank's shells before closing. They need to
+     flank the Tank and fire from cover (give the Bazooka the flank keenness against vehicles).
+   - *Mixed vs mono* rarely wins: a mixed squad isn't better *as AI*. Partly balance (8 MGs in
+     rubble are very strong), partly that the AI doesn't use roles together (no "MG pins, rifles
+     flank").
+   - *An Engineer doesn't get a squad through a minefield*: the AI knows the spotted mines but
+     the field leaves few gaps; a "clear a lane" (shoot spotted mines) behaviour would fix it.
+
+## Not tested
+
+- Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in
+  the browser (Shotgunners clearing a town, the indoor maze); everything else is numbers.
+- The campaign: tactics are off there, so nothing changes until you decide.
+- Vehicles with tactics beyond "doesn't flee"; boats, ladders and raised ground.
+- Performance with 40 a side on tactics (the cover-hop search is the costliest part). It ran
+  fine headless; not measured in the browser on a phone.

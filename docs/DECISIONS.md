@@ -1134,6 +1134,19 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
+- **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
+  20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and
+  vehicles fleeing from riflemen. A prototype is built behind `tuning.ai.tactics.enabled`
+  (**off**: the campaign is unchanged); the arena's 🧠 button turns it on per side. Details and
+  numbers in `docs/ai-arena-report.md`. Questions: (1) turn it on for the campaign, and with which
+  per-difficulty knobs (proposal: Easy hunkers but bunches and walks straight in; Normal adds
+  1.5 m spacing, some flanking, teamwork; Hard 2.5 m spacing and full flanking)? (2) Spacing
+  costs firepower: wider spacing loses even fights against squads without explosives. How much
+  spread do you want vs. how hard the AI should be? (3) Fix the always-on bugs now, without the
+  rest: vehicles fleeing (rush/flee counting heads, not threat), the Mortar AI fighting at pistol
+  range, Grenadiers not throwing on the run? (4) Should the enemy AI build Engineer sandbags
+  ([Q72])? (5) The Gun truck loses to 4 riflemen every time, with or without tactics: balance?
+
 - **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
   (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)
   with a 1.4 s fuse (was 2.2 s). Roles are keys 1–9 and now **0** for the tenth (the Tank).

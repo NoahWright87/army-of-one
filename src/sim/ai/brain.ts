@@ -26,7 +26,7 @@
  * Retreats go to the best point too, and depend on position as well as health.
  */
 import type { AiTactics, Tuning } from '../../content/tuning';
-import { weatherSight } from '../world/atmosphere';
+import { roofAt, weatherSight } from '../world/atmosphere';
 import { roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
@@ -491,7 +491,8 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // (Prototype) Squad tactics, when on for its side.
   const tac = tacticsOf(world, s);
   const hunker = !!tac?.hunker;
-  const anchor = hunker && !!prof.anchor;
+  // Indoors there are no long sight lines to hold: anchors move like everyone else.
+  const anchor = hunker && !!prof.anchor && !roofAt(world.map, s);
 
   const scores: Record<Behavior, number> = {
     evade: 0,
