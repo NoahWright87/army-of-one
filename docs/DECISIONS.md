@@ -1149,6 +1149,12 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   rest: vehicles fleeing (rush/flee counting heads, not threat), the Mortar AI fighting at pistol
   range, Grenadiers not throwing on the run? (4) Should the enemy AI build Engineer sandbags
   ([Q72])? (5) The Gun truck loses to 4 riflemen every time, with or without tactics: balance?
+  (6) Round 2 (owner's notes, same day): courage by strength (role threat × health) and sounds
+  that point back at the shooter are built, but **inside tactics**: switched on for everyone
+  they made basic training's R1C and R4 stations harder (enemies find and press a wounded
+  player sooner). Turning tactics on in the campaign brings them with it: basic training will
+  need a look then. (7) The arena's HUMAN preset (an AI with a player's stats and no handicaps):
+  rename it, or remove it and its scenario?
 
 - **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
   (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)

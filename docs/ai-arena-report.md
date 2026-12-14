@@ -205,6 +205,41 @@ fire (below).
    - *An Engineer doesn't get a squad through a minefield*: the AI knows the spotted mines but
      the field leaves few gaps; a "clear a lane" (shoot spotted mines) behaviour would fix it.
 
+## Round 2: riflemen (2026-12, after the owner's notes)
+
+The first prototype only changed *when* soldiers moved, so on open ground it was a coin toss
+against the current AI (50 % vs 49 %, 5 or 10 riflemen a side). Round 2 targets riflemen;
+everything is still behind `tuning.ai.tactics`. `npm run arena -- --ab --squads rifles,rifles10
+--grounds open,cover --presets normal,hard --runs 200 --stats` reproduces it ('cover' is the
+open field with the sandbag, crate and brick barriers on, as in the owner's screenshot).
+
+| Change | Effect (tactics vs current, rifles) |
+| --- | --- |
+| Retreat away from every known foe (never past one), just out of their reach, toward squadmates; nearby cover first | the biggest single gain on open ground (35–64 % → 57–70 %) |
+| Covering fire: nothing in view, fire at what a squadmate is fighting or falling back from | 60 % → 63 % overall |
+| First contact: cover a few steps away, walk into it firing, unless a squadmate already holds it | Normal on cover ground 48 % → 65–80 % |
+| Courage by strength (role threat × health) | neutral for riflemen; it's what stops vehicles fleeing |
+| Impacts and cries point back at the shooter, not the wall | fewer shots at nothing |
+| Squad moves as one (roams behind a leader who waits; nobody walks into reach ahead) | within noise |
+| Zig-zag when running back (Hard) | within noise |
+| Focus fire (shoot what squadmates shoot, the wounded) | **lost fights** (54 % → 39–45 %): switching targets costs a reaction and a nearer foe is a better shot. Dropped |
+
+Result: **tactics wins 67 % of rifle mirror fights** (200 a cell; every cell 57–80 %, open
+ground 65–71 %). Other squads (mixed, shotguns, support; seven grounds; Easy/Normal/Hard):
+58 % vs 33 % (was 47 % vs 44 %). Scenario suite with tactics on both sides: 24 of 34 (was 21);
+**Hard now beats Normal 73 %** (was 53–60 %) and Normal beats Easy 93 %.
+
+Still weak: support squads (MG, Medic, Shield) on cover, rubble and town at Hard (35–45 %);
+snipers in town and indoors draw 90 %+ (both sides hold); bazookas vs a Tank.
+
+Not built yet from the owner's list: pot shots from round a corner (peek and duck back), and
+callouts as a sim event (today a squad shares a sighting instantly; a shout only adds heat).
+Both are next if this direction is right.
+
+Also fixed: friendly vehicles only hurt each other above `drive.friendlyRamMinSpeed`, tanks
+take no ram damage ([D192]); AI vehicles give way to ours ahead (ten trucks used to deal ~35k
+damage to each other in the first 10 s; now ~2k); arena starts are spread out.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in
