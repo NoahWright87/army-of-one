@@ -45,6 +45,8 @@ export type GunKind = 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
 export function gunOf(s: SoldierState, _tuning?: Tuning): GunKind | null {
   const w = roleDef(s.roleId).weapon;
   if (w === 'sniper') return s.sidearm ? 'pistol' : 'sniper';
+  // (PHASE24, [D184]) A Mortar set up lobs shells instead (`weapons.ts`).
+  if (s.roleId === 'mortar' && s.settled === 'deployed') return null;
   return w === 'rifle' || w === 'smg' || w === 'mg' || w === 'pistol' || w === 'shotgun' ? w : null;
 }
 
@@ -96,6 +98,7 @@ export function spreadOffset(key: string, spread: number): number {
 /** The stance this class takes when it isn't told which (what its `mountTicksNeeded` means). */
 function ownStance(role?: SoldierState['roleId']): StanceId {
   const w = roleDef(role).weapon;
+  if (role === 'mortar') return 'deployed'; // (PHASE24, [D184])
   return w === 'sniper' ? 'prone' : w === 'mg' ? 'deployed' : 'braced';
 }
 
@@ -114,7 +117,9 @@ export function mountTicksNeeded(
     st === 'prone'
       ? t.sniper.setupSeconds
       : st === 'deployed'
-        ? t.mg.mountSeconds
+        ? roleId === 'mortar'
+          ? t.mortar.setupSeconds
+          : t.mg.mountSeconds
         : (t.brace.secondsByRole[roleId ?? 'rifleman'] ?? t.brace.seconds);
   return Math.max(1, secondsToTicks(secs));
 }
@@ -354,7 +359,7 @@ export function stepStance(world: World, s: SoldierState, input: SoldierInput): 
     if (letGo || (s.stance === 'braced' && !cover)) standUp(s);
   } else if (auto ? !moving : pressed) {
     const target: StanceId | undefined =
-      w === 'mg' && (!auto || cover)
+      s.roleId === 'mortar' || (w === 'mg' && (!auto || cover))
         ? 'deployed'
         : cover
           ? 'braced'

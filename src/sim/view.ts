@@ -35,7 +35,8 @@ export interface LoadoutView {
     | 'grenade'
     | 'rocket'
     | 'cannon'
-    | 'sandbags';
+    | 'sandbags'
+    | 'mortar';
   /** Time left until it can fire again, 0..1 (1 = just fired); absent when ready. */
   cooldown?: number;
   /** Swapping weapons: 0..1; absent otherwise. */

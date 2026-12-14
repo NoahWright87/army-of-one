@@ -519,8 +519,9 @@ export class EchoController {
           emit(world, { kind: 'echoDivergence', tick: t, id: s.id, action: a.kind, distance: d });
       } else if (a.kind === 'throw') {
         // (07-c) Same throw from where the echo is now ([D37]).
-        throwGrenade(world, s.id, s, a.angle, a.distance);
-        s.nextFireTick = t + Math.max(1, secondsToTicks(this.tuning.grenade.cooldownSeconds));
+        throwGrenade(world, s.id, s, a.angle, a.distance, !!a.mortar);
+        const cd = a.mortar ? this.tuning.mortar : this.tuning.grenade;
+        s.nextFireTick = t + Math.max(1, secondsToTicks(cd.cooldownSeconds));
       } else if (
         this.tuning.echo.replayInteract === 'restoreState' &&
         a.on !== undefined &&

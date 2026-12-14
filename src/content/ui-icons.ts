@@ -18,7 +18,8 @@ export type WeaponIcon =
   | 'grenade'
   | 'rocket'
   | 'cannon'
-  | 'sandbags';
+  | 'sandbags'
+  | 'mortar';
 
 const WEAPON_PATHS: Record<WeaponIcon, string> = {
   rifle: 'M11 1h2v30h-2zM9 28h6v18H9zM15 34h4v9h-4zM8 44h8v6l-2 12H9l-1-12zM13 28h4v4h-4z',
@@ -32,6 +33,8 @@ const WEAPON_PATHS: Record<WeaponIcon, string> = {
   // (PHASE24) Three stacked sandbags: the Engineer's build tool.
   sandbags:
     'M3 38h18a3 3 0 010 6H3a3 3 0 010-6zM3 46h18a3 3 0 010 6H3a3 3 0 010-6zM3 54h18a3 3 0 010 6H3a3 3 0 010-6z',
+  // (PHASE24) A mortar tube on its baseplate.
+  mortar: 'M9 6h6v36H9zM7 4h10v4H7zM11 42h2v8h-2zM3 50h18v6H3z',
   cannon: 'M10 0h4v8h-4zM11 8h2v22h-2zM3 28h18v6l2 4v18l-2 4H3l-2-4V38l2-4z',
 };
 

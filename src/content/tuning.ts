@@ -298,6 +298,37 @@ export interface Tuning {
    * standing still. Braced on cover and Deployed (Machine Gunner) are set up by the numbers
    * above; these are the rest.
    */
+  /** (PHASE24, [D184], [D190]) The Mortar, set up: lobbed shells that clear cover. */
+  mortar: {
+    /** Seconds to set up (deploy) and pack up. */
+    setupSeconds: number;
+    /** Shells land no closer than this, no farther than `maxRange` ([D190]). */
+    minRange: number;
+    maxRange: number;
+    cooldownSeconds: number;
+    /** Horizontal shell speed (slower than a throw: a high arc). */
+    shellSpeed: number;
+    /** Scatter: ± radians and ± share of the distance. */
+    spread: number;
+    distanceSpread: number;
+    blastRadius: number;
+    blastDamage: number;
+    hazardDamage: number;
+    fragments: number;
+    fragmentRange: number;
+    fragmentDamage: number;
+  };
+  /** (PHASE24, [D185], [D191]) The Medic's aura. */
+  medic: {
+    /** Our soldiers this close to a live Medic (the Medic too) regen faster. */
+    auraRadius: number;
+    /** × `soldier.regen.perSecond` inside the aura (a few Medics don't stack). */
+    regenMultiplier: number;
+    /** …and the aura's regen starts this much sooner after a hit (× `delaySeconds`). */
+    delayMultiplier: number;
+    /** The Medic's own base regen, outside any aura: × `soldier.regen.perSecond`. */
+    ownRegenMultiplier: number;
+  };
   /** (PHASE24, [D183], [D189]) The Engineer's sandbags and mine spotting. */
   engineer: {
     /** A sandbag wall's length (across the aim) and thickness. */
@@ -799,6 +830,8 @@ export interface Tuning {
       sniper: number;
       scout: number;
       engineer: number;
+      mortar: number;
+      medic: number;
       shield: number;
       shotgun: number;
       bazooka: number;
@@ -938,6 +971,8 @@ export const DEFAULT_TUNING: Tuning = {
       sniper: NONE,
       scout: NONE,
       engineer: NONE,
+      mortar: NONE,
+      medic: NONE,
       shield: { front: 0.8, side: 0, rear: 0, frontArc: 135, rearArc: 0 }, // TUNE [D60], [D70]
       shotgun: all(0.3), // TUNE [D70], [D179]: 0.1 → 0.2 → 0.3, a breacher
       bazooka: NONE,
@@ -1014,6 +1049,8 @@ export const DEFAULT_TUNING: Tuning = {
     sniper: { hp: 1, speed: 1 }, // TUNE
     scout: { hp: 0.55, speed: 1.3 }, // TUNE [D182]: very weak, fast
     engineer: { hp: 1, speed: 0.95 }, // TUNE [D183]: carries sandbags
+    mortar: { hp: 0.75, speed: 0.85 }, // TUNE [D184]: slow, low HP
+    medic: { hp: 0.9, speed: 1 }, // TUNE [D185]
     shield: { hp: 1.2, speed: 0.9 }, // TUNE: heavy
     shotgun: { hp: 1.8, speed: 1 }, // TUNE [D61], [D179]: was 1.5; it has to survive the run in
     bazooka: { hp: 1, speed: 0.8 }, // TUNE [D62]: bazookas are heavy
@@ -1059,6 +1096,27 @@ export const DEFAULT_TUNING: Tuning = {
     secondsByRole: {}, // TUNE (PHASE20): e.g. { sniper: 0.4 }
     spreadMultiplier: 0.6, // TUNE
     reach: 60, // TUNE
+  },
+  mortar: {
+    setupSeconds: 1.2, // TUNE
+    minRange: meters(9), // TUNE [D190]
+    maxRange: meters(30), // TUNE: past the sniper's reach
+    cooldownSeconds: 3.5, // TUNE
+    shellSpeed: 420, // TUNE
+    spread: 0.06, // TUNE
+    distanceSpread: 0.08, // TUNE
+    blastRadius: 80, // TUNE
+    blastDamage: 90, // TUNE
+    hazardDamage: 120, // TUNE
+    fragments: 10, // TUNE
+    fragmentRange: 110, // TUNE
+    fragmentDamage: 15, // TUNE
+  },
+  medic: {
+    auraRadius: meters(4), // TUNE
+    regenMultiplier: 4, // TUNE [D185]
+    delayMultiplier: 0.5, // TUNE
+    ownRegenMultiplier: 0.6, // TUNE [D191]: a bit lower
   },
   engineer: {
     sandbagLength: meters(1.6), // TUNE: covers a soldier and a half
@@ -1313,6 +1371,8 @@ export const DEFAULT_TUNING: Tuning = {
       sniper: 12, // TUNE
       scout: 6, // TUNE
       engineer: 8, // TUNE
+      mortar: 12, // TUNE
+      medic: 10, // TUNE
       shield: 10, // TUNE
       shotgun: 10, // TUNE
       bazooka: 12, // TUNE
@@ -1369,6 +1429,8 @@ export const BLOCK_TUNING = {
       sniper: 20, // TUNE
       scout: 8, // TUNE
       engineer: 12, // TUNE
+      mortar: 18, // TUNE
+      medic: 14, // TUNE
       shield: 15, // TUNE
       shotgun: 15, // TUNE
       bazooka: 20, // TUNE

@@ -135,6 +135,8 @@ export const BASE_SHAPE_BY_ROLE: Record<RoleId, BaseShape> = {
   smg: 'round',
   scout: 'round',
   engineer: 'round',
+  mortar: 'round',
+  medic: 'round',
   grenadier: 'round',
   sniper: 'round',
   gunner: 'square',
@@ -186,6 +188,10 @@ const PILOT_ROLES: readonly RoleId[] = ['rifleman', 'shield', 'sniper'];
 const PILOT_SHAPES: readonly BaseShape[] = ['round', 'octagon'];
 
 const FIGURE_BRIEF: Record<RoleId, string> = {
+  mortar:
+    'Mortar crew: helmet, a short mortar tube and baseplate carried on the back, pistol drawn, ammo satchel.',
+  medic:
+    'Medic: helmet with a red cross, medical bag at the hip, pistol in hand, bandage roll in the other.',
   engineer:
     'Engineer: hard hat, compact SMG slung, a sandbag over one shoulder, shovel on the pack.',
   scout:

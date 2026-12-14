@@ -103,6 +103,7 @@ export class Recorder {
           y: e.fromY,
           angle: e.angle,
           distance: e.distance,
+          ...(e.mortar ? { mortar: true as const } : {}),
         });
       } else if (e.kind === 'coverBuilt' && e.by === this.soldierId) {
         this.actions.push({ kind: 'build', t: e.tick, x: e.fromX, y: e.fromY, angle: e.angle });

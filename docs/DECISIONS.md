@@ -1148,6 +1148,14 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   within 1.4 m (the trigger is 0.9 m), or once an Engineer of ours has seen one within ~6.5 m
   (it then stays shown). Open: between lives, the respawn map only lists mines that went off;
   should a spotted mine be remembered too?
+  The Mortar is built ($45, 0.75× HP, 0.85× speed, a pistol): **Z** sets it up (1.2 s, anywhere;
+  auto stance sets up when standing still), then fire lobs a shell to the cursor between 9 m and
+  30 m ([D190]: closer aims land at 9 m). Shells fly over walls and cover and go off where they
+  land (a grenade-like blast, a bit bigger). Set up, the camera looks ~3× further. Open: do shells
+  clear *walls* too (now yes), and should the enemy AI use it (now only when it stands still).
+  The Medic is built ($30, 0.9× HP, a pistol): our soldiers within 4 m of a live Medic, the
+  Medic too, regen 4× faster and start 2× sooner; a Medic outside any aura regens at 0.6×
+  ([D191]). Auras don't stack. Open: with regen off (Hard), the aura does nothing; should it?
 
 - **[Q71] Senses (PHASE21, owner 2026-11-26, to promote).** Wall muffling of sound: later, not
   now. A distant gunshot wakes dormant soldiers only as the noise builds: more and closer fire

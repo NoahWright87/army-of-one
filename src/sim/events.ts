@@ -63,6 +63,8 @@ export type SimEvent =
       fromY: number;
       angle: number;
       distance: number;
+      /** (PHASE24, [D184]) A Mortar's shell. */
+      mortar?: true;
     }
   | { kind: 'grenadeBounced'; tick: Tick; id: string; x: number; y: number }
   /** (PHASE12-a) A Bazooka launched a rocket ([D62]). Recorders turn this into a `shot` action. */

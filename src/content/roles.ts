@@ -319,6 +319,73 @@ export const ROLES: readonly RoleDef[] = [
       sight: 1, // TUNE
     },
   },
+  // (PHASE24, [D184], [D190]) The Mortar: a pistol on the move; deployed (Z), it lobs shells over
+  // cover, out past everyone's guns but not close in.
+  {
+    id: 'mortar',
+    nameKey: 'role.mortar',
+    blurbKey: 'role.mortar.blurb',
+    cost: 45, // TUNE
+    weapon: 'pistol',
+    ai: {
+      coverPreference: 0.9, // TUNE
+      preferredRange: 1, // TUNE
+      aggression: 0.2, // TUNE
+      bravery: 0.8, // TUNE
+      retreatHp: 0.5, // TUNE
+      leash: 300, // TUNE
+      burstTolerance: 1, // TUNE
+      threat: 0.7, // TUNE
+      roam: {
+        loiter: [8, 16],
+        travel: 0,
+        stay: 0.4,
+        danger: -0.3,
+        assist: 0.4,
+        crowd: 0.3,
+        cover: 0.8,
+        rear: 0.6,
+        jitter: 0.4,
+        walk: 0.6,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0, // TUNE
+      sight: 1.3, // TUNE
+    },
+  },
+  // (PHASE24, [D185], [D191]) The Medic: a pistol; soldiers near it (itself too) regenerate faster.
+  {
+    id: 'medic',
+    nameKey: 'role.medic',
+    blurbKey: 'role.medic.blurb',
+    cost: 30, // TUNE
+    weapon: 'pistol',
+    ai: {
+      coverPreference: 0.7, // TUNE
+      preferredRange: 0.8, // TUNE
+      aggression: 0.3, // TUNE
+      bravery: 1, // TUNE
+      retreatHp: 0.4, // TUNE
+      leash: 350, // TUNE
+      burstTolerance: 1, // TUNE
+      threat: 0.5, // TUNE
+      roam: {
+        loiter: [8, 16],
+        travel: 0,
+        stay: 0.4,
+        danger: -0.3,
+        assist: 0.4,
+        crowd: 0.3,
+        cover: 0.8,
+        rear: 0.6,
+        jitter: 0.4,
+        walk: 0.6,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0, // TUNE
+      sight: 1, // TUNE
+    },
+  },
   {
     id: 'shield',
     nameKey: 'role.shield',

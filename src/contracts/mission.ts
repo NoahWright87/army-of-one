@@ -20,6 +20,10 @@ export type RoleId =
   | 'scout'
   /** (PHASE24, [D183]) Builds sandbags; spots hidden mines for the team. */
   | 'engineer'
+  /** (PHASE24, [D184], [D190]) Deploys to lob shells over cover, with a minimum range. */
+  | 'mortar'
+  /** (PHASE24, [D185], [D191]) Nearby soldiers (and itself) regenerate faster. */
+  | 'medic'
   | 'shield'
   | 'shotgun'
   | 'bazooka'
@@ -63,7 +67,16 @@ export type RecordedAction =
       gun?: ShotWeapon;
     }
   /** (07-c) A grenade throw: where it left from, its final angle and throw distance ([D37]). */
-  | { kind: 'throw'; t: Tick; x: number; y: number; angle: number; distance: number }
+  | {
+      kind: 'throw';
+      t: Tick;
+      x: number;
+      y: number;
+      angle: number;
+      distance: number;
+      /** (PHASE24, [D184]) A Mortar's shell, not a grenade. */
+      mortar?: true;
+    }
   /**
    * (PHASE20) The soldier settled into a stance, or (absent) stood up ([D160]). Echoes need it
    * for what it does to them (a prone soldier is harder to hit) and to their shots' range.

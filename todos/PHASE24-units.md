@@ -58,9 +58,9 @@ only for 24-b.
 
 ## 24-e Mortar team and Medic ([D184], [D185])
 
-- [ ] Mortar: weak pistol on the move, slow, low HP; deploy like the MG; set up: long look reach
+- [x] Mortar: weak pistol on the move, slow, low HP; deploy like the MG; set up: long look reach
       and lobbed shells that clear cover (reuse the grenade arc), with a minimum range ([D190]).
-- [ ] Medic: weak gun; nearby soldiers, the Medic included, regen faster (`soldier.regen` × an
+- [x] Medic: weak gun; nearby soldiers, the Medic included, regen faster (`soldier.regen` × an
       aura); its own base regen a bit lower ([D191]). No revive.
 
 ## Later ([D186])
@@ -96,3 +96,13 @@ Sidecar bike, troop transport, aircraft + AA, boats. The Logistics officer is pa
   `MineView.hidden` is skipped by the renderer. `knownThings` (respawn map) only lists mines
   that went off while hiding is on.
 - The scripted driver has a `build` step.
+- 24-e: the Mortar (`roles.ts`, pistol) has 'deployed' as its own stance (`ownStance`,
+  `tuning.mortar.setupSeconds`); set up, `gunOf` is null and `stepMortar` (`weapons.ts`) launches
+  a shell: a `GrenadeEntity` with `mortar: true` (`throwGrenade(..., mortar)`) that ignores
+  every obstacle, goes off on landing and uses `tuning.mortar`'s blast. The `throw` action and
+  `grenadeThrown` carry `mortar`; echoes replay it. The live view's ring shows the landing point
+  and reload; the HUD weapon is `mortar`; camera `setUp` 3.2.
+- The Medic: `stepRegen` (`damage.ts`) checks for a same-team live Medic within
+  `tuning.medic.auraRadius` (itself included): × `regenMultiplier`, × `delayMultiplier` wait;
+  outside an aura a Medic regens × `ownRegenMultiplier`. Nothing is drawn for the aura yet.
+- The scripted driver has a `lob` step.

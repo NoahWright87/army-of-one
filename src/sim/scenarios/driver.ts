@@ -33,7 +33,9 @@ export type ScriptStep =
    * (PHASE24, [D183]) Engineer: Q to the sandbags (if not holding them), fire once aimed at
    * `angle` when recharged, then Q back to the gun.
    */
-  | { kind: 'build'; angle: number; label?: string };
+  | { kind: 'build'; angle: number; label?: string }
+  /** (PHASE24, [D184]) Mortar: set up (Z) if not, then fire one shell at a point. */
+  | { kind: 'lob'; at: Vec2; label?: string };
 
 export interface Scenario {
   name: string;
@@ -139,6 +141,26 @@ export function createScriptDriver(steps: readonly ScriptStep[], name = 'script'
             out = { ...q, swap: stepTicks % 2 === 0 };
           } else {
             out = { ...q, fire: world.state.tick >= (me.nextBuildTick ?? 0) };
+          }
+          break;
+        }
+        case 'lob': {
+          const q = {
+            ...out,
+            aim: angleBetween(me, st.at),
+            aimDistance: distance(me, st.at),
+            autoStance: false,
+          };
+          if (released) {
+            done = true;
+            released = false;
+          } else if (me.settled !== 'deployed') {
+            out = { ...q, stance: me.stance === undefined && stepTicks % 2 === 0 };
+          } else if (world.state.tick >= me.nextFireTick) {
+            out = { ...q, fire: true };
+            released = true;
+          } else {
+            out = q;
           }
           break;
         }

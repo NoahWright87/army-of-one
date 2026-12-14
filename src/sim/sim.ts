@@ -50,7 +50,7 @@ import { createNavGrid } from './world/nav';
 import { separateSoldiers } from './world/separation';
 import { coverArcs, resolveCover, standingCover, type CoverArc } from './world/cover';
 import { dynamicBlockers } from './world/blockers';
-import { reloadProgress } from './combat/weapons';
+import { mortarReload, reloadProgress } from './combat/weapons';
 import {
   braceAim,
   braceCover,
@@ -429,6 +429,10 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       ...(roleDef(s.roleId).weapon === 'grenade' && reloadProgress(world, s) !== null
         ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
         : {}),
+      // (PHASE24, [D184]) A set-up Mortar: the ring shows where the shell lands, filling as it reloads.
+      ...(s.roleId === 'mortar' && s.settled === 'deployed' && s.alive
+        ? { windup: mortarReload(world, s), windupAim: s.windupAim }
+        : {}),
       ...aimView(world, s),
     })),
     // (PHASE17) Bullets in flight ([D145]).
@@ -637,15 +641,19 @@ function loadoutView(
   gun: SoldierView['gun'] | null,
 ): LoadoutView | undefined {
   const t = world.tuning;
+  const lobs = s.roleId === 'mortar' && s.settled === 'deployed';
   const kind: LoadoutView['weapon'] = s.building
     ? 'sandbags'
-    : gun === 'shell' || weapon === 'shell'
-      ? 'cannon'
-      : gun === 'rocket' || weapon === 'rocket'
-        ? 'rocket'
-        : (gun ?? (weapon === 'grenade' ? 'grenade' : 'rifle'));
-  const total =
-    weapon === 'grenade' || weapon === 'rocket' || weapon === 'shell'
+    : lobs
+      ? 'mortar'
+      : gun === 'shell' || weapon === 'shell'
+        ? 'cannon'
+        : gun === 'rocket' || weapon === 'rocket'
+          ? 'rocket'
+          : (gun ?? (weapon === 'grenade' ? 'grenade' : 'rifle'));
+  const total = lobs
+    ? secondsToTicks(t.mortar.cooldownSeconds)
+    : weapon === 'grenade' || weapon === 'rocket' || weapon === 'shell'
       ? secondsToTicks(t[weapon].cooldownSeconds)
       : gun && gun !== 'rocket' && gun !== 'shell'
         ? gunCooldownTicks(t, gun)
@@ -660,7 +668,7 @@ function loadoutView(
       ? Math.min(1, left / Math.max(1, total))
       : undefined;
   const swapping = swapProgress(world, s);
-  const own = weapon === 'mg' || weapon === 'sniper';
+  const own = weapon === 'mg' || weapon === 'sniper' || s.roleId === 'mortar';
   const stance: LoadoutView['stance'] =
     s.trenchClimb || s.ladderClimb
       ? 'climbing'
