@@ -113,13 +113,55 @@ const pavementShowcase: readonly Sample[] = [
   },
 ];
 
+const desertShowcase: readonly Sample[] = [
+  {
+    label: str('gallery.transition.drySand'),
+    rows: ['HHHHHH', 'HHHHHH', 'SSSHHH', 'SSSSSH', 'SSSSSS'],
+  },
+  {
+    label: str('gallery.transition.desertTrack'),
+    rows: ['SHRRHH', 'SHRRHH', 'SHRRRH', 'SSHRRH', 'SSHRRH'],
+  },
+  {
+    label: str('gallery.transition.desertRocks'),
+    rows: ['SSHHHH', 'SHOOKK', 'HHOOHK', 'HHOOHH', 'HHHHHH'],
+  },
+  {
+    label: str('gallery.transition.desertWater'),
+    rows: ['HHHHHH', 'HHSSHH', 'HSSSSH', 'SSWWSS', 'WWWWWW'],
+  },
+];
+
+const winterShowcase: readonly Sample[] = [
+  {
+    label: str('gallery.transition.snowRoad'),
+    rows: ['NNRRNN', 'NNRRNN', 'NNRRRN', 'NNNRRN', 'NNNRRN'],
+  },
+  {
+    label: str('gallery.transition.snowIce'),
+    rows: ['NNNNNN', 'NNNNNN', 'IIINNN', 'IIIIIN', 'IIIIII'],
+  },
+  {
+    label: str('gallery.transition.frozenWater'),
+    rows: ['NNIINN', 'NIIIIN', 'WIIIIW', 'WIIIWW', 'WWWWWW'],
+  },
+  {
+    label: str('gallery.transition.snowRock'),
+    rows: ['NNNNNN', 'NOOKNN', 'NOOKKN', 'NNKKKN', 'NNNNNN'],
+  },
+];
+
 export const OUTCROP_GALLERY_PAGE = 2;
 export const PAVEMENT_GALLERY_PAGE = 3;
+export const DESERT_GALLERY_PAGE = 4;
+export const WINTER_GALLERY_PAGE = 5;
 const FEATURED_SAMPLES = [
   naturalShowcase,
   concreteShowcase,
   rockShowcase,
   pavementShowcase,
+  desertShowcase,
+  winterShowcase,
 ] as const;
 export const TRANSITION_FEATURE_PAGES = FEATURED_SAMPLES.length;
 

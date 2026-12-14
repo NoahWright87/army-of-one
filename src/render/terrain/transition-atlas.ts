@@ -15,10 +15,10 @@ import {
 } from './transition-rules';
 
 export const TERRAIN_EDGE_ATLAS_KEY = 'terrain_edge_atlas';
-const TILE = 32,
+const TILE = 26,
   GUTTER = 1,
   STRIDE = TILE + GUTTER * 2,
-  COLUMNS = 60;
+  COLUMNS = 73;
 const PERIOD = TILE * 2;
 
 // Tileable value noise, sampled at different scales for drifts, clumps and grit.
@@ -106,7 +106,7 @@ export function buildTerrainAtlas(images: TerrainImages): TerrainAtlas {
         const k = (y * TILE + x) * 4,
           d = shape[y * TILE + x]!;
         const alpha = Math.max(0, Math.min(1, d * TILE + 0.5));
-        if (style === 'paving-spill') {
+        if (style === 'surface-spill') {
           const grain = PAVEMENT_GRAIN[(y + py * TILE) * PERIOD + x + px * TILE]!;
           const fade = Math.max(0, Math.min(1, (d + grain) / 0.23));
           const seam = Math.max(0, Math.min(1, (d - 0.18) / 0.085));
@@ -145,6 +145,18 @@ export function buildTerrainAtlas(images: TerrainImages): TerrainAtlas {
           const color = shadow > 0 ? [14, 33, 43] : [161, 198, 200];
           for (let channel = 0; channel < 3; channel++) pixels.data[k + channel] = color[channel]!;
           pixels.data[k + 3] = Math.round(Math.max(shadow, ripple) * 255);
+          continue;
+        }
+        if (style === 'ice-bank' && d < 0.04) {
+          // Frost at the shelf edge and a soft blue shadow on the water underneath it.
+          const rim = Math.max(0, 1 - Math.abs(d - 0.025) / 0.045);
+          const shade = Math.max(0, 1 + Math.min(0, d) / 0.09);
+          const tint = d < 0 ? [102, 154, 180] : [220, 241, 244];
+          for (let channel = 0; channel < 3; channel++)
+            pixels.data[k + channel] = Math.round(
+              pixels.data[k + channel]! * (1 - rim * 0.68) + tint[channel]! * rim * 0.68,
+            );
+          pixels.data[k + 3] = Math.round(Math.max(alpha, shade * 0.34) * 255);
           continue;
         }
         // Paint into the water beyond the bank. Fade the silt into the existing water

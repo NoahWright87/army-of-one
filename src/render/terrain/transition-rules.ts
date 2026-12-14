@@ -4,9 +4,12 @@ import { isGroundKind, type GroundKind } from '../../content/ground';
 /** Water under land; built surfaces and obstacles over natural ground. */
 export const TERRAIN_LAYERS: readonly GroundKind[] = [
   'W',
+  'I',
+  'H',
   'S',
   'D',
   'G',
+  'N',
   'R',
   'C',
   'K',
@@ -48,8 +51,9 @@ export type EdgeStyle =
   | 'rock'
   | 'paved-shore'
   | 'wall'
-  | 'paving-spill'
-  | 'paving-joint';
+  | 'surface-spill'
+  | 'paving-joint'
+  | 'ice-bank';
 
 /** A diagonal contributes only when neither adjoining edge already covers that corner. */
 export function canonicalMask(mask: number): number {
@@ -81,7 +85,7 @@ export function terrainSurfaceRows(rows: readonly string[]): readonly string[] {
       if (!isPaintedSurfaceFeature(row[x])) continue;
       for (const [dx, dy] of cardinal) {
         const soil = rows[y + dy]?.[x + dx];
-        if (soil !== 'G' && soil !== 'D' && soil !== 'S') continue;
+        if (!isNaturalGround(soil)) continue;
         surfaces[y]![x] = soil;
         queue.push([x, y, soil]);
         break;
@@ -105,15 +109,21 @@ function isPavement(kind: GroundKind): boolean {
   return kind === 'R' || kind === 'C';
 }
 
-function isSoil(kind: GroundKind): boolean {
-  return kind === 'G' || kind === 'D' || kind === 'S';
+export function isNaturalGround(kind: string | undefined): kind is 'G' | 'D' | 'S' | 'H' | 'N' {
+  return kind === 'G' || kind === 'D' || kind === 'S' || kind === 'H' || kind === 'N';
 }
 
 export function edgeStyle(kind: GroundKind, under: GroundKind): EdgeStyle | undefined {
   // Loose soil overlaps pavement. Drawing a reciprocal strip of pavement would leave
   // a straight line between the loose soil and the soil texture in the next cell.
-  if (isSoil(kind) && isPavement(under)) return 'paving-spill';
-  if (rank(kind) <= rank(under) || (isPavement(kind) && isSoil(under))) return undefined;
+  if (
+    (isNaturalGround(kind) && isPavement(under)) ||
+    (kind === 'S' && under === 'H') ||
+    (kind === 'N' && under === 'I')
+  )
+    return 'surface-spill';
+  if (rank(kind) <= rank(under) || (isPavement(kind) && isNaturalGround(under))) return undefined;
+  if ((kind === 'I' || kind === 'N') && under === 'W') return 'ice-bank';
   if (isPavement(kind) && under === 'W') return 'paved-shore';
   if ((kind === 'C' && under === 'R') || (kind === 'B' && isPavement(under))) return 'paving-joint';
   if (kind === 'X') return 'wall';
@@ -151,7 +161,7 @@ export function transitionDistance(mask: number, x: number, y: number, style: Ed
   const joint = style === 'paving-joint';
   const hard = wall || joint || style === 'hard' || style === 'paved-shore';
   const width =
-    style === 'paving-spill'
+    style === 'surface-spill'
       ? 0.3
       : wall || style === 'rock'
         ? 0.14

@@ -57,6 +57,9 @@ Small world-map/minimap diagrams retain their existing terrain colours for reada
 - `?scene=gallery&transitions=1`: start with a grass island, a grassy bay and the same
   bush patch on grass and on dirt. The second page shows concrete and water, a three-material
   junction, a wall on concrete floor and a crossing. The remaining pages show every terrain pair.
+- `?scene=gallery&transitions=desert` and `?scene=gallery&transitions=winter`: baked earth, snow and ice
+  alongside the existing terrain. The scenario editor has **Desert crossing** and **Frozen lake**
+  templates for a playable preview.
 - `?scene=gallery&transitions=paving`: sand on concrete and road, a road verge and a paved waterline.
 - `?scene=gallery&transitions=examples`: the larger corner, bay, beach and road fixtures.
 - `?scene=editor`: paint Grass/Dirt/Sand/Water/etc.; neighbours update immediately. Undo/redo

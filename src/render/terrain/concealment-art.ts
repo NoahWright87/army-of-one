@@ -1,6 +1,6 @@
 import { hash01 } from '../../sim/core/hash';
 import type { ConcealmentArea } from '../../sim/world/map';
-import { isPaintedSurfaceFeature, NEIGHBOURS } from './transition-rules';
+import { isNaturalGround, isPaintedSurfaceFeature, NEIGHBOURS } from './transition-rules';
 
 const CARDINAL = NEIGHBOURS.slice(0, 4);
 
@@ -170,7 +170,7 @@ export function drawPaintedFeatures(
         if (neighbour === kind) {
           if (!rocky && dx + dy > 0)
             clump((x + 0.5 + dx * 0.5) * size, (y + 0.5 + dy * 0.5) * size, size * 0.18, edgeSeed);
-        } else if (neighbour === 'G' || neighbour === 'D' || neighbour === 'S') {
+        } else if (isNaturalGround(neighbour)) {
           clump(
             (x + 0.5 + dx * 0.48 + dy * tangent) * size,
             (y + 0.5 + dy * 0.48 + dx * tangent) * size,

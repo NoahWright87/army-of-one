@@ -275,6 +275,8 @@ export class ScenarioView {
     for (const [id, title] of [
       ['hq', 'hub.name'],
       ['basic-training', 'map.basic.name'],
+      ['desert', 'scenario.template.desert'],
+      ['winter', 'scenario.template.winter'],
     ] as const) {
       templates.append(this.button(title, () => this.openTemplate(id)));
     }

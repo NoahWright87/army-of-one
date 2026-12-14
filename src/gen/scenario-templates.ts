@@ -13,7 +13,34 @@ import {
   type ScenarioLayout,
 } from './scenario-layout';
 
-export type ScenarioTemplate = 'hq' | 'basic-training';
+export type ScenarioTemplate = 'hq' | 'basic-training' | 'desert' | 'winter';
+
+const BIOME_GROUND = {
+  desert: [
+    'SSSSHHHRRHHHSS',
+    'SSSSHHHRRHHHHS',
+    'SSSHHHHRRHOHHS',
+    'SSHHHHHRROOOHS',
+    'SHHHHHHRRHOHHH',
+    'SHHOOHHRRHHHSS',
+    'SHHOOHHRRHHSSS',
+    'SSSHHHRRHHHSSS',
+    'SSSSHHRRHHSSSS',
+    'SSSSHHRRHHSSSS',
+  ],
+  winter: [
+    'NNNNNNNNNNNNNN',
+    'NNNOONNNNKKNNN',
+    'NNNOOIINNKKNNN',
+    'NNNIIIIIINNNNN',
+    'NNIIIWWWIIINNN',
+    'NNIIIWWWWIINNN',
+    'NNNIIIIIIIINNN',
+    'NNNNIIIIINNNNN',
+    'NNNNNNNNNNNNNN',
+    'NNNNNNNNNNNNNN',
+  ],
+};
 
 const centered = (at: Vec2, w: number, h: number): Rect => ({
   x: at.x - w / 2,
@@ -107,6 +134,14 @@ function geometry(map: MapDef): ScenarioLayout {
 }
 
 export function scenarioTemplate(template: ScenarioTemplate): ScenarioLayout {
+  if (template === 'desert' || template === 'winter') {
+    return {
+      ...newScenarioLayout(),
+      ground: BIOME_GROUND[template].slice(),
+      spawn: { x: 6, y: 8 },
+      items: [{ kind: 'target', rect: { x: 6.75, y: 1.25, w: 0.5, h: 0.5 } }],
+    };
+  }
   if (template === 'hq') {
     const layout = geometry(HUB_MAP);
     const cs = layout.cellSize ?? SCENARIO_CELL;

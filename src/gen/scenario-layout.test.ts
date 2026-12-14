@@ -141,3 +141,14 @@ it('preserves painted outcrops and keeps them passable in a scenario preview', (
   ]);
   expect(preview.walls).toEqual([{ x: 128, y: 64, w: 64, h: 64 }]);
 });
+
+it.each(['desert', 'winter'] as const)('opens and plays the %s biome layout', (kind) => {
+  const layout = scenarioTemplate(kind);
+  const imported = parseScenarioLayout(JSON.stringify(layout))!;
+  expect(imported.ground).toEqual(layout.ground);
+  expect(scenarioSpawnProblem(imported)).toBeNull();
+  const preview = scenarioPreviewMap(imported, kind)!;
+  expect(preview.ground?.rows).toEqual(layout.ground);
+  expect(preview.concealment?.some((area) => area.kind === 'outcrop')).toBe(true);
+  expect(preview.water.length > 0).toBe(kind === 'winter');
+});

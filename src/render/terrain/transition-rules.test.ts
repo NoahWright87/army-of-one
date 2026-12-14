@@ -32,7 +32,7 @@ describe('automatic terrain transitions', () => {
   it('selects actual neighbouring materials in a stable order at multi-terrain junctions', () => {
     const rows = Object.freeze(['GXC', 'GRC', 'GGG']);
     expect(terrainEdges(rows, 1, 1)).toEqual([
-      { kind: 'G', mask: S | W, style: 'paving-spill' },
+      { kind: 'G', mask: S | W, style: 'surface-spill' },
       { kind: 'C', mask: E, style: 'paving-joint' },
       { kind: 'X', mask: N, style: 'wall' },
     ]);
@@ -70,10 +70,26 @@ describe('automatic terrain transitions', () => {
       for (const pavement of ['R', 'C']) {
         const rows = [soil.repeat(2), pavement.repeat(2)];
         expect(terrainEdges(rows, 0, 0)).toEqual([]);
-        expect(terrainEdges(rows, 0, 1)).toEqual([{ kind: soil, mask: N, style: 'paving-spill' }]);
+        expect(terrainEdges(rows, 0, 1)).toEqual([{ kind: soil, mask: N, style: 'surface-spill' }]);
       }
-    expect(transitionDistance(N, 0.5, 0.24, 'paving-spill')).toBeGreaterThan(0);
-    expect(transitionDistance(N, 0.5, 0.5, 'paving-spill')).toBeLessThan(0);
+    expect(transitionDistance(N, 0.5, 0.24, 'surface-spill')).toBeGreaterThan(0);
+    expect(transitionDistance(N, 0.5, 0.5, 'surface-spill')).toBeLessThan(0);
+  });
+  it('feathers winter and desert ground and gives ice a frost rim on open water', () => {
+    expect(terrainEdges(['II', 'WW'], 0, 1)).toEqual([{ kind: 'I', mask: N, style: 'ice-bank' }]);
+    expect(terrainEdges(['NN', 'II'], 0, 1)).toEqual([
+      { kind: 'N', mask: N, style: 'surface-spill' },
+    ]);
+    expect(terrainEdges(['SS', 'HH'], 0, 1)).toEqual([
+      { kind: 'S', mask: N, style: 'surface-spill' },
+    ]);
+    expect(terrainEdges(['HH', 'RR'], 0, 1)).toEqual([
+      { kind: 'H', mask: N, style: 'surface-spill' },
+    ]);
+    expect(terrainEdges(['NN', 'RR'], 0, 1)).toEqual([
+      { kind: 'N', mask: N, style: 'surface-spill' },
+    ]);
+    expect(terrainSurfaceRows(['NOON', 'HOOH'])).toEqual(['NNNN', 'HHHH']);
   });
   it('draws a square raised wall edge over flat and built ground', () => {
     for (const ground of ['C', 'R', 'B', 'T', 'W'])

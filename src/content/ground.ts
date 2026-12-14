@@ -10,7 +10,22 @@
 export const BLOCK_CELLS = 15;
 
 /** One letter per tile type, so a block's ground stays readable as JSON rows. */
-export type GroundKind = 'G' | 'D' | 'R' | 'S' | 'C' | 'W' | 'K' | 'X' | 'B' | 'T' | 'U' | 'O';
+export type GroundKind =
+  | 'G'
+  | 'D'
+  | 'R'
+  | 'S'
+  | 'C'
+  | 'W'
+  | 'K'
+  | 'X'
+  | 'B'
+  | 'T'
+  | 'U'
+  | 'O'
+  | 'H'
+  | 'N'
+  | 'I';
 
 export interface GroundDef {
   /** strings.ts key for the editor palette. */
@@ -37,6 +52,9 @@ export const GROUND: Readonly<Record<GroundKind, GroundDef>> = {
   U: { nameKey: 'ground.bush', color: 0x354d2d, passable: true, solid: false },
   O: { nameKey: 'ground.outcrop', color: 0x828176, passable: true, solid: false },
   T: { nameKey: 'ground.trench', color: 0x49372b, passable: true, solid: false },
+  H: { nameKey: 'ground.dryGround', color: 0xa1754b, passable: true, solid: false },
+  N: { nameKey: 'ground.snow', color: 0xdde8eb, passable: true, solid: false },
+  I: { nameKey: 'ground.ice', color: 0x679fb5, passable: true, solid: false },
   B: { nameKey: 'ground.bridge', color: 0x8a6a3d, passable: true, solid: false, generated: true },
 };
 
