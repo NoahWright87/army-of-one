@@ -9,24 +9,6 @@
 /** Tiles per block side. Odd, so roads and doors can sit dead centre ([D80]). */
 export const BLOCK_CELLS = 15;
 
-/** One letter per tile type, so a block's ground stays readable as JSON rows. */
-export type GroundKind =
-  | 'G'
-  | 'D'
-  | 'R'
-  | 'S'
-  | 'C'
-  | 'W'
-  | 'K'
-  | 'X'
-  | 'B'
-  | 'T'
-  | 'U'
-  | 'O'
-  | 'H'
-  | 'N'
-  | 'I';
-
 export interface GroundDef {
   /** strings.ts key for the editor palette. */
   nameKey: string;
@@ -40,7 +22,7 @@ export interface GroundDef {
   generated?: boolean;
 }
 
-export const GROUND: Readonly<Record<GroundKind, GroundDef>> = {
+const definitions = {
   G: { nameKey: 'ground.grass', color: 0x4f7a3a, passable: true, solid: false },
   D: { nameKey: 'ground.dirt', color: 0x7a6142, passable: true, solid: false },
   R: { nameKey: 'ground.road', color: 0x5b5b57, passable: true, solid: false },
@@ -56,7 +38,12 @@ export const GROUND: Readonly<Record<GroundKind, GroundDef>> = {
   N: { nameKey: 'ground.snow', color: 0xdde8eb, passable: true, solid: false },
   I: { nameKey: 'ground.ice', color: 0x679fb5, passable: true, solid: false },
   B: { nameKey: 'ground.bridge', color: 0x8a6a3d, passable: true, solid: false, generated: true },
-};
+} satisfies Record<string, GroundDef>;
+
+/** One letter per tile type, so a block's ground stays readable as JSON rows. */
+export type GroundKind = keyof typeof definitions;
+
+export const GROUND: Readonly<Record<GroundKind, GroundDef>> = definitions;
 
 export const GROUND_KINDS = Object.keys(GROUND) as GroundKind[];
 
