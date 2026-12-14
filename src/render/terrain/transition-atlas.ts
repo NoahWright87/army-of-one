@@ -6,6 +6,7 @@ import {
   TERRAIN_LAYERS,
   TRANSITION_MASKS,
   edgeStyle,
+  isPaintedSurfaceFeature,
   transitionDistance,
   terrainEdges,
   terrainSurfaceRows,
@@ -18,6 +19,36 @@ const TILE = 32,
   GUTTER = 1,
   STRIDE = TILE + GUTTER * 2,
   COLUMNS = 60;
+const PERIOD = TILE * 2;
+
+// Tileable value noise, sampled at different scales for drifts, clumps and grit.
+function pavementNoise(u: number, v: number, count: number): number {
+  const x = u * count;
+  const y = v * count;
+  const left = Math.floor(x);
+  const top = Math.floor(y);
+  const weight = (t: number) => t * t * (3 - 2 * t);
+  const tx = weight(x - left);
+  const ty = weight(y - top);
+  const sample = (col: number, row: number) => {
+    const key = (col % count) + (row % count) * count + count * count;
+    return (Math.imul(key ^ (key >>> 4), 0x9e3779b1) >>> 0) / 0xffffffff;
+  };
+  const north = sample(left, top) * (1 - tx) + sample(left + 1, top) * tx;
+  const south = sample(left, top + 1) * (1 - tx) + sample(left + 1, top + 1) * tx;
+  return north * (1 - ty) + south * ty;
+}
+
+const PAVEMENT_GRAIN = Float32Array.from({ length: PERIOD * PERIOD }, (_, index) => {
+  const u = ((index % PERIOD) + 0.5) / PERIOD;
+  const v = (Math.floor(index / PERIOD) + 0.5) / PERIOD;
+  return (
+    0.2 * (pavementNoise(u, v, 4) - 0.5) +
+    0.13 * (pavementNoise(u, v, 11) - 0.5) +
+    0.1 * (pavementNoise(u, v, 23) - 0.5)
+  );
+});
+
 export type TerrainImages = Record<GroundKind, CanvasImageSource>;
 interface Box {
   x: number;
@@ -37,12 +68,15 @@ export const edgeFrame = (kind: GroundKind, style: EdgeStyle, mask: number, x: n
 export function buildTerrainAtlas(images: TerrainImages): TerrainAtlas {
   const entries: { kind: GroundKind; style: EdgeStyle; mask: number; px: number; py: number }[] =
     [];
-  for (const kind of TERRAIN_LAYERS.filter((k) => k !== 'W')) {
-    const styles = new Set<EdgeStyle>([edgeStyle(kind, 'G'), edgeStyle(kind, 'W')]);
-    for (const style of styles)
+  const surfaces = TERRAIN_LAYERS.filter((kind) => !isPaintedSurfaceFeature(kind));
+  for (const kind of surfaces) {
+    const styles = new Set(surfaces.map((under) => edgeStyle(kind, under)));
+    for (const style of styles) {
+      if (!style) continue;
       for (const mask of TRANSITION_MASKS.filter((m) => m !== 0))
         for (let py = 0; py < 2; py++)
           for (let px = 0; px < 2; px++) entries.push({ kind, style, mask, px, py });
+    }
   }
   const canvas = document.createElement('canvas');
   canvas.width = COLUMNS * STRIDE;
@@ -72,6 +106,21 @@ export function buildTerrainAtlas(images: TerrainImages): TerrainAtlas {
         const k = (y * TILE + x) * 4,
           d = shape[y * TILE + x]!;
         const alpha = Math.max(0, Math.min(1, d * TILE + 0.5));
+        if (style === 'paving-spill') {
+          const grain = PAVEMENT_GRAIN[(y + py * TILE) * PERIOD + x + px * TILE]!;
+          const fade = Math.max(0, Math.min(1, (d + grain) / 0.23));
+          const seam = Math.max(0, Math.min(1, (d - 0.18) / 0.085));
+          pixels.data[k + 3] = Math.round(Math.max(seam, fade * fade * (3 - 2 * fade)) * 255);
+          continue;
+        }
+        if (style === 'paving-joint' && d < 0.045) {
+          // A thin, recessed joint between two different constructed materials.
+          const joint = Math.max(0, 1 - Math.abs(d - 0.016) / 0.043);
+          for (let channel = 0; channel < 3; channel++)
+            pixels.data[k + channel] = Math.round(pixels.data[k + channel]! * (1 - 0.6 * joint));
+          pixels.data[k + 3] = Math.round(Math.max(alpha, joint * 0.85) * 255);
+          continue;
+        }
         // A square cap over a dark face makes a wall read as raised above the floor.
         if (style === 'wall') {
           const color = d >= 0.102 ? [143, 149, 149] : [25, 30, 33];
@@ -86,7 +135,7 @@ export function buildTerrainAtlas(images: TerrainImages): TerrainAtlas {
         }
         // Keep the slab square. Tint the water just outside its edge, then leave a small gap
         // before the broken ripple. The periodic pattern meets at opposite cell borders.
-        if (style === 'concrete-shore' && d < 0) {
+        if (style === 'paved-shore' && d < 0) {
           const u = (x + 0.5) / TILE;
           const v = (y + 0.5) / TILE;
           const wave = Math.sin(u * Math.PI * 6) * Math.sin(v * Math.PI * 6);

@@ -21,6 +21,8 @@ previously showed only flat colours; it now previews the same textured transitio
   dark rim. Natural land on water gets a bank, a thin ripple and a silt fade that follows the
   contour on the water side. Concrete keeps a square edge, with a dark waterline and a broken ripple.
   Walls get a square cap, a darker face and a narrow shadow so they read as raised above floors.
+  Sand, grass and dirt overlap roads and concrete in a broken, textured fringe. Paved surfaces
+  and bridge approaches get a dark joint where they meet. Roads at the water use the paved waterline.
 - Painted bushes use the nearest grass, dirt or sand as their visible ground. Deterministic foliage
   clumps join across painted cells and thin out across an exposed natural edge.
 - A shared runtime atlas contains the textured mask variants, including four source-image
@@ -55,6 +57,7 @@ Small world-map/minimap diagrams retain their existing terrain colours for reada
 - `?scene=gallery&transitions=1`: start with a grass island, a grassy bay and the same
   bush patch on grass and on dirt. The second page shows concrete and water, a three-material
   junction, a wall on concrete floor and a crossing. The remaining pages show every terrain pair.
+- `?scene=gallery&transitions=paving`: sand on concrete and road, a road verge and a paved waterline.
 - `?scene=gallery&transitions=examples`: the larger corner, bay, beach and road fixtures.
 - `?scene=editor`: paint Grass/Dirt/Sand/Water/etc.; neighbours update immediately. Undo/redo
   and Play this block keep the same painted terrain types.

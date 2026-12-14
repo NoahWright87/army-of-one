@@ -94,8 +94,33 @@ const rockShowcase: readonly Sample[] = [
   },
 ];
 
+const pavementShowcase: readonly Sample[] = [
+  {
+    label: str('gallery.transition.sandConcrete'),
+    rows: ['SSSSSS', 'SSSSSS', 'CCCSSS', 'CCCCCC', 'CCCCCC'],
+  },
+  {
+    label: str('gallery.transition.sandRoad'),
+    rows: ['RRRRRR', 'RRRRRR', 'SSSRRR', 'SSSSSS', 'SSSSSS'],
+  },
+  {
+    label: str('gallery.transition.roadVerge'),
+    rows: ['GGRRGG', 'GGRRGG', 'GGRRRG', 'DDDRRG', 'DDDRRG'],
+  },
+  {
+    label: str('gallery.transition.pavingJoint'),
+    rows: ['CCCRRR', 'CCCRRR', 'CCCCRR', 'WWWWWW', 'WWWWWW'],
+  },
+];
+
 export const OUTCROP_GALLERY_PAGE = 2;
-const FEATURED_SAMPLES = [naturalShowcase, concreteShowcase, rockShowcase] as const;
+export const PAVEMENT_GALLERY_PAGE = 3;
+const FEATURED_SAMPLES = [
+  naturalShowcase,
+  concreteShowcase,
+  rockShowcase,
+  pavementShowcase,
+] as const;
 export const TRANSITION_FEATURE_PAGES = FEATURED_SAMPLES.length;
 
 export function transitionPairGallery(page: number) {

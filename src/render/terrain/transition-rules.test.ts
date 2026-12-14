@@ -30,13 +30,13 @@ describe('automatic terrain transitions', () => {
     expect(terrainEdges(rows, -1, 0)).toEqual([]);
   });
   it('selects actual neighbouring materials in a stable order at multi-terrain junctions', () => {
-    const rows = Object.freeze(['GRC', 'GDG', 'GGG']);
+    const rows = Object.freeze(['GXC', 'GRC', 'GGG']);
     expect(terrainEdges(rows, 1, 1)).toEqual([
-      { kind: 'G', mask: E | S | W, style: 'natural' },
-      { kind: 'R', mask: N, style: 'hard' },
-      { kind: 'C', mask: NE, style: 'hard' },
+      { kind: 'G', mask: S | W, style: 'paving-spill' },
+      { kind: 'C', mask: E, style: 'paving-joint' },
+      { kind: 'X', mask: N, style: 'wall' },
     ]);
-    expect(rows).toEqual(['GRC', 'GDG', 'GGG']);
+    expect(rows).toEqual(['GXC', 'GRC', 'GGG']);
   });
   it('gives an isolated diagonal a rounded outer corner and a paired edge an inner corner', () => {
     expect(transitionDistance(NW, 0.04, 0.04, 'natural')).toBeGreaterThan(0);
@@ -55,15 +55,25 @@ describe('automatic terrain transitions', () => {
     expect(terrainEdges(['KKK', 'KGK', 'KKK'], 1, 1)[0]?.style).toBe('rock');
     expect(terrainEdges(['BBB', 'BWB', 'BBB'], 1, 1)[0]?.style).toBe('hard');
   });
-  it('keeps the concrete shoreline square and reserves the waterline for concrete on water', () => {
-    expect(terrainEdges(['CC', 'WW'], 0, 1)).toEqual([
-      { kind: 'C', mask: N, style: 'concrete-shore' },
-    ]);
-    expect(terrainEdges(['CC', 'GG'], 0, 1)[0]?.style).toBe('hard');
-    expect(terrainEdges(['RR', 'WW'], 0, 1)[0]?.style).toBe('hard');
-    expect(transitionDistance(N | W, 0.09, 0.09, 'concrete-shore')).toBe(
+  it('keeps pavement shorelines square and gives both materials a waterline', () => {
+    for (const kind of ['C', 'R']) {
+      expect(terrainEdges([kind.repeat(2), 'WW'], 0, 1)).toEqual([
+        { kind, mask: N, style: 'paved-shore' },
+      ]);
+    }
+    expect(transitionDistance(N | W, 0.09, 0.09, 'paved-shore')).toBe(
       transitionDistance(N | W, 0.09, 0.09, 'hard'),
     );
+  });
+  it('feathers soil onto pavement without painting pavement back over the soil', () => {
+    for (const soil of ['S', 'D', 'G'])
+      for (const pavement of ['R', 'C']) {
+        const rows = [soil.repeat(2), pavement.repeat(2)];
+        expect(terrainEdges(rows, 0, 0)).toEqual([]);
+        expect(terrainEdges(rows, 0, 1)).toEqual([{ kind: soil, mask: N, style: 'paving-spill' }]);
+      }
+    expect(transitionDistance(N, 0.5, 0.24, 'paving-spill')).toBeGreaterThan(0);
+    expect(transitionDistance(N, 0.5, 0.5, 'paving-spill')).toBeLessThan(0);
   });
   it('draws a square raised wall edge over flat and built ground', () => {
     for (const ground of ['C', 'R', 'B', 'T', 'W'])

@@ -41,7 +41,15 @@ const CORNERS = [
   [SE, S, E],
   [SW, S, W],
 ] as const;
-export type EdgeStyle = 'natural' | 'shore' | 'hard' | 'rock' | 'concrete-shore' | 'wall';
+export type EdgeStyle =
+  | 'natural'
+  | 'shore'
+  | 'hard'
+  | 'rock'
+  | 'paved-shore'
+  | 'wall'
+  | 'paving-spill'
+  | 'paving-joint';
 
 /** A diagonal contributes only when neither adjoining edge already covers that corner. */
 export function canonicalMask(mask: number): number {
@@ -93,10 +101,23 @@ export function terrainSurfaceRows(rows: readonly string[]): readonly string[] {
   return surfaces.map((row) => row.join('').replace(/[UO]/g, 'G'));
 }
 
-export function edgeStyle(kind: GroundKind, under: GroundKind): EdgeStyle {
-  if (kind === 'C' && under === 'W') return 'concrete-shore';
+function isPavement(kind: GroundKind): boolean {
+  return kind === 'R' || kind === 'C';
+}
+
+function isSoil(kind: GroundKind): boolean {
+  return kind === 'G' || kind === 'D' || kind === 'S';
+}
+
+export function edgeStyle(kind: GroundKind, under: GroundKind): EdgeStyle | undefined {
+  // Loose soil overlaps pavement. Drawing a reciprocal strip of pavement would leave
+  // a straight line between the loose soil and the soil texture in the next cell.
+  if (isSoil(kind) && isPavement(under)) return 'paving-spill';
+  if (rank(kind) <= rank(under) || (isPavement(kind) && isSoil(under))) return undefined;
+  if (isPavement(kind) && under === 'W') return 'paved-shore';
+  if ((kind === 'C' && under === 'R') || (kind === 'B' && isPavement(under))) return 'paving-joint';
   if (kind === 'X') return 'wall';
-  if (kind === 'R' || kind === 'C' || kind === 'B') return 'hard';
+  if (isPavement(kind) || kind === 'B') return 'hard';
   if (kind === 'K') return 'rock';
   return under === 'W' ? 'shore' : 'natural';
 }
@@ -108,22 +129,37 @@ export interface TerrainEdge {
 export function terrainEdges(rows: readonly string[], x: number, y: number): TerrainEdge[] {
   const under = kindAt(rows, x, y);
   if (!under) return [];
-  const masks = new Map<GroundKind, number>();
+  const edges = new Map<GroundKind, TerrainEdge>();
   NEIGHBOURS.forEach(([dx, dy], i) => {
     const kind = kindAt(rows, x + dx, y + dy);
-    if (kind && rank(kind) > rank(under)) masks.set(kind, (masks.get(kind) ?? 0) | (1 << i));
+    if (!kind) return;
+    const style = edgeStyle(kind, under);
+    if (!style) return;
+    const edge = edges.get(kind);
+    if (edge) edge.mask |= 1 << i;
+    else edges.set(kind, { kind, mask: 1 << i, style });
   });
-  return [...masks]
-    .sort(([a], [b]) => rank(a) - rank(b))
-    .map(([kind, mask]) => ({ kind, mask: canonicalMask(mask), style: edgeStyle(kind, under) }));
+  return [...edges.values()]
+    .sort((a, b) => rank(a.kind) - rank(b.kind))
+    .map((edge) => ({ ...edge, mask: canonicalMask(edge.mask) }));
 }
 
-/** Signed distance inside the foreground fringe, in cell units. A narrow antialias edge,
- * rather than a broad colour gradient, cuts the actual neighbouring texture into the cell. */
+/** Signed distance inside the foreground fringe, in cell units. The atlas uses this to
+ * composite neighbouring textures and place surface details. */
 export function transitionDistance(mask: number, x: number, y: number, style: EdgeStyle): number {
   const wall = style === 'wall';
-  const hard = wall || style === 'hard' || style === 'concrete-shore';
-  const width = wall || style === 'rock' ? 0.14 : hard ? 0.045 : 0.19;
+  const joint = style === 'paving-joint';
+  const hard = wall || joint || style === 'hard' || style === 'paved-shore';
+  const width =
+    style === 'paving-spill'
+      ? 0.3
+      : wall || style === 'rock'
+        ? 0.14
+        : joint
+          ? 0.07
+          : hard
+            ? 0.045
+            : 0.19;
   const rough = hard
     ? 0
     : (Math.sin(x * Math.PI * 10) * Math.sin(y * Math.PI * 6) +
