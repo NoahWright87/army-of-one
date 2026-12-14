@@ -35,9 +35,10 @@ Each device simulates the battlefield. The room carries player input, spawn deci
 finished recordings. The host resolves completed lives in the order it receives them and
 publishes the resulting history. A player's active attempt keeps its original history.
 
-PR previews on GitHub Pages, the main GitHub Pages build and Netlify's production site at
-`https://army.noahwright.dev` all use the same production Worker (a PR that changes the
-Worker's protocol is only tested against it once merged). The main workflow deploys that Worker with both site origins allowed, and
+Each in-repository PR has a Cloudflare Worker used by its GitHub Pages preview (no PR comment
+of its own: the game preview uses it automatically). It is deleted when the PR closes. The main
+GitHub Pages build and Netlify's production site at `https://army.noahwright.dev` use the same
+production Worker. The main workflow deploys that Worker with both site origins allowed, and
 `netlify.toml` supplies its URL to the production build. Cloudflare keeps temporary room seats
 across navigation. Battle history lives in the playing browsers.
 
@@ -53,7 +54,7 @@ across navigation. Battle history lives in the playing browsers.
    `CLOUDFLARE_API_TOKEN` repository secret and the `CLOUDFLARE_ACCOUNT_ID` repository
    variable. The account ID is available in the Cloudflare Workers & Pages overview. A
    repository secret named `CLOUDFLARE_ACCOUNT_ID` also works.
-3. Rerun **Deploy main** (or push to `main`) to deploy the Worker.
+3. Rerun **Multiplayer preview** from the PR's Actions checks, or push another commit.
 
 For local testing, run `VITE_MULTIPLAYER_PREVIEW=1 npm run build` then
 `npx wrangler@4.169.1 dev --config worker/wrangler.toml`. Open

@@ -55,7 +55,7 @@ jobs:
       - name: Build
         if: env.ACTION != 'closed'
         env:
-          VITE_MULTIPLAYER_WORKER_URL: ${{ secrets.CLOUDFLARE_API_TOKEN && (vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID) && format('https://army-of-one-multiplayer.{0}.workers.dev', vars.CLOUDFLARE_WORKERS_SUBDOMAIN || 'noahwright87') || '' }}
+          VITE_MULTIPLAYER_WORKER_URL: ${{ secrets.CLOUDFLARE_API_TOKEN && (vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID) && format('https://army-of-one-pr-{0}.{1}.workers.dev', github.event.pull_request.number, vars.CLOUDFLARE_WORKERS_SUBDOMAIN || 'noahwright87') || '' }}
         run: |
           set -euo pipefail
           if [ -f package.json ]; then
