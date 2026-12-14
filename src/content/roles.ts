@@ -61,6 +61,16 @@ export interface AiProfile {
   digIn?: number;
   /** (PHASE18) Sees this × `tuning.ai.sightRange` (default 1): the Sniper spots you far off. */
   sight?: number;
+  /**
+   * (Prototype, `ai.tactics`) How keen it is to come at you from the side, hopping cover to cover
+   * (0..1, × the difficulty's `tactics.flank`). Close-range roles flank hardest.
+   */
+  flank?: number;
+  /**
+   * (Prototype, `ai.tactics`) Holds a firing position and covers its squad (Sniper, Machine
+   * Gunner, Mortar): keeps firing instead of retreating, moves less, hangs back.
+   */
+  anchor?: boolean;
 }
 
 /**
@@ -123,6 +133,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'charge', // TUNE
       protect: 0.3, // TUNE
+      flank: 0.4, // TUNE (prototype tactics)
     },
   },
   // (PHASE24, [D178]) Free like the Rifleman: faster, weaker, shorter-ranged.
@@ -155,6 +166,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'charge', // TUNE
       protect: 0.3, // TUNE
+      flank: 0.7, // TUNE (prototype tactics)
     },
   },
   {
@@ -186,6 +198,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'fallback', // TUNE
       protect: 0.1, // TUNE
+      flank: 0.5, // TUNE (prototype tactics)
     },
   },
   {
@@ -217,6 +230,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
+      anchor: true, // TUNE (prototype tactics)
       digIn: 1, // TUNE (PHASE17): heads for cover facing the threat and mounts there
     },
   },
@@ -250,6 +264,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
+      anchor: true, // TUNE (prototype tactics)
       sight: 1.42, // TUNE (PHASE18): ~850, it opens fire well before you're close
     },
   },
@@ -283,6 +298,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
+      flank: 0.6, // TUNE (prototype tactics)
       sight: 1.6, // TUNE [D182]: ~960, sees well past everyone else
     },
   },
@@ -316,6 +332,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
+      flank: 0.3, // TUNE (prototype tactics)
       sight: 1, // TUNE
     },
   },
@@ -350,6 +367,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
+      anchor: true, // TUNE (prototype tactics)
       sight: 1.3, // TUNE
     },
   },
@@ -447,6 +465,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'charge', // TUNE
       protect: 0.5, // TUNE
+      flank: 1, // TUNE (prototype tactics)
     },
   },
   {
@@ -478,6 +497,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'fallback', // TUNE
       protect: 0.1, // TUNE
+      flank: 0.2, // TUNE (prototype tactics)
     },
   },
   // (PHASE12-b) Vehicles ([D63]): very expensive, very powerful.
@@ -511,6 +531,7 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'charge', // TUNE
       protect: 0.4, // TUNE
+      flank: 0.3, // TUNE (prototype tactics)
     },
   },
   {

@@ -82,6 +82,7 @@ const css = `
 .aoo-arena .tools small { font-size: 11px; margin-left: 2px; }
 .aoo-arena .tools button.on { border-color: #ffd34d; background: #2b2a1d; }
 .aoo-arena .row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; align-items: center; }
+.aoo-arena .side header button.on { border-color: #ffd34d; background: #2b2a1d; }
 .aoo-arena .row button.on { border-color: #ffd34d; background: #2b2a1d; }
 .aoo-arena .go { background: #2f6b34; border-color: #4fa356; font-weight: 700; font-size: 15px; padding: 4px 14px; }
 .aoo-arena .score { font-size: 18px; font-weight: 700; margin: 4px 0 8px; }
@@ -333,6 +334,23 @@ export class ArenaPanel {
       this.changed();
     };
     head.append(sel);
+    // (Prototype) Squad tactics on for this side ([Q73]).
+    const tac = el('button', s.tactics ? 'on' : '', s.tactics ? '🧠 tactics' : '🧠 current');
+    tac.title = str('arena.tactics');
+    tac.onclick = () => {
+      s.tactics = !s.tactics;
+      this.changed();
+      this.render();
+    };
+    head.append(tac);
+    const dug = el('button', s.dugIn ? 'on' : '', '⛺');
+    dug.title = str('arena.dugIn');
+    dug.onclick = () => {
+      s.dugIn = !s.dugIn;
+      this.changed();
+      this.render();
+    };
+    head.append(dug);
     box.append(head);
     const grid = el('div', 'roles');
     const total = () => ROLES.reduce((n, x) => n + (s.units[x.id] ?? 0), 0);

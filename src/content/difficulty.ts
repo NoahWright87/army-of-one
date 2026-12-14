@@ -36,6 +36,8 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
         aimError: 0.08, // TUNE
         distanceAimError: 0.05, // TUNE
         rushRatio: 3, // TUNE: they need more of an edge to rush
+        // (Prototype, [Q73]) Easy hunkers but bunches up and comes straight at you.
+        tactics: { spacing: 0, flank: 0, coordinate: false, lobUnseen: false },
       },
     },
   },
@@ -60,6 +62,8 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
         distanceAimError: 0.01, // TUNE
         burstPauseSeconds: 0.25, // TUNE
         rushRatio: 1.5, // TUNE
+        // (Prototype, [Q73]) Hard spreads wider and flanks hardest.
+        tactics: { spacing: 2.5, flank: 1 },
       },
     },
   },

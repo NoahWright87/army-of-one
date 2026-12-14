@@ -666,7 +666,6 @@ const game = new Phaser.Game({
     textLabScene,
   ],
 });
-if (mode === 'arena') void startArena();
 if (mode === 'textlab') void startTextLab();
 /**
  * (PHASE18) The very first visit goes to basic training. After that `/` is the HQ, graduated or

@@ -40,6 +40,42 @@ export interface VehicleDrive {
   weight: number;
 }
 
+/** (Prototype) Squad tactics for the AI; see `ai.tactics`. */
+export interface AiTactics {
+  enabled: boolean;
+  /**
+   * Behind cover it stays and fights instead of retreating (it falls back only when badly hurt);
+   * a scare sends it to cover, not away; it withdraws walking and firing, not sprinting blind.
+   * Anchors (Sniper, Machine Gunner, Mortar) keep firing from where they are.
+   */
+  hunker: boolean;
+  /** Anchors leave their spot only below this share of HP (and for grenades). */
+  anchorRetreatHp: number;
+  /** In a fight it keeps this far from squadmates, metres (0 = off: they bunch). */
+  spacing: number;
+  /** × each role's `flank` keenness: how far round the side it approaches (0 = straight in). */
+  flank: number;
+  /** Most it swings round a target when flanking, radians. */
+  flankAngle: number;
+  /** Advancing, it hops between cover (hidden from the target) instead of walking straight in. */
+  coverHops: boolean;
+  /** …at most this far apart. */
+  hopRadius: number;
+  /**
+   * Teamwork: soldiers advance in a Shield's lee, Medics stay just behind the hurt, anchors hang
+   * back on overwatch (moving less), and only a couple of squadmates go to cover one who's hit.
+   */
+  coordinate: boolean;
+  /** Numbers by threat, not heads: a Tank is a squad, a Medic isn't ([D137]'s rush and flee). */
+  threatNumbers: boolean;
+  /** Grenadiers and Mortars lob at where a foe was last seen (behind cover), and throw on the run. */
+  lobUnseen: boolean;
+  /** Seconds a last sighting stays worth a lob. */
+  lobMemorySeconds: number;
+  /** Steers round mines its side knows of, and runs from armed ones. */
+  avoidMines: boolean;
+}
+
 /**
  * Every gameplay number lives here. Values marked `// TUNE` are first guesses meant to be
  * adjusted by feel. The sim receives a `Tuning` object explicitly (never imports a global), so
@@ -603,6 +639,13 @@ export interface Tuning {
     routStrength: number;
     /** …and joins the nearest squad still above this share. */
     healthyStrength: number;
+    /**
+     * Squad tactics (prototype, see `src/sim/ai/tactics.ts`): hunker behind cover instead of
+     * retreating, keep spread out, flank, and work together. `enabled` is off by default, so the
+     * campaign plays the PHASE24 AI; the dev arena switches it on per side. The other knobs are
+     * what each difficulty would use (`src/content/difficulty.ts`).
+     */
+    tactics: AiTactics;
   };
   /** Soft soldier-vs-soldier separation ([D14]): spring-like, capped, never a hard stop. */
   separation: {
@@ -1272,6 +1315,21 @@ export const DEFAULT_TUNING: Tuning = {
     protectRadius: 450, // TUNE
     routStrength: 0.4, // TUNE
     healthyStrength: 0.6, // TUNE
+    tactics: {
+      enabled: false, // the arena turns it on; see [Q73]
+      hunker: true,
+      anchorRetreatHp: 0.2, // TUNE
+      spacing: 1.5, // TUNE: metres (wider costs firepower: see [Q73])
+      flank: 0.6, // TUNE
+      flankAngle: 1.3, // TUNE: about 75°
+      coverHops: true,
+      hopRadius: meters(7), // TUNE
+      coordinate: true,
+      threatNumbers: true,
+      lobUnseen: true,
+      lobMemorySeconds: 3, // TUNE
+      avoidMines: true,
+    },
   },
   separation: {
     stiffness: 0.35, // TUNE

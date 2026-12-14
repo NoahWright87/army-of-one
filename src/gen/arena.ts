@@ -7,7 +7,13 @@
  */
 import { DIFFICULTY } from '../content/difficulty';
 import { ROLES } from '../content/roles';
-import { DEFAULT_TUNING, WEATHER_TUNING, withTuning, type Tuning } from '../content/tuning';
+import {
+  DEFAULT_TUNING,
+  WEATHER_TUNING,
+  withTuning,
+  type AiTactics,
+  type Tuning,
+} from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
 import { createRng, nextFloat } from '../sim/core/rng';
 import { secondsToTicks, type Tick } from '../sim/core/time';
@@ -36,6 +42,15 @@ export const ARENA_PRESETS: readonly ArenaPreset[] = ['human', 'easy', 'normal',
 export interface ArenaSide {
   preset: ArenaPreset;
   units: Partial<Record<RoleId, number>>;
+  /** (Prototype) Squad tactics on (`tuning.ai.tactics`, at the preset's difficulty). */
+  tactics?: boolean;
+  /** (Prototype) Tactics knobs on top of the preset's (the CLI's `--tac`, for trying ideas). */
+  tacticsTuning?: Partial<AiTactics>;
+  /**
+   * Dug in: it holds its ground (never moves, only turns and shoots) in a line behind sandbags
+   * just in front of its start. For attack-into-a-position tests (a minefield, an MG nest).
+   */
+  dugIn?: boolean;
 }
 
 /** A placed piece: cover of a material, or a rock (a solid wall). */
@@ -235,7 +250,21 @@ export const ARENA_MAX_PER_SIDE = 40;
  * The AI skill for a preset. HUMAN: the player's stats, no AI handicaps (sees as far as the
  * screen, reacts like a person, aims straight, no burst pauses). CPU: the difficulty's tuning.
  */
-export function presetSkill(p: ArenaPreset): Partial<Tuning['ai']> {
+export function presetSkill(
+  p: ArenaPreset,
+  tactics = false,
+  more: Partial<AiTactics> = {},
+): Partial<Tuning['ai']> {
+  const tac: AiTactics = {
+    ...DEFAULT_TUNING.ai.tactics,
+    ...(DIFFICULTY[p === 'human' ? 'normal' : p].tuning.ai?.tactics ?? {}),
+    ...more,
+    enabled: tactics,
+  };
+  return { ...presetBase(p), tactics: tac };
+}
+
+function presetBase(p: ArenaPreset): Partial<Tuning['ai']> {
   if (p === 'human') {
     return {
       sightRange: 900, // TUNE: about what a player sees on screen
@@ -245,7 +274,8 @@ export function presetSkill(p: ArenaPreset): Partial<Tuning['ai']> {
       burstPauseSeconds: 0,
     };
   }
-  return { ...(DIFFICULTY[p].tuning.ai ?? {}) };
+  const { tactics: _tactics, ...rest } = DIFFICULTY[p].tuning.ai ?? {};
+  return rest as Partial<Tuning['ai']>;
 }
 
 /** The arena's world tuning: everyone awake from the start. */
@@ -287,6 +317,35 @@ function formation(n: number, cx: number, cy: number, rng: ReturnType<typeof cre
   return out;
 }
 
+/**
+ * A dug-in side: soldiers in columns of up to 8, the front column just behind a wall of sandbags
+ * (vertical pieces, end to end), all facing the other side (`dir` +1: right).
+ */
+function dugInLine(
+  n: number,
+  home: number,
+  cy: number,
+  dir: 1 | -1,
+): { line: Vec2[]; sandbags: Rect[] } {
+  const gap = 46;
+  const rows = Math.min(8, n);
+  const cols = Math.ceil(n / rows);
+  const front = home + dir * ((cols - 1) / 2) * gap;
+  const line: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = Math.floor(i / rows);
+    const r = i % rows;
+    line.push({ x: front - dir * c * gap, y: cy + (r - (rows - 1) / 2) * gap });
+  }
+  const top = cy - ((rows - 1) / 2) * gap - 40;
+  const bottom = cy + ((rows - 1) / 2) * gap + 40;
+  const x = front + dir * 34 - 11;
+  const sandbags: Rect[] = [];
+  for (let y = top; y < bottom; y += 92)
+    sandbags.push({ x, y, w: 22, h: Math.min(90, bottom - y) });
+  return { line, sandbags };
+}
+
 /** The arena's map: an open field, the pieces, and one squad per side (formations jittered by seed). */
 export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
   const rng = createRng(seed >>> 0);
@@ -296,6 +355,22 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
     formationZone(cfg, 'right'),
   ]);
   const cover: CoverDef[] = [...terrain.cover];
+  // Dug-in sides: a line of soldiers behind a line of sandbags.
+  const rolesOf = (side: 'left' | 'right'): RoleId[] => {
+    const out: RoleId[] = [];
+    for (const r of ROLES) for (let k = 0; k < (cfg[side].units[r.id] ?? 0); k++) out.push(r.id);
+    return out.slice(0, ARENA_MAX_PER_SIDE);
+  };
+  const dugLines = new Map<'left' | 'right', Vec2[]>();
+  for (const side of ['left', 'right'] as const) {
+    const n = rolesOf(side).length;
+    if (!cfg[side].dugIn || n === 0) continue;
+    const { line, sandbags } = dugInLine(n, arenaHome(cfg, side), H / 2, side === 'left' ? 1 : -1);
+    dugLines.set(side, line);
+    sandbags.forEach((rect, i) =>
+      cover.push({ id: `dug-${side}-${i}`, rect, material: 'sandbags' }),
+    );
+  }
   const walls: Rect[] = [...borderWalls(W, H), ...terrain.walls];
   arenaPieces(cfg).forEach((p, i) => {
     if (p.kind === 'rock') walls.push(pieceRect(p));
@@ -306,15 +381,14 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
   const rally = arenaRally(cfg, solids);
   const squad = (side: 'left' | 'right'): SquadDef | null => {
     const s = cfg[side];
-    const roles: RoleId[] = [];
-    for (const r of ROLES) for (let k = 0; k < (s.units[r.id] ?? 0); k++) roles.push(r.id);
-    const list = roles.slice(0, ARENA_MAX_PER_SIDE);
+    const list = rolesOf(side);
     if (list.length === 0) return null;
-    const at = formation(list.length, arenaHome(cfg, side), H / 2, rng);
+    const at = dugLines.get(side) ?? formation(list.length, arenaHome(cfg, side), H / 2, rng);
     return {
       id: side,
       ...(side === 'left' ? { team: 'player' as const } : {}),
-      skill: presetSkill(s.preset),
+      ...(s.dugIn ? { hold: true as const } : {}),
+      skill: presetSkill(s.preset, !!s.tactics, s.tacticsTuning),
       members: list.map((role, i) => ({
         role,
         position: at[i]!,

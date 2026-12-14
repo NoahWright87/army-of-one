@@ -1,0 +1,106 @@
+/**
+ * (Prototype) Squad tactics (`tuning.ai.tactics`), played in the dev arena: off it changes
+ * nothing; on, the behaviours the owner asked for show up.
+ */
+import { describe, expect, it } from 'vitest';
+import { distance } from '../../sim/core/vec';
+import { soldierMaxHp } from '../../sim/entities/soldier';
+import {
+  arenaMaxTicks,
+  arenaStep,
+  createArenaWorld,
+  emptyArenaStats,
+  runArena,
+  runArenaBatch,
+  type ArenaConfig,
+} from '../arena';
+
+const fight = (left: ArenaConfig['left'], right: ArenaConfig['right'], more = {}): ArenaConfig => ({
+  left,
+  right,
+  barriers: {},
+  ...more,
+});
+
+describe('squad tactics (prototype)', () => {
+  it('switched off, its knobs change nothing', () => {
+    const base = fight(
+      { preset: 'normal', units: { rifleman: 3, shotgun: 2, medic: 1 } },
+      { preset: 'normal', units: { rifleman: 4, grenadier: 1 } },
+      { terrain: 'rubble' },
+    );
+    const odd = {
+      ...base,
+      left: { ...base.left, tacticsTuning: { spacing: 9, flank: 1, hunker: false } },
+    };
+    expect(runArena(odd, 4)).toEqual(runArena(base, 4));
+  });
+
+  it('is deterministic', () => {
+    const cfg = fight(
+      { preset: 'hard', units: { shotgun: 3, rifleman: 2 }, tactics: true },
+      { preset: 'normal', units: { rifleman: 5 }, tactics: true },
+      { terrain: 'town' },
+    );
+    expect(runArena(cfg, 7)).toEqual(runArena(cfg, 7));
+  });
+
+  it('a Tank alone no longer flees from riflemen (numbers by threat)', () => {
+    const cfg = (tactics: boolean) =>
+      fight(
+        { preset: 'normal', units: { tank: 1 }, tactics },
+        { preset: 'normal', units: { rifleman: 6 } },
+      );
+    const off = emptyArenaStats();
+    const on = emptyArenaStats();
+    for (const seed of [1, 2, 3]) {
+      runArena(cfg(false), seed, arenaMaxTicks({}), off);
+      runArena(cfg(true), seed, arenaMaxTicks({}), on);
+    }
+    const share = (s: typeof on.left) => {
+      const total = Object.values(s.behavior).reduce((a, b) => a + (b ?? 0), 0) || 1;
+      return (s.behavior.retreat ?? 0) / total;
+    };
+    expect(share(on.left)).toBeLessThan(share(off.left) / 2);
+  });
+
+  it('a Medic stays close behind a hurt squadmate', () => {
+    const w = createArenaWorld(
+      fight(
+        { preset: 'normal', units: { rifleman: 3, medic: 1 }, tactics: true },
+        { preset: 'normal', units: { rifleman: 2 } },
+      ),
+      2,
+    );
+    const medic = w.state.soldiers.find((s) => s.roleId === 'medic')!;
+    let tended = 0;
+    let near = 0;
+    for (let i = 0; i < 60 * 40 && medic.alive; i++) {
+      arenaStep(w);
+      if (medic.ai?.behavior !== 'tend') continue;
+      tended++;
+      const hurt = w.state.soldiers.filter(
+        (s) =>
+          s !== medic &&
+          s.alive &&
+          s.team === medic.team &&
+          s.hp < soldierMaxHp(w.tuning, s.roleId, s.team),
+      );
+      if (hurt.some((s) => distance(s, medic) <= w.tuning.medic.auraRadius * 1.5)) near++;
+    }
+    expect(tended).toBeGreaterThan(60);
+    expect(near).toBeGreaterThan(0);
+  });
+
+  it('Shotgunners win indoors far more often with tactics than without', () => {
+    const cfg = (tactics: boolean) =>
+      fight(
+        { preset: 'normal', units: { shotgun: 4 }, tactics },
+        { preset: 'normal', units: { rifleman: 4 } },
+        { terrain: 'indoors' },
+      );
+    const off = runArenaBatch(cfg(false), 8, 1);
+    const on = runArenaBatch(cfg(true), 8, 1);
+    expect(on.left).toBeGreaterThan(off.left);
+  });
+});

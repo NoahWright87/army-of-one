@@ -6,7 +6,10 @@
  *   npm run arena                          # every scenario, 20 fights each
  *   npm run arena -- --runs 40 --only snipers-town,snipers-open --stats
  *   npm run arena -- --left rifleman:5,medic:1 --right rifleman:6 --terrain town --size large
- *                    --weather fog --presets normal,hard --mines right --stats
+ *                    --weather fog --presets normal,hard --mines right --dug right --stats
+ *   npm run arena -- --tactics both        # (prototype) squad tactics on for: left | right | both
+ *   npm run arena -- --ab                  # tactics AI vs the current AI, same squads, many grounds
+ *                    [--squads rifles,mixed] [--grounds open,town,indoors,rubble,woods,large]
  *   npm run arena -- --json out.json       # also write the results
  *   npm run arena -- --list
  */
@@ -54,6 +57,22 @@ function units(spec: string): Partial<Record<RoleId, number>> {
   return out;
 }
 
+const tacticsFor = arg('tactics');
+// `--tac spacing=0,hunker=false`: tactics knobs to try (on the sides that have tactics).
+const tacTuning: Record<string, number | boolean> = {};
+for (const kv of (arg('tac') ?? '').split(',').filter(Boolean)) {
+  const [k, v] = kv.split('=');
+  tacTuning[k!] = v === 'true' ? true : v === 'false' ? false : Number(v);
+}
+function withTactics(cfg: ArenaConfig, which: string): ArenaConfig {
+  const on = (side: 'left' | 'right') => which === side || which === 'both';
+  return {
+    ...cfg,
+    left: { ...cfg.left, tactics: on('left'), tacticsTuning: tacTuning },
+    right: { ...cfg.right, tactics: on('right'), tacticsTuning: tacTuning },
+  };
+}
+
 let scenarios: ArenaScenario[];
 if (arg('left') || arg('right')) {
   const [lp, rp] = (arg('presets') ?? 'normal,normal').split(',') as [ArenaPreset, ArenaPreset];
@@ -65,8 +84,16 @@ if (arg('left') || arg('right')) {
   const mines = arg('mines') as BarrierSides | undefined;
   if (mines && !BARRIER_SIDES.includes(mines)) throw new Error(`mines ${mines}`);
   const cfg: ArenaConfig = {
-    left: { preset: lp, units: units(arg('left') ?? 'rifleman:1') },
-    right: { preset: rp, units: units(arg('right') ?? 'rifleman:1') },
+    left: {
+      preset: lp,
+      units: units(arg('left') ?? 'rifleman:1'),
+      ...(arg('dug') === 'left' ? { dugIn: true } : {}),
+    },
+    right: {
+      preset: rp,
+      units: units(arg('right') ?? 'rifleman:1'),
+      ...(arg('dug') === 'right' ? { dugIn: true } : {}),
+    },
     barriers: {},
     ...(terrain ? { terrain: terrain as ArenaConfig['terrain'] } : {}),
     ...(weather ? { weather: weather as ArenaConfig['weather'] } : {}),
@@ -119,9 +146,74 @@ const results: unknown[] = [];
 let passed = 0;
 let judged = 0;
 const t0 = Date.now();
+if (flag('ab')) {
+  // The tactics AI against the current one: the same squad on both sides, each AI on each side
+  // half the time (no side bias), on every ground.
+  const squads: Record<string, Partial<Record<RoleId, number>>> = {
+    rifles: { rifleman: 6 },
+    mixed: { rifleman: 2, smg: 1, gunner: 1, sniper: 1, grenadier: 1, medic: 1, shotgun: 1 },
+    shotguns: { shotgun: 4, rifleman: 2 },
+    support: { rifleman: 3, shield: 1, medic: 1, gunner: 1 },
+  };
+  const grounds: Partial<ArenaConfig>[] = [
+    {},
+    { terrain: 'rubble' },
+    { terrain: 'town' },
+    { terrain: 'woods', weather: 'fog' },
+    { terrain: 'indoors' },
+    { size: 'large' },
+  ];
+  const presets = (arg('presets') ?? 'normal').split(',') as ArenaPreset[];
+  let total = 0;
+  let newWins = 0;
+  let oldWins = 0;
+  for (const preset of presets) {
+    const onlySquads = arg('squads')?.split(',');
+    const onlyGrounds = arg('grounds')?.split(',');
+    for (const [name, units] of Object.entries(squads)) {
+      if (onlySquads && !onlySquads.includes(name)) continue;
+      for (const g of grounds) {
+        if (onlyGrounds && !onlyGrounds.includes(g.terrain ?? (g.size ? 'large' : 'open')))
+          continue;
+        const base: ArenaConfig = {
+          left: { preset, units },
+          right: { preset, units },
+          barriers: {},
+          ...g,
+        };
+        const half = Math.max(1, Math.round(runs / 2));
+        const a = runArenaBatch(withTactics(base, 'left'), half, firstSeed);
+        const b = runArenaBatch(withTactics(base, 'right'), half, firstSeed);
+        const won = a.left + b.right;
+        const lost = a.right + b.left;
+        total += half * 2;
+        newWins += won;
+        oldWins += lost;
+        const where = [g.terrain ?? 'open', g.size ?? '', g.weather ?? '']
+          .filter(Boolean)
+          .join(' ');
+        console.log(
+          `${preset.padEnd(7)} ${name.padEnd(9)} ${where.padEnd(14)} tactics ${won}–${lost} current` +
+            ` (${half * 2 - won - lost} draws)`,
+        );
+      }
+    }
+  }
+  console.log(
+    `\ntactics AI won ${newWins}, current AI won ${oldWins}, of ${total} fights` +
+      ` (${pct(newWins / total).trim()} vs ${pct(oldWins / total).trim()})`,
+  );
+  process.exit(0);
+}
+
 for (const s of scenarios) {
   const stats: ArenaStats = emptyArenaStats();
-  const b = runArenaBatch(s.cfg, runs, firstSeed, stats);
+  const b = runArenaBatch(
+    tacticsFor ? withTactics(s.cfg, tacticsFor) : s.cfg,
+    runs,
+    firstSeed,
+    stats,
+  );
   const left = b.left / runs;
   const right = b.right / runs;
   rates.set(s.id, left);

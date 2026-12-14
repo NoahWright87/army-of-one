@@ -37,7 +37,7 @@ const T = {
   trench: { w: 40, len: 180, gap: 60 },
   woods: { step: 120, bush: 0.62, rock: 0.1 },
   rubble: { step: 115, fill: 0.75 },
-  mines: { cols: 3, step: 105, jitter: 30 },
+  mines: { cols: 3, step: 140, jitter: 30 },
 };
 
 const SIZES: Readonly<Record<CoverMaterial | 'rock', { w: number; h: number }>> = {

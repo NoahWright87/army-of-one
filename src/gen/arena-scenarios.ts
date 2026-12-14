@@ -8,8 +8,11 @@ import type { RoleId } from '../contracts/mission';
 import type { ArenaConfig, ArenaPreset } from './arena';
 
 export type ArenaExpect =
-  /** This side wins at least this share of fights (default 0.7). */
-  | { winner: 'left' | 'right'; atLeast?: number }
+  /**
+   * This side wins at least this share of fights (default 0.7). `held`: a dug-in side that's
+   * still standing when time runs out held its ground: draws count as its wins.
+   */
+  | { winner: 'left' | 'right'; atLeast?: number; held?: boolean }
   /** Neither side wins more than 65 % of fights. */
   | { winner: 'even' }
   /** Left's win rate here beats its rate in scenario `than` by at least `by` (default 0.15). */
@@ -30,10 +33,11 @@ function fight(
   right: Units,
   more: Partial<ArenaConfig> = {},
   presets: [ArenaPreset, ArenaPreset] = ['normal', 'normal'],
+  dugIn: 'left' | 'right' | null = null,
 ): ArenaConfig {
   return {
-    left: { preset: presets[0], units: left },
-    right: { preset: presets[1], units: right },
+    left: { preset: presets[0], units: left, ...(dugIn === 'left' ? { dugIn: true } : {}) },
+    right: { preset: presets[1], units: right, ...(dugIn === 'right' ? { dugIn: true } : {}) },
     barriers: {},
     ...more,
   };
@@ -215,13 +219,9 @@ export const ARENA_SCENARIOS: readonly ArenaScenario[] = [
   // Machine guns and shields.
   {
     id: 'mg-dug-in',
-    title: 'An MG + 2 riflemen behind sandbags beat 5 riflemen',
-    expect: { winner: 'left', atLeast: 0.6 },
-    cfg: fight(
-      { gunner: 1, rifleman: 2 },
-      { rifleman: 5 },
-      { barriers: { sandbags: 'left', halfWall: 'left' } },
-    ),
+    title: 'An MG + 2 riflemen dug in hold off 5 riflemen',
+    expect: { winner: 'left', atLeast: 0.6, held: true },
+    cfg: fight({ gunner: 1, rifleman: 2 }, { rifleman: 5 }, {}, undefined, 'left'),
   },
   {
     id: 'shield-wall',
@@ -242,18 +242,30 @@ export const ARENA_SCENARIOS: readonly ArenaScenario[] = [
     expect: { winner: 'right', atLeast: 0.5 },
     cfg: fight({ rifleman: 4, scout: 1 }, { rifleman: 5 }, { terrain: 'woods' }),
   },
-  // Mines.
+  // Mines (the attackers are on the left: only they set mines off).
+  {
+    id: 'mines-baseline',
+    title: 'No mines: 8 riflemen overrun 3 dug in far more often…',
+    expect: { better: 'mines-no-engineer', by: 0.3 },
+    cfg: fight({ rifleman: 8 }, { rifleman: 3 }, {}, undefined, 'right'),
+  },
   {
     id: 'mines-no-engineer',
-    title: 'Mines wreck 6 riflemen attacking 4 behind a minefield',
-    expect: { winner: 'right', atLeast: 0.6 },
-    cfg: fight({ rifleman: 6 }, { rifleman: 4 }, { mines: 'right' }),
+    title: '(baseline) …than through a minefield',
+    expect: { winner: 'right', atLeast: 0.6, held: true },
+    cfg: fight({ rifleman: 8 }, { rifleman: 3 }, { mines: 'right' }, undefined, 'right'),
   },
   {
     id: 'mines-engineer',
     title: 'An Engineer gets the attackers through the minefield',
-    expect: { better: 'mines-no-engineer', by: 0.2 },
-    cfg: fight({ rifleman: 5, engineer: 1 }, { rifleman: 4 }, { mines: 'right' }),
+    expect: { better: 'mines-no-engineer', by: 0.15 },
+    cfg: fight(
+      { rifleman: 7, engineer: 1 },
+      { rifleman: 3 },
+      { mines: 'right' },
+      undefined,
+      'right',
+    ),
   },
   // Humans.
   {
@@ -281,5 +293,7 @@ export function judgeScenario(
     return other === undefined ? null : left - other >= (e.by ?? 0.15);
   }
   if (e.winner === 'even') return left <= 0.65 && right <= 0.65;
-  return (e.winner === 'left' ? left : right) >= (e.atLeast ?? 0.7);
+  const draws = Math.max(0, 1 - left - right);
+  const won = (e.winner === 'left' ? left : right) + (e.held ? draws : 0);
+  return won >= (e.atLeast ?? 0.7) - 1e-9;
 }

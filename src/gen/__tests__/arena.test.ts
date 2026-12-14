@@ -204,7 +204,7 @@ describe('arena terrain, sizes and minefields', () => {
 
   it('lays minefields on the halves asked for, clear of cover and walls', () => {
     const right = arenaMap(setup({ mines: 'right', terrain: 'rubble' }));
-    expect(right.mines!.length).toBeGreaterThan(10);
+    expect(right.mines!.length).toBeGreaterThan(6);
     expect(right.mines!.every((m) => m.position.x > ARENA_W / 2)).toBe(true);
     const both = arenaMap(setup({ mines: 'both' }));
     expect(both.mines!.length).toBe(2 * arenaMap(setup({ mines: 'left' })).mines!.length);
