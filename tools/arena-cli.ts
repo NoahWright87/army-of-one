@@ -169,6 +169,8 @@ if (flag('ab')) {
   const squads: Record<string, Partial<Record<RoleId, number>>> = {
     rifles: { rifleman: 6 },
     rifles10: { rifleman: 10 },
+    mg: { gunner: 1, rifleman: 3 },
+    bazooka: { bazooka: 2, rifleman: 2 },
     mixed: { rifleman: 2, smg: 1, gunner: 1, sniper: 1, grenadier: 1, medic: 1, shotgun: 1 },
     shotguns: { shotgun: 4, rifleman: 2 },
     support: { rifleman: 3, shield: 1, medic: 1, gunner: 1 },

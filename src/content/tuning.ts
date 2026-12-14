@@ -82,6 +82,10 @@ export interface AiTactics {
   cohesionMeters: number;
   /** With nothing in view, fires at what a squadmate nearby is fighting (or falling back from). */
   supportFire: boolean;
+  /** A set-up Machine Gunner (on its tripod) aims this × steadier than on foot. */
+  mountedAimScale: number;
+  /** A Machine Gunner with a target in reach sets up where it stands unless cover is this near. */
+  nestReach: number;
 }
 
 /**
@@ -1346,6 +1350,8 @@ export const DEFAULT_TUNING: Tuning = {
       cohesion: true,
       cohesionMeters: 8, // TUNE
       supportFire: true,
+      mountedAimScale: 0.4, // TUNE
+      nestReach: meters(2), // TUNE
     },
   },
   separation: {

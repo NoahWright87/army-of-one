@@ -698,8 +698,12 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // hold their spot on overwatch while squadmates are in the fight.
   if (anchor && tac && !ai.wounded) {
     // In cover, or with none close by: fire from here (an MG still digs in first, to mount).
-    const nearCover = coverSpot && distance(s, coverSpot) <= t.coverSprintRadius;
-    if (p.targetVisible && threatD <= range * 0.95 && (covered || !nearCover)) {
+    const nearCover =
+      coverSpot &&
+      distance(s, coverSpot) <= (s.roleId === 'gunner' ? tac.nestReach : t.coverSprintRadius);
+    // A Machine Gunner set up reaches further (across cover, [D158]).
+    const reach = s.roleId === 'gunner' ? range * world.tuning.mg.coverRangeMultiplier : range;
+    if (p.targetVisible && threatD <= reach * 0.95 && (covered || !nearCover)) {
       scores.engage = Math.max(scores.engage, 1.15);
       scores.retreat = Math.min(scores.retreat, 0.5);
     } else if (tac.coordinate && p.targetPos && threatD <= range * 1.1) {
@@ -1673,7 +1677,10 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
         world.tuning[proj].speed / 60,
       );
     }
-    aim = Math.atan2(at.y - s.y, at.x - s.x) + ai.aimErr;
+    // (Prototype) On its tripod a Machine Gunner holds its aim steady.
+    const tacAim = tacticsOf(world, s);
+    const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
+    aim = Math.atan2(at.y - s.y, at.x - s.x) + ai.aimErr * steady;
     if (live)
       aim += concealmentAimError(
         world.tuning,
@@ -1691,7 +1698,7 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     // (PHASE16) Worse at range than the player ([D132]).
     if (live && skillOf(world, s).distanceAimError > 0) {
       const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
-      aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live)) / 500;
+      aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady) / 500;
     }
     // (PHASE12-a) Rockets are very inaccurate against people ([D62]); (PHASE12-b) shells a bit.
     const heavy = roleDef(s.roleId).weapon;
@@ -1921,6 +1928,20 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     fire = false;
   }
   const sprinting = sprint && !(tac && fire && roleDef(s.roleId).weapon === 'shotgun');
+  // (Prototype) A Machine Gunner with tactics deploys wherever it stops to fight, cover or not
+  // (as a player can), instead of only at cover; walking off packs it up again.
+  let stancePress = false;
+  const mgManual = !!tac && roleDef(s.roleId).weapon === 'mg' && !s.drive;
+  if (
+    mgManual &&
+    !s.stance &&
+    move.x === 0 &&
+    move.y === 0 &&
+    (ai.behavior === 'engage' || ai.behavior === 'hold' || ai.behavior === 'cover') &&
+    (live || ai.behavior === 'engage')
+  ) {
+    stancePress = true;
+  }
   // (Prototype) Running back, a harder AI swerves side to side: a moving target is harder to hit.
   if (tac && tac.zigzag > 0 && ai.behavior === 'retreat' && (move.x !== 0 || move.y !== 0)) {
     const ml = Math.hypot(move.x, move.y);
@@ -1940,6 +1961,8 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     interact: false,
     ...(sprinting ? { sprint: true } : {}),
     ...(aimDistance !== undefined ? { aimDistance } : {}),
+    ...(mgManual ? { autoStance: false } : {}),
+    ...(stancePress ? { stance: true } : {}),
   };
 }
 
