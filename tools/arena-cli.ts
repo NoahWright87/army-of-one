@@ -6,6 +6,7 @@
  *   npm run arena                          # every scenario, 20 fights each
  *   npm run arena -- --runs 40 --only snipers-town,snipers-open --stats
  *   npm run arena -- --left rifleman:5,medic:1 --right rifleman:6 --terrain town --size large
+ *                    [--barriers sandbags,crate,halfWall]   # on both halves
  *                    --weather fog --presets normal,hard --mines right --dug right --stats
  *   npm run arena -- --tactics both        # (prototype) squad tactics on for: left | right | both
  *   npm run arena -- --ab                  # tactics AI vs the current AI, same squads, many grounds
@@ -94,7 +95,13 @@ if (arg('left') || arg('right')) {
       units: units(arg('right') ?? 'rifleman:1'),
       ...(arg('dug') === 'right' ? { dugIn: true } : {}),
     },
-    barriers: {},
+    // `--barriers sandbags,crate,halfWall`: those barriers on both halves.
+    barriers: Object.fromEntries(
+      (arg('barriers') ?? '')
+        .split(',')
+        .filter(Boolean)
+        .map((b) => [b, 'both']),
+    ),
     ...(terrain ? { terrain: terrain as ArenaConfig['terrain'] } : {}),
     ...(weather ? { weather: weather as ArenaConfig['weather'] } : {}),
     ...(arg('size') === 'large' ? { size: 'large' as const } : {}),

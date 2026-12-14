@@ -240,6 +240,32 @@ Also fixed: friendly vehicles only hurt each other above `drive.friendlyRamMinSp
 take no ram damage ([D192]); AI vehicles give way to ours ahead (ten trucks used to deal ~35k
 damage to each other in the first 10 s; now ~2k); arena starts are spread out.
 
+## Round 3: set-up weapons, pot shots, bazookas vs a Tank
+
+Arena A/B, Normal, 100 fights a cell, mg / mixed / support squads on open, cover, rubble and town.
+
+| Change (knob in `tuning.ai.tactics`) | Effect |
+|---|---|
+| MG deploys by choice whenever it stops to fight, hold or take cover; reaches out to its mounted range | MG squad 51 % → 58 % |
+| `mountedAimScale` 0.4: steadier aim on the tripod | MG on cover 54 % → 62 %, rubble 43 % → 53 % |
+| `nestReach`: set up where it stands unless cover is 2 m away | no measurable effect (kept: it's what a player does) |
+| `setupLingerSeconds` 2: set up and fired lately, stay set up (MG, Mortar, Sniper prone; not indoors) | **61 % → 67 %** vs 25 %; snipers in the open 70 % → 82 %. 4 s: 65 % |
+| `potShots`: in cover, target ducked out of sight, step out ≤ 2 m, fire (one rocket, or 0.6 s), step back | neutral overall (59 % vs 60 % off); it fires in ~6 % of bazooka samples on cover |
+| Rockets don't fire into a barrier in the way; a peek looks for a clear lane | rockets reaching the Tank on cover ground 45 % → 50 % |
+| `seekSight`: in the open with a known foe in reach but unseen (or shot at by one), move, don't stand | bazookas vs Tank on cover 10 % → 18 % |
+| A vehicle with tactics never takes infantry cover | no measurable effect |
+
+All of it: **tactics 67 % vs current 25 %** on those squads (every cell positive; the MG squad
+on cover 79 %).
+
+Bazookas vs a Tank (3 Bazookas + 2 riflemen, tactics both): open 40–45 %, cover 18 %, rubble
+~2 %. The fights are close (1000 HP Tank, ~200 per rocket; one survived on 4 HP), but the
+Tank sees and fires first: shell range 800 vs rocket 700, both see ~600, and a Tank parked by a
+barrier sees over it while the bazookas further back don't. Options in [Q73] (8).
+
+Scenarios to re-calibrate: the minefield pair now fails (`seekSight` makes the attackers clear
+the 3 dug-in defenders more often, minefield or not).
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

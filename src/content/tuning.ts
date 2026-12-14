@@ -86,6 +86,20 @@ export interface AiTactics {
   mountedAimScale: number;
   /** A Machine Gunner with a target in reach sets up where it stands unless cover is this near. */
   nestReach: number;
+  /**
+   * Pot shots: in cover with its target ducked out of sight, it steps out (up to `peekMeters`) to
+   * where it can see it, fires (one rocket / shell / grenade, or `peekBurstSeconds` of bullets),
+   * and steps back. At most every `peekRestSeconds`; a peek gives up after `peekMaxSeconds`.
+   */
+  potShots: boolean;
+  /** In the open with a known foe in reach but out of sight (or shot at by one): move, don't wait. */
+  seekSight: boolean;
+  /** Set up (deployed / prone) and fired within this many seconds: it stays set up. */
+  setupLingerSeconds: number;
+  peekMeters: number;
+  peekBurstSeconds: number;
+  peekRestSeconds: number;
+  peekMaxSeconds: number;
 }
 
 /**
@@ -1352,6 +1366,13 @@ export const DEFAULT_TUNING: Tuning = {
       supportFire: true,
       mountedAimScale: 0.4, // TUNE
       nestReach: meters(2), // TUNE
+      potShots: true,
+      seekSight: true,
+      setupLingerSeconds: 2, // TUNE: err on staying set up too long
+      peekMeters: 2, // TUNE
+      peekBurstSeconds: 0.6, // TUNE
+      peekRestSeconds: 1.5, // TUNE
+      peekMaxSeconds: 2.5, // TUNE
     },
   },
   separation: {

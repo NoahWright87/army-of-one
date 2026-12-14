@@ -1154,7 +1154,11 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   they made basic training's R1C and R4 stations harder (enemies find and press a wounded
   player sooner). Turning tactics on in the campaign brings them with it: basic training will
   need a look then. (7) The arena's HUMAN preset (an AI with a player's stats and no handicaps):
-  rename it, or remove it and its scenario?
+  rename it, or remove it and its scenario? (8) Bazookas vs a Tank: the Tank sees and fires
+  first (shell range 800 vs rocket 700, both see ~600), so 3 Bazookas + 2 riflemen win only
+  40–45 % in the open and less around cover. A single Bazooka is not meant to kill a Tank (owner,
+  2026-12). Levers: vehicles easier to spot (a ×1.4 visibility on vehicles gave the bazookas
+  +10 % in the open), rocket range nearer the shell's, or leave the Tank this strong.
 
 - **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
   (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)
