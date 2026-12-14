@@ -146,7 +146,8 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
         const s = soldier(id);
         // "Contact, over there!": the cry points at whoever did it, when it's the other side.
         const by = soldier(e.by);
-        const source = by && by !== s && s && teamOf(by) !== teamOf(s) ? { x: by.x, y: by.y } : null;
+        const source =
+          by && by !== s && s && teamOf(by) !== teamOf(s) ? { x: by.x, y: by.y } : null;
         if (s && s.ai) {
           out.push({
             kind: 'shout',

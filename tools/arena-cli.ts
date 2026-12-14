@@ -193,7 +193,10 @@ if (flag('ab')) {
     for (const [name, units] of Object.entries(squads)) {
       if (onlySquads && !onlySquads.includes(name)) continue;
       for (const g of grounds) {
-        if (onlyGrounds && !onlyGrounds.includes(g.name ?? g.terrain ?? (g.size ? 'large' : 'open')))
+        if (
+          onlyGrounds &&
+          !onlyGrounds.includes(g.name ?? g.terrain ?? (g.size ? 'large' : 'open'))
+        )
           continue;
         const base: ArenaConfig = {
           left: { preset, units },
