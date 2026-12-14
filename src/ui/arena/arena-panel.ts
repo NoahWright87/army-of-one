@@ -67,6 +67,9 @@ const css = `
 .aoo-arena .side.left { border-color: #3b6fb6; }
 .aoo-arena .side.right { border-color: #b64a3b; }
 .aoo-arena .side header { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.aoo-arena .side header { gap: 4px; }
+.aoo-arena .side header button { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+.aoo-arena .side header select { flex: none; }
 .aoo-arena select { background: #20262d; color: inherit; border: 1px solid #39414a; border-radius: 6px;
   padding: 3px 6px; font: inherit; }
 .aoo-arena .roles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
@@ -353,7 +356,7 @@ export class ArenaPanel {
     head.append(dug);
     if (which === 'right') {
       // Mirror match-ups in one tap: Red gets Blue's troops (its own preset and brain stay).
-      const copy = el('button', '', '= 🟦');
+      const copy = el('button', '', '=🟦');
       copy.title = str('arena.copyBlue');
       copy.onclick = () => {
         s.units = { ...this.cfg.left.units };
