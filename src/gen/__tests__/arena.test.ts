@@ -129,13 +129,38 @@ describe('dev arena (PHASE17, [D142])', () => {
     expect(b.right).toBeGreaterThanOrEqual(5);
   });
 
-  it('everyone springs into action at once', () => {
+  it('everyone heads off to a rally point within half a second', () => {
     const w = createArenaWorld(cfg(10, 10), 3);
     const start = new Map(w.state.soldiers.map((x) => [x.id, { x: x.x, y: x.y }]));
-    for (let i = 0; i < 5; i++) arenaStep(w);
+    for (let i = 0; i < 30; i++) arenaStep(w);
     for (const x of w.state.soldiers) {
       const p = start.get(x.id)!;
       expect(Math.hypot(x.x - p.x, x.y - p.y), x.id).toBeGreaterThan(3);
     }
+  });
+
+  it('a Sniper that goes prone on a Sniper gets a shot off', () => {
+    const w = createArenaWorld(
+      {
+        left: { preset: 'normal', units: { sniper: 1 } },
+        right: { preset: 'normal', units: { sniper: 1 } },
+        barriers: {},
+      },
+      1,
+    );
+    for (let i = 0; i < 60 * 20; i++) arenaStep(w);
+    expect(w.state.soldiers.some((s) => s.lastFiredTick !== undefined)).toBe(true);
+  });
+
+  it('a wounded soldier gets back to patrolling once it has healed', () => {
+    const w = createArenaWorld(cfg(1, 0), 1);
+    const s = w.state.soldiers.find((x) => x.ai)!;
+    arenaStep(w);
+    s.hp = 5;
+    for (let i = 0; i < 30; i++) arenaStep(w);
+    expect(s.ai!.wounded).toBe(true);
+    s.hp = w.tuning.soldier.maxHp;
+    for (let i = 0; i < 30; i++) arenaStep(w);
+    expect(s.ai!.wounded).toBe(false);
   });
 });

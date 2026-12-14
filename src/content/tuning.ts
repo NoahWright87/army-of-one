@@ -586,6 +586,16 @@ export interface Tuning {
     sleepRoamTicks: number;
     /** After being shaken, a soldier doesn't advance again for this long. */
     cautiousSeconds: number;
+    /**
+     * (PHASE24) A wounded soldier is well again once its HP is back above its retreat share +
+     * this: it stops hanging back and roams / fights as before.
+     */
+    woundedRecoverMargin: number;
+    /**
+     * (PHASE24) A soldier that started setting up to fire (Sniper prone, MG or Mortar deployed)
+     * keeps engaging until it has fired once, for at most this long (a grenade still sends it off).
+     */
+    setupShotSeconds: number;
     /** Squadmates within this of a hurt ally may come to protect it. */
     protectRadius: number;
     /** A squad below this share of its strength (HP of everyone it started with) routs… */
@@ -1251,6 +1261,8 @@ export const DEFAULT_TUNING: Tuning = {
     attackedSeconds: 3, // TUNE
     sleepRoamTicks: 20, // TUNE
     cautiousSeconds: 8, // TUNE
+    woundedRecoverMargin: 0.25, // TUNE
+    setupShotSeconds: 2.5, // TUNE: prone/deploy + the swap + a shot
     protectRadius: 450, // TUNE
     routStrength: 0.4, // TUNE
     healthyStrength: 0.6, // TUNE

@@ -300,7 +300,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   side by role, HUMAN / CPU presets, barrier buttons (each kind off / left / right / both halves,
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for
   win rates
-  (`src/gen/arena.ts`). The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
+  (`src/gen/arena.ts`). No arena-only AI: both squads share an X of 9 rally points (corners,
+  arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
   Spawn points carry an `approach` path: new soldiers and echoes run in along it during the
   lead-in (`src/render/run-in.ts`, drawn by the battle scene; for show only, [D112]).
 - World map generator (PHASE13-c): `?scene=world[&seed=N]` (title-screen link). The whole board

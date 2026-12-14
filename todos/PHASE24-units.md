@@ -106,3 +106,10 @@ Sidecar bike, troop transport, aircraft + AA, boats. The Logistics officer is pa
   `tuning.medic.auraRadius` (itself included): × `regenMultiplier`, × `delayMultiplier` wait;
   outside an aura a Medic regens × `ownRegenMultiplier`. Nothing is drawn for the aura yet.
 - The scripted driver has a `lob` step.
+
+- Arena AI: the radar and the walk-to-the-middle are gone; both squads patrol `ARENA_RALLY` (an X of
+  9 points), each soldier starting at a random one on its own half. Shared AI fixes found there:
+  a soldier settling into a stance (Sniper going prone) stays engaged and keeps its target in sight
+  until its first shot (`ai.setupShotSeconds`); the wounded flag clears once health is back above
+  the retreat line + `ai.woundedRecoverMargin`, so survivors patrol again. Sniper mirrors still draw
+  sometimes (both prone, both hidden), as do Scout fights.
