@@ -580,7 +580,11 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     !covered &&
     coverSpot &&
     !ai.wounded &&
-    distance(s, coverSpot) <= t.coverSprintRadius * 1.5
+    distance(s, coverSpot) <= t.coverSprintRadius * 1.5 &&
+    // Not a spot a squadmate already holds (they'd only crowd each other off it).
+    !world.state.soldiers.some(
+      (o) => o !== s && o.ai && o.team === s.team && isEligible(o) && distance(o, coverSpot!) < 60,
+    )
   ) {
     scores.cover = Math.max(scores.cover, 0.95);
   }
