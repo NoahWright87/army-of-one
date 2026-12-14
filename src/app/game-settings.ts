@@ -47,6 +47,8 @@ export const INPUT_SETTING_IDS = {
   autoFire: 'input.autoFire',
   /** (PHASE12-d) Touch aiming without auto-aim: 'tap' (touch the field) or 'stick'. */
   touchAim: 'input.touchAim',
+  /** Touch aiming: the reticle sits this many px above the finger, so it isn't hidden. */
+  touchAimOffset: 'input.touchAimOffset',
 } as const;
 
 /** (PHASE12-d) Auto-aim per role (on by default for every role). */
@@ -100,6 +102,16 @@ export function inputSettingDefs(): SettingDef[] {
         { value: 'tap', label: str('settings.input.touchAim.tap') },
         { value: 'stick', label: str('settings.input.touchAim.stick') },
       ],
+    },
+    {
+      id: INPUT_SETTING_IDS.touchAimOffset,
+      group: G,
+      label: str('settings.input.touchAimOffset'),
+      type: 'number',
+      default: 50,
+      min: 0,
+      max: 120,
+      step: 1,
     },
     // (PHASE12-d) Auto-aim per role: turn it off for, say, the Bazooka and aim by hand.
     ...ROLES.map((r): SettingDef => ({

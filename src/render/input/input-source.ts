@@ -22,4 +22,29 @@ export interface InputSource {
   manualAim?(): boolean;
   /** (07-b) Auto-aim: the current target (present only on auto-aim sources). */
   aimTarget?(): Vec2 | null;
+  /**
+   * (aim test) Where the hand is aiming on screen right now (canvas px): the mouse, or a finger
+   * on the reticle. Null when the aim isn't a screen point (auto-aim, aim stick, drag, no finger).
+   */
+  aimScreen?(): Vec2 | null;
+  /**
+   * Touch: the finger on the giant aim stick (the whole screen, `stickLookView`), each axis
+   * −1..1. Null when no finger aims that way.
+   */
+  aimStick?(): Vec2 | null;
+  /**
+   * Touch, tap aim: the (lifted) finger from the screen centre in short half-screens (not
+   * clamped); the camera puts the reticle right there (`fingerLookView`). Null: no finger.
+   */
+  aimFinger?(): Vec2 | null;
+}
+
+/** (aim test) A scene that can map a screen point to its settled aim point (`screenAimWorld`). */
+export interface AimHost {
+  /** Null: use the camera as it is now. */
+  aimWorldAt?(px: number, py: number): Vec2 | null;
+  /** Touch: how far the giant aim stick's edge aims right now (`stickReach`); null: unknown. */
+  aimReach?(): number | null;
+  /** Touch, tap aim: the world point a finger at `v` aims at (`fingerAimWorld`); null: unknown. */
+  fingerAimWorld?(pos: Vec2, v: Vec2): Vec2 | null;
 }
