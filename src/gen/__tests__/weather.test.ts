@@ -1,11 +1,35 @@
 import { expect, it } from 'vitest';
 import { parseWorldMissionId, worldMissionId } from '../mission-id';
-import { generateWeather, iceForLevel, weatherForLevel } from '../weather';
+import { climatesForRegions, conditionsForLevel, generateWeather } from '../weather';
 
-it('rolls all five campaign weather conditions deterministically', () => {
-  const rolls = () => Array.from({ length: 100 }, (_, level) => weatherForLevel(39, level));
-  expect(rolls()).toEqual(rolls());
-  expect(new Set(rolls())).toEqual(new Set([undefined, 'fog', 'rain', 'thunderstorm', 'snow']));
+it('classifies owned ground without treating a sandy temperate shore as desert', () => {
+  const ground = ['HHSSNNISSGDGSSSS', 'SHGGNIISSGGGWWWW'];
+  const owner = Int16Array.from('0000111222223333000011122222....', (c) =>
+    c === '.' ? -1 : Number(c),
+  );
+  expect(climatesForRegions(ground, 16, owner, 4)).toEqual([
+    'desert',
+    'winter',
+    'temperate',
+    'desert',
+  ]);
+  expect(climatesForRegions(['HN'], 2, Int16Array.of(0, 0), 1)).toEqual(['desert']);
+});
+
+const climateWeather = [
+  { climate: 'desert', allowed: [undefined, 'rain', 'thunderstorm'] },
+  { climate: 'temperate', allowed: [undefined, 'fog', 'rain', 'thunderstorm'] },
+  { climate: 'winter', allowed: [undefined, 'fog', 'snow'] },
+] as const;
+
+it.each(climateWeather)('rolls only $climate weather deterministically', ({ climate, allowed }) => {
+  const rolls = () =>
+    Array.from({ length: 200 }, (_, level) => conditionsForLevel(39, level, climate));
+  const outcomes = rolls();
+  expect(outcomes).toEqual(rolls());
+  expect(new Set(outcomes.map(({ weather }) => weather))).toEqual(new Set(allowed));
+  expect(outcomes.some(({ ice }) => ice)).toBe(climate === 'winter');
+  expect(outcomes.some(({ weather, ice }) => weather === 'fog' && ice)).toBe(false);
 });
 
 it.each(['fog', 'rain', 'thunderstorm', 'snow'] as const)(
@@ -35,12 +59,10 @@ it('generates deterministic fog banks and seeds storms per level', () => {
   });
 });
 
-it('keeps ice independent of snowfall and preserves either combination in mission IDs', () => {
-  const levels = Array.from({ length: 100 }, (_, index) => index);
-  expect(
-    levels.some((level) => weatherForLevel(39, level) === 'snow' && iceForLevel(39, level)),
-  ).toBe(true);
-  expect(levels.some((level) => !weatherForLevel(39, level) && iceForLevel(39, level))).toBe(true);
+it('freezes on clear and snowy winter days and preserves the mission IDs', () => {
+  const winter = Array.from({ length: 200 }, (_, level) => conditionsForLevel(39, level, 'winter'));
+  expect(winter.some(({ weather, ice }) => weather === 'snow' && ice)).toBe(true);
+  expect(winter.some(({ weather, ice }) => weather === undefined && ice)).toBe(true);
   expect(
     parseWorldMissionId(worldMissionId(39, 2, undefined, { weather: 'snow', ice: true })),
   ).toEqual({

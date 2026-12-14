@@ -432,6 +432,12 @@ export class CampaignView {
     for (const { icon, label } of this.markers(lv))
       legend.append(el('dt', '', icon), el('dd', '', label));
     this.side.append(legend);
+    const climate = el('dl');
+    climate.append(
+      el('dt', '', str('campaign.climate')),
+      el('dd', '', str(`campaign.climate.${lv.climate}`)),
+    );
+    this.side.append(climate);
     if (this.m!.taken.includes(lv.index)) return;
     const info = this.actions.levelInfo(lv.index);
     const facts = el('dl');
