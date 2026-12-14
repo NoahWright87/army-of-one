@@ -55,7 +55,7 @@ jobs:
       - name: Build
         if: env.ACTION != 'closed'
         env:
-          VITE_MULTIPLAYER_WORKER_URL: ${{ secrets.CLOUDFLARE_API_TOKEN && (vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID) && format('https://army-of-one-pr-{0}.{1}.workers.dev', github.event.pull_request.number, vars.CLOUDFLARE_WORKERS_SUBDOMAIN || 'noahwright87') || '' }}
+          VITE_MULTIPLAYER_WORKER_URL: ${{ secrets.CLOUDFLARE_API_TOKEN && (vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID) && format('https://army-of-one-multiplayer.{0}.workers.dev', vars.CLOUDFLARE_WORKERS_SUBDOMAIN || 'noahwright87') || '' }}
         run: |
           set -euo pipefail
           if [ -f package.json ]; then
@@ -167,7 +167,7 @@ jobs:
             body="${marker}
           🚀 **Preview:** ${PAGE}
 
-          Built from ${short}. Handy links: [play](${PAGE}) · [autoplay the Breach story](${PAGE}?dev=1&autoplay=breach-slow,breach-rescue,breach-resume,breach-win&fast=1) · [terrain transitions](${PAGE}?scene=gallery&transitions=1) · [entity gallery](${PAGE}?scene=gallery) · [respawn screen](${PAGE}?screen=respawn&fixture=scrubber)"
+          Built from ${short}. Handy links: [play](${PAGE}) · [arena](${PAGE}?scene=arena) · [autoplay the Breach story](${PAGE}?dev=1&autoplay=breach-slow,breach-rescue,breach-resume,breach-win&fast=1) · [terrain transitions](${PAGE}?scene=gallery&transitions=1) · [entity gallery](${PAGE}?scene=gallery) · [respawn screen](${PAGE}?screen=respawn&fixture=scrubber)"
           else
             body="${marker}
           ⏳ Preview for ${short} was published to the \`gh-pages\` branch but isn't being served yet: ${PAGE}
