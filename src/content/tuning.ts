@@ -80,6 +80,8 @@ export interface AiTactics {
    */
   cohesion: boolean;
   cohesionMeters: number;
+  /** With nothing in view, fires at what a squadmate nearby is fighting (or falling back from). */
+  supportFire: boolean;
 }
 
 /**
@@ -1343,6 +1345,7 @@ export const DEFAULT_TUNING: Tuning = {
       zigzag: 0, // TUNE (Hard: on)
       cohesion: true,
       cohesionMeters: 8, // TUNE
+      supportFire: true,
     },
   },
   separation: {

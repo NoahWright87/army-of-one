@@ -572,6 +572,18 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       scores.cover = Math.max(scores.cover, 0.7 + 0.4 * prof.digIn);
     }
   }
+  // (Prototype) First contact in the open with cover a few steps away: into it, firing on the
+  // way (it walks while it can see its target, so it keeps shooting).
+  if (
+    tac &&
+    p.targetVisible &&
+    !covered &&
+    coverSpot &&
+    !ai.wounded &&
+    distance(s, coverSpot) <= t.coverSprintRadius * 1.5
+  ) {
+    scores.cover = Math.max(scores.cover, 0.95);
+  }
   // (Prototype) Scared in the open: into cover if there's some near, else back.
   if (scared > 0) {
     if (coverSpot) scores.cover = Math.max(scores.cover, scared + 0.05);
@@ -1721,6 +1733,31 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
       (tick + Math.floor(hash01(`${salt(world)}${s.id}:burst`) * (on + off))) % (on + off);
     fire = phase < on;
   }
+  // (Prototype) Covering fire: nothing of its own in view, it fires at what a squadmate nearby is
+  // fighting (in reach, nothing in the way), so a foe pinning one of them takes fire from several.
+  if (
+    !fire &&
+    !live &&
+    tac?.supportFire &&
+    !!gunOf(s, world.tuning) &&
+    ai.behavior !== 'evade' &&
+    ai.behavior !== 'retreat'
+  ) {
+    const spot = mateTarget(world, s);
+    if (
+      spot &&
+      distance(s, spot) <= weaponRange(world, s) * t17.suppressReach &&
+      hasLineOfSight(world, s, spot, 'enemy', s.id)
+    ) {
+      const jitter = hash01(`${salt(world)}${s.id}@${tick}:support`) * 2 - 1;
+      aim = Math.atan2(spot.y - s.y, spot.x - s.x) + jitter * t17.suppressAimError;
+      const on = secondsToTicks(t17.burstSeconds);
+      const off = secondsToTicks(Math.max(t17.burstPauseSeconds, 0.6));
+      const phase =
+        (tick + Math.floor(hash01(`${salt(world)}${s.id}:burst`) * (on + off))) % (on + off);
+      fire = phase < on;
+    }
+  }
   // (Prototype) Grenadiers and Mortars lob at where a foe was last seen, over cover.
   const lobber = roleDef(s.roleId).weapon === 'grenade' || (s.roleId === 'mortar' && !gunOf(s));
   if (
@@ -1867,6 +1904,7 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
       // (PHASE17) Only sprint for cover that's close ([D137]); else walk there shooting.
       (ai.behavior === 'cover' &&
         underFire &&
+        !(tac && live) &&
         !!ai.dest &&
         distance(s, ai.dest) <= world.tuning.ai.coverSprintRadius));
   // (Prototype) Grenadiers throw on the run ([D180]); a Shotgunner's trigger ends its sprint
@@ -1979,4 +2017,31 @@ function aheadOfSquad(world: World, s: SoldierState, threat: Vec2, range: number
     if (d <= myD + 90) level++;
   }
   return near > 0 && level < Math.ceil(near / 2);
+}
+
+/**
+ * (Prototype) What a squadmate near it is fighting: the nearest spot a mate within
+ * `ai.protectRadius` has a foe in view at (seen this half second), or one a mate is falling back
+ * from (seen in the last two). Null if none.
+ */
+function mateTarget(world: World, s: SoldierState): Vec2 | null {
+  const tick = world.state.tick;
+  const r2 = world.tuning.ai.protectRadius ** 2;
+  let best: Vec2 | null = null;
+  let bestD = Infinity;
+  for (const a of world.state.soldiers) {
+    const aa = a.ai;
+    if (a === s || !aa || aa.squad !== s.ai?.squad || !isEligible(a) || !aa.lastSeen) continue;
+    if (distanceSq(a, s) > r2) continue;
+    const age = tick - aa.lastSeen.tick;
+    const fighting = !!aa.targetId && age <= 30;
+    const fleeing = aa.behavior === 'retreat' && age <= 120;
+    if (!fighting && !fleeing) continue;
+    const d = distance(s, aa.lastSeen);
+    if (d < bestD) {
+      bestD = d;
+      best = aa.lastSeen;
+    }
+  }
+  return best;
 }
