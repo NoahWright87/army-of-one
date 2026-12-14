@@ -351,6 +351,17 @@ export class ArenaPanel {
       this.render();
     };
     head.append(dug);
+    if (which === 'right') {
+      // Mirror match-ups in one tap: Red gets Blue's troops (its own preset and brain stay).
+      const copy = el('button', '', '= 🟦');
+      copy.title = str('arena.copyBlue');
+      copy.onclick = () => {
+        s.units = { ...this.cfg.left.units };
+        this.changed();
+        this.render();
+      };
+      head.append(copy);
+    }
     box.append(head);
     const grid = el('div', 'roles');
     const total = () => ROLES.reduce((n, x) => n + (s.units[x.id] ?? 0), 0);

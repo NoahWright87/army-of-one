@@ -767,6 +767,7 @@ export const STRINGS = {
   'arena.weather.roof': 'Roof',
   'arena.mines': 'Minefield (only 🟦 sets mines off)',
   'arena.scenario': '🧪 Scenario…',
+  'arena.copyBlue': 'Same troops as Blue (keeps Red’s CPU level and brain)',
   'arena.dugIn': 'Dig in: this side holds its ground in a line behind sandbags (never moves)',
   'arena.tactics':
     'AI for this side: the current one, or the squad-tactics prototype (hunker, spread out, flank, teamwork)',
