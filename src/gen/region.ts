@@ -24,6 +24,7 @@ import {
   GENERATED_MAP_REV,
   extraContent,
   addPaintedBushes,
+  addPaintedOutcrops,
   addPaintedTrenches,
   paintedMist,
   maskRects,
@@ -464,6 +465,12 @@ export function worldLevelMap(
   if (rows.some((row) => row.includes('U'))) {
     addPaintedBushes(
       maskRects(w, h, cs, (x, y) => inside(x, y) && rows[y]?.[x] === 'U'),
+      content.concealment,
+    );
+  }
+  if (rows.some((row) => row.includes('O'))) {
+    addPaintedOutcrops(
+      maskRects(w, h, cs, (x, y) => inside(x, y) && rows[y]?.[x] === 'O'),
       content.concealment,
     );
   }

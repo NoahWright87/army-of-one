@@ -16,7 +16,10 @@ it('keeps the campaign mission id and terrain aligned across screen orientations
   const portrait = worldLevelMissionId(world, level.index, level.budget, held);
 
   expect(portrait).toBe(landscape);
-  expect(parseWorldMissionId(portrait)?.turns).toBeUndefined();
+  const conditions = parseWorldMissionId(portrait)!;
+  expect(conditions.turns).toBeUndefined();
+  expect(conditions.weather).toBe(level.conditions.weather);
+  expect(Boolean(conditions.ice)).toBe(level.conditions.ice);
 
   const map = generatedMap(portrait, { world })!;
   const origin = worldLevelOrigin(level);
@@ -34,7 +37,9 @@ it('keeps the campaign mission id and terrain aligned across screen orientations
   expect(legacy.height).toBe(map.width);
 });
 
-it.each(['rain', 'thunderstorm'] as const)('loads %s from campaign mission IDs', (weather) => {
+const savedWeather = ['rain', 'thunderstorm', 'snow'] as const;
+
+it.each(savedWeather)('loads %s from campaign mission IDs', (weather) => {
   const world = worldFor(19, false);
   const id = worldMissionId(world.seed, 0, undefined, { weather });
   expect(generatedMap(id, { world })?.weather?.kind).toBe(weather);

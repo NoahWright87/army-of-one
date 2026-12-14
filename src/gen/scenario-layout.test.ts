@@ -119,3 +119,36 @@ it('repainting duplicate water removes its collision without dropping exact lega
   expect(preview.water).toEqual([{ x: 128, y: 0, w: 32, h: 64 }]);
   expect(preview.concealment?.map((piece) => piece.kind)).toEqual(['bush', 'trench']);
 });
+
+it('preserves painted outcrops and keeps them passable in a scenario preview', () => {
+  const draft: ScenarioLayout = {
+    ...newScenarioLayout(),
+    ground: ['GGG', 'GOK', 'GGG'],
+    extent: { width: 192, height: 192 },
+    items: [],
+    spawn: { x: 0, y: 0 },
+  };
+  const imported = parseScenarioLayout(JSON.stringify(draft))!;
+  const preview = scenarioPreviewMap(imported, 'draft')!;
+  expect(preview.ground?.rows[1]).toBe('GOK');
+  expect(preview.concealment).toEqual([
+    {
+      id: 'painted-outcrop-0',
+      kind: 'outcrop',
+      painted: true,
+      rect: { x: 64, y: 64, w: 64, h: 64 },
+    },
+  ]);
+  expect(preview.walls).toEqual([{ x: 128, y: 64, w: 64, h: 64 }]);
+});
+
+it.each(['desert', 'winter'] as const)('opens and plays the %s biome layout', (kind) => {
+  const layout = scenarioTemplate(kind);
+  const imported = parseScenarioLayout(JSON.stringify(layout))!;
+  expect(imported.ground).toEqual(layout.ground);
+  expect(scenarioSpawnProblem(imported)).toBeNull();
+  const preview = scenarioPreviewMap(imported, kind)!;
+  expect(preview.ground?.rows).toEqual(layout.ground);
+  expect(preview.concealment?.some((area) => area.kind === 'outcrop')).toBe(true);
+  expect(preview.water.length > 0).toBe(kind === 'winter');
+});

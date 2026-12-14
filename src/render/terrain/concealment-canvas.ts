@@ -35,6 +35,15 @@ export function canvasConcealmentPainter(ctx: CanvasRenderingContext2D): Conceal
       fill(color, alpha);
       ctx.restore();
     },
+    polygon(points, color, alpha) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(points[0]!.x, points[0]!.y);
+      for (const point of points.slice(1)) ctx.lineTo(point.x, point.y);
+      ctx.closePath();
+      fill(color, alpha);
+      ctx.restore();
+    },
     line(ax, ay, bx, by, color, width) {
       ctx.beginPath();
       ctx.moveTo(ax, ay);

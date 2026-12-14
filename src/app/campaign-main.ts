@@ -27,7 +27,6 @@ import {
 } from '../gen/campaign';
 import { parseWorldMissionId, worldMissionId } from '../gen/mission-id';
 import { worldLevelMap } from '../gen/world';
-import { iceForLevel, weatherForLevel } from '../gen/weather';
 import { CampaignView } from '../ui/campaign/campaign-view';
 import { SEED_TAG_SETTING, seedTagSettingDef, showSeedTag } from '../ui/hud/seed-tag';
 import { SettingsStore } from '../ui/settings/registry';
@@ -144,11 +143,11 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     view.show(
       {
         world,
-        weather: world.levels.map(({ index }) => {
+        weather: world.levels.map(({ index, conditions }) => {
           const saved = parseWorldMissionId(savedMissions.get(index) ?? '');
           return saved
             ? { kind: saved.weather, ice: saved.ice }
-            : { kind: weatherForLevel(world.seed, index), ice: iceForLevel(world.seed, index) };
+            : { kind: conditions.weather, ice: conditions.ice };
         }),
         taken: state.taken,
         attackable: attackable(world, state),

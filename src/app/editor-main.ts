@@ -191,7 +191,13 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
     openTemplate: (template: ScenarioTemplate) =>
       guard(() => {
         const id = freeId(template);
-        const name = str(template === 'hq' ? 'hub.name' : 'map.basic.name');
+        const name = str(
+          template === 'hq'
+            ? 'hub.name'
+            : template === 'basic-training'
+              ? 'map.basic.name'
+              : `scenario.template.${template}`,
+        );
         load(layoutToBlock(scenarioTemplate(template), id, name), { kind: 'new', id });
       }),
     download: () => {

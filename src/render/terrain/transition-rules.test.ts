@@ -3,6 +3,7 @@ import {
   canonicalMask,
   TRANSITION_MASKS,
   terrainEdges,
+  terrainSurfaceRows,
   transitionDistance,
   isPaintedRect,
   N,
@@ -29,13 +30,13 @@ describe('automatic terrain transitions', () => {
     expect(terrainEdges(rows, -1, 0)).toEqual([]);
   });
   it('selects actual neighbouring materials in a stable order at multi-terrain junctions', () => {
-    const rows = Object.freeze(['GRC', 'GDG', 'GGG']);
+    const rows = Object.freeze(['GXC', 'GRC', 'GGG']);
     expect(terrainEdges(rows, 1, 1)).toEqual([
-      { kind: 'G', mask: E | S | W, style: 'natural' },
-      { kind: 'R', mask: N, style: 'hard' },
-      { kind: 'C', mask: NE, style: 'hard' },
+      { kind: 'G', mask: S | W, style: 'surface-spill' },
+      { kind: 'C', mask: E, style: 'paving-joint' },
+      { kind: 'X', mask: N, style: 'wall' },
     ]);
-    expect(rows).toEqual(['GRC', 'GDG', 'GGG']);
+    expect(rows).toEqual(['GXC', 'GRC', 'GGG']);
   });
   it('gives an isolated diagonal a rounded outer corner and a paired edge an inner corner', () => {
     expect(transitionDistance(NW, 0.04, 0.04, 'natural')).toBeGreaterThan(0);
@@ -53,6 +54,67 @@ describe('automatic terrain transitions', () => {
     ]);
     expect(terrainEdges(['KKK', 'KGK', 'KKK'], 1, 1)[0]?.style).toBe('rock');
     expect(terrainEdges(['BBB', 'BWB', 'BBB'], 1, 1)[0]?.style).toBe('hard');
+  });
+  it('keeps pavement shorelines square and gives both materials a waterline', () => {
+    for (const kind of ['C', 'R']) {
+      expect(terrainEdges([kind.repeat(2), 'WW'], 0, 1)).toEqual([
+        { kind, mask: N, style: 'paved-shore' },
+      ]);
+    }
+    expect(transitionDistance(N | W, 0.09, 0.09, 'paved-shore')).toBe(
+      transitionDistance(N | W, 0.09, 0.09, 'hard'),
+    );
+  });
+  it('feathers soil onto pavement without painting pavement back over the soil', () => {
+    for (const soil of ['S', 'D', 'G'])
+      for (const pavement of ['R', 'C']) {
+        const rows = [soil.repeat(2), pavement.repeat(2)];
+        expect(terrainEdges(rows, 0, 0)).toEqual([]);
+        expect(terrainEdges(rows, 0, 1)).toEqual([{ kind: soil, mask: N, style: 'surface-spill' }]);
+      }
+    expect(transitionDistance(N, 0.5, 0.24, 'surface-spill')).toBeGreaterThan(0);
+    expect(transitionDistance(N, 0.5, 0.5, 'surface-spill')).toBeLessThan(0);
+  });
+  it('feathers winter and desert ground and gives ice a frost rim on open water', () => {
+    expect(terrainEdges(['II', 'WW'], 0, 1)).toEqual([{ kind: 'I', mask: N, style: 'ice-bank' }]);
+    expect(terrainEdges(['NN', 'II'], 0, 1)).toEqual([
+      { kind: 'N', mask: N, style: 'surface-spill' },
+    ]);
+    expect(terrainEdges(['SS', 'HH'], 0, 1)).toEqual([
+      { kind: 'S', mask: N, style: 'surface-spill' },
+    ]);
+    expect(terrainEdges(['HH', 'RR'], 0, 1)).toEqual([
+      { kind: 'H', mask: N, style: 'surface-spill' },
+    ]);
+    expect(terrainEdges(['NN', 'RR'], 0, 1)).toEqual([
+      { kind: 'N', mask: N, style: 'surface-spill' },
+    ]);
+    expect(terrainSurfaceRows(['NOON', 'HOOH'])).toEqual(['NNNN', 'HHHH']);
+  });
+  it('draws a square raised wall edge over flat and built ground', () => {
+    for (const ground of ['C', 'R', 'B', 'T', 'W'])
+      expect(terrainEdges(['XX', ground.repeat(2)], 0, 1)).toEqual([
+        { kind: 'X', mask: N, style: 'wall' },
+      ]);
+    expect(transitionDistance(N | W, 0.18, 0.18, 'wall')).toBeLessThan(0);
+    expect(transitionDistance(N, 0.5, 0.09, 'wall')).toBeGreaterThan(0);
+    expect(transitionDistance(N, 0.5, 0.09, 'hard')).toBeLessThan(0);
+  });
+  it('selects a natural bank on every side and around a diagonal corner', () => {
+    expect(terrainEdges(['GGG', 'GWG', 'GGG'], 1, 1)).toEqual([
+      { kind: 'G', mask: N | E | S | W, style: 'shore' },
+    ]);
+    expect(terrainEdges(['GWW', 'WWW', 'WWW'], 1, 1)).toEqual([
+      { kind: 'G', mask: NW, style: 'shore' },
+    ]);
+  });
+  it('infers dirt and sand through connected bushes without changing painted cells', () => {
+    const rows = Object.freeze(['DUUUUS', 'DUUUUS', 'DUUUUS']);
+    expect(terrainSurfaceRows(rows)).toEqual(['DDDSSS', 'DDDSSS', 'DDDSSS']);
+    expect(rows[1]).toBe('DUUUUS');
+    expect(terrainSurfaceRows(['WUW'])).toEqual(['WGW']);
+    const dirt = terrainSurfaceRows(['DDD', 'DUD', 'DDD']);
+    expect(terrainEdges(dirt, 1, 0)).toEqual([]);
   });
   it('only suppresses duplicate terrain rectangles when the entire rect is painted', () => {
     const ground = { cellSize: 64, rows: ['WWGG', 'WWKX'] };

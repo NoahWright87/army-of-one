@@ -121,7 +121,12 @@ export function soldierVisibility(world: World, s: SoldierState): number {
     if (trenchAt(world.map.concealment, s)) visibility *= t.trench.visibility;
     for (const area of world.map.concealment ?? []) {
       const depth = depthInRect(s, area.rect);
-      if (depth < 0 || area.kind !== 'bush') continue;
+      if (depth < 0) continue;
+      if (area.kind === 'outcrop') {
+        visibility *= t.outcrop.visibility;
+        continue;
+      }
+      if (area.kind !== 'bush') continue;
       const fullDepth = Math.min(t.bush.entryDepth, area.rect.w / 2, area.rect.h / 2);
       const share = fullDepth > 0 ? Math.min(1, depth / fullDepth) : 1;
       visibility *= 1 - share * (1 - t.bush.visibility);
@@ -142,6 +147,7 @@ export function soldierVisibility(world: World, s: SoldierState): number {
 export interface SightSettings {
   minVisibility: number;
   bushVisibility: number;
+  outcropVisibility: number;
   mistAttenuation: number;
   fogAttenuation: number;
 }
@@ -150,6 +156,7 @@ export function sightSettings(t: Tuning['concealment']): SightSettings {
   return {
     minVisibility: t.minVisibility,
     bushVisibility: t.bush.visibility,
+    outcropVisibility: t.outcrop.visibility,
     mistAttenuation: t.mistAttenuation,
     fogAttenuation: t.fogAttenuation,
   };
@@ -169,7 +176,7 @@ export function visibilityFrom(
 ): number {
   if (from && atmosphere && !canSeeUnderRoof(atmosphere.map, from, to)) return 0;
   const across = from
-    ? transmissionBetween(from, to, areas, sight.bushVisibility, smoke, base !== undefined) *
+    ? transmissionBetween(from, to, areas, sight, smoke, base !== undefined) *
       atmosphericTransmission(from, to, atmosphere, sight.mistAttenuation, sight.fogAttenuation) *
       (atmosphere && !roofAt(atmosphere.map, from)
         ? weatherSight(atmosphere.map.weather, atmosphere.tick)
@@ -182,7 +189,7 @@ function transmissionBetween(
   from: Vec2,
   to: Vec2,
   areas: readonly ConcealmentArea[] | undefined,
-  bushVisibility: number,
+  sight: SightSettings,
   smoke: readonly SmokeView[] | undefined,
   targetAlreadyConcealed: boolean,
 ): number {
@@ -195,13 +202,14 @@ function transmissionBetween(
   let visibility = 1;
   for (const { kind, rect } of areas ?? []) {
     if (
-      kind !== 'bush' ||
+      (kind !== 'bush' && kind !== 'outcrop') ||
       rectContains(rect, from) ||
       (targetAlreadyConcealed && rectContains(rect, to))
     )
       continue;
     const entry = rayRect(from, dir, rect);
-    if (entry !== null && entry < d) visibility *= bushVisibility;
+    if (entry !== null && entry < d)
+      visibility *= kind === 'outcrop' ? sight.outcropVisibility : sight.bushVisibility;
   }
   for (const cloud of smoke ?? []) {
     const r2 = cloud.radius ** 2;

@@ -1,6 +1,11 @@
 import type Phaser from 'phaser';
 import { TERRAIN_ART } from '../../content/terrain-art';
-import { TERRAIN_LAYERS, terrainEdges, kindAt } from '../terrain/transition-rules';
+import {
+  TERRAIN_LAYERS,
+  terrainEdges,
+  terrainSurfaceRows,
+  kindAt,
+} from '../terrain/transition-rules';
 import {
   buildTerrainAtlas,
   TERRAIN_EDGE_ATLAS_KEY,
@@ -23,7 +28,8 @@ export function drawGround(scene: Phaser.Scene, map: MapDef): void {
     if (!texture) throw new Error('Cannot create terrain transition atlas');
     for (const [name, box] of atlas.frames) texture.add(name, 0, box.x, box.y, box.w, box.h);
   }
-  const { rows, cellSize: cs } = ground;
+  const { cellSize: cs } = ground;
+  const rows = terrainSurfaceRows(ground.rows);
   // Retain cheap repeating strips for interiors. Only boundaries need additional quads.
   const rowsInMap = rows.slice(0, Math.ceil(height / cs));
   const colsInMap = Math.ceil(width / cs);

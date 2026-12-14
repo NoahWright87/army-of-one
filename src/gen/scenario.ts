@@ -11,6 +11,7 @@ import { borderWalls, type MapDef, type Rect } from '../sim/world/map';
 import {
   addBlockContent,
   addPaintedBushes,
+  addPaintedOutcrops,
   addPaintedTrenches,
   emptyContent,
   extraContent,
@@ -64,6 +65,11 @@ export function scenarioMap(
   if (ground.some((row) => row.includes('U')))
     addPaintedBushes(
       maskRects(cols, rows, cs, (x, y) => ground[y]?.[x] === 'U').map(clip),
+      acc.concealment,
+    );
+  if (ground.some((row) => row.includes('O')))
+    addPaintedOutcrops(
+      maskRects(cols, rows, cs, (x, y) => ground[y]?.[x] === 'O').map(clip),
       acc.concealment,
     );
   if (ground.some((row) => row.includes('T')))

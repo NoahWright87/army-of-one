@@ -250,6 +250,7 @@ export interface Tuning {
     mistAttenuation: number;
     fogAttenuation: number;
     bush: { visibility: number; bullet: number; entryDepth: number; entrySpeed: number };
+    outcrop: { visibility: number; bullet: number; speed: number };
     trench: { visibility: number; dodge: number; rimDepth: number; climbSpeed: number };
     smoke: { visibility: number; seconds: number; radiusMultiplier: number };
   };
@@ -973,6 +974,11 @@ export const DEFAULT_TUNING: Tuning = {
       bullet: 0.08, // TUNE
       entryDepth: 26, // TUNE: world units
       entrySpeed: 0.45, // TUNE
+    },
+    outcrop: {
+      visibility: 0.8, // TUNE: partial concealment
+      bullet: 0.55, // TUNE: low rock cover
+      speed: 0.65, // TUNE: infantry movement on broken ground
     },
     trench: {
       visibility: 0.55, // TUNE

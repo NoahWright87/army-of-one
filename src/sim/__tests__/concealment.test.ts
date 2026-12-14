@@ -120,8 +120,24 @@ describe('walkable cover', () => {
     expect(s.hp).toBeLessThan(hp);
   });
 
-  it('rolls a bush once per bullet and lets shots from inside travel out', () => {
-    const w = world(arena({ concealment: [bush] }), { concealment: { bush: { bullet: 1 } } });
+  it('lets infantry cross an outcrop at reduced speed and gives them light concealment', () => {
+    const outcrop: ConcealmentArea = { ...bush, id: 'rocks', kind: 'outcrop' };
+    const w = world(arena({ concealment: [outcrop] }));
+    const id = soldierAt(w, { x: 280, y: 500 });
+    const s = getSoldier(w, id)!;
+    run(w, 10, { [id]: walk(1, 0) });
+    expect(s.x).toBeCloseTo(
+      280 + (10 * w.tuning.soldier.speed * w.tuning.concealment.outcrop.speed) / 60,
+      1,
+    );
+    expect(soldierVisibility(w, s)).toBe(w.tuning.concealment.outcrop.visibility);
+    expect(soldierVisibility(w, s)).toBeGreaterThan(w.tuning.concealment.bush.visibility);
+  });
+
+  it.each(['bush', 'outcrop'] as const)('rolls %s cover once per bullet', (kind) => {
+    const w = world(arena({ concealment: [{ ...bush, kind }] }), {
+      concealment: { [kind]: { bullet: 1 } },
+    });
     const id = soldierAt(w, { x: 500, y: 500 });
     const s = getSoldier(w, id)!;
     const hp = s.hp;

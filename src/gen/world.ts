@@ -29,6 +29,12 @@ import {
 } from './carve';
 import { blockTiles, connect, growBoard, Palette, type GrownCell } from './grow';
 import { clipBlock } from './region';
+import {
+  climatesForRegions,
+  conditionsForLevel,
+  type Climate,
+  type LevelConditions,
+} from './weather';
 
 export interface WorldOptions {
   seed: number;
@@ -39,6 +45,8 @@ export interface WorldOptions {
 /** A level carved from the board: a region of walkable ground ([D109]). */
 export interface WorldLevel extends CarvedLevel {
   kind: 'field' | 'base';
+  climate: Climate;
+  conditions: LevelConditions;
   /** Default enemy budget for this level. */
   budget: number;
   /** Everything on its ground at full strength. */
@@ -101,6 +109,7 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
   const hq = levelAtBlock(owner, tiles.w, 0, hqCol, carving.levels.length);
   const topBand = Math.max(0, ...carving.levels.map((l) => l.band));
   const n = carving.levels.length;
+  const climates = climatesForRegions(tiles.ground, tiles.w, owner, n);
   const levels: WorldLevel[] = carving.levels.map((lv) => {
     let maxBudget = 0;
     for (let br = 0; br < rows; br++) {
@@ -113,8 +122,11 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
     const ramp = n > 1 ? lv.index / (n - 1) : 1;
     let perBlock = t.budgetPerBlockFirst + (t.budgetPerBlockLast - t.budgetPerBlockFirst) * ramp;
     if (base) perBlock *= t.baseBudgetBonus;
+    const climate = climates[lv.index]!;
     return {
       ...lv,
+      climate,
+      conditions: conditionsForLevel(opts.seed, lv.index, climate),
       kind: base ? ('base' as const) : ('field' as const),
       budget: Math.round(Math.min(perBlock * lv.blocks, maxBudget)),
       maxBudget,
