@@ -113,6 +113,7 @@ export type SimEvent =
       y: number;
       radius: number;
       fragments: { angle: number; hitX: number; hitY: number }[];
+      mortar?: true;
     }
   | { kind: 'turretWindup'; tick: Tick; id: string; targetId: string }
   | { kind: 'interacted'; tick: Tick; by: SoldierId; targetId: string }
@@ -153,5 +154,18 @@ export type SimEvent =
       action: 'shot' | 'interact' | 'throw' | 'build';
       distance: number;
     };
+
+export type BlastEvent = Extract<
+  SimEvent,
+  { kind: 'grenadeExploded' | 'rocketExploded' | 'mineDetonated' }
+>;
+
+export function isBlastEvent(event: SimEvent): event is BlastEvent {
+  return (
+    event.kind === 'grenadeExploded' ||
+    event.kind === 'rocketExploded' ||
+    event.kind === 'mineDetonated'
+  );
+}
 
 export type BridgeState = 'down' | 'raising' | 'up' | 'lowering' | 'destroyed';

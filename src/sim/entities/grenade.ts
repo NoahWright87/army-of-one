@@ -295,6 +295,7 @@ function explode(world: World, g: GrenadeEntity): void {
     y: c.y,
     radius: gt.blastRadius,
     fragments,
+    ...(g.mortar ? { mortar: true as const } : {}),
   });
 
   for (const s of st.soldiers) {

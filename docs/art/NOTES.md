@@ -1,5 +1,12 @@
 # Art notes
 
+## Rewindable ground scars
+
+Grenades leave soot using `mine_scorch.png`. Mortars, rockets and mines leave a shallow painted
+crater in soft ground and soot on hard surfaces. The ground layer follows the blast's exact tick
+on the battle tape. Repeated impacts share a mark, and the renderer uses at most 32 pooled sprites
+spread across the viewport. Review both textures in `?scene=gallery&explosions=1`.
+
 ## 2026-12-14 — Phase 24 unit miniatures
 
 Added ally and enemy sculpts for the Scout, Engineer, Mortar, Medic and SMG trooper. Each reuses

@@ -446,9 +446,17 @@ export const IMAGE_ASSETS = {
     'mine_scorch',
     64,
     64,
-    'Scorch mark left where a mine detonated.',
+    'Soot left by a blast on the ground.',
     `${TOPDOWN}. Dark blast scorch decal, 64×64, soft edges.`,
   ),
+  fx_blast_crater: {
+    kind: 'image',
+    file: 'finished/blast_crater.png',
+    size: { w: 128, h: 128 },
+    status: 'final',
+    represents: 'Shallow crater left by a heavy blast in soft ground.',
+    replacementBrief: `${TOPDOWN}. A small earthen depression, dark interior and broken rim.`,
+  } satisfies ImageAssetDef,
   vehicle: img(
     'vehicle',
     96,

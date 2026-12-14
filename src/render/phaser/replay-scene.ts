@@ -127,6 +127,7 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
       { spriteRadius: this.player.world.tuning.soldier.spriteRadius },
     );
     this.highlight = this.add.graphics().setDepth(44);
+    this.worldRenderer.groundScars.play(this.player.blasts);
     this.input.setDefaultCursor('default');
     const f = framing(this.points(), this.config(), this.home());
     this.cam = initialCamera(f);
@@ -272,6 +273,7 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
     const scale = this.services.renderScale?.() ?? 1;
     cam.setZoom(this.cam.zoom * scale);
     cam.centerOn(this.cam.x, this.cam.y);
+    this.worldRenderer.groundScars.play(this.player.blasts);
     this.worldRenderer.render({
       alpha: this.player.ended ? 1 : alpha,
       nowMs: time,

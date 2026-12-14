@@ -73,6 +73,7 @@ import { vehicleMiniature } from '../vehicle-miniatures';
 import { INFANTRY_BASE_SCALE, INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 import { flagHeights } from '../../sim/entities/capture-point';
 import { FreeList, KeyedPool } from './pool';
+import { GroundScarLayer } from './ground-scar-layer';
 import type { SoundBank } from './sound-bank';
 
 /** (PHASE12-b) Vehicle body radii for drawing (the sim's are `tuning.drive.*.bodyRadius`). */
@@ -107,6 +108,8 @@ export interface RenderFrame {
   nowMs: number;
   liveId: string | null;
   pointer: Vec2 | null;
+  /** The displayed tape tick while scrubbing between two sampled views. */
+  scarTick?: number;
 }
 
 interface Effect {
@@ -231,6 +234,7 @@ export class WorldRenderer {
   onCue: (cue: Cue) => void = () => {};
   /** Soldiers' chatter (words over heads; not recorded, see worldtext/barks.ts). */
   readonly speech: WorldSpeech;
+  readonly groundScars: GroundScarLayer;
   private lastPointer: Vec2 | null = null;
 
   constructor(
@@ -243,6 +247,8 @@ export class WorldRenderer {
   ) {
     this.cur = initialView;
     this.prev = initialView;
+    this.groundScars = new GroundScarLayer(scene, map);
+    this.groundScars.record(initialView.events);
     this.projectileTrails.record(initialView.tick, projectilePositions(initialView));
     const img = (depth: number) => () =>
       skipNoOpSetters(scene.add.image(0, 0, '__DEFAULT').setDepth(depth));
@@ -503,6 +509,7 @@ export class WorldRenderer {
   onStep(prev: WorldView, cur: WorldView, liveId: string | null, quiet = false): void {
     this.cur = cur;
     this.prev = prev;
+    this.groundScars.record(cur.events);
     this.projectileTrails.record(cur.tick, projectilePositions(cur));
     for (const t of cur.turrets) if (t.state !== 'windup') this.windupTargets.delete(t.id);
     // State changes that have no event of their own.
@@ -547,13 +554,19 @@ export class WorldRenderer {
   }
 
   get pooledObjectCount(): number {
-    return this.allPools.reduce((n, p) => n + (p as KeyedPool<Img>).totalCount, 0);
+    return this.allPools.reduce(
+      (n, p) => n + (p as KeyedPool<Img>).totalCount,
+      this.groundScars.pooledCount,
+    );
   }
 
   /** (05-b) Game objects drawn last frame (pooled entity objects in use + live effects). */
   get drawnObjectCount(): number {
     return (
-      this.allPools.reduce((n, p) => n + (p as KeyedPool<Img>).activeCount, 0) + this.effects.length
+      this.allPools.reduce(
+        (n, p) => n + (p as KeyedPool<Img>).activeCount,
+        this.groundScars.drawnCount,
+      ) + this.effects.length
     );
   }
 
@@ -563,6 +576,7 @@ export class WorldRenderer {
   render(f: RenderFrame): void {
     const a = this.settings.interpolation ? f.alpha : 1;
     this.now = f.nowMs;
+    this.groundScars.render(f.scarTick ?? this.cur.tick);
     const viewer =
       (f.liveId && this.cur.soldiers.find((soldier) => soldier.id === f.liveId)) ||
       this.scene.cameras.main.midPoint;
@@ -1556,17 +1570,8 @@ export class WorldRenderer {
     const g = this.overlayGfx;
     const mode = this.settings.mineRadii;
     for (const m of this.cur.mines) {
-      if (m.hidden) continue; // (PHASE24, [D183]) not spotted, not about to be stepped on
+      if (m.hidden || m.state === 'detonated') continue;
       const spr = this.mines.get(m.id);
-      if (m.state === 'detonated') {
-        spr
-          .setTexture('mine_scorch')
-          .setAlpha(1)
-          .setPosition(m.x, m.y)
-          .setScale((m.blastRadius * 1.3) / fitPx('mine_scorch'))
-          .setDepth(DEPTH.decals);
-        continue;
-      }
       const armed = m.state === 'armed';
       const blink = armed && Math.floor(nowMs / 110) % 2 === 0;
       let opacity = 1;

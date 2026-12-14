@@ -16,7 +16,7 @@ export const FINISHED_CAPTIONS = [
   ...[
     'Mine',
     'Armed / blinking',
-    'Scorch',
+    'Blast crater',
     'HQ / target',
     'Destroyed HQ',
     'Enemy capture',

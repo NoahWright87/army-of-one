@@ -1458,10 +1458,19 @@ async function startGame(): Promise<void> {
     wakeLoop();
     hud.setVisible(true);
     minimap.stop();
+    const tape = run.deployment ? null : controller.tape;
+    const liveFrom = Math.min(run.attempt.tapeFromTick, (tape?.end ?? -1) + 1);
     const session = {
       world: run.attempt.world,
       liveId: run.liveId,
       driver: run,
+      groundHistory: {
+        liveFrom,
+        blasts: [
+          ...(tape?.blasts.filter((event) => event.tick < liveFrom) ?? []),
+          ...run.attempt.preparedBlasts.filter((event) => event.tick >= liveFrom),
+        ],
+      },
       sharedClock: !!party,
       partyMenu: true,
       makeInput: (scene: Phaser.Scene) =>

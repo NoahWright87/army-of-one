@@ -34,8 +34,9 @@ export function explosionGalleryView(tick: number): WorldView {
       by: 'review',
       x: 285,
       y,
-      radius: 40,
+      radius: row === 1 ? 80 : 70,
       fragments: [],
+      ...(row === 1 ? { mortar: true as const } : {}),
     });
     events.push({
       kind: 'mineDetonated',

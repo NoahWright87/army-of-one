@@ -129,6 +129,19 @@ export class GalleryScene extends Phaser.Scene {
     this.worldRenderer = new WorldRenderer(this, this.galleryMap, this.view, display, sounds, {
       spriteRadius: DEFAULT_TUNING.soldier.spriteRadius,
     });
+    for (const mine of this.view.mines) {
+      if (mine.state !== 'detonated') continue;
+      this.worldRenderer.groundScars.record([
+        {
+          kind: 'mineDetonated',
+          tick: 0,
+          id: mine.id,
+          x: mine.x,
+          y: mine.y,
+          radius: mine.blastRadius,
+        },
+      ]);
+    }
     this.worldRenderer.onCue = (c) => {
       if (c.type === 'liveDamaged' && display.incomingFire) this.services.hud.flashDamage(0.5);
     };
