@@ -1141,6 +1141,13 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   [D187]–[D191]. The Scout is built ($20, a pistol, 0.55× HP, 1.3× speed); with 11 roles the Tank has no
   number key. Step out is built as **X** and a **Step out** button on the pause card; its O still looks like a
   saved O (own look: open), and it isn't offered in multiplayer yet.
+  The Engineer is built ($25, **an SMG**: open, 0.95× speed): **Q** swaps the gun for sandbags,
+  fire builds a 1.6 m wall 0.9 m in front, across the aim (axis-aligned), every 6 s; walls are
+  ordinary breakable sandbag cover. Open: its gun, the wall's size, whether walls should
+  rotate with the aim, and whether the AI should build. Hidden mines: shown once one of ours is
+  within 1.4 m (the trigger is 0.9 m), or once an Engineer of ours has seen one within ~6.5 m
+  (it then stays shown). Open: between lives, the respawn map only lists mines that went off;
+  should a spotted mine be remembered too?
 
 - **[Q71] Senses (PHASE21, owner 2026-11-26, to promote).** Wall muffling of sound: later, not
   now. A distant gunshot wakes dormant soldiers only as the noise builds: more and closer fire

@@ -286,6 +286,39 @@ export const ROLES: readonly RoleDef[] = [
       sight: 1.6, // TUNE [D182]: ~960, sees well past everyone else
     },
   },
+  // (PHASE24, [D183]) The Engineer: an SMG, sandbags on Q, spots hidden mines for the team.
+  {
+    id: 'engineer',
+    nameKey: 'role.engineer',
+    blurbKey: 'role.engineer.blurb',
+    cost: 25, // TUNE
+    weapon: 'smg',
+    ai: {
+      coverPreference: 0.8, // TUNE
+      preferredRange: 0.7, // TUNE
+      aggression: 0.4, // TUNE
+      bravery: 1, // TUNE
+      retreatHp: 0.4, // TUNE
+      leash: 400, // TUNE
+      burstTolerance: 1, // TUNE
+      threat: 0.6, // TUNE
+      roam: {
+        loiter: [8, 16],
+        travel: 0,
+        stay: 0.4,
+        danger: -0.3,
+        assist: 0.2,
+        crowd: 0.2,
+        cover: 0.8,
+        rear: 0.3,
+        jitter: 0.4,
+        walk: 0.6,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0, // TUNE
+      sight: 1, // TUNE
+    },
+  },
   {
     id: 'shield',
     nameKey: 'role.shield',

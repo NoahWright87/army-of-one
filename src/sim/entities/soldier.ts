@@ -109,6 +109,10 @@ export interface SoldierState {
   sidearm?: boolean;
   /** (PHASE20) No firing until this tick: a weapon swap in progress. */
   swapUntil?: Tick;
+  /** (PHASE24, [D183]) An Engineer holding sandbags instead of its gun (Q). */
+  building?: boolean;
+  /** (PHASE24, [D189]) The next tick an Engineer may build again. */
+  nextBuildTick?: Tick;
   /** (PHASE20) The stance / weapon buttons were held last tick (they're edge-triggered). */
   stanceHeld?: boolean;
   swapHeld?: boolean;

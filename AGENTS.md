@@ -185,7 +185,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `stepStance` in `src/sim/combat/guns.ts`, tuning `tuning.stance`/`brace`, the recorded `stance`
   action; UI: `src/ui/hud/loadout-hud.ts`, `src/render/input/loadout-controls.ts`.
 - Cover and roles (PHASE07-c): partial cover is `map.cover` (materials in `tuning.cover`);
-  roles are picked on the respawn screen (keys 1–9, then 0; PHASE24 added the free SMG, [D178]–[D186]; PHASE12-a added Sniper, Shield,
+  roles are picked on the respawn screen (keys 1–9, then 0; PHASE24 added the free SMG, the Scout and the Engineer (Q: sandbags; spots hidden mines), [D178]–[D186]; PHASE12-a added Sniper, Shield,
   Shotgunner and Bazooka; PHASE12-b the Gun truck and Tank). The Grenadier throws at the cursor;
   grenades, rockets and shells fire at once, then reload ([D159]). Guns have spread + recoil (`src/sim/combat/guns.ts`); the
   reticle grows with the current cone. The Machine Gunner deploys by choice ([D160]; auto mode mounts by standing still at cover).

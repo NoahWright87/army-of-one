@@ -18,6 +18,8 @@ export type RoleId =
   | 'sniper'
   /** (PHASE24, [D182]) Fragile and fast; sees far and through concealment; reveals for the team. */
   | 'scout'
+  /** (PHASE24, [D183]) Builds sandbags; spots hidden mines for the team. */
+  | 'engineer'
   | 'shield'
   | 'shotgun'
   | 'bazooka'
@@ -67,6 +69,8 @@ export type RecordedAction =
    * for what it does to them (a prone soldier is harder to hit) and to their shots' range.
    */
   | { kind: 'stance'; t: Tick; x: number; y: number; stance?: StanceId }
+  /** (PHASE24, [D183]) An Engineer built sandbags from (x, y), facing `angle`. */
+  | { kind: 'build'; t: Tick; x: number; y: number; angle: number }
   | {
       kind: 'interact';
       t: Tick;

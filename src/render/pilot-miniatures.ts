@@ -42,6 +42,8 @@ const INFANTRY: Partial<Record<RoleId, ReturnType<typeof pieces>>> = {
   // (PHASE24) Until the SMG sculpt is delivered it borrows the Rifleman's (its role icon differs).
   smg: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
   // (PHASE24) The Scout borrows the Sniper's sculpt until its own is delivered.
+  // (PHASE24) The Engineer borrows the Rifleman's sculpt.
+  engineer: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
   scout: pieces('round', 'mini_figure_sniper_ally', 'mini_figure_sniper_enemy'),
 };
 

@@ -38,7 +38,13 @@ import { fitPx, type ImageKey } from '../../content/assets';
 import { str, strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
 import type { Vec2 } from '../../sim/core/vec';
-import { rectContains, uncoveredRects, type MapDef, type Rect } from '../../sim/world/map';
+import {
+  rectContains,
+  uncoveredRects,
+  type CoverDef,
+  type MapDef,
+  type Rect,
+} from '../../sim/world/map';
 import { sideVisibility, viewScouts } from '../../sim/world/concealment';
 import {
   fogBanksAt,
@@ -456,20 +462,7 @@ export class WorldRenderer {
     }
 
     // Tiled sections retain material proportions at every authored length/orientation.
-    for (const c of map.cover ?? []) {
-      const l = coverArtLayout(c, false);
-      const make = (dx: number, dy: number) =>
-        scene.add
-          .tileSprite(l.x + dx, l.y + dy, l.width, l.height, l.key)
-          .setRotation(l.rotation)
-          .setTileScale(l.tileScale);
-      const sprite = make(0, 0).setDepth(DEPTH.walls);
-      const contact = make(3, 3)
-        .setTint(0x000000)
-        .setAlpha(0.28)
-        .setDepth(DEPTH.walls - 0.25);
-      this.coverPieces.set(c.id, { sprite, shadow: contact });
-    }
+    for (const c of map.cover ?? []) this.addCoverPiece(c);
     for (const sp of map.spawnPoints) {
       // Forward (capture) spawn markers are drawn with their capture point, only while ours.
       if (sp.kind === 'capture' || sp.team === 'enemy') continue;
@@ -599,13 +592,47 @@ export class WorldRenderer {
     this.speech.render(f.nowMs, (id) => this.soldierRenderPos(id, a));
   }
 
+  private addCoverPiece(c: CoverDef): void {
+    const l = coverArtLayout(c, false);
+    const make = (dx: number, dy: number) =>
+      this.scene.add
+        .tileSprite(l.x + dx, l.y + dy, l.width, l.height, l.key)
+        .setRotation(l.rotation)
+        .setTileScale(l.tileScale);
+    const sprite = make(0, 0).setDepth(DEPTH.walls);
+    const contact = make(3, 3)
+      .setTint(0x000000)
+      .setAlpha(0.28)
+      .setDepth(DEPTH.walls - 0.25);
+    this.coverPieces.set(c.id, { sprite, shadow: contact });
+  }
+
+  /** (PHASE24, [D183]) Engineers' sandbags, as map-like cover defs. */
+  private builtDefs(): CoverDef[] {
+    return (this.cur.builtCover ?? []).map((b) => ({
+      id: b.id,
+      rect: b.rect,
+      material: 'sandbags',
+    }));
+  }
+
   /** Texture swap only; destruction/collision still belongs entirely to the sim. */
   private drawRubble(): void {
     const down = this.cur.coverDestroyed ?? [];
-    const key = down.join(',');
+    const built = this.builtDefs();
+    const key = `${down.join(',')}|${built.map((b) => b.id).join(',')}`;
     if (key === this.rubbleKey) return;
     this.rubbleKey = key;
-    for (const def of this.map.cover ?? []) {
+    // Built pieces come and go with the timeline (a replay restarts, an echo builds again).
+    for (const id of [...this.coverPieces.keys()]) {
+      if (!id.startsWith('sb:') || built.some((b) => b.id === id)) continue;
+      const p = this.coverPieces.get(id)!;
+      p.sprite.destroy();
+      p.shadow.destroy();
+      this.coverPieces.delete(id);
+    }
+    for (const b of built) if (!this.coverPieces.has(b.id)) this.addCoverPiece(b);
+    for (const def of [...(this.map.cover ?? []), ...built]) {
       const destroyed = down.includes(def.id);
       const piece = this.coverPieces.get(def.id)!;
       const l = coverArtLayout(def, destroyed);
@@ -1498,6 +1525,7 @@ export class WorldRenderer {
     const g = this.overlayGfx;
     const mode = this.settings.mineRadii;
     for (const m of this.cur.mines) {
+      if (m.hidden) continue; // (PHASE24, [D183]) not spotted, not about to be stepped on
       const spr = this.mines.get(m.id);
       if (m.state === 'detonated') {
         spr

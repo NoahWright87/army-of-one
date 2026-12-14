@@ -14,6 +14,7 @@ import { roleDef } from '../../content/roles';
 import { isEligible, teamOf, type SoldierInput, type SoldierState } from '../entities/soldier';
 import { launchRocket } from '../entities/rocket';
 import { throwGrenade } from '../entities/grenade';
+import { stepBuilder } from '../entities/sandbags';
 import type { World } from '../state';
 import { movingAimOffset } from './shots';
 import {
@@ -65,6 +66,11 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
   // (07-e) Sprinting: no firing ([D49]); (PHASE24, [D180]) except a Grenadier's throw.
   const throwsOnTheRun = weapon === 'grenade' && world.tuning.grenade.throwWhileSprinting;
   if (s.sprinting && !throwsOnTheRun) input = { ...input, fire: false };
+  // (PHASE24, [D183]) An Engineer holding sandbags builds instead of shooting.
+  if (s.building) {
+    if (isEligible(s)) stepBuilder(world, s, !!input.fire, input.aim);
+    return;
+  }
   const gun = gunOf(s, world.tuning);
   if (gun) {
     stepGunner(world, s, input, gun);

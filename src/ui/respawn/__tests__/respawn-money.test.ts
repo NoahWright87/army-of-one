@@ -43,6 +43,7 @@ describe('respawn money (PHASE11)', () => {
       ['gunner', '$50', false],
       ['sniper', '$40', true], // exactly enough
       ['scout', '$20', true],
+      ['engineer', '$25', true],
       ['shield', '$35', true],
       ['shotgun', '$30', true],
       ['bazooka', '$60', false],

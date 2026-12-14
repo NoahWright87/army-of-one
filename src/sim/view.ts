@@ -7,7 +7,7 @@
  */
 import type { Tick } from './core/time';
 import type { BridgeState, SimEvent } from './events';
-import type { CaptureStage } from './world/map';
+import type { CaptureStage, Rect } from './world/map';
 import type { CoverArc } from './world/cover';
 import type { SightSettings, SmokeView } from './world/concealment';
 import type { RoleId } from '../contracts/mission';
@@ -26,12 +26,21 @@ export interface LoadoutView {
   stanceEnabled: boolean;
   /** The weapon in hand (a silhouette each). `cannon`: the tank's turret. */
   weapon:
-    'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'grenade' | 'rocket' | 'cannon';
+    | 'rifle'
+    | 'smg'
+    | 'mg'
+    | 'pistol'
+    | 'sniper'
+    | 'shotgun'
+    | 'grenade'
+    | 'rocket'
+    | 'cannon'
+    | 'sandbags';
   /** Time left until it can fire again, 0..1 (1 = just fired); absent when ready. */
   cooldown?: number;
   /** Swapping weapons: 0..1; absent otherwise. */
   swapping?: number;
-  /** The weapon button swaps guns (a Sniper's). */
+  /** The weapon button swaps guns (a Sniper's), or an Engineer's gun and sandbags. */
   canSwap: boolean;
   /** The stance's aim bonus applies right now (the silhouette and reticle turn cyan). */
   bonus: boolean;
@@ -155,6 +164,8 @@ export interface MineView {
   blastRadius: number;
   /** (02-a) Body radius (what a shot must hit to set it off). */
   radius?: number;
+  /** (PHASE24, [D183]) Hidden from us: not drawn, not aimed at. */
+  hidden?: boolean;
 }
 
 export interface VehicleView {
@@ -274,6 +285,8 @@ export interface WorldView {
   grenades?: GrenadeView[];
   /** (PHASE12-a) Optional so older fixtures still type-check. */
   rockets?: RocketView[];
+  /** (PHASE24, [D183]) Sandbag walls built by Engineers, in build order. */
+  builtCover?: { id: string; rect: Rect }[];
   /** (PHASE17) Bullets in flight ([D145]). */
   bullets?: {
     id: string;

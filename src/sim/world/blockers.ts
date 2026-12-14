@@ -53,6 +53,11 @@ export function dynamicBlockers(world: World): Blocker[] {
     if (d)
       out.push({ id: `wreck:${s.id}`, rect: squareAround(s, d.bodyRadius), blocksShots: true });
   }
+  // (PHASE24, [D183]) Standing sandbags (shots are handled as cover).
+  const down = st.coverDestroyed;
+  for (const b of st.built ?? []) {
+    if (!down?.includes(b.id)) out.push({ id: b.id, rect: b.rect, blocksShots: false });
+  }
   (map.objectives ?? []).forEach((def, i) => {
     if (!st.objectives[i]!.destroyed) {
       out.push({

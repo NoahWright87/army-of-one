@@ -391,6 +391,15 @@ export function stepStance(world: World, s: SoldierState, input: SoldierInput): 
         s.swapUntil = world.state.tick + Math.max(1, secondsToTicks(t.stance.swapSeconds));
     }
   }
+  // (PHASE24, [D183]) The Engineer: Q swaps the gun for sandbags and back. Auto keeps the gun.
+  if (s.roleId === 'engineer') {
+    const want = (input.autoWeapon ?? true) ? false : swapPressed !== !!s.building;
+    if (want !== !!s.building) {
+      if (want) s.building = true;
+      else delete s.building;
+      s.swapUntil = world.state.tick + Math.max(1, secondsToTicks(t.stance.swapSeconds));
+    }
+  }
 }
 
 /** The spread numbers in effect for this soldier's gun, aiming at `aim`. */

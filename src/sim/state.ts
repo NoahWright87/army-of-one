@@ -8,6 +8,7 @@ import type { CapturePointEntity } from './entities/capture-point';
 import type { GateEntity } from './entities/gate';
 import type { GrenadeEntity } from './entities/grenade';
 import type { MineEntity } from './entities/mine';
+import type { BuiltCover } from './entities/sandbags';
 import type { ObjectiveEntity } from './entities/objective';
 import type { SoldierState } from './entities/soldier';
 import type { VehicleEntity } from './entities/traffic';
@@ -48,6 +49,8 @@ export interface WorldState {
   coverHp?: Record<string, number>;
   /** (PHASE12-b) Destroyed cover piece ids, sorted. Absent/empty = all standing. */
   coverDestroyed?: string[];
+  /** (PHASE24, [D183]) Sandbags built by Engineers, in build order. Optional. */
+  built?: BuiltCover[];
   /** (PHASE12-a) Rockets in flight, sorted by id. Optional for older snapshots. */
   rockets?: RocketEntity[];
   /** (PHASE17) Bullets in flight ([D145]), in firing order (ids rise). Optional. */

@@ -298,6 +298,18 @@ export interface Tuning {
    * standing still. Braced on cover and Deployed (Machine Gunner) are set up by the numbers
    * above; these are the rest.
    */
+  /** (PHASE24, [D183], [D189]) The Engineer's sandbags and mine spotting. */
+  engineer: {
+    /** A sandbag wall's length (across the aim) and thickness. */
+    sandbagLength: number;
+    sandbagThickness: number;
+    /** How far in front of the Engineer the wall's centre goes. */
+    buildDistance: number;
+    /** Recharge between walls, like a reload ([D189]). */
+    sandbagCooldownSeconds: number;
+    /** × `ai.sightRange`: how far an Engineer spots hidden mines (concealment still applies). */
+    mineSightRange: number;
+  };
   stance: {
     /** Seconds to swap a Sniper's pistol and rifle; no firing meanwhile. */
     swapSeconds: number;
@@ -599,6 +611,10 @@ export interface Tuning {
     hazardDamage: number;
     /** Whether blasts damage hazards/objectives at all (soldiers are always hurt). */
     damagesHazards: boolean;
+    /** [D183] Mines are hidden from everyone until spotted by an Engineer or almost stepped on. */
+    hidden: boolean;
+    /** A player-side soldier this close sees a hidden mine (a little beyond `triggerRadius`). */
+    warnRadius: number;
   };
   vehicle: {
     maxHp: number;
@@ -782,6 +798,7 @@ export interface Tuning {
       gunner: number;
       sniper: number;
       scout: number;
+      engineer: number;
       shield: number;
       shotgun: number;
       bazooka: number;
@@ -920,6 +937,7 @@ export const DEFAULT_TUNING: Tuning = {
       gunner: NONE,
       sniper: NONE,
       scout: NONE,
+      engineer: NONE,
       shield: { front: 0.8, side: 0, rear: 0, frontArc: 135, rearArc: 0 }, // TUNE [D60], [D70]
       shotgun: all(0.3), // TUNE [D70], [D179]: 0.1 → 0.2 → 0.3, a breacher
       bazooka: NONE,
@@ -995,6 +1013,7 @@ export const DEFAULT_TUNING: Tuning = {
     gunner: { hp: 1, speed: 1 },
     sniper: { hp: 1, speed: 1 }, // TUNE
     scout: { hp: 0.55, speed: 1.3 }, // TUNE [D182]: very weak, fast
+    engineer: { hp: 1, speed: 0.95 }, // TUNE [D183]: carries sandbags
     shield: { hp: 1.2, speed: 0.9 }, // TUNE: heavy
     shotgun: { hp: 1.8, speed: 1 }, // TUNE [D61], [D179]: was 1.5; it has to survive the run in
     bazooka: { hp: 1, speed: 0.8 }, // TUNE [D62]: bazookas are heavy
@@ -1040,6 +1059,13 @@ export const DEFAULT_TUNING: Tuning = {
     secondsByRole: {}, // TUNE (PHASE20): e.g. { sniper: 0.4 }
     spreadMultiplier: 0.6, // TUNE
     reach: 60, // TUNE
+  },
+  engineer: {
+    sandbagLength: meters(1.6), // TUNE: covers a soldier and a half
+    sandbagThickness: meters(0.45), // TUNE
+    buildDistance: meters(0.9), // TUNE: just in front
+    sandbagCooldownSeconds: 6, // TUNE [D189]: not spammable
+    mineSightRange: 0.6, // TUNE: mines are small; ~6.5 m
   },
   stance: {
     swapSeconds: 0.2, // TUNE (PHASE20)
@@ -1203,6 +1229,8 @@ export const DEFAULT_TUNING: Tuning = {
     blastDamage: 150, // TUNE
     hazardDamage: 100, // TUNE
     damagesHazards: true, // TUNE
+    hidden: true, // TUNE [D183]
+    warnRadius: meters(1.4), // TUNE [D183]: just outside the trigger radius (40)
   },
   vehicle: {
     maxHp: 100, // TUNE
@@ -1284,6 +1312,7 @@ export const DEFAULT_TUNING: Tuning = {
       gunner: 10, // TUNE
       sniper: 12, // TUNE
       scout: 6, // TUNE
+      engineer: 8, // TUNE
       shield: 10, // TUNE
       shotgun: 10, // TUNE
       bazooka: 12, // TUNE
@@ -1339,6 +1368,7 @@ export const BLOCK_TUNING = {
       gunner: 20, // TUNE
       sniper: 20, // TUNE
       scout: 8, // TUNE
+      engineer: 12, // TUNE
       shield: 15, // TUNE
       shotgun: 15, // TUNE
       bazooka: 20, // TUNE

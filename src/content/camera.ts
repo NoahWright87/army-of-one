@@ -62,6 +62,7 @@ export const CLASS_LOOK: Record<RoleId, ClassLook> = {
   rifleman: plain,
   smg: plain,
   // (PHASE24, [D182]) The Scout looks far past its pistol's reach.
+  engineer: plain,
   scout: { ...plain, reach: 2.4, maxZoom: 1.3, maxPan: 1.6 },
   grenadier: plain,
   shield: plain,

@@ -104,6 +104,8 @@ export class Recorder {
           angle: e.angle,
           distance: e.distance,
         });
+      } else if (e.kind === 'coverBuilt' && e.by === this.soldierId) {
+        this.actions.push({ kind: 'build', t: e.tick, x: e.fromX, y: e.fromY, angle: e.angle });
       } else if (e.kind === 'interacted' && e.by === this.soldierId) {
         this.actions.push({
           kind: 'interact',

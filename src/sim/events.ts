@@ -78,6 +78,18 @@ export type SimEvent =
       shell?: true;
     }
   /** (PHASE12-b) A cover piece was destroyed ([Q40]). */
+  /** (PHASE24, [D183]) An Engineer built a sandbag wall centred on (x, y). */
+  | {
+      kind: 'coverBuilt';
+      tick: Tick;
+      id: string;
+      by: string;
+      fromX: number;
+      fromY: number;
+      angle: number;
+      x: number;
+      y: number;
+    }
   | { kind: 'coverDestroyed'; tick: Tick; id: string; x: number; y: number; by?: string }
   /** (PHASE12-a) A rocket's blast. */
   | {
@@ -136,7 +148,7 @@ export type SimEvent =
       kind: 'echoDivergence';
       tick: Tick;
       id: SoldierId;
-      action: 'shot' | 'interact' | 'throw';
+      action: 'shot' | 'interact' | 'throw' | 'build';
       distance: number;
     };
 

@@ -28,7 +28,12 @@ export type ScriptStep =
    * (07-c) Grenadier: hold fire aimed at a point until the wind-up ring is full (or for
    * `holdTicks`), then release to throw ([D37]).
    */
-  | { kind: 'throw'; at: Vec2; holdTicks?: number; label?: string };
+  | { kind: 'throw'; at: Vec2; holdTicks?: number; label?: string }
+  /**
+   * (PHASE24, [D183]) Engineer: Q to the sandbags (if not holding them), fire once aimed at
+   * `angle` when recharged, then Q back to the gun.
+   */
+  | { kind: 'build'; angle: number; label?: string };
 
 export interface Scenario {
   name: string;
@@ -121,6 +126,22 @@ export function createScriptDriver(steps: readonly ScriptStep[], name = 'script'
           out = { ...out, interact: stepTicks === 0 };
           done = stepTicks >= 1;
           break;
+        case 'build': {
+          // Manual weapon: Q toggles. Edge-triggered, so press on alternate ticks.
+          const q = { ...out, aim: st.angle, autoWeapon: false };
+          const mine = world.state.built?.some(
+            (b) => b.by === me.id && b.tick >= world.state.tick - stepTicks,
+          );
+          if (mine) {
+            out = me.building ? { ...q, swap: stepTicks % 2 === 0 } : q;
+            done = !me.building;
+          } else if (!me.building) {
+            out = { ...q, swap: stepTicks % 2 === 0 };
+          } else {
+            out = { ...q, fire: world.state.tick >= (me.nextBuildTick ?? 0) };
+          }
+          break;
+        }
         case 'shoot':
           done = st.until(world);
           if (!done) out = { ...out, aim: angleBetween(me, st.at), fire: true };

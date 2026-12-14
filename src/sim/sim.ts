@@ -21,7 +21,8 @@ import {
 import { createGates, toggleGate } from './entities/gate';
 import { stepTriggers } from './world/triggers';
 import { interact, isLeverOn } from './entities/lever';
-import { createMines, stepMines } from './entities/mine';
+import { createMines, mineHidden, stepMines } from './entities/mine';
+import { buildRecharge } from './entities/sandbags';
 import { createObjectives, objectiveMaxHp, objectiveRadius } from './entities/objective';
 import {
   createSoldier,
@@ -460,6 +461,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
     })),
     coverArcs: liveCoverArcs(world, coverSoldierId),
     ...(st.coverDestroyed?.length ? { coverDestroyed: [...st.coverDestroyed] } : {}),
+    ...(st.built?.length ? { builtCover: st.built.map((b) => ({ id: b.id, rect: b.rect })) } : {}),
     turrets: (map.turrets ?? []).map((def, i) => {
       const tu = st.turrets[i]!;
       return {
@@ -485,6 +487,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       triggerRadius: tuning.mine.triggerRadius,
       blastRadius: tuning.mine.blastRadius,
       radius: tuning.mine.radius,
+      ...(mineHidden(world, i) ? { hidden: true } : {}),
     })),
     vehicles: st.vehicles.map((v) => {
       const info = lanes[v.lane]!;
@@ -634,8 +637,9 @@ function loadoutView(
   gun: SoldierView['gun'] | null,
 ): LoadoutView | undefined {
   const t = world.tuning;
-  const kind: LoadoutView['weapon'] =
-    gun === 'shell' || weapon === 'shell'
+  const kind: LoadoutView['weapon'] = s.building
+    ? 'sandbags'
+    : gun === 'shell' || weapon === 'shell'
       ? 'cannon'
       : gun === 'rocket' || weapon === 'rocket'
         ? 'rocket'
@@ -647,7 +651,14 @@ function loadoutView(
         ? gunCooldownTicks(t, gun)
         : 1;
   const left = s.nextFireTick - world.state.tick;
-  const cooldown = left > 0 ? Math.min(1, left / Math.max(1, total)) : undefined;
+  const recharge = s.building ? buildRecharge(world, s) : null;
+  const cooldown = s.building
+    ? recharge === null
+      ? undefined
+      : 1 - recharge
+    : left > 0
+      ? Math.min(1, left / Math.max(1, total))
+      : undefined;
   const swapping = swapProgress(world, s);
   const own = weapon === 'mg' || weapon === 'sniper';
   const stance: LoadoutView['stance'] =
@@ -677,7 +688,7 @@ function loadoutView(
     weapon: kind,
     ...(cooldown !== undefined ? { cooldown } : {}),
     ...(swapping !== null ? { swapping } : {}),
-    canSwap: weapon === 'sniper',
+    canSwap: weapon === 'sniper' || s.roleId === 'engineer',
     bonus: stanceBonus(world, s, s.facing) > 0,
   };
 }

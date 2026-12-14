@@ -52,9 +52,9 @@ only for 24-b.
 
 ## 24-d Engineer and hidden mines ([D183])
 
-- [ ] Mines hidden for everyone until you're about to trigger one (a short warning radius).
-- [ ] The Engineer reveals mines it can see, for the whole team.
-- [ ] Sandbags: place a cover piece (recorded action); recharges like a reload ([D189]).
+- [x] Mines hidden for everyone until you're about to trigger one (a short warning radius).
+- [x] The Engineer reveals mines it can see, for the whole team.
+- [x] Sandbags: place a cover piece (recorded action); recharges like a reload ([D189]).
 
 ## 24-e Mortar team and Medic ([D184], [D185])
 
@@ -83,3 +83,16 @@ Sidecar bike, troop transport, aircraft + AA, boats. The Logistics officer is pa
   dies to it", "the Shield beats it").
 - Grenadiers now outrange the old "outranged" distance in `ai-react.test.ts`: the test starts its
   Grenadier further away.
+- 24-d: the Engineer (`roles.ts`, an SMG, $25) holds sandbags after **Q** (`SoldierState.building`,
+  reusing the swap delay; auto weapon, so the AI and scripts, keeps the gun). Fire builds
+  (`src/sim/entities/sandbags.ts`): an axis-aligned wall in front, across the aim, if it fits
+  (map, solids, other walls, soldiers); `tuning.engineer`. Walls live in `state.built`; cover
+  code reads them through `allCover`/`standingCover`, movement through `dynamicBlockers`. Event
+  `coverBuilt` → recorded action `build` → echoes build from where they stand (blocked =
+  `echoDivergence`). The view's `builtCover` is drawn like map cover; the HUD weapon icon is
+  `sandbags`, its cooldown the recharge.
+- Hidden mines: `tuning.mine.hidden` / `warnRadius`; `MineEntity.spotted` is latched by
+  `spotMines` (Engineers of ours, line of sight, `engineer.mineSightRange` × `ai.sightRange`);
+  `MineView.hidden` is skipped by the renderer. `knownThings` (respawn map) only lists mines
+  that went off while hiding is on.
+- The scripted driver has a `build` step.

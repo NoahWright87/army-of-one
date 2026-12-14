@@ -17,6 +17,7 @@ import type { Tuning } from '../../content/tuning';
 import { hash01 } from '../core/hash';
 import type { Vec2 } from '../core/vec';
 import { rayRect } from './collision';
+import { builtPieces } from '../entities/sandbags';
 import { rectContains, type CoverDef, type MapDef, type Rect } from './map';
 
 /** A cover piece with its material numbers resolved. */
@@ -199,9 +200,25 @@ export function coverArcs(
 /** Cover pieces still standing (`state.coverDestroyed` removes them), in map order. */
 export function standingCover(world: World): readonly CoverPiece[] {
   const down = world.state.coverDestroyed;
-  if (!down || down.length === 0) return world.cover;
-  return world.cover.filter((c) => !down.includes(c.id));
+  const all = allCover(world);
+  if (!down || down.length === 0) return all;
+  return all.filter((c) => !down.includes(c.id));
 }
+
+/** (PHASE24, [D183]) The map's cover, then Engineers' sandbags in build order. */
+export function allCover(world: World): readonly CoverPiece[] {
+  const built = builtPieces(world);
+  if (built.length === 0) return world.cover;
+  const hit = merged.get(built);
+  if (hit && hit.base === world.cover) return hit.all;
+  const all = [...world.cover, ...built];
+  merged.set(built, { base: world.cover, all });
+  return all;
+}
+const merged = new WeakMap<
+  readonly CoverPiece[],
+  { base: readonly CoverPiece[]; all: readonly CoverPiece[] }
+>();
 
 /** Rects of destroyed cover (they no longer block movement). */
 export function destroyedCoverRects(world: World): ReadonlySet<Rect> {
@@ -223,7 +240,7 @@ export function damageCover(
   kind: string,
   by: string | undefined,
 ): void {
-  const piece = world.cover.find((c) => c.id === id);
+  const piece = allCover(world).find((c) => c.id === id);
   if (!piece || piece.hp <= 0 || amount <= 0) return;
   const st = world.state;
   if (st.coverDestroyed?.includes(id)) return;

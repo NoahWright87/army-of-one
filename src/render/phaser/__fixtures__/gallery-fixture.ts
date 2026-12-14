@@ -458,6 +458,10 @@ export function galleryView(tick: Tick): WorldView {
     capturePoints: capturePoints(tick),
     grenades: grenades(tick),
     coverDestroyed: ['cv-broken'],
+    // (PHASE24) An Engineer's sandbag wall.
+    builtCover: [
+      { id: 'sb:E1@1', rect: { x: col(5) - 60 + 7 * 64, y: ROW[3] + 28, w: 70, h: 20 } },
+    ],
     // (PHASE12-a) A rocket flying across the grenade column.
     // (PHASE17) A friendly and a hostile bullet in flight ([D145]).
     bullets: [

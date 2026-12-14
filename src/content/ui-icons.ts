@@ -9,7 +9,16 @@ export function helmetSvg(size = 20): string {
  * in one colour (`fill`), drawn tall and narrow in a 24 × 64 box. Replace with real silhouettes.
  */
 export type WeaponIcon =
-  'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'grenade' | 'rocket' | 'cannon';
+  | 'rifle'
+  | 'smg'
+  | 'mg'
+  | 'pistol'
+  | 'sniper'
+  | 'shotgun'
+  | 'grenade'
+  | 'rocket'
+  | 'cannon'
+  | 'sandbags';
 
 const WEAPON_PATHS: Record<WeaponIcon, string> = {
   rifle: 'M11 1h2v30h-2zM9 28h6v18H9zM15 34h4v9h-4zM8 44h8v6l-2 12H9l-1-12zM13 28h4v4h-4z',
@@ -20,6 +29,9 @@ const WEAPON_PATHS: Record<WeaponIcon, string> = {
   shotgun: 'M10 0h4v34h-4zM8 18h8v8H8zM9 32h6v14H9zM8 44h8v6l-2 12H9l-1-12z',
   grenade: 'M10 22h4v8h-4zM8 30h8l3 4v14a7 7 0 01-14 0V34zM14 18h6v4h-6z',
   rocket: 'M5 0h14v6H5zM8 6h8v40H8zM6 40h12v6H6zM17 20h4v8h-4zM10 46h4v14h-4z',
+  // (PHASE24) Three stacked sandbags: the Engineer's build tool.
+  sandbags:
+    'M3 38h18a3 3 0 010 6H3a3 3 0 010-6zM3 46h18a3 3 0 010 6H3a3 3 0 010-6zM3 54h18a3 3 0 010 6H3a3 3 0 010-6z',
   cannon: 'M10 0h4v8h-4zM11 8h2v22h-2zM3 28h18v6l2 4v18l-2 4H3l-2-4V38l2-4z',
 };
 
