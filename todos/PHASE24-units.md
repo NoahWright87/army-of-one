@@ -15,8 +15,7 @@ only for 24-b.
 - [x] Shotgunner: 1.8× HP, 30 % armor; trigger cancels a sprint and fires that tick ([D179]).
 - [x] Grenadier: throws while sprinting, range 560, fuse 1.4 s, throw speed 760 ([D180]).
 - [x] Role hotkeys: 1–9, then 0 for the tenth role.
-- [ ] SMG miniature sculpt (brief in `src/content/miniatures.ts`; then add `smg` to
-      `INFANTRY_ROLES` and drop the borrowed Rifleman layers in `src/render/pilot-miniatures.ts`).
+- [x] SMG miniature sculpt, with allied and enemy paint.
 - [ ] Playtest: pacing sim (`npm run sim -- --scenario pacing`) and the dev arena (rifle vs SMG,
       Shotgunner rushes, sprint-throws).
 
@@ -38,8 +37,7 @@ only for 24-b.
 ## 24-c Scout ([D182])
 
 - [x] Role `scout` ($20): 0.55× HP, 1.3× speed, the pistol (its "tiny" gun), AI sight 1.6×,
-      camera look reach 2.4× its pistol's range. Borrows the Sniper's miniature (brief in
-      `miniatures.ts`). Icon: binoculars.
+      camera look reach 2.4× its pistol's range. Custom miniature and binoculars icon.
 - [x] Concealment piercing: `tuning.concealment.pierce` (Sniper 0.2, Scout 0.5): visibility
       becomes 1 − (1 − v) × (1 − pierce) (`pierced`, `visibilityFrom`'s `pierce`). Applies to
       AI sight, auto-aim, the renderer's fade of hidden enemies and the minimap.
@@ -55,6 +53,7 @@ only for 24-b.
 - [x] Mines hidden for everyone until you're about to trigger one (a short warning radius).
 - [x] The Engineer reveals mines it can see, for the whole team.
 - [x] Sandbags: place a cover piece (recorded action); recharges like a reload ([D189]).
+- [x] Engineer miniature sculpt, with allied and enemy paint.
 
 ## 24-e Mortar team and Medic ([D184], [D185])
 
@@ -62,12 +61,16 @@ only for 24-b.
       and lobbed shells that clear cover (reuse the grenade arc), with a minimum range ([D190]).
 - [x] Medic: weak gun; nearby soldiers, the Medic included, regen faster (`soldier.regen` × an
       aura); its own base regen a bit lower ([D191]). No revive.
+- [x] Mortar and Medic miniature sculpts, with allied and enemy paint.
 
 ## Later ([D186])
 
 Sidecar bike, troop transport, aircraft + AA, boats. The Logistics officer is parked.
 
 ## Notes from implementation
+
+- Scout, Engineer, Mortar, Medic and SMG use their own sculpts in the shared miniature atlas.
+  Sidecar motorcycle, plane and patrol boat concept sprites are in `docs/art/concepts/`.
 
 - [D187] supersedes the next two notes: basic training's squads no longer hold their posts and
   have no `skill` overrides. Its tests now assert the lesson with redeploys allowed: R1C (more

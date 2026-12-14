@@ -107,7 +107,7 @@ const TOPDOWN = 'Top-down orthographic view, transparent background';
 const SOLDIER_FRAME =
   '64×64, facing right (+x), body circle about 44 px wide and centered so rotation works';
 
-// Delivered infantry files only; missing vehicle art keeps its existing renderer.
+// Delivered miniature layers from the art spec.
 const miniSpecs = miniatureFiles();
 function deliveredMiniatureImage(key: string): ImageAssetDef {
   const spec = miniSpecs.find((s) => s.key === key);
@@ -310,6 +310,16 @@ export const IMAGE_ASSETS = {
   mini_figure_shotgun_enemy: deliveredMiniatureImage('mini_figure_shotgun_enemy'),
   mini_figure_bazooka_ally: deliveredMiniatureImage('mini_figure_bazooka_ally'),
   mini_figure_bazooka_enemy: deliveredMiniatureImage('mini_figure_bazooka_enemy'),
+  mini_figure_smg_ally: deliveredMiniatureImage('mini_figure_smg_ally'),
+  mini_figure_smg_enemy: deliveredMiniatureImage('mini_figure_smg_enemy'),
+  mini_figure_scout_ally: deliveredMiniatureImage('mini_figure_scout_ally'),
+  mini_figure_scout_enemy: deliveredMiniatureImage('mini_figure_scout_enemy'),
+  mini_figure_engineer_ally: deliveredMiniatureImage('mini_figure_engineer_ally'),
+  mini_figure_engineer_enemy: deliveredMiniatureImage('mini_figure_engineer_enemy'),
+  mini_figure_mortar_ally: deliveredMiniatureImage('mini_figure_mortar_ally'),
+  mini_figure_mortar_enemy: deliveredMiniatureImage('mini_figure_mortar_enemy'),
+  mini_figure_medic_ally: deliveredMiniatureImage('mini_figure_medic_ally'),
+  mini_figure_medic_enemy: deliveredMiniatureImage('mini_figure_medic_enemy'),
 
   mini_base_round_gold: deliveredMiniatureImage('mini_base_round_gold'),
   mini_base_round_silver: deliveredMiniatureImage('mini_base_round_silver'),
