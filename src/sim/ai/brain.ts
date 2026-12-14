@@ -64,6 +64,7 @@ import {
   lobClear,
   mineDanger,
   ownThreatNear,
+  retreatAway,
   shieldLee,
   spacingPush,
   tendSpot,
@@ -99,6 +100,8 @@ export interface AiState {
   targetId: string | null;
   /** Last place a target was seen (by it or its squad). */
   lastSeen: { x: number; y: number; tick: Tick } | null;
+  /** (Prototype tactics) Who last hit it, and when: squadmates fire back at them. */
+  hurtBy?: { id: string; tick: Tick };
   /** Earliest tick it may fire at its current target (reaction time). */
   reactAt: Tick;
   /** Where it's going, and the path there. */
@@ -697,6 +700,15 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     if (tend) scores.tend = 1.1;
   }
   if ((ai.wounded || cautious) && !ai.rushing) scores.approach = 0;
+  // (Prototype) Don't walk into range ahead of the squad: wait (in cover if there's some) until
+  // enough squadmates are about as close, so they open fire together.
+  if (tac?.cohesion && scores.approach > 0 && p.targetPos && !ai.rushing && !p.targetVisible) {
+    if (aheadOfSquad(world, s, p.targetPos, range)) {
+      scores.approach = 0;
+      if (coverSpot) scores.cover = Math.max(scores.cover, 0.5);
+      scores.hold = Math.max(scores.hold, 0.45);
+    }
+  }
   if (squad?.order.kind === 'patrol' && !p.targetPos) scores.patrol = 0.2;
   if (squad?.rally?.length && !p.targetPos) scores.roam = 0.25;
   // Too far from its post: drop the chase (a rush goes further, [D137]).
@@ -767,8 +779,25 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       // (PHASE17) With a known threat: away from it ([D137]), picked once per retreat.
       if (p.targetPos || ai.lastSeen) {
         const threat = threatCentre(world, s, ours) ?? p.targetPos ?? ai.lastSeen!;
-        if (!ai.retreatTo || ai.behaviorSince === tick) {
-          ai.retreatTo = retreatSpot(world, s, ai, squad, ours, threat);
+        // (Prototype) With tactics: away from every foe it knows of, just out of reach, to cover
+        // and friends if it can; re-picked as the fight moves (not to a far rally point).
+        const repick = tac && tick - ai.behaviorSince > 0 && (tick - ai.behaviorSince) % 120 < 15;
+        if (!ai.retreatTo || ai.behaviorSince === tick || repick) {
+          // Cover close by that guards it comes first (it keeps it in the fight).
+          const near = tac && !s.drive ? findCoverSpot(world, s, threat) : null;
+          const away =
+            tac && !s.drive && !near
+              ? retreatAway(
+                  world,
+                  s,
+                  knownFoes(world, s, ai, ours),
+                  threat,
+                  range,
+                  t.retreatDistance,
+                  (spot, from) => coveredFrom(world, spot, from),
+                )
+              : null;
+          ai.retreatTo = near ?? away ?? retreatSpot(world, s, ai, squad, ours, threat);
         }
         dest = ai.retreatTo;
       } else if (squad?.rally?.length) {
@@ -1120,6 +1149,7 @@ function hearHit(world: World, targetId: string, byId: string, from: Vec2, guess
   if (!victim || !ai || !victim.alive || !by || by.team === victim.team) return;
   const tick = world.state.tick;
   ai.hurtTick = tick;
+  if (!guessed) ai.hurtBy = { id: byId, tick };
   // A guess never replaces a fresh sighting of the real thing.
   const sighted =
     ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(world.tuning.ai.thinkSeconds * 2);
@@ -1339,6 +1369,29 @@ function roamDest(
     !ai.reinforce &&
     pts.some((p, i) => i !== ai.roamIdx && pointAttacked(world, p));
   if (tick < ai.loiterUntil && !helpNeeded) return null;
+  // (Prototype) A squad with tactics moves as one: its leader picks the point (once most of the
+  // squad has caught up), the rest follow it there, so they meet the enemy together.
+  const tac = tacticsOf(world, s);
+  if (tac?.cohesion && !ai.wounded) {
+    const team = world.state.soldiers.filter(
+      (o) => o.ai && o.ai.squad === ai.squad && isEligible(o) && !o.drive,
+    );
+    const leader = team[0];
+    if (leader && leader !== s && leader.ai!.roamIdx !== undefined) {
+      const li = leader.ai!.roamIdx;
+      ai.roamIdx = li;
+      ai.roamSpot = pickSpot(world, s, pts[li]!);
+      ai.loiterUntil = undefined;
+      return ai.roamSpot;
+    }
+    if (leader === s && team.length > 1) {
+      const near = team.filter((o) => distance(o, s) <= meters(tac.cohesionMeters)).length;
+      if (near < Math.ceil(team.length * 0.6)) {
+        ai.loiterUntil = tick + secondsToTicks(1);
+        return null;
+      }
+    }
+  }
   // (PHASE13) The wounded pick points like they flee: friends, away from the fight.
   const i = bestRallyPoint(world, s, ai, squad, ours, ai.wounded ? 'flee' : 'roam');
   const here = ai.roamIdx === i && distance(s, pts[i]!) < 150;
@@ -1826,6 +1879,18 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     fire = false;
   }
   const sprinting = sprint && !(tac && fire && roleDef(s.roleId).weapon === 'shotgun');
+  // (Prototype) Running back, a harder AI swerves side to side: a moving target is harder to hit.
+  if (tac && tac.zigzag > 0 && ai.behavior === 'retreat' && (move.x !== 0 || move.y !== 0)) {
+    const ml = Math.hypot(move.x, move.y);
+    const period = 54;
+    const phase = (tick + Math.floor(hash01(`${salt(world)}${s.id}:zig`) * period)) % period;
+    const side = phase < period / 2 ? 1 : -1;
+    const k = 0.8 * tac.zigzag * side;
+    const mx = move.x / ml - (move.y / ml) * k;
+    const my = move.y / ml + (move.x / ml) * k;
+    const l = Math.hypot(mx, my) || 1;
+    move = { x: (mx / l) * ml, y: (my / l) * ml };
+  }
   return {
     move,
     aim,
@@ -1877,4 +1942,41 @@ function giveWay(world: World, s: SoldierState, move: Vec2): Vec2 {
   const nl = Math.hypot(nx, ny) || 1;
   const k = ml * Math.max(0.25, throttle);
   return { x: (nx / nl) * k, y: (ny / nl) * k };
+}
+
+/** (Prototype) Foes it can see or its squad saw lately: where they are now if seen, else the last sighting. */
+function knownFoes(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  foes: readonly SoldierState[],
+): Vec2[] {
+  const sight = sightRangeOf(world, s);
+  const out: Vec2[] = [];
+  for (const o of foes) {
+    if (!isEligible(o) || distance(o, s) > sight) continue;
+    if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
+    out.push({ x: o.x, y: o.y });
+  }
+  if (ai.lastSeen && !out.some((p) => distance(p, ai.lastSeen!) < 80)) out.push(ai.lastSeen);
+  return out;
+}
+
+/**
+ * (Prototype) Would stepping closer put it in reach of `threat` well ahead of its squad? True
+ * when it is already near reach and fewer than half its nearby squadmates are about as close.
+ */
+function aheadOfSquad(world: World, s: SoldierState, threat: Vec2, range: number): boolean {
+  const myD = distance(s, threat);
+  if (myD > range * 1.4) return false;
+  let near = 0;
+  let level = 0;
+  for (const o of world.state.soldiers) {
+    if (o === s || !o.ai || o.ai.squad !== s.ai?.squad || !isEligible(o)) continue;
+    const d = distance(o, threat);
+    if (d > myD + 700) continue;
+    near++;
+    if (d <= myD + 90) level++;
+  }
+  return near > 0 && level < Math.ceil(near / 2);
 }

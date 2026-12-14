@@ -72,6 +72,14 @@ export interface AiTactics {
   lobMemorySeconds: number;
   /** Steers round mines its side knows of, and runs from armed ones. */
   avoidMines: boolean;
+  /** Zig-zags when it runs back (0 off, 1 full swerves): harder to hit. */
+  zigzag: number;
+  /**
+   * The squad moves as one: roams behind a leader who waits for it, and nobody walks into reach
+   * ahead of the rest. `cohesionMeters`: how near counts as caught up.
+   */
+  cohesion: boolean;
+  cohesionMeters: number;
 }
 
 /**
@@ -1332,6 +1340,9 @@ export const DEFAULT_TUNING: Tuning = {
       lobUnseen: true,
       lobMemorySeconds: 3, // TUNE
       avoidMines: true,
+      zigzag: 0, // TUNE (Hard: on)
+      cohesion: true,
+      cohesionMeters: 8, // TUNE
     },
   },
   separation: {

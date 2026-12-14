@@ -366,3 +366,70 @@ function segmentHits(a: Vec2, b: Vec2, r: { x: number; y: number; w: number; h: 
   }
   return true;
 }
+
+/**
+ * (Prototype) Where a retreat goes: away from every foe it knows of (not to a rally point that
+ * may lie past them), just out of their reach rather than all the way back, toward squadmates
+ * and cover. Candidates fan out ±75° around "away" at two distances; ones that pass close to a
+ * foe, or can't be walked to in a line, are out.
+ */
+export function retreatAway(
+  world: World,
+  s: SoldierState,
+  foes: readonly Vec2[],
+  threat: Vec2,
+  reach: number,
+  distanceMax: number,
+  covered: (spot: Vec2, from: Vec2) => boolean,
+): Vec2 | null {
+  const near = foes.filter((f) => distance(f, s) <= reach * 1.6);
+  const known = near.length ? near : [threat];
+  let ax = 0;
+  let ay = 0;
+  for (const f of known) {
+    const d = Math.max(60, distance(s, f));
+    ax += (s.x - f.x) / (d * d);
+    ay += (s.y - f.y) / (d * d);
+  }
+  const al = Math.hypot(ax, ay);
+  if (al === 0) return null;
+  const away = { x: ax / al, y: ay / al };
+  const friends = mates(world, s, s, distanceMax * 2);
+  let best: Vec2 | null = null;
+  let bestScore = -Infinity;
+  for (const deg of [0, -25, 25, -50, 50, -75, 75]) {
+    const dir = rotate(away, (deg * Math.PI) / 180);
+    for (const k of [1, 0.6]) {
+      const p = { x: s.x + dir.x * distanceMax * k, y: s.y + dir.y * distanceMax * k };
+      if (!isWalkable(world, p, false) || !isSegmentWalkable(world, s, p)) continue;
+      let closest = Infinity;
+      let passes = false;
+      for (const f of known) {
+        closest = Math.min(closest, distance(p, f));
+        if (segmentDistance(s, p, f) < Math.min(distance(s, f), reach * 0.5)) passes = true;
+      }
+      if (passes) continue;
+      let pals = 0;
+      for (const a of friends) if (distance(a, p) <= 160) pals++;
+      const score =
+        Math.min(closest, reach * 1.1) / reach +
+        (covered(p, threat) ? 0.35 : 0) +
+        0.12 * Math.min(3, pals) -
+        Math.abs(deg) / 400;
+      if (score > bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+  }
+  return best;
+}
+
+/** Closest distance from `p` to the segment a–b. */
+function segmentDistance(a: Vec2, b: Vec2, p: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+  return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
+}

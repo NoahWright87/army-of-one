@@ -63,7 +63,7 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
         burstPauseSeconds: 0.25, // TUNE
         rushRatio: 1.5, // TUNE
         // (Prototype, [Q73]) Hard spreads wider and flanks hardest.
-        tactics: { spacing: 2.5, flank: 1 },
+        tactics: { spacing: 2.5, flank: 1, zigzag: 1 },
       },
     },
   },
