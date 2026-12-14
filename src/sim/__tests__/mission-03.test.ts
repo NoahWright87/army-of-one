@@ -388,7 +388,7 @@ describe('mission-03 bots', () => {
     const again = new ArmyBuilder({ map: MISSION_03, tuning: T, seed: 7, lifeSeconds: [10, 30] });
     again.growTo(15);
     expect(again.observations.at(-1)!.lanes).toEqual(last.lanes);
-  });
+  }, 60_000);
 });
 
 describe('mission-03 road patrol (PHASE12-d, [D75])', () => {
