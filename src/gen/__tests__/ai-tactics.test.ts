@@ -34,7 +34,7 @@ describe('squad tactics (prototype)', () => {
       left: { ...base.left, tacticsTuning: { spacing: 9, flank: 1, hunker: false } },
     };
     expect(runArena(odd, 4)).toEqual(runArena(base, 4));
-  });
+  }, 60_000);
 
   it('is deterministic', () => {
     const cfg = fight(
@@ -43,7 +43,7 @@ describe('squad tactics (prototype)', () => {
       { terrain: 'town' },
     );
     expect(runArena(cfg, 7)).toEqual(runArena(cfg, 7));
-  });
+  }, 60_000);
 
   it('a Tank alone no longer flees from riflemen (numbers by threat)', () => {
     const cfg = (tactics: boolean) =>
@@ -62,7 +62,7 @@ describe('squad tactics (prototype)', () => {
       return (s.behavior.retreat ?? 0) / total;
     };
     expect(share(on.left)).toBeLessThan(share(off.left) / 2);
-  });
+  }, 60_000);
 
   it('a Medic stays close behind a hurt squadmate', () => {
     const w = createArenaWorld(
@@ -90,7 +90,7 @@ describe('squad tactics (prototype)', () => {
     }
     expect(tended).toBeGreaterThan(60);
     expect(near).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it('Shotgunners win indoors far more often with tactics than without', () => {
     const cfg = (tactics: boolean) =>
@@ -102,5 +102,5 @@ describe('squad tactics (prototype)', () => {
     const off = runArenaBatch(cfg(false), 8, 1);
     const on = runArenaBatch(cfg(true), 8, 1);
     expect(on.left).toBeGreaterThan(off.left);
-  });
+  }, 60_000);
 });

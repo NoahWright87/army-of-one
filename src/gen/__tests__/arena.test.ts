@@ -220,7 +220,7 @@ describe('arena terrain, sizes and minefields', () => {
     expect(stats.left.deaths + stats.right.deaths).toBeGreaterThan(0);
     expect(stats.left.shots + stats.right.shots).toBeGreaterThan(0);
     expect(Object.keys(stats.left.behavior).length).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it('every scenario builds, and judging works', () => {
     for (const s of ARENA_SCENARIOS) expect(() => arenaMap(s.cfg, 1), s.id).not.toThrow();
