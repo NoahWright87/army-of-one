@@ -147,6 +147,10 @@ type Txt = Phaser.GameObjects.Text;
 type Tile = Phaser.GameObjects.TileSprite;
 type MutableVec2 = { x: number; y: number };
 
+/** (PHASE24) Medic healing marks: colour and how long a plus takes to drift up. */
+const HEAL_COLOR = 0x7dffa0;
+const HEAL_PLUS_MS = 1400;
+
 export class WorldRenderer {
   /** (07-c) Cover arcs, grenades and the throw ring, redrawn each frame. */
   private readonly rainGfx?: Phaser.GameObjects.Graphics;
@@ -1237,6 +1241,22 @@ export class WorldRenderer {
     }
   }
 
+  /** (PHASE24, [D185]) Being healed by a Medic: a faint ring and two small pluses drifting up. */
+  private drawHealing(x: number, y: number, r: number, now: number, seed: number): void {
+    const g = this.hpGfx;
+    g.lineStyle(1.5, HEAL_COLOR, 0.22).strokeCircle(x, y, r * 1.25);
+    for (let k = 0; k < 2; k++) {
+      const t = (((now / HEAL_PLUS_MS + k / 2 + seed * 0.37) % 1) + 1) % 1;
+      const px = x + (k === 0 ? -0.45 : 0.4) * r;
+      const py = y - r * (1.1 + 0.9 * t);
+      const alpha = 0.55 * Math.sin(Math.PI * t);
+      const s = 2.5;
+      g.fillStyle(HEAL_COLOR, alpha);
+      g.fillRect(px - s, py - 0.75, 2 * s, 1.5);
+      g.fillRect(px - 0.75, py - s, 1.5, 2 * s);
+    }
+  }
+
   private drawSoldiers(a: number, f: RenderFrame): void {
     const r = this.opts.spriteRadius;
     const now = f.nowMs;
@@ -1284,6 +1304,7 @@ export class WorldRenderer {
         this.hpGfx.fillStyle(0x202024, 0.9).fillRect(px - r, y, 2 * r, 4);
         this.hpGfx.fillStyle(0xe2bf80).fillRect(px - r, y, 2 * r * s.climb, 4);
       }
+      if (s.healing) this.drawHealing(px, py, r, now, i);
       const facing = prev ? lerpAngle(prev.facing, s.facing, a) : s.facing;
       const v = soldierVisual(s, this.settings, now, this.scratchVisual);
       if (

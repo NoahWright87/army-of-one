@@ -229,6 +229,9 @@ export function stepRegen(world: World): void {
         ? r.perSecond * md.ownRegenMultiplier
         : r.perSecond;
     const max = soldierMaxHp(world.tuning, s.roleId, s.team);
-    if (s.hp < max) s.hp = Math.min(max, s.hp + rate / 60);
+    if (s.hp < max) {
+      s.hp = Math.min(max, s.hp + rate / 60);
+      if (healed) s.healTick = tick;
+    }
   }
 }

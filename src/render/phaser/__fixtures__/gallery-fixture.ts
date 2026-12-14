@@ -153,7 +153,7 @@ function soldiers(tick: Tick): SoldierView[] {
     soldier('S2', 2, col(0), r0, 'live', { facing: spin }),
     soldier('S3', 3, col(1), r0, 'live', { leadIn: true, hp: 1 }),
     soldier('S4', 4, col(2), r0, 'echo', { facing: -0.6 }),
-    soldier('S5', 5, col(3), r0, 'echo', { hp: 35, facing: 2.4 }),
+    soldier('S5', 5, col(3), r0, 'echo', { hp: 35, facing: 2.4, healing: true }),
     soldier('S6', 6, col(4), r0, 'interrupted', { facing: 1.2 }),
     soldier('S7', 7, col(5), r0, 'static', { facing: 3.6 }),
     soldier('S8', 8, col(6), r0, 'echo', { alive: false, hp: 0, facing: 0.7 }),

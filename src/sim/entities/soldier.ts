@@ -131,6 +131,8 @@ export interface SoldierState {
   ladderClimb?: LadderClimb;
   /** (PHASE16) Last tick this soldier took damage ([D133]: regeneration waits after it). */
   hurtTick?: Tick;
+  /** (PHASE24, [D185]) Last tick a Medic's aura healed this soldier (drawn, not used by rules). */
+  healTick?: Tick;
   /**
    * (PHASE12-b) A vehicle's driving state ([D63], [D64]); absent for soldiers. For a vehicle,
    * `facing` is the hull's heading (what's recorded); the turret aims separately.

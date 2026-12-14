@@ -81,6 +81,8 @@ export interface SoldierView {
    * calm ([D161]). Drives the "?" / "!" and the chatter.
    */
   alert?: 1 | 2 | 3;
+  /** (PHASE24, [D185]) A Medic's aura is healing it right now (a faint ring and pluses). */
+  healing?: boolean;
   /** (07-c) Grenadier winding up a throw: 0..1 of the ring ([D37]). */
   windup?: number;
   /** (07-c) While winding up: the aimed throw distance (where the ring's throw would land). */

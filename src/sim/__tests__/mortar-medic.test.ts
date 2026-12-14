@@ -109,6 +109,8 @@ describe('Medic ([D185], [D191])', () => {
     const gFar = getSoldier(w, far)!.hp - 50;
     expect(gFar).toBeGreaterThan(0);
     expect(gNear).toBeGreaterThan(gFar * 2);
+    expect(getView(w).soldiers.find((s) => s.id === near)?.healing).toBe(true);
+    expect(getView(w).soldiers.find((s) => s.id === far)?.healing).toBeUndefined();
     expect(getSoldier(w, medic)!.alive).toBe(true);
   });
 

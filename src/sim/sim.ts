@@ -425,6 +425,9 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       ...(s.roleId ? { roleId: s.roleId } : {}),
       ...(s.ai && alertOf(world, s, s.ai) ? { alert: alertOf(world, s, s.ai)! } : {}),
       ...(s.drive ? { turret: s.drive.turret } : {}),
+      ...(s.alive && s.healTick !== undefined && world.state.tick - s.healTick <= 1
+        ? { healing: true }
+        : {}),
       // (PHASE18, [D159]) The Grenadier's reload fills the ring where it's aiming.
       ...(roleDef(s.roleId).weapon === 'grenade' && reloadProgress(world, s) !== null
         ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
