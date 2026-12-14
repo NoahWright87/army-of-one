@@ -60,6 +60,11 @@ export interface Sound {
   by?: string;
   /** Whose side made it; 'none': nobody's (a mine). */
   team: SoldierTeam | 'none';
+  /**
+   * (2026-12) Where whoever caused it is, when that isn't where the sound is: a bullet's impact
+   * points back at the shooter, a friend's cry at what hit it. Hearers guess toward this.
+   */
+  source?: Vec2;
 }
 
 /** Plain-data heat on a soldier (rides in `AiState`, so snapshots carry it). */
@@ -114,9 +119,19 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
           team: teamOfShooter(e.by),
         });
         break;
-      case 'bulletStopped':
-        out.push({ kind: 'impact', x: e.x, y: e.y, by: e.by, team: teamOfShooter(e.by) });
+      case 'bulletStopped': {
+        // The crack and the thud give the line it came along: the shooter, not the wall it hit.
+        const shooter = soldier(e.by);
+        out.push({
+          kind: 'impact',
+          x: e.x,
+          y: e.y,
+          by: e.by,
+          team: teamOfShooter(e.by),
+          ...(shooter ? { source: { x: shooter.x, y: shooter.y } } : {}),
+        });
         break;
+      }
       case 'grenadeExploded':
       case 'rocketExploded':
         out.push({ kind: 'explosion', x: e.x, y: e.y, by: e.by, team: teamOfShooter(e.by) });
@@ -129,7 +144,19 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
         // A cry: a friend hurt or killed calls out where it is.
         const id = e.kind === 'damaged' ? e.target : e.id;
         const s = soldier(id);
-        if (s && s.ai) out.push({ kind: 'shout', x: s.x, y: s.y, by: s.id, team: teamOf(s) });
+        // "Contact, over there!": the cry points at whoever did it, when it's the other side.
+        const by = soldier(e.by);
+        const source = by && by !== s && s && teamOf(by) !== teamOf(s) ? { x: by.x, y: by.y } : null;
+        if (s && s.ai) {
+          out.push({
+            kind: 'shout',
+            x: s.x,
+            y: s.y,
+            by: s.id,
+            team: teamOf(s),
+            ...(source ? { source } : {}),
+          });
+        }
         break;
       }
       default:
@@ -197,7 +224,12 @@ export function addHeat(
  * Everything AI soldiers hear this tick: `events` are last tick's (as `stepAi` is given them).
  * Each hearer gets heat (and a guess where it came from) in proportion to how loud and close.
  */
-export function listen(world: World, events: readonly SimEvent[]): void {
+export function listen(
+  world: World,
+  events: readonly SimEvent[],
+  /** (Prototype tactics) Whether this hearer guesses toward a sound's `source`. */
+  bySource: (s: SoldierState) => boolean = () => true,
+): void {
   const t = world.tuning.senses;
   if (!t.enabled) return;
   const sounds = [...soundsOf(world, events), ...footsteps(world)];
@@ -215,16 +247,19 @@ export function listen(world: World, events: readonly SimEvent[]): void {
       const d = distance(s, sound);
       if (d >= reach) continue;
       const gain = row.heat * (1 - d / reach);
-      // A direction, not a place: the farther, the worse the guess.
+      // A direction, not a place: the farther, the worse the guess. Toward whoever caused it
+      // (an impact's shooter, a friend's attacker) when the sound says so.
+      const at = (sound.source && bySource(s) ? sound.source : null) ?? sound;
+      const da = distance(s, at);
       const err = Math.min(
         t.bearingErrorMax,
-        t.bearingErrorBase + t.bearingErrorPerMeter * toMeters(d),
+        t.bearingErrorBase + t.bearingErrorPerMeter * toMeters(da),
       );
       const roll = hash01(`${salt(world)}${s.id}@${tick}:${sound.kind}:hear`) * 2 - 1;
-      const bearing = Math.atan2(sound.y - s.y, sound.x - s.x) + roll * err;
+      const bearing = Math.atan2(at.y - s.y, at.x - s.x) + roll * err;
       addHeat(world, ai, gain, tick, {
-        x: s.x + Math.cos(bearing) * d,
-        y: s.y + Math.sin(bearing) * d,
+        x: s.x + Math.cos(bearing) * da,
+        y: s.y + Math.sin(bearing) * da,
       });
     }
   }

@@ -66,8 +66,6 @@ export interface AiTactics {
    * back on overwatch (moving less), and only a couple of squadmates go to cover one who's hit.
    */
   coordinate: boolean;
-  /** Numbers by threat, not heads: a Tank is a squad, a Medic isn't ([D137]'s rush and flee). */
-  threatNumbers: boolean;
   /** Grenadiers and Mortars lob at where a foe was last seen (behind cover), and throw on the run. */
   lobUnseen: boolean;
   /** Seconds a last sighting stays worth a lob. */
@@ -1331,7 +1329,6 @@ export const DEFAULT_TUNING: Tuning = {
       coverHops: true,
       hopRadius: meters(7), // TUNE
       coordinate: true,
-      threatNumbers: true,
       lobUnseen: true,
       lobMemorySeconds: 3, // TUNE
       avoidMines: true,

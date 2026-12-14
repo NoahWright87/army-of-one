@@ -255,7 +255,8 @@ export function stepAi(
     else if (e.kind === 'nearMiss') queueHear(world, e.target, e.by, { x: e.fromX, y: e.fromY });
   }
   // (PHASE21) Gunfire, blasts and cries raise heat on whoever is in earshot.
-  listen(world, lastEvents);
+  // (Prototype) With tactics, impacts and cries point back at whoever caused them.
+  listen(world, lastEvents, (s) => !!tacticsOf(world, s));
   if (st.tick % 60 === 0) {
     checkRouts(world);
     checkRegroups(world); // (PHASE17) [D138]
@@ -387,16 +388,11 @@ function perceive(
   if (!target && !remembered) ai.targetId = null;
 
   // Danger: visible threat vs. our side's threat nearby (allies + self).
-  let foe = 0;
-  const dr2 = t.dangerRadius * t.dangerRadius;
-  for (const o of visible) if (distanceSq(o, s) <= dr2) foe += profileOf(o.roleId).threat;
-  let mine = 0;
-  const ar2 = t.allyRadius * t.allyRadius;
-  for (const a of world.state.soldiers) {
-    if (a.ai && a.team === s.team && isEligible(a) && distanceSq(a, s) <= ar2) {
-      mine += profileOf(a.roleId).threat;
-    }
-  }
+  // Strength: role threat (with tactics, × health: a wounded foe is less scary, and so is being
+  // wounded).
+  const byHp = !!tacticsOf(world, s);
+  const foe = threatNear(world, s, t.dangerRadius, visible, byHp);
+  const mine = ownThreatNear(world, s, t.allyRadius, byHp);
   const danger = foe / Math.max(0.5, mine);
 
   const hurt = s.hp < ai.lastHp;
@@ -645,18 +641,18 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // (and stop to shoot once close); outnumbered, they flee. Not when wounded.
   ai.rushing = false;
   if (p.targetPos && !ai.wounded && t.rushRatio > 0) {
+    // (Prototype) With tactics, by strength, not heads: role threat × health, its own and its
+    // squadmates' near it against the other side's near its target. A Tank alone isn't
+    // outnumbered by a few riflemen (a nearly dead one is).
     let mine = 1 + alliesNear(world, s, t.numbersRadius);
-    const r2 = t.numbersRadius * t.numbersRadius;
     let theirs = 0;
+    const r2 = t.numbersRadius * t.numbersRadius;
     for (const o of ours) if (distanceSq(o, p.targetPos) <= r2) theirs++;
-    // (Prototype) Weighed by threat: a Tank alone isn't outnumbered by a few riflemen.
-    let floor = 1;
-    if (tac?.threatNumbers) {
+    if (tac) {
       mine = ownThreatNear(world, s, t.numbersRadius);
-      theirs = threatNear(world, s, p.targetPos, t.numbersRadius, ours);
-      floor = 0.5;
+      theirs = threatNear(world, p.targetPos, t.numbersRadius, ours);
     }
-    const ratio = mine / Math.max(floor, theirs);
+    const ratio = mine / Math.max(tac ? 0.5 : 1, theirs);
     if (ratio >= t.rushRatio) {
       ai.rushing = true;
       if (threatD > range * 0.6 || !p.targetVisible) {

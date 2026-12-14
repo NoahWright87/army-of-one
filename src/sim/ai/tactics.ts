@@ -33,23 +33,36 @@ function mates(world: World, s: SoldierState, p: Vec2, r: number): SoldierState[
   );
 }
 
-/** The other side's threat (role `threat`) within `r` of `p`; or its own side's, with `own`. */
+/**
+ * (2026-12) How much a soldier counts in a fight: its role's `threat` (a Tank is worth several
+ * riflemen), scaled by its health with `byHealth` (a nearly dead one, not many; never below
+ * `floor` of it).
+ */
+export function strengthOf(world: World, s: SoldierState, byHealth = true, floor = 0.15): number {
+  const threat = roleDef(s.roleId).ai.threat;
+  if (!byHealth) return threat;
+  const hp = s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId, s.team));
+  return threat * Math.max(floor, Math.min(1, hp));
+}
+
+/** The strength of `foes` within `r` of `p`. */
 export function threatNear(
   world: World,
-  s: SoldierState,
   p: Vec2,
   r: number,
   foes: readonly SoldierState[],
+  byHealth = true,
 ): number {
   const r2 = r * r;
   let n = 0;
-  for (const o of foes) if (distanceSq(o, p) <= r2) n += roleDef(o.roleId).ai.threat;
+  for (const o of foes) if (distanceSq(o, p) <= r2) n += strengthOf(world, o, byHealth);
   return n;
 }
 
-export function ownThreatNear(world: World, s: SoldierState, r: number): number {
-  let n = roleDef(s.roleId).ai.threat;
-  for (const a of mates(world, s, s, r)) n += roleDef(a.roleId).ai.threat;
+/** Its own strength plus its squadmates' within `r`. */
+export function ownThreatNear(world: World, s: SoldierState, r: number, byHealth = true): number {
+  let n = strengthOf(world, s, byHealth);
+  for (const a of mates(world, s, s, r)) n += strengthOf(world, a, byHealth);
   return n;
 }
 

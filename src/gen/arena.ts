@@ -30,7 +30,7 @@ import {
 } from '../sim/world/map';
 import { generateWeather } from './weather';
 import { arenaMines, arenaTerrain, ARENA_TERRAINS, type ArenaTerrain } from './arena-terrain';
-import type { Behavior } from '../sim/ai/brain';
+import { coveredFrom, type Behavior } from '../sim/ai/brain';
 import type { SimEvent } from '../sim/events';
 import { driveOf, isEligible } from '../sim/entities/soldier';
 
@@ -547,6 +547,12 @@ export interface ArenaSideStats {
   damage: number;
   /** Deaths by role. */
   deathsByRole: Partial<Record<string, number>>;
+  /** Hits on the other side (damage events). */
+  hits: number;
+  /** Shots fired with no foe in view in the last half second (covering / blind fire). */
+  blindShots: number;
+  /** Samples (in contact) in cover from the foe it knows of. */
+  covered: number;
 }
 
 export interface ArenaStats {
@@ -566,6 +572,9 @@ export function emptyArenaStats(): ArenaStats {
     shots: 0,
     damage: 0,
     deathsByRole: {},
+    hits: 0,
+    blindShots: 0,
+    covered: 0,
   });
   return { left: side(), right: side() };
 }
@@ -602,14 +611,24 @@ export function recordArenaStats(
     } else if (e.kind === 'damaged') {
       const by = sideOf(e.by);
       const to = sideOf(e.target);
-      if (by && to && by !== to) stats[by].damage += e.amount;
+      if (by && to && by !== to) {
+        stats[by].damage += e.amount;
+        stats[by].hits++;
+      }
     } else if (
       e.kind === 'shotFired' ||
       e.kind === 'grenadeThrown' ||
       e.kind === 'rocketLaunched'
     ) {
-      const by = sideOf('by' in e ? e.by : undefined);
-      if (by) stats[by].shots++;
+      const id = 'by' in e ? e.by : undefined;
+      const by = sideOf(id);
+      if (by) {
+        stats[by].shots++;
+        const ai = st.soldiers.find((o) => o.id === id)?.ai;
+        if (ai && !(ai.lastSeen && ai.targetId && st.tick - ai.lastSeen.tick <= 30)) {
+          stats[by].blindShots++;
+        }
+      }
     }
   }
   for (const side of ['left', 'right'] as const)
@@ -624,6 +643,7 @@ export function recordArenaStats(
     const side = s.team === 'enemy' ? 'right' : 'left';
     const out = stats[side];
     out.behavior[ai.behavior] = (out.behavior[ai.behavior] ?? 0) + dt;
+    if (coveredFrom(world, s, ai.lastSeen!)) out.covered++;
     let nearest = Infinity;
     for (const o of alive) {
       if (o === s || o.team !== s.team) continue;

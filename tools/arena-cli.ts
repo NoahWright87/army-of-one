@@ -9,7 +9,7 @@
  *                    --weather fog --presets normal,hard --mines right --dug right --stats
  *   npm run arena -- --tactics both        # (prototype) squad tactics on for: left | right | both
  *   npm run arena -- --ab                  # tactics AI vs the current AI, same squads, many grounds
- *                    [--squads rifles,mixed] [--grounds open,town,indoors,rubble,woods,large]
+ *                    [--squads rifles,mixed] [--grounds open,cover,town,indoors,rubble,woods,large]
  *   npm run arena -- --json out.json       # also write the results
  *   npm run arena -- --list
  */
@@ -122,6 +122,21 @@ function pct(n: number): string {
   return `${Math.round(n * 100)}%`.padStart(4);
 }
 
+function mergeSides(a: ArenaSideStats, b: ArenaSideStats): ArenaSideStats {
+  const out = { ...a, behavior: { ...a.behavior }, deathsByRole: { ...a.deathsByRole } };
+  for (const k of Object.keys(b) as (keyof ArenaSideStats)[]) {
+    const v = b[k];
+    if (typeof v === 'number') (out[k] as number) = (a[k] as number) + v;
+  }
+  for (const [k, v] of Object.entries(b.behavior)) {
+    const key = k as keyof typeof out.behavior;
+    out.behavior[key] = (out.behavior[key] ?? 0) + (v ?? 0);
+  }
+  for (const [k, v] of Object.entries(b.deathsByRole))
+    out.deathsByRole[k] = (out.deathsByRole[k] ?? 0) + (v ?? 0);
+  return out;
+}
+
 function sideLine(name: string, s: ArenaSideStats): string {
   const total = Object.values(s.behavior).reduce((a, b) => a + (b ?? 0), 0) || 1;
   const beh = Object.entries(s.behavior)
@@ -137,7 +152,9 @@ function sideLine(name: string, s: ArenaSideStats): string {
   return (
     `    ${name} ${beh}\n` +
     `       nearest ally ${spacing} m, huddled ${huddled}, deaths ${s.deaths} (${s.blastDeaths} blast, ` +
-    `${s.multiKills} multi-kills) [${deaths}], damage ${Math.round(s.damage)}, shots ${s.shots}`
+    `${s.multiKills} multi-kills) [${deaths}], damage ${Math.round(s.damage)}, shots ${s.shots}\n` +
+    `       hit ${s.shots ? pct(s.hits / s.shots).trim() : '-'} of shots, blind ${s.shots ? pct(s.blindShots / s.shots).trim() : '-'}, ` +
+    `in cover ${s.spacingN ? pct(s.covered / s.spacingN).trim() : '-'}`
   );
 }
 
@@ -151,12 +168,15 @@ if (flag('ab')) {
   // half the time (no side bias), on every ground.
   const squads: Record<string, Partial<Record<RoleId, number>>> = {
     rifles: { rifleman: 6 },
+    rifles10: { rifleman: 10 },
     mixed: { rifleman: 2, smg: 1, gunner: 1, sniper: 1, grenadier: 1, medic: 1, shotgun: 1 },
     shotguns: { shotgun: 4, rifleman: 2 },
     support: { rifleman: 3, shield: 1, medic: 1, gunner: 1 },
   };
-  const grounds: Partial<ArenaConfig>[] = [
+  // 'cover': the open field with the sandbag, crate and brick barriers on both halves.
+  const grounds: (Partial<ArenaConfig> & { name?: string })[] = [
     {},
+    { name: 'cover', barriers: { sandbags: 'both', crate: 'both', halfWall: 'both' } },
     { terrain: 'rubble' },
     { terrain: 'town' },
     { terrain: 'woods', weather: 'fog' },
@@ -173,7 +193,7 @@ if (flag('ab')) {
     for (const [name, units] of Object.entries(squads)) {
       if (onlySquads && !onlySquads.includes(name)) continue;
       for (const g of grounds) {
-        if (onlyGrounds && !onlyGrounds.includes(g.terrain ?? (g.size ? 'large' : 'open')))
+        if (onlyGrounds && !onlyGrounds.includes(g.name ?? g.terrain ?? (g.size ? 'large' : 'open')))
           continue;
         const base: ArenaConfig = {
           left: { preset, units },
@@ -181,21 +201,28 @@ if (flag('ab')) {
           barriers: {},
           ...g,
         };
+        delete (base as { name?: string }).name;
         const half = Math.max(1, Math.round(runs / 2));
-        const a = runArenaBatch(withTactics(base, 'left'), half, firstSeed);
-        const b = runArenaBatch(withTactics(base, 'right'), half, firstSeed);
+        const sa = emptyArenaStats();
+        const sb = emptyArenaStats();
+        const a = runArenaBatch(withTactics(base, 'left'), half, firstSeed, sa);
+        const b = runArenaBatch(withTactics(base, 'right'), half, firstSeed, sb);
         const won = a.left + b.right;
         const lost = a.right + b.left;
         total += half * 2;
         newWins += won;
         oldWins += lost;
-        const where = [g.terrain ?? 'open', g.size ?? '', g.weather ?? '']
+        const where = [g.name ?? g.terrain ?? 'open', g.size ?? '', g.weather ?? '']
           .filter(Boolean)
           .join(' ');
         console.log(
           `${preset.padEnd(7)} ${name.padEnd(9)} ${where.padEnd(14)} tactics ${won}–${lost} current` +
             ` (${half * 2 - won - lost} draws)`,
         );
+        if (showStats) {
+          console.log(sideLine('tactics', mergeSides(sa.left, sb.right)));
+          console.log(sideLine('current', mergeSides(sa.right, sb.left)));
+        }
       }
     }
   }
