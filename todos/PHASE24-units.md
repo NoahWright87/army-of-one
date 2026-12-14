@@ -113,3 +113,6 @@ Sidecar bike, troop transport, aircraft + AA, boats. The Logistics officer is pa
   until its first shot (`ai.setupShotSeconds`); the wounded flag clears once health is back above
   the retreat line + `ai.woundedRecoverMargin`, so survivors patrol again. Sniper mirrors still draw
   sometimes (both prone, both hidden), as do Scout fights.
+- Campaign: a new campaign starts with 1 tech point (`campaign.techStart`), enough to buy the SMG
+  (tech 1) or save. The PHASE24 roles had no tech cost, so they could never be bought; now
+  scout/engineer/medic 2, mortar 3 (`campaign.roleTech`), and a test checks every locked role has a cost.
