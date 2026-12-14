@@ -3,10 +3,11 @@
  * can attack and the ones still locked. Pick a level, see what's in it, attack. Placeholder look.
  */
 import { BLOCK_CELLS } from '../../content/ground';
-import { str } from '../../content/strings';
+import { str, strDynamic } from '../../content/strings';
 import type { WeatherKind } from '../../sim/world/map';
-import { orientBlock } from '../../gen/transform';
-import type { LevelTag, RoleCounts } from '../../gen/campaign';
+import { orientedSlot } from '../../gen/grow';
+import type { orientBlock } from '../../gen/transform';
+import { BLOCK_SETS, type BlockSet, type LevelTag, type RoleCounts } from '../../gen/campaign';
 import type { GeneratedWorld, WorldLevel } from '../../gen/world';
 import { ROLES } from '../../content/roles';
 import { roleIconSvg } from '../../content/role-icons';
@@ -50,6 +51,11 @@ export interface CampaignViewModel {
   /** (PHASE16) The campaign's difficulty, and whether it can still change ([D134]). */
   difficulty: Difficulty;
   difficultyOpen: boolean;
+  /**
+   * (PHASE23, [D177]) Which blocks the world is made from; `mine`: how many of your saved blocks
+   * it could use; `warnings`: strings.ts keys for what the set lacks.
+   */
+  blocks: { set: BlockSet; mine: number; warnings: readonly string[] };
 }
 
 export interface CampaignViewActions {
@@ -60,11 +66,14 @@ export interface CampaignViewActions {
   menu(): void;
   /** (PHASE16) Before the first attack only ([D134]). */
   setDifficulty(d: Difficulty): void;
+  /** (PHASE23) Before the first attack only ([D177]): a new world from the same seed. */
+  setBlockSet(set: BlockSet): void;
   /** (PHASE17) Buy a locked role with tech points ([D141]). */
   buyRole(role: RoleId): void;
 }
 
 const css = `
+.aoo-cp .warn { color: #f0b37e; font-size: 12px; margin: 2px 0 6px; }
 .aoo-cp { position: fixed; inset: 0; font: 14px/1.4 system-ui, sans-serif;
   color: #e7e9ec; background: #0d1014; }
 .aoo-cp .stage { position: absolute; inset: 0; overflow: auto; }
@@ -196,7 +205,7 @@ export class CampaignView {
 
   show(m: CampaignViewModel, keepScroll = false): void {
     this.m = m;
-    this.oriented = m.world.grid.map((row) => row.map((g) => orientBlock(g.block, g.o)));
+    this.oriented = m.world.grid.map((row) => row.map(orientedSlot));
     this.disp = displayOwner(m.world.owner, m.world.tiles.w, m.world.tiles.h);
     this.anchors = levelAnchors(m.world.owner, m.world.tiles.w, m.world.levels.length);
     this.selected = m.active ?? m.attackable[0] ?? m.taken[m.taken.length - 1] ?? null;
@@ -503,6 +512,23 @@ export class CampaignView {
       diff.append(el('span', 'v', str(DIFFICULTY[m.difficulty].nameKey)));
     }
     box.append(diff);
+
+    // (PHASE23) Which blocks ([D177]): picked before the first attack, like the difficulty.
+    const sets = el('div', 'diff');
+    sets.append(el('span', 'k', str('campaign.blocks')));
+    if (m.difficultyOpen) {
+      for (const s of BLOCK_SETS) {
+        const b = el('button', s === m.blocks.set ? 'on' : '', str(`campaign.blocks.${s}`));
+        b.disabled = s !== 'official' && m.blocks.mine === 0;
+        b.title = b.disabled ? str('campaign.blocks.noneSaved') : str(`campaign.blocks.${s}Hint`);
+        b.onclick = () => this.actions.setBlockSet(s);
+        sets.append(b);
+      }
+    } else {
+      sets.append(el('span', 'v', str(`campaign.blocks.${m.blocks.set}`)));
+    }
+    box.append(sets);
+    for (const w of m.blocks.warnings) box.append(el('div', 'warn', strDynamic(w)));
 
     const foot = el('div', 'foot');
     const fresh = el('button', '', str('campaign.new'));

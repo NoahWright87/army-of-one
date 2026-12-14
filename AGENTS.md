@@ -211,13 +211,44 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
 - Sharing (PHASE12-e, [D79]): `src/app/share.ts` packs a run into `#replay=…` links (the save
   format, deflated); `src/app/replay-library.ts` keeps the last 3 wins per mission for the
   title screen's list. Open any `/#replay=…` link to watch it.
-- Block editor (PHASE13-a, [D80]–[D88]): the title screen's "Block editor" link, or
-  `?scene=editor` (no Phaser; "← Main menu" returns). Paint ground, set edge tags, place things
-  with priority 0–5, squads (rally points + a roster of units, [D92]; they roam between their
-  points, [D93]), Download/Copy/Open JSON, **Play this block** (opens
-  `?mission=editor-preview` in the real game at the budget slider's budget; "← Editor" goes
-  back). "My blocks…" is the library (yours in localStorage; official ones in
-  `src/content/blocks/`, copied to edit). Format: `src/gen/block.ts`; budget: `src/gen/budget.ts`.
+- Map editor (PHASE13-a, [D80]–[D88]; blocks and scenarios merged): the title screen's "Map
+  editor" link, `?scene=editor` or `?scene=scenario` (no Phaser). One editor for **blocks** (pieces
+  of random levels) and **scenarios** (`kind: 'scenario'`: a whole map of any size, starting
+  spawns, no budget, never in the level pool). Mobile-friendly layer tabs: Ground (paint), Build
+  (walls, gates, ladders, raised ground, cover), Props, Weather (mist coats, ground mist), Logic
+  (spawn, capture, objective, lever), Enemies (squads: rally points + roster, [D92]/[D93];
+  turrets, mines), File (type, name, size, edges, budget, problems, save/play, library, HQ /
+  basic training templates). **Play** opens `?mission=editor-preview` (a block, at the budget
+  slider's budget) or `?mission=scenario-preview` (a scenario, `src/gen/scenario.ts`); "← Editor"
+  goes back. "My blocks & scenarios…" is the library (localStorage; official blocks in
+  `src/content/blocks/`). Format: `src/gen/block.ts` (v4; old scenario layouts convert via
+  `layoutToBlock` in `src/gen/scenario-layout.ts`); budget: `src/gen/budget.ts`. The editor
+  sizes scenarios in tiles and blocks in whole 15×15 level slots, 1–4 each way ([D164]).
+  Walls, cover, gates and ladders are drawn as lines (the drag sets the length, the thickness is
+  fixed), props and practice targets are stamps at their game size, areas are drag-to-size
+  (`src/ui/editor/piece-shapes.ts`, sizes in `src/content/editor-pieces.ts`).
+- Big blocks (PHASE22, [D163]–[D170], `todos/PHASE22-big-blocks.md`): boards place the HQ and
+  start, then big blocks biggest first, then 1 × 1 fill (`src/gen/grow.ts`); each block has
+  `maxCount` (max copies per map, default no limit). After growing, big blocks sit on the board
+  as 15×15 slices (`src/gen/big.ts`, `GrownCell.big`) sharing one id prefix; items keep their full
+  size and may hang over a slice edge (read in board coordinates). Carving keeps a big block in
+  one level (`carveBoard`'s `bigs`).
+- Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
+  walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
+  level's bottom row) deploys you there. In the campaign, seams are cut through entrances
+  (`carve.entranceCost` / `closedCost`, `BoardTiles.entrance`), only crossings through an entrance
+  are kept (`openCrossings` in `world.ts`; one is opened where a level would be cut off, with a
+  warning), and levels are numbered by how you reach them. Blocks' capture points are kept, all
+  required, no two within `carve.captureSpacingBlocks` blocks nor `carve.captureFromWayTiles` of a
+  way in or out (`world.captures`); no key position. Most official blocks carry one ([D174]).
+  Levels whose ways bunch are merged or thinned (`carve.minWaySpread`, `minWayGap`, [D175]).
+- Block sets and export ([D177]): the campaign map's ⚙ panel picks Official / Official + mine /
+  Only mine before the first attack (`CampaignState.blockSet`, `withBlockSet`, `campaignBlocks`);
+  My blocks' **Export all** / **Import…** read and write `blocksToBundle` / `parseBundle`
+  (`src/gen/block.ts`). To make a handed-over set official: split it into
+  `src/content/blocks/<id>.json` and list them in its `index.ts`.
+- Seed tag ([D176]): preview builds show the campaign seed and level at the bottom of the screen
+  (`src/ui/hud/seed-tag.ts`; F2 → Debug → "Show seed"; `BuildInfo.preview` from `vite.config.ts`).
 - Generated levels (PHASE13-b): `?mission=gen-<seed>` (or `gen-<seed>-<budget>`) stitches official
   + your valid blocks (`src/gen/level.ts`); the title screen's "Random mission" link and the
   editor's "Play a random level" pick a seed. `starter-*` blocks are placeholders.

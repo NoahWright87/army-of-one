@@ -1,5 +1,5 @@
 {
-  "v": 3,
+  "v": 4,
   "id": "starter-ridge",
   "name": "Starter: ridge",
   "ground": [
@@ -25,7 +25,12 @@
     {"id":"rally3","kind":"rally","at":[4,4.4],"group":"ridge","priority":0},
     {"id":"rally4","kind":"rally","at":[11,8.4],"group":"ridge","priority":0},
     {"id":"rally5","kind":"rally","at":[3.5,11],"group":"ridge","priority":0},
-    {"id":"obj6","kind":"objective","at":[11.5,3],"priority":0}
+    {"id":"obj6","kind":"objective","at":[11.5,3],"priority":0},
+    {"id":"entrance-1","priority":0,"kind":"entrance","at":[2.5,0.5]},
+    {"id":"entrance-2","priority":0,"kind":"entrance","at":[14.5,7.5]},
+    {"id":"entrance-3","priority":0,"kind":"entrance","at":[2.5,14.5]},
+    {"id":"entrance-4","priority":0,"kind":"entrance","at":[0.5,7.5]},
+    {"id":"capture-1","priority":0,"kind":"capture","at":[5.5,7.5]}
   ],
   "groups": [
     {"id":"ridge","units":[{"role":"rifleman","priority":1},{"role":"sniper","priority":4},{"role":"rifleman","priority":3},{"role":"gunner","priority":4}]}

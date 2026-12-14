@@ -8,6 +8,8 @@ describe('build info', () => {
       sha: 'unknown',
       branch: 'unknown',
       time: '',
+      // No stamp: treat it as a preview (debug aids on).
+      preview: true,
     });
   });
 

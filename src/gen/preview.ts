@@ -9,9 +9,10 @@
 import { BLOCK_CELLS } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
 import type { MapDef } from '../sim/world/map';
-import { assembleMap } from './assemble';
-import type { BlockDef } from './block';
+import { assembleMap, INWARD } from './assemble';
+import { nearestSide, type BlockDef } from './block';
 import { spendBudget } from './budget';
+import { sliceBlock } from './big';
 
 export { waterRects } from './assemble';
 
@@ -32,13 +33,28 @@ export function blockToPreviewMap(block: BlockDef, opts: PreviewOptions): MapDef
   const objective =
     slot && 'at' in slot
       ? { x: slot.at[0] * cs, y: slot.at[1] * cs }
-      : { x: (BLOCK_CELLS * cs) / 2, y: 1.5 * cs };
+      : { x: ((block.ground[0]?.length ?? BLOCK_CELLS) * cs) / 2, y: 1.5 * cs };
+  // (PHASE22) A big block plays as its slots side by side (one prefix: links hold).
+  const slices = sliceBlock(block);
   return assembleMap({
     id: opts.id,
     nameKey: opts.nameKey,
-    cols: 1,
-    rows: 1,
-    placed: [{ block, col: 0, row: 0, spawned, prefix: '' }],
+    cols: slices[0]!.length,
+    rows: slices.length,
+    placed: slices.flatMap((row, r) =>
+      row.map((slice, c) => ({ block: slice, col: c, row: r, spawned, prefix: '' })),
+    ),
     objective,
+    // (PHASE23) You deploy at the block's entrances ([D171]).
+    entrances: block.items.flatMap((it) =>
+      it.kind === 'entrance'
+        ? [
+            {
+              position: { x: it.at[0] * cs, y: it.at[1] * cs },
+              facing: INWARD[nearestSide(block, it.at)],
+            },
+          ]
+        : [],
+    ),
   });
 }
