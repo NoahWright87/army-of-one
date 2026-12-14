@@ -9,6 +9,7 @@ import { str } from '../../content/strings';
 import {
   ARENA_MAX_PER_SIDE,
   ARENA_PRESETS,
+  ARENA_TERRAINS,
   ARENA_WEATHER,
   type ArenaBatch,
   type ArenaConfig,
@@ -18,6 +19,7 @@ import {
   BARRIER_SIDES,
   type ArenaState,
 } from '../../gen/arena';
+import { ARENA_SCENARIOS, judgeScenario, type ArenaScenario } from '../../gen/arena-scenarios';
 import type { RoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
 
@@ -94,6 +96,8 @@ export class ArenaPanel {
   private tallyEl = el('div', 'batch');
   private autoOn = false;
   private batchEl = el('div', 'batch');
+  /** The scenario last loaded (cleared once the setup is changed by hand). */
+  private scenario: ArenaScenario | null = null;
 
   constructor(
     host: HTMLElement,
@@ -143,7 +147,7 @@ export class ArenaPanel {
         nav.append(a);
       }
     }
-    r.append(nav, this.side('left'), this.side('right'));
+    r.append(nav, this.scenarioRow(), this.side('left'), this.side('right'));
 
     // Barriers ([D142]): each kind at its fixed spots, off / left / right / both halves.
     const tools = el('div', 'tools');
@@ -160,7 +164,7 @@ export class ArenaPanel {
       btn.onclick = () => {
         const next = BARRIER_SIDES[(BARRIER_SIDES.indexOf(cur) + 1) % BARRIER_SIDES.length]!;
         set(next);
-        this.actions.change(this.cfg);
+        this.changed();
         this.render();
       };
       tools.append(btn);
@@ -174,6 +178,37 @@ export class ArenaPanel {
     sideButton('🏠', str('arena.weather.roof'), this.cfg.roof ?? 'none', (next) => {
       this.cfg.roof = next;
     });
+    sideButton('💣', str('arena.mines'), this.cfg.mines ?? 'none', (next) => {
+      if (next === 'none') delete this.cfg.mines;
+      else this.cfg.mines = next;
+    });
+    const terrain = el('select');
+    for (const kind of ARENA_TERRAINS) {
+      const option = el('option', '', str(`arena.terrain.${kind}`));
+      option.value = kind;
+      terrain.append(option);
+    }
+    terrain.value = this.cfg.terrain ?? 'open';
+    terrain.onchange = () => {
+      const kind = ARENA_TERRAINS.find((k) => k === terrain.value);
+      if (!kind || kind === 'open') delete this.cfg.terrain;
+      else this.cfg.terrain = kind;
+      this.changed();
+    };
+    const size = el('select');
+    for (const kind of ['small', 'large'] as const) {
+      const option = el('option', '', str(`arena.size.${kind}`));
+      option.value = kind;
+      size.append(option);
+    }
+    size.value = this.cfg.size ?? 'small';
+    size.onchange = () => {
+      if (size.value === 'large') this.cfg.size = 'large';
+      else delete this.cfg.size;
+      this.changed();
+    };
+    const groundRow = el('div', 'row');
+    groundRow.append(terrain, size);
     const weather = el('select');
     for (const kind of ARENA_WEATHER) {
       const option = el('option', '', str(`arena.weather.${kind}`));
@@ -183,11 +218,11 @@ export class ArenaPanel {
     weather.value = this.cfg.weather ?? 'clear';
     weather.onchange = () => {
       this.cfg.weather = ARENA_WEATHER.find((kind) => kind === weather.value);
-      this.actions.change(this.cfg);
+      this.changed();
     };
     const weatherRow = el('label', 'row', str('arena.weather'));
     weatherRow.append(weather);
-    r.append(tools, weatherRow);
+    r.append(tools, groundRow, weatherRow);
     const groundOptions = el('div', 'row');
     const water = el('select');
     for (const kind of ['none', 'liquid', 'frozen'] as const) {
@@ -199,7 +234,7 @@ export class ArenaPanel {
     water.onchange = () => {
       this.cfg.water =
         water.value === 'liquid' || water.value === 'frozen' ? water.value : undefined;
-      this.actions.change(this.cfg);
+      this.changed();
     };
     const waterLabel = el('label');
     waterLabel.append(str('arena.water'), ' ', water);
@@ -233,16 +268,52 @@ export class ArenaPanel {
     batch.onclick = async () => {
       this.batchEl.textContent = '…';
       const b = await this.actions.batch(20);
-      this.batchEl.textContent = str('arena.batchResult', {
-        left: b.left,
-        right: b.right,
-        draws: b.draws,
-        secs: b.meanSeconds.toFixed(1),
-        left2: b.meanSurvivors.toFixed(1),
-      });
+      const sc = this.scenario;
+      const ok = sc ? judgeScenario(sc, b.left / b.runs, b.right / b.runs, new Map()) : null;
+      this.batchEl.textContent =
+        str('arena.batchResult', {
+          left: b.left,
+          right: b.right,
+          draws: b.draws,
+          secs: b.meanSeconds.toFixed(1),
+          left2: b.meanSurvivors.toFixed(1),
+        }) + (ok === null ? '' : ok ? ' ✓' : ' ✗');
     };
     brow.append(batch, this.batchEl);
     r.append(brow);
+  }
+
+  /** A hand-made change: the setup is no longer the scenario it was loaded from. */
+  private changed(): void {
+    this.scenario = null;
+    this.actions.change(this.cfg);
+  }
+
+  /** Load a ready-made test ([D142]): what should happen, and the setup for it. */
+  private scenarioRow(): HTMLElement {
+    const box = el('div', 'row');
+    const sel = el('select');
+    const none = el('option', '', str('arena.scenario'));
+    none.value = '';
+    sel.append(none);
+    for (const sc of ARENA_SCENARIOS) {
+      const o = el('option', '', sc.title);
+      o.value = sc.id;
+      sel.append(o);
+    }
+    sel.value = this.scenario?.id ?? '';
+    sel.style.maxWidth = '100%';
+    sel.onchange = () => {
+      const sc = ARENA_SCENARIOS.find((x) => x.id === sel.value);
+      if (!sc) return;
+      this.cfg = structuredClone(sc.cfg);
+      this.actions.change(this.cfg);
+      this.scenario = sc;
+      this.batchEl.textContent = '';
+      this.render();
+    };
+    box.append(sel);
+    return box;
   }
 
   private side(which: 'left' | 'right'): HTMLElement {
@@ -259,7 +330,7 @@ export class ArenaPanel {
     }
     sel.onchange = () => {
       s.preset = sel.value as ArenaPreset;
-      this.actions.change(this.cfg);
+      this.changed();
     };
     head.append(sel);
     box.append(head);
@@ -278,7 +349,7 @@ export class ArenaPanel {
         const next = Math.max(0, Math.min(v, n + ARENA_MAX_PER_SIDE - total()));
         if (next === 0) delete s.units[id];
         else s.units[id] = next;
-        this.actions.change(this.cfg);
+        this.changed();
         this.render();
       };
       minus.onclick = () => set(n - 1);

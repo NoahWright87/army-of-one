@@ -98,6 +98,10 @@ export interface RendererOptions {
   spriteRadius: number;
   /** Render-only: how close the live soldier must be to a lever to show the "[E]" prompt. */
   interactPromptRadius?: number;
+  /** Roofs drawn this opaque (default 1). The dev arena sees through them to watch fights inside. */
+  roofAlpha?: number;
+  /** Draw mines the player's side hasn't spotted (the dev arena shows the whole field). */
+  showHiddenMines?: boolean;
 }
 
 export interface RenderFrame {
@@ -1192,6 +1196,7 @@ export class WorldRenderer {
         g.lineBetween(x + stripe, y, x + stripe, y + h);
       }
       g.lineStyle(3, 0x17202a, 1).strokeRect(x, y, w, h);
+      if (this.opts.roofAlpha !== undefined) g.setAlpha(this.opts.roofAlpha);
       this.roofSprites.push({ rect, surface: g });
     }
   }
@@ -1556,7 +1561,8 @@ export class WorldRenderer {
     const g = this.overlayGfx;
     const mode = this.settings.mineRadii;
     for (const m of this.cur.mines) {
-      if (m.hidden) continue; // (PHASE24, [D183]) not spotted, not about to be stepped on
+      // (PHASE24, [D183]) not spotted, not about to be stepped on
+      if (m.hidden && !this.opts.showHiddenMines) continue;
       const spr = this.mines.get(m.id);
       if (m.state === 'detonated') {
         spr

@@ -8,6 +8,7 @@ import { advance, createFixedStepper, type FixedStepper } from '../../app/fixed-
 import {
   ARENA_H,
   ARENA_W,
+  arenaMaxTicks,
   arenaState,
   arenaStep,
   createArenaWorld,
@@ -63,7 +64,8 @@ export class ArenaScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (this.running) return;
       const at = this.cameras.main.getWorldPoint(p.x, p.y);
-      if (at.x < 0 || at.y < 0 || at.x > ARENA_W || at.y > ARENA_H) return;
+      const { w, h } = this.dims();
+      if (at.x < 0 || at.y < 0 || at.x > w || at.y > h) return;
       this.hooks?.onTap(at.x, at.y);
     });
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.fit());
@@ -82,9 +84,12 @@ export class ArenaScene extends Phaser.Scene {
       sounds,
       {
         spriteRadius: this.world.tuning.soldier.spriteRadius,
+        roofAlpha: 0.22, // see the fights inside buildings
+        showHiddenMines: true,
       },
     );
-    this.hooks?.onState(arenaState(this.world));
+    this.fit();
+    this.hooks?.onState(arenaState(this.world, this.maxTicks()));
     if (this.data0.go) this.running = true;
   }
 
@@ -94,7 +99,18 @@ export class ArenaScene extends Phaser.Scene {
   }
 
   go(): void {
-    if (this.world && !arenaState(this.world).winner) this.running = true;
+    if (this.world && !arenaState(this.world, this.maxTicks()).winner) this.running = true;
+  }
+
+  private maxTicks(): number {
+    return this.data0 ? arenaMaxTicks(this.data0.cfg) : arenaMaxTicks({});
+  }
+
+  /** The field's size (the large arena is bigger than the default). */
+  private dims(): { w: number; h: number } {
+    return this.world
+      ? { w: this.world.map.width, h: this.world.map.height }
+      : { w: ARENA_W, h: ARENA_H };
   }
 
   setSpeed(x: number): void {
@@ -107,13 +123,11 @@ export class ArenaScene extends Phaser.Scene {
     const wide = this.scale.width >= 720;
     const w = wide ? this.scale.width - 320 : this.scale.width;
     const h = wide ? this.scale.height : this.scale.height * 0.55;
-    cam.setZoom(Math.min(w / ARENA_W, h / ARENA_H) * 0.96);
+    const { w: W, h: H } = this.dims();
+    cam.setZoom(Math.min(w / W, h / H) * 0.96);
     // Centre the arena in the uncovered part.
     const z = cam.zoom;
-    cam.centerOn(
-      ARENA_W / 2 + (this.scale.width - w) / 2 / z,
-      ARENA_H / 2 + (this.scale.height - h) / 2 / z,
-    );
+    cam.centerOn(W / 2 + (this.scale.width - w) / 2 / z, H / 2 + (this.scale.height - h) / 2 / z);
   }
 
   override update(time: number, delta: number): void {
@@ -129,7 +143,7 @@ export class ArenaScene extends Phaser.Scene {
       const prev = this.view;
       this.view = getView(this.world);
       this.worldRenderer.onStep(prev, this.view, null);
-      const st = arenaState(this.world);
+      const st = arenaState(this.world, this.maxTicks());
       this.hooks?.onState(st);
       if (st.winner) this.running = false;
     }

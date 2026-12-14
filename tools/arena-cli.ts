@@ -1,0 +1,155 @@
+/**
+ * Arena scenarios, headless ([D142]): plays each scenario in `src/gen/arena-scenarios.ts` a number
+ * of times and prints win rates against what should happen, plus how each side fought (what it
+ * did once in contact, how tightly it bunched, how it died).
+ *
+ *   npm run arena                          # every scenario, 20 fights each
+ *   npm run arena -- --runs 40 --only snipers-town,snipers-open --stats
+ *   npm run arena -- --left rifleman:5,medic:1 --right rifleman:6 --terrain town --size large
+ *                    --weather fog --presets normal,hard --mines right --stats
+ *   npm run arena -- --json out.json       # also write the results
+ *   npm run arena -- --list
+ */
+import { writeFileSync } from 'node:fs';
+import {
+  ARENA_PRESETS,
+  ARENA_TERRAINS,
+  ARENA_WEATHER,
+  BARRIER_SIDES,
+  emptyArenaStats,
+  runArenaBatch,
+  type ArenaConfig,
+  type ArenaPreset,
+  type ArenaSideStats,
+  type ArenaStats,
+  type BarrierSides,
+} from '../src/gen/arena';
+import { ARENA_SCENARIOS, judgeScenario, type ArenaScenario } from '../src/gen/arena-scenarios';
+import type { RoleId } from '../src/contracts/mission';
+import { ROLES } from '../src/content/roles';
+
+const args = process.argv.slice(2);
+function arg(name: string): string | undefined {
+  const i = args.indexOf(`--${name}`);
+  return i >= 0 ? args[i + 1] : undefined;
+}
+const flag = (name: string) => args.includes(`--${name}`);
+
+if (flag('list')) {
+  for (const s of ARENA_SCENARIOS) console.log(`${s.id.padEnd(26)} ${s.title}`);
+  process.exit(0);
+}
+
+const runs = Number(arg('runs') ?? 20);
+const firstSeed = Number(arg('seed') ?? 1);
+const showStats = flag('stats');
+
+function units(spec: string): Partial<Record<RoleId, number>> {
+  const out: Partial<Record<RoleId, number>> = {};
+  for (const part of spec.split(',')) {
+    const [role, n] = part.split(':');
+    if (!ROLES.some((r) => r.id === role)) throw new Error(`unknown role ${role}`);
+    out[role as RoleId] = Number(n ?? 1);
+  }
+  return out;
+}
+
+let scenarios: ArenaScenario[];
+if (arg('left') || arg('right')) {
+  const [lp, rp] = (arg('presets') ?? 'normal,normal').split(',') as [ArenaPreset, ArenaPreset];
+  for (const p of [lp, rp]) if (!ARENA_PRESETS.includes(p)) throw new Error(`unknown preset ${p}`);
+  const terrain = arg('terrain');
+  if (terrain && !ARENA_TERRAINS.includes(terrain as never)) throw new Error(`terrain ${terrain}`);
+  const weather = arg('weather');
+  if (weather && !ARENA_WEATHER.includes(weather as never)) throw new Error(`weather ${weather}`);
+  const mines = arg('mines') as BarrierSides | undefined;
+  if (mines && !BARRIER_SIDES.includes(mines)) throw new Error(`mines ${mines}`);
+  const cfg: ArenaConfig = {
+    left: { preset: lp, units: units(arg('left') ?? 'rifleman:1') },
+    right: { preset: rp, units: units(arg('right') ?? 'rifleman:1') },
+    barriers: {},
+    ...(terrain ? { terrain: terrain as ArenaConfig['terrain'] } : {}),
+    ...(weather ? { weather: weather as ArenaConfig['weather'] } : {}),
+    ...(arg('size') === 'large' ? { size: 'large' as const } : {}),
+    ...(mines ? { mines } : {}),
+  };
+  scenarios = [{ id: 'custom', title: 'custom fight', expect: { winner: 'even' }, cfg }];
+} else {
+  const only = arg('only')?.split(',');
+  scenarios = ARENA_SCENARIOS.filter((s) => !only || only.includes(s.id));
+  // A comparison needs its baseline.
+  for (const s of [...scenarios]) {
+    if (
+      'better' in s.expect &&
+      !scenarios.some((o) => o.id === (s.expect as { better: string }).better)
+    ) {
+      const base = ARENA_SCENARIOS.find((o) => o.id === (s.expect as { better: string }).better);
+      if (base) scenarios.push(base);
+    }
+  }
+  // Baselines first, so comparisons can be judged as they come.
+  scenarios.sort((a, b) => Number('better' in a.expect) - Number('better' in b.expect));
+}
+
+function pct(n: number): string {
+  return `${Math.round(n * 100)}%`.padStart(4);
+}
+
+function sideLine(name: string, s: ArenaSideStats): string {
+  const total = Object.values(s.behavior).reduce((a, b) => a + (b ?? 0), 0) || 1;
+  const beh = Object.entries(s.behavior)
+    .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
+    .slice(0, 6)
+    .map(([k, v]) => `${k} ${Math.round(((v ?? 0) / total) * 100)}%`)
+    .join(', ');
+  const spacing = s.spacingN ? (s.spacingSum / s.spacingN / 44).toFixed(1) : '-';
+  const huddled = s.spacingN ? pct(s.huddled / s.spacingN).trim() : '-';
+  const deaths = Object.entries(s.deathsByRole)
+    .map(([r, n]) => `${r}×${n}`)
+    .join(' ');
+  return (
+    `    ${name} ${beh}\n` +
+    `       nearest ally ${spacing} m, huddled ${huddled}, deaths ${s.deaths} (${s.blastDeaths} blast, ` +
+    `${s.multiKills} multi-kills) [${deaths}], damage ${Math.round(s.damage)}, shots ${s.shots}`
+  );
+}
+
+const rates = new Map<string, number>();
+const results: unknown[] = [];
+let passed = 0;
+let judged = 0;
+const t0 = Date.now();
+for (const s of scenarios) {
+  const stats: ArenaStats = emptyArenaStats();
+  const b = runArenaBatch(s.cfg, runs, firstSeed, stats);
+  const left = b.left / runs;
+  const right = b.right / runs;
+  rates.set(s.id, left);
+  const ok = judgeScenario(s, left, right, rates);
+  if (ok !== null) {
+    judged++;
+    if (ok) passed++;
+  }
+  const e = s.expect;
+  const want =
+    'better' in e
+      ? `L > ${e.better} +${Math.round((e.by ?? 0.15) * 100)}%`
+      : e.winner === 'even'
+        ? 'even'
+        : `${e.winner === 'left' ? 'L' : 'R'} ≥ ${Math.round((e.atLeast ?? 0.7) * 100)}%`;
+  const mark = ok === null ? '?' : ok ? '✓' : '✗';
+  console.log(
+    `${mark} ${s.id.padEnd(26)} L${pct(left)} R${pct(right)} D${pct(b.draws / runs)}  ` +
+      `${b.meanSeconds.toFixed(0).padStart(4)}s  want ${want.padEnd(28)} ${s.title}`,
+  );
+  if (showStats) {
+    console.log(sideLine('🟦', stats.left));
+    console.log(sideLine('🟥', stats.right));
+  }
+  results.push({ id: s.id, title: s.title, expect: s.expect, ...b, pass: ok, stats });
+}
+console.log(
+  `\n${passed}/${judged} scenarios as expected · ${runs} fights each · ${((Date.now() - t0) / 1000).toFixed(1)}s`,
+);
+const json = arg('json');
+if (json) writeFileSync(json, JSON.stringify(results, null, 2));
