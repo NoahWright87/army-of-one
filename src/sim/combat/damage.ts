@@ -10,6 +10,7 @@ import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
 import { circleOverlapsRect } from '../world/collision';
 import { armorFrom, pierceOf, roleArmor, throughArmor } from './armor';
+import { blastSoldiers } from './blast';
 
 /**
  * Damage and deaths are always simulated, never replayed ([E3]). HP is floored at `minHp`
@@ -167,11 +168,16 @@ export function detonateMine(world: World, index: number, by: string): void {
     by,
   });
 
-  const r2 = mt.blastRadius * mt.blastRadius;
-  for (const s of st.soldiers) {
-    if (isEligible(s) && distanceSq(s, c) <= r2)
-      damageSoldier(world, s, mt.blastDamage, m.id, 'mine', c);
-  }
+  // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
+  blastSoldiers(
+    world,
+    c,
+    mt.blastRadius,
+    mt.blastDamage,
+    m.id,
+    (s, amount) => damageSoldier(world, s, amount, m.id, 'mine', c),
+    tuning.blast.mineEdgeShare,
+  );
 
   if (mt.damagesHazards) {
     const within = (p: { x: number; y: number }, extra: number) =>
@@ -197,6 +203,7 @@ export function detonateMine(world: World, index: number, by: string): void {
     });
   }
 
+  const r2 = mt.blastRadius * mt.blastRadius;
   const chain = secondsToTicks(mt.chainFuseSeconds);
   (map.mines ?? []).forEach((def, i) => {
     if (i !== index && distanceSq(def.position, c) <= r2) armMine(st.mines[i]!, chain);

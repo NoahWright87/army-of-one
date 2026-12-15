@@ -24,6 +24,7 @@ import {
   detonateMine,
 } from '../combat/damage';
 import { fireShot } from '../combat/shots';
+import { blastSoldiers } from '../combat/blast';
 import { emit, type World } from '../state';
 import { addSmoke, markFired } from '../world/concealment';
 import { dynamicBlockers } from '../world/blockers';
@@ -31,7 +32,6 @@ import { circleOverlapsRect } from '../world/collision';
 import { blastCover, canFireOver, coverStops, standingCover } from '../world/cover';
 import type { Rect } from '../world/map';
 import { objectiveRadius } from './objective';
-import { isEligible } from './soldier';
 import { laneInfo, vehicleRect } from './traffic';
 
 export interface GrenadeEntity {
@@ -260,7 +260,6 @@ function explode(world: World, g: GrenadeEntity): void {
   const { map, state: st, tuning } = world;
   const gt = g.mortar ? tuning.mortar : tuning.grenade;
   const c = { x: g.x, y: g.y };
-  const r2 = gt.blastRadius * gt.blastRadius;
 
   // Fragments first (a fixed ring with a per-grenade hashed rotation), then the blast, both
   // against the world as it was at the moment of the explosion.
@@ -297,11 +296,10 @@ function explode(world: World, g: GrenadeEntity): void {
     fragments,
   });
 
-  for (const s of st.soldiers) {
-    if (isEligible(s) && distanceSq(s, c) <= r2) {
-      damageSoldier(world, s, gt.blastDamage, g.by, 'grenade', c);
-    }
-  }
+  // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
+  blastSoldiers(world, c, gt.blastRadius, gt.blastDamage, g.by, (s, amount) =>
+    damageSoldier(world, s, amount, g.by, 'grenade', c),
+  );
   // (PHASE12-b) The blast damages breakable cover ([Q40]); the fragments hit it as shots.
   blastCover(world, c, gt.blastRadius, gt.blastDamage, 'grenade', g.by);
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (gt.blastRadius + extra) ** 2;

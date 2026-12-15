@@ -437,6 +437,12 @@ export interface Tuning {
     /** …and how close to the edge (beyond the body's radius) it ends up. */
     snapGap: number;
   };
+  /**
+   * (2026-12, [D193]) Blasts (rockets, shells, grenades, mines): damage falls off linearly from the
+   * centre to `edgeShare` of it at the edge; cover in the way absorbs its `bullet` share; walls
+   * and rocks stop it.
+   */
+  blast: { edgeShare: number; mineEdgeShare: number };
   /** (07-c) Real-time cover ([D32]–[D34]). */
   cover: {
     /**
@@ -1236,6 +1242,10 @@ export const DEFAULT_TUNING: Tuning = {
     proneMoveMultiplier: 0.35, // TUNE (PHASE20)
     snapSpeed: 240, // TUNE (PHASE20)
     snapGap: 1, // TUNE (PHASE20)
+  },
+  blast: {
+    edgeShare: 0.35, // TUNE [D193]
+    mineEdgeShare: 1, // TUNE [D193]: a mine is lethal to its edge (levels are built round it)
   },
   cover: {
     materials: {
