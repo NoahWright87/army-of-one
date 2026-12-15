@@ -290,11 +290,44 @@ Open: why corners hurt in town. Peeks trade about evenly (44 hits given, 38 take
 and hit 5 % of their shots; my guess is the waiting at corners costs more firing time than the
 half-cover saves.
 
+## Round 5: the owner's rulings, and tactics by default (2026-12)
+
+Built from the owner's decisions ([D193]–[D201] in `docs/DECISIONS.md`):
+
+| Change | Effect |
+|---|---|
+| [D193] Blasts fall off to 35 % at the edge; cover in the way absorbs its share; a wall stops it (a near miss instead) | 3 Bazookas + 2 riflemen vs a Tank behind barriers 35 % → 41 %, in rubble 12 % → 21 % |
+| [D194] A corner stops 80 % of shots that only clip it; one standing at it fires, throws and sees round it. `corners` back **on** (not for Shotgunners/SMGs, who close in) | A/B with corners 64 % vs 60 % without; riflemen indoors 33 % → 51 %. With Shotgunners on corners too, they fell 77 % → 35 % indoors: hence the exception |
+| [D195] Rattled, not frozen: new target in a fight, near miss or hit widens the aim for a while (AI only) | |
+| [D196] Leading by `leadShare` (Easy 0.2, Normal 0.6, Hard 0.9); touch auto-aim its own 0.9 | |
+| [D197] Vehicles seen 1.6× (tank) / 1.3× (truck) further, engines always heard; heavy weapons go for vehicles and hunt heard engines; tank sides 97 %; blast weapons only hold for a friend within 75 % of the blast | 3 Bazookas + 2 riflemen vs a Tank (tactics both) 63 % → 85 % |
+| [D198] A set-up MG / prone Sniper covers 90°; past it the mount turns 30 / 60 °/s while firing | |
+| [D199] Rushing (stronger) soldiers follow a trail 10 s, up to 45 m from home; far from home, a nearby squad's rally points for 45 s | |
+| [D200] Always ≥ 1 m apart (1.5 m in a fight; not behind a Shield); unwatched by a slow gun: press in; flankers swing 110° round it | small in the arena |
+| [D201] Tactics on by default: campaign and arena (`--tactics none` / the 🧠 button for the old AI) | |
+
+Now: tactics AI vs the old one **66 % vs 29 %** (980 fights, 5 squads × 7 grounds); the scenario
+suite with tactics on both sides passes **24 / 34** (20 fights each).
+
+Still failing with tactics: Tank vs 8 riflemen (55 % win, 40 % timeouts: the riflemen dodge and
+hide), Gun truck vs 4 riflemen (0 %, as before, [Q73] (5)), mixed vs 8 MGs in rubble (0 %: set-up
+MGs got strong in rounds 3–4, as asked), shield wall (10 %), snipers in town/indoors (draws),
+Scout in fog, medic-helps, mines-engineer (draws). None of these moved when I switched this
+round's spacing, attention or corners off (60 fights each), so they come from earlier rounds or
+from the scenarios' own set-ups.
+
+Campaign pacing (`npm run sim -- --scenario pacing --seeds 11,42 --levels 2`, Normal; bot lives
+to win): tactics 19 / 97 and 41 / no win in 120; the old AI 19 / 98 and 60 / no win. About the
+same for the bots (seed 42's level 2 is unwinnable for them either way).
+
+Basic training with tactics on: R5 (MG), R6 (grenadiers) and R7 (sniper) fail in the headless
+naive-player tests (with tactics off, R4 and R5 fail). Left for the owner, as agreed.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in
   the browser (Shotgunners clearing a town, the indoor maze); everything else is numbers.
-- The campaign: tactics are off there, so nothing changes until you decide.
+- The campaign by hand: tactics are on there now ([D201]); only the headless pacing bots played it.
 - Vehicles with tactics beyond "doesn't flee"; boats, ladders and raised ground.
 - Performance with 40 a side on tactics (the cover-hop search is the costliest part). It ran
   fine headless; not measured in the browser on a phone.

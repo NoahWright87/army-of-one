@@ -127,7 +127,7 @@ npm run sim -- --scenario pacing  # PHASE16: bots brute-force campaign levels, p
                           # (--seeds 11,42 --levels 3 --difficulty easy,normal,hard --cap 120 --json)
 npm run gen -- --seed N  # PHASE13-b: print a generated level (--budget B, --ground; --coverage N sweeps seeds)
 npm run arena            # arena scenarios headless: win rates vs what should happen (--stats, --only,
-                          # --tactics both, --ab: squad-tactics AI vs current; custom: --left rifleman:5 --right ...)
+                          # --tactics left|right|none, --ab: squad-tactics AI vs the old one; custom: --left rifleman:5 --right ...)
 npm run check:art                  # checks the miniature art in assets/miniatures/ (docs/art/; --sheets, --priority N, --require)
 npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission-03; --hitscan: bullets off)
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
@@ -304,7 +304,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   win rates
   (`src/gen/arena.ts`). It also has terrain layouts (woods, rubble, trenches, town, indoors;
   `src/gen/arena-terrain.ts`), a large field, minefields (💣), a per-side ⛺ dig in and 🧠 squad
-  tactics (the AI prototype, `src/sim/ai/tactics.ts`, `tuning.ai.tactics`, off in the campaign,
+  tactics (the default AI since [D201], `src/sim/ai/tactics.ts`, `tuning.ai.tactics`; the button switches a side to the old AI,
   [Q73]), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
   `npm run arena` plays them all; findings in `docs/ai-arena-report.md`). No arena-only AI: both squads share an X of 9 rally points (corners,
   arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
