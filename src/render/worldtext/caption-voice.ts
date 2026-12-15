@@ -1,3 +1,4 @@
+import { synthesize } from './spoken-line';
 import {
   CAPTION_SOUND_SECONDS,
   CAPTION_SOUNDS,
@@ -101,6 +102,8 @@ export class CaptionVoicePlayer {
     destination: AudioNode,
     bank: AudioBuffer,
     cues: readonly VoiceCue[],
+    text: string,
+    onDuration: (ms: number) => void,
   ): PlayingVoice | undefined {
     if (context.state !== 'running' || this.active.size >= 4 || !cues.length) return undefined;
 
@@ -117,7 +120,7 @@ export class CaptionVoicePlayer {
     mix.gain.value = 0;
     mix.connect(destination);
     const sources = new Set<AudioBufferSourceNode>();
-    const start = context.currentTime + 0.015;
+
     const line: PlayingVoice = {
       mix: (distance, volume, muted) => {
         if (!this.active.has(line)) return;
@@ -139,30 +142,51 @@ export class CaptionVoicePlayer {
     this.active.add(line);
     saturator?.connect(mix);
 
-    for (const cue of cues) {
-      const slot =
-        CAPTION_VOICE_BANKS.indexOf(cue.bank) * CAPTION_SOUNDS.length +
-        CAPTION_SOUNDS.indexOf(cue.sound);
-      const source = context.createBufferSource();
-      source.buffer = bank;
-      const rate = 1.55 * cue.speed ** 0.45 * 2 ** (cue.pitch / 12);
-      source.playbackRate.value = rate;
-      const at = start + cue.atMs / 1000;
-      const end = at + CAPTION_SOUND_SECONDS / rate;
-      const envelope = context.createGain();
-      envelope.gain.setValueAtTime(0, at);
-      envelope.gain.linearRampToValueAtTime(cue.emphasis, at + 0.004);
-      envelope.gain.setValueAtTime(cue.emphasis, end - 0.012);
-      envelope.gain.linearRampToValueAtTime(0, end);
-      source.connect(envelope).connect(saturator ?? mix);
-      sources.add(source);
-      source.onended = () => {
-        source.disconnect();
-        envelope.disconnect();
-        if (sources.delete(source) && !sources.size) line.stop();
-      };
-      source.start(at, slot * CAPTION_SOUND_SECONDS, CAPTION_SOUND_SECONDS);
-    }
+    const schedule = (samples?: Float32Array) => {
+      if (!this.active.has(line)) return;
+      const start = context.currentTime + 0.015;
+      if (samples?.length) {
+        const buffer = context.createBuffer(1, samples.length, 16000);
+        buffer.getChannelData(0).set(samples);
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        // Small formant shift distinguishes the two registers. Pico handles
+        // pitch and tempo independently within each register.
+        source.playbackRate.value = cues[0]!.bank === 'low' ? 0.91 : 1.08;
+        source.connect(saturator ?? mix);
+        sources.add(source);
+        source.onended = () => line.stop();
+        source.start(start);
+        onDuration((buffer.duration * 1000) / source.playbackRate.value + 15);
+        return;
+      }
+      // The original audio sprite still works if WASM or its data fails.
+      for (const cue of cues) {
+        const slot =
+          CAPTION_VOICE_BANKS.indexOf(cue.bank) * CAPTION_SOUNDS.length +
+          CAPTION_SOUNDS.indexOf(cue.sound);
+        const source = context.createBufferSource();
+        source.buffer = bank;
+        const rate = 1.55 * cue.speed ** 0.45 * 2 ** (cue.pitch / 12);
+        source.playbackRate.value = rate;
+        const at = start + cue.atMs / 1000;
+        const end = at + CAPTION_SOUND_SECONDS / rate;
+        const envelope = context.createGain();
+        envelope.gain.setValueAtTime(0, at);
+        envelope.gain.linearRampToValueAtTime(cue.emphasis, at + 0.004);
+        envelope.gain.setValueAtTime(cue.emphasis, end - 0.012);
+        envelope.gain.linearRampToValueAtTime(0, end);
+        source.connect(envelope).connect(saturator ?? mix);
+        sources.add(source);
+        source.onended = () => {
+          source.disconnect();
+          envelope.disconnect();
+          if (sources.delete(source) && !sources.size) line.stop();
+        };
+        source.start(at, slot * CAPTION_SOUND_SECONDS, CAPTION_SOUND_SECONDS);
+      }
+    };
+    void synthesize(text).then(schedule, () => schedule());
     return line;
   }
 

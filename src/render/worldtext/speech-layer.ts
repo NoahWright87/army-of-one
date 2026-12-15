@@ -1,3 +1,4 @@
+import { spokenLine } from './spoken-line';
 /**
  * Draws speech over soldiers' heads: text only (no bubble), with a heavy outline for contrast.
  * Letters pop out of the speaker and fly up into place, so it's always clear who is talking, and
@@ -10,6 +11,7 @@ import type { DisplaySettings } from '../../ui/settings/display-settings';
 import { DEPTH } from '../depth';
 import {
   captionVoice,
+  soldierVoice,
   CaptionVoicePlayer,
   type PlayingVoice,
   type VoiceCue,
@@ -44,6 +46,7 @@ interface LiveLine {
   seed: number;
   cuesFired: number;
   voice: VoiceCue[];
+  spoken: string;
   playingVoice?: PlayingVoice;
   voiceAttempted: boolean;
   x: number;
@@ -175,6 +178,7 @@ export class SpeechLayer {
       seed: ++this.seq * 977,
       cuesFired: 0,
       voice,
+      spoken: spokenLine(parsed, opts.voice ?? soldierVoice(speakerId)),
       voiceAttempted: false,
       x: NaN,
       y: NaN,
@@ -254,6 +258,10 @@ export class SpeechLayer {
             audioManager.destination,
             voiceBank,
             l.voice,
+            l.spoken,
+            (duration) => {
+              l.endMs = Math.max(l.endMs, this.now + duration);
+            },
           );
         }
         const distance = l.keepOnScreen
