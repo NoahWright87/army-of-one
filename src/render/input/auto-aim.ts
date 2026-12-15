@@ -278,10 +278,18 @@ export class AutoAimInput implements InputSource {
     // (PHASE12-d) A rocket or shell is slow: lead a moving vehicle so it meets it.
     const projectile =
       me.gun === 'rocket' ? tuning.rocket.speed : me.gun === 'shell' ? tuning.shell.speed : 0;
+    // (2026-12, [D196]) Bullets fly too: lead a moving soldier by `aimAssist.leadShare`.
+    const bullet =
+      me.gun && me.gun in tuning.bullets.speed
+        ? tuning.bullets.speed[me.gun as keyof typeof tuning.bullets.speed]
+        : 0;
+    const share = tuning.aimAssist.leadShare;
     const aimAt =
       projectile > 0 && isVehicle
         ? leadPoint(me, tgt, vel, projectile / 60)
-        : { x: tgt.x, y: tgt.y };
+        : !isVehicle && (projectile > 0 || bullet > 0) && share > 0
+          ? leadPoint(me, tgt, { x: vel.x * share, y: vel.y * share }, (projectile || bullet) / 60)
+          : { x: tgt.x, y: tgt.y };
     const err = autoAimError(
       this.opts.tuning,
       me.gun,

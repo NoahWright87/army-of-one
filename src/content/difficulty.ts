@@ -33,6 +33,15 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
       ai: {
         sightRange: 520, // TUNE: your rifle's range
         reactionSeconds: 0.55, // TUNE
+        // [D195]/[D196]: rattled longer, barely leads, wide grouping: hits you when it's lucky.
+        shake: {
+          aimError: 0.28, // TUNE
+          switchSeconds: 0.9, // TUNE
+          nearMissSeconds: 0.9, // TUNE
+          hitSeconds: 1.4, // TUNE
+          maxSeconds: 2.5, // TUNE
+        },
+        leadShare: 0.2, // TUNE
         aimError: 0.08, // TUNE
         distanceAimError: 0.05, // TUNE
         rushRatio: 3, // TUNE: they need more of an edge to rush
@@ -58,6 +67,15 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
       ai: {
         sightRange: 650, // TUNE
         reactionSeconds: 0.25, // TUNE
+        // [D195]/[D196]: steady under fire, leads well.
+        shake: {
+          aimError: 0.14, // TUNE
+          switchSeconds: 0.35, // TUNE
+          nearMissSeconds: 0.35, // TUNE
+          hitSeconds: 0.6, // TUNE
+          maxSeconds: 1.5, // TUNE
+        },
+        leadShare: 0.9, // TUNE
         aimError: 0.05, // TUNE
         distanceAimError: 0.01, // TUNE
         burstPauseSeconds: 0.25, // TUNE

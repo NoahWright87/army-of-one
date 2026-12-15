@@ -102,8 +102,6 @@ export interface AiTactics {
   dodgeGuns: boolean;
   dodgeArc: number;
   flankGuns: number;
-  /** A tank's shells lead a soldier on the move (by how it has been moving). */
-  leadSoldiers: boolean;
   /** Dodging a slow gun, it reverses for the last 40 % of every this many seconds (0: never). */
   jukeSeconds: number;
   /** In the open with a known foe in reach but out of sight (or shot at by one): move, don't wait. */
@@ -437,6 +435,8 @@ export interface Tuning {
     /** …and how close to the edge (beyond the body's radius) it ends up. */
     snapGap: number;
   };
+  /** (2026-12, [D196]) The player's auto-aim leads a moving target by this share of its velocity. */
+  aimAssist: { leadShare: number };
   /**
    * (2026-12, [D193]) Blasts (rockets, shells, grenades, mines): damage falls off linearly from the
    * centre to `edgeShare` of it at the edge; cover in the way absorbs its `bullet` share; walls
@@ -452,6 +452,12 @@ export interface Tuning {
     materials: Record<CoverMaterial, { bullet: number; lobbed: number; hp: number; armor: number }>;
     /** A shooter this close (to the cover's nearest edge) fires over cover below `fireOverBelow`. */
     fireOverDistance: number;
+    /**
+     * (2026-12, [D194]) Wall and rock corners: a ray that only clips a corner (in and out within
+     * `reach` of it) passes for one standing within `standReach` of that corner (shots, rockets,
+     * sight); anyone else's shot is stopped `bullet` of the time; sight passes.
+     */
+    corner: { reach: number; standReach: number; bullet: number };
     /** Cover strictly below this value can be fired over from close up (1 = anything not solid). */
     fireOverBelow: number;
     /** Cover cuts sight past it: remaining sight × (1 − cover) ([D33]). false: cover is see-through. */
@@ -573,8 +579,30 @@ export interface Tuning {
     memorySeconds: number;
     /** Clearance (world units) at which an AI vehicle starts easing off for one of ours ahead. */
     vehicleGiveWay: number;
-    /** Delay between first seeing a target and firing at it. */
+    /**
+     * Delay between first seeing a target and firing at it. (2026-12, [D195]) Only on first
+     * contact (no contact for `contactSeconds`): in a fight, a new target costs accuracy instead
+     * (`shake`).
+     */
     reactionSeconds: number;
+    contactSeconds: number;
+    /**
+     * (2026-12, [D195]) Shaken: extra ± aim error (`aimError` radians at full) that fades over the
+     * seconds each thing adds: switching target, a near miss (or a blast a wall took), being
+     * hit. It stacks up to `maxSeconds`; a full second or more left is full error.
+     */
+    shake: {
+      aimError: number;
+      switchSeconds: number;
+      nearMissSeconds: number;
+      hitSeconds: number;
+      maxSeconds: number;
+    };
+    /**
+     * (2026-12, [D196]) Leading: share of the target's (tracked) velocity it aims ahead by,
+     * 0..1; the shot's grouping is `aimError` and friends.
+     */
+    leadShare: number;
     /** ± aim error (radians) on top of the gun's own spread; re-rolled each decision. */
     aimError: number;
     /** Sticks with a behaviour at least this long unless something urgent comes up. */
@@ -1243,6 +1271,9 @@ export const DEFAULT_TUNING: Tuning = {
     snapSpeed: 240, // TUNE (PHASE20)
     snapGap: 1, // TUNE (PHASE20)
   },
+  aimAssist: {
+    leadShare: 0.9, // TUNE [D196]: like Hard
+  },
   blast: {
     edgeShare: 0.35, // TUNE [D193]
     mineEdgeShare: 1, // TUNE [D193]: a mine is lethal to its edge (levels are built round it)
@@ -1257,6 +1288,7 @@ export const DEFAULT_TUNING: Tuning = {
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
     },
     fireOverDistance: 30, // TUNE: about a soldier's width from the edge
+    corner: { reach: 18, standReach: 34, bullet: 0.8 }, // TUNE [D194]: 80 % cover at a corner
     fireOverBelow: 1, // TUNE: anything that isn't solid
     obscuresSight: true, // TUNE
     indicatorRadius: 30, // TUNE: same as fireOverDistance
@@ -1328,6 +1360,15 @@ export const DEFAULT_TUNING: Tuning = {
     memorySeconds: 4, // TUNE
     vehicleGiveWay: meters(2.5), // TUNE
     reactionSeconds: 0.35, // TUNE: [D47] beatable on purpose; [D137] quicker again
+    contactSeconds: 5, // TUNE [D195]
+    shake: {
+      aimError: 0.2, // TUNE [D195]: about ±11° at full
+      switchSeconds: 0.6, // TUNE
+      nearMissSeconds: 0.6, // TUNE
+      hitSeconds: 1, // TUNE: longer than a near miss
+      maxSeconds: 2, // TUNE
+    },
+    leadShare: 0.6, // TUNE [D196]
     aimError: 0.05, // TUNE: about ±3°
     commitSeconds: 0.8, // TUNE
     coverSearchRadius: 260, // TUNE
@@ -1391,11 +1432,10 @@ export const DEFAULT_TUNING: Tuning = {
       mountedAimScale: 0.4, // TUNE
       nestReach: meters(2), // TUNE
       potShots: true,
-      corners: false, // TUNE: on, riflemen in town did worse (43 % → 32 %); see the report
+      corners: true, // TUNE: [D194] corners stop 80 % of bullets; with them on the tactics AI won indoors 51 % (was 33 %)
       dodgeGuns: true,
       dodgeArc: 0.5, // TUNE: radians, ~30°
       flankGuns: 0.5, // TUNE
-      leadSoldiers: true,
       jukeSeconds: 2.2, // TUNE: shorter and a Tank can't kill riflemen at all
       seekSight: true,
       setupLingerSeconds: 2, // TUNE: err on staying set up too long

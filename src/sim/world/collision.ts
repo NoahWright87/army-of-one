@@ -147,6 +147,60 @@ export function rayRect(o: Vec2, d: Vec2, r: Rect): number | null {
   return tMin;
 }
 
+/** Where a ray (unit direction) enters and leaves `r`: [t0, t1], or null if it misses. */
+export function rayRectSpan(o: Vec2, d: Vec2, r: Rect): [number, number] | null {
+  let tMin = 0;
+  let tMax = Infinity;
+  const axes: [number, number, number, number][] = [
+    [o.x, d.x, r.x, r.x + r.w],
+    [o.y, d.y, r.y, r.y + r.h],
+  ];
+  for (const [p, dir, lo, hi] of axes) {
+    if (dir === 0) {
+      if (p < lo || p > hi) return null;
+      continue;
+    }
+    let t1 = (lo - p) / dir;
+    let t2 = (hi - p) / dir;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return null;
+  }
+  return [tMin, tMax];
+}
+
+/**
+ * (2026-12, [D194]) A ray that only clips a corner of `r`: where it enters and leaves are both
+ * within `reach` of the same corner. Returns that corner's index (0..3) and position, or null.
+ */
+export function cornerClip(
+  o: Vec2,
+  d: Vec2,
+  r: Rect,
+  span: [number, number],
+  reach: number,
+): { index: number; at: Vec2 } | null {
+  const ax = o.x + d.x * span[0];
+  const ay = o.y + d.y * span[0];
+  const bx = o.x + d.x * span[1];
+  const by = o.y + d.y * span[1];
+  const corners: Vec2[] = [
+    { x: r.x, y: r.y },
+    { x: r.x + r.w, y: r.y },
+    { x: r.x, y: r.y + r.h },
+    { x: r.x + r.w, y: r.y + r.h },
+  ];
+  const r2 = reach * reach;
+  for (let i = 0; i < 4; i++) {
+    const c = corners[i]!;
+    if ((ax - c.x) ** 2 + (ay - c.y) ** 2 <= r2 && (bx - c.x) ** 2 + (by - c.y) ** 2 <= r2) {
+      return { index: i, at: c };
+    }
+  }
+  return null;
+}
+
 /** Distance along a ray to where it enters a circle, or null. Starting inside hits at 0. */
 export function rayCircle(o: Vec2, d: Vec2, c: Vec2, radius: number): number | null {
   const fx = o.x - c.x;

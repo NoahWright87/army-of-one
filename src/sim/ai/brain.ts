@@ -110,6 +110,8 @@ export interface AiState {
   peekNext?: Tick;
   /** (Prototype tactics) Its target's last position and velocity per tick, to lead a shot. */
   track?: { id: string; x: number; y: number; tick: Tick; vx: number; vy: number } | null;
+  /** (2026-12, [D195]) Rattled (less accurate) until this tick: new targets, near misses, hits. */
+  rattledUntil?: Tick;
   /** Earliest tick it may fire at its current target (reaction time). */
   reactAt: Tick;
   /** Where it's going, and the path there. */
@@ -387,7 +389,13 @@ function perceive(
   if (cur && nearest && distance(cur, s) <= distance(nearest, s) * 1.3) target = cur;
   else target = nearest;
   if (target) {
-    if (ai.targetId !== target.id) ai.reactAt = tick + secondsToTicks(t.reactionSeconds);
+    if (ai.targetId !== target.id) {
+      // (2026-12, [D195]) First contact: a beat to recognise the threat. In a fight already: it
+      // swings onto the new one at once, but shaken.
+      const inFight = !!ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(t.contactSeconds);
+      if (inFight) shake(ai, tick, t.shake.switchSeconds, t);
+      else ai.reactAt = tick + secondsToTicks(t.reactionSeconds);
+    }
     ai.targetId = target.id;
     ai.lastSeen = { x: target.x, y: target.y, tick };
     shareWithSquad(world, s, ai);
@@ -584,7 +592,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // (Prototype) A wall's or rock's corner counts as cover too: hidden behind it, a step from a
   // view past the edge (it fires from there with pot shots).
   if (tac?.corners && p.targetPos && (p.targetVisible || underFire) && !s.drive) {
-    const corner = cornerSpot(world, s, p.targetPos, t.coverSearchRadius, meters(tac.peekMeters));
+    const corner = cornerSpot(world, s, p.targetPos, t.coverSearchRadius);
     if (corner && (!coverSpot || distance(s, corner) < distance(s, coverSpot))) {
       coverSpot = corner;
       const near = 1 - Math.min(1, distance(s, corner) / t.coverSearchRadius);
@@ -1091,17 +1099,11 @@ function wallCovered(world: World, p: Vec2, threat: Vec2): boolean {
 }
 
 /**
- * (Prototype) The nearest spot by a wall's or rock's corner (within `radius`) that is hidden from
- * `threat` by it, with a view of it a sidestep (≤ `peek`) away, not nearer the threat than it is
+ * (Prototype) The nearest spot by a wall's or rock's corner (within `radius`) to fight round it
+ * ([D194]: it sees and shoots past the corner, which covers it), not nearer the threat than it is
  * now, and not one a squadmate holds.
  */
-function cornerSpot(
-  world: World,
-  s: SoldierState,
-  threat: Vec2,
-  radius: number,
-  peek: number,
-): Vec2 | null {
+function cornerSpot(world: World, s: SoldierState, threat: Vec2, radius: number): Vec2 | null {
   const off = world.tuning.soldier.wallRadius + 6;
   const advance = world.tuning.ai.coverAdvance;
   const fromThreat = distance(s, threat);
@@ -1131,8 +1133,9 @@ function cornerSpot(
           const d = distance(s, spot);
           if (d > radius || d >= bestD) continue;
           if (distance(spot, threat) < fromThreat - advance) continue;
+          // (2026-12, [D194]) At the corner, seeing and shooting round it while it covers 80 %.
           if (!wallCovered(world, spot, threat)) continue;
-          if (hasLineOfSight(world, spot, threat, 'enemy', s.id)) continue;
+          if (!hasLineOfSight(world, spot, threat, 'enemy', s.id)) continue;
           if (!isWalkable(world, spot)) continue;
           if (
             world.state.soldiers.some(
@@ -1141,15 +1144,6 @@ function cornerSpot(
             )
           )
             continue;
-          // A view past the edge a sidestep away.
-          const dx = threat.x - spot.x;
-          const dy = threat.y - spot.y;
-          const l = Math.hypot(dx, dy) || 1;
-          const view = [1, -1].some((side) => {
-            const q = { x: spot.x - (dy / l) * side * peek, y: spot.y + (dx / l) * side * peek };
-            return isWalkable(world, q) && hasLineOfSight(world, q, threat, 'enemy', s.id);
-          });
-          if (!view) continue;
           best = spot;
           bestD = d;
         }
@@ -1157,6 +1151,14 @@ function cornerSpot(
     }
   }
   return best;
+}
+
+/** (2026-12) How fast its shot flies, units per second (0: not a straight shot). */
+function projectileSpeed(world: World, s: SoldierState): number {
+  const w = roleDef(s.roleId).weapon;
+  if (w === 'rocket' || w === 'shell') return world.tuning[w].speed;
+  const gun = gunOf(s, world.tuning);
+  return gun ? world.tuning.bullets.speed[gun] : 0;
 }
 
 /**
@@ -1445,6 +1447,21 @@ function queueHear(world: World, targetId: string, byId: string, from?: Vec2): v
   };
 }
 
+/** (2026-12, [D195]) Rattled for `seconds` more (stacking up to `shake.maxSeconds`). */
+function shake(ai: AiState, tick: Tick, seconds: number, t: Tuning['ai']): void {
+  const from = Math.max(tick, ai.rattledUntil ?? 0);
+  ai.rattledUntil = Math.min(
+    tick + secondsToTicks(t.shake.maxSeconds),
+    from + secondsToTicks(seconds),
+  );
+}
+
+/** (2026-12, [D195]) How shaken, 0..1 (a second or more left is fully). */
+function shakenLevel(ai: AiState, tick: Tick): number {
+  const left = (ai.rattledUntil ?? 0) - tick;
+  return left <= 0 ? 0 : Math.min(1, left / secondsToTicks(1));
+}
+
 /**
  * The reaction itself (see `queueHear`): it now knows where the shot came from (and wakes), its
  * squad hears about it, and squadmates nearby may come to protect it.
@@ -1459,6 +1476,9 @@ function hearHit(world: World, targetId: string, byId: string, from: Vec2, guess
   const tick = world.state.tick;
   ai.hurtTick = tick;
   if (!guessed) ai.hurtBy = { id: byId, tick };
+  // (2026-12, [D195]) Rattled: a hit longer than a near miss.
+  const sk = skillOf(world, victim);
+  shake(ai, tick, guessed ? sk.shake.nearMissSeconds : sk.shake.hitSeconds, sk);
   // A guess never replaces a fresh sighting of the real thing.
   const sighted =
     ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(world.tuning.ai.thinkSeconds * 2);
@@ -1978,17 +1998,27 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
       );
     }
     const tacAim = tacticsOf(world, s);
-    // (Prototype) A shell leads a soldier on the move too (by how it has been moving), so only
-    // getting round faster than the turret turns dodges it.
-    if (tacAim?.leadSoldiers && live && !live.drive && proj === 'shell') {
+    // (2026-12, [D196]) Lead a soldier on the move, by a share of how it has been moving (and
+    // by the shot's speed): the harder the AI, the more.
+    const lead = skillOf(world, s).leadShare;
+    const speed = projectileSpeed(world, s);
+    if (lead > 0 && speed > 0 && live && !live.drive) {
       const tr = ai.track;
       if (tr && tr.id === live.id && tick - tr.tick <= 2 && (tr.vx !== 0 || tr.vy !== 0)) {
-        at = leadPoint(s, live, { x: tr.vx, y: tr.vy }, world.tuning.shell.speed / 60);
+        at = leadPoint(s, live, { x: tr.vx * lead, y: tr.vy * lead }, speed / 60);
       }
     }
     // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
     aim = Math.atan2(at.y - s.y, at.x - s.x) + ai.aimErr * steady;
+    // (2026-12, [D195]) Rattled: wilder for a while.
+    const rattled = shakenLevel(ai, tick);
+    if (rattled > 0) {
+      aim +=
+        (hash01(`${salt(world)}${s.id}@${tick}:shaken`) * 2 - 1) *
+        skillOf(world, s).shake.aimError *
+        rattled;
+    }
     if (live)
       aim += concealmentAimError(
         world.tuning,

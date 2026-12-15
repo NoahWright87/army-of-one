@@ -4,7 +4,7 @@ import { hitRadiusOf, isEligible, teamOf, type SoldierState } from '../entities/
 import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
 import { dynamicBlockers, type Blocker } from '../world/blockers';
-import { rayCircle, rayRect } from '../world/collision';
+import { cornerClip, rayCircle, rayRect, rayRectSpan } from '../world/collision';
 import { coverCrossings, coverStops, damageCover, standingCover } from '../world/cover';
 import { markFired, trenchAt, trenchExitDistance } from '../world/concealment';
 import { rectContains } from '../world/map';
@@ -96,10 +96,23 @@ export function castRay(
   };
 
   const origin = opts.fireOverFrom ?? opts.bulletOrigin ?? from;
-  for (const w of map.walls) {
-    if (w.fireOverFrom && rectContains(w.fireOverFrom, origin)) continue;
-    consider(rayRect(from, dir, w), { kind: 'wall' });
-  }
+  const corner = tuning.cover.corner;
+  map.walls.forEach((w, wi) => {
+    if (w.fireOverFrom && rectContains(w.fireOverFrom, origin)) return;
+    const span = rayRectSpan(from, dir, w);
+    if (!span || span[0] >= best) return;
+    // (2026-12, [D194]) Only clipping a corner: one standing at it fires (and sees) past it; for
+    // anyone else's shot it's cover (`corner.bullet`); sight goes round it.
+    const clip = corner.reach > 0 ? cornerClip(from, dir, w, span, corner.reach) : null;
+    if (clip) {
+      const ox = origin.x - clip.at.x;
+      const oy = origin.y - clip.at.y;
+      if (ox * ox + oy * oy <= corner.standReach * corner.standReach) return;
+      if (opts.coverKey === undefined) return;
+      if (!coverStops(opts.coverKey, `w${wi}c${clip.index}`, corner.bullet)) return;
+    }
+    consider(span[0], { kind: 'wall' });
+  });
   if (opts.coverKey !== undefined) {
     for (const c of coverCrossings(
       standingCover(world),
