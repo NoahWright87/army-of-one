@@ -360,7 +360,7 @@ export class ArenaPanel {
     };
     head.append(dug);
     // (2026-12, [D202]) This side's field: red danger, green opportunity, rings on picked spots.
-    const heat = el('button', this.heatSide === which ? 'on' : '', '🌡');
+    const heat = el('button', this.heatSide === which ? 'on' : '', '🌡 heat');
     heat.title = str('arena.heat');
     heat.onclick = () => {
       this.heatSide = this.heatSide === which ? null : which;
