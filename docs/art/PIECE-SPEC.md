@@ -47,7 +47,7 @@ All four finishes of a shape have the **identical outline, pixel for pixel**; on
 
 | Shape | Canvas | Metal part | fitPx | Used for |
 |---|---|---|---|---|
-| `round` | 128×128 | circle, 100 px diameter | 100 | rifleman, grenadier, sniper (light infantry) |
+| `round` | 128×128 | circle, 100 px diameter | 100 | rifleman, grenadier, sniper, SMG, scout, engineer, mortar, medic |
 | `octagon` | 128×128 | regular octagon, flat sides facing up/down/left/right, 96 px across flats | 100 | shield, shotgun (armored infantry) |
 | `square` | 128×128 | rounded square, 82 px per side, 20 px corner radius | 100 | gunner, bazooka (heavy weapons) |
 | `truck` | 192×128 | rounded rectangle 160×96, 20 px corner radius, long axis = x | 160 | gun truck |
@@ -110,6 +110,11 @@ paint scheme and by helmet *shape* only.
 | `shield` | **a big curved slab across the front** | Beefy armored shoulders and thick arms; low helmet tucked behind a heavy curved ballistic shield spanning the front arc (about 135°, roughly y = −42…+42) at x ≈ +22…+34; sidearm hand peeking past the edge. |
 | `shotgun` | bulkier body, short fat gun | Heavy padded shoulders (the widest infantry body, up to ~58 px across), helmet, short pump shotgun forward to ~+46, shell bandolier across the chest. |
 | `bazooka` | **a tube through the body** | Helmet; long rocket tube on the shoulder extending BOTH forward (to ~+58) and behind (to ~−52); the only figure with a front/back-symmetric silhouette. Shows the back-blast flare at the −x end. |
+| `smg` | **soft cap + short gun** | Field cap, magazine pouches and a short SMG held at the hip. |
+| `scout` | **wide soft hat + binoculars** | Boonie hat, raised binoculars, small pack and pistol. |
+| `engineer` | **hard hat + sandbags** | Ribbed hard hat, sandbags over the shoulder, shovel and compact SMG. |
+| `mortar` | **tube + baseplate** | Steel helmet, stowed tube and baseplate, ammunition satchel and pistol. |
+| `medic` | **canvas helmet + medical satchel** | Cloth helmet cover with red tab, dressing and gauze roll on a medical bag, and pistol. |
 
 Each figure must be **unmistakable from the others by silhouette alone**. Squint test: blur it to a
 silhouette; if two roles look alike, change the weapon, not the paint.
@@ -153,7 +158,7 @@ script for these** (`tools/`, using `pngjs`); do not use an image model. It is n
 ## 6. Delivery checklist
 
 Tick items as they pass `npm run check:art`. The tiers are the order of work; **stop after tier 1 and
-show the owner** (README.md workflow). Total: 49 files.
+show the owner** (README.md workflow). Total: 59 files.
 
 (Generated from `src/content/miniatures.ts`; regenerate this section if the spec changes.)
 
@@ -195,6 +200,16 @@ show the owner** (README.md workflow). Total: 49 files.
 | [x] | `figure_shotgun_enemy.png` | 128×128 | Shotgunner: bulkier padded shoulders, helmet, short heavy pump shotgun forward, shell bandolier across the chest. |
 | [x] | `figure_bazooka_ally.png` | 128×128 | Bazooka gunner: helmet, long rocket tube resting on the shoulder, sticking out BOTH in front of and behind the body (the only figure with… |
 | [x] | `figure_bazooka_enemy.png` | 128×128 | Bazooka gunner: helmet, long rocket tube resting on the shoulder, sticking out BOTH in front of and behind the body (the only figure with… |
+| [x] | `figure_smg_ally.png` | 128×128 | SMG trooper in olive drab. |
+| [x] | `figure_smg_enemy.png` | 128×128 | SMG trooper in slate. |
+| [x] | `figure_scout_ally.png` | 128×128 | Scout in olive drab. |
+| [x] | `figure_scout_enemy.png` | 128×128 | Scout in slate. |
+| [x] | `figure_engineer_ally.png` | 128×128 | Engineer in olive drab. |
+| [x] | `figure_engineer_enemy.png` | 128×128 | Engineer in slate. |
+| [x] | `figure_mortar_ally.png` | 128×128 | Mortar crewman in olive drab. |
+| [x] | `figure_mortar_enemy.png` | 128×128 | Mortar crewman in slate. |
+| [x] | `figure_medic_ally.png` | 128×128 | Medic in olive drab. |
+| [x] | `figure_medic_enemy.png` | 128×128 | Medic in slate. |
 
 #### Tier 3
 

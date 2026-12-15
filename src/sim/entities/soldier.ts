@@ -145,6 +145,8 @@ export interface SoldierState {
   deathCause: string | null;
   /** Presentation only: direction away from the lethal damage source. */
   deathDirection?: number;
+  /** Visual state of infantry remains scattered by an explosion. */
+  blastRemains?: { tick: Tick; direction: number };
   /**
    * (03-a) Presentation override for `WorldView.role`. Absent: derived from the flags
    * (controllable → live, interactive → echo, else static). 'live' marks the player's soldier
@@ -228,6 +230,10 @@ export function isOurEligible(s: SoldierState): boolean {
 /** Alive and interactive: can be hit, triggers mines, is targeted by turrets, collides. */
 export function isEligible(s: SoldierState): boolean {
   return s.alive && s.interactive;
+}
+
+export function isExplosiveDeath(cause: string | null | undefined): boolean {
+  return cause === 'mine' || cause === 'grenade' || cause === 'rocket' || cause === 'shell';
 }
 
 /** (PHASE12-b) Is this role a vehicle ([D63])? */

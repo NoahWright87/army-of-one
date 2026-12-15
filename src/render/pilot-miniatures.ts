@@ -39,15 +39,11 @@ const INFANTRY: Partial<Record<RoleId, ReturnType<typeof pieces>>> = {
   rifleman: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
   sniper: pieces('round', 'mini_figure_sniper_ally', 'mini_figure_sniper_enemy'),
   shield: pieces('octagon', 'mini_figure_shield_ally', 'mini_figure_shield_enemy'),
-  // (PHASE24) Until the SMG sculpt is delivered it borrows the Rifleman's (its role icon differs).
-  smg: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
-  // (PHASE24) The Scout borrows the Sniper's sculpt until its own is delivered.
-  // (PHASE24) The Engineer borrows the Rifleman's sculpt.
-  // (PHASE24) The Mortar borrows the Machine Gunner's sculpt; the Medic the Rifleman's.
-  mortar: pieces('round', 'mini_figure_gunner_ally', 'mini_figure_gunner_enemy'),
-  medic: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
-  engineer: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
-  scout: pieces('round', 'mini_figure_sniper_ally', 'mini_figure_sniper_enemy'),
+  smg: pieces('round', 'mini_figure_smg_ally', 'mini_figure_smg_enemy'),
+  mortar: pieces('round', 'mini_figure_mortar_ally', 'mini_figure_mortar_enemy'),
+  medic: pieces('round', 'mini_figure_medic_ally', 'mini_figure_medic_enemy'),
+  engineer: pieces('round', 'mini_figure_engineer_ally', 'mini_figure_engineer_enemy'),
+  scout: pieces('round', 'mini_figure_scout_ally', 'mini_figure_scout_enemy'),
 };
 
 /** Cached layer choices: no allocations in the render loop. */

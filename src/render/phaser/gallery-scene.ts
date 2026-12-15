@@ -23,6 +23,9 @@ import {
   EXPLOSION_GALLERY_MAP,
   EXPLOSION_CAPTIONS,
   explosionGalleryView,
+  CASUALTY_CAPTIONS,
+  CASUALTY_GALLERY_MAP,
+  casualtyGalleryView,
 } from './explosion-gallery';
 import type { SceneServices } from './services';
 import { SoundBank } from './sound-bank';
@@ -73,6 +76,7 @@ export class GalleryScene extends Phaser.Scene {
     const params = new URLSearchParams(window.location.search);
     const infantry = params.has('infantry');
     const explosions = params.has('explosions');
+    const casualties = params.has('casualties');
     const combat = params.has('combat');
     const terrain = params.has('terrain');
     const vehicles = params.has('vehicles');
@@ -103,6 +107,7 @@ export class GalleryScene extends Phaser.Scene {
     if (trails) this.galleryMap = TRAIL_GALLERY_MAP;
     if (props) this.galleryMap = PROPS_GALLERY_MAP;
     if (finished) this.galleryMap = FINISHED_GALLERY_MAP;
+    if (casualties) this.galleryMap = CASUALTY_GALLERY_MAP;
     this.makeView = transitions
       ? transitionGalleryView
       : vehicles
@@ -119,8 +124,14 @@ export class GalleryScene extends Phaser.Scene {
     if (trails) this.makeView = trailGalleryView;
     if (props) this.makeView = propsGalleryView;
     if (finished) this.makeView = finishedGalleryView;
+    if (casualties) this.makeView = casualtyGalleryView;
     const pairs =
-      transitions && params.get('transitions') !== 'examples' && !trails && !props && !finished
+      transitions &&
+      params.get('transitions') !== 'examples' &&
+      !trails &&
+      !props &&
+      !finished &&
+      !casualties
         ? transitionPairGallery(page)
         : null;
     if (pairs) this.galleryMap = pairs.map;
@@ -129,6 +140,19 @@ export class GalleryScene extends Phaser.Scene {
     this.worldRenderer = new WorldRenderer(this, this.galleryMap, this.view, display, sounds, {
       spriteRadius: DEFAULT_TUNING.soldier.spriteRadius,
     });
+    for (const mine of this.view.mines) {
+      if (mine.state !== 'detonated') continue;
+      this.worldRenderer.groundScars.record([
+        {
+          kind: 'mineDetonated',
+          tick: 0,
+          id: mine.id,
+          x: mine.x,
+          y: mine.y,
+          radius: mine.blastRadius,
+        },
+      ]);
+    }
     this.worldRenderer.onCue = (c) => {
       if (c.type === 'liveDamaged' && display.incomingFire) this.services.hud.flashDamage(0.5);
     };
@@ -151,7 +175,7 @@ export class GalleryScene extends Phaser.Scene {
                     : infantry
                       ? INFANTRY_CAPTIONS
                       : GALLERY_CAPTIONS;
-    for (const c of captions) {
+    for (const c of casualties ? CASUALTY_CAPTIONS : captions) {
       this.add
         .text(c.x, c.y, c.text, {
           fontFamily: 'ui-monospace, monospace',

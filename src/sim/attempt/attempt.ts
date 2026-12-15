@@ -246,6 +246,11 @@ export class Attempt {
     return this.tape.drain();
   }
 
+  /** Blast events already simulated before the live scene attaches. */
+  get preparedBlasts() {
+    return this.tape.blasts;
+  }
+
   get tick(): Tick {
     return this.world.state.tick;
   }

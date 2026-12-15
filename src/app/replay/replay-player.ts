@@ -16,6 +16,7 @@ import type { MissionId, SoldierRecord } from '../../contracts/mission';
 import { Attempt } from '../../sim/attempt/attempt';
 import type { WorldSnapshot } from '../../sim/attempt/snapshots';
 import type { Tick } from '../../sim/core/time';
+import { isBlastEvent, type BlastEvent } from '../../sim/events';
 import type { WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
 
@@ -35,6 +36,8 @@ export interface ReplayInput {
 export class ReplayPlayer {
   private attempt: Attempt;
   private readonly snaps: WorldSnapshot[] = [];
+  private readonly blastHistory: BlastEvent[] = [];
+  private blastFrontier = 0;
 
   constructor(
     private readonly map: MapDef,
@@ -53,6 +56,10 @@ export class ReplayPlayer {
     return this.attempt.tick >= this.input.endTick;
   }
 
+  get blasts(): readonly BlastEvent[] {
+    return this.blastHistory;
+  }
+
   /** The world being replayed (read-only for callers). */
   get world() {
     return this.attempt.world;
@@ -65,7 +72,11 @@ export class ReplayPlayer {
   /** One tick forward (no-op at the end). Returns false at the end. */
   step(): boolean {
     if (this.ended) return false;
-    this.attempt.step();
+    const { tick, events } = this.attempt.step();
+    if (tick > this.blastFrontier) {
+      for (const event of events) if (isBlastEvent(event)) this.blastHistory.push(event);
+      this.blastFrontier = tick;
+    }
     if (this.attempt.tick % SNAPSHOT_EVERY === 0) this.remember();
     return true;
   }

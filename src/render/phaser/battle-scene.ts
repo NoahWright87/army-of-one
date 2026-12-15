@@ -6,6 +6,7 @@ import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
 import { getView, step, type World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
+import { isBlastEvent } from '../../sim/events';
 import { entityCounts, ema } from '../../ui/hud/debug-model';
 import { buildHudModel } from '../../ui/hud/hud-model';
 import { capLookAhead, lookAheadOffset, lookView, phoneFitZoom } from '../camera-look-ahead';
@@ -268,6 +269,11 @@ export class BattleScene extends Phaser.Scene {
     this.source = this.session.makeInput(this);
     const driver = this.session.driver;
     this.view = driver ? driver.view() : getView(this.world);
+    const scars = this.session.groundHistory;
+    this.worldRenderer.groundScars.startLive(
+      scars?.blasts ?? this.view.events.filter(isBlastEvent),
+      scars?.liveFrom ?? 0,
+    );
     if (!keepCamera) this.prevView = this.view;
     this.source.observe?.(this.view);
     // (06-a) Until the first input arrives, "aim" is the soldier's facing (up on Breach).
@@ -445,6 +451,7 @@ export class BattleScene extends Phaser.Scene {
       nowMs: time,
       liveId: this.liveId,
       pointer: frozen ? null : this.source.pointerWorld(),
+      scarTick: this.view.tick,
     });
     this.session.overlay?.update(
       time,
@@ -695,6 +702,7 @@ export class BattleScene extends Phaser.Scene {
 
   private updateRespawn(time: number, deltaMs: number): void {
     const rs = this.rs!;
+    this.worldRenderer.groundScars.play(rs.tape.blasts);
     rs.clock.update(time, deltaMs);
     const t = rs.clock.tick;
     const f = Math.floor(t);
@@ -725,7 +733,13 @@ export class BattleScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setZoom(this.zoomNow);
     cam.centerOn(this.cam.x, this.cam.y);
-    this.worldRenderer.render({ alpha: t - f, nowMs: time, liveId: null, pointer: null });
+    this.worldRenderer.render({
+      alpha: t - f,
+      nowMs: time,
+      liveId: null,
+      pointer: null,
+      scarTick: t,
+    });
     this.session.overlay?.respawnUpdate?.(time, cam.worldView);
   }
 

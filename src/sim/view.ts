@@ -74,6 +74,8 @@ export interface SoldierView {
   deathCause?: string;
   /** Presentation only: corpse falls along this direction, away from the lethal hit. */
   deathDirection?: number;
+  deathTick?: Tick;
+  blastRemains?: { tick: Tick; direction: number };
   /** (07-c) Role ([D36]); absent = 'rifleman'. */
   roleId?: RoleId;
   /**

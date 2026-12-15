@@ -14,6 +14,7 @@
  * Pure: no DOM, no clocks.
  */
 import type { Tick } from '../core/time';
+import { isBlastEvent, type BlastEvent } from '../events';
 import type { SoldierView, WorldView } from '../view';
 
 export interface TapeFrame {
@@ -27,6 +28,14 @@ export function tapeFrame(view: WorldView, events: WorldView['events']): TapeFra
   const v: WorldView = { ...view, events };
   delete v.coverArcs;
   return { tick: view.tick, view: v };
+}
+
+function collectBlasts(frames: readonly TapeFrame[]): BlastEvent[] {
+  const blasts: BlastEvent[] = [];
+  for (const frame of frames) {
+    for (const event of frame.view.events) if (isBlastEvent(event)) blasts.push(event);
+  }
+  return blasts;
 }
 
 /** Collects a run's frames: one every `every` ticks (and on demand), events in between. */
@@ -51,10 +60,18 @@ export class TapeRecorder {
   drain(): TapeFrame[] {
     return this.frames.splice(0, this.frames.length);
   }
+
+  /** Impacts during fast-forward, including the ticks waiting for their next frame. */
+  get blasts(): readonly BlastEvent[] {
+    const blasts = collectBlasts(this.frames);
+    for (const event of this.events) if (isBlastEvent(event)) blasts.push(event);
+    return blasts;
+  }
 }
 
 export class Tape {
   private frames: TapeFrame[] = [];
+  private blastCache: BlastEvent[] | null = null;
 
   constructor(frames: readonly TapeFrame[] = []) {
     this.frames = [...frames].sort((a, b) => a.tick - b.tick);
@@ -76,8 +93,14 @@ export class Tape {
     return this.frames;
   }
 
+  /** Sparse index, built only for consumers that need blast history after a seek. */
+  get blasts(): readonly BlastEvent[] {
+    return (this.blastCache ??= collectBlasts(this.frames));
+  }
+
   clear(): void {
     this.frames = [];
+    this.blastCache = null;
   }
 
   /**
@@ -90,6 +113,24 @@ export class Tape {
     const oldEnd = this.end ?? -1;
     const keep = this.frames.filter((f) => f.tick < fromTick);
     const add = run.filter((f) => f.tick >= fromTick || f.tick > oldEnd);
+    const next = add[0];
+    const replaced = this.frames[keep.length];
+    if (next && replaced) {
+      // Events can precede their sampled frame. A cut through an interval preserves
+      // those from the old history before the cut, then takes the incoming events.
+      const past = replaced.view.events.filter((event) => event.tick < fromTick);
+      const future = next.view.events.filter((event) => event.tick >= fromTick);
+      add[0] = tapeFrame(next.view, [...past, ...future]);
+    }
+    if (this.blastCache) {
+      const cutoff = keep.at(-1)?.tick ?? -Infinity;
+      const newest = collectBlasts(add);
+      if ((this.blastCache.at(-1)?.tick ?? -Infinity) > cutoff) {
+        this.blastCache = this.blastCache.filter((event) => event.tick <= cutoff).concat(newest);
+      } else {
+        for (const event of newest) this.blastCache.push(event);
+      }
+    }
     this.frames = [...keep, ...add].sort((a, b) => a.tick - b.tick);
     this.dedupe();
   }
@@ -106,6 +147,10 @@ export class Tape {
   /** Drops every frame after `tick`. */
   truncateAfter(tick: Tick): void {
     this.frames = this.frames.filter((f) => f.tick <= tick);
+    const end = this.end ?? -Infinity;
+    if (this.blastCache && (this.blastCache.at(-1)?.tick ?? -Infinity) > end) {
+      this.blastCache = this.blastCache.filter((event) => event.tick <= end);
+    }
   }
 
   /** The frame at or before `tick` (index), or -1. */
@@ -159,7 +204,7 @@ export class Tape {
     }
     if (!b || tick <= a.tick) return { ...a.view, tick: Math.floor(tick), events };
     const t = (tick - a.tick) / (b.tick - a.tick);
-    return { ...blendViews(a.view, b.view, t), tick: Math.floor(tick), events };
+    return { ...blendViews(a.view, b.view, t, tick), tick: Math.floor(tick), events };
   }
 
   private dedupe(): void {
@@ -182,14 +227,24 @@ function lerpAngle(a: number, b: number, t: number): number {
 }
 
 /** Moving things lerp toward their next position (matched by id); everything else is `a`'s. */
-export function blendViews(a: WorldView, b: WorldView, t: number): WorldView {
+export function blendViews(
+  a: WorldView,
+  b: WorldView,
+  t: number,
+  tick = lerp(a.tick, b.tick, t),
+): WorldView {
   if (t <= 0) return a;
   const byId = <T extends { id: string }>(xs: readonly T[] | undefined) =>
     new Map((xs ?? []).map((x) => [x.id, x]));
   const nextSoldier = byId(b.soldiers);
   const soldiers = a.soldiers.map((s): SoldierView => {
     const n = nextSoldier.get(s.id);
-    if (!n || !s.alive) return s;
+    if (!n) return s;
+    const remains = n.blastRemains && n.blastRemains.tick <= tick ? n.blastRemains : s.blastRemains;
+    if (!s.alive) return remains === s.blastRemains ? s : { ...s, blastRemains: remains };
+    if (!n.alive && n.deathTick !== undefined && n.deathTick <= tick) {
+      return remains === n.blastRemains ? n : { ...n, blastRemains: remains };
+    }
     return {
       ...s,
       x: lerp(s.x, n.x, t),
@@ -200,10 +255,18 @@ export function blendViews(a: WorldView, b: WorldView, t: number): WorldView {
         : {}),
     };
   });
-  // Soldiers who appear in `b` (spawned between the frames) show up halfway.
-  if (t >= 0.5) {
+  // New live soldiers appear halfway through the sample. A soldier who spawned and died
+  // inside the same sample instead shows their fallen state from its recorded tick.
+  if (t >= 0.5 || b.soldiers.length > a.soldiers.length) {
     const had = new Set(a.soldiers.map((s) => s.id));
-    for (const s of b.soldiers) if (!had.has(s.id)) soldiers.push(s);
+    for (const s of b.soldiers) {
+      if (had.has(s.id)) continue;
+      const present = s.deathTick === undefined ? t >= 0.5 : s.deathTick <= tick;
+      if (!present) continue;
+      soldiers.push(
+        s.blastRemains && s.blastRemains.tick > tick ? { ...s, blastRemains: undefined } : s,
+      );
+    }
   }
   const moving = <T extends { id: string; x: number; y: number }>(
     xs: readonly T[] | undefined,
