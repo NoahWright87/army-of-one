@@ -92,6 +92,20 @@ export interface AiTactics {
    * and steps back. At most every `peekRestSeconds`; a peek gives up after `peekMaxSeconds`.
    */
   potShots: boolean;
+  /** A wall's or rock's corner counts as cover (hidden, then pot shots past the edge). */
+  corners: boolean;
+  /**
+   * Slow guns (a vehicle's turret; a set-up Machine Gunner): in front of one turned toward it,
+   * keep moving across its line of fire (`dodgeGuns`, within `dodgeArc` radians of where it
+   * points); and at least this share of a squad flanks it (`flankGuns`, 0..1).
+   */
+  dodgeGuns: boolean;
+  dodgeArc: number;
+  flankGuns: number;
+  /** A tank's shells lead a soldier on the move (by how it has been moving). */
+  leadSoldiers: boolean;
+  /** Dodging a slow gun, it reverses for the last 40 % of every this many seconds (0: never). */
+  jukeSeconds: number;
   /** In the open with a known foe in reach but out of sight (or shot at by one): move, don't wait. */
   seekSight: boolean;
   /** Set up (deployed / prone) and fired within this many seconds: it stays set up. */
@@ -1367,6 +1381,12 @@ export const DEFAULT_TUNING: Tuning = {
       mountedAimScale: 0.4, // TUNE
       nestReach: meters(2), // TUNE
       potShots: true,
+      corners: false, // TUNE: on, riflemen in town did worse (43 % → 32 %); see the report
+      dodgeGuns: true,
+      dodgeArc: 0.5, // TUNE: radians, ~30°
+      flankGuns: 0.5, // TUNE
+      leadSoldiers: true,
+      jukeSeconds: 2.2, // TUNE: shorter and a Tank can't kill riflemen at all
       seekSight: true,
       setupLingerSeconds: 2, // TUNE: err on staying set up too long
       peekMeters: 2, // TUNE

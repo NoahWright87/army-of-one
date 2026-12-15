@@ -1158,7 +1158,9 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   first (shell range 800 vs rocket 700, both see ~600), so 3 Bazookas + 2 riflemen win only
   40–45 % in the open and less around cover. A single Bazooka is not meant to kill a Tank (owner,
   2026-12). Levers: vehicles easier to spot (a ×1.4 visibility on vehicles gave the bazookas
-  +10 % in the open), rocket range nearer the shell's, or leave the Tank this strong.
+  +10 % in the open), rocket range nearer the shell's, or leave the Tank this strong. Later in
+  2026-12: with dodging round the slow turret (and the Tank leading its shots) they win ~59 % in
+  the open, less around cover; this lever may be enough.
 
 - **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
   (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)

@@ -266,6 +266,30 @@ barrier sees over it while the bazookas further back don't. Options in [Q73] (8)
 Scenarios to re-calibrate: the minefield pair now fails (`seekSight` makes the attackers clear
 the 3 dug-in defenders more often, minefield or not).
 
+## Round 4: corners, slow guns
+
+Why pot shots didn't help: they hardly ever happened (13 peeks in 20 rifle fights in town, none
+on barrier ground). The AI's "cover" is only the low pieces (sandbags, crates, half walls,
+trenches), which it sees and shoots over, so its target rarely ducks out of sight. Walls and rocks
+were never cover.
+
+| Change (knob in `tuning.ai.tactics`) | Effect |
+|---|---|
+| Peek only as far as it takes to see past the edge (0.3 m steps, straight sideways) | steps out ~0.4–0.6 m (was ~0.9) |
+| `corners`: a wall's or rock's corner is cover; hidden there, pot shots past the edge | peeks 13 → 335 in town, but riflemen in town did worse (43 % → 32 %), 62 % vs 64 % overall: **off** for now |
+| `dodgeGuns`: in front of a vehicle's turret turned toward it (within `dodgeArc`), keep moving across its line of fire, away from where it points | 3 Bazookas + 2 riflemen vs a Tank, open: 38 % → 81 % |
+| A rocket stops for the shot (fired on the move it sprays into the rubble next to it) and needs room either side of its lane | rockets reaching the Tank in rubble ~35 % → 66 % |
+| `leadSoldiers`: a Tank's shells lead a moving soldier (by its tracked velocity) | without it the riflemen dodged every shell: Tank vs 8 riflemen 0 % (85 % draws); with it 97 % |
+| `jukeSeconds` 2.2: the dodge reverses for the last 40 % of every 2.2 s, so the lead guesses wrong | bazookas vs Tank in the open 57 % → 59 %; shorter jukes (0.8–1.4 s) and the Tank stops beating riflemen |
+| `flankGuns` 0.5: half a squad flanks a vehicle or a set-up Machine Gunner, round the way its gun points away from | small: a lone dug-in MG vs 4 riflemen wins 21 % with it, 16 % without (100 fights, noise) |
+
+Bazookas vs a Tank now: open ~59 %, barrier ground ~20–35 %, rubble ~12 %; the scenario 65 % (wants 70 %). Arena A/B on 5 squads × 4 grounds: tactics 63 % vs 31 % (unchanged overall). A lone dug-in MG
+loses to 4 riflemen (~80 %); with 2 riflemen beside it, it wins 92–95 %.
+
+Open: why corners hurt in town. Peeks trade about evenly (44 hits given, 38 taken in 20 fights)
+and hit 5 % of their shots; my guess is the waiting at corners costs more firing time than the
+half-cover saves.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

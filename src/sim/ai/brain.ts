@@ -108,6 +108,8 @@ export interface AiState {
    */
   peek?: { spot: Vec2; back: Vec2; start: Tick; shot?: Tick; returning?: boolean } | null;
   peekNext?: Tick;
+  /** (Prototype tactics) Its target's last position and velocity per tick, to lead a shot. */
+  track?: { id: string; x: number; y: number; tick: Tick; vx: number; vy: number } | null;
   /** Earliest tick it may fire at its current target (reaction time). */
   reactAt: Tick;
   /** Where it's going, and the path there. */
@@ -521,7 +523,8 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   let bravery = prof.bravery;
   let covered = false;
   if (p.targetPos) {
-    covered = coveredFrom(world, s, p.targetPos);
+    covered =
+      coveredFrom(world, s, p.targetPos) || (!!tac?.corners && wallCovered(world, s, p.targetPos));
     const theyCovered = p.target ? coveredFrom(world, p.target, s) : false;
     const friends = alliesNear(world, s, t.allyRadius);
     if (covered) {
@@ -576,6 +579,19 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     if (spot) {
       coverSpot = spot;
       scores.cover = Math.max(scores.cover, 0.7 + 0.4 * prof.digIn);
+    }
+  }
+  // (Prototype) A wall's or rock's corner counts as cover too: hidden behind it, a step from a
+  // view past the edge (it fires from there with pot shots).
+  if (tac?.corners && p.targetPos && (p.targetVisible || underFire) && !s.drive) {
+    const corner = cornerSpot(world, s, p.targetPos, t.coverSearchRadius, meters(tac.peekMeters));
+    if (corner && (!coverSpot || distance(s, corner) < distance(s, coverSpot))) {
+      coverSpot = corner;
+      const near = 1 - Math.min(1, distance(s, corner) / t.coverSearchRadius);
+      scores.cover = Math.max(
+        scores.cover,
+        prof.coverPreference * (0.4 + 0.6 * near) * (underFire ? 1.1 : 0.85),
+      );
     }
   }
   // (Prototype) First contact in the open with cover a few steps away: into it, firing on the
@@ -995,7 +1011,8 @@ function potShot(
     !(best === 'hold' || best === 'cover' || best === 'engage')
   )
     return dest;
-  // Out to one side or the other (the nearer clear view), never toward the threat much.
+  // Out to one side or the other, sideways to the threat, only as far as it takes to see past
+  // the edge: the rest of it stays behind the cover.
   const dx = seen.x - s.x;
   const dy = seen.y - s.y;
   const l = Math.hypot(dx, dy) || 1;
@@ -1003,15 +1020,17 @@ function potShot(
   const fy = dy / l;
   const first = hash01(`${salt(world)}${s.id}@${tick}:peekSide`) < 0.5 ? 1 : -1;
   const reach = meters(tac.peekMeters);
-  for (const k of [0.4, 0.7, 1]) {
-    for (const side of [first, -first]) {
-      const r = reach * k;
-      const spot = {
-        x: s.x - fy * side * r + fx * r * 0.25,
-        y: s.y + fx * side * r + fy * r * 0.25,
-      };
-      if (!isWalkable(world, spot)) continue;
-      if (!hasLineOfSight(world, s, spot, s.team ?? 'player', s.id)) continue;
+  const step = meters(0.15);
+  const blockedSide = [false, false];
+  for (let r = step * 2; r <= reach + 1e-6; r += step) {
+    for (const [i, side] of [first, -first].entries()) {
+      if (blockedSide[i]) continue;
+      const spot = { x: s.x - fy * side * r, y: s.y + fx * side * r };
+      // A wall that side: no peeking through it.
+      if (!isWalkable(world, spot) || !hasLineOfSight(world, s, spot, s.team ?? 'player', s.id)) {
+        blockedSide[i] = true;
+        continue;
+      }
       if (!hasLineOfSight(world, spot, seen, 'enemy', s.id)) continue;
       if (heavy && !clearLane(world, spot, seen, weapon)) continue;
       ai.peek = { spot, back: { x: s.x, y: s.y }, start: tick };
@@ -1020,6 +1039,124 @@ function potShot(
   }
   ai.peekNext = tick + secondsToTicks(tac.peekRestSeconds / 2);
   return dest;
+}
+
+/**
+ * (Prototype) A slow gun aimed near it: a foe vehicle it knows of, within the gun's reach, its
+ * turret within `tac.dodgeArc` of it, and nothing hiding it. `side`: the unit step across the line
+ * of fire, away from where the turret points (it has to turn further to follow).
+ */
+function gunOnMe(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  tac: AiTactics,
+): { foe: SoldierState; side: Vec2 } | null {
+  const tick = world.state.tick;
+  let best: { foe: SoldierState; side: Vec2 } | null = null;
+  let bestD = Infinity;
+  for (const o of world.state.soldiers) {
+    if (!o.alive || !o.drive || o.team === s.team || !isEligible(o)) continue;
+    const reach = world.tuning.shell.range;
+    const d = distance(s, o);
+    if (d > reach || d >= bestD) continue;
+    // Known: in sight now, or it's what it's been fighting.
+    const known =
+      (ai.targetId === o.id && !!ai.lastSeen && tick - ai.lastSeen.tick < secondsToTicks(2)) ||
+      hasLineOfSight(world, o, s, 'enemy', o.id);
+    if (!known) continue;
+    // Sandbags don't stop a shell (it bursts on them): only a wall or rock hides it.
+    if (wallCovered(world, s, o)) continue;
+    const to = Math.atan2(s.y - o.y, s.x - o.x);
+    const off = Math.atan2(Math.sin(to - o.drive.turret), Math.cos(to - o.drive.turret));
+    if (Math.abs(off) > tac.dodgeArc) continue;
+    const sign = off >= 0 ? 1 : -1;
+    // Perpendicular to the line from it, turning the way that grows the angle.
+    best = { foe: o, side: { x: -Math.sin(to) * sign, y: Math.cos(to) * sign } };
+    bestD = d;
+  }
+  return best;
+}
+
+/** (Prototype) A wall or rock close by in the line from `p` to `threat` hides it. */
+function wallCovered(world: World, p: Vec2, threat: Vec2): boolean {
+  const dx = threat.x - p.x;
+  const dy = threat.y - p.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return false;
+  const reach = Math.min(70, len);
+  const ex = p.x + (dx / len) * reach;
+  const ey = p.y + (dy / len) * reach;
+  return world.map.walls.some((w) => segmentHitsRect(p.x, p.y, ex, ey, w));
+}
+
+/**
+ * (Prototype) The nearest spot by a wall's or rock's corner (within `radius`) that is hidden from
+ * `threat` by it, with a view of it a sidestep (≤ `peek`) away, not nearer the threat than it is
+ * now, and not one a squadmate holds.
+ */
+function cornerSpot(
+  world: World,
+  s: SoldierState,
+  threat: Vec2,
+  radius: number,
+  peek: number,
+): Vec2 | null {
+  const off = world.tuning.soldier.wallRadius + 6;
+  const advance = world.tuning.ai.coverAdvance;
+  const fromThreat = distance(s, threat);
+  let best: Vec2 | null = null;
+  let bestD = Infinity;
+  for (const w of world.map.walls) {
+    if (
+      w.x > s.x + radius ||
+      w.x + w.w < s.x - radius ||
+      w.y > s.y + radius ||
+      w.y + w.h < s.y - radius
+    )
+      continue;
+    for (const [cx, sx] of [
+      [w.x, -1],
+      [w.x + w.w, 1],
+    ] as const) {
+      for (const [cy, sy] of [
+        [w.y, -1],
+        [w.y + w.h, 1],
+      ] as const) {
+        // Beside the corner on each of its two faces.
+        for (const spot of [
+          { x: cx + sx * off, y: cy - sy * off },
+          { x: cx - sx * off, y: cy + sy * off },
+        ]) {
+          const d = distance(s, spot);
+          if (d > radius || d >= bestD) continue;
+          if (distance(spot, threat) < fromThreat - advance) continue;
+          if (!wallCovered(world, spot, threat)) continue;
+          if (hasLineOfSight(world, spot, threat, 'enemy', s.id)) continue;
+          if (!isWalkable(world, spot)) continue;
+          if (
+            world.state.soldiers.some(
+              (o) =>
+                o !== s && o.ai && o.team === s.team && isEligible(o) && distance(o, spot) < 40,
+            )
+          )
+            continue;
+          // A view past the edge a sidestep away.
+          const dx = threat.x - spot.x;
+          const dy = threat.y - spot.y;
+          const l = Math.hypot(dx, dy) || 1;
+          const view = [1, -1].some((side) => {
+            const q = { x: spot.x - (dy / l) * side * peek, y: spot.y + (dx / l) * side * peek };
+            return isWalkable(world, q) && hasLineOfSight(world, q, threat, 'enemy', s.id);
+          });
+          if (!view) continue;
+          best = spot;
+          bestD = d;
+        }
+      }
+    }
+  }
+  return best;
 }
 
 /**
@@ -1032,9 +1169,20 @@ function clearLane(world: World, from: Vec2, to: Vec2, weapon: 'rocket' | 'shell
   const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d };
   const reach = d - world.tuning[weapon].blastRadius * 0.8;
   if (reach <= 0) return true;
-  return (
-    coverCrossings(standingCover(world), from, dir, reach, world.tuning, 'bullet').length === 0
-  );
+  const cover = standingCover(world);
+  if (coverCrossings(cover, from, dir, reach, world.tuning, 'bullet').length > 0) return false;
+  // Room either side of the line too (aim error, leading a moving target): no rock or wall grazed
+  // close by.
+  const near = Math.min(reach, 200);
+  for (const a of [-0.07, 0.07]) {
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const r = { x: dir.x * c - dir.y * sn, y: dir.x * sn + dir.y * c };
+    const q = { x: from.x + r.x * near, y: from.y + r.y * near };
+    if (world.map.walls.some((w) => segmentHitsRect(from.x, from.y, q.x, q.y, w))) return false;
+    if (coverCrossings(cover, from, r, near, world.tuning, 'bullet').length > 0) return false;
+  }
+  return true;
 }
 
 /**
@@ -1058,7 +1206,8 @@ function tacticalApproach(
     if (spot) return spot;
   }
   let goal = straight;
-  const flank = ai.seekSight ? null : flankPoint(world, s, tp, keep, tac, salted);
+  const foe = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
+  const flank = ai.seekSight ? null : flankPoint(world, s, tp, keep, tac, salted, foe);
   if (flank && distance(s, flank) > 80) goal = flank;
   else if (tac.spacing > 0) goal = fanOut(world, s, s, goal, meters(tac.spacing) * 1.5, salted);
   const keen = tac.flank * (profileOf(s.roleId).flank ?? 0);
@@ -1804,6 +1953,17 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
   }
   let aim = s.facing;
   let aimDistance: number | undefined;
+  // (Prototype) Its target's recent velocity, per tick (smoothed), for leading shots.
+  if (live) {
+    const tr = ai.track;
+    if (tr && tr.id === live.id && tick - tr.tick === 1) {
+      tr.vx = tr.vx * 0.6 + (live.x - tr.x) * 0.4;
+      tr.vy = tr.vy * 0.6 + (live.y - tr.y) * 0.4;
+      tr.x = live.x;
+      tr.y = live.y;
+      tr.tick = tick;
+    } else ai.track = { id: live.id, x: live.x, y: live.y, tick, vx: 0, vy: 0 };
+  }
   if (aimAt) {
     // (PHASE12-d) A rocket or shell leads a moving vehicle so it meets it.
     const proj = roleDef(s.roleId).weapon;
@@ -1817,8 +1977,16 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
         world.tuning[proj].speed / 60,
       );
     }
-    // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const tacAim = tacticsOf(world, s);
+    // (Prototype) A shell leads a soldier on the move too (by how it has been moving), so only
+    // getting round faster than the turret turns dodges it.
+    if (tacAim?.leadSoldiers && live && !live.drive && proj === 'shell') {
+      const tr = ai.track;
+      if (tr && tr.id === live.id && tick - tr.tick <= 2 && (tr.vx !== 0 || tr.vy !== 0)) {
+        at = leadPoint(s, live, { x: tr.vx, y: tr.vy }, world.tuning.shell.speed / 60);
+      }
+    }
+    // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
     aim = Math.atan2(at.y - s.y, at.x - s.x) + ai.aimErr * steady;
     if (live)
@@ -2096,6 +2264,34 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     (live || ai.behavior === 'engage')
   ) {
     stancePress = true;
+  }
+  // (Prototype) In front of a slow gun (a vehicle's turret) that's turned toward it: keep moving
+  // across its line of fire, away from where it points. Its shells don't lead a walking soldier.
+  if (tac?.dodgeGuns && !s.drive && !s.stance && !stancePress && ai.behavior !== 'evade') {
+    const gun = gunOnMe(world, s, ai, tac);
+    if (gun) {
+      const ml = Math.hypot(move.x, move.y);
+      // Juke: mostly away from where it points, sometimes back, so a lead guesses wrong.
+      const period = secondsToTicks(tac.jukeSeconds);
+      const phase = (tick + Math.floor(hash01(`${salt(world)}${s.id}:juke`) * period)) % period;
+      const flip = period > 0 && phase >= period * 0.6 ? -1 : 1;
+      const lat = { x: gun.side.x * flip, y: gun.side.y * flip };
+      if (ml === 0) move = lat;
+      else {
+        const mx = move.x / ml + lat.x * 1.2;
+        const my = move.y / ml + lat.y * 1.2;
+        const l = Math.hypot(mx, my) || 1;
+        move = { x: mx / l, y: my / l };
+      }
+    }
+  }
+  // (Prototype) A rocket is one shot: stop for it (fired on the move it sprays into whatever is
+  // near), then move again while it reloads.
+  const heavyGun = roleDef(s.roleId).weapon;
+  const oneShot = heavyGun === 'rocket' || heavyGun === 'shell';
+  if (tac && oneShot && !s.drive && fire) {
+    move = { x: 0, y: 0 };
+    if (s.moveFrac > 0.1) fire = false;
   }
   // (Prototype) Running back, a harder AI swerves side to side: a moving target is harder to hit.
   if (tac && tac.zigzag > 0 && ai.behavior === 'retreat' && (move.x !== 0 || move.y !== 0)) {

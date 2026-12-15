@@ -103,16 +103,27 @@ export function flankPoint(
   keep: number,
   tac: AiTactics,
   salt: string,
+  foe?: SoldierState,
 ): Vec2 | null {
-  const keen = tac.flank * (roleDef(s.roleId).ai.flank ?? 0);
+  let keen = tac.flank * (roleDef(s.roleId).ai.flank ?? 0);
+  // A gun that's slow to turn or dug in facing one way (a vehicle; a set-up Machine Gunner): some
+  // of the squad pin it from the front, the rest go round where it isn't pointing.
+  const gunAim = foe?.drive ? foe.drive.turret : foe?.settled === 'deployed' ? foe.facing : null;
+  if (gunAim !== null && tac.flankGuns > 0) keen = Math.max(keen, tac.flankGuns);
   if (keen <= 0 || s.drive) return null;
   // Only some of a squad flank: the keener the role, the more of them.
   if (hash01(`${salt}${s.id}:flanker`) > Math.min(1, keen * 1.2)) return null;
   const c = squadCentre(world, s);
   const base = unit(target, c); // from the target toward our line
   const cross = (s.x - c.x) * -base.y + (s.y - c.y) * base.x;
-  const side =
+  let side =
     Math.abs(cross) > 30 ? Math.sign(cross) : hash01(`${salt}${s.id}:flankSide`) < 0.5 ? -1 : 1;
+  if (gunAim !== null) {
+    // Round the way it would have to turn furthest to follow.
+    const to = Math.atan2(s.y - target.y, s.x - target.x);
+    const off = Math.atan2(Math.sin(to - gunAim), Math.cos(to - gunAim));
+    side = off >= 0 ? 1 : -1;
+  }
   for (let k = 1; k >= 0.25; k -= 0.25) {
     const dir = rotate(base, side * tac.flankAngle * Math.min(1, keen) * k);
     const p = { x: target.x + dir.x * keep, y: target.y + dir.y * keep };
