@@ -31,6 +31,8 @@ export interface ArenaPanelActions {
   /** Auto-repeat: after each fight, a fresh one starts by itself. */
   auto(on: boolean): void;
   batch(n: number): Promise<ArenaBatch>;
+  /** (2026-12, [D202]) Debug: draw this side's battlefield field (danger, opportunity, spots). */
+  heat(side: 'left' | 'right' | null): void;
 }
 
 /** Barrier buttons: an icon per kind ([D142]). */
@@ -102,6 +104,8 @@ export class ArenaPanel {
   private batchEl = el('div', 'batch');
   /** The scenario last loaded (cleared once the setup is changed by hand). */
   private scenario: ArenaScenario | null = null;
+  /** Whose battlefield field is drawn (a view setting, not part of the fight). */
+  private heatSide: 'left' | 'right' | null = null;
 
   constructor(
     host: HTMLElement,
@@ -355,6 +359,15 @@ export class ArenaPanel {
       this.render();
     };
     head.append(dug);
+    // (2026-12, [D202]) This side's field: red danger, green opportunity, rings on picked spots.
+    const heat = el('button', this.heatSide === which ? 'on' : '', '🌡');
+    heat.title = str('arena.heat');
+    heat.onclick = () => {
+      this.heatSide = this.heatSide === which ? null : which;
+      this.actions.heat(this.heatSide);
+      this.render();
+    };
+    head.append(heat);
     if (which === 'right') {
       // Mirror match-ups in one tap: Red gets Blue's troops (its own preset and brain stay).
       const copy = el('button', '', '=🟦');

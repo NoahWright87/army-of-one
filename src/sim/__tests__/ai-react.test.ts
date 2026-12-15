@@ -102,12 +102,16 @@ describe('no yo-yo', () => {
     hit(w, 'E1');
     const seen = new Set<string>();
     let closest = Infinity;
+    let woundedTicks = 0;
     for (let i = 0; i < 60 * 20; i++) {
       run(w, 1, { S1: idle(0) });
+      // (2026-12, [D202]) Healed up past `field.returnHp` it may fight again: only while wounded.
+      if (!e.ai!.wounded) continue;
+      woundedTicks++;
       seen.add(e.ai!.behavior);
       if (i > 120) closest = Math.min(closest, e.x);
     }
-    expect(e.ai!.wounded).toBe(true);
+    expect(woundedTicks).toBeGreaterThan(60 * 8);
     expect(seen.has('approach')).toBe(false);
     // Stayed back at its fallback, never came forward to where it started.
     expect(closest).toBeGreaterThan(700);

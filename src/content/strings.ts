@@ -771,6 +771,8 @@ export const STRINGS = {
   'arena.dugIn': 'Dig in: this side holds its ground in a line behind sandbags (never moves)',
   'arena.tactics':
     'AI for this side: the squad-tactics AI (the game’s own, hunker, spread out, flank, teamwork) or the old one, to compare',
+  'arena.heat':
+    'Debug: draw this side’s battlefield map: red where it knows it is in danger, green where it could hit someone; rings on the spots its soldiers picked (white fight, blue safe)',
   'arena.terrain.open': 'Open field',
   'arena.terrain.woods': '🌳 Woods',
   'arena.terrain.rubble': '🧱 Rubble',

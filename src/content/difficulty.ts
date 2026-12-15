@@ -46,7 +46,23 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
         distanceAimError: 0.05, // TUNE
         rushRatio: 3, // TUNE: they need more of an edge to rush
         // (Prototype, [Q73]) Easy hunkers but bunches up and comes straight at you.
-        tactics: { spacing: 0, flank: 0, coordinate: false, lobUnseen: false, supportFire: false },
+        tactics: {
+          spacing: 0,
+          flank: 0,
+          coordinate: false,
+          lobUnseen: false,
+          supportFire: false,
+          // [D202] Easy reads the field slowly and short-sightedly: it bunches, walks through
+          // danger, treats guns' arcs as circles and doesn't focus fire.
+          field: {
+            repickSeconds: 1.5,
+            searchMeters: 6,
+            routeWeight: 0,
+            claims: false,
+            cones: false,
+            focus: 0,
+          },
+        },
       },
     },
   },
@@ -81,7 +97,13 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
         burstPauseSeconds: 0.25, // TUNE
         rushRatio: 1.5, // TUNE
         // (Prototype, [Q73]) Hard spreads wider and flanks hardest.
-        tactics: { spacing: 2.5, flank: 1, zigzag: 1 },
+        tactics: {
+          spacing: 2.5,
+          flank: 1,
+          zigzag: 1,
+          // [D202] Hard re-reads the field often and looks further.
+          field: { repickSeconds: 0.4, searchMeters: 20, routeWeight: 1, focus: 1 },
+        },
       },
     },
   },

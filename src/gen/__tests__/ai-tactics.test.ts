@@ -96,7 +96,8 @@ describe('squad tactics (prototype)', () => {
     const cfg = (tactics: boolean) =>
       fight(
         { preset: 'normal', units: { shotgun: 4 }, tactics },
-        { preset: 'normal', units: { rifleman: 4 } },
+        // The same opponent either way: riflemen on the old AI.
+        { preset: 'normal', units: { rifleman: 4 }, tactics: false },
         { terrain: 'indoors' },
       );
     const off = runArenaBatch(cfg(false), 8, 1);

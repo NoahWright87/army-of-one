@@ -111,6 +111,76 @@ export interface AiTactics {
    */
   attentionArc: number;
   attentionApproach: number;
+  /**
+   * (2026-12, [D202]) The battlefield field (`src/sim/ai/field.ts`): a grid of danger and
+   * opportunity per side, from what it knows; soldiers pick their spot from it.
+   */
+  field: {
+    enabled: boolean;
+    /** Grid cell size, metres. */
+    cellMeters: number;
+    /** Knowledge is frozen and the grid rebuilt this often. */
+    everySeconds: number;
+    /** Cells this far from the side's own soldiers are computed (big maps). */
+    extentMeters: number;
+    /** A seen foe is remembered this long; a noise this long. */
+    foeMemorySeconds: number;
+    noiseSeconds: number;
+    maxNoises: number;
+    /** Heard noises add this share of their weight as (guessed) opportunity. */
+    noiseOpportunity: number;
+    /** A heard engine's weight (a tank's worth of danger). */
+    engineNoise: number;
+    /** Outside a slow gun's arc its danger is this share (`cones` off: circles). */
+    cones: boolean;
+    coneOutside: number;
+    /** Danger and opportunity fall off with distance: × (1 − this × distance / reach). */
+    rangeFalloff: number;
+    mineDanger: number;
+    /** Allies: within `crowdMeters` add up to `crowdDanger` (×2 vs blasts); within `supportMeters` take off up to `supportDanger`. */
+    crowdMeters: number;
+    crowdDanger: number;
+    supportMeters: number;
+    supportDanger: number;
+    /** Near a Shield, this share of the danger is gone. */
+    shieldShare: number;
+    /** Near an ally who just fired a loud weapon (Sniper, MG, rocket, shell): more danger. */
+    revealedSeconds: number;
+    revealedMeters: number;
+    revealedDanger: number;
+    /** Picking a spot: how often, how far, and the costs. */
+    repickSeconds: number;
+    searchMeters: number;
+    travelCost: number;
+    /** Danger on the way there counts this much (0: ignored). */
+    routeWeight: number;
+    /** Teammates' picked spots are worth `claimCost` less (they spread into a crossfire). */
+    claims: boolean;
+    claimCost: number;
+    /** It only moves for a spot this much better than where it stands (× 1 + 2 × danger there). */
+    moveGain: number;
+    /** With a clear shot it stays put unless the danger where it stands (÷ peak) is above this. */
+    stayShootingDanger: number;
+    /** Covered from its target already: it stays there too (and peeks round), not off to a spot. */
+    stayCovered: boolean;
+    /** The field only picks where a soldier goes once it means to move anyway (fighting). */
+    onlyWhenMoving: boolean;
+    /** A safe spot this dangerous (÷ peak) or worse isn't one: it falls back the usual way. */
+    safeMaxDanger: number;
+    /** A safe spot is at least this much farther (m) from the nearest known foe than where it is. */
+    safeAwayMeters: number;
+    /** …and at least this far (m) from every known foe: out of sight alone isn't safe. */
+    safeFoeMeters: number;
+    /** Hurt and looking for safety: opportunity still counts this much. */
+    safeOpportunity: number;
+    /** Outnumbered or scared (not badly hurt): it fights from a spot this much more cautious. */
+    fleeCaution: number;
+    /** Falls back below this health share; back in the fight from `returnHp`. */
+    retreatHp: number;
+    returnHp: number;
+    /** Target choice: 0 nearest; 1 strongly onto what squadmates are already shooting. */
+    focus: number;
+  };
   /** A wall's or rock's corner counts as cover (hidden, then pot shots past the edge). */
   corners: boolean;
   /**
@@ -1477,6 +1547,47 @@ export const DEFAULT_TUNING: Tuning = {
       encircleAngle: 1.9, // TUNE [D200]: about 110°, round to its flanks
       attentionArc: 0.6, // TUNE [D200]: about 35°
       attentionApproach: 0.8, // TUNE [D200]
+      field: {
+        enabled: true, // [D202]
+        cellMeters: 2, // TUNE
+        everySeconds: 0.5, // TUNE
+        extentMeters: 30, // TUNE
+        foeMemorySeconds: 8, // TUNE
+        noiseSeconds: 5, // TUNE
+        maxNoises: 48, // TUNE
+        noiseOpportunity: 0.3, // TUNE
+        engineNoise: 2, // TUNE
+        cones: true,
+        coneOutside: 0.3, // TUNE
+        rangeFalloff: 0.75, // TUNE: at full reach a hit counts a quarter
+        mineDanger: 4, // TUNE
+        crowdMeters: 1.5, // TUNE
+        crowdDanger: 0.6, // TUNE
+        supportMeters: 8, // TUNE
+        supportDanger: 0.5, // TUNE
+        shieldShare: 0.6, // TUNE
+        revealedSeconds: 3, // TUNE
+        revealedMeters: 3, // TUNE
+        revealedDanger: 0.5, // TUNE
+        repickSeconds: 0.75, // TUNE: Easy 1.5, Hard 0.4
+        searchMeters: 12, // TUNE: Easy 6, Hard 20
+        travelCost: 0.4, // TUNE
+        routeWeight: 0.5, // TUNE: Easy 0, Hard 1
+        claims: true, // Easy: off (they bunch)
+        claimCost: 0.3, // TUNE
+        moveGain: 0.3, // TUNE: relative to the field's peak; ×(1 + 2 × danger here)
+        stayShootingDanger: 0.6, // TUNE: ÷ the peak
+        stayCovered: false, // TUNE: true lost ground in town and rubble
+        onlyWhenMoving: true, // TUNE
+        safeMaxDanger: 0, // TUNE: anything above lost fights in town and the open
+        safeAwayMeters: 3, // TUNE
+        safeFoeMeters: 15, // TUNE
+        safeOpportunity: 0.8, // TUNE: safe but still in the fight
+        fleeCaution: 2.5, // TUNE
+        retreatHp: 0.3, // TUNE [D202]: nearly dead only
+        returnHp: 0.55, // TUNE [D202]: half health still fights
+        focus: 0.5, // TUNE: Easy 0, Hard 1
+      },
       corners: true, // TUNE: [D194] corners stop 80 % of bullets; with them on the tactics AI won indoors 51 % (was 33 %)
       dodgeGuns: true,
       dodgeArc: 0.5, // TUNE: radians, ~30°

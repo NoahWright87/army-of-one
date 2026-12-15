@@ -1,3 +1,4 @@
+import type { Intel } from './ai/field';
 import type { RocketEntity } from './entities/rocket';
 import type { BulletEntity } from './combat/shots';
 import type { Tuning } from '../content/tuning';
@@ -62,6 +63,8 @@ export interface WorldState {
   triggered?: string[];
   /** (PHASE18) A delayed trigger's condition was first met at this tick, by trigger id. */
   triggerMet?: Record<string, number>;
+  /** (2026-12, [D202]) What each side's AI knows of the other (`src/sim/ai/field.ts`). Optional. */
+  intel?: Intel;
   /** Events emitted during the most recent tick. */
   events: SimEvent[];
   /** Events emitted between ticks (e.g. spawns); they open the next tick's `events`. */

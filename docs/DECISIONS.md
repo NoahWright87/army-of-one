@@ -1114,6 +1114,20 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   press in, and flankers circle round it.
 - **[D201] The squad-tactics AI is the default.** `tuning.ai.tactics.enabled` is on everywhere,
   the campaign included (was arena-only, [Q73]).
+- **[D202] The battlefield field (heat map).** Each side keeps what it knows: foes it has seen
+  (for a few seconds) and fuzzy patches where shots came from or noise was heard (an engine
+  shades a wide area). From that, a grid per side of **danger** (in reach of a known foe: cones
+  for turned tanks, prone Snipers and set-up MGs; known mines; cover between takes off its share
+  from that side; a wall stops it) and **opportunity** (where it could hit an exposed foe).
+  Allies change it per soldier: too close adds danger, friends nearby take some off, a Shield's
+  lee more, and a soldier near a loud weapon that just fired (Sniper, MG, rocket, shell) gets
+  extra. Soldiers fight from the best nearby spot (opportunity against danger) and, nearly dead,
+  fall back to a spot no known foe covers, farther away and well clear of them (none: the old
+  fall-back); half-hurt soldiers keep fighting. They focus fire. One already shooting stays put
+  unless its spot is hot; rushing soldiers, Shotgunners and SMGs don't use spots. Difficulty
+  changes how well it is used (Easy: re-picks slowly, looks 6 m round, ignores danger on the
+  way, bunches, circles instead of cones, no focus; Hard: re-picks fast, looks 20 m round,
+  weighs the route). Debug only: the arena's 🌡 per side draws it. `tuning.ai.tactics.field`.
 
 ## Platform & process
 

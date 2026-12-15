@@ -1877,6 +1877,7 @@ async function startArena(): Promise<void> {
         arenaScene.loadFight(panel.config, seed);
       },
       speed: (x) => arenaScene.setSpeed(x),
+      heat: (side) => arenaScene.setHeat(side),
       auto: (on) => {
         autoRepeat = on;
         tally = { left: 0, right: 0, draws: 0 };

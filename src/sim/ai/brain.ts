@@ -41,6 +41,7 @@ import {
   isEligible,
   isOurEligible,
   soldierMaxHp,
+  teamOf,
   type SoldierInput,
   type SoldierState,
 } from '../entities/soldier';
@@ -57,6 +58,7 @@ import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
 import { heatNow, listen, noteSeen, type HeatState } from './senses';
+import { bestSpot, cellIndex, fieldOf, freezeIntel, noteFoe, noteNoise } from './field';
 import {
   coverHop,
   fanOut,
@@ -110,6 +112,8 @@ export interface AiState {
   peekNext?: Tick;
   /** (Prototype tactics) Its target's last position and velocity per tick, to lead a shot. */
   track?: { id: string; x: number; y: number; tick: Tick; vx: number; vy: number } | null;
+  /** (2026-12, [D202]) The spot it picked from the field, and when. */
+  spot?: { x: number; y: number; tick: Tick; mode: 'fight' | 'safe' };
   /** (2026-12, [D195]) Rattled (less accurate) until this tick: new targets, near misses, hits. */
   rattledUntil?: Tick;
   /** Earliest tick it may fire at its current target (reaction time). */
@@ -276,6 +280,8 @@ export function stepAi(
   // (PHASE21) Gunfire, blasts and cries raise heat on whoever is in earshot.
   // (Prototype) With tactics, impacts and cries point back at whoever caused them.
   listen(world, lastEvents, (s) => !!tacticsOf(world, s));
+  // (2026-12, [D202]) Each side's knowledge, frozen for its battlefield field.
+  if (fieldOn(world)) freezeIntel(world);
   if (st.tick % 60 === 0) {
     checkRouts(world);
     checkRegroups(world); // (PHASE17) [D138]
@@ -388,10 +394,12 @@ function perceive(
     .sort((a, b) => a.d2 - b.d2 || compareIds(a.o.id, b.o.id))
     .slice(0, Math.max(1, t.maxCandidates));
   const visible: SoldierState[] = [];
+  const noting = fieldOn(world);
   for (const { o, reach } of cands) {
     if (!seesThroughCover(standingCover(world), s, o, reach, world.tuning)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     visible.push(o);
+    if (noting) noteFoe(world, s, o);
   }
   // Target: keep the current one while visible and not much farther than the nearest.
   // (PHASE12-b) Prefer targets its weapon can hurt: a rifle doesn't waste itself on a tank
@@ -408,6 +416,34 @@ function perceive(
   const nearest = pool[0] ?? null;
   if (cur && nearest && distance(cur, s) <= distance(nearest, s) * 1.3) target = cur;
   else target = nearest;
+  // (2026-12, [D202]) Focus fire: onto what squadmates are already shooting, and the weakest,
+  // among those not much farther than the nearest.
+  const focus = tacticsOf(world, s)?.field;
+  if (focus?.enabled && focus.focus > 0 && nearest && pool.length > 1) {
+    const side = teamOf(s);
+    const cost = (o: SoldierState) => {
+      let on = 0;
+      for (const a of world.state.soldiers) {
+        if (a !== s && a.alive && a.ai?.targetId === o.id && teamOf(a) === side) on++;
+      }
+      const hp = o.hp / Math.max(1, soldierMaxHp(world.tuning, o.roleId, o.team));
+      return (
+        distance(o, s) *
+        (1 - 0.35 * focus.focus * Math.min(2, on)) *
+        (1 - 0.3 * focus.focus * (1 - hp)) *
+        (o === cur ? 0.77 : 1)
+      );
+    };
+    const reachable = pool.filter((o) => distance(o, s) <= distance(nearest, s) * 1.6);
+    let bestCost = Infinity;
+    for (const o of reachable) {
+      const c = cost(o);
+      if (c < bestCost) {
+        bestCost = c;
+        target = o;
+      }
+    }
+  }
   if (target) {
     if (ai.targetId !== target.id) {
       // (2026-12, [D195]) First contact: a beat to recognise the threat. In a fight already: it
@@ -591,6 +627,9 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   }
   // (Prototype) Anchors stay at their post until nearly dead.
   if (anchor && tac) retreatHp = Math.min(retreatHp, tac.anchorRetreatHp);
+  // (2026-12, [D202]) With the field: only nearly dead falls back; half health still fights.
+  const fieldCourage = !!tac?.field.enabled;
+  if (fieldCourage) retreatHp = Math.min(retreatHp, tac!.field.retreatHp);
   if (p.danger > bravery) ai.shakenUntil = tick + secondsToTicks(SHAKEN_SECONDS);
   const shaken = (ai.shakenUntil ?? -1) > tick;
   // (PHASE13) No yo-yo: after being shaken it stays cautious a while (no advancing), and once
@@ -601,7 +640,10 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // (PHASE24) Healed up again (regen, a Medic): back to roaming and fighting.
   else if (
     ai.wounded &&
-    hpFrac >= Math.min(1, Math.max(retreatHp, prof.retreatHp) + t.woundedRecoverMargin)
+    hpFrac >=
+      (fieldCourage
+        ? tac!.field.returnHp
+        : Math.min(1, Math.max(retreatHp, prof.retreatHp) + t.woundedRecoverMargin))
   ) {
     ai.wounded = false;
     ai.fellBack = false;
@@ -1017,6 +1059,56 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       dest = !cautious && distance(s, ai.home) > arriveRadius(s, 24) ? ai.home : null;
       break;
   }
+  // (2026-12, [D202]) The field says where: the best spot to fight from in reach, or (falling
+  // back, hurt or outnumbered) the safest one near, not a far rally point.
+  const tf = tac?.field;
+  // Short guns (a Shotgunner, an SMG) close in and fall back the old way: spots cost them fights.
+  if (tf?.enabled && !s.drive && !s.settled && p.targetPos && !ai.peek && !shortGun) {
+    // Rushing in ([D137]): closing in is the job, not picking a spot.
+    const closing = !!ai.rushing;
+    const fighting =
+      !closing && (best === 'engage' || best === 'cover' || best === 'approach' || best === 'hold');
+    const safe = best === 'retreat';
+    if (fighting || safe) {
+      // Only the badly hurt hide; outnumbered or scared, it fights from a safer spot.
+      const mode = safe && ai.wounded ? 'safe' : 'fight';
+      // Shooting already, from somewhere not too hot: it keeps shooting rather than walk.
+      const f = fieldOf(world, teamOf(s));
+      const hi = f ? cellIndex(f, s) : -1;
+      const hot = f && hi >= 0 ? f.danger[hi]! / f.peak : 0;
+      // Dug in behind cover from it: it stays (and peeks), the way it would without the field.
+      const shooting =
+        mode === 'fight' &&
+        ((p.targetVisible && tick >= ai.reactAt) || (covered && tf.stayCovered)) &&
+        hot < tf.stayShootingDanger;
+      const sp = ai.spot;
+      const fresh = !!sp && sp.mode === mode && tick - sp.tick < secondsToTicks(tf.repickSeconds);
+      let at: Vec2 | null = fresh ? { x: sp.x, y: sp.y } : null;
+      if (!fresh) {
+        const keen = 0.6 + 0.8 * prof.aggression;
+        const caution = (1 + 2 * (1 - hpFrac)) * (safe ? tf.fleeCaution : 1);
+        let pick = bestSpot(world, s, mode, keen, caution);
+        if (pick && mode === 'fight' && pick.opp <= 0) {
+          pick = safe ? bestSpot(world, s, 'safe', keen, caution) : null;
+        }
+        // Nowhere near is really safe: it falls back the old way, out of the fight.
+        if (pick && mode === 'safe' && pick.danger > tf.safeMaxDanger) pick = null;
+        if (pick) {
+          ai.spot = { x: pick.at.x, y: pick.at.y, tick, mode };
+          at = pick.at;
+        } else delete ai.spot;
+      }
+      // It only changes where it goes, not whether: one the old logic keeps still stays still.
+      const moving = dest !== null || mode === 'safe' || !tf.onlyWhenMoving;
+      if (shooting) dest = null;
+      else if (at && moving) dest = distance(s, at) <= arriveRadius(s, 16) ? null : at;
+      // At its safe spot: fallen back, it fights from there (as at a rally point).
+      if (mode === 'safe' && at && dest === null) {
+        ai.fellBack = true;
+        ai.home = { x: s.x, y: s.y };
+      }
+    } else delete ai.spot;
+  } else if (ai.spot) delete ai.spot;
   if (tac?.potShots) dest = potShot(world, s, ai, p, best, dest, covered, range, tac);
   setDest(world, s, ai, dest);
 }
@@ -1308,6 +1400,15 @@ function tacticalApproach(
   return goal;
 }
 
+/** (2026-12, [D202]) Whether sides keep battlefield knowledge (tactics and the field on). */
+function fieldOn(world: World): boolean {
+  const t = world.tuning.ai.tactics;
+  return (
+    t.field.enabled &&
+    (t.enabled || (world.map.squads ?? []).some((q) => q.skill?.tactics?.enabled))
+  );
+}
+
 /** (Prototype) Its side's squad tactics, when switched on (`tuning.ai.tactics.enabled`). */
 export function tacticsOf(world: World, s: SoldierState): AiTactics | null {
   const tac = skillOf(world, s).tactics;
@@ -1571,6 +1672,10 @@ function hearHit(world: World, targetId: string, byId: string, from: Vec2, guess
   const sighted =
     ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(world.tuning.ai.thinkSeconds * 2);
   if (!(guessed && sighted)) ai.lastSeen = { x: from.x, y: from.y, tick };
+  // (2026-12, [D202]) Incoming fire: danger over there, the wider the vaguer.
+  if (fieldOn(world)) {
+    noteNoise(world, teamOf(victim), from, meters(guessed ? 8 : 4), guessed ? 0.6 : 1);
+  }
   if (!ai.awake) ai.awake = true;
   ai.nextThink = Math.min(ai.nextThink, tick + 1);
   shareWithSquad(world, victim, ai);
@@ -2318,7 +2423,8 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     if (Math.abs(off) > 0.12) fire = false;
   }
   // Holding still steadies the aim: engaging soldiers stand; others move.
-  if (ai.behavior === 'engage' && !ai.peek) move = { x: 0, y: 0 };
+  // (2026-12, [D202]) …unless the field sent it to a better spot.
+  if (ai.behavior === 'engage' && !ai.peek && !(ai.spot && ai.dest)) move = { x: 0, y: 0 };
   // (Prototype) Set up (MG / Mortar deployed, Sniper prone) and firing lately: stay set up a while
   // longer rather than be caught packing up in the open. Only a grenade or a bad wound moves it.
   if (

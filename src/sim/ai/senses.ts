@@ -21,6 +21,7 @@ import type { SimEvent } from '../events';
 import { teamOf, type SoldierState, type SoldierTeam } from '../entities/soldier';
 import { soldierIndex } from '../soldier-index';
 import type { World } from '../state';
+import { noteNoise } from './field';
 
 /** What makes a noise. One tuning row each (`tuning.senses.sounds`). */
 export type SoundKind =
@@ -262,6 +263,7 @@ export function listen(
   if (sounds.length === 0) return;
   const tick = world.state.tick;
   const outdoorsHearing = weatherHearing(world.map.weather, tick);
+  const noting = world.tuning.ai.tactics.field.enabled;
   for (const s of world.state.soldiers) {
     const ai = s.ai;
     if (!ai || !s.alive) continue;
@@ -285,6 +287,18 @@ export function listen(
       const bearing = Math.atan2(at.y - s.y, at.x - s.x) + roll * err;
       const guess = { x: s.x + Math.cos(bearing) * da, y: s.y + Math.sin(bearing) * da };
       addHeat(world, ai, gain, tick, guess);
+      // (2026-12, [D202]) The side notes it on its battlefield field: a soft patch of danger,
+      // as wide as the guess is vague (an engine: a vehicle out there).
+      if (noting && sound.kind !== 'shout') {
+        const fw = world.tuning.ai.tactics.field;
+        noteNoise(
+          world,
+          teamOf(s),
+          guess,
+          Math.max(meters(4), da * err * 1.5),
+          sound.kind === 'engine' ? fw.engineNoise : Math.min(1, row.heat * 5),
+        );
+      }
       if (sound.kind === 'engine' && ai.heat) ai.heat.engine = { ...guess, tick };
     }
   }

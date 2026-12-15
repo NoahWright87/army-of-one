@@ -15,9 +15,12 @@ import {
   type ArenaConfig,
   type ArenaState,
 } from '../../gen/arena';
+import { cellCentre, fieldOf } from '../../sim/ai/field';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
+import { teamOf } from '../../sim/entities/soldier';
 import { getView, type World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
+import { DEPTH } from '../depth';
 import type { SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { WorldRenderer } from './world-renderer';
@@ -47,6 +50,9 @@ export class ArenaScene extends Phaser.Scene {
   private stepper: FixedStepper = createFixedStepper(TICKS_PER_SECOND);
   private running = false;
   private speed = 1;
+  /** (2026-12, [D202]) Debug: whose battlefield field is drawn, if anyone's. */
+  private heat: 'left' | 'right' | null = null;
+  private heatGfx: Phaser.GameObjects.Graphics | null = null;
 
   constructor(private readonly services: SceneServices) {
     super('arena');
@@ -88,6 +94,7 @@ export class ArenaScene extends Phaser.Scene {
         showHiddenMines: true,
       },
     );
+    this.heatGfx = this.add.graphics().setDepth(DEPTH.overlays);
     this.fit();
     this.hooks?.onState(arenaState(this.world, this.maxTicks()));
     if (this.data0.go) this.running = true;
@@ -115,6 +122,45 @@ export class ArenaScene extends Phaser.Scene {
 
   setSpeed(x: number): void {
     this.speed = x;
+  }
+
+  setHeat(side: 'left' | 'right' | null): void {
+    this.heat = side;
+  }
+
+  /** The chosen side's field as it stands: danger red, opportunity green, picked spots ringed. */
+  private drawHeat(): void {
+    const g = this.heatGfx;
+    if (!g || !this.world) return;
+    g.clear();
+    if (!this.heat) return;
+    const team = this.heat === 'left' ? 'player' : 'enemy';
+    const f = fieldOf(this.world, team);
+    if (!f) return;
+    const half = f.cell / 2;
+    for (let i = 0; i < f.walk.length; i++) {
+      if (f.walk[i] !== 1) continue;
+      const c = cellCentre(f, i);
+      const d = Math.min(1, f.danger[i]! / f.peak);
+      const o = Math.min(1, f.opp[1][i]! / f.peak);
+      if (d > 0.02) {
+        g.fillStyle(0xff2020, 0.55 * d);
+        g.fillRect(c.x - half, c.y - half, f.cell, f.cell);
+      }
+      if (o > 0.02) {
+        g.fillStyle(0x20ff40, 0.45 * o);
+        g.fillRect(c.x - half * 0.5, c.y - half * 0.5, f.cell * 0.5, f.cell * 0.5);
+      }
+    }
+    for (const s of this.world.state.soldiers) {
+      const sp = s.ai?.spot;
+      if (!s.alive || !sp || teamOf(s) !== team) continue;
+      const col = sp.mode === 'safe' ? 0x40a0ff : 0xffffff;
+      g.lineStyle(2, col, 0.9);
+      g.strokeCircle(sp.x, sp.y, half * 0.8);
+      g.lineStyle(1, col, 0.5);
+      g.lineBetween(s.x, s.y, sp.x, sp.y);
+    }
   }
 
   private fit(): void {
@@ -147,6 +193,7 @@ export class ArenaScene extends Phaser.Scene {
       this.hooks?.onState(st);
       if (st.winner) this.running = false;
     }
+    this.drawHeat();
     this.worldRenderer.render({
       alpha: this.running ? alpha : 1,
       nowMs: time,

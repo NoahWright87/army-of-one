@@ -263,6 +263,7 @@ export function presetSkill(
     ...DEFAULT_TUNING.ai.tactics,
     ...diff,
     chase: { ...DEFAULT_TUNING.ai.tactics.chase, ...diff.chase },
+    field: { ...DEFAULT_TUNING.ai.tactics.field, ...diff.field },
     ...more,
     enabled: tactics,
   };

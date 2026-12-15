@@ -31,6 +31,7 @@ import {
 import { ARENA_SCENARIOS, judgeScenario, type ArenaScenario } from '../src/gen/arena-scenarios';
 import type { RoleId } from '../src/contracts/mission';
 import { ROLES } from '../src/content/roles';
+import { DEFAULT_TUNING } from '../src/content/tuning';
 
 const args = process.argv.slice(2);
 function arg(name: string): string | undefined {
@@ -60,10 +61,17 @@ function units(spec: string): Partial<Record<RoleId, number>> {
 
 const tacticsFor = arg('tactics') ?? (arg('tac') ? 'both' : undefined);
 // `--tac spacing=0,hunker=false`: tactics knobs to try (on the sides that have tactics).
-const tacTuning: Record<string, number | boolean> = {};
+// Dotted keys reach one level in: `--tac field.enabled=false,field.searchMeters=20`.
+const tacTuning: Record<string, unknown> = {};
 for (const kv of (arg('tac') ?? '').split(',').filter(Boolean)) {
   const [k, v] = kv.split('=');
-  tacTuning[k!] = v === 'true' ? true : v === 'false' ? false : Number(v);
+  const val = v === 'true' ? true : v === 'false' ? false : Number(v);
+  const [head, sub] = k!.split('.');
+  if (sub) {
+    const base = (DEFAULT_TUNING.ai.tactics as unknown as Record<string, object>)[head!];
+    const prev = (tacTuning[head!] as Record<string, unknown> | undefined) ?? { ...base };
+    tacTuning[head!] = { ...prev, [sub]: val };
+  } else tacTuning[head!] = val;
 }
 function withTactics(cfg: ArenaConfig, which: string): ArenaConfig {
   const on = (side: 'left' | 'right') => which === side || which === 'both';
