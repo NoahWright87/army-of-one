@@ -30,6 +30,8 @@ export interface BattleSession {
   driver?: SessionDriver;
   /** A shared battle clock keeps running while either player is away. */
   sharedClock?: boolean;
+  /** Nothing can hurt you here (the HQ): no pausing, by key, button or looking away. */
+  noPause?: boolean;
   /** This session has the standard game toolbar. */
   partyMenu?: boolean;
   /** (PHASE18) Extra things drawn over the world (the HQ's signs and labels). */
