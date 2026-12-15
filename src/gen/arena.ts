@@ -42,7 +42,10 @@ export const ARENA_PRESETS: readonly ArenaPreset[] = ['human', 'easy', 'normal',
 export interface ArenaSide {
   preset: ArenaPreset;
   units: Partial<Record<RoleId, number>>;
-  /** (Prototype) Squad tactics on (`tuning.ai.tactics`, at the preset's difficulty). */
+  /**
+   * Squad tactics (`tuning.ai.tactics`, at the preset's difficulty). Default on ([D201]); false:
+   * the old AI, to compare against.
+   */
   tactics?: boolean;
   /** (Prototype) Tactics knobs on top of the preset's (the CLI's `--tac`, for trying ideas). */
   tacticsTuning?: Partial<AiTactics>;
@@ -255,9 +258,11 @@ export function presetSkill(
   tactics = false,
   more: Partial<AiTactics> = {},
 ): Partial<Tuning['ai']> {
+  const diff = DIFFICULTY[p === 'human' ? 'normal' : p].tuning.ai?.tactics ?? {};
   const tac: AiTactics = {
     ...DEFAULT_TUNING.ai.tactics,
-    ...(DIFFICULTY[p === 'human' ? 'normal' : p].tuning.ai?.tactics ?? {}),
+    ...diff,
+    chase: { ...DEFAULT_TUNING.ai.tactics.chase, ...diff.chase },
     ...more,
     enabled: tactics,
   };
@@ -400,7 +405,7 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
       id: side,
       ...(side === 'left' ? { team: 'player' as const } : {}),
       ...(s.dugIn ? { hold: true as const } : {}),
-      skill: presetSkill(s.preset, !!s.tactics, s.tacticsTuning),
+      skill: presetSkill(s.preset, s.tactics ?? true, s.tacticsTuning),
       members: list.map((role, i) => ({
         role,
         position: at[i]!,

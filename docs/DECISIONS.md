@@ -290,7 +290,7 @@ revise with justification in a PR).
 - **[D70] Unified armor (was Q39).** Armor reduces damage by a percentage and can be
   directional; some weapons pierce armor. One rule for everything:
   `damage taken = hit × (1 − max(0, armor from that direction − pierce))`. Shotgunner 10 %,
-  Shield 80 % (front), truck 60 %, tank 99 % (front and sides) / 90 % (rear). Pierce: sniper
+  Shield 80 % (front), truck 60 %, tank 99 % (front and sides; sides 97 % since [D197]) / 90 % (rear). Pierce: sniper
   5 %, rockets and tank shells 50 %, being run over 100 % (armor doesn't stop a tank running you
   over; a truck smashing into a tank damages the truck too).
 - **[D71] Grenades have two damage sets.** The explosion: small area, decent damage, 50 % pierce
@@ -1076,6 +1076,45 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D191] The Medic's aura heals the Medic too.** To keep Medics from being oddly hard to kill,
   their own base regen is a bit lower.
 
+## Combat and AI round (owner session 2026-12, PR #66)
+
+- **[D193] Blasts fall off, cover absorbs them, walls stop them.** Rockets, shells and grenades
+  do full damage at the centre, falling off to `blast.edgeShare` at the edge. Cover between the
+  blast and a soldier absorbs its share (50 % cover takes 50 % off); a wall or rock in the way
+  stops it entirely (the soldier is only rattled, like a near miss). Mines keep full damage to
+  their edge.
+- **[D194] Corners are 80 % cover, and can be fired round.** A shot that only clips a wall's or
+  rock's corner is stopped 80 % of the time; one standing at that corner shoots, throws grenades
+  and sees round it (the player too). Sight passes corners.
+- **[D195] Reaction is accuracy, not freezing (AI only).** First contact: a short recognition
+  pause. In a fight, switching targets, a near miss or a hit *rattles* the soldier: it keeps
+  shooting, but wider, for a while (a hit longer than a near miss; harder difficulty = shorter).
+  The player is never rattled: this is how the AI controller behaves, not a game rule.
+- **[D196] Leading.** The AI aims ahead of moving soldiers by a share of their velocity (Easy
+  0.2, Normal 0.6, Hard 0.9; grouping is the aim error). Touch auto-aim leads like Hard, as its
+  own tuning value (`aimAssist.leadShare`).
+- **[D197] Vehicles are seen and heard; heavy weapons hunt them.** Vehicles are seen from
+  further away (tank 1.6×, truck 1.3×) and their engines are always heard, known for a vehicle.
+  Bazookas, Grenadiers and Mortars go for vehicles first, and go after an engine they heard if
+  nobody is shooting at them. Riflemen take pot shots at a tank when nothing better is in view:
+  mostly a distraction, but its sides are now 97 % armor (was 99 %, [D70]), so a few hundred
+  hits tell. A Bazooka fires past friends close by; it only holds for a friend well inside the
+  blast. Rubble slowing vehicles is part of per-terrain speeds (issue #67, later).
+- **[D198] Set-up guns cover a fixed arc.** A deployed Machine Gunner and a prone Sniper fire
+  within 90° of where they set up; aiming past it turns the mount slowly (MG 30°/s, Sniper
+  60°/s) and they keep firing meanwhile. The player sees the arc's edges as faint dotted lines.
+  The Mortar is excluded.
+- **[D199] Chasing.** A stronger side follows a lost foe's trail longer and further (with a
+  limit, so it can be drawn into a trap). Far from home with nothing to fight (after a chase or
+  a retreat), a soldier takes up the nearest friendly squad's rally points for a while, then
+  heads home.
+- **[D200] Spacing and attention.** Soldiers keep a soldier's width or two apart, always (wider
+  in a fight; tucked in behind a Shield is the exception); vehicles a car length. A slow gun (a
+  tank's turret, a dug-in MG) can only watch one way: the one it points at dodges, the others
+  press in, and flankers circle round it.
+- **[D201] The squad-tactics AI is the default.** `tuning.ai.tactics.enabled` is on everywhere,
+  the campaign included (was arena-only, [Q73]).
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1160,7 +1199,10 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   2026-12). Levers: vehicles easier to spot (a ×1.4 visibility on vehicles gave the bazookas
   +10 % in the open), rocket range nearer the shell's, or leave the Tank this strong. Later in
   2026-12: with dodging round the slow turret (and the Tank leading its shots) they win ~59 % in
-  the open, less around cover; this lever may be enough.
+  the open, less around cover; this lever may be enough. **Answered (owner, 2026-12):** (1)
+  tactics on by default, campaign included ([D201]); (8) [D193] and [D197] (vehicles seen
+  further, blasts through cover): 3 Bazookas + 2 riflemen now win ~80 % with tactics. Still
+  open: (2), (5), (6) (basic training R4/R5 fail with tactics on; the owner will look at it), (7).
 
 - **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
   (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)

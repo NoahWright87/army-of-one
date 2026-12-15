@@ -18,6 +18,7 @@ import { stepBuilder } from '../entities/sandbags';
 import type { World } from '../state';
 import { movingAimOffset } from './shots';
 import {
+  arcAim,
   gunOf,
   isSettling,
   rocketSteadiness,
@@ -56,6 +57,12 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
   if (!s.drive) {
     stepStance(world, s, input);
     if (isSettling(world, s)) input = { ...input, fire: false };
+    // (2026-12, [D198]) A set-up MG or prone Sniper fires within its arc; past it, the mount turns.
+    const aim = arcAim(world, s, input.aim);
+    if (aim !== input.aim) {
+      input = { ...input, aim };
+      s.facing = aim;
+    }
   }
   // (PHASE12-a) The Bazooka: aim, then launch ([D62]); (PHASE12-b) the tank's cannon too.
   const weapon = roleDef(s.roleId).weapon;

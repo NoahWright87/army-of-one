@@ -338,10 +338,11 @@ export class ArenaPanel {
     };
     head.append(sel);
     // (Prototype) Squad tactics on for this side ([Q73]).
-    const tac = el('button', s.tactics ? 'on' : '', s.tactics ? '🧠 tactics' : '🧠 current');
+    const tacOn = s.tactics ?? true;
+    const tac = el('button', tacOn ? 'on' : '', tacOn ? '🧠 tactics' : '🧠 old AI');
     tac.title = str('arena.tactics');
     tac.onclick = () => {
-      s.tactics = !s.tactics;
+      s.tactics = !tacOn;
       this.changed();
       this.render();
     };

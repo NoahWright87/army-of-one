@@ -25,8 +25,8 @@ const fight = (left: ArenaConfig['left'], right: ArenaConfig['right'], more = {}
 describe('squad tactics (prototype)', () => {
   it('switched off, its knobs change nothing', () => {
     const base = fight(
-      { preset: 'normal', units: { rifleman: 3, shotgun: 2, medic: 1 } },
-      { preset: 'normal', units: { rifleman: 4, grenadier: 1 } },
+      { preset: 'normal', units: { rifleman: 3, shotgun: 2, medic: 1 }, tactics: false },
+      { preset: 'normal', units: { rifleman: 4, grenadier: 1 }, tactics: false },
       { terrain: 'rubble' },
     );
     const odd = {

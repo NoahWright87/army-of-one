@@ -143,6 +143,12 @@ export interface AiState {
   wounded?: boolean;
   /** (PHASE17) Outnumbering its target's side: rushing in ([D137]). */
   rushing?: boolean;
+  /**
+   * (2026-12, [D199]) Far from its own posts after a chase or a retreat: it takes up a nearby
+   * friendly squad's rally points for a while (`squad`) before heading home. `home`: set once
+   * that time is up, until it is back within its own leash.
+   */
+  borrow?: { squad: string; until: Tick } | { home: true };
   /** Wounded and already at its fallback spot. */
   fellBack?: boolean;
   /** Closing in on a shooter who outranges it: sprints. */
@@ -293,7 +299,17 @@ export function stepAi(
       const every = Math.max(1, world.tuning.ai.sleepRoamTicks);
       if ((st.tick + stagger(salt(world) + s.id, every)) % every === 0) {
         ai.behavior = 'roam';
-        setDest(world, s, ai, roamDest(world, s, ai, squad, foes));
+        // (2026-12, [D199]) Far from its own points: a nearby squad's, for a while.
+        const chase = tacticsOf(world, s)?.chase;
+        const lent = chase
+          ? borrowedRally(world, s, ai, squad.rally, profileOf(s.roleId).leash, false, chase)
+          : null;
+        setDest(
+          world,
+          s,
+          ai,
+          lent ? lentDest(world, s, ai, lent) : roamDest(world, s, ai, squad, foes),
+        );
       }
       out.set(s.id, execute(world, s, ai));
       continue;
@@ -354,9 +370,10 @@ function perceive(
   const tick = world.state.tick;
   const sightRange = sightRangeOf(world, s);
   const { sprintBonus, firingBonus } = world.tuning.concealment;
-  const maxVisibility = world.map.raisedGround?.length
-    ? Math.max(1, world.tuning.ladder.visibility)
-    : 1;
+  const vv = world.tuning.concealment.vehicleVisibility;
+  const maxVisibility =
+    (world.map.raisedGround?.length ? Math.max(1, world.tuning.ladder.visibility) : 1) *
+    (ours.some((o) => o.drive) ? Math.max(1, vv.tank, vv.truck) : 1);
   const maxSight2 =
     (sightRange *
       (maxVisibility + sprintBonus + firingBonus) *
@@ -382,7 +399,10 @@ function perceive(
   const kind = attackKind(s, world.tuning);
   const worth = (o: SoldierState) => damageShare(world.tuning, kind, o.roleId) >= WORTH_SHOOTING;
   const worthy = visible.filter(worth);
-  const pool = worthy.length > 0 ? worthy : visible;
+  // (2026-12, [D197]) Rockets, grenades and shells are for vehicles: any in view comes first.
+  const heavy = kind === 'rocket' || kind === 'grenade' || kind === 'shell';
+  const vehicles = heavy && tacticsOf(world, s) ? worthy.filter((o) => o.drive) : [];
+  const pool = vehicles.length > 0 ? vehicles : worthy.length > 0 ? worthy : visible;
   let target: SoldierState | null;
   const cur = ai.targetId ? pool.find((o) => o.id === ai.targetId) : undefined;
   const nearest = pool[0] ?? null;
@@ -402,8 +422,25 @@ function perceive(
   }
   // (PHASE21) Seeing opposition raises heat as well.
   noteSeen(world, ai, visible.length);
-  const memory = secondsToTicks(t.memorySeconds);
-  const remembered = ai.lastSeen && tick - ai.lastSeen.tick <= memory ? ai.lastSeen : null;
+  // (2026-12, [D199]) Stronger (rushing) with tactics: it follows the trail longer.
+  const chase = tacticsOf(world, s)?.chase;
+  const memory = secondsToTicks(
+    chase && ai.rushing ? Math.max(t.memorySeconds, chase.trailSeconds) : t.memorySeconds,
+  );
+  let remembered = ai.lastSeen && tick - ai.lastSeen.tick <= memory ? ai.lastSeen : null;
+  // (2026-12, [D197]) A heavy weapon that hears an engine, and isn't being shot at, goes after it.
+  const engine = ai.heat?.engine;
+  if (
+    heavy &&
+    tacticsOf(world, s) &&
+    !target &&
+    !remembered &&
+    engine &&
+    tick - engine.tick <= secondsToTicks(t.huntEngineSeconds) &&
+    tick - ai.hurtTick > secondsToTicks(t.huntEngineSeconds)
+  ) {
+    remembered = { x: engine.x, y: engine.y, tick: engine.tick };
+  }
   if (!target && !remembered) ai.targetId = null;
 
   // Danger: visible threat vs. our side's threat nearby (allies + self).
@@ -500,7 +537,13 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     : squad?.order.kind === 'patrol' && squad.order.route.length > 0
       ? squad.order.route
       : [ai.home];
-  const leashOk = (pt: Vec2) => posts.some((h) => distance(pt, h) <= prof.leash + 1);
+  const tacC = tacticsOf(world, s)?.chase;
+  const lent = tacC ? borrowedRally(world, s, ai, posts, prof.leash, !!p.targetPos, tacC) : null;
+  const leashOk = (pt: Vec2) =>
+    posts.some((h) => distance(pt, h) <= prof.leash + 1) ||
+    !!lent?.some((h) => distance(pt, h) <= prof.leash + 1);
+  // (2026-12, [D199]) A chase goes this far from home at most.
+  const chaseLeash = tacC ? Math.max(prof.leash * 2, meters(tacC.leashMeters)) : prof.leash * 2;
   const underFire = p.hurt || tick - ai.hurtTick < secondsToTicks(1.5);
   const hpFrac = s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId, s.team));
   const threatD = p.targetPos ? distance(s, p.targetPos) : Infinity;
@@ -530,9 +573,11 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   let retreatHp = prof.retreatHp;
   let bravery = prof.bravery;
   let covered = false;
+  // (2026-12, [D194]) Corners are for those who fight at range: a Shotgunner or an SMG closes in.
+  const shortGun = roleDef(s.roleId).weapon === 'shotgun' || roleDef(s.roleId).weapon === 'smg';
+  const corners = !!tac?.corners && !shortGun;
   if (p.targetPos) {
-    covered =
-      coveredFrom(world, s, p.targetPos) || (!!tac?.corners && wallCovered(world, s, p.targetPos));
+    covered = coveredFrom(world, s, p.targetPos) || (corners && wallCovered(world, s, p.targetPos));
     const theyCovered = p.target ? coveredFrom(world, p.target, s) : false;
     const friends = alliesNear(world, s, t.allyRadius);
     if (covered) {
@@ -591,7 +636,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   }
   // (Prototype) A wall's or rock's corner counts as cover too: hidden behind it, a step from a
   // view past the edge (it fires from there with pot shots).
-  if (tac?.corners && p.targetPos && (p.targetVisible || underFire) && !s.drive) {
+  if (corners && p.targetPos && (p.targetVisible || underFire) && !s.drive) {
     const corner = cornerSpot(world, s, p.targetPos, t.coverSearchRadius);
     if (corner && (!coverSpot || distance(s, corner) < distance(s, coverSpot))) {
       coverSpot = corner;
@@ -750,6 +795,21 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     if (tend) scores.tend = 1.1;
   }
   if ((ai.wounded || cautious) && !ai.rushing) scores.approach = 0;
+  // (2026-12, [D200]) Attention: a slow gun (a vehicle's turret, a dug-in MG) can only point one
+  // way. Whoever it isn't pointed at uses that to close in; the one it watches dodges (execute).
+  if (tac && tac.attentionArc > 0 && p.target && !s.drive && !ai.wounded) {
+    const aimAt = slowGunAim(p.target);
+    if (aimAt !== null) {
+      const to = Math.atan2(s.y - p.target.y, s.x - p.target.x);
+      const off = Math.abs(Math.atan2(Math.sin(to - aimAt), Math.cos(to - aimAt)));
+      if (off > tac.attentionArc) {
+        if (threatD > range * prof.preferredRange) {
+          scores.approach = Math.max(scores.approach, tac.attentionApproach);
+        }
+        scores.retreat *= 0.5;
+      }
+    }
+  }
   // (Prototype) Don't walk into range ahead of the squad: wait (in cover if there's some) until
   // enough squadmates are about as close, so they open fire together.
   // (Prototype) Shot at in the open by something it can't see: never stand and take it. Into
@@ -791,9 +851,9 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     }
   }
   if (squad?.order.kind === 'patrol' && !p.targetPos) scores.patrol = 0.2;
-  if (squad?.rally?.length && !p.targetPos) scores.roam = 0.25;
+  if ((squad?.rally?.length || lent) && !p.targetPos) scores.roam = 0.25;
   // Too far from its post: drop the chase (a rush goes further, [D137]).
-  if (!leashOk(s) && !(ai.rushing && posts.some((h) => distance(s, h) <= prof.leash * 2))) {
+  if (!leashOk(s) && !(ai.rushing && posts.some((h) => distance(s, h) <= chaseLeash))) {
     scores.approach = 0;
     scores.hold = Math.max(scores.hold, 0.5);
   }
@@ -913,7 +973,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       dest = tend;
       break;
     case 'roam':
-      dest = roamDest(world, s, ai, squad!, ours);
+      dest = lent ? lentDest(world, s, ai, lent) : roamDest(world, s, ai, squad!, ours);
       break;
     case 'cover':
       dest = coverSpot;
@@ -933,7 +993,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
         goal,
         ai.home,
         // (PHASE17) A rush goes further from home ([D137]), as the leash check allows.
-        prof.leash * (ai.rushing ? 2 : 1),
+        ai.rushing ? chaseLeash : prof.leash,
       );
       break;
     }
@@ -1086,6 +1146,13 @@ function gunOnMe(
   return best;
 }
 
+/** (2026-12, [D200]) Where a slow gun points (a vehicle's turret, a set-up MG); null: not one. */
+function slowGunAim(o: SoldierState): number | null {
+  if (o.drive) return o.drive.turret;
+  if (o.settled === 'deployed' && roleDef(o.roleId).weapon === 'mg') return o.arcCenter ?? o.facing;
+  return null;
+}
+
 /** (Prototype) A wall or rock close by in the line from `p` to `threat` hides it. */
 function wallCovered(world: World, p: Vec2, threat: Vec2): boolean {
   const dx = threat.x - p.x;
@@ -1165,6 +1232,27 @@ function projectileSpeed(world: World, s: SoldierState): number {
  * (Prototype) A rocket or shell from `from` reaches `to` without a cover piece in the way (one it
  * can't fire over from there; pieces by the target, inside the blast, don't count).
  */
+/**
+ * Whether a squadmate is too close to where this soldier's blast would land. (2026-12, [D197])
+ * With tactics: only inside `friendlyBlastShare` of the blast (blasts fall off, [D193]); the
+ * shot flies past friends on the way.
+ */
+function friendInBlast(world: World, s: SoldierState, at: Vec2): boolean {
+  const tac = tacticsOf(world, s);
+  const t = world.tuning;
+  const w = roleDef(s.roleId).weapon;
+  const blast =
+    s.roleId === 'mortar'
+      ? t.mortar.blastRadius
+      : w === 'rocket' || w === 'shell'
+        ? t[w].blastRadius
+        : t.grenade.blastRadius;
+  const r = tac ? blast * tac.friendlyBlastShare : 110;
+  return world.state.soldiers.some(
+    (a) => a.ai && a !== s && a.team === s.team && isEligible(a) && distanceSq(a, at) <= r * r,
+  );
+}
+
 function clearLane(world: World, from: Vec2, to: Vec2, weapon: 'rocket' | 'shell'): boolean {
   const d = distance(from, to);
   if (d === 0) return true;
@@ -1656,6 +1744,63 @@ function centroid(ss: readonly SoldierState[]): Vec2 {
 
 // ---------- rally points (PHASE13, [Q54]) ----------
 
+/**
+ * (2026-12, [D199]) The rally points it has borrowed, if any. Out of its own leash with no foe in
+ * mind: it joins the nearest friendly squad's points closer than its own, for
+ * `chase.borrowSeconds`; then it heads home (and won't borrow again until it is back).
+ */
+function borrowedRally(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  posts: readonly Vec2[],
+  leash: number,
+  busy: boolean,
+  chase: AiTactics['chase'],
+): readonly Vec2[] | null {
+  const tick = world.state.tick;
+  const near = (pts: readonly Vec2[]) => Math.min(...pts.map((h) => distance(s, h)));
+  const home = near(posts);
+  if (home <= leash) {
+    delete ai.borrow;
+    return null;
+  }
+  const b = ai.borrow;
+  if (b && 'squad' in b) {
+    if (tick < b.until) return squadById(world, b.squad)?.rally ?? null;
+    ai.borrow = { home: true };
+    return null;
+  }
+  if (b || busy || !s.ai) return null;
+  let best: SquadDef | null = null;
+  let bestD = home;
+  for (const q of world.map.squads ?? []) {
+    if (q.id === ai.squad || !q.rally?.length || q.team !== squadOf(world, ai)?.team) continue;
+    const d = near(q.rally);
+    if (d < bestD) {
+      bestD = d;
+      best = q;
+    }
+  }
+  if (!best) return null;
+  ai.borrow = { squad: best.id, until: tick + secondsToTicks(chase.borrowSeconds) };
+  return best.rally!;
+}
+
+/** (2026-12, [D199]) On borrowed rally points: go to the nearest and wait there. */
+function lentDest(world: World, s: SoldierState, ai: AiState, pts: readonly Vec2[]): Vec2 | null {
+  let best = pts[0]!;
+  for (const p of pts) if (distance(s, p) < distance(s, best)) best = p;
+  if (distance(s, best) <= arriveRadius(s, 60)) return null;
+  ai.roamSpot ??= pickSpot(world, s, best);
+  if (distance(ai.roamSpot, best) > 200) ai.roamSpot = pickSpot(world, s, best);
+  return ai.roamSpot;
+}
+
+function squadById(world: World, id: string): SquadDef | undefined {
+  return (world.map.squads ?? []).find((q) => q.id === id);
+}
+
 function squadOf(world: World, ai: AiState): SquadDef | undefined {
   return (world.map.squads ?? []).find((q) => q.id === ai.squad);
 }
@@ -2122,14 +2267,7 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     const mortar = s.roleId === 'mortar';
     const max = mortar ? world.tuning.mortar.maxRange : world.tuning.grenade.maxRange;
     const min = mortar ? world.tuning.mortar.minRange : 0;
-    const allyNear = world.state.soldiers.some(
-      (a) =>
-        a.ai &&
-        a !== s &&
-        a.team === s.team &&
-        isEligible(a) &&
-        distanceSq(a, ai.lastSeen!) <= 110 * 110,
-    );
+    const allyNear = friendInBlast(world, s, ai.lastSeen);
     // A grenade bounces off walls (a shell flies over them).
     const clear = mortar || lobClear(world, s, ai.lastSeen);
     if (!allyNear && clear && d <= max && d >= min) {
@@ -2161,19 +2299,13 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     } else if (weapon === 'rocket' || weapon === 'shell') {
       // (PHASE12-a) Bazooka: hold to aim, unless our own squad is near the target ([D62]).
       // (PHASE12-b) A tank's cannon the same way.
-      const allyNear = world.state.soldiers.some(
-        (a) =>
-          a.ai && a !== s && a.team === s.team && isEligible(a) && distanceSq(a, live) <= 110 * 110,
-      );
+      const allyNear = friendInBlast(world, s, live);
       fire = !allyNear && d <= world.tuning[weapon].range;
       // (Prototype) Not into a barrier in the way: it peeks for a clear lane instead.
       if (fire && tac?.potShots && !s.drive && !clearLane(world, s, live, weapon)) fire = false;
     } else {
       // Grenadier: don't throw onto its own squad. Fire throws (PHASE18, [D159]).
-      const allyNear = world.state.soldiers.some(
-        (a) =>
-          a.ai && a !== s && a.team === s.team && isEligible(a) && distanceSq(a, live) <= 110 * 110,
-      );
+      const allyNear = friendInBlast(world, s, live);
       // (Prototype) A set-up Mortar reaches as far as its tube does.
       const reach =
         tac && s.roleId === 'mortar' ? world.tuning.mortar.maxRange : world.tuning.grenade.maxRange;
@@ -2208,8 +2340,10 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
   if (tac && !s.drive) {
     const contact =
       !!ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(skillOf(world, s).memorySeconds);
-    if (contact && tac.spacing > 0) {
-      const push = spacingPush(world, s, tac.spacing);
+    // (2026-12, [D200]) Always a little apart; wider in a fight.
+    const gap = contact ? tac.spacing : tac.spacingCalm;
+    if (gap > 0) {
+      const push = spacingPush(world, s, gap, contact ? ai.lastSeen : null);
       const pl = Math.hypot(push.x, push.y);
       if (move.x === 0 && move.y === 0) {
         // Standing: shuffle apart only when nearly touching, and never off cover it's using.

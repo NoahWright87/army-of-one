@@ -135,6 +135,8 @@ const TRACER_MS = 110;
 /** (07-c) The reticle's ring radius when exact (world units), and how big it may grow. */
 const RETICLE_BASE_R = 8;
 const RETICLE_MAX_R = 90;
+/** (2026-12, [D198]) How far a set-up gun's dotted arc edges reach, world units. */
+const ARC_LINE_LENGTH = 220;
 /** (06-c) Lever → target links: dash and gap length (world units), as the old dashed Graphics. */
 const DASH = 12;
 const DASH_TEXTURE = 'aoo_dash';
@@ -1825,6 +1827,16 @@ export class WorldRenderer {
     stroke(2, color, 0.95);
     g.fillStyle(color, 0.9);
     g.fillCircle(x, y, 1.5);
+    // (2026-12, [D198]) A set-up gun's arc: two faint dotted lines at its edges.
+    if (live?.arc && pos) {
+      g.fillStyle(0xffffff, 0.35);
+      for (const side of [-1, 1]) {
+        const a = live.arc.center + side * live.arc.half;
+        for (let d = 24; d <= ARC_LINE_LENGTH; d += 12) {
+          g.fillCircle(pos.x + Math.cos(a) * d, pos.y + Math.sin(a) * d, 1.2);
+        }
+      }
+    }
     if (live?.mount !== undefined && live.mount < 1) {
       g.lineStyle(3, 0x4dd8ff, 0.9);
       g.beginPath();

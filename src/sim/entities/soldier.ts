@@ -101,6 +101,8 @@ export interface SoldierState {
   stance?: StanceId;
   /** (PHASE20) The stance fully settled into (the one that counts), or absent. */
   settled?: StanceId;
+  /** (2026-12, [D198]) Where a set-up gun's arc is centred (radians); absent: free aim. */
+  arcCenter?: number;
   /** Ticks spent settling into `stance` ([D40]). */
   mountTicks: number;
   /** The cover piece braced or deployed on, or null. */

@@ -92,6 +92,25 @@ export interface AiTactics {
    * and steps back. At most every `peekRestSeconds`; a peek gives up after `peekMaxSeconds`.
    */
   potShots: boolean;
+  /** (2026-12, [D197]) Holds a blast only for a friend within this share of its radius. */
+  friendlyBlastShare: number;
+  /**
+   * (2026-12, [D199]) Chasing: a stronger side (rushing) follows a lost foe's trail for
+   * `trailSeconds` and up to `leashMeters` from home (or twice its leash, if more). Far from home
+   * with nothing to fight, it takes up the nearest friendly squad's rally points for
+   * `borrowSeconds`, then heads back.
+   */
+  chase: { trailSeconds: number; leashMeters: number; borrowSeconds: number };
+  /** (2026-12, [D200]) Out of a fight, soldiers still keep this far apart (metres). */
+  spacingCalm: number;
+  /** (2026-12, [D200]) How far round flankers go about a slow gun (radians), encircling it. */
+  encircleAngle: number;
+  /**
+   * (2026-12, [D200]) Attention: more than `attentionArc` radians off where a slow gun points, a
+   * soldier presses in (approach scored at least `attentionApproach`). 0: off.
+   */
+  attentionArc: number;
+  attentionApproach: number;
   /** A wall's or rock's corner counts as cover (hidden, then pot shots past the edge). */
   corners: boolean;
   /**
@@ -345,6 +364,8 @@ export interface Tuning {
      * see, nothing like a bush. Braced and deployed don't change visibility.
      */
     proneVisibility: number;
+    /** (2026-12, [D197]) Vehicles are seen this many times further away. */
+    vehicleVisibility: { truck: number; tank: number };
     sprintBonus: number;
     firingBonus: number;
     firingSeconds: number;
@@ -434,6 +455,12 @@ export interface Tuning {
     snapSpeed: number;
     /** …and how close to the edge (beyond the body's radius) it ends up. */
     snapGap: number;
+    /**
+     * (2026-12, [D198]) A deployed Machine Gunner and a prone Sniper cover a fixed arc
+     * (`degrees` wide, centred where it aimed on settling); aiming past it turns the mount this
+     * many degrees per second (it keeps firing). The Mortar is free.
+     */
+    arc: { enabled: boolean; degrees: number; mgTurnDegrees: number; proneTurnDegrees: number };
   };
   /** (2026-12, [D196]) The player's auto-aim leads a moving target by this share of its velocity. */
   aimAssist: { leadShare: number };
@@ -543,9 +570,12 @@ export interface Tuning {
       | 'explosion'
       | 'impact'
       | 'shout'
-      | 'footsteps',
+      | 'footsteps'
+      | 'engine',
       { audibleMeters: number; heat: number }
     >;
+    /** (2026-12, [D197]) Vehicles' engine noise: how often, and how loud idling / from a truck. */
+    engine: { everySeconds: number; idleShare: number; truckShare: number };
     heat: {
       /** From this much heat a soldier shows unease (a "?" and a word), well below acting on it. */
       uneasy: number;
@@ -603,6 +633,8 @@ export interface Tuning {
      * 0..1; the shot's grouping is `aimError` and friends.
      */
     leadShare: number;
+    /** (2026-12, [D197]) Seconds a heavy weapon keeps going after an engine it heard. */
+    huntEngineSeconds: number;
     /** ± aim error (radians) on top of the gun's own spread; re-rolled each decision. */
     aimError: number;
     /** Sticks with a behaviour at least this long unless something urgent comes up. */
@@ -1109,7 +1141,8 @@ export const DEFAULT_TUNING: Tuning = {
       shotgun: all(0.3), // TUNE [D70], [D179]: 0.1 → 0.2 → 0.3, a breacher
       bazooka: NONE,
       truck: all(0.6), // TUNE [D70]: 50–75 %
-      tank: { front: 0.99, side: 0.99, rear: 0.9, frontArc: 180, rearArc: 90 }, // TUNE [D70]
+      // TUNE [D70]; [D197]: side 0.99 → 0.97, a rifle's few hundred hits on its flank do tell
+      tank: { front: 0.99, side: 0.97, rear: 0.9, frontArc: 180, rearArc: 90 },
     },
     pierce: {
       sniper: 0.05, // TUNE [D70]
@@ -1200,6 +1233,7 @@ export const DEFAULT_TUNING: Tuning = {
     scoutRevealRange: 1.6, // TUNE [D182]: the Scout's own sight (`roles.ts` ai.sight)
     minVisibility: 0.1, // TUNE
     proneVisibility: 0.75, // TUNE [D161]: a bush is 0.28, a trench 0.55
+    vehicleVisibility: { truck: 1.3, tank: 1.6 }, // TUNE [D197]
     sprintBonus: 0.3, // TUNE: added to the terrain-adjusted visibility
     firingBonus: 0.65, // TUNE
     firingSeconds: 0.8, // TUNE
@@ -1270,6 +1304,7 @@ export const DEFAULT_TUNING: Tuning = {
     proneMoveMultiplier: 0.35, // TUNE (PHASE20)
     snapSpeed: 240, // TUNE (PHASE20)
     snapGap: 1, // TUNE (PHASE20)
+    arc: { enabled: true, degrees: 90, mgTurnDegrees: 30, proneTurnDegrees: 60 }, // TUNE [D198]
   },
   aimAssist: {
     leadShare: 0.9, // TUNE [D196]: like Hard
@@ -1340,7 +1375,10 @@ export const DEFAULT_TUNING: Tuning = {
       shout: { audibleMeters: 15, heat: 0.12 },
       // A sprinting soldier is heard three times a second ([D161]): only a runner close by gains more than the heat fades.
       footsteps: { audibleMeters: 12, heat: 0.08 },
+      // [D197] A tank's engine at full throttle; heard and known for a vehicle.
+      engine: { audibleMeters: 45, heat: 0.05 }, // TUNE
     },
+    engine: { everySeconds: 0.5, idleShare: 0.55, truckShare: 0.8 }, // TUNE [D197]
     heat: {
       uneasy: 0.08, // TUNE [D161]: one shot close by is enough for a "?"
       wake: 0.35, // TUNE [D161]
@@ -1369,6 +1407,7 @@ export const DEFAULT_TUNING: Tuning = {
       maxSeconds: 2, // TUNE
     },
     leadShare: 0.6, // TUNE [D196]
+    huntEngineSeconds: 8, // TUNE [D197]: heavy weapons go after an engine heard this recently
     aimError: 0.05, // TUNE: about ±3°
     commitSeconds: 0.8, // TUNE
     coverSearchRadius: 260, // TUNE
@@ -1413,7 +1452,7 @@ export const DEFAULT_TUNING: Tuning = {
     routStrength: 0.4, // TUNE
     healthyStrength: 0.6, // TUNE
     tactics: {
-      enabled: false, // the arena turns it on; see [Q73]
+      enabled: true, // [D201]: the default AI everywhere (the arena can still turn it off per side)
       hunker: true,
       anchorRetreatHp: 0.2, // TUNE
       spacing: 1.5, // TUNE: metres (wider costs firepower: see [Q73])
@@ -1432,6 +1471,12 @@ export const DEFAULT_TUNING: Tuning = {
       mountedAimScale: 0.4, // TUNE
       nestReach: meters(2), // TUNE
       potShots: true,
+      friendlyBlastShare: 0.75, // TUNE [D197]: was a flat 110 units; blasts fall off now
+      chase: { trailSeconds: 10, leashMeters: 45, borrowSeconds: 45 }, // TUNE [D199]
+      spacingCalm: 1, // TUNE [D200]: metres, about two soldiers' widths
+      encircleAngle: 1.9, // TUNE [D200]: about 110°, round to its flanks
+      attentionArc: 0.6, // TUNE [D200]: about 35°
+      attentionApproach: 0.8, // TUNE [D200]
       corners: true, // TUNE: [D194] corners stop 80 % of bullets; with them on the tactics AI won indoors 51 % (was 33 %)
       dodgeGuns: true,
       dodgeArc: 0.5, // TUNE: radians, ~30°

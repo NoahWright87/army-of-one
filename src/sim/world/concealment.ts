@@ -118,6 +118,9 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   let visibility = onRaisedGround(world, s) ? world.tuning.ladder.visibility : 1;
   // (PHASE21) Lying prone is a little harder to see ([D161]); bracing against cover isn't.
   if (s.settled === 'prone') visibility *= t.proneVisibility;
+  // (2026-12, [D197]) Vehicles are big: seen from further away.
+  if (s.drive)
+    visibility *= s.roleId === 'tank' ? t.vehicleVisibility.tank : t.vehicleVisibility.truck;
   if (!s.drive) {
     if (trenchAt(world.map.concealment, s)) visibility *= t.trench.visibility;
     for (const area of world.map.concealment ?? []) {

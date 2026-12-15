@@ -125,7 +125,9 @@ export function flankPoint(
     side = off >= 0 ? 1 : -1;
   }
   for (let k = 1; k >= 0.25; k -= 0.25) {
-    const dir = rotate(base, side * tac.flankAngle * Math.min(1, keen) * k);
+    // (2026-12, [D200]) Round a slow gun they spread wider, encircling it.
+    const swing = gunAim !== null ? Math.max(tac.flankAngle, tac.encircleAngle) : tac.flankAngle;
+    const dir = rotate(base, side * swing * Math.min(1, keen) * k);
     const p = { x: target.x + dir.x * keep, y: target.y + dir.y * keep };
     if (p.x > 30 && p.y > 30 && p.x < world.map.width - 30 && p.y < world.map.height - 30) {
       if (isWalkable(world, p, false)) return p;
@@ -285,7 +287,13 @@ export function protectors(world: World, s: SoldierState, allyId: string): numbe
  * A push away from squadmates closer than `spacing` metres (0 when spread out): added to its
  * movement, so a fight doesn't end in a huddle.
  */
-export function spacingPush(world: World, s: SoldierState, spacing: number): Vec2 {
+export function spacingPush(
+  world: World,
+  s: SoldierState,
+  spacing: number,
+  /** (2026-12, [D200]) Where the threat is: a soldier in a Shield's lee stays tucked in. */
+  threat?: Vec2 | null,
+): Vec2 {
   // Indoors there's no room to spread out (and pushing apart shoves them through doorways).
   if (spacing <= 0 || s.drive || roofAt(world.map, s)) return { x: 0, y: 0 };
   const R = meters(spacing);
@@ -293,6 +301,7 @@ export function spacingPush(world: World, s: SoldierState, spacing: number): Vec
   let y = 0;
   for (const a of mates(world, s, s, R)) {
     const d = distance(a, s);
+    if (threat && a.roleId === 'shield' && behind(s, a, threat)) continue;
     const k = (R - d) / R;
     if (d < 0.5) {
       const ang = hash01(`${s.id}/${a.id}:apart`) * Math.PI * 2;
@@ -304,6 +313,13 @@ export function spacingPush(world: World, s: SoldierState, spacing: number): Vec
     }
   }
   return { x, y };
+}
+
+/** Whether `s` is on the far side of `a` from `threat` (in its lee). */
+function behind(s: Vec2, a: Vec2, threat: Vec2): boolean {
+  const tx = threat.x - a.x;
+  const ty = threat.y - a.y;
+  return (s.x - a.x) * tx + (s.y - a.y) * ty < 0;
 }
 
 /**

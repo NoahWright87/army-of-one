@@ -8,8 +8,8 @@
  *   npm run arena -- --left rifleman:5,medic:1 --right rifleman:6 --terrain town --size large
  *                    [--barriers sandbags,crate,halfWall]   # on both halves
  *                    --weather fog --presets normal,hard --mines right --dug right --stats
- *   npm run arena -- --tactics both        # (prototype) squad tactics on for: left | right | both
- *   npm run arena -- --ab                  # tactics AI vs the current AI, same squads, many grounds
+ *   npm run arena -- --tactics left        # squad tactics (the default AI, [D201]) only for: left | right | both | none
+ *   npm run arena -- --ab                  # tactics AI vs the old AI, same squads, many grounds
  *                    [--squads rifles,mixed] [--grounds open,cover,town,indoors,rubble,woods,large]
  *   npm run arena -- --json out.json       # also write the results
  *   npm run arena -- --list
@@ -58,7 +58,7 @@ function units(spec: string): Partial<Record<RoleId, number>> {
   return out;
 }
 
-const tacticsFor = arg('tactics');
+const tacticsFor = arg('tactics') ?? (arg('tac') ? 'both' : undefined);
 // `--tac spacing=0,hunker=false`: tactics knobs to try (on the sides that have tactics).
 const tacTuning: Record<string, number | boolean> = {};
 for (const kv of (arg('tac') ?? '').split(',').filter(Boolean)) {
