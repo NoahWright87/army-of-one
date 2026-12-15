@@ -11,7 +11,9 @@ import { allocateId, compareIds } from '../core/ids';
 import { DT } from '../core/time';
 import { distanceSq, fromAngle, type Vec2 } from '../core/vec';
 import { castRay, type Team } from '../combat/shots';
+import type { BlastEvent } from '../events';
 import {
+  scatterCorpses,
   damageCharge,
   damageObjective,
   damageSoldier,
@@ -126,7 +128,7 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
   const rt = statsOf(world, r);
   const cause = r.kind === 'shell' ? 'shell' : 'rocket';
   addSmoke(world, r.id, c, rt.blastRadius);
-  emit(world, {
+  const blast: Extract<BlastEvent, { kind: 'rocketExploded' }> = {
     kind: 'rocketExploded',
     tick: st.tick,
     id: r.id,
@@ -134,7 +136,8 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
     x: c.x,
     y: c.y,
     radius: rt.blastRadius,
-  });
+  };
+  emit(world, blast);
   if (directId) {
     const s = st.soldiers.find((x) => x.id === directId);
     if (s) damageSoldier(world, s, rt.directDamage, r.by, cause, c);
@@ -144,6 +147,7 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
   blastSoldiers(world, c, rt.blastRadius, rt.blastDamage, r.by, (s, amount) =>
     damageSoldier(world, s, amount, r.by, cause, c),
   );
+  if (scatterCorpses(world, c, rt.blastRadius)) blast.crater = true;
   blastCover(world, c, rt.blastRadius, rt.hazardDamage, cause, r.by); // [Q40]
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (rt.blastRadius + extra) ** 2;
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));

@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
+import { damageSoldier } from '../combat/damage';
 import { hashState } from '../core/hash';
 import { secondsToTicks } from '../core/time';
 import { throwGrenade } from '../entities/grenade';
@@ -95,6 +96,24 @@ describe('explosion', () => {
     g.vy = 0;
     const died = ofKind(run(w, FUSE), 'soldierDied');
     expect(died[0]).toMatchObject({ id: victim, cause: 'grenade', by: 'S9' });
+    expect(getSoldier(w, victim)!.blastRemains?.tick).toBe(died[0]!.tick);
+  });
+
+  it('scatters a fallen soldier at the drawn body position and leaves a crater without a second death', () => {
+    const w = world(arena(), { grenade: { blastRadius: 10, fragments: 0 } });
+    const id = soldierAt(w, { x: 300, y: 500 });
+    const soldier = getSoldier(w, id)!;
+    damageSoldier(w, soldier, 1_000, 'S9', 'rifle', { x: 200, y: 500 });
+    expect(soldier.blastRemains).toBeUndefined();
+    const g = throwGrenade(w, 'S8', { x: 320, y: 500 }, 0, 0);
+    g.vx = 0;
+    g.vy = 0;
+    const events = run(w, FUSE);
+    const blast = ofKind(events, 'grenadeExploded')[0]!;
+    expect(blast.crater).toBe(true);
+    expect(soldier.blastRemains?.tick).toBe(blast.tick);
+    expect(soldier.deathCause).toBe('rifle');
+    expect(ofKind(events, 'soldierDied').map((event) => event.tick)).toEqual([0]);
   });
 });
 

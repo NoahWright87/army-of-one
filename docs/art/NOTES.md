@@ -1,5 +1,34 @@
 # Art notes
 
+## Infantry wounds and blast casualties
+
+`blood_splatter.png` is a brief directional infantry hit effect with a budget of 12 pooled
+sprites in view. `blast_remains.png` replaces the ordinary fallen sprite when a blast kills
+infantry or catches an existing corpse. Rewinding restores the earlier pose and ground marks.
+See `?scene=gallery&casualties=1` for the impact, fallen figure, and blast variants.
+
+## Rewindable ground scars
+
+Grenades leave soot using `mine_scorch.png`. Mortars, rockets and mines leave a shallow painted
+crater in soft ground and soot on hard surfaces. The ground layer follows the blast's exact tick
+on the battle tape. Repeated impacts share a mark, and the renderer uses at most 32 pooled sprites
+spread across the viewport. Review both textures in `?scene=gallery&explosions=1`.
+
+## 2026-12-14 — Phase 24 unit miniatures
+
+Added ally and enemy sculpts for the Scout, Engineer, Mortar, Medic and SMG trooper. Each reuses
+the round base and generic fallen figure. The Medic wears a red cloth tab and carries a bag
+with an ivory dressing. Review the infantry in `?scene=gallery&infantry=1`.
+
+`docs/art/concepts/` holds painted sidecar motorcycle, plane and patrol boat variants
+for [D186]. The motorcycle and boat have 192×128 canvases and the plane has a 256×256 canvas for
+wing clearance. All are transparent, face right and use the center pivot. The motorcycle and
+sidecar are drawn together as a single concept layer.
+
+The required art check covers 59 miniature layers. Its seven existing warnings concern
+antialiasing on the Machine Gunner, fallen figures and truck turret, and the Rifleman's faction
+silhouette.
+
 ## 2026-11-18 — automatic terrain painting and transitions ([A128])
 
 Replaced the three flat-colour border bands with neighbour-aware masks that composite the actual

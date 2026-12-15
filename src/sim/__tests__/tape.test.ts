@@ -10,6 +10,7 @@ import { firstStrictDrift } from '../tape/drift';
 import { ArmyBuilder } from '../bots/army';
 import { Tape, type TapeFrame } from '../tape/tape';
 import type { WorldView } from '../view';
+import type { BlastEvent } from '../events';
 
 const frame = (tick: number, x = tick): TapeFrame => ({
   tick,
@@ -44,6 +45,54 @@ const frame = (tick: number, x = tick): TapeFrame => ({
 });
 
 describe('battle tape', () => {
+  it('shows a normal corpse between the exact death and later blast ticks', () => {
+    const after = frame(6);
+    const soldier = after.view.soldiers[0]!;
+    soldier.alive = false;
+    soldier.hp = 0;
+    soldier.deathTick = 4;
+    soldier.blastRemains = { tick: 5, direction: 0 };
+    after.view.soldiers.push({ ...soldier, id: 'new-casualty' });
+    const tape = new Tape([frame(3), after]);
+    const at = (tick: number) => tape.viewAt(tick)!.soldiers[0]!;
+    expect(at(3.99).alive).toBe(true);
+    expect(tape.viewAt(3.99)!.soldiers).toHaveLength(1);
+    expect(at(4).alive).toBe(false);
+    expect(tape.viewAt(4)!.soldiers).toHaveLength(2);
+    expect(at(4.99).blastRemains).toBeUndefined();
+    expect(at(5).blastRemains).toEqual(soldier.blastRemains);
+    expect(at(4).blastRemains).toBeUndefined();
+  });
+
+  it('keeps pre-cut impacts in a straddling frame and replaces the discarded future', () => {
+    const mine = (tick: number, id: string): BlastEvent => ({
+      kind: 'mineDetonated',
+      tick,
+      id,
+      x: 40,
+      y: 30,
+      radius: 60,
+    });
+    const at = (tick: number, ...events: BlastEvent[]): TapeFrame => {
+      const sample = frame(tick);
+      return { ...sample, view: { ...sample.view, events } };
+    };
+    const earlier = mine(4, 'already happened');
+    const obsolete = mine(5, 'discarded mine');
+    const newBlast = mine(7, 'fresh mine');
+    const tape = new Tape([at(3), at(6, earlier, obsolete)]);
+    expect(tape.blasts).toEqual([earlier, obsolete]);
+    tape.splice(5, [at(6, mine(4, 'ignored resimulation')), at(9, newBlast)]);
+    expect(tape.blasts).toEqual([earlier, newBlast]);
+    expect(new Tape(tape.all()).blasts).toEqual(tape.blasts);
+    const index = tape.blasts;
+    tape.append([at(12, mine(11, 'appended mine'))]);
+    expect(tape.blasts).toBe(index);
+    expect(tape.blasts.map((blast) => blast.tick)).toEqual([4, 7, 11]);
+    tape.truncateAfter(6);
+    expect(tape.blasts).toEqual([earlier]);
+  });
+
   it('a run replaces the tape from its tick on, keeps the past, and ends the tape', () => {
     const t = new Tape([0, 3, 6, 9, 12].map((k) => frame(k)));
     t.splice(6, [frame(3, 100), frame(6, 200), frame(9, 300)]);

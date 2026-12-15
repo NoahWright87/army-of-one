@@ -306,6 +306,7 @@ export function startHub(deps: HubDeps): void {
     const session: BattleSession = {
       world: driver.world,
       partyMenu: true,
+      noPause: true,
       liveId: driver.liveId,
       driver: party
         ? {

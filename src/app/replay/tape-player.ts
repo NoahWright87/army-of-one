@@ -5,6 +5,7 @@
  */
 import type { Tuning } from '../../content/tuning';
 import type { Tick } from '../../sim/core/time';
+import type { BlastEvent } from '../../sim/events';
 import type { Tape } from '../../sim/tape/tape';
 import type { WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
@@ -16,6 +17,7 @@ export interface ReplaySource {
   readonly ended: boolean;
   readonly world: { map: MapDef; tuning: Tuning };
   readonly input: Pick<ReplayInput, 'endTick' | 'winnerId'>;
+  readonly blasts: readonly BlastEvent[];
   view(): WorldView;
   step(): boolean;
   seek(tick: Tick): void;
@@ -47,6 +49,10 @@ export class TapePlayer implements ReplaySource {
 
   get ended(): boolean {
     return this.t >= this.input.endTick;
+  }
+
+  get blasts(): readonly BlastEvent[] {
+    return this.tape.blasts;
   }
 
   view(): WorldView {

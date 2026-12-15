@@ -149,13 +149,17 @@ export const BASE_SHAPE_BY_ROLE: Record<RoleId, BaseShape> = {
 
 export const INFANTRY_ROLES: readonly RoleId[] = [
   'rifleman',
-  // (PHASE24) 'smg' joins once its sculpt is delivered (brief below); until then a placeholder.
+  'smg',
   'grenadier',
   'gunner',
   'sniper',
   'shield',
   'shotgun',
   'bazooka',
+  'scout',
+  'engineer',
+  'mortar',
+  'medic',
 ];
 
 export type MiniKind = 'base' | 'figure' | 'hull' | 'turret' | 'fallen' | 'wreck' | 'shadow';
@@ -191,7 +195,7 @@ const FIGURE_BRIEF: Record<RoleId, string> = {
   mortar:
     'Mortar crew: helmet, a short mortar tube and baseplate carried on the back, pistol drawn, ammo satchel.',
   medic:
-    'Medic: helmet with a red cross, medical bag at the hip, pistol in hand, bandage roll in the other.',
+    'Medic: canvas helmet cover with a red cloth tab, medical bag with an ivory dressing and gauze roll, pistol in hand.',
   engineer:
     'Engineer: hard hat, compact SMG slung, a sandbag over one shoulder, shovel on the pack.',
   scout:

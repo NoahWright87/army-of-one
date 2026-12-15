@@ -32,6 +32,7 @@ describe('Mortar ([D184], [D190])', () => {
     ev = run(w, 240, { [id]: manual(0) });
     const boom = ofKind(ev, 'grenadeExploded');
     expect(boom).toHaveLength(1);
+    expect(boom[0]!.mortar).toBe(true);
     expect(boom[0]!.x).toBeGreaterThan(wall.x + wall.w); // cleared the wall
     expect(boom[0]!.radius).toBe(T.mortar.blastRadius);
     expect(getSoldier(w, target)!.hp).toBeLessThan(T.soldier.maxHp);

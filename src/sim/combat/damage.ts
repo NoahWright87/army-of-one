@@ -1,11 +1,19 @@
 import { addSmoke } from '../world/concealment';
+import { CORPSE_OFFSET_RADII } from '../../content/miniatures';
+import type { BlastEvent } from '../events';
 import { secondsToTicks } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
 import { pushSoldiersOffBridge, soldiersOnBridge } from '../entities/bridge';
 import { allObjectivesDone } from '../entities/capture-point';
 import { armMine } from '../entities/mine';
 import { objectiveRadius } from '../entities/objective';
-import { isEligible, soldierMaxHp, type SoldierState } from '../entities/soldier';
+import {
+  isEligible,
+  isExplosiveDeath,
+  isVehicleRole,
+  soldierMaxHp,
+  type SoldierState,
+} from '../entities/soldier';
 import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
 import { circleOverlapsRect } from '../world/collision';
@@ -69,6 +77,9 @@ export function damageSoldier(
     const dx = from ? s.x - from.x : 0;
     const dy = from ? s.y - from.y : 0;
     s.deathDirection = dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : s.facing;
+    if (!isVehicleRole(s.roleId) && isExplosiveDeath(cause)) {
+      s.blastRemains = { tick, direction: s.deathDirection };
+    }
     emit(world, { kind: 'soldierDied', tick, id: s.id, cause, ...(by ? { by } : {}) });
     // (PHASE17) Killing every enemy soldier also wins ([D139]).
     const st = world.state;
@@ -78,6 +89,44 @@ export function damageSoldier(
       }
     }
   }
+}
+
+/**
+ * Scatters ordinary infantry corpses caught in a blast (and counts the ones it just killed): true
+ * if any, so the blast leaves a crater. Run after the blast's damage (`blastSoldiers`, [D193]).
+ */
+export function scatterCorpses(world: World, center: Vec2, radius: number): boolean {
+  const { tick, soldiers } = world.state;
+  const offset = world.tuning.soldier.spriteRadius * CORPSE_OFFSET_RADII;
+  const radiusSq = radius * radius;
+  const corpseReachSq = (radius + offset) ** 2;
+  let scattered = false;
+  for (const soldier of soldiers) {
+    if (soldier.alive) continue;
+    if (soldier.blastRemains?.tick === tick) {
+      scattered = true;
+      continue;
+    }
+    if (
+      soldier.deathTick === null ||
+      isVehicleRole(soldier.roleId) ||
+      (soldier.blastRemains && soldier.blastRemains.tick !== tick) ||
+      distanceSq(soldier, center) > corpseReachSq
+    )
+      continue;
+
+    // Test the fallen figure where it is drawn, offset from the original standing position.
+    const direction = soldier.deathDirection ?? soldier.facing;
+    const dx = soldier.x + Math.cos(direction) * offset - center.x;
+    const dy = soldier.y + Math.sin(direction) * offset - center.y;
+    if (dx * dx + dy * dy > radiusSq) continue;
+    soldier.blastRemains ??= {
+      tick,
+      direction: dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : direction,
+    };
+    scattered = true;
+  }
+  return scattered;
 }
 
 export function damageTurret(world: World, index: number, amount: number, by: string): void {
@@ -158,7 +207,7 @@ export function detonateMine(world: World, index: number, by: string): void {
   const def = map.mines![index]!;
   const c = def.position;
   if (def.smoke) addSmoke(world, m.id, c, mt.blastRadius);
-  emit(world, {
+  const blast: Extract<BlastEvent, { kind: 'mineDetonated' }> = {
     kind: 'mineDetonated',
     tick: st.tick,
     id: m.id,
@@ -166,7 +215,8 @@ export function detonateMine(world: World, index: number, by: string): void {
     y: c.y,
     radius: mt.blastRadius,
     by,
-  });
+  };
+  emit(world, blast);
 
   // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
   blastSoldiers(
@@ -178,6 +228,7 @@ export function detonateMine(world: World, index: number, by: string): void {
     (s, amount) => damageSoldier(world, s, amount, m.id, 'mine', c),
     tuning.blast.mineEdgeShare,
   );
+  if (scatterCorpses(world, c, mt.blastRadius)) blast.crater = true;
 
   if (mt.damagesHazards) {
     const within = (p: { x: number; y: number }, extra: number) =>

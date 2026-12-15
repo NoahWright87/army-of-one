@@ -1,6 +1,7 @@
 /** Draw order (higher = on top). The live soldier always draws above every other unit. */
 export const DEPTH = {
   ground: 0,
+  groundScar: 0.85,
   water: 1,
   walls: 2,
   spawnMarkers: 3,

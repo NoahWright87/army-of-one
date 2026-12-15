@@ -5,18 +5,21 @@ import { borderWalls, type MapDef } from '../../../sim/world/map';
 import type { SoldierView, WorldView } from '../../../sim/view';
 import { GALLERY_LIVE_ID, type Caption } from './gallery-fixture';
 
+const columnSpacing = 160;
+const mapWidth = INFANTRY_ROLES.length * columnSpacing + 30;
+
 export const INFANTRY_GALLERY_MAP: MapDef = {
   id: 'infantry-gallery',
   nameKey: 'map.gallery.name',
-  width: 1150,
+  width: mapWidth,
   height: 650,
   water: [],
-  walls: borderWalls(1150, 650),
+  walls: borderWalls(mapWidth, 650),
   spawnPoints: [],
 };
 
 const STATES = ['live', 'echo', 'enemy', 'fallen'] as const;
-const xAt = (column: number) => 95 + column * 160;
+const xAt = (column: number) => 95 + column * columnSpacing;
 const yAt = (row: number) => 125 + row * 135;
 
 export const INFANTRY_CAPTIONS: Caption[] = STATES.flatMap((state, row) =>
@@ -36,7 +39,7 @@ export function infantryGalleryView(tick: Tick): WorldView {
       soldiers.push({
         kind: 'soldier',
         id: row === 0 && column === 0 ? GALLERY_LIVE_ID : `infantry-${roleId}-${state}`,
-        ordinal: row * 7 + column + 1,
+        ordinal: row * INFANTRY_ROLES.length + column + 1,
         roleId,
         x: xAt(column),
         y: yAt(row),

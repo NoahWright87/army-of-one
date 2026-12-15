@@ -305,6 +305,22 @@ describe('event cues', () => {
     expect(other.some((c) => c.type === 'liveDamaged')).toBe(false);
   });
 
+  it('shows blood for infantry wounds and keeps armored impacts as sparks', () => {
+    const wound = { kind: 'damaged', tick: 8, target: 'S1', by: 'T1', amount: 10 } as const;
+    expect(eventCues([wound], ctx)).toContainEqual({
+      type: 'blood',
+      tick: 8,
+      x: 100,
+      y: 100,
+      angle: Math.PI,
+    });
+    expect(eventCues([{ ...wound, armored: true }], ctx).some((cue) => cue.type === 'blood')).toBe(
+      false,
+    );
+    const tank = { ...ctx, positionOf: () => ({ x: 100, y: 100, roleId: 'tank' as const }) };
+    expect(eventCues([wound], tank).some((cue) => cue.type === 'blood')).toBe(false);
+  });
+
   it('explosions for mines, destroyed hazards and the objective', () => {
     const m = eventCues(
       [{ kind: 'mineDetonated', tick: 1, id: 'M', x: 120, y: 100, radius: 50 }],

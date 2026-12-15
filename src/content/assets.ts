@@ -107,7 +107,7 @@ const TOPDOWN = 'Top-down orthographic view, transparent background';
 const SOLDIER_FRAME =
   '64×64, facing right (+x), body circle about 44 px wide and centered so rotation works';
 
-// Delivered infantry files only; missing vehicle art keeps its existing renderer.
+// Delivered miniature layers from the art spec.
 const miniSpecs = miniatureFiles();
 function deliveredMiniatureImage(key: string): ImageAssetDef {
   const spec = miniSpecs.find((s) => s.key === key);
@@ -310,6 +310,16 @@ export const IMAGE_ASSETS = {
   mini_figure_shotgun_enemy: deliveredMiniatureImage('mini_figure_shotgun_enemy'),
   mini_figure_bazooka_ally: deliveredMiniatureImage('mini_figure_bazooka_ally'),
   mini_figure_bazooka_enemy: deliveredMiniatureImage('mini_figure_bazooka_enemy'),
+  mini_figure_smg_ally: deliveredMiniatureImage('mini_figure_smg_ally'),
+  mini_figure_smg_enemy: deliveredMiniatureImage('mini_figure_smg_enemy'),
+  mini_figure_scout_ally: deliveredMiniatureImage('mini_figure_scout_ally'),
+  mini_figure_scout_enemy: deliveredMiniatureImage('mini_figure_scout_enemy'),
+  mini_figure_engineer_ally: deliveredMiniatureImage('mini_figure_engineer_ally'),
+  mini_figure_engineer_enemy: deliveredMiniatureImage('mini_figure_engineer_enemy'),
+  mini_figure_mortar_ally: deliveredMiniatureImage('mini_figure_mortar_ally'),
+  mini_figure_mortar_enemy: deliveredMiniatureImage('mini_figure_mortar_enemy'),
+  mini_figure_medic_ally: deliveredMiniatureImage('mini_figure_medic_ally'),
+  mini_figure_medic_enemy: deliveredMiniatureImage('mini_figure_medic_enemy'),
 
   mini_base_round_gold: deliveredMiniatureImage('mini_base_round_gold'),
   mini_base_round_silver: deliveredMiniatureImage('mini_base_round_silver'),
@@ -436,9 +446,34 @@ export const IMAGE_ASSETS = {
     'mine_scorch',
     64,
     64,
-    'Scorch mark left where a mine detonated.',
+    'Soot left by a blast on the ground.',
     `${TOPDOWN}. Dark blast scorch decal, 64×64, soft edges.`,
   ),
+  fx_blast_crater: {
+    kind: 'image',
+    file: 'finished/blast_crater.png',
+    size: { w: 128, h: 128 },
+    status: 'final',
+    represents: 'Shallow crater left by a heavy blast in soft ground.',
+    replacementBrief: `${TOPDOWN}. A small earthen depression, dark interior and broken rim.`,
+  } satisfies ImageAssetDef,
+  fx_blood_splatter: {
+    kind: 'image',
+    file: 'finished/blood_splatter.png',
+    size: { w: 128, h: 128 },
+    status: 'final',
+    represents: 'Brief directional blood splatter from an infantry hit.',
+    replacementBrief: `${TOPDOWN}. Dark red splash and compact droplets facing right.`,
+  } satisfies ImageAssetDef,
+  fx_blast_remains: {
+    kind: 'image',
+    file: 'finished/blast_remains.png',
+    size: { w: 128, h: 128 },
+    fitPx: 100,
+    status: 'final',
+    represents: 'Scattered infantry remains and equipment after an explosion.',
+    replacementBrief: `${TOPDOWN}. Torn uniform and gear in a scattered patch of dark blood.`,
+  } satisfies ImageAssetDef,
   vehicle: img(
     'vehicle',
     96,
