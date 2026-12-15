@@ -360,6 +360,48 @@ field settings are untested. The arena sim runs about 30 % slower with the field
 Overall: tactics vs the old AI **65 % vs 29 %** (980 fights; was 66 / 29); the scenario suite
 **24 / 34**, as before.
 
+## Round 7: cover, bracing and incoming fire (2026-12, owner feedback on [D202])
+
+From a 1v1 with sandbags: the rifleman stood in the open between the bags instead of a step
+behind them, and the map showed the same danger on both sides.
+
+- **Shielded side, exactly.** The grid (2 m cells) is too coarse for a thin row of sandbags, so a
+  fighting soldier now *tucks in*: within `tuckMeters` it looks along cover it can fire over for
+  the nearest walkable point that cover shields from the nearest known foe. Cells whose centre is
+  inside cover are judged from an open point in them instead of being dropped.
+- **Bracing is opportunity.** Cover it can fire over, facing the foe, multiplies opportunity by
+  1 + `braceOpportunity` (a braced aim is steadier, [D160]). Braced soldiers use the field too
+  (before, only standing ones did).
+- **Bullets in flight are danger.** Each bullet that whizzes past or hits one of a side's
+  soldiers leaves a lane from its shooter through where it passed and 8 m on, 1.5 m wide each
+  side, fading over 2 s, `fireDanger` (0.15) each: a hail of fire adds up. Walls stop a lane;
+  cover by the cell shields it. The 🌡 shows them.
+- Tried and dropped: a step to a better spot while already shooting (open 80 → 71 %, indoors
+  50 → 24 %; `shortStepMeters` is 0) and counting fire past a gun's range (open 84 → 75 %;
+  `pastRange` is 0).
+- Fixed on the way: the grid was built from the live world whenever first asked for, so a run
+  resumed from a snapshot could build a slightly different one. It is now built from what was
+  frozen (cells near the side's soldiers and their walkability, mines, cover). Also a save bug:
+  a new tape with the same length and span as the saved one was not saved.
+
+1v1 rifle with sandbags: shielded share of fighting time 7 % → 44 %; wins 45 % → ~52 %.
+
+Rifle 10v10, tactics vs the old AI (100 fights each; Round 6 in brackets):
+
+| Ground | Now | Round 6 |
+|---|---|---|
+| open | 81 % | 85 % |
+| woods | 93 % | 95 % |
+| rubble | 56 % | 55 % |
+| trenches | 59 % | 59 % |
+| indoors | 44 % | 46 % |
+| town | 55 % | 34 % |
+
+Fire lanes on or off made no clear difference to win rates (within ±5 points everywhere): they
+change where soldiers stand under heavy fire more than who wins.
+
+Overall: tactics vs the old AI **67 % vs 28 %** (980 fights; Round 6: 65 / 29).
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

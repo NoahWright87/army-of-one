@@ -161,6 +161,24 @@ export interface AiTactics {
     moveGain: number;
     /** With a clear shot it stays put unless the danger where it stands (÷ peak) is above this. */
     stayShootingDanger: number;
+    /** Already shooting: it still takes a step this long (m) to a better spot (0: it stays, tucking in). */
+    shortStepMeters: number;
+    /** Danger each incoming bullet adds along its lane (0: bullets add none). */
+    fireDanger: number;
+    /** How long (s) a bullet's lane is remembered (fading). */
+    fireSeconds: number;
+    /** A lane's half-width (m): danger fades to 0 this far from the line. */
+    fireWidthMeters: number;
+    /** A lane goes on this far (m) past where the bullet passed. */
+    fireBeyondMeters: number;
+    /** At most this many lanes per side. */
+    fireCap: number;
+    /** It tucks in behind cover it can fire over within this (m) of its spot (0: off). */
+    tuckMeters: number;
+    /** Opportunity × (1 + this) where it can brace on cover facing the foe (a steadier aim). */
+    braceOpportunity: number;
+    /** Fire counts this share past a gun's range too, weaker (bullets carry on, [D146]). */
+    pastRange: number;
     /** Covered from its target already: it stays there too (and peeks round), not off to a spot. */
     stayCovered: boolean;
     /** The field only picks where a soldier goes once it means to move anyway (fighting). */
@@ -1577,6 +1595,15 @@ export const DEFAULT_TUNING: Tuning = {
         claimCost: 0.3, // TUNE
         moveGain: 0.3, // TUNE: relative to the field's peak; ×(1 + 2 × danger here)
         stayShootingDanger: 0.6, // TUNE: ÷ the peak
+        shortStepMeters: 0, // TUNE (a step mid-fight cost wins: open 80→71%, indoors 50→24%)
+        fireDanger: 0.15, // TUNE
+        fireSeconds: 2, // TUNE
+        fireWidthMeters: 1.5, // TUNE
+        fireBeyondMeters: 8, // TUNE
+        fireCap: 60, // TUNE
+        tuckMeters: 3, // TUNE
+        braceOpportunity: 0.4, // TUNE: about what tuning.brace.spreadMultiplier (0.6) gives
+        pastRange: 0, // TUNE (0.6 cost the open field 84 → 75 %)
         stayCovered: false, // TUNE: true lost ground in town and rubble
         onlyWhenMoving: true, // TUNE
         safeMaxDanger: 0, // TUNE: anything above lost fights in town and the open

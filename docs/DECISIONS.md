@@ -1128,6 +1128,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   changes how well it is used (Easy: re-picks slowly, looks 6 m round, ignores danger on the
   way, bunches, circles instead of cones, no focus; Hard: re-picks fast, looks 20 m round,
   weighs the route). Debug only: the arena's 🌡 per side draws it. `tuning.ai.tactics.field`.
+  Owner, 2026-12: **bullets in flight add danger**: every bullet that whizzes past or hits one
+  of a side's soldiers leaves a fading lane of danger from where it came, through where it
+  passed and a little on (`fireDanger` each, so heavy fire adds up). **Cover you can fire over,
+  facing the foe, adds opportunity** (`braceOpportunity`: braced on it, the aim is steadier),
+  and a soldier already shooting **tucks in** behind such cover within a few metres (the shielded
+  side, worked out exactly rather than by grid cell) instead of walking to a better spot.
 
 ## Platform & process
 

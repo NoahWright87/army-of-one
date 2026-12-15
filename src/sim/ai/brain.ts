@@ -58,7 +58,7 @@ import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
 import { heatNow, listen, noteSeen, type HeatState } from './senses';
-import { bestSpot, cellIndex, fieldOf, freezeIntel, noteFoe, noteNoise } from './field';
+import { bestSpot, cellIndex, fieldOf, freezeIntel, noteFire, noteFoe, noteNoise } from './field';
 import {
   coverHop,
   fanOut,
@@ -184,6 +184,8 @@ function arriveRadius(s: SoldierState, soldier: number): number {
 }
 /** (perf) A destination has to move this far to be worth a new path. */
 const REPLAN_MOVE = 64;
+/** A smaller move of the destination than this (world units) keeps the old plan as it is. */
+const NUDGE_MIN = 16;
 /** (perf) Paths longer than this aren't searched (the chase leash is shorter anyway). */
 const PATH_MAX_LENGTH = 1100;
 /** After being overwhelmed, keeps regrouping this long before re-engaging. */
@@ -277,6 +279,8 @@ export function stepAi(
     // (PHASE17) A bullet whizzing past: it knows roughly where it came from ([D146]).
     else if (e.kind === 'nearMiss') queueHear(world, e.target, e.by, { x: e.fromX, y: e.fromY });
   }
+  // (2026-12, [D202]) Every bullet that comes close leaves a lane of danger for its side.
+  if (fieldOn(world)) noteIncoming(world, lastEvents);
   // (PHASE21) Gunfire, blasts and cries raise heat on whoever is in earshot.
   // (Prototype) With tactics, impacts and cries point back at whoever caused them.
   listen(world, lastEvents, (s) => !!tacticsOf(world, s));
@@ -1063,7 +1067,9 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // back, hurt or outnumbered) the safest one near, not a far rally point.
   const tf = tac?.field;
   // Short guns (a Shotgunner, an SMG) close in and fall back the old way: spots cost them fights.
-  if (tf?.enabled && !s.drive && !s.settled && p.targetPos && !ai.peek && !shortGun) {
+  // Braced on cover counts as free to move (it may have braced on the wrong side, or the end).
+  const setUp = s.settled !== undefined && s.settled !== 'braced';
+  if (tf?.enabled && !s.drive && !setUp && p.targetPos && !ai.peek && !shortGun) {
     // Rushing in ([D137]): closing in is the job, not picking a spot.
     const closing = !!ai.rushing;
     const fighting =
@@ -1082,12 +1088,24 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
         ((p.targetVisible && tick >= ai.reactAt) || (covered && tf.stayCovered)) &&
         hot < tf.stayShootingDanger;
       const sp = ai.spot;
-      const fresh = !!sp && sp.mode === mode && tick - sp.tick < secondsToTicks(tf.repickSeconds);
+      const fresh =
+        !!sp &&
+        sp.mode === mode &&
+        tick - sp.tick < secondsToTicks(tf.repickSeconds) &&
+        !(shooting && distance(s, sp) > meters(tf.shortStepMeters));
       let at: Vec2 | null = fresh ? { x: sp.x, y: sp.y } : null;
       if (!fresh) {
         const keen = 0.6 + 0.8 * prof.aggression;
         const caution = (1 + 2 * (1 - hpFrac)) * (safe ? tf.fleeCaution : 1);
-        let pick = bestSpot(world, s, mode, keen, caution);
+        // Shooting already: only a step (behind the cover beside it, say), not a walk.
+        let pick = bestSpot(
+          world,
+          s,
+          mode,
+          keen,
+          caution,
+          shooting ? tf.shortStepMeters : undefined,
+        );
         if (pick && mode === 'fight' && pick.opp <= 0) {
           pick = safe ? bestSpot(world, s, 'safe', keen, caution) : null;
         }
@@ -1100,7 +1118,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       }
       // It only changes where it goes, not whether: one the old logic keeps still stays still.
       const moving = dest !== null || mode === 'safe' || !tf.onlyWhenMoving;
-      if (shooting) dest = null;
+      if (shooting) dest = at && distance(s, at) > arriveRadius(s, 6) ? at : null;
       else if (at && moving) dest = distance(s, at) <= arriveRadius(s, 16) ? null : at;
       // At its safe spot: fallen back, it fights from there (as at a rally point).
       if (mode === 'safe' && at && dest === null) {
@@ -1442,11 +1460,22 @@ function setDest(world: World, s: SoldierState, ai: AiState, dest: Vec2 | null):
   const since = tick - ai.planTick;
   const minGap = secondsToTicks(world.tuning.ai.replanSeconds);
   const moved = !prev || distance(prev, dest) > REPLAN_MOVE;
+  // A nudge (a step round a sandbag): the same plan, ending at the new spot, walked again.
+  // (Only a real step: tiny shifts would make the plan follow every jitter of the soldier.)
+  const nudge = () => {
+    if (!ai.path || !prev || distance(prev, dest) < NUDGE_MIN) return;
+    // A copy: plans can be shared (the path cache, snapshots), never edited in place.
+    ai.path = [...ai.path.slice(0, -1), ai.dest!];
+    ai.pathIdx = Math.min(ai.pathIdx, ai.path.length - 1);
+  };
   if (since < minGap && (!moved || since < minGap / 4)) {
-    if (ai.path) ai.path[ai.path.length - 1] = ai.dest;
+    nudge();
     return;
   }
-  if (!moved && since < minGap * 3 && ai.path) return;
+  if (!moved && since < minGap * 3 && ai.path) {
+    nudge();
+    return;
+  }
   ai.path = findPath(world, s, ai.dest, { maxLength: PATH_MAX_LENGTH, vehicle: !!s.drive }) ?? null;
   ai.pathIdx = 1;
   ai.planTick = tick;
@@ -1610,6 +1639,29 @@ export function retreatSpot(
  * direction rather than a position: the guessed spot is off by up to `nearMissBearingError`
  * radians as seen from the soldier. Overwritten only by something sooner.
  */
+/** Bullets that whizzed past (or hit) AI soldiers: fire lanes in their side's field. */
+function noteIncoming(world: World, events: readonly SimEvent[]): void {
+  let idx: Map<string, SoldierState> | null = null;
+  for (const e of events) {
+    if (e.kind !== 'nearMiss' && !(e.kind === 'damaged' && e.by)) continue;
+    idx ??= soldierIndex(world.state.soldiers);
+    const victim = idx.get(e.target);
+    if (!victim?.ai || !victim.alive) continue;
+    let from: Vec2;
+    if (e.kind === 'nearMiss') from = { x: e.fromX, y: e.fromY };
+    else {
+      const by = idx.get(e.by!);
+      const w = by && roleDef(by.roleId).weapon;
+      // Guns only: a blast is not a lane.
+      if (!by || by.team === victim.team || w === 'grenade' || w === 'rocket' || w === 'shell') {
+        continue;
+      }
+      from = { x: by.x, y: by.y };
+    }
+    noteFire(world, teamOf(victim), from, victim);
+  }
+}
+
 function queueHear(world: World, targetId: string, byId: string, from?: Vec2): void {
   const idx = soldierIndex(world.state.soldiers);
   const victim = idx.get(targetId);

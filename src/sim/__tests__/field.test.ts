@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { arenaStep, createArenaWorld, type ArenaConfig } from '../../gen/arena';
-import { cellIndex, fieldOf, freezeIntel, noteFoe } from '../ai/field';
+import { cellIndex, fieldOf, freezeIntel, noteFire, noteFoe } from '../ai/field';
 import type { SquadDef } from '../world/map';
 import { arena, soldierAt, world } from './helpers';
 
@@ -35,6 +35,24 @@ describe('battlefield field ([D202])', () => {
     expect(f.opp[1][behind]).toBe(0);
     // The same knowledge gives the same grid (cached by the frozen copy).
     expect(fieldOf(w, 'enemy')).toBe(f);
+  });
+
+  it('bullets flying past make danger along their lane, more bullets more danger', () => {
+    const w = world(arena({ squads: [squad] }), { ai: { tactics: { enabled: true } } });
+    const lane = (n: number) => {
+      for (let k = 0; k < n; k++) noteFire(w, 'enemy', { x: 500, y: 250 }, { x: 500, y: 760 });
+      freezeIntel(w);
+      const f = fieldOf(w, 'enemy')!;
+      return {
+        on: f.danger[cellIndex(f, { x: 500, y: 800 })]!,
+        off: f.danger[cellIndex(f, { x: 300, y: 800 })]!,
+      };
+    };
+    const one = lane(1);
+    expect(one.on).toBeGreaterThan(0);
+    expect(one.off).toBe(0);
+    // Four more bullets down the same lane.
+    expect(lane(4).on).toBeGreaterThan(one.on * 3);
   });
 
   it('plays the same fight the same way', () => {
@@ -70,6 +88,8 @@ describe('battlefield field ([D202])', () => {
           // Picked this step, from the field as it stands now.
           if (!s.alive || s.team === 'enemy' || sp?.mode !== 'safe') continue;
           if (sp.tick !== w.state.tick - 1) continue;
+          // (Unless the field was rebuilt since: new knowledge, new danger.)
+          if ((w.state.intel?.player?.frozen?.at ?? 0) > sp.tick) continue;
           const f = fieldOf(w, 'player');
           if (f) expect(f.danger[cellIndex(f, sp)]).toBe(0);
           safe++;

@@ -72,9 +72,16 @@ export class TapeRecorder {
 export class Tape {
   private frames: TapeFrame[] = [];
   private blastCache: BlastEvent[] | null = null;
+  /** Bumped by every change: two different tapes can have the same length and span. */
+  private revision = 0;
 
   constructor(frames: readonly TapeFrame[] = []) {
     this.frames = [...frames].sort((a, b) => a.tick - b.tick);
+  }
+
+  /** Changes whenever the frames do (for "has it changed since I saved it?"). */
+  get rev(): number {
+    return this.revision;
   }
 
   get length(): number {
@@ -99,6 +106,7 @@ export class Tape {
   }
 
   clear(): void {
+    this.revision++;
     this.frames = [];
     this.blastCache = null;
   }
@@ -110,6 +118,7 @@ export class Tape {
    */
   splice(fromTick: Tick, run: readonly TapeFrame[]): void {
     if (run.length === 0) return;
+    this.revision++;
     const oldEnd = this.end ?? -1;
     const keep = this.frames.filter((f) => f.tick < fromTick);
     const add = run.filter((f) => f.tick >= fromTick || f.tick > oldEnd);
@@ -146,6 +155,7 @@ export class Tape {
 
   /** Drops every frame after `tick`. */
   truncateAfter(tick: Tick): void {
+    this.revision++;
     this.frames = this.frames.filter((f) => f.tick <= tick);
     const end = this.end ?? -Infinity;
     if (this.blastCache && (this.blastCache.at(-1)?.tick ?? -Infinity) > end) {
