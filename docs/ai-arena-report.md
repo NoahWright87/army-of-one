@@ -323,6 +323,43 @@ same for the bots (seed 42's level 2 is unwinnable for them either way).
 Basic training with tactics on: R5 (MG), R6 (grenadiers) and R7 (sniper) fail in the headless
 naive-player tests (with tactics off, R4 and R5 fail). Left for the owner, as agreed.
 
+## Round 6: the battlefield field (2026-12, [D202])
+
+Each side keeps what it knows (foes seen, shots and noises heard) and every half second builds a
+grid of danger and opportunity from it (`src/sim/ai/field.ts`, `tuning.ai.tactics.field`). The
+arena's 🌡 per side draws it. Soldiers fight from the best spot nearby; the nearly dead fall back
+to one out of known fire; half-hurt soldiers keep fighting; squads focus fire.
+
+Rifle 10v10, tactics vs the old AI (100 fights each):
+
+| Ground | Field on | Field off |
+|---|---|---|
+| open | 85 % | 69 % |
+| woods | 95 % | 85 % |
+| rubble | 55 % | 48 % |
+| trenches | 59 % | 64 % |
+| indoors | 46 % | 55 % |
+| town | 34 % | 42 % |
+
+What it took (the first version lost rubble 15 % vs 40 %):
+
+- A soldier that can already hit its target stays put unless its spot is hot: walking to a
+  better spot mid-fight cost more shots than the spot gained.
+- Safe spots must have no known danger, be farther from the nearest known foe, and be at least
+  15 m from every one (else the old fall-back). "Out of sight" alone got the wounded killed in
+  town (safe spots alone: town 42 % → 19 %). Reaching one counts as having fallen back.
+- Shotgunners and SMGs don't use spots (indoors 80 % → 58 % with them); rushing soldiers neither.
+- Skipping spots while out of range dropped the open from 88 % to 56 %: spots on the way in are
+  where the field helps most.
+- Focus fire: no clear difference either way.
+
+Not solved: walled ground (town, indoors, trenches) loses 5–10 points. Keeping a covered soldier
+in place (`field.stayCovered`) didn't help. Idle soldiers don't settle by the field yet; Easy/Hard
+field settings are untested. The arena sim runs about 30 % slower with the field.
+
+Overall: tactics vs the old AI **65 % vs 29 %** (980 fights; was 66 / 29); the scenario suite
+**24 / 34**, as before.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in
