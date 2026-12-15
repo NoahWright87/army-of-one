@@ -772,8 +772,9 @@ export const STRINGS = {
   'arena.tactics':
     'AI for this side: the squad-tactics AI (the game’s own, hunker, spread out, flank, teamwork) or the old one, to compare',
   'arena.heat':
-    'Debug: this side’s battlefield map. Tap to cycle: danger (red: where known foes can hit it), opportunity (green: where it could hit them), edge (green where opportunity beats danger, red where danger wins: where it wants to fight from). Rings: spots its soldiers picked (white fight, blue safe)',
+    'Debug: this side’s battlefield map. Tap to cycle: both (red: where known foes can hit it; blue: where it could hit them; purple: both), danger only, opportunity only, edge (blue where opportunity beats danger, red where danger wins: where it wants to fight from). Rings: spots its soldiers picked (white fight, cyan safe)',
   'arena.heat.off': 'heat',
+  'arena.heat.both': 'both',
   'arena.heat.danger': 'danger',
   'arena.heat.opportunity': 'chance',
   'arena.heat.edge': 'edge',

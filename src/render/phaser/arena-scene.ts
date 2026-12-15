@@ -145,17 +145,32 @@ export class ArenaScene extends Phaser.Scene {
       const c = cellCentre(f, i);
       const d = f.danger[i]! / f.peak;
       const o = f.opp[1][i]! / f.peak;
-      // Edge: what a soldier weighs when picking a spot to fight from.
-      const v = mode === 'danger' ? -d : mode === 'opportunity' ? o : o - d;
-      const a = Math.min(1, Math.abs(v));
+      // Red danger, blue opportunity (purple where both). Edge: what a soldier weighs when
+      // picking a spot to fight from (blue: it would hit more than be hit; red: the reverse).
+      const edge = o - d;
+      const red = Math.min(
+        1,
+        mode === 'both' || mode === 'danger' ? d : mode === 'edge' ? -edge : 0,
+      );
+      const blue = Math.min(
+        1,
+        mode === 'both' || mode === 'opportunity' ? o : mode === 'edge' ? edge : 0,
+      );
+      const r = Math.max(0, red);
+      const b = Math.max(0, blue);
+      const a = Math.max(r, b);
       if (a < 0.02) continue;
-      g.fillStyle(v > 0 ? 0x20ff40 : 0xff2020, 0.6 * Math.sqrt(a));
+      const color =
+        (Math.round(255 * (r / a)) << 16) |
+        (Math.round(40 * (1 - a)) << 8) |
+        Math.round(255 * (b / a));
+      g.fillStyle(color, 0.65 * Math.sqrt(a));
       g.fillRect(c.x - half, c.y - half, f.cell, f.cell);
     }
     for (const s of this.world.state.soldiers) {
       const sp = s.ai?.spot;
       if (!s.alive || !sp || teamOf(s) !== team) continue;
-      const col = sp.mode === 'safe' ? 0x40a0ff : 0xffffff;
+      const col = sp.mode === 'safe' ? 0x40ffff : 0xffffff;
       g.lineStyle(2, col, 0.9);
       g.strokeCircle(sp.x, sp.y, half * 0.8);
       g.lineStyle(1, col, 0.5);

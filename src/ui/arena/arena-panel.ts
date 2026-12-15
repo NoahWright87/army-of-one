@@ -24,12 +24,12 @@ import type { RoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
 
 /** (2026-12, [D202]) What the 🌡 draws: one side's danger, opportunity, or the edge between them. */
-export type HeatMode = 'danger' | 'opportunity' | 'edge';
+export type HeatMode = 'both' | 'danger' | 'opportunity' | 'edge';
 export interface HeatView {
   side: 'left' | 'right';
   mode: HeatMode;
 }
-const HEAT_MODES: readonly HeatMode[] = ['danger', 'opportunity', 'edge'];
+const HEAT_MODES: readonly HeatMode[] = ['both', 'danger', 'opportunity', 'edge'];
 
 export interface ArenaPanelActions {
   change(cfg: ArenaConfig): void;
@@ -368,7 +368,7 @@ export class ArenaPanel {
     };
     head.append(dug);
     // (2026-12, [D202]) This side's field: red danger, green opportunity, rings on picked spots.
-    // Each tap: danger → opportunity → edge → off.
+    // Each tap: both → danger → opportunity → edge → off.
     const shown = this.heatView?.side === which ? this.heatView.mode : null;
     const heat = el(
       'button',
@@ -377,7 +377,7 @@ export class ArenaPanel {
     );
     heat.title = str('arena.heat');
     heat.onclick = () => {
-      const next = shown ? HEAT_MODES[HEAT_MODES.indexOf(shown) + 1] : 'danger';
+      const next = shown ? HEAT_MODES[HEAT_MODES.indexOf(shown) + 1] : 'both';
       this.heatView = next ? { side: which, mode: next } : null;
       this.actions.heat(this.heatView);
       this.render();
