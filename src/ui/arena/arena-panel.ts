@@ -23,6 +23,14 @@ import { ARENA_SCENARIOS, judgeScenario, type ArenaScenario } from '../../gen/ar
 import type { RoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
 
+/** (2026-12, [D202]) What the 🌡 draws: one side's danger, opportunity, or the edge between them. */
+export type HeatMode = 'danger' | 'opportunity' | 'edge';
+export interface HeatView {
+  side: 'left' | 'right';
+  mode: HeatMode;
+}
+const HEAT_MODES: readonly HeatMode[] = ['danger', 'opportunity', 'edge'];
+
 export interface ArenaPanelActions {
   change(cfg: ArenaConfig): void;
   go(): void;
@@ -32,7 +40,7 @@ export interface ArenaPanelActions {
   auto(on: boolean): void;
   batch(n: number): Promise<ArenaBatch>;
   /** (2026-12, [D202]) Debug: draw this side's battlefield field (danger, opportunity, spots). */
-  heat(side: 'left' | 'right' | null): void;
+  heat(view: HeatView | null): void;
 }
 
 /** Barrier buttons: an icon per kind ([D142]). */
@@ -105,7 +113,7 @@ export class ArenaPanel {
   /** The scenario last loaded (cleared once the setup is changed by hand). */
   private scenario: ArenaScenario | null = null;
   /** Whose battlefield field is drawn (a view setting, not part of the fight). */
-  private heatSide: 'left' | 'right' | null = null;
+  private heatView: HeatView | null = null;
 
   constructor(
     host: HTMLElement,
@@ -360,11 +368,18 @@ export class ArenaPanel {
     };
     head.append(dug);
     // (2026-12, [D202]) This side's field: red danger, green opportunity, rings on picked spots.
-    const heat = el('button', this.heatSide === which ? 'on' : '', '🌡 heat');
+    // Each tap: danger → opportunity → edge → off.
+    const shown = this.heatView?.side === which ? this.heatView.mode : null;
+    const heat = el(
+      'button',
+      shown ? 'on' : '',
+      `🌡 ${str(shown ? `arena.heat.${shown}` : 'arena.heat.off')}`,
+    );
     heat.title = str('arena.heat');
     heat.onclick = () => {
-      this.heatSide = this.heatSide === which ? null : which;
-      this.actions.heat(this.heatSide);
+      const next = shown ? HEAT_MODES[HEAT_MODES.indexOf(shown) + 1] : 'danger';
+      this.heatView = next ? { side: which, mode: next } : null;
+      this.actions.heat(this.heatView);
       this.render();
     };
     head.append(heat);

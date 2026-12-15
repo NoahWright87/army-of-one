@@ -21,6 +21,7 @@ import { teamOf } from '../../sim/entities/soldier';
 import { getView, type World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
 import { DEPTH } from '../depth';
+import type { HeatView } from '../../ui/arena/arena-panel';
 import type { SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { WorldRenderer } from './world-renderer';
@@ -51,7 +52,7 @@ export class ArenaScene extends Phaser.Scene {
   private running = false;
   private speed = 1;
   /** (2026-12, [D202]) Debug: whose battlefield field is drawn, if anyone's. */
-  private heat: 'left' | 'right' | null = null;
+  private heat: HeatView | null = null;
   private heatGfx: Phaser.GameObjects.Graphics | null = null;
 
   constructor(private readonly services: SceneServices) {
@@ -124,8 +125,8 @@ export class ArenaScene extends Phaser.Scene {
     this.speed = x;
   }
 
-  setHeat(side: 'left' | 'right' | null): void {
-    this.heat = side;
+  setHeat(view: HeatView | null): void {
+    this.heat = view;
   }
 
   /** The chosen side's field as it stands: danger red, opportunity green, picked spots ringed. */
@@ -134,23 +135,22 @@ export class ArenaScene extends Phaser.Scene {
     if (!g || !this.world) return;
     g.clear();
     if (!this.heat) return;
-    const team = this.heat === 'left' ? 'player' : 'enemy';
+    const team = this.heat.side === 'left' ? 'player' : 'enemy';
+    const mode = this.heat.mode;
     const f = fieldOf(this.world, team);
     if (!f) return;
     const half = f.cell / 2;
     for (let i = 0; i < f.walk.length; i++) {
       if (f.walk[i] !== 1) continue;
       const c = cellCentre(f, i);
-      const d = Math.min(1, f.danger[i]! / f.peak);
-      const o = Math.min(1, f.opp[1][i]! / f.peak);
-      if (d > 0.02) {
-        g.fillStyle(0xff2020, 0.55 * d);
-        g.fillRect(c.x - half, c.y - half, f.cell, f.cell);
-      }
-      if (o > 0.02) {
-        g.fillStyle(0x20ff40, 0.45 * o);
-        g.fillRect(c.x - half * 0.5, c.y - half * 0.5, f.cell * 0.5, f.cell * 0.5);
-      }
+      const d = f.danger[i]! / f.peak;
+      const o = f.opp[1][i]! / f.peak;
+      // Edge: what a soldier weighs when picking a spot to fight from.
+      const v = mode === 'danger' ? -d : mode === 'opportunity' ? o : o - d;
+      const a = Math.min(1, Math.abs(v));
+      if (a < 0.02) continue;
+      g.fillStyle(v > 0 ? 0x20ff40 : 0xff2020, 0.6 * Math.sqrt(a));
+      g.fillRect(c.x - half, c.y - half, f.cell, f.cell);
     }
     for (const s of this.world.state.soldiers) {
       const sp = s.ai?.spot;
