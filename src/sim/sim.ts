@@ -422,6 +422,8 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       leadIn: s.minHp > 0,
       ...(s.deathCause ? { deathCause: s.deathCause } : {}),
       ...(s.deathDirection !== undefined ? { deathDirection: s.deathDirection } : {}),
+      ...(s.deathTick !== null ? { deathTick: s.deathTick } : {}),
+      ...(s.blastRemains ? { blastRemains: s.blastRemains } : {}),
       ...(s.roleId ? { roleId: s.roleId } : {}),
       ...(s.ai && alertOf(world, s, s.ai) ? { alert: alertOf(world, s, s.ai)! } : {}),
       ...(s.drive ? { turret: s.drive.turret } : {}),

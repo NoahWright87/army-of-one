@@ -16,9 +16,9 @@ import { hash01 } from '../core/hash';
 import { DT, secondsToTicks } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
 import {
+  blastSoldiers,
   damageCharge,
   damageObjective,
-  damageSoldier,
   damageTurret,
   damageVehicle,
   detonateMine,
@@ -31,7 +31,7 @@ import { circleOverlapsRect } from '../world/collision';
 import { blastCover, canFireOver, coverStops, standingCover } from '../world/cover';
 import type { Rect } from '../world/map';
 import { objectiveRadius } from './objective';
-import { isEligible } from './soldier';
+import type { BlastEvent } from '../events';
 import { laneInfo, vehicleRect } from './traffic';
 
 export interface GrenadeEntity {
@@ -260,7 +260,6 @@ function explode(world: World, g: GrenadeEntity): void {
   const { map, state: st, tuning } = world;
   const gt = g.mortar ? tuning.mortar : tuning.grenade;
   const c = { x: g.x, y: g.y };
-  const r2 = gt.blastRadius * gt.blastRadius;
 
   // Fragments first (a fixed ring with a per-grenade hashed rotation), then the blast, both
   // against the world as it was at the moment of the explosion.
@@ -286,7 +285,7 @@ function explode(world: World, g: GrenadeEntity): void {
     fragments.push({ angle, hitX: res.hitX, hitY: res.hitY });
   }
   addSmoke(world, g.id, c, gt.blastRadius);
-  emit(world, {
+  const blast: Extract<BlastEvent, { kind: 'grenadeExploded' }> = {
     kind: 'grenadeExploded',
     tick: st.tick,
     id: g.id,
@@ -296,13 +295,10 @@ function explode(world: World, g: GrenadeEntity): void {
     radius: gt.blastRadius,
     fragments,
     ...(g.mortar ? { mortar: true as const } : {}),
-  });
+  };
+  emit(world, blast);
 
-  for (const s of st.soldiers) {
-    if (isEligible(s) && distanceSq(s, c) <= r2) {
-      damageSoldier(world, s, gt.blastDamage, g.by, 'grenade', c);
-    }
-  }
+  if (blastSoldiers(world, c, gt.blastRadius, gt.blastDamage, g.by, 'grenade')) blast.crater = true;
   // (PHASE12-b) The blast damages breakable cover ([Q40]); the fragments hit it as shots.
   blastCover(world, c, gt.blastRadius, gt.blastDamage, 'grenade', g.by);
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (gt.blastRadius + extra) ** 2;

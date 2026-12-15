@@ -45,6 +45,25 @@ const frame = (tick: number, x = tick): TapeFrame => ({
 });
 
 describe('battle tape', () => {
+  it('shows a normal corpse between the exact death and later blast ticks', () => {
+    const after = frame(6);
+    const soldier = after.view.soldiers[0]!;
+    soldier.alive = false;
+    soldier.hp = 0;
+    soldier.deathTick = 4;
+    soldier.blastRemains = { tick: 5, direction: 0 };
+    after.view.soldiers.push({ ...soldier, id: 'new-casualty' });
+    const tape = new Tape([frame(3), after]);
+    const at = (tick: number) => tape.viewAt(tick)!.soldiers[0]!;
+    expect(at(3.99).alive).toBe(true);
+    expect(tape.viewAt(3.99)!.soldiers).toHaveLength(1);
+    expect(at(4).alive).toBe(false);
+    expect(tape.viewAt(4)!.soldiers).toHaveLength(2);
+    expect(at(4.99).blastRemains).toBeUndefined();
+    expect(at(5).blastRemains).toEqual(soldier.blastRemains);
+    expect(at(4).blastRemains).toBeUndefined();
+  });
+
   it('keeps pre-cut impacts in a straddling frame and replaces the discarded future', () => {
     const mine = (tick: number, id: string): BlastEvent => ({
       kind: 'mineDetonated',

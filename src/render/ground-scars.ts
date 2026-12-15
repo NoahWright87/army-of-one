@@ -52,8 +52,9 @@ export class GroundScarIndex {
     if (tile && isGroundKind(tile) && !GROUND[tile].passable) return;
     if (water.some((rect) => rectContains(rect, event))) return;
     if (bounds?.some((rect) => rectContains(rect, event))) return;
-    const heavy = event.kind !== 'grenadeExploded' || event.mortar === true;
-    const crater = heavy && (!tile || 'GDSHNUOT'.includes(tile));
+    const heavy =
+      event.kind !== 'grenadeExploded' || event.mortar === true || event.crater === true;
+    const crater = event.crater === true || (heavy && (!tile || 'GDSHNUOT'.includes(tile)));
     const col = Math.floor(x / CELL_SIZE);
     const row = Math.floor(y / CELL_SIZE);
     const key = row * this.cols + col;

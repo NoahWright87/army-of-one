@@ -1,5 +1,12 @@
 # Art notes
 
+## Infantry wounds and blast casualties
+
+`blood_splatter.png` is a brief directional infantry hit effect with a budget of 12 pooled
+sprites in view. `blast_remains.png` replaces the ordinary fallen sprite when a blast kills
+infantry or catches an existing corpse. Rewinding restores the earlier pose and ground marks.
+See `?scene=gallery&casualties=1` for the impact, fallen figure, and blast variants.
+
 ## Rewindable ground scars
 
 Grenades leave soot using `mine_scorch.png`. Mortars, rockets and mines leave a shallow painted

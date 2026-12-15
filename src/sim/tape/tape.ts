@@ -204,7 +204,7 @@ export class Tape {
     }
     if (!b || tick <= a.tick) return { ...a.view, tick: Math.floor(tick), events };
     const t = (tick - a.tick) / (b.tick - a.tick);
-    return { ...blendViews(a.view, b.view, t), tick: Math.floor(tick), events };
+    return { ...blendViews(a.view, b.view, t, tick), tick: Math.floor(tick), events };
   }
 
   private dedupe(): void {
@@ -227,14 +227,24 @@ function lerpAngle(a: number, b: number, t: number): number {
 }
 
 /** Moving things lerp toward their next position (matched by id); everything else is `a`'s. */
-export function blendViews(a: WorldView, b: WorldView, t: number): WorldView {
+export function blendViews(
+  a: WorldView,
+  b: WorldView,
+  t: number,
+  tick = lerp(a.tick, b.tick, t),
+): WorldView {
   if (t <= 0) return a;
   const byId = <T extends { id: string }>(xs: readonly T[] | undefined) =>
     new Map((xs ?? []).map((x) => [x.id, x]));
   const nextSoldier = byId(b.soldiers);
   const soldiers = a.soldiers.map((s): SoldierView => {
     const n = nextSoldier.get(s.id);
-    if (!n || !s.alive) return s;
+    if (!n) return s;
+    const remains = n.blastRemains && n.blastRemains.tick <= tick ? n.blastRemains : s.blastRemains;
+    if (!s.alive) return remains === s.blastRemains ? s : { ...s, blastRemains: remains };
+    if (!n.alive && n.deathTick !== undefined && n.deathTick <= tick) {
+      return remains === n.blastRemains ? n : { ...n, blastRemains: remains };
+    }
     return {
       ...s,
       x: lerp(s.x, n.x, t),
@@ -245,10 +255,18 @@ export function blendViews(a: WorldView, b: WorldView, t: number): WorldView {
         : {}),
     };
   });
-  // Soldiers who appear in `b` (spawned between the frames) show up halfway.
-  if (t >= 0.5) {
+  // New live soldiers appear halfway through the sample. A soldier who spawned and died
+  // inside the same sample instead shows their fallen state from its recorded tick.
+  if (t >= 0.5 || b.soldiers.length > a.soldiers.length) {
     const had = new Set(a.soldiers.map((s) => s.id));
-    for (const s of b.soldiers) if (!had.has(s.id)) soldiers.push(s);
+    for (const s of b.soldiers) {
+      if (had.has(s.id)) continue;
+      const present = s.deathTick === undefined ? t >= 0.5 : s.deathTick <= tick;
+      if (!present) continue;
+      soldiers.push(
+        s.blastRemains && s.blastRemains.tick > tick ? { ...s, blastRemains: undefined } : s,
+      );
+    }
   }
   const moving = <T extends { id: string; x: number; y: number }>(
     xs: readonly T[] | undefined,

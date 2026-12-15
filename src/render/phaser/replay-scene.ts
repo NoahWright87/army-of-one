@@ -173,7 +173,7 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
     this.player.seek(tick);
     this.view = this.player.view();
     this.prevView = this.view;
-    this.worldRenderer.onStep(this.view, this.view, null);
+    this.worldRenderer.onStep(this.view, this.view, null, true);
     this.moments = this.moments.filter((m) => m.tick <= tick);
     this.lastAction = this.player.tick;
     // A jump in time is a cut: the camera snaps to the new framing instead of gliding there.

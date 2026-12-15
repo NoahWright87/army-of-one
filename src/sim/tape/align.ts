@@ -25,7 +25,11 @@ export function alignToFrame(world: World, frame: WorldView): string | null {
       note(`${v.id} tape alive=${v.alive}, sim alive=${s.alive}`);
       continue;
     }
-    if (!v.alive) continue;
+    if (!v.alive) {
+      if (v.blastRemains) s.blastRemains = { ...v.blastRemains };
+      else delete s.blastRemains;
+      continue;
+    }
     const d = Math.hypot(s.x - v.x, s.y - v.y);
     if (d > 0) {
       if (d > 0.5) note(`${v.id} ${d.toFixed(1)} px off`);

@@ -52,6 +52,7 @@ export type SimEvent =
       radius: number;
       /** (03-a) Who set it off: a shooter's id, another mine's id, or its own id (proximity). */
       by?: string;
+      crater?: true;
     }
   /** (07-c) A grenade left a soldier's hand ([D37]). Recorders turn this into a `throw` action. */
   | {
@@ -102,6 +103,7 @@ export type SimEvent =
       x: number;
       y: number;
       radius: number;
+      crater?: true;
     }
   /** (07-c) Blast + fragments; `fragments` are the rays' end points, for the renderer. */
   | {
@@ -114,6 +116,8 @@ export type SimEvent =
       radius: number;
       fragments: { angle: number; hitX: number; hitY: number }[];
       mortar?: true;
+      /** A blast that scattered infantry remains leaves a crater even on paving. */
+      crater?: true;
     }
   | { kind: 'turretWindup'; tick: Tick; id: string; targetId: string }
   | { kind: 'interacted'; tick: Tick; by: SoldierId; targetId: string }

@@ -48,6 +48,11 @@ describe('ground scars', () => {
       { x: 192, crater: false },
       { x: 320, crater: false },
     ]);
+    scars.add({ ...blast(192, 64, 8), crater: true });
+    expect(scars.query(8, wholeMap).find((mark) => mark.x === 192)).toMatchObject({ crater: true });
+    expect(scars.query(7, wholeMap).find((mark) => mark.x === 192)).toMatchObject({
+      crater: false,
+    });
   });
 
   it('bounds the draw count with thousands of impacts and culls to the moving viewport', () => {

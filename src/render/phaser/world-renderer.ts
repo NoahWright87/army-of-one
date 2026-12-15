@@ -62,6 +62,7 @@ import {
   type ConcealmentPainter,
 } from '../terrain/concealment-art';
 import type { VehicleView, WorldView } from '../../sim/view';
+import { isExplosiveDeath } from '../../sim/entities/soldier';
 import type { DisplaySettings } from '../../ui/settings/display-settings';
 import { DEPTH } from '../depth';
 import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../event-cues';
@@ -119,6 +120,7 @@ interface Effect {
   baseScale: number;
   grow: number;
   animated?: boolean;
+  bloodTick?: number;
 }
 
 interface Tracer {
@@ -138,6 +140,7 @@ const RETICLE_MAX_R = 90;
 const DASH = 12;
 const DASH_TEXTURE = 'aoo_dash';
 const HIT_FLASH_MS = 90;
+const MAX_BLOOD_EFFECTS = 12;
 const TRACER_STYLE: Record<TracerStyle, { color: number; width: number; alpha: number }> = {
   live: { color: 0xffe066, width: 2, alpha: 0.95 },
   friendly: { color: 0xb5a47a, width: 1.5, alpha: 0.5 },
@@ -188,6 +191,7 @@ export class WorldRenderer {
   /** turretId → targetId while a windup is in progress (TurretView has no target field). */
   private readonly windupTargets = new Map<string, string>();
   private readonly effects: Effect[] = [];
+  private activeBlood = 0;
   private readonly tracers: Tracer[] = [];
   private pendingCues: Cue[] = [];
   private livePos: Vec2 | null = null;
@@ -509,6 +513,7 @@ export class WorldRenderer {
   onStep(prev: WorldView, cur: WorldView, liveId: string | null, quiet = false): void {
     this.cur = cur;
     this.prev = prev;
+    if (quiet) this.clearBlood();
     this.groundScars.record(cur.events);
     this.projectileTrails.record(cur.tick, projectilePositions(cur));
     for (const t of cur.turrets) if (t.state !== 'windup') this.windupTargets.delete(t.id);
@@ -528,8 +533,9 @@ export class WorldRenderer {
       if (c) this.pendingCues.push({ type: 'sound', key: 'sfx_capture', x: c.x, y: c.y, gain: 1 });
     }
     if (cur.events.length) {
-      for (const c of eventCues(cur.events, cueContextFromView(cur, liveId)))
-        this.pendingCues.push(c);
+      for (const c of eventCues(cur.events, cueContextFromView(cur, liveId))) {
+        if (!quiet || c.type !== 'blood') this.pendingCues.push(c);
+      }
     }
     this.speech.enabled = this.settings.speech !== false;
     this.speech.onStep(cur, liveId, this.lastPointer, this.now);
@@ -586,7 +592,8 @@ export class WorldRenderer {
       surface.setVisible(!rectContains(rect, viewer));
     }
     this.sounds.weatherGain = roof ? 1 : weatherHearing(this.map.weather, this.cur.tick);
-    this.flushCues(f.nowMs);
+    const tick = f.scarTick ?? this.cur.tick;
+    this.flushCues(f.nowMs, tick);
     for (const p of this.allPools) p.begin();
     this.overlayGfx.clear();
     this.hpGfx.clear();
@@ -613,7 +620,7 @@ export class WorldRenderer {
     this.drawGrenades(a, f);
 
     for (const p of this.allPools) p.end();
-    this.drawEffects(f.nowMs);
+    this.drawEffects(f.nowMs, tick);
     this.drawReticle(f.pointer, f.liveId);
     this.updateLoops();
     this.lastPointer = f.pointer;
@@ -884,11 +891,12 @@ export class WorldRenderer {
 
   // ---- cues ---------------------------------------------------------------------------------
 
-  private flushCues(nowMs: number): void {
+  private flushCues(nowMs: number, tick: number): void {
     if (this.pendingCues.length === 0) return;
     const cues = this.pendingCues;
     this.pendingCues = [];
     const r = this.opts.spriteRadius;
+    let bloodBounds: ReturnType<WorldRenderer['cameraView']> | undefined;
     for (const c of cues) {
       switch (c.type) {
         case 'tracer':
@@ -955,6 +963,27 @@ export class WorldRenderer {
         case 'hitFlash':
           this.hitFlashUntil.set(c.targetId, nowMs + HIT_FLASH_MS);
           break;
+        case 'blood': {
+          if (c.tick > tick) {
+            this.pendingCues.push(c);
+            break;
+          }
+          if (this.activeBlood >= MAX_BLOOD_EFFECTS) break;
+          const { x0, y0, x1, y1 } = (bloodBounds ??= this.cameraView(r * 2));
+          if (c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1) break;
+          this.spawnEffect(
+            'fx_blood_splatter',
+            c.x + Math.cos(c.angle) * r * 0.65,
+            c.y + Math.sin(c.angle) * r * 0.65,
+            nowMs,
+            165,
+            (r * 2.25) / fitPx('fx_blood_splatter'),
+            0.36,
+            c.angle,
+            c.tick,
+          );
+          break;
+        }
         case 'windup':
           this.windupTargets.set(c.turretId, c.targetId);
           break;
@@ -984,22 +1013,44 @@ export class WorldRenderer {
     scale: number,
     grow: number,
     rotation = 0,
+    bloodTick?: number,
   ): void {
     const obj = this.effectImages.take();
     obj.stop().setTexture(key).setPosition(x, y).setRotation(rotation).setScale(scale).setAlpha(1);
-    this.effects.push({ obj, startMs: nowMs, durationMs, baseScale: scale, grow });
+    this.effects.push({ obj, startMs: nowMs, durationMs, baseScale: scale, grow, bloodTick });
+    if (bloodTick !== undefined) this.activeBlood++;
   }
 
-  private drawEffects(nowMs: number): void {
+  private retireEffect(index: number): void {
+    const effect = this.effects[index]!;
+    effect.obj.stop();
+    this.effectImages.give(effect.obj);
+    this.effects.splice(index, 1);
+    if (effect.bloodTick !== undefined) this.activeBlood--;
+  }
+
+  private clearBlood(): void {
+    if (this.activeBlood) {
+      for (let i = this.effects.length - 1; i >= 0; i--) {
+        if (this.effects[i]!.bloodTick !== undefined) this.retireEffect(i);
+      }
+    }
+    for (let i = this.pendingCues.length - 1; i >= 0; i--) {
+      if (this.pendingCues[i]!.type === 'blood') this.pendingCues.splice(i, 1);
+    }
+  }
+
+  private drawEffects(nowMs: number, tick: number): void {
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i]!;
       const t = (nowMs - e.startMs) / e.durationMs;
       // Native animations start on Sprite.preUpdate (one frame after a cue is flushed).
       // Let completion retire them so the last frame is never clipped by the wall-clock timer.
-      if (e.animated ? !e.obj.anims.isPlaying : t >= 1) {
-        e.obj.stop();
-        this.effectImages.give(e.obj);
-        this.effects.splice(i, 1);
+      if (
+        (e.animated ? !e.obj.anims.isPlaying : t >= 1) ||
+        (e.bloodTick !== undefined && e.bloodTick > tick)
+      ) {
+        this.retireEffect(i);
         continue;
       }
       if (!e.animated) e.obj.setAlpha(1 - t * t).setScale(e.baseScale * (1 + e.grow * t));
@@ -1301,9 +1352,14 @@ export class WorldRenderer {
     const offset = cam.getWorldPoint(2, 3);
     const shadowDx = offset.x - origin.x;
     const shadowDy = offset.y - origin.y;
+    const tick = f.scarTick ?? this.cur.tick;
     for (let i = 0; i < soldiers.length; i++) {
-      const s = soldiers[i]!;
+      let s = soldiers[i]!;
       const prev = nearById(prevSoldiers, i, s.id);
+      if (s.deathTick !== undefined && tick < s.deathTick) {
+        if (!prev) continue;
+        s = prev;
+      }
       // Interpolated position as plain locals (no object per soldier per frame).
       let px = s.x;
       let py = s.y;
@@ -1341,8 +1397,14 @@ export class WorldRenderer {
       }
       const mini = pilotMiniature(s.roleId, s.role, s.alive, s.teammate);
       const vehicle = vehicleMiniature(s.roleId, s.role, s.alive);
+      const scattered =
+        mini &&
+        !s.alive &&
+        (s.blastRemains
+          ? s.blastRemains.tick <= tick
+          : s.deathTick === undefined && isExplosiveDeath(s.deathCause));
       const vBody = s.roleId === 'truck' || s.roleId === 'tank' ? VEHICLE_BODY[s.roleId] : 0;
-      const texture = vehicle?.hull ?? mini?.figure ?? v.texture;
+      const texture = scattered ? 'fx_blast_remains' : (vehicle?.hull ?? mini?.figure ?? v.texture);
       const visibility = s.alive
         ? Math.min(
             1,
@@ -1362,7 +1424,8 @@ export class WorldRenderer {
       const pose = mini && !s.alive ? corpsePose(px, py, s.deathDirection ?? s.facing, r) : null;
       const figureX = pose?.x ?? px;
       const figureY = pose?.y ?? py;
-      const figureFacing = pose?.facing ?? facing;
+      const figureFacing =
+        (scattered ? s.blastRemains?.direction : undefined) ?? pose?.facing ?? facing;
       if (vehicle) {
         v.label = null;
         const scale = (vBody * 2 * ENTRANCE.vehicleArtScale) / fitPx(vehicle.hull);
@@ -1410,14 +1473,16 @@ export class WorldRenderer {
             .setAlpha(opacity)
             .setDepth(v.depth - 0.1);
         }
-        this.miniatureShadows
-          .get(s.id)
-          .setTexture('mini_shadow_infantry')
-          .setPosition(figureX + shadowDx, figureY + shadowDy)
-          .setRotation(0)
-          .setScale(scale * (s.alive ? INFANTRY_BASE_SCALE : 0.8))
-          .setAlpha(opacity)
-          .setDepth(v.depth - 0.2);
+        if (!scattered) {
+          this.miniatureShadows
+            .get(s.id)
+            .setTexture('mini_shadow_infantry')
+            .setPosition(figureX + shadowDx, figureY + shadowDy)
+            .setRotation(0)
+            .setScale(scale * (s.alive ? INFANTRY_BASE_SCALE : 0.8))
+            .setAlpha(opacity)
+            .setDepth(v.depth - 0.2);
+        }
       }
       const spr = this.soldiers.get(s.id);
       // (06-c) Only touch what changed: most soldiers in a crowd (corpses, statics, waiting

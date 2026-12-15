@@ -457,6 +457,23 @@ export const IMAGE_ASSETS = {
     represents: 'Shallow crater left by a heavy blast in soft ground.',
     replacementBrief: `${TOPDOWN}. A small earthen depression, dark interior and broken rim.`,
   } satisfies ImageAssetDef,
+  fx_blood_splatter: {
+    kind: 'image',
+    file: 'finished/blood_splatter.png',
+    size: { w: 128, h: 128 },
+    status: 'final',
+    represents: 'Brief directional blood splatter from an infantry hit.',
+    replacementBrief: `${TOPDOWN}. Dark red splash and compact droplets facing right.`,
+  } satisfies ImageAssetDef,
+  fx_blast_remains: {
+    kind: 'image',
+    file: 'finished/blast_remains.png',
+    size: { w: 128, h: 128 },
+    fitPx: 100,
+    status: 'final',
+    represents: 'Scattered infantry remains and equipment after an explosion.',
+    replacementBrief: `${TOPDOWN}. Torn uniform and gear in a scattered patch of dark blood.`,
+  } satisfies ImageAssetDef,
   vehicle: img(
     'vehicle',
     96,

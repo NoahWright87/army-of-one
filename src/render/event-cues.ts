@@ -6,6 +6,9 @@ import { explosionVariation, type ExplosionSize } from '../content/explosions';
 import type { SoundKey } from '../content/assets';
 import type { SimEvent } from '../sim/events';
 import type { WorldView } from '../sim/view';
+import type { RoleId } from '../contracts/mission';
+import { isVehicleRole } from '../sim/entities/soldier';
+import { hash01 } from '../sim/core/hash';
 import { rectViewCenter } from './geometry';
 import { pointSegmentDistance } from './interp';
 
@@ -31,6 +34,7 @@ export type Cue =
       variation: number;
     }
   | { type: 'hitFlash'; targetId: string }
+  | { type: 'blood'; tick: number; x: number; y: number; angle: number }
   | { type: 'liveDamaged'; amount: number }
   | { type: 'windup'; turretId: string; targetId: string }
   | { type: 'sound'; key: SoundKey; x: number | null; y: number | null; gain: number }
@@ -43,7 +47,9 @@ export type EntityKind =
 export interface CueContext {
   liveId: string | null;
   kindOf(id: string): EntityKind | undefined;
-  positionOf(id: string): { x: number; y: number } | undefined;
+  positionOf(
+    id: string,
+  ): { x: number; y: number; roleId?: RoleId; visibility?: number } | undefined;
 }
 
 /** Shots passing within this distance of the live soldier count as incoming fire. */
@@ -53,7 +59,7 @@ export const SHAKE_DISTANCE = 500;
 
 export function cueContextFromView(view: WorldView, liveId: string | null): CueContext {
   const kinds = new Map<string, EntityKind>();
-  const pos = new Map<string, { x: number; y: number }>();
+  const pos = new Map<string, { x: number; y: number; roleId?: RoleId; visibility?: number }>();
   const add = (list: readonly { id: string; x: number; y: number }[], kind: EntityKind) => {
     for (const e of list) {
       kinds.set(e.id, kind);
@@ -163,8 +169,23 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
           out.push({ type: 'liveDamaged', amount: e.amount });
           out.push({ type: 'shake', intensity: 0.004, durationMs: 90 });
         }
-        if (ctx.kindOf(e.target) === 'soldier')
-          sound('sfx_hit', ctx.positionOf(e.target), isLive ? 1 : 0.5);
+        if (ctx.kindOf(e.target) === 'soldier') {
+          const p = ctx.positionOf(e.target);
+          sound('sfx_hit', p, isLive ? 1 : 0.5);
+          if (
+            e.amount > 0 &&
+            p &&
+            !isVehicleRole(p.roleId) &&
+            (isLive || (p.visibility ?? 1) >= 0.5)
+          ) {
+            const from = e.by ? ctx.positionOf(e.by) : undefined;
+            const angle =
+              from && (from.x !== p.x || from.y !== p.y)
+                ? Math.atan2(p.y - from.y, p.x - from.x)
+                : hash01(e.target + ':' + e.tick) * Math.PI * 2;
+            out.push({ type: 'blood', tick: e.tick, x: p.x, y: p.y, angle });
+          }
+        }
         break;
       }
       case 'soldierDied': {
