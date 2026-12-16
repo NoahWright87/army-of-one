@@ -71,7 +71,7 @@ import { rectViewCenter } from '../geometry';
 import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
 import { emptyVisual, soldierVisual } from '../soldier-style';
 import { pilotMiniature, corpsePose } from '../pilot-miniatures';
-import { vehicleMiniature } from '../vehicle-miniatures';
+import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { INFANTRY_BASE_SCALE, INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 import { flagHeights } from '../../sim/entities/capture-point';
 import { FreeList, KeyedPool } from './pool';
@@ -1418,15 +1418,15 @@ export class WorldRenderer {
       const figureY = pose?.y ?? py;
       const figureFacing =
         (scattered ? s.blastRemains?.direction : undefined) ?? pose?.facing ?? facing;
+      const vehicleScale = vehicle ? vehicleArtSize(vBody, s.roleId) / fitPx(vehicle.hull) : 0;
       if (vehicle) {
         v.label = null;
-        const scale = (vBody * 2 * ENTRANCE.vehicleArtScale) / fitPx(vehicle.hull);
         this.miniatureShadows
           .get(s.id)
           .setTexture(vehicle.shadow)
           .setPosition(px + shadowDx, py + shadowDy)
           .setRotation(0)
-          .setScale(scale)
+          .setScale(vehicleScale)
           .setAlpha(opacity)
           .setDepth(v.depth - 0.2);
         if (vehicle.turret) {
@@ -1438,7 +1438,7 @@ export class WorldRenderer {
             .setTexture(vehicle.turret)
             .setPosition(px, py)
             .setRotation(aim)
-            .setScale(scale)
+            .setScale(vehicleScale)
             .setAlpha(opacity)
             .setDepth(v.depth + 0.1);
           if (!this.applyHitFlash(turret, s.id, now)) this.clearTint(turret);
@@ -1464,8 +1464,9 @@ export class WorldRenderer {
       spr.setTexture(texture).setDepth(v.depth);
       if (spr.x !== figureX || spr.y !== figureY) spr.setPosition(figureX, figureY);
       if (spr.rotation !== figureFacing) spr.setRotation(figureFacing);
-      const scale =
-        (((vBody > 0 ? vBody : r) * 2) / fitPx(texture)) * (mini ? INFANTRY_FIGURE_SCALE : 1);
+      const scale = vehicle
+        ? vehicleScale
+        : ((r * 2) / fitPx(texture)) * (mini ? INFANTRY_FIGURE_SCALE : 1);
       if (spr.scaleX !== scale || spr.scaleY !== scale) spr.setScale(scale);
       if (spr.alpha !== opacity) spr.setAlpha(opacity);
       // (PHASE12-d) The role icon on the circle, upright so it reads at a glance.

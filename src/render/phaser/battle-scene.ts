@@ -22,7 +22,7 @@ import { WorldRenderer } from './world-renderer';
 import { arrivalPose, spawnAt } from '../run-in';
 import { ENTRANCE } from '../../content/tuning';
 import type { SpawnPointDef } from '../../sim/world/map';
-import { vehicleMiniature } from '../vehicle-miniatures';
+import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { DEPTH } from '../depth';
 import type { Vec2 } from '../../sim/core/vec';
 import { fitPx, type ImageKey } from '../../content/assets';
@@ -927,7 +927,7 @@ export class BattleScene extends Phaser.Scene {
       if (!at.visible) return;
       const drive = driveOf(this.world.tuning, roleId);
       if (vehicle && drive) {
-        const size = drive.bodyRadius * 2 * ENTRANCE.vehicleArtScale;
+        const size = vehicleArtSize(drive.bodyRadius, roleId);
         layer(
           'shadow',
           vehicle.shadow,
