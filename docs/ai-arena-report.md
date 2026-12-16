@@ -442,6 +442,7 @@ Rifle 10v10, tactics vs the old AI (100 fights each):
 | town | 60 % | 55 % |
 
 1v1 rifles with sandbags: shielded share of fighting time 39 % (Round 7: 44 %).
+Overall: tactics vs the old AI **68 % vs 25 %** (980 fights; Round 7: 67 / 28).
 Not done yet: soldiers moving on the map's say when idle (investigating a trail, hugging cover on
 patrol), danger-weighted paths, and folding the per-soldier hearing heat into the map.
 
