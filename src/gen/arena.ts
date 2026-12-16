@@ -9,9 +9,11 @@ import { DIFFICULTY } from '../content/difficulty';
 import { ROLES } from '../content/roles';
 import {
   DEFAULT_TUNING,
+  mergeDeep,
   WEATHER_TUNING,
   withTuning,
   type AiTactics,
+  type DeepPartial,
   type Tuning,
 } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
@@ -31,6 +33,7 @@ import {
 import { generateWeather } from './weather';
 import { arenaMines, arenaTerrain, ARENA_TERRAINS, type ArenaTerrain } from './arena-terrain';
 import { coveredFrom, type Behavior } from '../sim/ai/brain';
+import { forgetTeamTuning } from '../sim/ai/field';
 import type { SimEvent } from '../sim/events';
 import { driveOf, isEligible } from '../sim/entities/soldier';
 
@@ -104,6 +107,23 @@ export interface ArenaConfig {
   right: ArenaSide;
   /** Each kind of barrier, on neither, one or both halves (at its fixed spots). */
   barriers: Partial<Record<ArenaPiece['kind'], BarrierSides>>;
+  /** (2026-12) The Tuning tab's changes to the tactics AI (heat map included), for one or both sides. */
+  tune?: ArenaTune;
+}
+
+/** (2026-12) Values changed by hand in the arena's Tuning tab, on top of each side's preset. */
+export interface ArenaTune {
+  tactics: DeepPartial<AiTactics>;
+  /** Which side's soldiers use them (default both: the other side keeps its preset's). */
+  sides?: 'both' | 'left' | 'right';
+}
+
+/** The tuning a side's soldiers get from the Tuning tab (none if it isn't for that side). */
+export function sideTune(cfg: ArenaConfig, side: 'left' | 'right'): DeepPartial<AiTactics> {
+  const t = cfg.tune;
+  if (!t) return {};
+  const sides = t.sides ?? 'both';
+  return sides === 'both' || sides === side ? t.tactics : {};
 }
 
 /**
@@ -176,7 +196,15 @@ export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConf
   const size = (['small', 'large'] as const).find((k) => k === o.size);
   const terrain = ARENA_TERRAINS.find((k) => k === o.terrain);
   const mines = BARRIER_SIDES.find((k) => k === o.mines && k !== 'none');
+  const tune =
+    o.tune && typeof o.tune === 'object' && o.tune.tactics && typeof o.tune.tactics === 'object'
+      ? {
+          tactics: o.tune.tactics,
+          ...(o.tune.sides === 'left' || o.tune.sides === 'right' ? { sides: o.tune.sides } : {}),
+        }
+      : undefined;
   return {
+    ...(tune ? { tune } : {}),
     left: side(o.left, fallback.left),
     right: side(o.right, fallback.right),
     barriers,
@@ -257,17 +285,34 @@ export function presetSkill(
   p: ArenaPreset,
   tactics = false,
   more: Partial<AiTactics> = {},
+  /** (2026-12) The Tuning tab's values, merged in last (deeply). */
+  tune: DeepPartial<AiTactics> = {},
 ): Partial<Tuning['ai']> {
   const diff = DIFFICULTY[p === 'human' ? 'normal' : p].tuning.ai?.tactics ?? {};
   const tac: AiTactics = {
-    ...DEFAULT_TUNING.ai.tactics,
-    ...diff,
-    chase: { ...DEFAULT_TUNING.ai.tactics.chase, ...diff.chase },
-    field: { ...DEFAULT_TUNING.ai.tactics.field, ...diff.field },
+    ...mergeDeep(DEFAULT_TUNING.ai.tactics, diff),
     ...more,
     enabled: tactics,
   };
-  return { ...presetBase(p), tactics: tac };
+  return { ...presetBase(p), tactics: { ...mergeDeep(tac, tune), enabled: tactics } };
+}
+
+/** (2026-12) A side's AI skill in this setup (its preset, its knobs, the Tuning tab's values). */
+export function sideSkill(cfg: ArenaConfig, side: 'left' | 'right'): Partial<Tuning['ai']> {
+  const s = cfg[side];
+  return presetSkill(s.preset, s.tactics ?? true, s.tacticsTuning, sideTune(cfg, side));
+}
+
+/**
+ * (2026-12) The Tuning tab, live: gives a running fight's squads the setup's current skill (the
+ * heat map's own settings are read afresh). The fight carries on; only the AI's numbers change.
+ */
+export function retuneArenaWorld(world: World, cfg: ArenaConfig): void {
+  for (const sq of world.map.squads ?? []) {
+    if (sq.id !== 'left' && sq.id !== 'right') continue;
+    (sq as { skill?: Partial<Tuning['ai']> }).skill = sideSkill(cfg, sq.id);
+  }
+  forgetTeamTuning(world);
 }
 
 function presetBase(p: ArenaPreset): Partial<Tuning['ai']> {
@@ -406,7 +451,7 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
       id: side,
       ...(side === 'left' ? { team: 'player' as const } : {}),
       ...(s.dugIn ? { hold: true as const } : {}),
-      skill: presetSkill(s.preset, s.tactics ?? true, s.tacticsTuning),
+      skill: sideSkill(cfg, side),
       members: list.map((role, i) => ({
         role,
         position: at[i]!,
@@ -499,7 +544,13 @@ export function arenaState(world: World, maxTicks: Tick = secondsToTicks(180)): 
 }
 
 export function createArenaWorld(cfg: ArenaConfig, seed = 0, base?: Tuning): World {
-  const w = createWorld(arenaMap(cfg, seed), arenaTuning(base));
+  // (2026-12) The Tuning tab's values for both sides are the map's own too (its grid, how often
+  // soldiers write their presence).
+  const both = cfg.tune && (cfg.tune.sides ?? 'both') === 'both';
+  const tuning = both
+    ? withTuning(arenaTuning(base), { ai: { tactics: cfg.tune!.tactics } })
+    : arenaTuning(base);
+  const w = createWorld(arenaMap(cfg, seed), tuning);
   // Everyone awake and thinking from the first tick: no staggered wake-ups.
   // (PHASE24) Each soldier heads for a random rally point at GO (seeded), so both sides spread out
   // and run into each other.

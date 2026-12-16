@@ -304,6 +304,11 @@ const teamTunings = new WeakMap<
   { base: FieldTuning; teams: Partial<Record<SoldierTeam, FieldTuning>> }
 >();
 
+/** (2026-12) The squads' skill changed mid-fight (the arena's Tuning tab): read it afresh. */
+export function forgetTeamTuning(world: World): void {
+  teamTunings.delete(world);
+}
+
 /**
  * The field settings a team's map works by: the world's, with the team's first squad's skill on
  * top (a difficulty, the arena's knobs). Squads don't change in a battle, so it's read once.
@@ -357,11 +362,58 @@ function friendly(
   scale: number,
   ft: FieldTuning,
 ): void {
-  if (s.drive) return;
   const tick = world.state.tick;
   const [kd, ko] = keeps(ft);
+  // (2026-12) Its role's ring of opportunity ("it's got my back": a Sniper wide, a Shield tight).
+  const ring = ft.roleRings?.[s.roleId ?? 'rifleman'];
+  if (ring && ring.opportunity !== 0 && ring.outerMeters > 0) {
+    band(
+      h,
+      layer,
+      s,
+      meters(ring.innerMeters),
+      meters(ring.outerMeters),
+      tick,
+      kd,
+      ko,
+      ring.opportunity * scale,
+    );
+  }
+  if (s.drive) return;
   disc(h, layer, s, meters(ft.crowdMeters), tick, kd, ko, ft.crowdDanger * scale, 0);
   disc(h, layer, s, meters(ft.supportMeters), tick, kd, ko, -ft.supportDanger * scale, 0);
+}
+
+/**
+ * Opportunity `o` (every reach) in a ring from `inner` to `outer` round `at`, fading out over half
+ * a cell either side (so a thin ring still shows on the grid).
+ */
+function band(
+  h: HeatMaps,
+  layer: HeatLayer,
+  at: Vec2,
+  inner: number,
+  outer: number,
+  tick: Tick,
+  kd: number,
+  ko: number,
+  o: number,
+): void {
+  const soft = h.cell / 2;
+  const r = outer + soft;
+  const c0 = Math.max(0, Math.floor((at.x - r) / h.cell));
+  const c1 = Math.min(h.cols - 1, Math.floor((at.x + r) / h.cell));
+  const r0 = Math.max(0, Math.floor((at.y - r) / h.cell));
+  const r1 = Math.min(h.rows - 1, Math.floor((at.y + r) / h.cell));
+  for (let row = r0; row <= r1; row++) {
+    for (let c = c0; c <= c1; c++) {
+      const d = Math.hypot((c + 0.5) * h.cell - at.x, (row + 0.5) * h.cell - at.y);
+      const off = Math.max(inner - d, d - outer, 0);
+      const k = 1 - off / soft;
+      if (k <= 0) continue;
+      add(layer, row * h.cols + c, tick, kd, ko, 0, o * k, o * k, o * k);
+    }
+  }
 }
 
 /**
@@ -529,6 +581,8 @@ interface View extends Field {
   world: World;
   side: SoldierTeam;
   team: TeamHeat;
+  /** Where the team's spotted foes are, this tick (undefined: not worked out yet). */
+  threat?: Vec2 | null;
 }
 
 const views = new WeakMap<TeamHeat, View>();
@@ -563,6 +617,7 @@ export function fieldOf(world: World, side: SoldierTeam): Field | null {
     f.walk.fill(0);
     f.tick = tick;
     f.world = world;
+    f.threat = undefined;
     f.peak = world.tuning.ai.tactics.field.unit;
   }
   return f;
@@ -584,30 +639,133 @@ function ensure(field: Field, i: number): void {
   const both = (j: number, keep: number) =>
     valueAt(team.world, i, j, tick, keep) + valueAt(team.shared, i, j, tick, keep);
   f.danger[i] = Math.max(0, both(0, kd)) + mineDanger(world, side, p);
-  // (2026-12) Cover is always a little worth having, enemy or not (more the more it stops).
-  const base = coverWorth(world, p) * ft.coverOpportunity * ft.unit;
+  // (2026-12) Cover is always a little worth having, enemy or not (more the more it stops);
+  // directional: only cover facing the foes the team has spotted lately.
+  let base = 0;
+  if (ft.coverOpportunity > 0) {
+    if (ft.coverDirectional && f.threat === undefined) f.threat = teamThreat(world, side);
+    const toward = ft.coverDirectional ? f.threat : undefined;
+    base = coverWorth(world, p, toward) * ft.coverOpportunity * ft.unit;
+  }
   f.opp[0][i] = Math.max(0, both(1, ko)) + base;
   f.opp[1][i] = Math.max(0, both(2, ko)) + base;
   f.opp[2][i] = Math.max(0, both(3, ko)) + base;
 }
 
 /**
- * (2026-12) How good a firing spot `p` is for its cover, whatever the direction: (1 + the share of
- * bullets the best cover it could fire over stops) × (1 + a trench's dodge) − 1. 0: none.
+ * (2026-12) How good a firing spot `p` is for its cover: (1 + the share of bullets the best cover
+ * it could fire over stops) × (1 + a trench's dodge) − 1. 0: none. With `toward`, only cover
+ * between `p` and it (within ±20°) counts; null: no direction known, so no cover counts (a
+ * trench's rim still does: it faces every way). Undefined: any direction.
  */
-function coverWorth(world: World, p: Vec2): number {
+export function coverWorth(world: World, p: Vec2, toward?: Vec2 | null): number {
   const t = world.tuning;
   const reach = t.cover.fireOverDistance + meters(t.ai.tactics.field.cellMeters) * 0.5;
   let best = 0;
-  for (const piece of standingCover(world)) {
-    if (piece.bullet >= t.cover.fireOverBelow || piece.bullet <= best) continue;
-    const r = piece.rect;
-    const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));
-    const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.h));
-    if (Math.hypot(dx, dy) <= reach) best = piece.bullet;
+  if (toward === undefined) {
+    for (const piece of standingCover(world)) {
+      if (piece.bullet >= t.cover.fireOverBelow || piece.bullet <= best) continue;
+      const r = piece.rect;
+      const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));
+      const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.h));
+      if (Math.hypot(dx, dy) <= reach) best = piece.bullet;
+    }
+  } else if (toward && distance(p, toward) > 1) {
+    const a = Math.atan2(toward.y - p.y, toward.x - p.x);
+    const cover = standingCover(world);
+    for (const off of [-0.35, 0, 0.35]) {
+      const dir = { x: Math.cos(a + off), y: Math.sin(a + off) };
+      for (const x of coverCrossings(cover, p, dir, reach, t, 'bullet', false)) {
+        if (x.piece.bullet < t.cover.fireOverBelow) best = Math.max(best, x.piece.bullet);
+      }
+    }
   }
   const rim = trenchAt(world.map.concealment, p) ? t.concealment.trench.dodge : 0;
   return (1 + best) * (1 + rim) - 1;
+}
+
+/**
+ * (2026-12) Where the team's trouble is: the middle of the foes it spotted within
+ * `field.threatMemorySeconds` (null: none lately).
+ */
+export function teamThreat(world: World, side: SoldierTeam): Vec2 | null {
+  const team = world.state.heat?.teams[side];
+  if (!team) return null;
+  const ft = teamTuning(world, side);
+  const since = world.state.tick - secondsToTicks(ft.threatMemorySeconds);
+  let x = 0;
+  let y = 0;
+  let n = 0;
+  for (const o of world.state.soldiers) {
+    if (!o.alive || teamOf(o) === side) continue;
+    const at = team.spotted[o.id];
+    if (at === undefined || at < since) continue;
+    x += o.x;
+    y += o.y;
+    n++;
+  }
+  return n > 0 ? { x: x / n, y: y / n } : null;
+}
+
+/**
+ * (2026-12) Out of combat: the best spot for `s` within `field.idleMeters` of `anchor` (its
+ * waypoint): cover facing `toward` × `idleCover`, minus danger (its friends' crowding included)
+ * × `idleDanger`, minus being close to a squadmate or a spot one is headed for, and a little for
+ * straying from the anchor. Null when the field is off or nothing beats staying by `idleGain`
+ * (with `fromHere`: where it stands is a candidate; else it always picks one).
+ */
+export function idleSpot(
+  world: World,
+  s: SoldierState,
+  anchor: Vec2,
+  toward: Vec2 | null,
+  fromHere: boolean,
+): Vec2 | null {
+  const side = teamOf(s);
+  const f = fieldOf(world, side);
+  if (!f) return null;
+  const ft = sideTuningFor(world, s);
+  const R = Math.max(f.cell, meters(ft.idleMeters));
+  const space = world.tuning.ai.roamSpacing;
+  const others: Vec2[] = [];
+  for (const a of world.state.soldiers) {
+    if (a === s || !a.alive || teamOf(a) !== side || distance(a, anchor) > R + space * 2) continue;
+    others.push(a);
+    if (a.ai?.roamSpot) others.push(a.ai.roamSpot);
+    if (a.ai?.idle) others.push(a.ai.idle);
+  }
+  const score = (p: Vec2, i: number): number => {
+    let v = ft.idleCover * coverWorth(world, p, toward) - ft.idleDanger * (dangerAt(f, i) / f.peak);
+    for (const o of others) {
+      const d = distance(o, p);
+      if (d < space) v -= ((space - d) / space) * 1.5;
+    }
+    return v - (0.1 * distance(p, anchor)) / R;
+  };
+  const span = Math.ceil(R / f.cell);
+  const c0 = Math.floor(anchor.x / f.cell);
+  const r0 = Math.floor(anchor.y / f.cell);
+  let best: Vec2 | null = null;
+  let bestScore = -Infinity;
+  for (let r = r0 - span; r <= r0 + span; r++) {
+    if (r < 0 || r >= f.rows) continue;
+    for (let c = c0 - span; c <= c0 + span; c++) {
+      if (c < 0 || c >= f.cols) continue;
+      const i = r * f.cols + c;
+      if (!walkableCell(f, i)) continue;
+      const p = cellPoint(f, i);
+      if (distance(p, anchor) > R) continue;
+      const v = score(p, i);
+      if (v > bestScore) {
+        bestScore = v;
+        best = p;
+      }
+    }
+  }
+  if (!best || !fromHere) return best;
+  const here = cellIndex(f, s);
+  if (here < 0 || !walkableCell(f, here)) return best;
+  return bestScore > score(s, here) + ft.idleGain ? best : null;
 }
 
 /** Known mines near `p` (the player's side knows mines it can see or has spotted). */

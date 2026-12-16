@@ -22,6 +22,7 @@ import {
 import { ARENA_SCENARIOS, judgeScenario, type ArenaScenario } from '../../gen/arena-scenarios';
 import type { RoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
+import { TUNING_CSS, TuningTab } from './tuning-tab';
 
 /** (2026-12, [D202]) What the 🌡 draws: one side's danger, opportunity, or the edge between them. */
 export type HeatMode = 'both' | 'danger' | 'opportunity' | 'edge';
@@ -41,6 +42,8 @@ export interface ArenaPanelActions {
   batch(n: number): Promise<ArenaBatch>;
   /** (2026-12, [D202]) Debug: draw this side's battlefield field (danger, opportunity, spots). */
   heat(view: HeatView | null): void;
+  /** (2026-12) The Tuning tab changed the AI's numbers: apply them to the running fight, save. */
+  tune(cfg: ArenaConfig): void;
 }
 
 /** Barrier buttons: an icon per kind ([D142]). */
@@ -114,6 +117,17 @@ export class ArenaPanel {
   private scenario: ArenaScenario | null = null;
   /** Whose battlefield field is drawn (a view setting, not part of the fight). */
   private heatView: HeatView | null = null;
+  /** (2026-12) Setup (sides, ground, GO) or the Tuning tab (the AI's numbers, live). */
+  private page: 'setup' | 'tuning' = 'setup';
+  private readonly tuning = new TuningTab(
+    () => this.cfg,
+    (tune) => {
+      if (tune) this.cfg.tune = tune;
+      else delete this.cfg.tune;
+      this.actions.tune(this.cfg);
+      this.render();
+    },
+  );
 
   constructor(
     host: HTMLElement,
@@ -121,7 +135,7 @@ export class ArenaPanel {
     private readonly actions: ArenaPanelActions,
     private readonly links: readonly { label: string; href: string; here?: boolean }[],
   ) {
-    injectStyle('aoo-arena', css);
+    injectStyle('aoo-arena', css + TUNING_CSS);
     this.cfg = structuredClone(initial);
     host.append(this.root);
     this.render();
@@ -163,7 +177,24 @@ export class ArenaPanel {
         nav.append(a);
       }
     }
-    r.append(nav, this.scenarioRow(), this.side('left'), this.side('right'));
+    r.append(nav);
+    const pages = el('div', 'tabs top');
+    for (const pg of ['setup', 'tuning'] as const) {
+      const b = el('button', pg === this.page ? 'on' : '', str(`arena.page.${pg}`));
+      b.onclick = () => {
+        this.page = pg;
+        this.render();
+      };
+      pages.append(b);
+    }
+    r.append(pages);
+    if (this.page === 'tuning') {
+      // The fight keeps running and drawing (🌡 too): GO, speed and the score stay at hand.
+      r.append(this.heatRow(), this.tuning.render(), this.playRow(), this.scoreEl, this.tallyEl);
+      this.batchRow(r);
+      return;
+    }
+    r.append(this.scenarioRow(), this.side('left'), this.side('right'));
 
     // Barriers ([D142]): each kind at its fixed spots, off / left / right / both halves.
     const tools = el('div', 'tools');
@@ -257,6 +288,18 @@ export class ArenaPanel {
     groundOptions.append(waterLabel);
     r.append(groundOptions);
 
+    r.append(this.playRow(), this.scoreEl, this.tallyEl);
+    this.batchRow(r);
+  }
+
+  /** (2026-12) On the Tuning tab: each side's 🌡, to see what the numbers do. */
+  private heatRow(): HTMLElement {
+    const row = el('div', 'row');
+    for (const which of ['left', 'right'] as const) row.append(this.heatButton(which, true));
+    return row;
+  }
+
+  private playRow(): HTMLElement {
     const row = el('div', 'row');
     const go = el('button', 'go', '▶ GO');
     go.onclick = () => this.actions.go();
@@ -276,8 +319,10 @@ export class ArenaPanel {
       b.onclick = () => this.actions.speed(x);
       row.append(b);
     }
-    r.append(row, this.scoreEl, this.tallyEl);
+    return row;
+  }
 
+  private batchRow(r: HTMLElement): void {
     const brow = el('div', 'row');
     const batch = el('button', '', `🎲 ×20`);
     batch.title = str('arena.batch');
@@ -367,22 +412,7 @@ export class ArenaPanel {
       this.render();
     };
     head.append(dug);
-    // (2026-12, [D202]) This side's field: red and blue stripes (danger, opportunity), rings on spots.
-    // Each tap: both → danger → opportunity → edge → off.
-    const shown = this.heatView?.side === which ? this.heatView.mode : null;
-    const heat = el(
-      'button',
-      shown ? 'on' : '',
-      `🌡 ${str(shown ? `arena.heat.${shown}` : 'arena.heat.off')}`,
-    );
-    heat.title = str('arena.heat');
-    heat.onclick = () => {
-      const next = shown ? HEAT_MODES[HEAT_MODES.indexOf(shown) + 1] : 'both';
-      this.heatView = next ? { side: which, mode: next } : null;
-      this.actions.heat(this.heatView);
-      this.render();
-    };
-    head.append(heat);
+    head.append(this.heatButton(which));
     if (which === 'right') {
       // Mirror match-ups in one tap: Red gets Blue's troops (its own preset and brain stay).
       const copy = el('button', '', '=🟦');
@@ -420,6 +450,27 @@ export class ArenaPanel {
     }
     box.append(grid);
     return box;
+  }
+
+  /**
+   * (2026-12, [D202]) A side's field: red and blue stripes (danger, opportunity), rings on spots.
+   * Each tap: both → danger → opportunity → edge → off.
+   */
+  private heatButton(which: 'left' | 'right', tagged = false): HTMLElement {
+    const shown = this.heatView?.side === which ? this.heatView.mode : null;
+    const heat = el(
+      'button',
+      shown ? 'on' : '',
+      `${tagged ? (which === 'left' ? '🟦' : '🟥') : ''}🌡 ${str(shown ? `arena.heat.${shown}` : 'arena.heat.off')}`,
+    );
+    heat.title = str('arena.heat');
+    heat.onclick = () => {
+      const next = shown ? HEAT_MODES[HEAT_MODES.indexOf(shown) + 1] : 'both';
+      this.heatView = next ? { side: which, mode: next } : null;
+      this.actions.heat(this.heatView);
+      this.render();
+    };
+    return heat;
   }
 
   destroy(): void {

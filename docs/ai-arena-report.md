@@ -608,6 +608,42 @@ Second rank in trenches looked bad (9–21), but 30 more fights on other seeds g
 movement in every column. Shotgunners indoors vs old-AI riflemen: 17–9 (tactics off: 15–15);
 the test there now plays 16 fights, 8 was too noisy.
 
+## Round 13: out of combat, directional cover, the Tuning tab ([D206])
+
+Roaming soldiers pick their spot near each waypoint from the heat map (cover facing the threat,
+away from squadmates), and cover's standing bonus (0.15) counts only cover facing foes the team
+spotted lately.
+
+Soldiers waiting at a waypoint, rifle 8v8, 4 fights per ground (share of samples):
+
+| Ground | within 1.5 m of a squadmate: before | after | mean nearest squadmate: before | after | near cover: before | after |
+|---|---|---|---|---|---|---|
+| rubble | 76 % | 31 % | 1.7 m | 2.8 m | 52 % | 58 % |
+| town | 76 % | 13 % | 1.5 m | 3.6 m | 84 % | 67 % |
+| trenches | 79 % | 22 % | 1.4 m | 2.7 m | — | — |
+| woods | 72 % | 29 % | 2.1 m | 2.7 m | — | — |
+
+("Near cover" counts any cover in any direction; in town they now pick the side facing the
+threat, which that count doesn't reward.)
+
+Rifle 10v10 vs the old AI, 30 fights per ground:
+
+| Ground | before | out-of-combat spots off | all of round 13 |
+|---|---|---|---|
+| open | 100 % | 100 % | 100 % |
+| woods | 100 % | 100 % | 100 % |
+| rubble | 90 % | 100 % | 97 % |
+| trenches | 67 % | 63 % | 80 % |
+| indoors | 53 % | 67 % | 70 % |
+| town | 93 % | 87 % | 87 % |
+
+Mirror (left the defaults before the cover bonus, right a variant): spots off 18–12, 12–15,
+18–10, 18–12, 10–20, 9–7; cover bonus facing the threat 14–15, 20–8, 14–14, 11–19, 12–17,
+12–12; any direction 14–15, 20–8, 14–16, 14–16, 17–13, 13–7. Woods has no cover, so its 20–8
+is the same rules on both sides: the seat noise at 30 fights is that large. None of these is a
+clear win or loss on its own; the cover bonus facing the threat no longer loses indoors and in
+town as the any-direction one does.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

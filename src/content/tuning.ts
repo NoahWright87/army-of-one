@@ -2,6 +2,15 @@ import type { RoleId } from '../contracts/mission';
 import type { CoverMaterial } from '../sim/world/map';
 import { meters } from './units';
 
+/** (2026-12) A soldier's ring of opportunity for its own side (see `field.roleRings`). */
+export interface RoleRing {
+  opportunity: number;
+  innerMeters: number;
+  outerMeters: number;
+}
+
+const NO_RING: RoleRing = { opportunity: 0, innerMeters: 2, outerMeters: 5 };
+
 export const EMOTE_COUNTDOWN_BEAT_SECONDS = 1; // TUNE
 
 /**
@@ -273,6 +282,31 @@ export interface AiTactics {
     investigate: boolean;
     investigateDanger: number;
     investigateCourage: number;
+    /**
+     * (2026-12) `coverOpportunity` and the out-of-combat spots count only cover facing the threat
+     * (foes the team spotted within `threatMemorySeconds`; out of combat with none, the way it
+     * faces). Off: any cover, any direction.
+     */
+    coverDirectional: boolean;
+    threatMemorySeconds: number;
+    /**
+     * (2026-12) Out of combat (roaming, holding), every `idleEverySeconds` a soldier picks the
+     * best spot within `idleMeters` of its waypoint: cover facing the threat × `idleCover`, minus
+     * danger (friends' crowding included) × `idleDanger`. It moves only for a spot `idleGain`
+     * better than where it stands.
+     */
+    idleSpots: boolean;
+    idleEverySeconds: number;
+    idleMeters: number;
+    idleCover: number;
+    idleDanger: number;
+    idleGain: number;
+    /**
+     * (2026-12) Each soldier, per second, writes opportunity into its own team's map in a ring
+     * from `innerMeters` to `outerMeters` around it, by role (a Sniper's wide ring: "it's got my
+     * back"; a Shield's tight one: stack up behind it). 0: none.
+     */
+    roleRings: Record<RoleId, RoleRing>;
   };
   /** A wall's or rock's corner counts as cover (hidden, then pot shots past the edge). */
   corners: boolean;
@@ -1724,7 +1758,7 @@ export const DEFAULT_TUNING: Tuning = {
         shortStepMeters: 0, // TUNE (a step mid-fight cost wins: open 80→71%, indoors 50→24%)
         tuckMeters: 3, // TUNE
         braceOpportunity: 1, // TUNE (2026-12, owner): × (1 + the share it stops)
-        coverOpportunity: 0, // TUNE (2026-12): 0.15 lost indoors and in town (windows face any way); try a directional one
+        coverOpportunity: 0.15, // TUNE (2026-12): facing the threat only (`coverDirectional`); any way lost indoors and in town
         stayCovered: false, // TUNE: true lost ground in town and rubble
         onlyWhenMoving: true, // TUNE
         safeMaxDanger: 0.15, // TUNE: ÷ the unit (nothing fades to exactly 0)
@@ -1744,6 +1778,31 @@ export const DEFAULT_TUNING: Tuning = {
         investigate: true, // [D203]
         investigateDanger: 0.5, // TUNE: ÷ the unit
         investigateCourage: 2, // TUNE
+        coverDirectional: true, // (2026-12) owner: try cover facing the threat
+        threatMemorySeconds: 10, // TUNE
+        idleSpots: true, // (2026-12) owner: spread out and hug cover out of combat
+        idleEverySeconds: 3, // TUNE
+        idleMeters: 4, // TUNE
+        idleCover: 1, // TUNE
+        idleDanger: 2, // TUNE
+        idleGain: 0.1, // TUNE
+        // TUNE (2026-12): all off; the owner tries values in the arena's Tuning tab.
+        roleRings: {
+          rifleman: { ...NO_RING },
+          smg: { ...NO_RING },
+          grenadier: { ...NO_RING },
+          gunner: { ...NO_RING },
+          sniper: { ...NO_RING, innerMeters: 6, outerMeters: 14 },
+          scout: { ...NO_RING },
+          engineer: { ...NO_RING },
+          mortar: { ...NO_RING },
+          medic: { ...NO_RING },
+          shield: { ...NO_RING, innerMeters: 0.5, outerMeters: 2 },
+          shotgun: { ...NO_RING },
+          bazooka: { ...NO_RING },
+          truck: { ...NO_RING, innerMeters: 3, outerMeters: 6 },
+          tank: { ...NO_RING, innerMeters: 3, outerMeters: 7 },
+        },
       },
       corners: true, // TUNE: [D194] corners stop 80 % of bullets; with them on the tactics AI won indoors 51 % (was 33 %)
       dodgeGuns: true,
@@ -1891,6 +1950,11 @@ export const DEFAULT_TUNING: Tuning = {
 /** Deep-merges partial overrides onto a tuning object (used by tests and the settings panel). */
 export function withTuning(base: Tuning, overrides: DeepPartial<Tuning>): Tuning {
   return deepMerge(base, overrides) as Tuning;
+}
+
+/** `base` with `over` merged in, deeply (a fresh copy; `base` is untouched). */
+export function mergeDeep<T>(base: T, over: DeepPartial<T> | undefined): T {
+  return deepMerge(base, over) as T;
 }
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };

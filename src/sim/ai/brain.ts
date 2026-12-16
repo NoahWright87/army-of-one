@@ -65,10 +65,12 @@ import {
   dangerAt as fieldDanger,
   dangerNear,
   fieldOf,
+  idleSpot,
   investigateSpot,
   noteFoe,
   sideTuningFor,
   stepField,
+  teamThreat,
 } from './field';
 import {
   coverHop,
@@ -166,6 +168,11 @@ export interface AiState {
   wounded?: boolean;
   /** (2026-12) Wounded, following a healthy group from a few metres behind: where it goes. */
   rank?: Vec2;
+  /** (2026-12) Out of combat: the spot near its waypoint it picked from the heat map, and when. */
+  idle?: Vec2;
+  idleTick?: number;
+  /** The waypoint spot it last refined (so it's refined once per waypoint on the way there). */
+  idleRoam?: Vec2;
   /** (PHASE17) Outnumbering its target's side: rushing in ([D137]). */
   rushing?: boolean;
   /**
@@ -1110,6 +1117,46 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       dest = !cautious && distance(s, ai.home) > arriveRadius(s, 24) ? ai.home : null;
       if (ai.rank) dest = distance(s, ai.rank) > arriveRadius(s, 40) ? ai.rank : null;
       break;
+  }
+  // (2026-12) Out of combat, roaming: hug cover facing the threat and spread out near its waypoint, by
+  // the heat map, looked at every `field.idleEverySeconds` (and once per waypoint on the way).
+  const ti = tac?.field;
+  const idleOk =
+    !!ti?.enabled &&
+    ti.idleSpots &&
+    fieldOn(world) &&
+    !s.drive &&
+    !p.targetPos &&
+    !ai.rank &&
+    !holdsPost(world, ai) &&
+    // Waypoints only: a guard post is where its level's designer put it (an ambush in a bush).
+    best === 'roam' &&
+    !!squad?.rally?.length;
+  if (!idleOk) {
+    delete ai.idle;
+  } else {
+    const anchor = lent ? null : squad!.rally![ai.roamIdx ?? 0]!;
+    const toward = idleToward(world, s, ai);
+    if (dest && ai.roamSpot && anchor) {
+      // On the way to a waypoint: the spot there, picked once.
+      delete ai.idle;
+      const done = ai.idleRoam && distance(ai.idleRoam, ai.roamSpot) < 1;
+      if (!done && anchor) {
+        const at = idleSpot(world, s, anchor, toward, false);
+        if (at) ai.roamSpot = { x: at.x, y: at.y };
+        ai.idleRoam = { ...ai.roamSpot };
+        ai.idleTick = tick;
+        dest = ai.roamSpot;
+      }
+    } else if (anchor && !dest) {
+      // Waiting there: now and then, a better spot near.
+      if (tick - (ai.idleTick ?? -1e9) >= secondsToTicks(ti!.idleEverySeconds)) {
+        ai.idleTick = tick;
+        const at = idleSpot(world, s, anchor, toward, true);
+        if (at) ai.idle = { x: at.x, y: at.y };
+      }
+      if (ai.idle) dest = distance(s, ai.idle) > arriveRadius(s, 12) ? ai.idle : null;
+    }
   }
   // (2026-12, [D202]) The field says where: the best spot to fight from in reach, or (falling
   // back, hurt or outnumbered) the safest one near, not a far rally point.
@@ -2372,6 +2419,17 @@ function rankSpot(world: World, s: SoldierState, threat: Vec2 | null, tac: AiTac
   }
   const len = Math.hypot(dx, dy) || 1;
   return { x: cx + (dx / len) * back, y: cy + (dy / len) * back };
+}
+
+/**
+ * (2026-12) Out of combat, which way cover should face: where it last saw a foe, else where its
+ * team spotted foes lately, else ahead (the way it faces).
+ */
+function idleToward(world: World, s: SoldierState, ai: AiState): Vec2 {
+  if (ai.lastSeen) return ai.lastSeen;
+  const t = teamThreat(world, teamOf(s));
+  if (t) return t;
+  return { x: s.x + Math.cos(s.facing) * meters(10), y: s.y + Math.sin(s.facing) * meters(10) };
 }
 
 /**

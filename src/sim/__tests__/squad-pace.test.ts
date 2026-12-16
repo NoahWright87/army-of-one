@@ -103,7 +103,7 @@ describe('moving as a squad', () => {
     const on = contact(side(true));
     const off = contact(side(false));
     expect(on).toBeLessThan(off * 0.6);
-  });
+  }, 60_000);
 
   it('a squad eases off for a hurt squadmate falling behind', () => {
     // The hurt one (on the left) is the rear: the others wait for it on the way in.

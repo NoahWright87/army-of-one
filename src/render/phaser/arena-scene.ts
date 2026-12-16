@@ -12,6 +12,7 @@ import {
   arenaState,
   arenaStep,
   createArenaWorld,
+  retuneArenaWorld,
   type ArenaConfig,
   type ArenaState,
 } from '../../gen/arena';
@@ -107,6 +108,12 @@ export class ArenaScene extends Phaser.Scene {
   /** Shows a fresh fight for this setup (not running). */
   loadFight(cfg: ArenaConfig, seed: number, go = false): void {
     this.scene.restart({ cfg, seed, go });
+  }
+
+  /** (2026-12) The Tuning tab: the running fight's AI takes the setup's numbers, carrying on. */
+  retune(cfg: ArenaConfig): void {
+    if (this.data0) this.data0 = { ...this.data0, cfg };
+    if (this.world) retuneArenaWorld(this.world, cfg);
   }
 
   go(): void {

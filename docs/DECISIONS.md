@@ -1185,6 +1185,18 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   takes the safest spot a step from there, keeps shooting and still backs off what it can't take;
   it rejoins the front at 55 % as before. Below 40 % it gets out and heals first: tagging along
   straight away lost fights in town (the hurt died instead of coming back healed).
+- **[D206] Out of combat, cover facing the threat, and tuning by hand** (owner, 2026-12).
+  **Out of combat** a roaming soldier reads the heat map too: the spot it walks to at each
+  waypoint, and every 3 s while it waits there, is the best within 4 m: cover facing the threat
+  (where it last saw a foe, else foes its team spotted in the last 10 s, else the way it faces),
+  minus danger (friends' crowding included), minus standing close to a squadmate or a spot one
+  is headed for (`field.idle*`). Soldiers at a guard post stay where the level put them. **Cover's
+  standing bonus** is back at 0.15, counting only cover between the spot and the foes the team
+  spotted lately (`coverDirectional`); with none known it counts nothing. **Role rings**
+  (`field.roleRings`): each soldier writes opportunity for its own side in a ring round it, by
+  role; all 0 for now, for the owner to try. **The arena's 🎛 Tuning tab** changes every heat
+  map, courage, spot, out-of-combat and tactics number (and the rings) for both sides or one,
+  live in the running fight, saved with the setup and used by 🎲.
 
 ## Platform & process
 

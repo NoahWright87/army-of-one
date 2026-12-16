@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { arenaStep, createArenaWorld, type ArenaConfig } from '../../gen/arena';
 import { DEFAULT_TUNING } from '../../content/tuning';
-import { cellIndex, dangerAt, fieldOf, noteFoe, oppAt, stepField } from '../ai/field';
+import { cellIndex, dangerAt, fieldOf, idleSpot, noteFoe, oppAt, stepField } from '../ai/field';
 import type { BulletEntity } from '../combat/shots';
 import { hashState } from '../core/hash';
 import type { SquadDef } from '../world/map';
@@ -184,7 +184,9 @@ describe('heat map ([D202])', () => {
     const opp = (material: 'sandbags' | 'fence', enemy: boolean) => {
       const cover = [{ id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material }];
       const w = world(arena({ squads: [squad], cover }), {
-        ai: { tactics: { enabled: true, field: { coverOpportunity: 0.15 } } },
+        ai: {
+          tactics: { enabled: true, field: { coverOpportunity: 0.15, coverDirectional: false } },
+        },
       });
       if (enemy) soldierAt(w, { x: 500, y: 250 });
       stepField(w, []);
@@ -198,5 +200,70 @@ describe('heat map ([D202])', () => {
     stepField(w, []);
     const f = fieldOf(w, 'enemy')!;
     expect(oppAt(f, 1, cellIndex(f, { x: 500, y: 660 }))).toBe(0);
+  });
+
+  it('directional cover: only cover facing foes the team spotted lately counts', () => {
+    // The bonus alone: with it at 0.15 less with it at 0 (the enemy's own presence cancels out).
+    const bonus = (spotted: boolean, at: { x: number; y: number }) => {
+      const read = (coverOpportunity: number) => {
+        const cover = [
+          { id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material: 'sandbags' as const },
+        ];
+        const w = world(arena({ squads: [squad], cover }), {
+          ai: { tactics: { enabled: true, field: { coverOpportunity } } },
+        });
+        const me = soldierAt(w, { x: 500, y: 250 });
+        stepField(w, []);
+        const red = w.state.soldiers.find((s) => s.ai)!;
+        if (spotted)
+          noteFoe(
+            w,
+            red,
+            w.state.soldiers.find((s) => s.id === me)!,
+          );
+        const f = fieldOf(w, 'enemy')!;
+        return oppAt(f, 1, cellIndex(f, at));
+      };
+      return read(0.15) - read(0);
+    };
+    const behind = { x: 500, y: 660 }; // the cover between it and the foe
+    const front = { x: 500, y: 540 }; // the cover at its back
+    expect(bonus(true, behind)).toBeGreaterThan(0);
+    expect(bonus(true, front)).toBeCloseTo(0, 6);
+    expect(bonus(false, behind)).toBeCloseTo(0, 6); // no foe known: no direction
+  });
+
+  it('role rings: opportunity for its own side in a ring round it, by role', () => {
+    const ring = { opportunity: 1, innerMeters: 4, outerMeters: 8 };
+    const w = world(arena({ squads: [squad] }), {
+      ai: { tactics: { enabled: true, field: { roleRings: { rifleman: ring } } } },
+    });
+    stepField(w, []);
+    const red = w.state.soldiers.find((s) => s.ai)!;
+    const f = fieldOf(w, 'enemy')!;
+    const at = (m: number) => oppAt(f, 1, cellIndex(f, { x: red.x + m * 44, y: red.y }));
+    expect(at(6)).toBeGreaterThan(0);
+    expect(at(0)).toBe(0);
+    expect(at(12)).toBe(0);
+    // Off by default.
+    const plain = world(arena({ squads: [squad] }), T);
+    stepField(plain, []);
+    const pf = fieldOf(plain, 'enemy')!;
+    const pr = plain.state.soldiers.find((s) => s.ai)!;
+    expect(oppAt(pf, 1, cellIndex(pf, { x: pr.x + 6 * 44, y: pr.y }))).toBe(0);
+  });
+
+  it('out of combat: the spot near a waypoint is behind cover facing the threat', () => {
+    const cover = [
+      { id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material: 'sandbags' as const },
+    ];
+    const w = world(arena({ squads: [squad], cover }), T);
+    stepField(w, []);
+    const red = w.state.soldiers.find((s) => s.ai)!;
+    const north = { x: 500, y: 100 };
+    const at = idleSpot(w, red, { x: 500, y: 612 }, north, false)!;
+    expect(at.y).toBeGreaterThan(624); // south of the cover, the threat to the north
+    const south = idleSpot(w, red, { x: 500, y: 612 }, { x: 500, y: 950 }, false)!;
+    expect(south.y).toBeLessThan(600);
   });
 });

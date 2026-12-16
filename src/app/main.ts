@@ -1887,6 +1887,14 @@ async function startArena(): Promise<void> {
       },
       speed: (x) => arenaScene.setSpeed(x),
       heat: (view) => arenaScene.setHeat(view),
+      tune: (c) => {
+        try {
+          window.localStorage.setItem(KEY, JSON.stringify(c));
+        } catch {
+          // this page only
+        }
+        arenaScene.retune(c);
+      },
       auto: (on) => {
         autoRepeat = on;
         tally = { left: 0, right: 0, draws: 0 };
