@@ -6,7 +6,7 @@ import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
 import { getView, step, type World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
-import { isBlastEvent } from '../../sim/events';
+import { isGroundEvent } from '../../sim/events';
 import { entityCounts, ema } from '../../ui/hud/debug-model';
 import { buildHudModel } from '../../ui/hud/hud-model';
 import { capLookAhead, lookAheadOffset, lookView, phoneFitZoom } from '../camera-look-ahead';
@@ -271,7 +271,7 @@ export class BattleScene extends Phaser.Scene {
     this.view = driver ? driver.view() : getView(this.world);
     const scars = this.session.groundHistory;
     this.worldRenderer.groundScars.startLive(
-      scars?.blasts ?? this.view.events.filter(isBlastEvent),
+      scars?.events ?? this.view.events.filter(isGroundEvent),
       scars?.liveFrom ?? 0,
     );
     if (!keepCamera) this.prevView = this.view;
@@ -702,7 +702,7 @@ export class BattleScene extends Phaser.Scene {
 
   private updateRespawn(time: number, deltaMs: number): void {
     const rs = this.rs!;
-    this.worldRenderer.groundScars.play(rs.tape.blasts);
+    this.worldRenderer.groundScars.play(rs.tape.groundEvents);
     rs.clock.update(time, deltaMs);
     const t = rs.clock.tick;
     const f = Math.floor(t);

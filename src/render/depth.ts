@@ -3,6 +3,7 @@ export const DEPTH = {
   ground: 0,
   groundScar: 0.85,
   water: 1,
+  groundTrack: 1.4,
   walls: 2,
   spawnMarkers: 3,
   decals: 10,

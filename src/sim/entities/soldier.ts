@@ -1,3 +1,4 @@
+import { terrainSpeed } from '../world/ground';
 import { WEATHER_TUNING, type Tuning, type VehicleDrive } from '../../content/tuning';
 import { DT, type Tick } from '../core/time';
 import { clampLength, type Vec2 } from '../core/vec';
@@ -63,6 +64,7 @@ export const IDLE_INPUT: SoldierInput = Object.freeze({
 /** Plain-data soldier state (structured-clone safe for snapshots). */
 export interface SoldierState {
   iceStep?: Vec2;
+  groundStride?: number;
   id: SoldierId;
   ordinal: number;
   spawnPointId: SpawnPointId;
@@ -318,8 +320,8 @@ export function stepSoldierMovement(
     !map.water.some((water) => rectContains(water, s))
       ? snowDepth(map, tick)
       : 0;
-  const speedScale = 1 - depth * WEATHER_TUNING.snowMaxSlowdown;
   const drive = driveOf(tuning, s.roleId);
+  const speedScale = terrainSpeed(map, s, !!drive) * (1 - depth * WEATHER_TUNING.snowMaxSlowdown);
   if (drive) {
     stepVehicleMovement(s, input, solids, tuning, drive, speedScale);
     return;

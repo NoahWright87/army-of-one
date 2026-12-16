@@ -54,7 +54,7 @@ export class GroundScarIndex {
     if (bounds?.some((rect) => rectContains(rect, event))) return;
     const heavy =
       event.kind !== 'grenadeExploded' || event.mortar === true || event.crater === true;
-    const crater = event.crater === true || (heavy && (!tile || 'GDSHNUOT'.includes(tile)));
+    const crater = event.crater === true || (heavy && (!tile || 'GDMSHNUOT'.includes(tile)));
     const col = Math.floor(x / CELL_SIZE);
     const row = Math.floor(y / CELL_SIZE);
     const key = row * this.cols + col;

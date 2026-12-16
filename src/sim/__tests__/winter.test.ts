@@ -25,7 +25,7 @@ describe('winter weather and roofs', () => {
     expect(snowDepth({ weather: snow }, full)).toBe(1);
     expect(advance(snow, full)).toBeLessThan(advance(snow, 0));
     expect(advance(snow, 0)).toBeLessThan(advance(undefined, 0));
-    expect(advance(snow, full, true)).toBe(advance(undefined, 0));
+    expect(advance(snow, full, true)).toBe(advance(undefined, 0, true));
   });
 
   it('lets infantry cross exposed frozen water and coast when movement input stops', () => {

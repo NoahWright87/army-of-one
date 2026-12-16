@@ -52,6 +52,7 @@ export function drawGround(scene: Phaser.Scene, map: MapDef): void {
         )
         .setOrigin(0)
         .setDepth(DEPTH.ground + 0.1);
+      if (kind === 'M') tile.setTint(0xb5a593);
       tile.tilePositionX = start * cs;
       tile.tilePositionY = y * cs;
     }
@@ -69,6 +70,7 @@ export function drawGround(scene: Phaser.Scene, map: MapDef): void {
           .setOrigin(0)
           .setDisplaySize(cs, cs)
           .setDepth(DEPTH.ground + 0.2);
+        if (edge.kind === 'M') transition.setTint(0xb5a593);
         const cropW = Math.min(1, (width - x * cs) / cs);
         const cropH = Math.min(1, (height - y * cs) / cs);
         if (cropW < 1 || cropH < 1)

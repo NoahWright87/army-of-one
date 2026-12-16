@@ -276,7 +276,7 @@ export interface MapDef {
   /** (07-d) Enemy soldiers ([D44]). */
   squads?: SquadDef[];
   /**
-   * (PHASE13-a) Painted ground ([D87]), purely visual: rows of ground letters
+   * (PHASE13-a) Painted ground ([D87]): rows of ground letters
    * (`src/content/ground.ts`), each cell `cellSize` units square, from the map's top-left.
    * Water cells are drawn by `water`, which is what blocks movement.
    */
