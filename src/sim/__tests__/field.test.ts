@@ -179,4 +179,24 @@ describe('heat map ([D202])', () => {
     expect(off.player).not.toBe(on.player);
     expect(off.enemy).toBe(on.enemy);
   });
+
+  it('cover adds opportunity by how much it stops: sandbags more than a fence; some even with no enemy', () => {
+    const opp = (material: 'sandbags' | 'fence', enemy: boolean) => {
+      const cover = [{ id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material }];
+      const w = world(arena({ squads: [squad], cover }), {
+        ai: { tactics: { enabled: true, field: { coverOpportunity: 0.15 } } },
+      });
+      if (enemy) soldierAt(w, { x: 500, y: 250 });
+      stepField(w, []);
+      const f = fieldOf(w, 'enemy')!;
+      return oppAt(f, 1, cellIndex(f, { x: 500, y: 660 })); // the cell just behind the cover
+    };
+    expect(opp('sandbags', true)).toBeGreaterThan(opp('fence', true));
+    expect(opp('sandbags', false)).toBeGreaterThan(0);
+    expect(opp('sandbags', false)).toBeGreaterThan(opp('fence', false));
+    const w = world(arena({ squads: [squad] }), T);
+    stepField(w, []);
+    const f = fieldOf(w, 'enemy')!;
+    expect(oppAt(f, 1, cellIndex(f, { x: 500, y: 660 }))).toBe(0);
+  });
 });

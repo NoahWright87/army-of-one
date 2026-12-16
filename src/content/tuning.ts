@@ -194,8 +194,16 @@ export interface AiTactics {
     shortStepMeters: number;
     /** It tucks in behind cover it can fire over within this (m) of its spot (0: off). */
     tuckMeters: number;
-    /** Opportunity × (1 + this) where it can brace on cover facing an enemy (a steadier aim). */
+    /**
+     * Opportunity × (1 + this × the share of bullets it stops) where it can brace on cover
+     * facing an enemy (sandbags ×1.5, a fence ×1.1); a trench's rim likewise by its dodge.
+     */
     braceOpportunity: number;
+    /**
+     * (2026-12) Cover is always worth a little, enemy or not: this ÷ unit × (best fire-over
+     * cover's share, combined with a trench's dodge), added to opportunity beside it.
+     */
+    coverOpportunity: number;
     /** Covered from its target already: it stays there too (and peeks round), not off to a spot. */
     stayCovered: boolean;
     /** The field only picks where a soldier goes once it means to move anyway (fighting). */
@@ -1652,7 +1660,8 @@ export const DEFAULT_TUNING: Tuning = {
         stayShootingDanger: 2.5, // TUNE: ÷ the unit (bullets aimed at it count: 0.6 made it leave cover)
         shortStepMeters: 0, // TUNE (a step mid-fight cost wins: open 80→71%, indoors 50→24%)
         tuckMeters: 3, // TUNE
-        braceOpportunity: 0.4, // TUNE: about what tuning.brace.spreadMultiplier (0.6) gives
+        braceOpportunity: 1, // TUNE (2026-12, owner): × (1 + the share it stops)
+        coverOpportunity: 0, // TUNE (2026-12): 0.15 lost indoors and in town (windows face any way); try a directional one
         stayCovered: false, // TUNE: true lost ground in town and rubble
         onlyWhenMoving: true, // TUNE
         safeMaxDanger: 0.15, // TUNE: ÷ the unit (nothing fades to exactly 0)

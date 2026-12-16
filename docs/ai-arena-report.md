@@ -544,6 +544,35 @@ alone clearly loses in the open and the woods (9–20, 10–20). It is what spre
 friends' relief on its own pulls them together. Behind trenches and indoors it costs a little.
 Dropping both is about even (95–80 in total, against 91–79 for identical sides). Kept as is.
 
+## Round 11: cover's worth by what it stops (2026-12, owner)
+
+- **Bracing bonus scaled by the cover.** Opportunity where a soldier can brace on cover facing an
+  enemy is now × (1 + the share of bullets the cover stops): sandbags ×1.5, a fence ×1.1, a half
+  wall ×1.6. It used to be a flat ×1.4 for any cover. A trench's rim works the same by its dodge
+  (×1.55), and a sandbag on a trench rim multiplies: ×2.3.
+- **An always-on bonus** (cover worth a little even with no enemy about, `field.coverOpportunity`)
+  is built but off by default; tests switch it on to check it.
+
+Rifle 10v10, 30 fights per ground. Mirror rows: the new rule (left) against a variant (right).
+Open and woods have no cover, so their mirror rows match the same-rule row.
+
+| Ground | vs old AI: before | with always-on 0.15 | scaling only | mirror vs always-on off | mirror vs old flat bonus | same rule both sides |
+|---|---|---|---|---|---|---|
+| open | 100 % | 100 % | 100 % | 14–16 | 14–16 | 14–16 |
+| woods | 100 % | 100 % | 100 % | 14–13 | 14–13 | 14–13 |
+| rubble | 100 % | 90 % | 97 % | 19–10 | 19–11 | 14–14 |
+| trenches | 63 % | 60 % | 47 % | 17–13 | 20–10 | 14–16 |
+| indoors | 67 % | 57 % | 70 % | 11–18 | 11–19 | 16–14 |
+| town | 87 % | 83 % | 87 % | 9–16 | 10–16 | 13–14 |
+
+The mirror rows were run with the always-on bonus at 0.15 on the left. It helps in rubble and
+trenches and loses indoors and in town, where windows face any way and pull soldiers to the
+wrong side. Hence it's off. Scaling by block share barely changes things against the old flat
+bonus (×1.5 against ×1.4 for sandbags). With sandbags, crates, half walls and fences on both
+halves: 93 % (was 97 %). A 1v1 behind sandbags: 16 of 30 won (was 13), braced and shielded 31 %
+of fighting time (was 28 %). Trenches at 47 % against the old AI are within the noise of 30
+fights; the mirror there favours the new rule.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

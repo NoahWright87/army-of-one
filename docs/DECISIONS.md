@@ -1171,6 +1171,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   opportunity as alternating red and blue stripes (8 per cell).
   Each team's map is written by that team's own settings (its difficulty: Easy's map now treats
   guns' arcs as circles, as its spot picking already did).
+  Cover's bracing bonus is × (1 + the share of bullets it stops): sandbags ×1.5, a fence ×1.1; a
+  trench's rim by its dodge, and both multiply. An always-on bonus beside cover (no enemy
+  needed) is built but off: it lost indoors and in town.
 
 ## Platform & process
 

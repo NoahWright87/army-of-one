@@ -422,7 +422,8 @@ function emit(
       // Cover by the cell shields it (and it braces there); by `e`, shields `e`; between, both.
       let shieldMe = 1;
       let shieldThem = 1;
-      let braced = false;
+      // (2026-12) Cover to brace on facing `e`: the more it stops, the better the spot.
+      let brace = 0;
       for (const x of coverCrossings(cover, p, dir, d, t, 'bullet', false)) {
         const k = 1 - x.piece.bullet;
         const solid = x.piece.bullet >= t.cover.fireOverBelow;
@@ -431,13 +432,14 @@ function emit(
           shieldThem *= k;
         } else if (x.distance <= near2) {
           shieldMe *= k;
-          braced = true;
+          brace = Math.max(brace, x.piece.bullet);
         } else shieldThem *= k;
       }
+      let rim = 0;
       const myTrench = trenchAt(areas, p);
       if (myTrench && myTrench !== theirTrench) {
         shieldMe *= 1 - dodge;
-        braced = true;
+        rim = dodge;
       }
       if (theirTrench && theirTrench !== myTrench) shieldThem *= 1 - dodge;
       // Which side of `e` the cell is on: a slow gun's arc, a Shield's front.
@@ -456,7 +458,11 @@ function emit(
       }
       const dd = d <= own ? d0 * hitShare(d, own, ft.rangeFalloff) * shieldMe * cone : 0;
       const ov =
-        o0 * shieldThem * (braced ? 1 + ft.braceOpportunity : 1) * (weak ? 1 + ft.weakSide : 1);
+        o0 *
+        shieldThem *
+        (1 + ft.braceOpportunity * brace) *
+        (1 + ft.braceOpportunity * rim) *
+        (weak ? 1 + ft.weakSide : 1);
       add(
         layer,
         row * h.cols + c,
@@ -578,9 +584,30 @@ function ensure(field: Field, i: number): void {
   const both = (j: number, keep: number) =>
     valueAt(team.world, i, j, tick, keep) + valueAt(team.shared, i, j, tick, keep);
   f.danger[i] = Math.max(0, both(0, kd)) + mineDanger(world, side, p);
-  f.opp[0][i] = Math.max(0, both(1, ko));
-  f.opp[1][i] = Math.max(0, both(2, ko));
-  f.opp[2][i] = Math.max(0, both(3, ko));
+  // (2026-12) Cover is always a little worth having, enemy or not (more the more it stops).
+  const base = coverWorth(world, p) * ft.coverOpportunity * ft.unit;
+  f.opp[0][i] = Math.max(0, both(1, ko)) + base;
+  f.opp[1][i] = Math.max(0, both(2, ko)) + base;
+  f.opp[2][i] = Math.max(0, both(3, ko)) + base;
+}
+
+/**
+ * (2026-12) How good a firing spot `p` is for its cover, whatever the direction: (1 + the share of
+ * bullets the best cover it could fire over stops) × (1 + a trench's dodge) − 1. 0: none.
+ */
+function coverWorth(world: World, p: Vec2): number {
+  const t = world.tuning;
+  const reach = t.cover.fireOverDistance + meters(t.ai.tactics.field.cellMeters) * 0.5;
+  let best = 0;
+  for (const piece of standingCover(world)) {
+    if (piece.bullet >= t.cover.fireOverBelow || piece.bullet <= best) continue;
+    const r = piece.rect;
+    const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));
+    const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.h));
+    if (Math.hypot(dx, dy) <= reach) best = piece.bullet;
+  }
+  const rim = trenchAt(world.map.concealment, p) ? t.concealment.trench.dodge : 0;
+  return (1 + best) * (1 + rim) - 1;
 }
 
 /** Known mines near `p` (the player's side knows mines it can see or has spotted). */
