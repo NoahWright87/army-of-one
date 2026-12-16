@@ -1169,6 +1169,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   its bullets add when it fires. Spotting anyone else writes no line. A soldier falling back
   while outnumbered only moves to spots farther from its foes. The arena's 🌡 draws danger and
   opportunity as alternating red and blue stripes (8 per cell).
+  Each team's map is written by that team's own settings (its difficulty: Easy's map now treats
+  guns' arcs as circles, as its spot picking already did).
 
 ## Platform & process
 
