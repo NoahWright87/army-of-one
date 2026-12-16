@@ -31,6 +31,8 @@ import {
   type WeatherKind,
 } from '../sim/world/map';
 import { generateWeather } from './weather';
+import { isArenaDoc, parseBlockObject, type BlockDef } from './block';
+import { scenarioContent, scenarioExtent } from './scenario';
 import { arenaMines, arenaTerrain, ARENA_TERRAINS, type ArenaTerrain } from './arena-terrain';
 import { coveredFrom, type Behavior } from '../sim/ai/brain';
 import { forgetTeamTuning } from '../sim/ai/field';
@@ -98,6 +100,11 @@ export interface ArenaConfig {
   size?: ArenaSize;
   /** A whole layout (woods, a town, …), the same on both halves. Default open. */
   terrain?: ArenaTerrain;
+  /**
+   * (2026-12, [D209]) An arena map made in the editor (`kind: 'arena'`): its ground and pieces
+   * replace `terrain` and `size` (the arena's own spots scale to its size).
+   */
+  map?: BlockDef;
   /** Minefields: only the left (blue) side sets them off (the map's mines are the enemy's). */
   mines?: BarrierSides;
   weather?: (typeof ARENA_WEATHER)[number];
@@ -156,13 +163,15 @@ export const BARRIER_SPOTS: Readonly<Record<ArenaPiece['kind'], readonly ArenaPi
 };
 
 /** The arena's width and height for a setup, and its scale from the small one. */
-export function arenaDims(cfg: Pick<ArenaConfig, 'size'>): {
+export function arenaDims(cfg: Pick<ArenaConfig, 'size' | 'map'>): {
   w: number;
   h: number;
   sx: number;
   sy: number;
 } {
-  const { w, h } = ARENA_SIZES[cfg.size ?? 'small'];
+  const { w, h } = cfg.map
+    ? (({ width, height }) => ({ w: width, h: height }))(scenarioExtent(cfg.map))
+    : ARENA_SIZES[cfg.size ?? 'small'];
   return { w, h, sx: w / ARENA_W, sy: h / ARENA_H };
 }
 
@@ -196,6 +205,8 @@ export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConf
   const size = (['small', 'large'] as const).find((k) => k === o.size);
   const terrain = ARENA_TERRAINS.find((k) => k === o.terrain);
   const mines = BARRIER_SIDES.find((k) => k === o.mines && k !== 'none');
+  const parsed = o.map && typeof o.map === 'object' ? parseBlockObject(o.map) : null;
+  const map = parsed?.ok && isArenaDoc(parsed.block) ? parsed.block : undefined;
   const tune =
     o.tune && typeof o.tune === 'object' && o.tune.tactics && typeof o.tune.tactics === 'object'
       ? {
@@ -210,6 +221,7 @@ export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConf
     barriers,
     ...(size && size !== 'small' ? { size } : {}),
     ...(terrain && terrain !== 'open' ? { terrain } : {}),
+    ...(map ? { map } : {}),
     ...(mines ? { mines } : {}),
     weather,
     water: o.water === 'liquid' || o.water === 'frozen' ? o.water : undefined,
@@ -235,7 +247,10 @@ export const ARENA_RALLY: readonly Vec2[] = [
   { x: ARENA_W / 2, y: ARENA_H / 2 },
 ];
 /** The rally points for an arena of this size: the small X, spread out, moved off anything solid. */
-export function arenaRally(cfg: Pick<ArenaConfig, 'size'>, solids: readonly Rect[] = []): Vec2[] {
+export function arenaRally(
+  cfg: Pick<ArenaConfig, 'size' | 'map'>,
+  solids: readonly Rect[] = [],
+): Vec2[] {
   const { sx, sy } = arenaDims(cfg);
   return ARENA_RALLY.map((p) => clearSpot({ x: p.x * sx, y: p.y * sy }, solids));
 }
@@ -258,20 +273,24 @@ function clearSpot(p: Vec2, solids: readonly Rect[]): Vec2 {
 }
 
 /** Where each side's formation starts (its centre x), and the ground kept clear around it. */
-export function arenaHome(cfg: Pick<ArenaConfig, 'size'>, side: 'left' | 'right'): number {
+export function arenaHome(cfg: Pick<ArenaConfig, 'size' | 'map'>, side: 'left' | 'right'): number {
   const { w, sx } = arenaDims(cfg);
   return side === 'left' ? 260 * sx : w - 260 * sx;
 }
 
-function formationZone(cfg: Pick<ArenaConfig, 'size'>, side: 'left' | 'right'): Rect {
+export function formationZone(
+  cfg: Pick<ArenaConfig, 'size' | 'map'>,
+  side: 'left' | 'right',
+): Rect {
   const { h } = arenaDims(cfg);
   const x = arenaHome(cfg, side);
   return { x: x - 150, y: h / 2 - 240, w: 300, h: 480 };
 }
 
 /** How long a fight may run before it's a draw: longer on the large field. */
-export function arenaMaxTicks(cfg: Pick<ArenaConfig, 'size'>): Tick {
-  return secondsToTicks(cfg.size === 'large' ? 300 : 180);
+export function arenaMaxTicks(cfg: Pick<ArenaConfig, 'size' | 'map'>): Tick {
+  const { w, h } = arenaDims(cfg);
+  return secondsToTicks(w * h > ARENA_W * ARENA_H * 1.5 ? 300 : 180);
 }
 
 /** Most soldiers per side. */
@@ -413,10 +432,20 @@ function dugInLine(
 export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
   const rng = createRng(seed >>> 0);
   const { w: W, h: H, sx, sy } = arenaDims(cfg);
-  const terrain = arenaTerrain(cfg.terrain ?? 'open', W, H, [
-    formationZone(cfg, 'left'),
-    formationZone(cfg, 'right'),
-  ]);
+  // (2026-12, [D209]) An editor-made arena map: its own walls (border included), ground and
+  // pieces; spawns, squads and objectives in it are the arena's to place.
+  const doc = cfg.map ? scenarioContent(cfg.map, 'dev-arena', 'arena.title') : undefined;
+  const terrain = doc
+    ? {
+        walls: doc.walls,
+        cover: doc.cover ?? [],
+        concealment: doc.concealment ?? [],
+        roofs: doc.roofs ?? [],
+      }
+    : arenaTerrain(cfg.terrain ?? 'open', W, H, [
+        formationZone(cfg, 'left'),
+        formationZone(cfg, 'right'),
+      ]);
   const cover: CoverDef[] = [...terrain.cover];
   // Dug-in sides: a line of soldiers behind a line of sandbags.
   const rolesOf = (side: 'left' | 'right'): RoleId[] => {
@@ -434,19 +463,24 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
       cover.push({ id: `dug-${side}-${i}`, rect, material: 'sandbags' }),
     );
   }
-  const walls: Rect[] = [...borderWalls(W, H), ...terrain.walls];
+  const walls: Rect[] = doc ? [...terrain.walls] : [...borderWalls(W, H), ...terrain.walls];
   arenaPieces(cfg).forEach((p, i) => {
     if (p.kind === 'rock') walls.push(pieceRect(p));
     else cover.push({ id: `piece-${i}`, rect: pieceRect(p), material: p.kind });
   });
-  const water: Rect[] = cfg.water ? [{ x: 355 * sx, y: 260 * sy, w: 65, h: 480 * sy }] : [];
+  const water: Rect[] = [
+    ...(doc?.water ?? []),
+    ...(cfg.water ? [{ x: 355 * sx, y: 260 * sy, w: 65, h: 480 * sy }] : []),
+  ];
   const solids = [...walls, ...cover.map((c) => c.rect), ...water];
   const rally = arenaRally(cfg, solids);
   const squad = (side: 'left' | 'right'): SquadDef | null => {
     const s = cfg[side];
     const list = rolesOf(side);
     if (list.length === 0) return null;
-    const at = dugLines.get(side) ?? formation(list, arenaHome(cfg, side), H / 2, rng);
+    const placed = dugLines.get(side) ?? formation(list, arenaHome(cfg, side), H / 2, rng);
+    // On a drawn map the formation may land on something solid: step off it.
+    const at = doc ? placed.map((p) => clearSpot(p, solids)) : placed;
     return {
       id: side,
       ...(side === 'left' ? { team: 'player' as const } : {}),
@@ -478,10 +512,16 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
   }
   const mineSolids = [...walls, ...cover.map((c) => c.rect)];
   const mines = [
+    ...(doc?.mines ?? []),
     ...(cfg.mines === 'left' || cfg.mines === 'both' ? arenaMines('left', W, H, mineSolids) : []),
     ...(cfg.mines === 'right' || cfg.mines === 'both' ? arenaMines('right', W, H, mineSolids) : []),
   ];
+  // What the drawn map brings besides (ground, mist, gates, raised ground, ladders, props…).
+  const extra: Partial<MapDef> = doc ? { ...doc } : {};
+  for (const k of ['squads', 'capturePoints', 'turrets', 'spawnPoints', 'mines'] as const)
+    delete extra[k];
   return {
+    ...extra,
     id: 'dev-arena',
     nameKey: 'arena.title',
     width: W,

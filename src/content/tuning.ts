@@ -20,17 +20,6 @@ export interface Aura {
   opportunity: Gradient;
 }
 
-/** (2026-12) What hides a soldier, for `field.concealment`. */
-export type HidingKind = 'bush' | 'trench' | 'outcrop' | 'smoke' | 'mist' | 'fog';
-export const HIDING_KINDS: readonly HidingKind[] = [
-  'bush',
-  'trench',
-  'outcrop',
-  'smoke',
-  'mist',
-  'fog',
-];
-
 /** A foot soldier: a little danger close by (a crowd is a target), no opportunity. */
 const FOOT: Aura = {
   danger: { innerMeters: 0, outerMeters: 1.5, inner: 0.6, outer: 0 }, // TUNE: the old crowd disc
@@ -261,22 +250,19 @@ export interface AiTactics {
     /** It tucks in behind cover it can fire over within this (m) of its spot (0: off). */
     tuckMeters: number;
     /**
-     * Opportunity × (1 + this × the share of bullets it stops) where it can brace on cover
-     * facing an enemy (sandbags ×1.5, a fence ×1.1); a trench's rim likewise by its dodge.
-     */
-    braceOpportunity: number;
-    /**
-     * (2026-12) Cover is worth something, enemy or not: beside cover it could fire over, a cell
-     * gets this × the share of bullets the cover stops (÷ unit) more opportunity and less danger.
-     * See `coverDirectional`.
+     * (2026-12, [D208]) Cover and concealment are multipliers on what is at a cell. Cover: the
+     * share of bullets that cover beside the cell stops (a trench's dodge counts), facing each
+     * foe that writes there: opportunity × (1 + `opportunityPerCover` × it), danger × (1 +
+     * `dangerPerCover` × it). Sandbags stopping half: opportunity ×1.5 at 1, danger ×0.5 at −1.
+     * Concealment: 1 − how visible a soldier there is (`placeVisibility`: bushes, trenches,
+     * outcrops, smoke, raised ground (negative), and mist, fog and rain over `concealMeters`
+     * toward the threat), the same way with `…PerConcealment`. Never below 0.
      */
     opportunityPerCover: number;
     dangerPerCover: number;
-    /**
-     * (2026-12) Hidden is safer: a cell in a bush, a trench, an outcrop, smoke, mist or fog gets
-     * this much (÷ unit, × how much it hides) more opportunity and less danger.
-     */
-    concealment: Record<HidingKind, { opportunity: number; danger: number }>;
+    opportunityPerConcealment: number;
+    dangerPerConcealment: number;
+    concealMeters: number;
     /** Covered from its target already: it stays there too (and peeks round), not off to a spot. */
     stayCovered: boolean;
     /** The field only picks where a soldier goes once it means to move anyway (fighting). */
@@ -322,7 +308,7 @@ export interface AiTactics {
     investigateDanger: number;
     investigateCourage: number;
     /**
-     * (2026-12) `coverOpportunity` and the out-of-combat spots count only cover facing the threat
+     * (2026-12) The out-of-combat spots count only cover facing the threat
      * (foes the team spotted within `threatMemorySeconds`; out of combat with none, the way it
      * faces). Off: any cover, any direction.
      */
@@ -338,6 +324,8 @@ export interface AiTactics {
     idleEverySeconds: number;
     idleMeters: number;
     idleCover: number;
+    /** (2026-12, [D208]) …plus how hidden a soldier there would be × this. */
+    idleHidden: number;
     idleDanger: number;
     idleGain: number;
   };
@@ -1803,17 +1791,11 @@ export const DEFAULT_TUNING: Tuning = {
         stayShootingDanger: 2.5, // TUNE: ÷ the unit (bullets aimed at it count: 0.6 made it leave cover)
         shortStepMeters: 0, // TUNE (a step mid-fight cost wins: open 80→71%, indoors 50→24%)
         tuckMeters: 3, // TUNE
-        braceOpportunity: 1, // TUNE (2026-12, owner): × (1 + the share it stops)
-        opportunityPerCover: 0.15, // TUNE (2026-12): facing the threat only (`coverDirectional`); any way lost indoors and in town
-        dangerPerCover: 0.15, // TUNE (2026-12)
-        concealment: {
-          bush: { opportunity: 0.1, danger: 0.1 }, // TUNE (2026-12)
-          trench: { opportunity: 0.1, danger: 0.1 }, // TUNE
-          outcrop: { opportunity: 0.1, danger: 0.1 }, // TUNE
-          smoke: { opportunity: 0.1, danger: 0.1 }, // TUNE
-          mist: { opportunity: 0.05, danger: 0.05 }, // TUNE
-          fog: { opportunity: 0.05, danger: 0.05 }, // TUNE
-        },
+        opportunityPerCover: 1, // TUNE [D208] (owner): sandbags stopping 50% → ×1.5
+        dangerPerCover: -1, // TUNE [D208]: what gets through
+        opportunityPerConcealment: 0, // TUNE [D208]
+        dangerPerConcealment: -1, // TUNE [D208] (owner): hidden 50% → danger ×0.5
+        concealMeters: 20, // TUNE: mist, fog and rain between a cell and who's looking
         stayCovered: false, // TUNE: true lost ground in town and rubble
         onlyWhenMoving: true, // TUNE
         safeMaxDanger: 0.15, // TUNE: ÷ the unit (nothing fades to exactly 0)
@@ -1839,6 +1821,7 @@ export const DEFAULT_TUNING: Tuning = {
         idleEverySeconds: 3, // TUNE
         idleMeters: 4, // TUNE
         idleCover: 1, // TUNE
+        idleHidden: 0.5, // TUNE [D208]: × how hidden there (a deep bush: 0.72)
         idleDanger: 2, // TUNE
         idleGain: 0.1, // TUNE
       },

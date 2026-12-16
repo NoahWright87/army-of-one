@@ -666,6 +666,35 @@ The new values come out ahead overall (93–71 against them off). An opportunity
 won big in the open and in woods (open ground: staying together pays) and lost where there's
 cover; it's left at 0 for the owner to try in the Tuning tab.
 
+## Round 15: cover and concealment as multipliers ([D208]); arena maps in the editor ([D209])
+
+No table per kind any more. Cover: × (1 + `opportunityPerCover` × share stopped) on opportunity,
+× (1 + `dangerPerCover` × it) on danger, per foe (1 and −1: the old brace and shield). Concealment:
+1 − how visible a soldier there would be, from anything that hides (bushes, trenches, outcrops,
+smoke, raised ground against; mist, fog and rain over 20 m toward the threat): danger × (1 − it),
+opportunity × 1 (`opportunityPerConcealment` 0). Out of combat a spot also scores how hidden it is.
+
+Rifle 10v10, 30 fights per ground, vs the old AI: 100 / 100 / 100 / 80 / 57 / 90 % (round 14:
+100 / 100 / 97 / 83 / 57 / 93). Mirror, the defaults (left) against one change (right):
+
+| Ground | hiding takes no danger off | idle spots ignore hiding | hiding +0.5 opportunity | cover multipliers off |
+|---|---|---|---|---|
+| open | 15–15 | 15–15 | 15–15 | 15–15 |
+| woods | 18–12 | 17–13 | 18–12 | 16–14 |
+| rubble | 16–13 | 13–14 | 20–9 | 16–11 |
+| trenches | 21–9 | 16–14 | 12–18 | 14–16 |
+| indoors | 17–13 | 17–13 | 17–13 | 12–18 |
+| town | 5–10 | 5–10 | 5–10 | 9–13 |
+
+Hiding taking danger off wins clearly (woods, trenches). The town has nothing that hides, so the
+first three columns play the same fights there. Opportunity for hiding is mixed (+ rubble,
+− trenches): left at 0. With the cover multipliers off the defaults lose indoors (12–18) and in
+town; that's within noise (about ±6 at 30 fights), and they are the owner's numbers, so they stay.
+
+The arena's layouts are now arena maps in the editor too (they rebuild the same walls, cover,
+bushes, trenches and roofs, checked by a test). Arena maps the owner draws will replace them as
+the test grounds.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

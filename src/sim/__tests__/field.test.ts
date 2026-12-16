@@ -6,7 +6,17 @@
 import { describe, expect, it } from 'vitest';
 import { arenaStep, createArenaWorld, type ArenaConfig } from '../../gen/arena';
 import { DEFAULT_TUNING } from '../../content/tuning';
-import { cellIndex, dangerAt, fieldOf, idleSpot, noteFoe, oppAt, stepField } from '../ai/field';
+import {
+  cellIndex,
+  dangerAt,
+  dangerNear,
+  fieldOf,
+  idleSpot,
+  noteFoe,
+  oppAt,
+  stepField,
+} from '../ai/field';
+import { addSmoke } from '../world/concealment';
 import type { BulletEntity } from '../combat/shots';
 import { hashState } from '../core/hash';
 import type { SquadDef } from '../world/map';
@@ -188,57 +198,29 @@ describe('heat map ([D202])', () => {
     expect(off.enemy).toBe(on.enemy);
   });
 
-  it('cover adds opportunity by how much it stops: sandbags more than a fence; some even with no enemy', () => {
-    const opp = (material: 'sandbags' | 'fence', enemy: boolean) => {
+  it('cover multiplies opportunity facing a foe by how much it stops ([D208]): sandbags more than a fence', () => {
+    const opp = (material: 'sandbags' | 'fence', per: number, at = { x: 500, y: 660 }) => {
       const cover = [{ id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material }];
       const w = world(arena({ squads: [squad], cover }), {
-        ai: {
-          tactics: { enabled: true, field: { opportunityPerCover: 0.15, coverDirectional: false } },
-        },
+        ai: { tactics: { enabled: true, field: { opportunityPerCover: per } } },
       });
-      if (enemy) soldierAt(w, { x: 500, y: 250 });
+      soldierAt(w, { x: 500, y: 250 });
       stepField(w, []);
       const f = fieldOf(w, 'enemy')!;
-      return oppAt(f, 1, cellIndex(f, { x: 500, y: 660 })); // the cell just behind the cover
+      return oppAt(f, 1, cellIndex(f, at));
     };
-    expect(opp('sandbags', true)).toBeGreaterThan(opp('fence', true));
-    expect(opp('sandbags', false)).toBeGreaterThan(0);
-    expect(opp('sandbags', false)).toBeGreaterThan(opp('fence', false));
+    const stops = DEFAULT_TUNING.cover.materials.sandbags.bullet;
+    // Behind the cover (it between the cell and the foe): × (1 + 1 × 0.5).
+    expect(opp('sandbags', 1) / opp('sandbags', 0)).toBeCloseTo(1 + stops, 4);
+    expect(opp('sandbags', 1)).toBeGreaterThan(opp('fence', 1));
+    // In front (the cover at its back): nothing.
+    const front = { x: 500, y: 540 };
+    expect(opp('sandbags', 1, front)).toBeCloseTo(opp('sandbags', 0, front), 6);
+    // No foe, nothing to multiply.
     const w = world(arena({ squads: [squad] }), T);
     stepField(w, []);
     const f = fieldOf(w, 'enemy')!;
     expect(oppAt(f, 1, cellIndex(f, { x: 500, y: 660 }))).toBe(0);
-  });
-
-  it('directional cover: only cover facing foes the team spotted lately counts', () => {
-    // The bonus alone: with it at 0.15 less with it at 0 (the enemy's own presence cancels out).
-    const bonus = (spotted: boolean, at: { x: number; y: number }) => {
-      const read = (opportunityPerCover: number) => {
-        const cover = [
-          { id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material: 'sandbags' as const },
-        ];
-        const w = world(arena({ squads: [squad], cover }), {
-          ai: { tactics: { enabled: true, field: { opportunityPerCover } } },
-        });
-        const me = soldierAt(w, { x: 500, y: 250 });
-        stepField(w, []);
-        const red = w.state.soldiers.find((s) => s.ai)!;
-        if (spotted)
-          noteFoe(
-            w,
-            red,
-            w.state.soldiers.find((s) => s.id === me)!,
-          );
-        const f = fieldOf(w, 'enemy')!;
-        return oppAt(f, 1, cellIndex(f, at));
-      };
-      return read(0.15) - read(0);
-    };
-    const behind = { x: 500, y: 660 }; // the cover between it and the foe
-    const front = { x: 500, y: 540 }; // the cover at its back
-    expect(bonus(true, behind)).toBeGreaterThan(0);
-    expect(bonus(true, front)).toBeCloseTo(0, 6);
-    expect(bonus(false, behind)).toBeCloseTo(0, 6); // no foe known: no direction
   });
 
   it('auras: danger and opportunity round a soldier for its own side, a gradient by role', () => {
@@ -266,34 +248,44 @@ describe('heat map ([D202])', () => {
     expect(dangerAt(pf, cellIndex(pf, pr))).toBeGreaterThan(0);
   });
 
-  it('cover takes danger off by how much it stops; hiding places add opportunity and take danger off', () => {
+  it('concealment multiplies danger and opportunity by how hidden a soldier there would be ([D208])', () => {
     const bush = { id: 'b', kind: 'bush' as const, rect: { x: 200, y: 200, w: 200, h: 200 } };
-    const read = (field: object, at: { x: number; y: number }) => {
-      const cover = [
-        { id: 'c', rect: { x: 600, y: 600, w: 200, h: 24 }, material: 'sandbags' as const },
-      ];
-      const w = world(arena({ squads: [squad], cover, concealment: [bush] }), {
-        ai: { tactics: { enabled: true, field: { coverDirectional: false, ...field } } },
+    const read = (
+      field: object,
+      at: { x: number; y: number },
+      extra: object = {},
+      smoke = false,
+    ) => {
+      const w = world(arena({ squads: [squad], concealment: [bush], ...extra }), {
+        ai: { tactics: { enabled: true, field } },
       });
       stepField(w, []);
-      // Some danger everywhere (as if under fire), so there's some to take off.
+      if (smoke) addSmoke(w, 'x', { x: 700, y: 200 }, 100);
+      // The same danger and opportunity everywhere, so there's some to scale.
       const h = w.state.heat!;
       for (let i = 0; i < h.cols * h.rows; i++) {
-        h.teams.enemy!.world.v[i * 4] = 4;
+        h.teams.enemy!.world.v.fill(4, i * 4, i * 4 + 4);
         h.teams.enemy!.world.t[i] = w.state.tick;
       }
       const f = fieldOf(w, 'enemy')!;
       const i = cellIndex(f, at);
-      return { danger: dangerAt(f, i), opp: oppAt(f, 1, i) };
+      return { danger: dangerAt(f, i), opp: oppAt(f, 1, i), near: dangerNear(w, 'enemy', at) };
     };
-    const byCover = { x: 700, y: 660 };
     const inBush = { x: 300, y: 300 };
-    const none = { dangerPerCover: 0, opportunityPerCover: 0 };
-    expect(read({ dangerPerCover: 0.5 }, byCover).danger).toBeLessThan(read(none, byCover).danger);
-    const hid = { concealment: { bush: { opportunity: 0.5, danger: 0.5 } } };
-    const bare = { concealment: { bush: { opportunity: 0, danger: 0 } } };
-    expect(read(hid, inBush).danger).toBeLessThan(read(bare, inBush).danger);
-    expect(read(hid, inBush).opp).toBeGreaterThan(read(bare, inBush).opp);
+    const open = { x: 700, y: 300 };
+    const plain = { dangerPerConcealment: 0, opportunityPerConcealment: 0 };
+    const hid = { dangerPerConcealment: -1, opportunityPerConcealment: 1 };
+    const v = DEFAULT_TUNING.concealment.bush.visibility;
+    expect(read(hid, inBush).danger / read(plain, inBush).danger).toBeCloseTo(v, 4);
+    expect(read(hid, inBush).opp / read(plain, inBush).opp).toBeCloseTo(2 - v, 4);
+    expect(read(hid, inBush).near / read(plain, inBush).near).toBeCloseTo(v, 4);
+    expect(read(hid, open).danger).toBeCloseTo(read(plain, open).danger, 6);
+    // Anything that hides counts, no table: smoke, mist.
+    const smoky = { x: 700, y: 200 };
+    expect(read(hid, smoky, {}, true).danger).toBeLessThan(read(hid, smoky).danger);
+    const mist = { mist: [{ x: 500, y: 600, w: 400, h: 300 }] };
+    const misty = { x: 700, y: 750 };
+    expect(read(hid, misty, mist).danger).toBeLessThan(read(hid, misty).danger);
   });
 
   it('out of combat: the spot near a waypoint is behind cover facing the threat', () => {

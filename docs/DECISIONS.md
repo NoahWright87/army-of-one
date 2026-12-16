@@ -1203,12 +1203,28 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   opportunity, each a gradient from an inner to an outer radius with an amount at each edge. The
   old crowd danger is the default danger aura (0.6 at the soldier to 0 at 1.5 m); opportunity is
   0 for every role for now. The old "support" (a little danger off within 6 m of friends) is gone.
-  **Cover and hiding places**: beside cover it could fire over, a cell gets `opportunityPerCover`
-  more opportunity and `dangerPerCover` less danger (× the share of bullets the cover stops, facing
-  the threat); in a bush, trench, outcrop, smoke, mist or fog, `field.concealment[kind]` more
-  opportunity and less danger (× how much it hides). Spot picking and the 🌡 see these; paths and
-  courage still read the battle's danger only. **Every distance in the Tuning tab is in metres**
+  **Cover and hiding places**: replaced by [D208] (multipliers, no per-kind table). **Every distance in the Tuning tab is in metres**
   (the tactics ones are stored in metres now too).
+- **[D208] Cover and concealment multiply what is there** (owner, 2026-12). No bonus per kind
+  of cover or hiding place: anything new that stops bullets or hides counts by itself. **Cover**:
+  the share of bullets the cover beside a cell stops, facing each foe that writes there (a
+  trench's dodge counts): that foe's opportunity × (1 + `opportunityPerCover` × it), its danger ×
+  (1 + `dangerPerCover` × it). Defaults 1 and −1: sandbags stopping half make opportunity ×1.5 and
+  danger ×0.5 (the old brace and shield, now named). **Concealment**: 1 − how visible a soldier
+  there would be (`placeVisibility`: bushes by depth, trenches, outcrops, smoke by density; raised
+  ground counts against), times what mist, fog and rain let through over `concealMeters` (20 m)
+  toward the threat: danger × (1 + `dangerPerConcealment` × it) (−1: hidden half, danger halved),
+  opportunity likewise (`opportunityPerConcealment`, 0 for now). Applied as the field is read, so
+  smoke and weather count the moment they're there, and in paths and courage too (mines aside).
+  Out of combat, a spot also scores how hidden it is (`idleHidden`). Never below 0.
+- **[D209] Arena maps are edited in the editor** (owner, 2026-12). A third document type, **arena
+  map** (`kind: 'arena'`): a scenario the dev arena fights on. Its ground and pieces are the
+  battlefield; the arena brings both sides (blue left, red right, stepped off anything solid), its
+  rally X and its barrier spots, scaled to the map's size; spawns, squads and objectives in it are
+  ignored. The arena's six built-in layouts open in the editor as templates (File → Arena layouts,
+  or ✏️ next to the arena's map list); **Fight on it in the arena** sends the draft to the arena;
+  saved ones are listed in the arena as *My arena maps*. Ones the owner hands over go in
+  `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
 
 ## Platform & process
 

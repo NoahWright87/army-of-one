@@ -146,10 +146,31 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   // (2026-12, [D197]) Vehicles are big: seen from further away.
   if (s.drive)
     visibility *= s.roleId === 'tank' ? t.vehicleVisibility.tank : t.vehicleVisibility.truck;
-  if (!s.drive) {
-    if (trenchAt(world.map.concealment, s)) visibility *= t.trench.visibility;
+  visibility = hiddenAt(world, s, !s.drive, visibility);
+  const age = world.state.tick - (s.lastFiredTick ?? -Infinity);
+  const revealTicks = secondsToTicks(t.firingSeconds);
+  if (age < revealTicks) visibility += t.firingBonus * (1 - age / revealTicks);
+  if (s.sprinting) visibility += t.sprintBonus;
+  return Math.max(t.minVisibility, visibility);
+}
+
+/**
+ * (2026-12, [D208]) How visible a soldier on foot standing still at `p` would be, from the place
+ * alone: raised ground (over 1), a trench, a bush (by depth), an outcrop, smoke (by density) — any
+ * map concealment, nothing about the soldier (prone, firing, sprinting) or the observer (mist,
+ * fog, rain lie between: see `atmosphericTransmission`).
+ */
+export function placeVisibility(world: World, p: Vec2): number {
+  return hiddenAt(world, p, true, onRaisedGround(world, p) ? world.tuning.ladder.visibility : 1);
+}
+
+/** `visibility` × what hides at `p` (map concealment on foot; smoke always). */
+function hiddenAt(world: World, p: Vec2, onFoot: boolean, visibility: number): number {
+  const t = world.tuning.concealment;
+  if (onFoot) {
+    if (trenchAt(world.map.concealment, p)) visibility *= t.trench.visibility;
     for (const area of world.map.concealment ?? []) {
-      const depth = depthInRect(s, area.rect);
+      const depth = depthInRect(p, area.rect);
       if (depth < 0) continue;
       if (area.kind === 'outcrop') {
         visibility *= t.outcrop.visibility;
@@ -162,15 +183,11 @@ export function soldierVisibility(world: World, s: SoldierState): number {
     }
   }
   for (const cloud of world.state.smoke ?? []) {
-    if (distanceSq(s, cloud) < cloud.radius ** 2) {
+    if (distanceSq(p, cloud) < cloud.radius ** 2) {
       visibility *= transmission(density(cloud, world.state.tick), t);
     }
   }
-  const age = world.state.tick - (s.lastFiredTick ?? -Infinity);
-  const revealTicks = secondsToTicks(t.firingSeconds);
-  if (age < revealTicks) visibility += t.firingBonus * (1 - age / revealTicks);
-  if (s.sprinting) visibility += t.sprintBonus;
-  return Math.max(t.minVisibility, visibility);
+  return visibility;
 }
 
 export interface SightSettings {

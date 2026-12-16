@@ -28,7 +28,7 @@
  * plays exactly like the re-simulation. Reading never changes them (the renderer reads too).
  */
 import { roleDef } from '../../content/roles';
-import { HIDING_KINDS, type AiTactics, type Gradient, type HidingKind } from '../../content/tuning';
+import type { AiTactics, Gradient } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { secondsToTicks, type Tick } from '../core/time';
 import { distance, type Vec2 } from '../core/vec';
@@ -37,10 +37,10 @@ import { soldierMaxHp, teamOf, type SoldierState, type SoldierTeam } from '../en
 import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
-import { depthInRect, obscuredShare, trenchAt } from '../world/concealment';
+import { obscuredShare, placeVisibility, trenchAt } from '../world/concealment';
 import { canFireOver, coverCrossings, standingCover } from '../world/cover';
 import { isWalkable } from '../world/nav';
-import { fogBanksAt, weatherSight } from '../world/atmosphere';
+import { atmosphericTransmission, weatherSight } from '../world/atmosphere';
 import { engines, footsteps, soundsOf } from './senses';
 
 export type FieldTuning = AiTactics['field'];
@@ -472,29 +472,24 @@ function emit(
         }
       }
       if (blocked) continue;
-      // Cover by the cell shields it (and it braces there); by `e`, shields `e`; between, both.
+      // Cover by the cell: what it stops facing `e` (it braces there, [D208]); by `e`, shields
+      // `e`; between, both.
+      let keepHere = 1;
       let shieldMe = 1;
       let shieldThem = 1;
-      // (2026-12) Cover to brace on facing `e`: the more it stops, the better the spot.
-      let brace = 0;
       for (const x of coverCrossings(cover, p, dir, d, t, 'bullet', false)) {
         const k = 1 - x.piece.bullet;
         const solid = x.piece.bullet >= t.cover.fireOverBelow;
         if (solid || (x.distance > near2 && x.distance < d - near2)) {
           shieldMe *= k;
           shieldThem *= k;
-        } else if (x.distance <= near2) {
-          shieldMe *= k;
-          brace = Math.max(brace, x.piece.bullet);
-        } else shieldThem *= k;
+        } else if (x.distance <= near2) keepHere *= k;
+        else shieldThem *= k;
       }
-      let rim = 0;
       const myTrench = trenchAt(areas, p);
-      if (myTrench && myTrench !== theirTrench) {
-        shieldMe *= 1 - dodge;
-        rim = dodge;
-      }
+      if (myTrench && myTrench !== theirTrench) keepHere *= 1 - dodge;
       if (theirTrench && theirTrench !== myTrench) shieldThem *= 1 - dodge;
+      const here = 1 - keepHere;
       // Which side of `e` the cell is on: a slow gun's arc, a Shield's front.
       const to = Math.atan2(p.y - e.y, p.x - e.x);
       let cone = 1;
@@ -509,12 +504,18 @@ function emit(
         const off = Math.abs(Math.atan2(Math.sin(to - e.facing), Math.cos(to - e.facing)));
         weak = off > Math.PI / 2;
       }
-      const dd = d <= own ? d0 * hitShare(d, own, ft.rangeFalloff) * shieldMe * cone : 0;
+      const dd =
+        d <= own
+          ? d0 *
+            hitShare(d, own, ft.rangeFalloff) *
+            shieldMe *
+            Math.max(0, 1 + ft.dangerPerCover * here) *
+            cone
+          : 0;
       const ov =
         o0 *
         shieldThem *
-        (1 + ft.braceOpportunity * brace) *
-        (1 + ft.braceOpportunity * rim) *
+        Math.max(0, 1 + ft.opportunityPerCover * here) *
         (weak ? 1 + ft.weakSide : 1);
       add(
         layer,
@@ -584,6 +585,9 @@ interface View extends Field {
   team: TeamHeat;
   /** Where the team's spotted foes are, this tick (undefined: not worked out yet). */
   threat?: Vec2 | null;
+  /** (2026-12, [D208]) How hidden each cell is (`concealAt`), stamped tick + 1 when worked out. */
+  hid: Float32Array;
+  hidTick: Float64Array;
 }
 
 const views = new WeakMap<TeamHeat, View>();
@@ -608,6 +612,8 @@ export function fieldOf(world: World, side: SoldierTeam): Field | null {
       opp: [new Float32Array(n), new Float32Array(n), new Float32Array(n)],
       reach: reaches(world),
       peak: world.tuning.ai.tactics.field.unit,
+      hid: new Float32Array(n),
+      hidTick: new Float64Array(n),
       world,
       side,
       team,
@@ -616,6 +622,7 @@ export function fieldOf(world: World, side: SoldierTeam): Field | null {
   }
   if (f.tick !== tick || f.world !== world) {
     f.walk.fill(0);
+    if (f.world !== world) f.hidTick.fill(0);
     f.tick = tick;
     f.world = world;
     f.threat = undefined;
@@ -639,30 +646,55 @@ function ensure(field: Field, i: number): void {
   const tick = f.tick;
   const both = (j: number, keep: number) =>
     valueAt(team.world, i, j, tick, keep) + valueAt(team.shared, i, j, tick, keep);
-  f.danger[i] = Math.max(0, both(0, kd)) + mineDanger(world, side, p);
-  // (2026-12) Cover and what hides: worth something enemy or not (more opportunity, less
-  // danger), by how much it stops or hides. Cover counts only facing the foes the team spotted
-  // lately (`coverDirectional`).
-  let opp = 0;
-  let safer = 0;
-  if (ft.opportunityPerCover !== 0 || ft.dangerPerCover !== 0) {
-    if (ft.coverDirectional && f.threat === undefined) f.threat = teamThreat(world, side);
-    const share = coverShare(world, p, ft.coverDirectional ? f.threat : undefined);
-    opp += ft.opportunityPerCover * share;
-    safer += ft.dangerPerCover * share;
+  // (2026-12, [D208]) What hides here scales what is here (mines aside: they see nobody).
+  const h = concealAt(f, i, p);
+  const dk = Math.max(0, 1 + ft.dangerPerConcealment * h);
+  const ok = Math.max(0, 1 + ft.opportunityPerConcealment * h);
+  f.danger[i] = Math.max(0, both(0, kd)) * dk + mineDanger(world, side, p);
+  f.opp[0][i] = Math.max(0, both(1, ko)) * ok;
+  f.opp[1][i] = Math.max(0, both(2, ko)) * ok;
+  f.opp[2][i] = Math.max(0, both(3, ko)) * ok;
+}
+
+/**
+ * (2026-12, [D208]) How hidden a soldier at cell `i` (`p`) of `f` is this tick: 1 − its
+ * visibility from the place (`placeVisibility`) and from mist, fog and rain over
+ * `field.concealMeters` toward the team's threat (no threat: the mean of four ways). Negative on
+ * raised ground. Worked out once per cell per tick.
+ */
+function concealAt(f: View, i: number, p: Vec2): number {
+  if (f.hidTick[i] === f.tick + 1) return f.hid[i]!;
+  const world = f.world;
+  let v = placeVisibility(world, p);
+  const map = world.map;
+  if (map.mist?.length || map.weather) {
+    const ft = teamTuning(world, f.side);
+    const len = meters(ft.concealMeters);
+    const t = world.tuning.concealment;
+    const atm = { map, tick: world.state.tick };
+    if (f.threat === undefined) f.threat = teamThreat(world, f.side);
+    const th = f.threat;
+    const d = th ? distance(p, th) : 0;
+    const ways =
+      th && d > 1
+        ? [{ x: (th.x - p.x) / d, y: (th.y - p.y) / d }]
+        : [
+            { x: 1, y: 0 },
+            { x: -1, y: 0 },
+            { x: 0, y: 1 },
+            { x: 0, y: -1 },
+          ];
+    let seen = 0;
+    for (const w of ways) {
+      const to = { x: p.x + w.x * len, y: p.y + w.y * len };
+      seen += atmosphericTransmission(p, to, atm, t.mistAttenuation, t.fogAttenuation);
+    }
+    v *= seen / ways.length;
   }
-  const hid = hidingAt(world, p);
-  for (const k of HIDING_KINDS) {
-    const v = hid[k];
-    if (!v) continue;
-    opp += ft.concealment[k].opportunity * v;
-    safer += ft.concealment[k].danger * v;
-  }
-  if (safer !== 0) f.danger[i] = Math.max(0, f.danger[i]! - safer * ft.unit);
-  const base = opp * ft.unit;
-  f.opp[0][i] = Math.max(0, both(1, ko) + base);
-  f.opp[1][i] = Math.max(0, both(2, ko) + base);
-  f.opp[2][i] = Math.max(0, both(3, ko) + base);
+  const h = 1 - v;
+  f.hid[i] = h;
+  f.hidTick[i] = f.tick + 1;
+  return h;
 }
 
 /**
@@ -692,46 +724,6 @@ function coverShare(world: World, p: Vec2, toward?: Vec2 | null): number {
     }
   }
   return best;
-}
-
-/**
- * (2026-12) How much each kind of concealment at `p` hides (0..1): 1 − its visibility for a bush
- * (by depth), a trench, an outcrop and smoke (by density); inside mist, 1; in fog, more toward a
- * bank's middle.
- */
-export function hidingAt(world: World, p: Vec2): Partial<Record<HidingKind, number>> {
-  const t = world.tuning.concealment;
-  const out: Partial<Record<HidingKind, number>> = {};
-  const more = (k: HidingKind, v: number) => {
-    if (v > 0) out[k] = 1 - (1 - (out[k] ?? 0)) * (1 - Math.min(1, v));
-  };
-  for (const area of world.map.concealment ?? []) {
-    const depth = depthInRect(p, area.rect);
-    if (depth < 0) continue;
-    if (area.kind === 'trench') more('trench', 1 - t.trench.visibility);
-    else if (area.kind === 'outcrop') more('outcrop', 1 - t.outcrop.visibility);
-    else if (area.kind === 'bush') {
-      const full = Math.min(t.bush.entryDepth, area.rect.w / 2, area.rect.h / 2);
-      more('bush', (full > 0 ? Math.min(1, depth / full) : 1) * (1 - t.bush.visibility));
-    }
-  }
-  const tick = world.state.tick;
-  for (const cloud of world.state.smoke ?? []) {
-    if (distance(p, cloud) >= cloud.radius) continue;
-    const dens = Math.max(
-      0,
-      Math.min(1, (cloud.end - tick) / Math.max(1, cloud.end - cloud.start)),
-    );
-    more('smoke', dens * (1 - t.smoke.visibility));
-  }
-  for (const r of world.map.mist ?? []) {
-    if (depthInRect(p, r) >= 0) more('mist', 1);
-  }
-  for (const bank of fogBanksAt(world.map.weather, tick)) {
-    const d = distance(p, bank);
-    if (d < bank.radius) more('fog', 1 - d / bank.radius);
-  }
-  return out;
 }
 
 /**
@@ -798,7 +790,10 @@ export function idleSpot(
     if (a.ai?.idle) others.push(a.ai.idle);
   }
   const score = (p: Vec2, i: number): number => {
-    let v = ft.idleCover * coverWorth(world, p, toward) - ft.idleDanger * (dangerAt(f, i) / f.peak);
+    let v =
+      ft.idleCover * coverWorth(world, p, toward) +
+      ft.idleHidden * concealAt(f as View, i, p) -
+      ft.idleDanger * (dangerAt(f, i) / f.peak);
     for (const o of others) {
       const d = distance(o, p);
       if (d < space) v -= ((space - d) / space) * 1.5;
@@ -864,7 +859,11 @@ export function dangerNear(world: World, side: SoldierTeam, p: Vec2): number {
   const [kd] = keeps(ft);
   const tick = world.state.tick;
   const d = valueAt(team.world, i, 0, tick, kd) + valueAt(team.shared, i, 0, tick, kd);
-  return Math.max(0, d) / ft.unit;
+  if (d <= 0) return 0;
+  // (2026-12, [D208]) Hidden there: less of it, as the field reads it.
+  const f = fieldOf(world, side) as View | null;
+  const hid = f ? concealAt(f, i, p) : 0;
+  return (d * Math.max(0, 1 + ft.dangerPerConcealment * hid)) / ft.unit;
 }
 
 /** (2026-12, [D203]) How brave `s` is right now, in danger ÷ unit (see `field.courage`). */

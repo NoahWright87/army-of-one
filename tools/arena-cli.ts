@@ -11,10 +11,14 @@
  *   npm run arena -- --tactics left        # squad tactics (the default AI, [D201]) only for: left | right | both | none
  *   npm run arena -- --ab                  # tactics AI vs the old AI, same squads, many grounds
  *                    [--squads rifles,mixed] [--grounds open,cover,town,indoors,rubble,woods,large]
+ *   npm run arena -- --left rifleman:10 --right rifleman:10 --map my-map.json   # an arena map
+ *                    from the editor (Download JSON), or the id of an official one ([D209])
  *   npm run arena -- --json out.json       # also write the results
  *   npm run arena -- --list
  */
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { OFFICIAL_ARENAS } from '../src/content/arenas';
+import { isArenaDoc, parseBlock, type BlockDef } from '../src/gen/block';
 import {
   ARENA_PRESETS,
   ARENA_TERRAINS,
@@ -92,6 +96,17 @@ if (arg('left') || arg('right')) {
   if (weather && !ARENA_WEATHER.includes(weather as never)) throw new Error(`weather ${weather}`);
   const mines = arg('mines') as BarrierSides | undefined;
   if (mines && !BARRIER_SIDES.includes(mines)) throw new Error(`mines ${mines}`);
+  // `--map file.json | <official id>`: an arena map ([D209]).
+  const mapArg = arg('map');
+  let map: BlockDef | undefined;
+  if (mapArg) {
+    map = OFFICIAL_ARENAS.find((d) => d.id === mapArg);
+    if (!map && existsSync(mapArg)) {
+      const res = parseBlock(readFileSync(mapArg, 'utf8'));
+      if (res.ok) map = res.block;
+    }
+    if (!map || !isArenaDoc(map)) throw new Error(`--map ${mapArg}: not an arena map`);
+  }
   const cfg: ArenaConfig = {
     left: {
       preset: lp,
@@ -114,6 +129,7 @@ if (arg('left') || arg('right')) {
     ...(weather ? { weather: weather as ArenaConfig['weather'] } : {}),
     ...(arg('size') === 'large' ? { size: 'large' as const } : {}),
     ...(mines ? { mines } : {}),
+    ...(map ? { map } : {}),
   };
   scenarios = [{ id: 'custom', title: 'custom fight', expect: { winner: 'even' }, cfg }];
 } else {

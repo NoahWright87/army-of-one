@@ -7,7 +7,7 @@
 import { ROLES } from '../../content/roles';
 import { roleIconSvg } from '../../content/role-icons';
 import { str } from '../../content/strings';
-import { HIDING_KINDS, type AiTactics, type Aura, type Gradient } from '../../content/tuning';
+import type { AiTactics, Aura, Gradient } from '../../content/tuning';
 import { presetSkill, type ArenaConfig, type ArenaTune } from '../../gen/arena';
 import { el } from '../dom';
 
@@ -53,9 +53,11 @@ const FIELD_GROUPS: readonly { id: TabId; keys: readonly FieldKey[] }[] = [
     keys: [
       'opportunityPerCover',
       'dangerPerCover',
+      'opportunityPerConcealment',
+      'dangerPerConcealment',
+      'concealMeters',
       'coverDirectional',
       'threatMemorySeconds',
-      'braceOpportunity',
     ],
   },
   {
@@ -99,7 +101,15 @@ const FIELD_GROUPS: readonly { id: TabId; keys: readonly FieldKey[] }[] = [
   },
   {
     id: 'idle',
-    keys: ['idleSpots', 'idleEverySeconds', 'idleMeters', 'idleCover', 'idleDanger', 'idleGain'],
+    keys: [
+      'idleSpots',
+      'idleEverySeconds',
+      'idleMeters',
+      'idleCover',
+      'idleHidden',
+      'idleDanger',
+      'idleGain',
+    ],
   },
 ];
 
@@ -132,7 +142,6 @@ export const TUNING_CSS = `
   border: 1px solid #39414a; border-radius: 4px; font: inherit; font-size: 12px; padding: 1px 3px; }
 .aoo-arena .knobs .undo { padding: 0 3px; font-size: 11px; }
 .aoo-arena .rings { display: grid; grid-template-columns: 22px 14px repeat(4, 1fr); gap: 3px; align-items: center; }
-.aoo-arena .rings.hide { grid-template-columns: 1fr 70px 70px; }
 .aoo-arena .rings input { width: 100%; box-sizing: border-box; background: #20262d; color: inherit;
   border: 1px solid #39414a; border-radius: 4px; font: inherit; font-size: 12px; padding: 1px 3px; }
 .aoo-arena .rings input.changed { border-color: #ffd34d; }
@@ -227,12 +236,10 @@ export class TuningTab {
       const listed = new Set(FIELD_GROUPS.flatMap((g) => g.keys as readonly string[]));
       const keys =
         this.tab === 'other'
-          ? Object.keys(base.field).filter(
-              (k) => !listed.has(k) && k !== 'auras' && k !== 'concealment',
-            )
+          ? Object.keys(base.field).filter((k) => !listed.has(k) && k !== 'auras')
           : (FIELD_GROUPS.find((g) => g.id === this.tab)?.keys ?? []);
       box.append(this.knobs(['field'], keys as readonly string[], base.field as unknown as Tree));
-      if (this.tab === 'cover') box.append(this.hiding(base.field.concealment));
+      if (this.tab === 'cover') box.append(el('div', 'hint', str('arena.tune.coverHint')));
       if (this.tab === 'other') box.append(el('div', 'hint', str('arena.tune.worldHint')));
     }
     box.append(el('div', 'hint', str('arena.tune.hint')));
@@ -322,23 +329,6 @@ export class TuningTab {
           const step = k.endsWith('Meters') ? '0.5' : '0.1';
           grid.append(this.numberAt(['field', 'auras', role.id, ch, k], def, step));
         }
-      }
-    }
-    return grid;
-  }
-
-  /** Per kind of concealment: opportunity added and danger taken off (× how much it hides). */
-  private hiding(base: Record<string, { opportunity: number; danger: number }>): HTMLElement {
-    const grid = el('div', 'rings hide');
-    grid.append(
-      el('small', '', str('arena.tune.hide.kind')),
-      el('small', '', str('arena.tune.hide.opportunity')),
-      el('small', '', str('arena.tune.hide.danger')),
-    );
-    for (const k of HIDING_KINDS) {
-      grid.append(el('span', '', str(`arena.tune.hide.${k}`)));
-      for (const v of ['opportunity', 'danger'] as const) {
-        grid.append(this.numberAt(['field', 'concealment', k, v], base[k]?.[v] ?? 0, '0.05'));
       }
     }
     return grid;

@@ -1846,7 +1846,9 @@ async function startArena(): Promise<void> {
   hud.setVisible(false);
   const { ArenaPanel } = await import('../ui/arena/arena-panel');
   const arena = await import('../gen/arena');
-  const KEY = 'army-of-one.arena.v1';
+  const { OFFICIAL_ARENAS } = await import('../content/arenas');
+  const { readLibrary, ARENA_SETUP_KEY: KEY } = await import('./editor-storage');
+  const { isArenaDoc } = await import('../gen/block');
   const defaults: ArenaConfig = {
     weather: 'clear',
     left: { preset: 'human', units: { rifleman: 1 } },
@@ -1905,6 +1907,16 @@ async function startArena(): Promise<void> {
         new Promise((resolve) =>
           setTimeout(() => resolve(arena.runArenaBatch(panel.config, n, seed * 1000)), 30),
         ),
+      maps: () => ({
+        official: OFFICIAL_ARENAS,
+        mine: readLibrary().blocks.filter(isArenaDoc),
+      }),
+      editMap: (what) => {
+        const u = new URL(href('editor'));
+        if ('terrain' in what) u.searchParams.set('arena', what.terrain);
+        else u.searchParams.set('open', what.map.id);
+        window.location.assign(u.toString());
+      },
     },
     [
       { label: str('dev.arena'), href: href('arena'), here: true },

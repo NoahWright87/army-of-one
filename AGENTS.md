@@ -128,7 +128,7 @@ npm run sim -- --scenario pacing  # PHASE16: bots brute-force campaign levels, p
 npm run gen -- --seed N  # PHASE13-b: print a generated level (--budget B, --ground; --coverage N sweeps seeds)
 npm run arena            # arena scenarios headless: win rates vs what should happen (--stats, --only,
                           # --tactics left|right|none, --ab: squad-tactics AI vs the old one; custom: --left rifleman:5 --right ...;
-                          # --tac k=v,field.k=v: tactics knobs to try, comma-separated in one flag)
+                          # --tac k=v,field.k=v: tactics knobs to try, comma-separated in one flag; --map file|id: an arena map)
 npm run check:art                  # checks the miniature art in assets/miniatures/ (docs/art/; --sheets, --priority N, --require)
 npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission-03; --hitscan: bullets off)
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
@@ -304,10 +304,12 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for
   win rates
   (`src/gen/arena.ts`). It also has terrain layouts (woods, rubble, trenches, town, indoors;
-  `src/gen/arena-terrain.ts`), a large field, minefields (💣), a per-side ⛺ dig in and 🧠 squad
+  `src/gen/arena-terrain.ts`; [D209]: or an **arena map** drawn in the editor, `kind: 'arena'`,
+  `ArenaConfig.map`, `src/gen/arena-doc.ts`; the layouts open there as templates, ✏️ in the arena,
+  "Fight on it in the arena" in the editor; official ones in `src/content/arenas/`), a large field, minefields (💣), a per-side ⛺ dig in and 🧠 squad
   tactics (the default AI since [D201], `src/sim/ai/tactics.ts`, `tuning.ai.tactics`; the button switches a side to the old AI,
   [Q73]), a per-side 🌡 that draws that team's heat map, written by the battle and fading ([D202], `src/sim/ai/field.ts`, `tuning.ai.tactics.field`; soldiers take the least exposed way, back off past their courage or hunker down, and look into danger they sense, [D203];
-  red danger and blue opportunity in stripes; rings on picked spots), a 🎛 Tuning tab that changes the tactics AI's numbers (heat map, cover and concealment, per-role auras, courage, spots, out of combat; distances in metres) live, for one side or both (`src/ui/arena/tuning-tab.ts`, `ArenaConfig.tune`, `retuneArenaWorld`; [D206], [D207]), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
+  red danger and blue opportunity in stripes; rings on picked spots), a 🎛 Tuning tab that changes the tactics AI's numbers (heat map, cover and concealment as multipliers ([D208], `placeVisibility`), per-role auras, courage, spots, out of combat; distances in metres) live, for one side or both (`src/ui/arena/tuning-tab.ts`, `ArenaConfig.tune`, `retuneArenaWorld`; [D206], [D207]), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
   `npm run arena` plays them all; findings in `docs/ai-arena-report.md`). No arena-only AI: both squads share an X of 9 rally points (corners,
   arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
   Spawn points carry an `approach` path: new soldiers and echoes run in along it during the

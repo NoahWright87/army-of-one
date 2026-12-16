@@ -27,6 +27,8 @@ import {
   blockSize,
   groupIds,
   isRectItem,
+  docKind,
+  isArenaDoc,
   isScenario,
   onEdge,
   nearestSide,
@@ -45,6 +47,7 @@ import {
 import { unitCost } from '../../gen/budget';
 import { scenarioCellSize } from '../../gen/scenario';
 import type { ScenarioTemplate } from '../../gen/scenario-templates';
+import { ARENA_TERRAINS, type ArenaTerrain } from '../../gen/arena-terrain';
 import { assetUrl } from '../../render/assets/asset-urls';
 import { coverArtLayout } from '../../render/cover-art';
 import {
@@ -78,6 +81,8 @@ export interface EditorActions {
   newScenario(): void;
   /** Opens the HQ or basic training floor plan as a new scenario. */
   openTemplate(template: ScenarioTemplate): void;
+  /** (2026-12, [D209]) Opens one of the arena's built-in layouts as a new arena map. */
+  openArenaTemplate(terrain: ArenaTerrain): void;
   download(): void;
   copy(): Promise<boolean>;
   upload(file: File): void;
@@ -913,15 +918,28 @@ export class EditorView {
           [
             ['block', str('editor.type.block')],
             ['scenario', str('editor.type.scenario')],
+            ['arena', str('editor.type.arena')],
           ],
-          scenario ? 'scenario' : 'block',
+          docKind(b),
           (v) =>
             m.setMeta(
-              v === 'scenario' ? { kind: 'scenario', role: undefined } : { kind: undefined },
+              v === 'scenario' || v === 'arena'
+                ? { kind: v, role: undefined }
+                : { kind: undefined },
             ),
         ),
       ),
-      el('div', 'hint', str(scenario ? 'editor.type.scenarioHint' : 'editor.type.blockHint')),
+      el(
+        'div',
+        'hint',
+        str(
+          isArenaDoc(b)
+            ? 'editor.type.arenaHint'
+            : scenario
+              ? 'editor.type.scenarioHint'
+              : 'editor.type.blockHint',
+        ),
+      ),
       field(
         str('editor.blockName'),
         input(b.name, (v) => m.setMeta({ name: v })),
@@ -977,7 +995,10 @@ export class EditorView {
     const save = this.button('editor.save', () => this.actions.save());
     save.disabled = state === 'saved';
     if (state === 'dirty' || state === 'new') save.classList.add('go');
-    const play = this.button(scenario ? 'scenario.play' : 'editor.play', () => this.actions.play());
+    const play = this.button(
+      isArenaDoc(b) ? 'editor.playArena' : scenario ? 'scenario.play' : 'editor.play',
+      () => this.actions.play(),
+    );
     play.classList.add('go');
     play.disabled =
       scenario &&
@@ -1066,11 +1087,19 @@ export class EditorView {
     ] as const) {
       templates.append(this.button(title, () => this.actions.openTemplate(id)));
     }
+    const arenas = el('div', 'row');
+    for (const kind of ARENA_TERRAINS) {
+      arenas.append(
+        this.button(`arena.terrain.${kind}`, () => this.actions.openArenaTemplate(kind)),
+      );
+    }
     file.append(
       this.button('editor.library', () => this.openLibrary()),
       news,
       el('div', 'hint', str('scenario.templates')),
       templates,
+      el('div', 'hint', str('editor.arenaTemplates')),
+      arenas,
       this.button('editor.upload', () => up.click()),
       up,
       this.button('editor.download', () => this.actions.download()),
@@ -1281,7 +1310,7 @@ export class EditorView {
             (isOfficial ? current.kind === 'official' : current.kind === 'mine');
           const row = el('div', `row${isOpen ? ' current' : ''}`);
           row.append(el('span', 'name', `${b.name}  (${b.id})`));
-          if (isScenario(b)) row.append(el('span', 'tag', str('editor.type.scenarioTag')));
+          if (isScenario(b)) row.append(el('span', 'tag', str(docTag(b))));
           if (isOfficial) row.append(el('span', 'tag', str('editor.official')));
           if (isOpen) row.append(el('span', 'tag', str('editor.current')));
           if (b.role) row.append(el('span', 'tag', str(`editor.role.${b.role}`)));
@@ -1352,7 +1381,7 @@ export class EditorView {
     const m = this.model;
     const scenario = isScenario(m.block);
     this.docTitle.replaceChildren(
-      el('span', 'tag', str(scenario ? 'editor.type.scenarioTag' : 'editor.type.blockTag')),
+      el('span', 'tag', str(docTag(m.block))),
       el('b', '', m.block.name),
     );
     for (const [elmt, kind] of this.onlyFor) elmt.hidden = (kind === 'scenario') !== scenario;
@@ -2351,4 +2380,15 @@ function checkbox(label: string, on: boolean, onChange: (v: boolean) => void): H
   c.onchange = () => onChange(c.checked);
   l.append(c, document.createTextNode(label));
   return l;
+}
+
+/** (2026-12, [D209]) The tag naming a document's type. */
+function docTag(
+  b: BlockDef,
+): 'editor.type.arenaTag' | 'editor.type.scenarioTag' | 'editor.type.blockTag' {
+  return isArenaDoc(b)
+    ? 'editor.type.arenaTag'
+    : isScenario(b)
+      ? 'editor.type.scenarioTag'
+      : 'editor.type.blockTag';
 }

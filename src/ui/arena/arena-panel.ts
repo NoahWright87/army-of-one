@@ -18,7 +18,9 @@ import {
   type BarrierSides,
   BARRIER_SIDES,
   type ArenaState,
+  type ArenaTerrain,
 } from '../../gen/arena';
+import type { BlockDef } from '../../gen/block';
 import { ARENA_SCENARIOS, judgeScenario, type ArenaScenario } from '../../gen/arena-scenarios';
 import type { RoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
@@ -44,6 +46,10 @@ export interface ArenaPanelActions {
   heat(view: HeatView | null): void;
   /** (2026-12) The Tuning tab changed the AI's numbers: apply them to the running fight, save. */
   tune(cfg: ArenaConfig): void;
+  /** (2026-12, [D209]) Arena maps to fight on: official ones and the owner's (from the editor). */
+  maps(): { official: readonly BlockDef[]; mine: readonly BlockDef[] };
+  /** (2026-12, [D209]) Opens the map in the editor: a built-in layout as a template, or a map. */
+  editMap(what: { terrain: ArenaTerrain } | { map: BlockDef }): void;
 }
 
 /** Barrier buttons: an icon per kind ([D142]). */
@@ -229,19 +235,62 @@ export class ArenaPanel {
       if (next === 'none') delete this.cfg.mines;
       else this.cfg.mines = next;
     });
+    // (2026-12, [D209]) Built-in layouts, then arena maps: official ones, yours, or the one the
+    // editor's Play sent here (not saved).
     const terrain = el('select');
-    for (const kind of ARENA_TERRAINS) {
-      const option = el('option', '', str(`arena.terrain.${kind}`));
-      option.value = kind;
-      terrain.append(option);
+    const opt = (value: string, label: string, into: HTMLElement = terrain) => {
+      const option = el('option', '', label);
+      option.value = value;
+      into.append(option);
+    };
+    for (const kind of ARENA_TERRAINS) opt(kind, str(`arena.terrain.${kind}`));
+    const { official, mine } = this.actions.maps();
+    const docs = new Map<string, BlockDef>();
+    const group = (label: string, list: readonly BlockDef[], prefix: string) => {
+      if (!list.length) return;
+      const g = el('optgroup');
+      g.label = label;
+      for (const d of list) {
+        docs.set(prefix + d.id, d);
+        opt(prefix + d.id, d.name || d.id, g);
+      }
+      terrain.append(g);
+    };
+    group(str('arena.maps.official'), official, 'official:');
+    group(str('arena.maps.mine'), mine, 'mine:');
+    const cur = this.cfg.map;
+    const same = (d: BlockDef) =>
+      !!cur && d.id === cur.id && JSON.stringify(d) === JSON.stringify(cur);
+    let value: string = this.cfg.terrain ?? 'open';
+    if (cur) {
+      const found = [...docs].find(([, d]) => same(d));
+      if (found) value = found[0];
+      else {
+        value = 'draft';
+        docs.set('draft', cur);
+        opt('draft', str('arena.maps.draft', { name: cur.name || cur.id }));
+      }
     }
-    terrain.value = this.cfg.terrain ?? 'open';
+    terrain.value = value;
     terrain.onchange = () => {
-      const kind = ARENA_TERRAINS.find((k) => k === terrain.value);
-      if (!kind || kind === 'open') delete this.cfg.terrain;
-      else this.cfg.terrain = kind;
+      const doc = docs.get(terrain.value);
+      if (doc) {
+        this.cfg.map = structuredClone(doc);
+        delete this.cfg.terrain;
+      } else {
+        delete this.cfg.map;
+        const kind = ARENA_TERRAINS.find((k) => k === terrain.value);
+        if (!kind || kind === 'open') delete this.cfg.terrain;
+        else this.cfg.terrain = kind;
+      }
       this.changed();
     };
+    const edit = el('button', 'edit-map', '✏️');
+    edit.title = str('arena.maps.edit');
+    edit.onclick = () =>
+      this.actions.editMap(
+        this.cfg.map ? { map: this.cfg.map } : { terrain: this.cfg.terrain ?? 'open' },
+      );
     const size = el('select');
     for (const kind of ['small', 'large'] as const) {
       const option = el('option', '', str(`arena.size.${kind}`));
@@ -254,8 +303,9 @@ export class ArenaPanel {
       else delete this.cfg.size;
       this.changed();
     };
-    const groundRow = el('div', 'row');
-    groundRow.append(terrain, size);
+    size.disabled = !!this.cfg.map; // a drawn map has its own size
+    const groundRow = el('div', 'row ground');
+    groundRow.append(terrain, size, edit);
     const weather = el('select');
     for (const kind of ARENA_WEATHER) {
       const option = el('option', '', str(`arena.weather.${kind}`));
