@@ -58,7 +58,18 @@ import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
 import { heatNow, listen, noteSeen, type HeatState } from './senses';
-import { bestSpot, cellIndex, dangerAt as fieldDanger, fieldOf, noteFoe, stepField } from './field';
+import {
+  bestSpot,
+  cellIndex,
+  courageOf,
+  dangerAt as fieldDanger,
+  dangerNear,
+  fieldOf,
+  investigateSpot,
+  noteFoe,
+  sideTuningFor,
+  stepField,
+} from './field';
 import {
   coverHop,
   fanOut,
@@ -114,6 +125,14 @@ export interface AiState {
   track?: { id: string; x: number; y: number; tick: Tick; vx: number; vy: number } | null;
   /** (2026-12, [D202]) The spot it picked from the field, and when. */
   spot?: { x: number; y: number; tick: Tick; mode: 'fight' | 'safe' };
+  /** (2026-12, [D203]) Its courage at its last decision (danger ÷ unit). */
+  courage?: number;
+  /** (2026-12, [D203]) Afraid with nowhere safer: hunkered down, shooting from where it is. */
+  hunkered?: boolean;
+  /** (2026-12, [D203]) Afraid, and the way to its safe spot is safe enough to sprint. */
+  sprintSafe?: boolean;
+  /** (2026-12, [D203]) Looking into danger it sensed (no target): where. */
+  looking?: Vec2 | null;
   /** (2026-12, [D195]) Rattled (less accurate) until this tick: new targets, near misses, hits. */
   rattledUntil?: Tick;
   /** Earliest tick it may fire at its current target (reaction time). */
@@ -478,6 +497,19 @@ function perceive(
     tick - ai.hurtTick > secondsToTicks(t.huntEngineSeconds)
   ) {
     remembered = { x: engine.x, y: engine.y, tick: engine.tick };
+  }
+  // (2026-12, [D203]) Nothing known, but the team's map shows danger it senses: it goes to look
+  // (if it's brave enough for how hot it is).
+  ai.looking = null;
+  if (!target && !remembered && !ai.wounded && fieldOn(world) && tacticsOf(world, s) && !s.drive) {
+    const ft = sideTuningFor(world, s);
+    if (ft.investigate) {
+      const spot = investigateSpot(world, s);
+      if (spot && spot.peak <= courageOf(world, s) * ft.investigateCourage) {
+        remembered = { x: spot.at.x, y: spot.at.y, tick };
+        ai.looking = spot.at;
+      }
+    }
   }
   if (!target && !remembered) ai.targetId = null;
 
@@ -1064,18 +1096,35 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // (2026-12, [D202]) The field says where: the best spot to fight from in reach, or (falling
   // back, hurt or outnumbered) the safest one near, not a far rally point.
   const tf = tac?.field;
+  // (2026-12, [D203]) Courage: where it stands is hotter than it can take, it gets out.
+  const brave = !!tf?.enabled && fieldOn(world) && !s.drive;
+  const courage = brave ? courageOf(world, s) : Infinity;
+  ai.courage = brave ? courage : undefined;
+  const hotHere = brave ? dangerNear(world, teamOf(s), s) : 0;
+  const afraid = brave && hotHere > courage && best !== 'evade';
+  ai.hunkered = false;
+  ai.sprintSafe = false;
   // Short guns (a Shotgunner, an SMG) close in and fall back the old way: spots cost them fights.
   // Braced on cover counts as free to move (it may have braced on the wrong side, or the end).
   const setUp = s.settled !== undefined && s.settled !== 'braced';
-  if (tf?.enabled && !s.drive && !setUp && p.targetPos && !ai.peek && !shortGun) {
+  if (
+    tf?.enabled &&
+    !s.drive &&
+    !setUp &&
+    (p.targetPos || afraid) &&
+    !ai.peek &&
+    (!shortGun || afraid)
+  ) {
     // Rushing in ([D137]): closing in is the job, not picking a spot.
-    const closing = !!ai.rushing;
+    const closing = !!ai.rushing && !afraid;
     const fighting =
-      !closing && (best === 'engage' || best === 'cover' || best === 'approach' || best === 'hold');
-    const safe = best === 'retreat';
+      !closing &&
+      !afraid &&
+      (best === 'engage' || best === 'cover' || best === 'approach' || best === 'hold');
+    const safe = best === 'retreat' || afraid;
     if (fighting || safe) {
-      // Only the badly hurt hide; outnumbered or scared, it fights from a safer spot.
-      const mode = safe && ai.wounded ? 'safe' : 'fight';
+      // Only the badly hurt (or the afraid) hide; outnumbered, it fights from a safer spot.
+      const mode = safe && (ai.wounded || afraid) ? 'safe' : 'fight';
       // Shooting already, from somewhere not too hot: it keeps shooting rather than walk.
       const f = fieldOf(world, teamOf(s));
       const hi = f ? cellIndex(f, s) : -1;
@@ -1105,16 +1154,48 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
           keen,
           caution,
           shooting ? tf.shortStepMeters : undefined,
+          courage,
         );
         if (pick && mode === 'fight' && pick.opp <= 0) {
-          pick = safe ? bestSpot(world, s, 'safe', keen, caution) : null;
+          pick = safe ? bestSpot(world, s, 'safe', keen, caution, undefined, courage) : null;
         }
-        // Nowhere near is really safe: it falls back the old way, out of the fight.
-        if (pick && mode === 'safe' && pick.danger > tf.safeMaxDanger) pick = null;
+        // Afraid: safer means clearly cooler than here, and within what it can take.
+        if (pick && afraid && !ai.wounded) {
+          if (pick.danger > Math.min(courage, hotHere * 0.6)) pick = null;
+        } else if (pick && mode === 'safe' && pick.danger > tf.safeMaxDanger) {
+          // Nowhere near is really safe: it falls back the old way, out of the fight.
+          pick = null;
+        }
         if (pick) {
           ai.spot = { x: pick.at.x, y: pick.at.y, tick, mode };
           at = pick.at;
         } else delete ai.spot;
+      }
+      // Afraid with nowhere safer: hunker down where it is and keep shooting.
+      if (afraid && !ai.wounded && !at) {
+        ai.hunkered = true;
+        dest = null;
+        const hunk: Behavior = p.targetVisible ? 'engage' : 'hold';
+        if (ai.behavior !== hunk) {
+          ai.behavior = hunk;
+          ai.behaviorSince = tick;
+        }
+        if (tac?.potShots) dest = potShot(world, s, ai, p, hunk, dest, covered, range, tac);
+        setDest(world, s, ai, dest);
+        return;
+      }
+      // Afraid, somewhere safer to go: backing off (sprinting if the way there is safe).
+      if (afraid && at) {
+        if (ai.behavior !== 'retreat') {
+          ai.behavior = 'retreat';
+          ai.behaviorSince = tick;
+        }
+        let worst = 0;
+        for (const k of [0.25, 0.5, 0.75, 1]) {
+          const q = { x: s.x + (at.x - s.x) * k, y: s.y + (at.y - s.y) * k };
+          worst = Math.max(worst, dangerNear(world, teamOf(s), q));
+        }
+        ai.sprintSafe = worst < courage * tf.sprintSafeShare;
       }
       // It only changes where it goes, not whether: one the old logic keeps still stays still.
       const moving = dest !== null || mode === 'safe' || !tf.onlyWhenMoving;
@@ -1476,9 +1557,39 @@ function setDest(world: World, s: SoldierState, ai: AiState, dest: Vec2 | null):
     nudge();
     return;
   }
-  ai.path = findPath(world, s, ai.dest, { maxLength: PATH_MAX_LENGTH, vehicle: !!s.drive }) ?? null;
+  ai.path =
+    findPath(world, s, ai.dest, {
+      maxLength: PATH_MAX_LENGTH,
+      vehicle: !!s.drive,
+      ...pathCost(world, s, ai),
+    }) ?? null;
   ai.pathIdx = 1;
   ai.planTick = tick;
+}
+
+/**
+ * (2026-12, [D203]) The least exposed way: with the field on, a step costs more by the danger the
+ * team senses there (`field.pathDanger`), and danger above its courage costs the most.
+ */
+function pathCost(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+): { extra?: (p: Vec2) => number; extraCap?: number } {
+  if (s.drive || !fieldOn(world) || !tacticsOf(world, s)) return {};
+  const ft = sideTuningFor(world, s);
+  const w = ft.pathDanger;
+  if (!(w > 0) || !world.state.heat?.teams[teamOf(s)]) return {};
+  const cap = ft.pathDangerCap;
+  const side = teamOf(s);
+  const courage = ai.courage ?? Infinity;
+  return {
+    extra: (p) => {
+      const d = dangerNear(world, side, p);
+      return Math.min(cap, w * d + (d > courage ? cap : 0));
+    },
+    extraCap: cap,
+  };
 }
 
 /**
@@ -2526,7 +2637,7 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     (ai.behavior === 'evade' ||
       fleeMine ||
       rushIn ||
-      (ai.behavior === 'retreat' && runBack) ||
+      (ai.behavior === 'retreat' && (runBack || !!ai.sprintSafe)) ||
       (ai.behavior === 'roam' && !!ai.reinforce) ||
       (ai.behavior === 'approach' && !!ai.charging) ||
       (ai.behavior === 'protect' && !!ai.dest && distance(s, ai.dest) > 200) ||

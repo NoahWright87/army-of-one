@@ -446,6 +446,43 @@ Overall: tactics vs the old AI **68 % vs 25 %** (980 fights; Round 7: 67 / 28).
 Not done yet: soldiers moving on the map's say when idle (investigating a trail, hugging cover on
 patrol), danger-weighted paths, and folding the per-soldier hearing heat into the map.
 
+## Round 9: soldiers act on the heat map (2026-12, owner's design, [D203])
+
+- **Least exposed way.** A path step costs `1 + pathDanger × danger ÷ unit` (capped), and danger
+  above the soldier's courage costs the most. The pathfinder takes an extra cost per cell, and its
+  smoothing never cuts a corner through hotter ground than it skips. Easy walks straight; Hard
+  weighs danger 1.5× Normal.
+- **Courage** = `field.courage` × bravery ÷ 2.5 × (0.35 + 0.65 × health) × (1 + 0.15 per friend
+  within 8 m, up to 3). Measured first: a rifleman in contact stands in danger ÷ unit of about
+  0.27 (median), 1.0 (90th percentile) and 2 (97th); a lone, healthy rifleman's courage is 1.5.
+  - Standing somewhere hotter than its courage, it goes to a spot no hotter than its courage and
+    at most 60 % as hot as where it stands, sprinting when the way there is under half its
+    courage.
+  - With no such spot, it hunkers down and keeps shooting (pot shots too).
+  - Spot picking never moves it to a cell hotter than its courage, so it doesn't go back and forth.
+- **Investigating.** With no target and nothing remembered, it looks at the danger it senses
+  within its sense radius, skipping cells near its friends (they write their own crowd danger).
+  Above 0.5 ÷ unit, and no hotter than 2 × its courage, the danger-weighted middle of it becomes
+  a remembered position. It then closes in the way it does after losing sight of someone.
+  Measured: with no target, the hottest such cell is about 0.15–0.26 (median), 0.55–1.07 (90th
+  percentile).
+- **Basic training.** R1C's MG crews take the least exposed way now and outlast its scripted
+  player (it dies with 3 of 5 left). Skipped with R5–R7 (issue #68).
+
+Rifle 10v10, tactics vs the old AI (100 fights each):
+
+| Ground | Round 9 | Round 8 |
+|---|---|---|
+| open | 91 % | 85 % |
+| woods | 98 % | 97 % |
+| rubble | 79 % | 72 % |
+| trenches | 60 % | 65 % |
+| indoors | 46 % | 50 % |
+| town | 83 % | 60 % |
+
+Each feature off in turn, trenches / indoors: no investigating 58 / 46 %, no path cost 54 / 47 %,
+no courage 58 / 53 %. All within the noise of 100 fights (±5 %), so the defaults stay.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

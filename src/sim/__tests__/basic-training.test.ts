@@ -211,7 +211,9 @@ describe('basic training (PHASE18): on rails', () => {
     expect(gateOpen(w, 'bt-g1b')).toBe(true);
   });
 
-  it('R1C: beside the concrete wall most guns go down; out on the path fewer do', () => {
+  // Skipped (owner's call, issue #68): the MG crews now take the least exposed way ([D203]) and
+  // outlast this scripted player (it dies with 3 of 5 left). The station needs a re-tune.
+  it.skip('R1C: beside the concrete wall most guns go down; out on the path fewer do', () => {
     const guns = (w: World) => enemiesOf(w, BT_MG_SQUAD);
     /** Works along the wall from gun to gun, standing at `y`, firing at each until it falls. */
     const fight = (y: number, secs: number) => {

@@ -563,6 +563,84 @@ function mineDanger(world: World, side: SoldierTeam, p: Vec2): number {
   return d;
 }
 
+/**
+ * (2026-12, [D203]) Danger ÷ unit around `p` as the team senses it, without the walkability check
+ * (for paths: cheap, read per nav cell). Known mines aren't in it (soldiers step round those).
+ */
+export function dangerNear(world: World, side: SoldierTeam, p: Vec2): number {
+  const h = world.state.heat;
+  const team = h?.teams[side];
+  if (!h || !team) return 0;
+  const i = cellOf(h, p.x, p.y);
+  if (i < 0) return 0;
+  const ft = world.tuning.ai.tactics.field;
+  const [kd] = keeps(ft);
+  const tick = world.state.tick;
+  const d = valueAt(team.world, i, 0, tick, kd) + valueAt(team.shared, i, 0, tick, kd);
+  return Math.max(0, d) / ft.unit;
+}
+
+/** (2026-12, [D203]) How brave `s` is right now, in danger ÷ unit (see `field.courage`). */
+export function courageOf(world: World, s: SoldierState): number {
+  const ft = sideTuningFor(world, s);
+  const hp = s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId, s.team));
+  const side = teamOf(s);
+  const r = meters(ft.courageAlliesMeters);
+  let friends = 0;
+  for (const o of world.state.soldiers) {
+    if (o !== s && o.alive && teamOf(o) === side && distance(o, s) <= r) friends++;
+  }
+  return (
+    ft.courage *
+    (roleDef(s.roleId).ai.bravery / 2.5) *
+    (0.35 + 0.65 * Math.max(0, Math.min(1, hp))) *
+    (1 + ft.courageAllies * Math.min(3, friends))
+  );
+}
+
+/**
+ * (2026-12, [D203]) Something to look into: with no target, the danger-weighted middle of the
+ * cells it senses whose danger is over `field.investigateDanger` (not where its friends are, who
+ * write their own; not its own cell), and how hot the hottest is. Null: nothing there.
+ */
+export function investigateSpot(world: World, s: SoldierState): { at: Vec2; peak: number } | null {
+  const side = teamOf(s);
+  const f = fieldOf(world, side);
+  if (!f) return null;
+  const ft = sideTuningFor(world, s);
+  const R = senseRadius(world, s);
+  const span = Math.ceil(R / f.cell);
+  const c0 = Math.floor(s.x / f.cell);
+  const r0 = Math.floor(s.y / f.cell);
+  const near = meters(ft.crowdMeters) + f.cell;
+  const friends = world.state.soldiers.filter(
+    (o) => o.alive && teamOf(o) === side && distance(o, s) <= R + near,
+  );
+  let sx = 0;
+  let sy = 0;
+  let sw = 0;
+  let peak = 0;
+  for (let r = r0 - span; r <= r0 + span; r++) {
+    if (r < 0 || r >= f.rows) continue;
+    for (let c = c0 - span; c <= c0 + span; c++) {
+      if (c < 0 || c >= f.cols) continue;
+      const i = r * f.cols + c;
+      const p = cellCentre(f, i);
+      if (distance(p, s) > R) continue;
+      const d = dangerNear(world, side, p);
+      if (d < ft.investigateDanger) continue;
+      if (friends.some((o) => distance(o, p) < near)) continue;
+      const w = d - ft.investigateDanger;
+      sx += p.x * w;
+      sy += p.y * w;
+      sw += w;
+      peak = Math.max(peak, d);
+    }
+  }
+  if (sw <= 0) return null;
+  return { at: { x: sx / sw, y: sy / sw }, peak };
+}
+
 export function walkableCell(f: Field, i: number): boolean {
   ensure(f, i);
   return f.walk[i] === 1;
@@ -660,6 +738,8 @@ export function bestSpot(
   caution: number,
   /** Look this far (m) instead of `field.searchMeters` (a soldier already shooting: a step). */
   radiusMeters?: number,
+  /** (2026-12, [D203]) Its courage: it won't move to a cell more dangerous than this. */
+  courage = Infinity,
 ): SpotChoice | null {
   const side = teamOf(s);
   const f = fieldOf(world, side);
@@ -728,6 +808,7 @@ export function bestSpot(
         (nearestFoe(p) < meters(ft.safeFoeMeters) || (i !== here && nearestFoe(p) < away))
       )
         continue;
+      if (i !== here && danger > courage) continue;
       const o = f.opp[cls][i]! / f.peak;
       let score =
         mode === 'fight' ? keen * o - caution * danger : -2 * danger + ft.safeOpportunity * o;
@@ -808,6 +889,6 @@ function tuckIn(world: World, p: Vec2, foe: Vec2 | null, within: number): Vec2 {
   return best ?? p;
 }
 
-function sideTuningFor(world: World, s: SoldierState): FieldTuning {
+export function sideTuningFor(world: World, s: SoldierState): FieldTuning {
   return { ...world.tuning.ai.tactics.field, ...(squadSkill(world, s) ?? {}) };
 }

@@ -200,6 +200,31 @@ export interface AiTactics {
     returnHp: number;
     /** Target choice: 0 nearest; 1 strongly onto what squadmates are already shooting. */
     focus: number;
+    /**
+     * (2026-12, [D203]) Paths: walking a cell costs (1 + this × its danger ÷ unit) times its
+     * length, at most (1 + `pathDangerCap`): soldiers take the least exposed way.
+     */
+    pathDanger: number;
+    pathDangerCap: number;
+    /**
+     * (2026-12, [D203]) Courage, in danger ÷ unit: × the role's bravery ÷ 2.5, × (0.35 + 0.65 ×
+     * health share), × (1 + `courageAllies` per friend within `courageAlliesMeters`, up to 3).
+     * Where it stands is more dangerous than that: it gets out to a safer spot (sprinting when the
+     * way there is safe); with nowhere safer it hunkers down and keeps shooting.
+     */
+    courage: number;
+    courageAllies: number;
+    courageAlliesMeters: number;
+    /** Afraid: it sprints to its safe spot when the worst of the way there is under this × courage. */
+    sprintSafeShare: number;
+    /**
+     * (2026-12, [D203]) No target: danger it senses (not near friends) above this ÷ unit is
+     * looked into, if no more than `investigateCourage` × its courage. Checked every
+     * `everySeconds`.
+     */
+    investigate: boolean;
+    investigateDanger: number;
+    investigateCourage: number;
   };
   /** A wall's or rock's corner counts as cover (hidden, then pot shots past the edge). */
   corners: boolean;
@@ -1619,6 +1644,15 @@ export const DEFAULT_TUNING: Tuning = {
         retreatHp: 0.3, // TUNE [D202]: nearly dead only
         returnHp: 0.55, // TUNE [D202]: half health still fights
         focus: 0.5, // TUNE: Easy 0, Hard 1
+        pathDanger: 2, // TUNE [D203]
+        pathDangerCap: 4, // TUNE
+        courage: 1.5, // TUNE [D203]: a lone, healthy rifleman; ÷ the unit
+        courageAllies: 0.15, // TUNE
+        courageAlliesMeters: 8, // TUNE
+        sprintSafeShare: 0.5, // TUNE
+        investigate: true, // [D203]
+        investigateDanger: 0.5, // TUNE: ÷ the unit
+        investigateCourage: 2, // TUNE
       },
       corners: true, // TUNE: [D194] corners stop 80 % of bullets; with them on the tactics AI won indoors 51 % (was 33 %)
       dodgeGuns: true,

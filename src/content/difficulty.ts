@@ -61,6 +61,9 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
             claims: false,
             cones: false,
             focus: 0,
+            // [D203] …takes the straight way, and doesn't go looking.
+            pathDanger: 0,
+            investigate: false,
           },
         },
       },
@@ -102,7 +105,15 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
           flank: 1,
           zigzag: 1,
           // [D202] Hard re-reads the field often and looks further.
-          field: { repickSeconds: 0.4, searchMeters: 20, routeWeight: 1, focus: 1 },
+          field: {
+            repickSeconds: 0.4,
+            searchMeters: 20,
+            routeWeight: 1,
+            focus: 1,
+            // [D203] …keeps to cover more, and hunts what it senses.
+            pathDanger: 3,
+            investigateCourage: 3,
+          },
         },
       },
     },

@@ -1144,6 +1144,18 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   soldier calls for help**: opportunity around it. A soldier senses the map within its class's
   sense radius (its sight), through walls; the shared layer anywhere. Fighting soldiers still
   tuck in behind cover they can fire over (exact, not by cell).
+- **[D203] What soldiers do with the heat map** (owner, 2026-12). **Least exposed way**: a
+  path costs more through danger the team senses (`field.pathDanger`), so soldiers go round a
+  field of fire, along walls and behind cover, when the walk is worth it. **Courage**
+  (`field.courage`: × the class's bravery, × health, more with friends close by): a soldier
+  standing in more danger than that gets out to a clearly cooler spot within its courage,
+  **sprinting** when the way there is safe; with nowhere cooler it **hunkers down** where it is
+  and keeps shooting. Brave soldiers still go toward danger (they close in and pick hot,
+  high-opportunity spots), but never to a spot hotter than their courage. **Investigating**: with
+  no enemy known, danger it senses (not where its friends are) is looked into, if it isn't too
+  hot for its courage; it walks there carefully, the way it would after losing sight of someone.
+  Easy takes the straight way and doesn't go looking; Hard keeps to cover more and hunts hotter
+  leads. Footprints and tyre tracks: later.
 
 ## Platform & process
 
