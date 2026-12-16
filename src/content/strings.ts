@@ -181,6 +181,8 @@ export const STRINGS = {
   'role.truck.blurb': 'Fast armored gun platform. Runs people over.',
   'role.tank': 'Tank',
   'role.tank.blurb': 'Slow, nearly bulletproof, heavy cannon.',
+  'role.sidecar': 'Sidecar motorcycle',
+  'role.sidecar.blurb': 'Fast, lightly armored motorcycle with a forward-firing machine gun.',
   'role.card.surv': 'Survivability',
   'role.card.leth': 'Lethality',
   'role.card.range': 'Range',

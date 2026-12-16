@@ -124,6 +124,18 @@ function deliveredMiniatureImage(key: string): ImageAssetDef {
   };
 }
 
+function sidecarImage(faction: 'ally' | 'enemy') {
+  return {
+    kind: 'image',
+    file: `vehicles/hull_sidecar_motorcycle_${faction}.png`,
+    size: { w: 192, h: 128 },
+    fitPx: 136,
+    status: 'final',
+    represents: 'Sidecar motorcycle with its gunner.',
+    replacementBrief: 'Overhead motorcycle and sidecar on a transparent canvas, facing right.',
+  } as const satisfies ImageAssetDef;
+}
+
 function explosionSheet(size: ExplosionSize): ImageAssetDef {
   const s = EXPLOSION_SHEETS[size];
   return {
@@ -236,6 +248,8 @@ export const IMAGE_ASSETS = {
   rubble_wood: battlefieldImage('rubble_wood'),
   rubble_concrete: battlefieldImage('rubble_concrete'),
   rubble_metal: battlefieldImage('rubble_metal'),
+  sidecar_ally: sidecarImage('ally'),
+  sidecar_enemy: sidecarImage('enemy'),
   mini_atlas: {
     kind: 'image',
     file: 'atlases/miniatures.png',

@@ -38,6 +38,8 @@ const ICONS: Record<RoleId, string> = {
   // A rocket: nose, body, fins.
   bazooka:
     '<path d="M8 .8c1.7 1.5 2.3 3.3 2.3 5.2v5H5.7V6C5.7 4.1 6.3 2.3 8 .8z"/><path d="M5.7 8.5L3 12.5v2l2.7-1.5zM10.3 8.5l2.7 4v2l-2.7-1.5z"/>',
+  sidecar:
+    '<rect x="3" y="1" width="3" height="14" rx="1.4"/><rect x="6" y="6" width="7" height="7" rx="2"/><path d="M4.5 3.5H8m3 3V3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
   // Overhead gun truck: cab, open bed, ring mount and wheels.
   truck:
     '<rect x="2" y="3" width="2" height="3" rx=".5"/><rect x="12" y="3" width="2" height="3" rx=".5"/><rect x="2" y="11" width="2" height="3" rx=".5"/><rect x="12" y="11" width="2" height="3" rx=".5"/><path fill-rule="evenodd" d="M4 1h8v14H4zm1.5 6v6.5h5V7zM5.5 3v1.5h5V3z"/><circle cx="8" cy="10" r="1.4"/><path d="M8 10V5.5" stroke="currentColor" stroke-width="1.3"/>',

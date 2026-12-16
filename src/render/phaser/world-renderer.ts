@@ -1,3 +1,4 @@
+import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
 /**
  * Draws a WorldView (+ the static MapDef) with pooled Phaser objects. Read-only with respect to
  * the sim: it never touches World, only views and events.
@@ -76,12 +77,6 @@ import { flagHeights } from '../../sim/entities/capture-point';
 import { FreeList, KeyedPool } from './pool';
 import { GroundScarLayer } from './ground-scar-layer';
 import type { SoundBank } from './sound-bank';
-
-/** (PHASE12-b) Vehicle body radii for drawing (the sim's are `tuning.drive.*.bodyRadius`). */
-const VEHICLE_BODY = {
-  truck: DEFAULT_TUNING.drive.truck.bodyRadius,
-  tank: DEFAULT_TUNING.drive.tank.bodyRadius,
-} as const;
 
 /** Role icon textures rasterised from the shared tactical SVGs in content/role-icons. */
 const ROLE_ICON_PX = 64;
@@ -198,7 +193,6 @@ export class WorldRenderer {
 
   // Pools (keyed by entity id).
   private readonly soldiers: KeyedPool<Img>;
-  private readonly miniatureBases: KeyedPool<Img>;
   private readonly miniatureShadows: KeyedPool<Img>;
   private readonly liveMarkers: KeyedPool<Img>;
   private readonly shields: KeyedPool<Img>;
@@ -274,7 +268,6 @@ export class WorldRenderer {
     this.soldiers = new KeyedPool(img(DEPTH.echoes));
     this.projectiles = new KeyedPool(img(DEPTH.effects - 0.5));
     this.vehicleTurrets = new KeyedPool(img(DEPTH.echoes));
-    this.miniatureBases = new KeyedPool(img(DEPTH.echoes));
     this.miniatureShadows = new KeyedPool(img(DEPTH.echoes));
     this.liveMarkers = new KeyedPool(img(DEPTH.liveMarker));
     this.shields = new KeyedPool(img(DEPTH.shield));
@@ -310,7 +303,6 @@ export class WorldRenderer {
       this.projectiles,
       this.vehicleTurrets,
       this.soldiers,
-      this.miniatureBases,
       this.miniatureShadows,
       this.liveMarkers,
       this.shields,
@@ -1395,7 +1387,7 @@ export class WorldRenderer {
       ) {
         v.label = null;
       }
-      const mini = pilotMiniature(s.roleId, s.role, s.alive, s.teammate);
+      const mini = pilotMiniature(s.roleId, s.role, s.alive);
       const vehicle = vehicleMiniature(s.roleId, s.role, s.alive);
       const scattered =
         mini &&
@@ -1403,8 +1395,8 @@ export class WorldRenderer {
         (s.blastRemains
           ? s.blastRemains.tick <= tick
           : s.deathTick === undefined && isExplosiveDeath(s.deathCause));
-      const vBody = s.roleId === 'truck' || s.roleId === 'tank' ? VEHICLE_BODY[s.roleId] : 0;
-      const texture = scattered ? 'fx_blast_remains' : (vehicle?.hull ?? mini?.figure ?? v.texture);
+      const vBody = driveOf(DEFAULT_TUNING, s.roleId)?.bodyRadius ?? 0;
+      const texture = scattered ? 'fx_blast_remains' : (vehicle?.hull ?? mini ?? v.texture);
       const visibility = s.alive
         ? Math.min(
             1,
@@ -1429,14 +1421,6 @@ export class WorldRenderer {
       if (vehicle) {
         v.label = null;
         const scale = (vBody * 2 * ENTRANCE.vehicleArtScale) / fitPx(vehicle.hull);
-        this.miniatureBases
-          .get(s.id)
-          .setTexture(vehicle.base)
-          .setPosition(px, py)
-          .setRotation(facing)
-          .setScale(scale)
-          .setAlpha(opacity * (s.alive ? 1 : 0.45))
-          .setDepth(v.depth - 0.1);
         this.miniatureShadows
           .get(s.id)
           .setTexture(vehicle.shadow)
@@ -1462,17 +1446,7 @@ export class WorldRenderer {
       }
       if (mini) {
         v.label = null; // Numbers stay on the timeline, not the miniature.
-        const scale = (r * 2) / fitPx(mini.figure);
-        if (mini.base) {
-          this.miniatureBases
-            .get(s.id)
-            .setTexture(mini.base)
-            .setPosition(px, py)
-            .setRotation(0)
-            .setScale(scale * INFANTRY_BASE_SCALE)
-            .setAlpha(opacity)
-            .setDepth(v.depth - 0.1);
-        }
+        const scale = (r * 2) / fitPx(mini);
         if (!scattered) {
           this.miniatureShadows
             .get(s.id)
@@ -1506,7 +1480,10 @@ export class WorldRenderer {
           if (ic.depth !== v.depth + 0.5) ic.setDepth(v.depth + 0.5); // just above its soldier
         }
       }
-      if (!this.applyHitFlash(spr, s.id, now)) this.clearTint(spr);
+      if (!this.applyHitFlash(spr, s.id, now)) {
+        if (vehicle?.wreckTint !== undefined) spr.setTint(vehicle.wreckTint);
+        else this.clearTint(spr);
+      }
       if (s.role === 'live' && s.alive && (f.liveId === null || s.id === f.liveId)) {
         this.livePosBuf.x = px;
         this.livePosBuf.y = py;
@@ -1874,7 +1851,16 @@ export class WorldRenderer {
         Math.min(RETICLE_MAX_R, d * Math.tan(Math.min(live.aimSpread, 1.2))),
       );
     }
-    const color = mounted ? 0x4dd8ff : 0xffffff;
+    const outsideArc =
+      live?.roleId === 'sidecar' &&
+      pos &&
+      !aimWithinVehicleArc(
+        DEFAULT_TUNING,
+        live.roleId,
+        live.facing,
+        Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
+      );
+    const color = outsideArc ? 0x8c929a : mounted ? 0x4dd8ff : 0xffffff;
     const { x, y } = pointer;
     const tick = 7;
     const stroke = (w: number, c: number, a: number) => {

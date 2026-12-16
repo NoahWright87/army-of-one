@@ -1,59 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { INFANTRY_ROLES, BASE_SHAPE_BY_ROLE } from '../content/miniatures';
+import { INFANTRY_ROLES } from '../content/miniatures';
 import { ASSET_MANIFEST, fitPx } from '../content/assets';
 import { pilotMiniature, corpsePose } from './pilot-miniatures';
 
 describe('infantry miniature layers', () => {
-  it('changes ownership through the base finish while keeping the allied sculpt', () => {
-    const live = pilotMiniature('sniper', 'live')!;
-    for (const state of ['echo', 'static', 'interrupted'] as const) {
-      const echo = pilotMiniature('sniper', state)!;
-      expect(echo.figure).toBe(live.figure);
-      expect(echo.base).toBe('mini_base_round_gold_tarnished');
-    }
-    expect(live.base).toBe('mini_base_round_gold');
-    expect(pilotMiniature('sniper', 'enemy')).toEqual({
-      base: 'mini_base_round_silver',
-      figure: 'mini_figure_sniper_enemy',
-    });
-  });
-
-  it('removes the base and selects an unarmed fallen figure on death', () => {
-    expect(pilotMiniature('shield', 'live', false)).toEqual({
-      base: null,
-      figure: 'mini_figure_fallen_ally',
-    });
-    expect(pilotMiniature('shield', 'echo', false)).toEqual({
-      base: null,
-      figure: 'mini_figure_fallen_ally',
-    });
-    expect(pilotMiniature('shield', 'enemy', false)).toEqual({
-      base: null,
-      figure: 'mini_figure_fallen_enemy',
-    });
-  });
-
-  it('uses every delivered infantry sculpt and its role’s base shape', () => {
+  it('uses the allied figure for the live soldier and echoes and a separate enemy figure', () => {
     for (const role of INFANTRY_ROLES) {
-      expect(pilotMiniature(role)).toEqual({
-        base: `mini_base_${BASE_SHAPE_BY_ROLE[role]}_gold`,
-        figure: `mini_figure_${role}_ally`,
-      });
-      expect(pilotMiniature(role, 'enemy')).toEqual({
-        base: `mini_base_${BASE_SHAPE_BY_ROLE[role]}_silver`,
-        figure: `mini_figure_${role}_enemy`,
-      });
+      expect(pilotMiniature(role)).toBe(`mini_figure_${role}_ally`);
+      expect(pilotMiniature(role, 'echo')).toBe(`mini_figure_${role}_ally`);
+      expect(pilotMiniature(role, 'enemy')).toBe(`mini_figure_${role}_enemy`);
     }
   });
 
-  it('retains the existing vehicle rendering until vehicle art is delivered', () => {
-    for (const role of ['truck', 'tank'] as const) {
+  it('selects an unarmed fallen figure on death', () => {
+    expect(pilotMiniature('shield', 'live', false)).toBe('mini_figure_fallen_ally');
+    expect(pilotMiniature('shield', 'echo', false)).toBe('mini_figure_fallen_ally');
+    expect(pilotMiniature('shield', 'enemy', false)).toBe('mini_figure_fallen_enemy');
+  });
+
+  it('uses the separate vehicle renderer for living and wrecked vehicles', () => {
+    for (const role of ['truck', 'tank', 'sidecar'] as const) {
       expect(pilotMiniature(role)).toBeNull();
       expect(pilotMiniature(role, 'enemy', false)).toBeNull();
     }
   });
 
-  it('places a corpse away from the former base along the lethal hit direction', () => {
+  it('places a corpse away from the standing position along the lethal hit direction', () => {
     const south = corpsePose(100, 200, Math.PI / 2, 16);
     expect(south.x).toBeCloseTo(100);
     expect(south.y).toBeGreaterThan(216);
@@ -68,12 +40,9 @@ describe('infantry miniature layers', () => {
     for (const role of INFANTRY_ROLES) {
       for (const state of ['live', 'echo', 'enemy', 'static', 'interrupted'] as const) {
         for (const alive of [true, false]) {
-          const p = pilotMiniature(role, state, alive)!;
-          for (const key of [p.base, p.figure] as const) {
-            if (key === null) continue;
-            expect(ASSET_MANIFEST.some((a) => a.key === key)).toBe(true);
-            expect(fitPx(key)).toBe(100);
-          }
+          const figure = pilotMiniature(role, state, alive)!;
+          expect(ASSET_MANIFEST.some((a) => a.key === figure)).toBe(true);
+          expect(fitPx(figure)).toBe(100);
         }
       }
     }

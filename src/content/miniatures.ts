@@ -1,7 +1,7 @@
 /**
- * Miniature-art spec ([A116]–[A121]): the one source of truth for the collectible-miniature
- * look. Every soldier/vehicle is drawn as LAYERS: a shadow, a metal base (gold/silver, polished or
- * tarnished) and a painted figure that rotates on top of it to aim.
+ * Source art for the overhead infantry and vehicle layers ([A116]–[A121]). The art inventory
+ * also includes the display bases used in older review sheets. The game draws figures and
+ * shadows directly on the battlefield ([A131]).
  *
  * Plain data + tiny pure helpers only (imported by the headless art checker in
  * `tools/check-miniatures.ts`, and by the renderer once PHASE16 wires the layers in).
@@ -13,7 +13,7 @@
  *  - Facing / forward is +x (to the right). The canvas CENTER is the pivot.
  *  - PNG, 8-bit RGBA, transparent background, no text/numbers/watermarks.
  */
-import type { RoleId } from '../contracts/mission';
+import type { RoleId, VehicleRoleId } from '../contracts/mission';
 
 /** Base footprint classes. Chosen per role by `BASE_SHAPE_BY_ROLE`. */
 export type BaseShape = 'round' | 'octagon' | 'square' | 'truck' | 'tank';
@@ -130,7 +130,7 @@ export const BASES: Record<BaseShape, BaseSpec> = {
  * heavy weapons square; vehicles their own long plinths. Confirmed in [A122]: change a role's
  * shape here and the art needs no changes (every infantry shape is drawn in every finish).
  */
-export const BASE_SHAPE_BY_ROLE: Record<RoleId, BaseShape> = {
+export const BASE_SHAPE_BY_ROLE: Record<Exclude<RoleId, 'sidecar'>, BaseShape> = {
   rifleman: 'round',
   smg: 'round',
   scout: 'round',
@@ -147,7 +147,7 @@ export const BASE_SHAPE_BY_ROLE: Record<RoleId, BaseShape> = {
   tank: 'tank',
 };
 
-export const INFANTRY_ROLES: readonly RoleId[] = [
+export const INFANTRY_ROLES: readonly Exclude<RoleId, VehicleRoleId>[] = [
   'rifleman',
   'smg',
   'grenadier',
@@ -188,10 +188,10 @@ export function miniKey(stem: string): string {
 }
 
 /** Roles drawn in the first (pilot) delivery: three silhouettes that stress the system. */
-const PILOT_ROLES: readonly RoleId[] = ['rifleman', 'shield', 'sniper'];
+const PILOT_ROLES: readonly (typeof INFANTRY_ROLES)[number][] = ['rifleman', 'shield', 'sniper'];
 const PILOT_SHAPES: readonly BaseShape[] = ['round', 'octagon'];
 
-const FIGURE_BRIEF: Record<RoleId, string> = {
+const FIGURE_BRIEF: Record<Exclude<RoleId, 'sidecar'>, string> = {
   mortar:
     'Mortar crew: helmet, a short mortar tube and baseplate carried on the back, pistol drawn, ammo satchel.',
   medic:

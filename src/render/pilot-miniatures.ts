@@ -1,49 +1,23 @@
-/** Delivered infantry miniatures. Vehicles retain the original renderer. */
+/** Infantry figures used in the battlefield and deployment previews. */
 import { CORPSE_OFFSET_RADII } from '../content/miniatures';
 import type { ImageKey } from '../content/assets';
 import type { RoleId } from '../contracts/mission';
 import type { SoldierRole } from '../sim/view';
+import { isVehicleRole } from '../sim/entities/soldier';
 
-export interface MiniaturePiece {
-  base: ImageKey | null;
-  figure: ImageKey;
-}
-
-function pieces(
-  shape: 'round' | 'octagon' | 'square',
-  ally: ImageKey,
-  enemy: ImageKey,
-): Record<
-  'live' | 'echo' | 'teammate' | 'enemy' | 'fallenLive' | 'fallenAlly' | 'fallenEnemy',
-  MiniaturePiece
-> {
-  const gold = `mini_base_${shape}_gold` as const;
-  const tarnished = `mini_base_${shape}_gold_tarnished` as const;
-  const silver = `mini_base_${shape}_silver` as const;
-  return {
-    live: { base: gold, figure: ally },
-    echo: { base: tarnished, figure: ally },
-    enemy: { base: silver, figure: enemy },
-    teammate: { base: `mini_base_${shape}_silver_tarnished`, figure: ally },
-    fallenLive: { base: null, figure: 'mini_figure_fallen_ally' },
-    fallenAlly: { base: null, figure: 'mini_figure_fallen_ally' },
-    fallenEnemy: { base: null, figure: 'mini_figure_fallen_enemy' },
-  };
-}
-
-const INFANTRY: Partial<Record<RoleId, ReturnType<typeof pieces>>> = {
-  grenadier: pieces('round', 'mini_figure_grenadier_ally', 'mini_figure_grenadier_enemy'),
-  gunner: pieces('square', 'mini_figure_gunner_ally', 'mini_figure_gunner_enemy'),
-  shotgun: pieces('octagon', 'mini_figure_shotgun_ally', 'mini_figure_shotgun_enemy'),
-  bazooka: pieces('square', 'mini_figure_bazooka_ally', 'mini_figure_bazooka_enemy'),
-  rifleman: pieces('round', 'mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'),
-  sniper: pieces('round', 'mini_figure_sniper_ally', 'mini_figure_sniper_enemy'),
-  shield: pieces('octagon', 'mini_figure_shield_ally', 'mini_figure_shield_enemy'),
-  smg: pieces('round', 'mini_figure_smg_ally', 'mini_figure_smg_enemy'),
-  mortar: pieces('round', 'mini_figure_mortar_ally', 'mini_figure_mortar_enemy'),
-  medic: pieces('round', 'mini_figure_medic_ally', 'mini_figure_medic_enemy'),
-  engineer: pieces('round', 'mini_figure_engineer_ally', 'mini_figure_engineer_enemy'),
-  scout: pieces('round', 'mini_figure_scout_ally', 'mini_figure_scout_enemy'),
+const INFANTRY: Partial<Record<RoleId, readonly [ally: ImageKey, enemy: ImageKey]>> = {
+  grenadier: ['mini_figure_grenadier_ally', 'mini_figure_grenadier_enemy'],
+  gunner: ['mini_figure_gunner_ally', 'mini_figure_gunner_enemy'],
+  shotgun: ['mini_figure_shotgun_ally', 'mini_figure_shotgun_enemy'],
+  bazooka: ['mini_figure_bazooka_ally', 'mini_figure_bazooka_enemy'],
+  rifleman: ['mini_figure_rifleman_ally', 'mini_figure_rifleman_enemy'],
+  sniper: ['mini_figure_sniper_ally', 'mini_figure_sniper_enemy'],
+  shield: ['mini_figure_shield_ally', 'mini_figure_shield_enemy'],
+  smg: ['mini_figure_smg_ally', 'mini_figure_smg_enemy'],
+  mortar: ['mini_figure_mortar_ally', 'mini_figure_mortar_enemy'],
+  medic: ['mini_figure_medic_ally', 'mini_figure_medic_enemy'],
+  engineer: ['mini_figure_engineer_ally', 'mini_figure_engineer_enemy'],
+  scout: ['mini_figure_scout_ally', 'mini_figure_scout_enemy'],
 };
 
 /** Cached layer choices: no allocations in the render loop. */
@@ -51,17 +25,10 @@ export function pilotMiniature(
   roleId: RoleId = 'rifleman',
   role: SoldierRole = 'live',
   alive = true,
-  teammate = false,
-): MiniaturePiece | null {
-  const set = INFANTRY[roleId];
-  if (!set) {
-    if (alive || roleId === 'truck' || roleId === 'tank') return null;
-    return role === 'enemy' ? INFANTRY.rifleman!.fallenEnemy : INFANTRY.rifleman!.fallenAlly;
-  }
-  if (!alive)
-    return role === 'enemy' ? set.fallenEnemy : role === 'live' ? set.fallenLive : set.fallenAlly;
-  if (teammate) return set.teammate;
-  return role === 'live' ? set.live : role === 'enemy' ? set.enemy : set.echo;
+): ImageKey | null {
+  if (isVehicleRole(roleId)) return null;
+  if (!alive) return role === 'enemy' ? 'mini_figure_fallen_enemy' : 'mini_figure_fallen_ally';
+  return INFANTRY[roleId]?.[role === 'enemy' ? 1 : 0] ?? null;
 }
 
 /** Head points along +x in fallen art. Keep this displacement out of sim collision geometry. */

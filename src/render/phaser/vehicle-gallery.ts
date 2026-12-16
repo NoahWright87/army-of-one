@@ -10,23 +10,24 @@ export const VEHICLE_GALLERY_MAP: MapDef = {
   water: [],
   spawnPoints: [],
 };
+const vehicles = ['truck', 'tank', 'sidecar'] as const;
 const states = ['live', 'echo', 'enemy', 'wreck'] as const;
 export const VEHICLE_CAPTIONS = states.flatMap((state, row) =>
-  ['truck', 'tank'].map((role, col) => ({
-    x: 280 + col * 540,
+  vehicles.map((role, col) => ({
+    x: 180 + col * 370,
     y: 160 + row * 180,
-    text: `${role} · ${state} · independent turret`,
+    text: `${role} · ${state}`,
   })),
 );
 export function vehicleGalleryView(tick: number): WorldView {
   const soldiers: SoldierView[] = states.flatMap((state, row) =>
-    (['truck', 'tank'] as const).map((roleId, col) => ({
+    vehicles.map((roleId, col) => ({
       kind: 'soldier',
       id: `vehicle-${state}-${roleId}`,
-      ordinal: row * 2 + col + 1,
+      ordinal: row * vehicles.length + col + 1,
       roleId,
       role: state === 'wreck' ? 'echo' : state,
-      x: 280 + col * 540,
+      x: 180 + col * 370,
       y: 110 + row * 180,
       facing: tick * 0.006,
       turret: -tick * 0.02,

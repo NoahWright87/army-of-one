@@ -40,6 +40,33 @@ describe('driving ([D64])', () => {
     expect(getSoldier(w, id)!.drive!.speed).toBeGreaterThan(T.drive.truck.crawlSpeed * 2);
   });
 
+  it('drives the sidecar faster than the truck and leaves tire marks', () => {
+    const drive = (roleId: 'sidecar' | 'truck') => {
+      const w = world(big());
+      const id = soldierAt(w, { x: 200, y: 500 }, { roleId, facing: 0 });
+      const events = run(w, 120, { [id]: walk(1, 0) });
+      return { soldier: getSoldier(w, id)!, marks: ofKind(events, 'groundTrack') };
+    };
+    const sidecar = drive('sidecar');
+    expect(sidecar.soldier.x).toBeGreaterThan(drive('truck').soldier.x);
+    expect(sidecar.marks.length).toBeGreaterThan(0);
+    expect(sidecar.marks.every((mark) => mark.style === 'tire')).toBe(true);
+  });
+
+  it('fires the sidecar MG within its forward arc and holds fire outside it', () => {
+    const w = world(big());
+    const id = soldierAt(w, { x: 500, y: 500 }, { roleId: 'sidecar', facing: 0 });
+    const aimAndFire = (aim: number) => run(w, 90, { [id]: { ...idle(aim), fire: true } });
+    expect(ofKind(aimAndFire(Math.PI), 'shotFired')).toEqual([]);
+    const drive = getSoldier(w, id)!.drive!;
+    expect(Math.abs(drive.turret)).toBeLessThanOrEqual(
+      (T.drive.sidecar.gunHalfArc! * Math.PI) / 180,
+    );
+    const shots = ofKind(aimAndFire(0.25), 'shotFired');
+    expect(shots.length).toBeGreaterThan(0);
+    expect(shots.every((shot) => shot.weapon === 'mg')).toBe(true);
+  });
+
   it('pulling straight back reverses', () => {
     const w = world(big());
     const id = soldierAt(w, { x: 500, y: 500 }, { roleId: 'tank', facing: 0 });

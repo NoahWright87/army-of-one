@@ -11,7 +11,13 @@
 import { hash01 } from '../core/hash';
 import { secondsToTicks } from '../core/time';
 import { roleDef } from '../../content/roles';
-import { isEligible, teamOf, type SoldierInput, type SoldierState } from '../entities/soldier';
+import {
+  aimWithinVehicleArc,
+  isEligible,
+  teamOf,
+  type SoldierInput,
+  type SoldierState,
+} from '../entities/soldier';
 import { launchRocket } from '../entities/rocket';
 import { throwGrenade } from '../entities/grenade';
 import { stepBuilder } from '../entities/sandbags';
@@ -50,7 +56,13 @@ export function reloadProgress(world: World, s: SoldierState): number | null {
 /** Applies one tick of a live soldier's fire input. */
 export function soldierAttack(world: World, s: SoldierState, input: SoldierInput): void {
   // (PHASE12-b) A vehicle fires where its turret points, not straight at the aim.
-  if (s.drive) input = { ...input, aim: s.drive.turret };
+  if (s.drive) {
+    input = {
+      ...input,
+      fire: input.fire && aimWithinVehicleArc(world.tuning, s.roleId, s.facing, input.aim),
+      aim: s.drive.turret,
+    };
+  }
   if (s.ladderClimb) input = { ...input, fire: false };
   // (PHASE20, [D160]) Every soldier can steady itself; nobody fires while settling or swapping.
   if (!s.drive) {
