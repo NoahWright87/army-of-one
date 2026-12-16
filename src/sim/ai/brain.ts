@@ -164,6 +164,8 @@ export interface AiState {
   reinforce?: boolean;
   /** (PHASE13) Badly hurt once: never advances again; falls back once, then fights from there. */
   wounded?: boolean;
+  /** (2026-12) Wounded, following a healthy group from a few metres behind: where it goes. */
+  rank?: Vec2;
   /** (PHASE17) Outnumbering its target's side: rushing in ([D137]). */
   rushing?: boolean;
   /**
@@ -686,7 +688,22 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // (Prototype) Hunkering: a scare doesn't move it off cover (it just won't advance), and an
   // anchor doesn't scare. Off cover, the scare sends it to cover (below) rather than away.
   let scared = 0;
-  if (ai.wounded) {
+  // (2026-12) Second rank: wounded, but with a healthy group near, it tags along behind them
+  // (still shooting) instead of falling back alone.
+  const rank =
+    tac?.secondRank && ai.wounded && !s.drive && hpFrac >= tac.secondRankMinHp
+      ? rankSpot(world, s, p.targetPos ?? ai.lastSeen ?? null, tac)
+      : null;
+  if (!rank && ai.rank && ai.wounded) {
+    // The group is gone: where it got to is its post now, it fights from there.
+    ai.fellBack = true;
+    ai.home = { x: s.x, y: s.y };
+  }
+  if (rank) ai.rank = rank;
+  else delete ai.rank;
+  if (rank) {
+    scores.hold = Math.max(scores.hold, 1.3);
+  } else if (ai.wounded) {
     if (!ai.fellBack) scores.retreat = 1.2;
   } else if (shaken) {
     scared = 0.9 + Math.min(0.3, Math.max(0, p.danger - bravery) * 0.1);
@@ -1091,6 +1108,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     case 'hold':
       // (PHASE13) Shaken lately: hold where it is rather than walk back to its post.
       dest = !cautious && distance(s, ai.home) > arriveRadius(s, 24) ? ai.home : null;
+      if (ai.rank) dest = distance(s, ai.rank) > arriveRadius(s, 40) ? ai.rank : null;
       break;
   }
   // (2026-12, [D202]) The field says where: the best spot to fight from in reach, or (falling
@@ -1117,11 +1135,14 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   ) {
     // Rushing in ([D137]): closing in is the job, not picking a spot.
     const closing = !!ai.rushing && !afraid;
+    // Second rank, there: the safest spot a step away (still behind the group).
+    const ranked = !!ai.rank && distance(s, ai.rank) <= tac!.secondRankMeters;
     const fighting =
       !closing &&
       !afraid &&
+      !ai.rank &&
       (best === 'engage' || best === 'cover' || best === 'approach' || best === 'hold');
-    const safe = best === 'retreat' || afraid;
+    const safe = best === 'retreat' || afraid || ranked;
     if (fighting || safe) {
       // Only the badly hurt (or the afraid) hide; outnumbered, it fights from a safer spot.
       const mode = safe && (ai.wounded || afraid) ? 'safe' : 'fight';
@@ -1153,7 +1174,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
           mode,
           keen,
           caution,
-          shooting ? tf.shortStepMeters : undefined,
+          shooting || ranked ? tf.shortStepMeters : undefined,
           courage,
           safe && mode === 'fight',
         );
@@ -2314,6 +2335,60 @@ function segmentHitsRect(
 }
 
 /** Others of its side within `r`. */
+/**
+ * (2026-12) Second rank: with enough healthy squadmates near, a spot a few metres behind them
+ * (away from the threat, or on its own side of them with none known); null without the group.
+ */
+function rankSpot(world: World, s: SoldierState, threat: Vec2 | null, tac: AiTactics): Vec2 | null {
+  const r2 = tac.secondRankJoinMeters * tac.secondRankJoinMeters;
+  const near: SoldierState[] = [];
+  for (const a of world.state.soldiers) {
+    if (a === s || !a.ai || a.team !== s.team || !isEligible(a) || a.drive) continue;
+    if (a.ai.wounded || distanceSq(a, s) > r2) continue;
+    near.push(a);
+  }
+  if (near.length < tac.secondRankHealthy) return null;
+  // The nearest few: the group it tags along with (not the squad spread over the streets).
+  near.sort((a, b) => distanceSq(a, s) - distanceSq(b, s) || a.id.localeCompare(b.id));
+  const group = near.slice(0, tac.secondRankHealthy + 1);
+  let cx = 0;
+  let cy = 0;
+  for (const a of group) {
+    cx += a.x;
+    cy += a.y;
+  }
+  cx /= group.length;
+  cy /= group.length;
+  const back = tac.secondRankMeters;
+  let dx: number;
+  let dy: number;
+  if (threat) {
+    dx = cx - threat.x;
+    dy = cy - threat.y;
+  } else {
+    dx = s.x - cx;
+    dy = s.y - cy;
+    if (Math.hypot(dx, dy) <= back) return { x: s.x, y: s.y };
+  }
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: cx + (dx / len) * back, y: cy + (dy / len) * back };
+}
+
+/**
+ * (2026-12) Slower squads: a wounded squadmate within reach is behind it (further from the
+ * threat, or with none known, further from where it's going).
+ */
+function hurtMateBehind(world: World, s: SoldierState, ai: AiState, tac: AiTactics): boolean {
+  const r2 = tac.squadPaceMeters * tac.squadPaceMeters;
+  const ref = ai.lastSeen ?? ai.dest;
+  for (const a of world.state.soldiers) {
+    if (a === s || !a.ai?.wounded || a.team !== s.team || !isEligible(a) || a.drive) continue;
+    if (distanceSq(a, s) > r2) continue;
+    if (!ref || distanceSq(a, ref) > distanceSq(s, ref)) return true;
+  }
+  return false;
+}
+
 function alliesNear(world: World, s: SoldierState, r: number): number {
   const r2 = r * r;
   let n = 0;
@@ -2634,11 +2709,14 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
   // (Prototype) A fighting withdrawal: walking back and firing unless badly hurt or blind.
   const runBack = !tac?.hunker || hpFrac < 0.35 || !live;
   // (Prototype) Close-range roles sprint in until they're nearly in reach.
+  // (2026-12) Walking in: only the last stretch, with the target in sight.
+  const walkIn = !!tac?.walkApproach;
   const rushIn =
     !!tac &&
     ai.behavior === 'approach' &&
     (profileOf(s.roleId).flank ?? 0) >= 0.7 &&
-    (!live || distance(s, live) > weaponRange(world, s) * 0.8);
+    (!live || distance(s, live) > weaponRange(world, s) * 0.8) &&
+    (!walkIn || (!!live && distance(s, live) <= weaponRange(world, s) * tac.rushInRanges));
   const sprint =
     world.tuning.ai.sprints &&
     (move.x !== 0 || move.y !== 0) &&
@@ -2646,9 +2724,10 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
       fleeMine ||
       rushIn ||
       (ai.behavior === 'retreat' && (runBack || !!ai.sprintSafe)) ||
-      (ai.behavior === 'roam' && !!ai.reinforce) ||
-      (ai.behavior === 'approach' && !!ai.charging) ||
-      (ai.behavior === 'protect' && !!ai.dest && distance(s, ai.dest) > 200) ||
+      (ai.behavior === 'roam' && !!ai.reinforce && !walkIn) ||
+      // Charging a shooter that outranges it: walking in, only while it's taking fire.
+      (ai.behavior === 'approach' && !!ai.charging && (!walkIn || underFire)) ||
+      (ai.behavior === 'protect' && !!ai.dest && distance(s, ai.dest) > 200 && !walkIn) ||
       // (PHASE17) Only sprint for cover that's close ([D137]); else walk there shooting.
       (ai.behavior === 'cover' &&
         underFire &&
@@ -2683,6 +2762,21 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     distance(s, live) <= weaponRange(world, s)
   ) {
     move = { x: move.x * tac.moveFireSpeed, y: move.y * tac.moveFireSpeed };
+  }
+  // (2026-12) Slower squads: a hurt squadmate falling behind, it eases off (not to get away).
+  if (
+    tac?.squadPace &&
+    !sprinting &&
+    !s.drive &&
+    !ai.wounded &&
+    (move.x !== 0 || move.y !== 0) &&
+    ai.behavior !== 'evade' &&
+    ai.behavior !== 'retreat' &&
+    !(ai.behavior === 'cover' && underFire) &&
+    hurtMateBehind(world, s, ai, tac)
+  ) {
+    const k = Math.min(1, tac.squadPaceSpeed / Math.max(0.01, Math.hypot(move.x, move.y)));
+    move = { x: move.x * k, y: move.y * k };
   }
   // (Prototype) A Machine Gunner with tactics deploys wherever it stops to fight, cover or not
   // (as a player can), instead of only at cover; walking off packs it up again.

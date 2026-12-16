@@ -94,6 +94,31 @@ export interface AiTactics {
   moveFire: boolean;
   moveFireTolerance: number;
   moveFireSpeed: number;
+  /**
+   * (2026-12) Walking in: it walks up to a fight and sprints only to get out of danger (a
+   * grenade, a hot spot, close cover under fire, falling back). A Shotgunner or an SMG still
+   * sprints the last stretch, once its target is within `rushInRanges` × its reach.
+   */
+  walkApproach: boolean;
+  rushInRanges: number;
+  /**
+   * (2026-12) Slower squads: with a hurt squadmate (wounded) within `squadPaceMeters` falling
+   * behind, it moves at `squadPaceSpeed` of its pace.
+   */
+  squadPace: boolean;
+  squadPaceMeters: number;
+  squadPaceSpeed: number;
+  /**
+   * (2026-12) Second rank: a wounded soldier with `secondRankHealthy` healthy squadmates within
+   * `secondRankJoinMeters` follows `secondRankMeters` behind them (still shooting, still backing
+   * off what it can't take) instead of falling back alone, once it has healed to
+   * `secondRankMinHp` (below that it gets out and heals first).
+   */
+  secondRank: boolean;
+  secondRankMinHp: number;
+  secondRankMeters: number;
+  secondRankJoinMeters: number;
+  secondRankHealthy: number;
   /** A set-up Machine Gunner (on its tripod) aims this × steadier than on foot. */
   mountedAimScale: number;
   /** A Machine Gunner with a target in reach sets up where it stands unless cover is this near. */
@@ -1638,6 +1663,16 @@ export const DEFAULT_TUNING: Tuning = {
       moveFire: true, // (2026-12) owner: volume of fire
       moveFireTolerance: 3, // TUNE
       moveFireSpeed: 0.5, // TUNE
+      walkApproach: true, // (2026-12) owner: run to get out of danger, not into it
+      rushInRanges: 2, // TUNE
+      squadPace: true, // (2026-12) owner: slow down for the hurt
+      squadPaceMeters: meters(15), // TUNE
+      squadPaceSpeed: 0.6, // TUNE
+      secondRank: true, // (2026-12) owner: the hurt tag along behind a healthy group
+      secondRankMinHp: 0.4, // TUNE
+      secondRankMeters: meters(5), // TUNE
+      secondRankJoinMeters: meters(25), // TUNE
+      secondRankHealthy: 2, // TUNE
       mountedAimScale: 0.4, // TUNE
       nestReach: meters(2), // TUNE
       potShots: true,

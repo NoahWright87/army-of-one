@@ -100,8 +100,8 @@ describe('squad tactics (prototype)', () => {
         { preset: 'normal', units: { rifleman: 4 }, tactics: false },
         { terrain: 'indoors' },
       );
-    const off = runArenaBatch(cfg(false), 8, 1);
-    const on = runArenaBatch(cfg(true), 8, 1);
+    const off = runArenaBatch(cfg(false), 16, 1);
+    const on = runArenaBatch(cfg(true), 16, 1);
     expect(on.left).toBeGreaterThan(off.left);
-  }, 60_000);
+  }, 120_000);
 });

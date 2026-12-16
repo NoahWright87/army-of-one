@@ -573,6 +573,41 @@ halves: 93 % (was 97 %). A 1v1 behind sandbags: 16 of 30 won (was 13), braced an
 of fighting time (was 28 %). Trenches at 47 % against the old AI are within the noise of 30
 fights; the mirror there favours the new rule.
 
+## Round 12: moving as a squad ([D205])
+
+Walking in (sprint only out of danger), slower squads (60 % with a wounded squadmate falling
+behind) and a second rank (wounded, healed to 40 %, two healthy squadmates near: 5 m behind
+them, shooting). Rifle 10v10, 30 fights per ground.
+
+| Ground | vs old AI: before | all three (rank from any hp) | second rank off | all three (rank from 40 %) |
+|---|---|---|---|---|
+| open | 100 % | 100 % | 100 % | 100 % |
+| woods | 100 % | 100 % | 100 % | 100 % |
+| rubble | 97 % | 90 % | 97 % | 90 % |
+| trenches | 47 % | 57 % | 63 % | 67 % |
+| indoors | 53 % | 53 % | 53 % | 53 % |
+| town | 80 % | 67 % | 100 % | 93 % |
+
+Tagging along at any health lost town: the hurt stayed in the fight at 20 % and died instead of
+falling back, healing and coming back. From 40 % it holds level.
+
+Mirror, the new rules (left) against themselves with one change off (right); the same-rule seat
+check was 14–16, 14–13, 19–9, 14–16, 16–14, 14–11:
+
+| Ground | walking in off | slower squads off | second rank off | all three off |
+|---|---|---|---|---|
+| open | 20–10 | 21–8 | 17–12 | 19–11 |
+| woods | 19–11 | 18–10 | 13–11 | 15–15 |
+| rubble | 16–14 | 17–10 | 16–11 | 19–10 |
+| trenches | 18–12 | 14–16 | 9–21 | 17–13 |
+| indoors | 13–17 | 13–16 | 16–14 | 12–18 |
+| town | 13–9 | 12–9 | 15–9 | 10–11 |
+
+Second rank in trenches looked bad (9–21), but 30 more fights on other seeds gave 14–16 against
+12–18 and 15–15 for the same rules on both sides: noise. Indoors leans slightly to the old
+movement in every column. Shotgunners indoors vs old-AI riflemen: 17–9 (tactics off: 15–15);
+the test there now plays 16 fights, 8 was too noisy.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

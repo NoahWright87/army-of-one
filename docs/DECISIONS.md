@@ -1174,6 +1174,17 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   Cover's bracing bonus is × (1 + the share of bullets it stops): sandbags ×1.5, a fence ×1.1; a
   trench's rim by its dodge, and both multiply. An always-on bonus beside cover (no enemy
   needed) is built but off: it lost indoors and in town.
+- **[D205] Moving as a squad** (owner, 2026-12). **Walking in**: the tactics AI walks up to a
+  fight and sprints to get out of danger (a grenade, a hot spot, close cover under fire, falling
+  back), not to go and help, guard a squadmate or reach a far spot (`tactics.walkApproach`). A
+  soldier closing on a shooter that outranges it sprints only while it's being hit; a Shotgunner
+  or an SMG sprints the last stretch (its target within 2× its reach, `rushInRanges`).
+  **Slower squads**: with a wounded squadmate within 15 m falling behind, a soldier moves at 60 %
+  (`squadPace*`). **Second rank**: a wounded soldier healed to 40 % (`secondRankMinHp`) with two
+  healthy squadmates within 25 m follows 5 m behind the nearest of them (away from the threat),
+  takes the safest spot a step from there, keeps shooting and still backs off what it can't take;
+  it rejoins the front at 55 % as before. Below 40 % it gets out and heals first: tagging along
+  straight away lost fights in town (the hurt died instead of coming back healed).
 
 ## Platform & process
 
