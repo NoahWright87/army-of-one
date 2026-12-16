@@ -876,6 +876,15 @@ export const TERRAIN_SPEED = {
   I: [0.98, 0.87],
 } as const;
 
+export const BLAST_CASUALTY = {
+  mangledRatio: 1.8, // TUNE
+  mangledDamage: 75, // TUNE
+  fragmentedRatio: 4, // TUNE
+  fragmentedDamage: 140, // TUNE
+  directShellFragmentedRatio: 2.4, // TUNE
+  directShellLaunchScale: 1.5, // TUNE
+};
+
 export const GROUND_MARKS = {
   footSpacing: meters(0.54), // TUNE
   vehicleSpacing: meters(0.32), // TUNE

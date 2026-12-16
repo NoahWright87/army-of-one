@@ -173,6 +173,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
           const p = ctx.positionOf(e.target);
           sound('sfx_hit', p, isLive ? 1 : 0.5);
           if (
+            !e.wound &&
             e.amount > 0 &&
             p &&
             !isVehicleRole(p.roleId) &&

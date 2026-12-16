@@ -1,3 +1,4 @@
+import { hash01 } from '../../sim/core/hash';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
 /**
  * Draws a WorldView (+ the static MapDef) with pooled Phaser objects. Read-only with respect to
@@ -70,7 +71,8 @@ import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../ev
 import { rectViewCenter } from '../geometry';
 import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
 import { emptyVisual, soldierVisual } from '../soldier-style';
-import { pilotMiniature, corpsePose } from '../pilot-miniatures';
+import { pilotMiniature } from '../pilot-miniatures';
+import { casualtyPose } from '../casualty-pose';
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { INFANTRY_BASE_SCALE, INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 import { flagHeights } from '../../sim/entities/capture-point';
@@ -1389,14 +1391,18 @@ export class WorldRenderer {
       }
       const mini = pilotMiniature(s.roleId, s.role, s.alive);
       const vehicle = vehicleMiniature(s.roleId, s.role, s.alive);
+      const pose = mini && !s.alive ? casualtyPose(s, px, py, r, tick) : null;
       const scattered =
-        mini &&
-        !s.alive &&
-        (s.blastRemains
-          ? s.blastRemains.tick <= tick
-          : s.deathTick === undefined && isExplosiveDeath(s.deathCause));
+        (pose?.severity ?? 0) >= 2 ||
+        (!!pose && s.deathTick === undefined && isExplosiveDeath(s.deathCause));
       const vBody = driveOf(DEFAULT_TUNING, s.roleId)?.bodyRadius ?? 0;
-      const texture = scattered ? 'fx_blast_remains' : (vehicle?.hull ?? mini ?? v.texture);
+      const texture = scattered
+        ? 'fx_blast_remains'
+        : (vehicle?.hull ??
+          (pose && pose.progress < 0.25 && !s.blastRemains
+            ? pilotMiniature(s.roleId, s.role)
+            : mini) ??
+          v.texture);
       const visibility = s.alive
         ? Math.min(
             1,
@@ -1413,11 +1419,21 @@ export class WorldRenderer {
           )
         : 1;
       const opacity = (mini && !s.alive ? Math.max(v.alpha, 0.55) : v.alpha) * visibility;
-      const pose = mini && !s.alive ? corpsePose(px, py, s.deathDirection ?? s.facing, r) : null;
       const figureX = pose?.x ?? px;
-      const figureY = pose?.y ?? py;
-      const figureFacing =
-        (scattered ? s.blastRemains?.direction : undefined) ?? pose?.facing ?? facing;
+      const figureY = (pose?.y ?? py) - (pose?.height ?? 0);
+      const figureFacing = pose?.facing ?? facing;
+      if (pose?.severity === 3) {
+        const pieces = this.overlayGfx;
+        for (let i = 0; i < 9; i++) {
+          const phase = hash01(`${s.id}:piece:${i}`);
+          const angle = pose.facing + phase * Math.PI * 2;
+          const spread = (8 + 26 * phase) * pose.progress;
+          const x = figureX + Math.cos(angle) * spread;
+          const y = figureY + Math.sin(angle) * spread - pose.height * phase * 0.5;
+          pieces.fillStyle(i % 3 === 0 ? 0x433529 : i % 2 ? 0x700911 : 0xa22231, 0.94);
+          pieces.fillEllipse(x, y, 4 + phase * 10, 3 + phase * 5);
+        }
+      }
       const vehicleScale = vehicle ? vehicleArtSize(vBody, s.roleId) / fitPx(vehicle.hull) : 0;
       if (vehicle) {
         v.label = null;
@@ -1451,7 +1467,7 @@ export class WorldRenderer {
           this.miniatureShadows
             .get(s.id)
             .setTexture('mini_shadow_infantry')
-            .setPosition(figureX + shadowDx, figureY + shadowDy)
+            .setPosition(figureX + shadowDx, (pose?.y ?? figureY) + shadowDy)
             .setRotation(0)
             .setScale(scale * (s.alive ? INFANTRY_BASE_SCALE : 0.8))
             .setAlpha(opacity)
@@ -1461,13 +1477,14 @@ export class WorldRenderer {
       const spr = this.soldiers.get(s.id);
       // (06-c) Only touch what changed: most soldiers in a crowd (corpses, statics, waiting
       // echoes) are still, and each setter call stores fresh numbers on the sprite.
-      spr.setTexture(texture).setDepth(v.depth);
+      spr.setTexture(texture).setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
       if (spr.x !== figureX || spr.y !== figureY) spr.setPosition(figureX, figureY);
       if (spr.rotation !== figureFacing) spr.setRotation(figureFacing);
       const scale = vehicle
         ? vehicleScale
         : ((r * 2) / fitPx(texture)) * (mini ? INFANTRY_FIGURE_SCALE : 1);
-      if (spr.scaleX !== scale || spr.scaleY !== scale) spr.setScale(scale);
+      const scaleY = scale * (pose?.scaleY ?? 1);
+      if (spr.scaleX !== scale || spr.scaleY !== scaleY) spr.setScale(scale, scaleY);
       if (spr.alpha !== opacity) spr.setAlpha(opacity);
       // (PHASE12-d) The role icon on the circle, upright so it reads at a glance.
       if (vBody === 0 && s.alive && !mini) {

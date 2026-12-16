@@ -139,7 +139,7 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
   emit(world, blast);
   if (directId) {
     const s = st.soldiers.find((x) => x.id === directId);
-    if (s) damageSoldier(world, s, rt.directDamage, r.by, cause, c);
+    if (s) damageSoldier(world, s, rt.directDamage, r.by, cause, c, cause, true);
   }
   // The blast hurts everyone in it: friendly fire ([D62]).
   if (blastSoldiers(world, c, rt.blastRadius, rt.blastDamage, r.by, cause)) blast.crater = true;
