@@ -232,28 +232,32 @@ export function stepField(world: World, events: readonly SimEvent[]): void {
   const h = mapsOf(world);
   const teams = (['enemy', 'player'] as const).filter((t) => h.teams[t]);
   if (teams.length === 0) return;
-  const ft = world.tuning.ai.tactics.field;
   const tick = world.state.tick;
-  const [kd, ko] = keeps(ft);
+  // Each team's map works by that team's own settings (its squads' skill: difficulty, the arena).
+  const fts = { enemy: teamTuning(world, 'enemy'), player: teamTuning(world, 'player') };
+  const ks = { enemy: keeps(fts.enemy), player: keeps(fts.player) };
   // Bullets: danger in the cells they crossed this tick, by the damage they'd still do.
   for (const b of world.state.bullets ?? []) {
     const p = b.shot;
     const full = p.speed ?? 0;
     const v = b.v ?? full;
-    const dmg = p.damage * (full > 0 ? v / full : 1) * ft.bulletDanger;
+    const dmg = p.damage * (full > 0 ? v / full : 1);
     if (dmg <= 0) continue;
     const step = Math.min(b.travelled, v / 60);
     const ux = Math.cos(p.angle);
     const uy = Math.sin(p.angle);
     for (const team of teams) {
       if (team === p.team) continue;
+      const d = dmg * fts[team].bulletDanger;
+      if (d <= 0) continue;
+      const [kd, ko] = ks[team];
       const layer = h.teams[team]!.world;
       let last = -1;
       for (let s = 0; s <= step; s += h.cell / 2) {
         const i = cellOf(h, b.x - ux * s, b.y - uy * s);
         if (i < 0 || i === last) continue;
         last = i;
-        add(layer, i, tick, kd, ko, dmg);
+        add(layer, i, tick, kd, ko, d);
       }
     }
   }
@@ -261,33 +265,60 @@ export function stepField(world: World, events: readonly SimEvent[]): void {
   const st = world.tuning.senses;
   for (const sound of [...soundsOf(world, events), ...footsteps(world), ...engines(world)]) {
     const row = st.sounds[sound.kind];
-    const r = meters(row.audibleMeters) * ft.noiseSpread * (sound.loud ?? 1);
-    const w = row.heat * ft.noiseDanger;
-    if (r <= 0 || w <= 0) continue;
     for (const team of teams) {
       if (team === sound.team) continue;
+      const ft = fts[team];
+      const r = meters(row.audibleMeters) * ft.noiseSpread * (sound.loud ?? 1);
+      const w = row.heat * ft.noiseDanger;
+      if (r <= 0 || w <= 0) continue;
+      const [kd, ko] = ks[team];
       disc(h, h.teams[team]!.world, sound, r, tick, kd, ko, w, 0);
     }
   }
-  const every = Math.max(1, secondsToTicks(ft.everySeconds));
+  const every = Math.max(1, secondsToTicks(world.tuning.ai.tactics.field.everySeconds));
   if (tick % every !== 0) return;
-  const scale = ft.everySeconds;
+  const scale = world.tuning.ai.tactics.field.everySeconds;
   const alive = world.state.soldiers.filter((s) => s.alive);
   for (const s of alive) {
     const own = teamOf(s);
     for (const team of teams) {
+      const ft = fts[team];
       const layer = h.teams[team]!.world;
-      if (team === own) friendly(world, h, layer, s, scale, kd, ko);
-      else emit(world, h, layer, s, ft.presenceDanger * scale, ft.presenceOpportunity * scale);
+      if (team === own) friendly(world, h, layer, s, scale, ft);
+      else emit(world, h, layer, s, ft.presenceDanger * scale, ft.presenceOpportunity * scale, ft);
     }
     // A call for help: there's a chance someone could help it.
     const maxHp = soldierMaxHp(world.tuning, s.roleId, s.team);
     const mine = h.teams[own];
+    const ft = fts[own];
     if (mine && s.ai && s.hp < maxHp * ft.retreatHp) {
       const w = ft.helpOpportunity * scale;
+      const [kd, ko] = ks[own];
       disc(h, mine.shared, s, meters(ft.helpMeters), tick, kd, ko, 0, w);
     }
   }
+}
+
+const teamTunings = new WeakMap<
+  World,
+  { base: FieldTuning; teams: Partial<Record<SoldierTeam, FieldTuning>> }
+>();
+
+/**
+ * The field settings a team's map works by: the world's, with the team's first squad's skill on
+ * top (a difficulty, the arena's knobs). Squads don't change in a battle, so it's read once.
+ */
+export function teamTuning(world: World, team: SoldierTeam): FieldTuning {
+  const base = world.tuning.ai.tactics.field;
+  let m = teamTunings.get(world);
+  if (!m || m.base !== base) teamTunings.set(world, (m = { base, teams: {} }));
+  let ft = m.teams[team];
+  if (!ft) {
+    const sq = (world.map.squads ?? []).find((q) => (q.team ?? 'enemy') === team);
+    const skill = sq?.skill?.tactics?.field as Partial<FieldTuning> | undefined;
+    ft = m.teams[team] = { ...base, ...(skill ?? {}) };
+  }
+  return ft;
 }
 
 /** A soft disc (linear falloff) of danger `d` and opportunity `o` (every reach) at `at`. */
@@ -324,12 +355,11 @@ function friendly(
   layer: HeatLayer,
   s: SoldierState,
   scale: number,
-  kd: number,
-  ko: number,
+  ft: FieldTuning,
 ): void {
   if (s.drive) return;
-  const ft = world.tuning.ai.tactics.field;
   const tick = world.state.tick;
+  const [kd, ko] = keeps(ft);
   disc(h, layer, s, meters(ft.crowdMeters), tick, kd, ko, ft.crowdDanger * scale, 0);
   disc(h, layer, s, meters(ft.supportMeters), tick, kd, ko, -ft.supportDanger * scale, 0);
 }
@@ -346,8 +376,8 @@ function emit(
   e: SoldierState,
   danger: number,
   opportunity: number,
+  ft: FieldTuning,
 ): void {
-  const ft = world.tuning.ai.tactics.field;
   const t = world.tuning;
   const tick = world.state.tick;
   const [kd, ko] = keeps(ft);
@@ -457,13 +487,13 @@ export function noteFoe(world: World, s: SoldierState, o: SoldierState): void {
   const h = mapsOf(world);
   const mine = h.teams[teamOf(s)];
   if (!mine) return;
-  const ft = world.tuning.ai.tactics.field;
+  const ft = teamTuning(world, teamOf(s));
   const tick = world.state.tick;
-  const every = Math.max(1, secondsToTicks(ft.everySeconds));
+  const every = Math.max(1, secondsToTicks(world.tuning.ai.tactics.field.everySeconds));
   if (tick - (mine.spotted[o.id] ?? -1e9) < every) return;
   mine.spotted[o.id] = tick;
-  const scale = ft.everySeconds;
-  emit(world, h, mine.shared, o, ft.spotDanger * scale, ft.spotOpportunity * scale);
+  const scale = world.tuning.ai.tactics.field.everySeconds;
+  emit(world, h, mine.shared, o, ft.spotDanger * scale, ft.spotOpportunity * scale, ft);
   const gun = slowGun(world, o);
   if (!gun) return;
   const [kd, ko] = keeps(ft);
@@ -542,7 +572,7 @@ function ensure(field: Field, i: number): void {
   if (!p) return;
   f.at[i * 2] = p.x;
   f.at[i * 2 + 1] = p.y;
-  const ft = world.tuning.ai.tactics.field;
+  const ft = teamTuning(world, side);
   const [kd, ko] = keeps(ft);
   const tick = f.tick;
   const both = (j: number, keep: number) =>
@@ -566,7 +596,7 @@ function mineDanger(world: World, side: SoldierTeam, p: Vec2): number {
     if (m.state === 'detonated') return;
     const known = mt.hidden ? !!m.spotted : !mineHidden(world, k);
     if (known && distance(p, world.map.mines![k]!.position) < r) {
-      d += world.tuning.ai.tactics.field.mineDanger;
+      d += teamTuning(world, side).mineDanger;
     }
   });
   return d;
@@ -582,7 +612,7 @@ export function dangerNear(world: World, side: SoldierTeam, p: Vec2): number {
   if (!h || !team) return 0;
   const i = cellOf(h, p.x, p.y);
   if (i < 0) return 0;
-  const ft = world.tuning.ai.tactics.field;
+  const ft = teamTuning(world, side);
   const [kd] = keeps(ft);
   const tick = world.state.tick;
   const d = valueAt(team.world, i, 0, tick, kd) + valueAt(team.shared, i, 0, tick, kd);

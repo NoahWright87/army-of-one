@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { arenaStep, createArenaWorld, type ArenaConfig } from '../../gen/arena';
+import { DEFAULT_TUNING } from '../../content/tuning';
 import { cellIndex, dangerAt, fieldOf, noteFoe, oppAt, stepField } from '../ai/field';
 import type { BulletEntity } from '../combat/shots';
 import { hashState } from '../core/hash';
@@ -156,5 +157,26 @@ describe('heat map ([D202])', () => {
       }
     }
     expect(safe).toBeGreaterThan(0);
+  });
+
+  it("a team's map is written by that team's own settings (difficulty, the arena's knobs)", () => {
+    const heat = (crowdDanger: number) => {
+      const field = { ...DEFAULT_TUNING.ai.tactics.field, crowdDanger };
+      const cfg: ArenaConfig = {
+        left: { preset: 'normal', units: { rifleman: 3 }, tacticsTuning: { field } },
+        right: { preset: 'normal', units: { rifleman: 3 } },
+        barriers: {},
+      };
+      const w = createArenaWorld(cfg, 3);
+      for (let i = 0; i < 31; i++) arenaStep(w);
+      return {
+        player: hashState(w.state.heat!.teams.player),
+        enemy: hashState(w.state.heat!.teams.enemy),
+      };
+    };
+    const on = heat(0.6);
+    const off = heat(0);
+    expect(off.player).not.toBe(on.player);
+    expect(off.enemy).toBe(on.enemy);
   });
 });

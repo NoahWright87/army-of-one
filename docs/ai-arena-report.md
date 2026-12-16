@@ -520,9 +520,29 @@ Overall, every squad: tactics vs the old AI **84 % vs 12 %** (490 fights, 10 per
 9: 79 / 16). Only Bazookas on the large open field (5–5) don't win; Shotgunners in town and
 indoors do now.
 
-Note for trying knobs: the arena CLI's `--tac` reaches each squad's own decisions, not what the
-battle writes into the map (`stepField` reads the world's tuning). A test of soldiers' danger at
-their own spot was invalid for that reason (identical results both ways) and is still to do.
+**Each team's map by its own settings.** What the battle wrote into a team's map always used the
+world's settings, never the team's own (its difficulty, the arena CLI's `--tac`). So Easy's "arcs
+as circles" never reached the map, and an earlier self-danger test came out identical both ways.
+Now each team's map uses its first squad's skill on top of the world's. Normal plays exactly
+as before (same results to the fight).
+
+**Self-danger** (`field.crowdDanger`: a soldier adds a little danger where it stands), rifle
+10v10, 30 fights per ground:
+
+| Ground | vs old AI: on | off | off, and friends' relief off | vs itself: off | both off | same (seat check) |
+|---|---|---|---|---|---|---|
+| open | 100 % | 100 % | 100 % | 9–20 | 18–12 | 14–16 |
+| woods | 100 % | 100 % | 100 % | 10–20 | 14–15 | 14–13 |
+| rubble | 100 % | 90 % | 100 % | 12–17 | 17–12 | 19–9 |
+| trenches | 63 % | 73 % | 63 % | 18–12 | 19–11 | 14–16 |
+| indoors | 67 % | 53 % | 67 % | 19–11 | 16–14 | 16–14 |
+| town | 87 % | 83 % | 97 % | 12–10 | 11–16 | 14–11 |
+
+"vs itself": the variant (left) against the default (right). Against the old AI the differences
+are within the noise and three grounds are at the ceiling. Against itself, dropping self-danger
+alone clearly loses in the open and the woods (9–20, 10–20). It is what spreads soldiers out;
+friends' relief on its own pulls them together. Behind trenches and indoors it costs a little.
+Dropping both is about even (95–80 in total, against 91–79 for identical sides). Kept as is.
 
 ## Not tested
 
