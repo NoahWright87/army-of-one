@@ -98,9 +98,17 @@ function truckPatrol(id: string, from: number): SquadDef {
 
 export const MISSION_03: MapDef = {
   id: 'mission-03',
+  rev: 1,
   nameKey: 'map.mission03.name',
   width: M3_W,
   height: M3_H,
+  ground: {
+    cellSize: 100,
+    rows: Array.from({ length: Math.ceil(M3_H / 100) }, (_, row) => {
+      const y = row * 100 + 50;
+      return (y >= M3.roadNorthY && y < M3.roadSouthY ? 'R' : 'G').repeat(Math.ceil(M3_W / 100));
+    }),
+  },
   walls: [
     ...borderWalls(M3_W, M3_H, 40),
     // Bunker wall around the Command Post, opening in the middle.

@@ -1,13 +1,15 @@
 import type Phaser from 'phaser';
-import { isBlastEvent, type BlastEvent, type SimEvent } from '../../sim/events';
+import { isBlastEvent, isGroundEvent, type GroundEvent, type SimEvent } from '../../sim/events';
 import type { MapDef } from '../../sim/world/map';
 import { GroundScarIndex, type GroundScar } from '../ground-scars';
+import { GroundTrackLayer } from './ground-track-layer';
 import { DEPTH } from '../depth';
 
 /** The tape owns playback history. Live steps only add the portion they actually simulated. */
 export class GroundScarLayer {
+  private readonly tracks: GroundTrackLayer;
   private index: GroundScarIndex;
-  private history: readonly BlastEvent[] | null = null;
+  private history: readonly GroundEvent[] | null = null;
   private indexed = 0;
   private liveFrom = 0;
   private drawn: readonly GroundScar[] | null = null;
@@ -18,33 +20,43 @@ export class GroundScarLayer {
     private readonly map: MapDef,
   ) {
     this.index = new GroundScarIndex(map);
+    this.tracks = new GroundTrackLayer(scene, map);
   }
 
-  startLive(past: readonly BlastEvent[], fromTick: number): void {
+  startLive(past: readonly GroundEvent[], fromTick: number): void {
     this.index = new GroundScarIndex(this.map);
     this.history = null;
     this.liveFrom = fromTick;
-    for (const event of past) this.index.add(event);
+    this.tracks.reset();
+    for (const event of past) this.add(event);
   }
 
   record(events: readonly SimEvent[]): void {
     if (this.history) return;
     for (const event of events) {
-      if (event.tick >= this.liveFrom && isBlastEvent(event)) this.index.add(event);
+      if (event.tick >= this.liveFrom && isGroundEvent(event)) this.add(event);
     }
   }
 
-  play(history: readonly BlastEvent[]): void {
+  play(history: readonly GroundEvent[]): void {
     if (history !== this.history) {
       this.index = new GroundScarIndex(this.map);
+      this.tracks.reset();
       this.history = history;
       this.indexed = 0;
     }
     // A re-simulated shared replay can extend the same history as play advances.
-    while (this.indexed < history.length) this.index.add(history[this.indexed++]!);
+    while (this.indexed < history.length) this.add(history[this.indexed++]!);
+  }
+
+  private add(event: GroundEvent): void {
+    if (isBlastEvent(event)) this.index.add(event);
+    else this.tracks.add(event);
   }
 
   render(tick: number): void {
+    if (!this.history) this.tracks.trim(tick);
+    this.tracks.render(tick);
     const visible = this.index.query(tick, this.scene.cameras.main.worldView);
     if (visible === this.drawn) return;
     const previousLength = this.drawn?.length ?? 0;
@@ -68,10 +80,10 @@ export class GroundScarLayer {
   }
 
   get drawnCount(): number {
-    return this.drawn?.length ?? 0;
+    return (this.drawn?.length ?? 0) + this.tracks.drawnCount;
   }
 
   get pooledCount(): number {
-    return this.sprites.length;
+    return this.sprites.length + this.tracks.pooledCount;
   }
 }

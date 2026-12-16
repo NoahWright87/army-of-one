@@ -8,6 +8,7 @@ export const TERRAIN_LAYERS: readonly GroundKind[] = [
   'H',
   'S',
   'D',
+  'M',
   'G',
   'N',
   'R',
@@ -109,8 +110,12 @@ function isPavement(kind: GroundKind): boolean {
   return kind === 'R' || kind === 'C';
 }
 
-export function isNaturalGround(kind: string | undefined): kind is 'G' | 'D' | 'S' | 'H' | 'N' {
-  return kind === 'G' || kind === 'D' || kind === 'S' || kind === 'H' || kind === 'N';
+export function isNaturalGround(
+  kind: string | undefined,
+): kind is 'G' | 'D' | 'M' | 'S' | 'H' | 'N' {
+  return (
+    kind === 'G' || kind === 'D' || kind === 'M' || kind === 'S' || kind === 'H' || kind === 'N'
+  );
 }
 
 export function edgeStyle(kind: GroundKind, under: GroundKind): EdgeStyle | undefined {

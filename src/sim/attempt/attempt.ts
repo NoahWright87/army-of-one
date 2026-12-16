@@ -246,9 +246,9 @@ export class Attempt {
     return this.tape.drain();
   }
 
-  /** Blast events already simulated before the live scene attaches. */
-  get preparedBlasts() {
-    return this.tape.blasts;
+  /** Ground events already simulated before the live scene attaches. */
+  get preparedGroundEvents() {
+    return this.tape.groundEvents;
   }
 
   get tick(): Tick {

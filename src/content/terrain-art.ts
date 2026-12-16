@@ -6,6 +6,7 @@ export const TERRAIN_ART = {
   O: 'terrain_grass',
   T: 'terrain_dirt',
   D: 'terrain_dirt',
+  M: 'terrain_dirt',
   R: 'terrain_road',
   S: 'terrain_sand',
   H: 'terrain_dry_ground',

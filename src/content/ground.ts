@@ -25,6 +25,7 @@ export interface GroundDef {
 const definitions = {
   G: { nameKey: 'ground.grass', color: 0x4f7a3a, passable: true, solid: false },
   D: { nameKey: 'ground.dirt', color: 0x7a6142, passable: true, solid: false },
+  M: { nameKey: 'ground.mud', color: 0x624b37, passable: true, solid: false },
   R: { nameKey: 'ground.road', color: 0x5b5b57, passable: true, solid: false },
   S: { nameKey: 'ground.sand', color: 0xc2ad78, passable: true, solid: false },
   C: { nameKey: 'ground.concrete', color: 0x8d9094, passable: true, solid: false },
