@@ -482,6 +482,8 @@ Rifle 10v10, tactics vs the old AI (100 fights each):
 
 Each feature off in turn, trenches / indoors: no investigating 58 / 46 %, no path cost 54 / 47 %,
 no courage 58 / 53 %. All within the noise of 100 fights (±5 %), so the defaults stay.
+Overall: tactics vs the old AI **79 % vs 16 %** (980 fights; Round 8: 68 / 25). Only Shotgunners
+in town (7–13) and indoors (10–10) don't win; they were about even in earlier rounds too.
 
 ## Not tested
 
