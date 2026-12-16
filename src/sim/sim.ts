@@ -1,3 +1,4 @@
+import { recordGroundTracks, terrainSpeed } from './world/ground';
 import type { Tuning } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
 import { ladderEffort } from './world/ladder';
@@ -324,7 +325,9 @@ export function step(
   for (let i = 0; i < n; i++) {
     const s = st.soldiers[i]!;
     if (!s.alive || s.controllable) continue;
-    const walk = soldierSpeed(t, s.roleId) / 60;
+    const walk =
+      (soldierSpeed(t, s.roleId) * terrainSpeed(world.map, { x: prevX[i]!, y: prevY[i]! }, false)) /
+      60;
     const moved = Math.hypot(s.x - prevX[i]!, s.y - prevY[i]!);
     s.moveFrac = Math.min(t.soldier.sprintMultiplier, moved / walk);
     // Only sprint-sized recorded steps count. A fall from a trench rim can be much longer.
@@ -334,6 +337,9 @@ export function step(
   }
   separateSoldiers(st.soldiers, solids, t, vehicleSolids);
   for (const s of st.soldiers) if (s.alive) quantizeSoldier(s);
+  for (let i = 0; i < n; i++) {
+    recordGroundTracks(world.map, st.soldiers[i]!, prevX[i]!, prevY[i]!, st.tick, st.events);
+  }
   // (PHASE12-b) Vehicles run people over, ram each other, batter cover ([D66]).
   stepRunOver(world, prevX, prevY);
   hooks.afterMovement?.(world);
@@ -406,6 +412,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       maxHp: soldierMaxHp(tuning, s.roleId, s.team),
       alive: s.alive,
       visibility: soldierVisibility(world, s),
+      ...(s.groundStride ? { groundStride: s.groundStride } : {}),
       ...(s.iceStep ? { iceStep: { ...s.iceStep } } : {}),
       ...(s.alive &&
         s.ladderClimb && {

@@ -14,7 +14,13 @@
  * Pure: no DOM, no clocks.
  */
 import type { Tick } from '../core/time';
-import { isBlastEvent, type BlastEvent } from '../events';
+import {
+  isBlastEvent,
+  isGroundEvent,
+  type BlastEvent,
+  type GroundEvent,
+  type SimEvent,
+} from '../events';
 import type { SoldierView, WorldView } from '../view';
 
 export interface TapeFrame {
@@ -30,12 +36,30 @@ export function tapeFrame(view: WorldView, events: WorldView['events']): TapeFra
   return { tick: view.tick, view: v };
 }
 
-function collectBlasts(frames: readonly TapeFrame[]): BlastEvent[] {
-  const blasts: BlastEvent[] = [];
+function collectEvents<E extends SimEvent>(
+  frames: readonly TapeFrame[],
+  matches: (event: SimEvent) => event is E,
+): E[] {
+  const events: E[] = [];
   for (const frame of frames) {
-    for (const event of frame.view.events) if (isBlastEvent(event)) blasts.push(event);
+    for (const event of frame.view.events) if (matches(event)) events.push(event);
   }
-  return blasts;
+  return events;
+}
+
+function spliceEvents<E extends SimEvent>(
+  cache: E[] | null,
+  cutoff: number,
+  frames: readonly TapeFrame[],
+  matches: (event: SimEvent) => event is E,
+): E[] | null {
+  if (!cache) return null;
+  const newest = collectEvents(frames, matches);
+  if ((cache.at(-1)?.tick ?? -Infinity) > cutoff) {
+    return cache.filter((event) => event.tick <= cutoff).concat(newest);
+  }
+  for (const event of newest) cache.push(event);
+  return cache;
 }
 
 /** Collects a run's frames: one every `every` ticks (and on demand), events in between. */
@@ -62,10 +86,8 @@ export class TapeRecorder {
   }
 
   /** Impacts during fast-forward, including the ticks waiting for their next frame. */
-  get blasts(): readonly BlastEvent[] {
-    const blasts = collectBlasts(this.frames);
-    for (const event of this.events) if (isBlastEvent(event)) blasts.push(event);
-    return blasts;
+  get groundEvents(): readonly GroundEvent[] {
+    return collectEvents(this.frames, isGroundEvent).concat(this.events.filter(isGroundEvent));
   }
 }
 
@@ -74,6 +96,7 @@ export class Tape {
   private blastCache: BlastEvent[] | null = null;
   /** Bumped by every change: two different tapes can have the same length and span. */
   private revision = 0;
+  private groundCache: GroundEvent[] | null = null;
 
   constructor(frames: readonly TapeFrame[] = []) {
     this.frames = [...frames].sort((a, b) => a.tick - b.tick);
@@ -102,13 +125,18 @@ export class Tape {
 
   /** Sparse index, built only for consumers that need blast history after a seek. */
   get blasts(): readonly BlastEvent[] {
-    return (this.blastCache ??= collectBlasts(this.frames));
+    return (this.blastCache ??= collectEvents(this.frames, isBlastEvent));
+  }
+
+  get groundEvents(): readonly GroundEvent[] {
+    return (this.groundCache ??= collectEvents(this.frames, isGroundEvent));
   }
 
   clear(): void {
     this.revision++;
     this.frames = [];
     this.blastCache = null;
+    this.groundCache = null;
   }
 
   /**
@@ -131,15 +159,9 @@ export class Tape {
       const future = next.view.events.filter((event) => event.tick >= fromTick);
       add[0] = tapeFrame(next.view, [...past, ...future]);
     }
-    if (this.blastCache) {
-      const cutoff = keep.at(-1)?.tick ?? -Infinity;
-      const newest = collectBlasts(add);
-      if ((this.blastCache.at(-1)?.tick ?? -Infinity) > cutoff) {
-        this.blastCache = this.blastCache.filter((event) => event.tick <= cutoff).concat(newest);
-      } else {
-        for (const event of newest) this.blastCache.push(event);
-      }
-    }
+    const cutoff = keep.at(-1)?.tick ?? -Infinity;
+    this.blastCache = spliceEvents(this.blastCache, cutoff, add, isBlastEvent);
+    this.groundCache = spliceEvents(this.groundCache, cutoff, add, isGroundEvent);
     this.frames = [...keep, ...add].sort((a, b) => a.tick - b.tick);
     this.dedupe();
   }
@@ -158,6 +180,9 @@ export class Tape {
     this.revision++;
     this.frames = this.frames.filter((f) => f.tick <= tick);
     const end = this.end ?? -Infinity;
+    if (this.groundCache && (this.groundCache.at(-1)?.tick ?? -Infinity) > end) {
+      this.groundCache = this.groundCache.filter((event) => event.tick <= end);
+    }
     if (this.blastCache && (this.blastCache.at(-1)?.tick ?? -Infinity) > end) {
       this.blastCache = this.blastCache.filter((event) => event.tick <= end);
     }

@@ -64,6 +64,8 @@ export interface SoldierView {
   visibility?: number;
   /** Last movement on ice, for continuing from a battle tape. */
   iceStep?: { x: number; y: number };
+  /** Ground-mark cadence when continuing from a battle tape. */
+  groundStride?: number;
   /** Progress along the current ladder, 0..1. */
   climb?: number;
   role: SoldierRole;

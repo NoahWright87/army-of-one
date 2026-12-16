@@ -124,10 +124,21 @@ function patrol(id: string, loop: readonly { x: number; y: number }[], from: num
 
 export const MISSION_05: MapDef = {
   id: 'mission-05',
-  rev: 2,
+  rev: 3,
   nameKey: 'map.mission05.name',
   width: M5_W,
   height: M5_H,
+  ground: {
+    cellSize: 100,
+    rows: Array.from({ length: Math.ceil(M5_H / 100) }, (_, row) => {
+      const y = row * 100 + 50;
+      return (
+        (y >= M5.highwayY[0] && y < M5.highwayY[1]) || Math.abs(y - M5.serviceRoadY) < 80
+          ? 'R'
+          : 'G'
+      ).repeat(Math.ceil(M5_W / 100));
+    }),
+  },
   economy: { startMoney: 150 }, // TUNE: room for an early vehicle once a point pays
   walls: [
     ...borderWalls(M5_W, M5_H, 40),

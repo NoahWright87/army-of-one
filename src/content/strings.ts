@@ -1049,6 +1049,7 @@ export const STRINGS = {
   'editor.load.version': 'That block was made by a different editor version.',
   'ground.grass': 'Grass',
   'ground.dirt': 'Dirt',
+  'ground.mud': 'Mud',
   'ground.bush': 'Bushes',
   'ground.outcrop': 'Rock outcroppings',
   'ground.trench': 'Trench',

@@ -1465,9 +1465,9 @@ async function startGame(): Promise<void> {
       driver: run,
       groundHistory: {
         liveFrom,
-        blasts: [
-          ...(tape?.blasts.filter((event) => event.tick < liveFrom) ?? []),
-          ...run.attempt.preparedBlasts.filter((event) => event.tick >= liveFrom),
+        events: [
+          ...(tape?.groundEvents.filter((event) => event.tick < liveFrom) ?? []),
+          ...run.attempt.preparedGroundEvents.filter((event) => event.tick >= liveFrom),
         ],
       },
       sharedClock: !!party,

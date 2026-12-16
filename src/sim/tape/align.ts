@@ -37,6 +37,8 @@ export function alignToFrame(world: World, frame: WorldView): string | null {
       s.y = quantizePosition(v.y);
     }
     s.facing = quantizeFacing(v.facing);
+    if (v.groundStride) s.groundStride = v.groundStride;
+    else delete s.groundStride;
     if (v.iceStep) s.iceStep = { ...v.iceStep };
     else if (s.iceStep) delete s.iceStep;
     if (s.hp !== v.hp) {

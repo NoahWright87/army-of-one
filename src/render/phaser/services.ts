@@ -4,7 +4,7 @@ import type { Vec2 } from '../../sim/core/vec';
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierId, World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
-import type { BlastEvent } from '../../sim/events';
+import type { GroundEvent } from '../../sim/events';
 import type { CountdownOverlay } from '../../ui/hud/countdown-overlay';
 import type { EmoteOverlay } from '../../ui/hud/emote-overlay';
 import type { PauseOverlay } from '../../ui/hud/pause-overlay';
@@ -30,7 +30,7 @@ export interface BattleSession {
    */
   driver?: SessionDriver;
   /** Scars in the recorded past and during pre-deployment fast-forward. */
-  groundHistory?: { blasts: readonly BlastEvent[]; liveFrom: number };
+  groundHistory?: { events: readonly GroundEvent[]; liveFrom: number };
   /** A shared battle clock keeps running while either player is away. */
   sharedClock?: boolean;
   /** Nothing can hurt you here (the HQ): no pausing, by key, button or looking away. */

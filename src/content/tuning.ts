@@ -1149,6 +1149,34 @@ export interface Tuning {
 const NONE = { front: 0, side: 0, rear: 0, frontArc: 0, rearArc: 0 };
 const all = (a: number) => ({ front: a, side: a, rear: a, frontArc: 360, rearArc: 0 });
 
+// TUNE: terrain speed scales for infantry and vehicles, respectively.
+export const TERRAIN_SPEED = {
+  indoor: [1.05, 1.05],
+  R: [1.06, 1.16],
+  C: [1.04, 1.08],
+  G: [1, 0.96],
+  U: [0.97, 0.91],
+  O: [0.9, 0.68],
+  M: [0.88, 0.72],
+  N: [0.92, 0.8],
+  S: [0.95, 0.88],
+  I: [0.98, 0.87],
+} as const;
+
+export const GROUND_MARKS = {
+  footSpacing: meters(0.54), // TUNE
+  vehicleSpacing: meters(0.32), // TUNE
+  pavedSpacing: meters(1.45), // TUNE
+  footOffset: meters(0.12), // TUNE
+  truckOffset: meters(0.43), // TUNE
+  tankOffset: meters(0.56), // TUNE
+  maxStep: meters(0.85), // TUNE: ignore discontinuous movement
+  lifetimeSeconds: 24, // TUNE
+  pavedLifetimeScale: 0.4, // TUNE
+  rainLifetimeScale: 0.48, // TUNE
+  snowLifetimeScale: 0.32, // TUNE
+};
+
 export const DEFAULT_TUNING: Tuning = {
   bullets: {
     enabled: true,

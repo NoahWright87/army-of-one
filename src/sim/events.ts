@@ -1,3 +1,4 @@
+import type { GroundKind } from '../content/ground';
 import type { EmoteId, ShotWeapon } from '../contracts/mission';
 import type { Tick } from './core/time';
 import type { SoldierId } from './entities/soldier';
@@ -119,6 +120,16 @@ export type SimEvent =
       /** A blast that scattered infantry remains leaves a crater even on paving. */
       crater?: true;
     }
+  | {
+      kind: 'groundTrack';
+      tick: Tick;
+      by: SoldierId;
+      x: number;
+      y: number;
+      angle: number;
+      style: 'boot' | 'tire' | 'tread';
+      surface: GroundKind;
+    }
   | { kind: 'turretWindup'; tick: Tick; id: string; targetId: string }
   | { kind: 'interacted'; tick: Tick; by: SoldierId; targetId: string }
   | { kind: 'gateChanged'; tick: Tick; id: string; open: boolean }
@@ -170,6 +181,18 @@ export function isBlastEvent(event: SimEvent): event is BlastEvent {
     event.kind === 'rocketExploded' ||
     event.kind === 'mineDetonated'
   );
+}
+
+export type GroundTrackEvent = Extract<SimEvent, { kind: 'groundTrack' }>;
+
+export function isGroundTrack(event: SimEvent): event is GroundTrackEvent {
+  return event.kind === 'groundTrack';
+}
+
+export type GroundEvent = BlastEvent | GroundTrackEvent;
+
+export function isGroundEvent(event: SimEvent): event is GroundEvent {
+  return isBlastEvent(event) || isGroundTrack(event);
 }
 
 export type BridgeState = 'down' | 'raising' | 'up' | 'lowering' | 'destroyed';
