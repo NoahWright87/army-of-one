@@ -122,4 +122,4 @@ Troop transports, aircraft + AA, and boats. The Logistics officer is parked.
 
 - The sidecar motorcycle is playable under [D186]. It uses the existing ally and enemy concept
   sprites, vehicle driving and tire marks, and an MG limited to the forward arc. The role costs
-  $65 to deploy and 2 tech points to unlock in campaign.
+  $65 to deploy and 1 tech point to unlock in campaign.

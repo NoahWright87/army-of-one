@@ -1573,7 +1573,7 @@ export const BLOCK_TUNING = {
       sniper: 3,
       bazooka: 3,
       mortar: 3,
-      sidecar: 2, // TUNE
+      sidecar: 1, // TUNE
       truck: 4,
       tank: 6,
     }, // TUNE (PHASE24: smg 1, starting tech 1)
