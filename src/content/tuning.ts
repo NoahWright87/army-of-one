@@ -80,8 +80,20 @@ export interface AiTactics {
    */
   cohesion: boolean;
   cohesionMeters: number;
-  /** With nothing in view, fires at what a squadmate nearby is fighting (or falling back from). */
+  /** With nothing in view, fires at what a squadmate nearby is shooting at right now. */
   supportFire: boolean;
+  /**
+   * (2026-12) The old return fire: shot at by someone it can't see, it fires at where the shots
+   * seemed to come from. Off: the heat map and supporting fire do this job.
+   */
+  returnFire: boolean;
+  /**
+   * (2026-12) Walking and shooting: on the move it fires when its cone at the target is within
+   * `moveFireTolerance` × the usual, and slows to `moveFireSpeed` of its pace to keep it tight.
+   */
+  moveFire: boolean;
+  moveFireTolerance: number;
+  moveFireSpeed: number;
   /** A set-up Machine Gunner (on its tripod) aims this × steadier than on foot. */
   mountedAimScale: number;
   /** A Machine Gunner with a target in reach sets up where it stands unless cover is this near. */
@@ -143,7 +155,10 @@ export interface AiTactics {
     /** A noise adds its `senses` heat × `noiseDanger`, over its audible range × `noiseSpread`. */
     noiseDanger: number;
     noiseSpread: number;
-    /** A spotted enemy, written into the team's shared layer per second (and a line to it). */
+    /**
+     * A spotted enemy, written into the team's shared layer per second; a heavy gun's lane
+     * (`spotLine` × its threat, tapering with distance) down where it points.
+     */
     spotDanger: number;
     spotOpportunity: number;
     spotLine: number;
@@ -1583,6 +1598,10 @@ export const DEFAULT_TUNING: Tuning = {
       cohesion: true,
       cohesionMeters: 8, // TUNE
       supportFire: true,
+      returnFire: false, // (2026-12) owner: the heat map replaces it
+      moveFire: true, // (2026-12) owner: volume of fire
+      moveFireTolerance: 3, // TUNE
+      moveFireSpeed: 0.5, // TUNE
       mountedAimScale: 0.4, // TUNE
       nestReach: meters(2), // TUNE
       potShots: true,

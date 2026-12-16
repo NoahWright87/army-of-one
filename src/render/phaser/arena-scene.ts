@@ -42,6 +42,9 @@ interface ArenaData {
   go?: boolean;
 }
 
+/** Stripes per heat-map cell when danger and opportunity are drawn together. */
+const HEAT_STRIPES = 8;
+
 export class ArenaScene extends Phaser.Scene {
   hooks: ArenaHooks | null = null;
   private data0: ArenaData | null = null;
@@ -146,26 +149,25 @@ export class ArenaScene extends Phaser.Scene {
       const c = cellCentre(f, i);
       const d = f.danger[i]! / f.peak;
       const o = f.opp[1][i]! / f.peak;
-      // Red danger, blue opportunity (purple where both). Edge: what a soldier weighs when
-      // picking a spot to fight from (blue: it would hit more than be hit; red: the reverse).
+      // Both: red and blue stripes across the cell, each as strong as its own value. One value:
+      // the whole cell. Edge: what a soldier weighs when picking a spot to fight from (blue: it
+      // would hit more than be hit; red: the reverse).
+      if (mode === 'both') {
+        const n = HEAT_STRIPES;
+        const w = f.cell / n;
+        for (let k = 0; k < n; k++) {
+          const v = Math.min(1, k % 2 === 0 ? d : o);
+          if (v < 0.02) continue;
+          g.fillStyle(k % 2 === 0 ? 0xff2020 : 0x2040ff, 0.75 * Math.sqrt(v));
+          g.fillRect(c.x - half + k * w, c.y - half, w, f.cell);
+        }
+        continue;
+      }
       const edge = o - d;
-      const red = Math.min(
-        1,
-        mode === 'both' || mode === 'danger' ? d : mode === 'edge' ? -edge : 0,
-      );
-      const blue = Math.min(
-        1,
-        mode === 'both' || mode === 'opportunity' ? o : mode === 'edge' ? edge : 0,
-      );
-      const r = Math.max(0, red);
-      const b = Math.max(0, blue);
-      const a = Math.max(r, b);
-      if (a < 0.02) continue;
-      const color =
-        (Math.round(255 * (r / a)) << 16) |
-        (Math.round(40 * (1 - a)) << 8) |
-        Math.round(255 * (b / a));
-      g.fillStyle(color, 0.65 * Math.sqrt(a));
+      const v = Math.min(1, mode === 'danger' ? d : mode === 'opportunity' ? o : Math.abs(edge));
+      if (v < 0.02) continue;
+      const red = mode === 'danger' || (mode === 'edge' && edge < 0);
+      g.fillStyle(red ? 0xff2020 : 0x2040ff, 0.65 * Math.sqrt(v));
       g.fillRect(c.x - half, c.y - half, f.cell, f.cell);
     }
     for (const s of this.world.state.soldiers) {

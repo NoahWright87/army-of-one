@@ -1156,6 +1156,19 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   hot for its courage; it walks there carefully, the way it would after losing sight of someone.
   Easy takes the straight way and doesn't go looking; Hard keeps to cover more and hunts hotter
   leads. Footprints and tyre tracks: later.
+- **[D204] Volume of fire, lanes and supporting fire** (owner, 2026-12). **Walking and shooting**:
+  the tactics AI fires on the move when its cone at the target is within 3× what it waits for
+  standing (`tactics.moveFireTolerance`), and walks at half pace with a target in sight and in
+  reach so the cone stays tight (`moveFireSpeed`): no ammo limit, so shooting more beats lining up
+  the perfect shot. Shotgunners and SMGs keep their old rule (a shot ends their sprint in).
+  **Return fire is off** for the tactics AI (`tactics.returnFire`): firing at a guessed bearing
+  started volleys at empty walls. **Supporting fire** only joins what a squadmate is shooting at
+  right now (not an old sighting, not a soldier falling back's), and it keeps walking while it
+  does. **Spotting a heavy gun** (a vehicle's turret, a set-up MG, a prone Sniper) writes its
+  lane into the team's shared map: danger down where it points, tapering with distance, less than
+  its bullets add when it fires. Spotting anyone else writes no line. A soldier falling back
+  while outnumbered only moves to spots farther from its foes. The arena's 🌡 draws danger and
+  opportunity as alternating red and blue stripes (8 per cell).
 
 ## Platform & process
 

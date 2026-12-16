@@ -776,7 +776,7 @@ export const STRINGS = {
   'arena.heat.off': 'heat',
   'arena.heat.both': 'both',
   'arena.heat.danger': 'danger',
-  'arena.heat.opportunity': 'chance',
+  'arena.heat.opportunity': 'opportunity',
   'arena.heat.edge': 'edge',
   'arena.terrain.open': 'Open field',
   'arena.terrain.woods': '🌳 Woods',

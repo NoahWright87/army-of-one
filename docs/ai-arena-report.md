@@ -485,6 +485,45 @@ no courage 58 / 53 %. All within the noise of 100 fights (±5 %), so the default
 Overall: tactics vs the old AI **79 % vs 16 %** (980 fights; Round 8: 68 / 25). Only Shotgunners
 in town (7–13) and indoors (10–10) don't win; they were about even in earlier rounds too.
 
+## Round 10: walk and shoot, heavy-gun lanes, supporting fire (2026-12, owner, [D204])
+
+Measured at 30 fights per ground from now on (the owner's call: enough to see a trend, quick to
+try variants).
+
+- **Walking and shooting.** On the move a rifleman fires when its cone is within 3× what it waits
+  for standing. With a target in sight and in reach it walks at half pace, so the cone stays
+  tight. Shotgunners and SMGs keep their old rule: with the looser cone they fired sooner, which
+  ended their sprint in, and lost indoors.
+- **Return fire off.** Firing at a guessed bearing started volleys at empty walls. Supporting
+  fire now only joins what a squadmate is shooting at right now (seen within 10 ticks; it used to
+  include a retreating squadmate's 2-second-old sighting).
+- **Heavy-gun lanes.** Spotting a vehicle, a set-up MG or a prone Sniper writes danger down its
+  lane, tapering with distance and stopped by walls. Spotting a rifleman writes no line.
+- **Falling back** (outnumbered, not hurt) only moves to spots farther from its foes. Before,
+  the line from every spotting had been pushing such soldiers off; without it, they stood still.
+- **Arena 🌡:** danger and opportunity drawn as 8 red and blue stripes per cell.
+
+Rifle 10v10, tactics vs the old AI (30 fights each):
+
+| Ground | Before | All on | Walk-and-shoot off | Return fire on | Full pace while shooting | Final* |
+|---|---|---|---|---|---|---|
+| open | 93 % | 100 % | 90 % | 100 % | 97 % | 100 % |
+| woods | 97 % | 100 % | 100 % | 97 % | 100 % | 100 % |
+| rubble | 87 % | 100 % | 83 % | 100 % | 80 % | 100 % |
+| trenches | 67 % | 60 % | 63 % | 57 % | 67 % | 63 % |
+| indoors | 57 % | 67 % | 47 % | 60 % | 70 % | 67 % |
+| town | 73 % | 93 % | 90 % | 90 % | 93 % | 87 % |
+
+\* Final: with the falling-back fix and the Shotgunner/SMG exception.
+
+Overall, every squad: tactics vs the old AI **84 % vs 12 %** (490 fights, 10 per match-up; Round
+9: 79 / 16). Only Bazookas on the large open field (5–5) don't win; Shotgunners in town and
+indoors do now.
+
+Note for trying knobs: the arena CLI's `--tac` reaches each squad's own decisions, not what the
+battle writes into the map (`stepField` reads the world's tuning). A test of soldiers' danger at
+their own spot was invalid for that reason (identical results both ways) and is still to do.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

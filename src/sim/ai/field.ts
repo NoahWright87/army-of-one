@@ -448,8 +448,10 @@ function hitShare(d: number, reach: number, falloff: number): number {
 }
 
 /**
- * `s` sees `o`: it writes `o` into its team's shared layer ("I see somebody!"), with a line of
- * danger from itself to `o`. Once per `field.everySeconds` per enemy.
+ * `s` sees `o`: it writes `o` into its team's shared layer ("I see somebody!"). A heavy gun (a
+ * vehicle's turret, a set-up MG, a prone Sniper) also gets its lane: danger down where it points,
+ * tapering with distance ("stay out of its barrel"). Less than its bullets add when it fires.
+ * Once per `field.everySeconds` per enemy.
  */
 export function noteFoe(world: World, s: SoldierState, o: SoldierState): void {
   const h = mapsOf(world);
@@ -462,19 +464,26 @@ export function noteFoe(world: World, s: SoldierState, o: SoldierState): void {
   mine.spotted[o.id] = tick;
   const scale = ft.everySeconds;
   emit(world, h, mine.shared, o, ft.spotDanger * scale, ft.spotOpportunity * scale);
+  const gun = slowGun(world, o);
+  if (!gun) return;
   const [kd, ko] = keeps(ft);
   const w = roleDef(o.roleId).ai.threat * ft.spotLine * scale;
-  const d = distance(s, o);
+  const len = reachOf(world, o);
+  const ux = Math.cos(gun.aim);
+  const uy = Math.sin(gun.aim);
+  const walls = world.map.walls;
+  // Stops at the first wall in the way.
+  let end = len;
+  for (const r of walls) {
+    const hit = rayRect(o, { x: ux, y: uy }, r);
+    if (hit !== null && hit < end) end = hit;
+  }
   let last = -1;
-  for (let k = 0; k <= d; k += h.cell / 2) {
-    const i = cellOf(
-      h,
-      s.x + ((o.x - s.x) * k) / Math.max(1, d),
-      s.y + ((o.y - s.y) * k) / Math.max(1, d),
-    );
+  for (let k = 0; k <= end; k += h.cell / 2) {
+    const i = cellOf(h, o.x + ux * k, o.y + uy * k);
     if (i < 0 || i === last) continue;
     last = i;
-    add(mine.shared, i, tick, kd, ko, w);
+    add(mine.shared, i, tick, kd, ko, w * hitShare(k, len, ft.rangeFalloff));
   }
 }
 
@@ -740,6 +749,8 @@ export function bestSpot(
   radiusMeters?: number,
   /** (2026-12, [D203]) Its courage: it won't move to a cell more dangerous than this. */
   courage = Infinity,
+  /** Falling back (outnumbered): any spot it moves to must be farther from its foes, as `safe`. */
+  fallback = false,
 ): SpotChoice | null {
   const side = teamOf(s);
   const f = fieldOf(world, side);
@@ -781,7 +792,10 @@ export function bestSpot(
     for (const k of known) m = Math.min(m, distance(k, p));
     return m;
   };
-  const away = mode === 'safe' && known.length > 0 ? nearestFoe(s) + meters(ft.safeAwayMeters) : 0;
+  const away =
+    (mode === 'safe' || fallback) && known.length > 0
+      ? nearestFoe(s) + meters(ft.safeAwayMeters)
+      : 0;
   let best: SpotChoice | null = null;
   let stay: SpotChoice | null = null;
   // Walking under fire costs more (and it can't shoot well on the move).

@@ -1155,6 +1155,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
           caution,
           shooting ? tf.shortStepMeters : undefined,
           courage,
+          safe && mode === 'fight',
         );
         if (pick && mode === 'fight' && pick.opp <= 0) {
           pick = safe ? bestSpot(world, s, 'safe', keen, caution, undefined, courage) : null;
@@ -2451,7 +2452,10 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
   // (PHASE17) Covering fire ([D146]): shot at recently by someone it can't see (or no longer
   // sees), it fires at where the shots came from, if that's within its bullets' reach.
   const t17 = skillOf(world, s);
+  // (2026-12) Off with tactics by default (`tactics.returnFire`): the heat map and supporting
+  // fire do this, without the volleys at empty walls a wrong guess used to start.
   const suppressing =
+    (!tac || tac.returnFire) &&
     !live &&
     !!ai.lastSeen &&
     tick - ai.hurtTick <= secondsToTicks(t17.suppressSeconds) &&
@@ -2524,7 +2528,11 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
       // Bursts: fire while the cone at the target is tight enough, let recoil recover otherwise.
       const spreadAtTarget = d * Math.tan(currentSpread(world, s, aim));
       const tol = world.tuning.soldier.hitboxRadius * profileOf(s.roleId).burstTolerance;
-      fire = spreadAtTarget <= Math.max(tol, world.tuning.soldier.hitboxRadius);
+      // (2026-12) On the move it settles for a looser cone: volume of fire beats waiting.
+      // (A Shotgunner or an SMG doesn't: a shot ends its sprint in, and up close it hits anyway.)
+      const close = weapon === 'shotgun' || weapon === 'smg';
+      const loose = tac?.moveFire && !close && s.moveFrac > 0.05 ? tac.moveFireTolerance : 1;
+      fire = spreadAtTarget <= Math.max(tol, world.tuning.soldier.hitboxRadius) * loose;
       // (PHASE16) Bursts then a pause ([D132]), each soldier on its own offset cycle.
       const on = secondsToTicks(skillOf(world, s).burstSeconds);
       const off = secondsToTicks(skillOf(world, s).burstPauseSeconds);
@@ -2657,6 +2665,25 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     fire = false;
   }
   const sprinting = sprint && !(tac && fire && roleDef(s.roleId).weapon === 'shotgun');
+  // (2026-12) Walking and shooting: with a target in sight and in reach it keeps moving, slower,
+  // so its cone stays tight enough to keep firing (flanking, closing in, changing spots).
+  if (
+    tac?.moveFire &&
+    live &&
+    !sprinting &&
+    !s.drive &&
+    (move.x !== 0 || move.y !== 0) &&
+    ai.behavior !== 'evade' &&
+    ai.behavior !== 'retreat' &&
+    !(ai.behavior === 'cover' && underFire) &&
+    gunOf(s, world.tuning) &&
+    // A Shotgunner or an SMG closes in at full pace: up close the cone hardly matters.
+    roleDef(s.roleId).weapon !== 'shotgun' &&
+    roleDef(s.roleId).weapon !== 'smg' &&
+    distance(s, live) <= weaponRange(world, s)
+  ) {
+    move = { x: move.x * tac.moveFireSpeed, y: move.y * tac.moveFireSpeed };
+  }
   // (Prototype) A Machine Gunner with tactics deploys wherever it stops to fight, cover or not
   // (as a player can), instead of only at cover; walking off packs it up again.
   let stancePress = false;
@@ -2818,9 +2845,10 @@ function mateTarget(world: World, s: SoldierState): Vec2 | null {
     if (a === s || !aa || aa.squad !== s.ai?.squad || !isEligible(a) || !aa.lastSeen) continue;
     if (distanceSq(a, s) > r2) continue;
     const age = tick - aa.lastSeen.tick;
-    const fighting = !!aa.targetId && age <= 30;
-    const fleeing = aa.behavior === 'retreat' && age <= 120;
-    if (!fighting && !fleeing) continue;
+    // (2026-12) Only what a squadmate is shooting at now: an old sighting (one falling back used
+    // to count) set off volleys at empty ground.
+    const fighting = !!aa.targetId && age <= 10;
+    if (!fighting) continue;
     const d = distance(s, aa.lastSeen);
     if (d < bestD) {
       bestD = d;

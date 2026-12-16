@@ -367,7 +367,7 @@ export class ArenaPanel {
       this.render();
     };
     head.append(dug);
-    // (2026-12, [D202]) This side's field: red danger, green opportunity, rings on picked spots.
+    // (2026-12, [D202]) This side's field: red and blue stripes (danger, opportunity), rings on spots.
     // Each tap: both → danger → opportunity → edge → off.
     const shown = this.heatView?.side === which ? this.heatView.mode : null;
     const heat = el(

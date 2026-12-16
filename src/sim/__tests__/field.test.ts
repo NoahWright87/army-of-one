@@ -94,19 +94,31 @@ describe('heat map ([D202])', () => {
     expect(danger(50).on).toBeCloseTo(one.on * 2, 5);
   });
 
-  it('a spotter tells its team: danger along the line to what it saw', () => {
-    const w = world(arena({ squads: [squad] }), T);
-    const red = w.state.soldiers.find((s) => s.ai)!;
-    const id = soldierAt(w, { x: 500, y: 250 });
-    noteFoe(
-      w,
-      red,
-      w.state.soldiers.find((s) => s.id === id)!,
-    );
-    const shared = w.state.heat!.teams.enemy!.shared;
-    const f = fieldOf(w, 'enemy')!;
-    const mid = cellIndex(f, { x: 500, y: 520 });
-    expect(shared.v[mid * 4]).toBeGreaterThan(0);
+  it('a spotted heavy gun: danger down its lane, tapering; none for a rifleman', () => {
+    const lane = (roleId: 'sniper' | 'rifleman', spotLine: number) => {
+      const w = world(arena({ squads: [squad] }), {
+        ai: { tactics: { enabled: true, field: { spotLine } } },
+      });
+      const red = w.state.soldiers.find((s) => s.ai)!;
+      const id = soldierAt(w, { x: 150, y: 250 }, { roleId });
+      const o = w.state.soldiers.find((s) => s.id === id)!;
+      if (roleId === 'sniper') {
+        o.settled = 'prone';
+        o.arcCenter = 0; // pointing +x
+      }
+      noteFoe(w, red, o);
+      const shared = w.state.heat!.teams.enemy!.shared;
+      const f = fieldOf(w, 'enemy')!;
+      const at = (x: number, y: number) => shared.v[cellIndex(f, { x, y }) * 4]!;
+      return { near: at(350, 250), far: at(800, 250), off: at(150, 700) };
+    };
+    const on = lane('sniper', 0.2);
+    const off = lane('sniper', 0);
+    expect(on.near - off.near).toBeGreaterThan(0);
+    expect(on.near - off.near).toBeGreaterThan(on.far - off.far);
+    expect(on.off - off.off).toBeCloseTo(0, 6);
+    const rifle = lane('rifleman', 0.2);
+    expect(rifle.near).toBeCloseTo(lane('rifleman', 0).near, 6);
   });
 
   it('plays the same fight the same way', () => {
