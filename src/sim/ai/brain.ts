@@ -58,7 +58,7 @@ import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
 import { heatNow, listen, noteSeen, type HeatState } from './senses';
-import { bestSpot, cellIndex, fieldOf, freezeIntel, noteFire, noteFoe, noteNoise } from './field';
+import { bestSpot, cellIndex, dangerAt as fieldDanger, fieldOf, noteFoe, stepField } from './field';
 import {
   coverHop,
   fanOut,
@@ -279,13 +279,11 @@ export function stepAi(
     // (PHASE17) A bullet whizzing past: it knows roughly where it came from ([D146]).
     else if (e.kind === 'nearMiss') queueHear(world, e.target, e.by, { x: e.fromX, y: e.fromY });
   }
-  // (2026-12, [D202]) Every bullet that comes close leaves a lane of danger for its side.
-  if (fieldOn(world)) noteIncoming(world, lastEvents);
   // (PHASE21) Gunfire, blasts and cries raise heat on whoever is in earshot.
   // (Prototype) With tactics, impacts and cries point back at whoever caused them.
   listen(world, lastEvents, (s) => !!tacticsOf(world, s));
-  // (2026-12, [D202]) Each side's knowledge, frozen for its battlefield field.
-  if (fieldOn(world)) freezeIntel(world);
+  // (2026-12, [D202]) The battle writes itself into each team's heat map.
+  if (fieldOn(world)) stepField(world, lastEvents);
   if (st.tick % 60 === 0) {
     checkRouts(world);
     checkRegroups(world); // (PHASE17) [D138]
@@ -1081,10 +1079,12 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       // Shooting already, from somewhere not too hot: it keeps shooting rather than walk.
       const f = fieldOf(world, teamOf(s));
       const hi = f ? cellIndex(f, s) : -1;
-      const hot = f && hi >= 0 ? f.danger[hi]! / f.peak : 0;
+      const hot = f && hi >= 0 ? fieldDanger(f, hi) / f.peak : 0;
       // Dug in behind cover from it: it stays (and peeks), the way it would without the field.
+      // (Not while falling back: outnumbered, it gets out rather than trade shots.)
       const shooting =
         mode === 'fight' &&
+        !safe &&
         ((p.targetVisible && tick >= ai.reactAt) || (covered && tf.stayCovered)) &&
         hot < tf.stayShootingDanger;
       const sp = ai.spot;
@@ -1639,29 +1639,6 @@ export function retreatSpot(
  * direction rather than a position: the guessed spot is off by up to `nearMissBearingError`
  * radians as seen from the soldier. Overwritten only by something sooner.
  */
-/** Bullets that whizzed past (or hit) AI soldiers: fire lanes in their side's field. */
-function noteIncoming(world: World, events: readonly SimEvent[]): void {
-  let idx: Map<string, SoldierState> | null = null;
-  for (const e of events) {
-    if (e.kind !== 'nearMiss' && !(e.kind === 'damaged' && e.by)) continue;
-    idx ??= soldierIndex(world.state.soldiers);
-    const victim = idx.get(e.target);
-    if (!victim?.ai || !victim.alive) continue;
-    let from: Vec2;
-    if (e.kind === 'nearMiss') from = { x: e.fromX, y: e.fromY };
-    else {
-      const by = idx.get(e.by!);
-      const w = by && roleDef(by.roleId).weapon;
-      // Guns only: a blast is not a lane.
-      if (!by || by.team === victim.team || w === 'grenade' || w === 'rocket' || w === 'shell') {
-        continue;
-      }
-      from = { x: by.x, y: by.y };
-    }
-    noteFire(world, teamOf(victim), from, victim);
-  }
-}
-
 function queueHear(world: World, targetId: string, byId: string, from?: Vec2): void {
   const idx = soldierIndex(world.state.soldiers);
   const victim = idx.get(targetId);
@@ -1724,10 +1701,6 @@ function hearHit(world: World, targetId: string, byId: string, from: Vec2, guess
   const sighted =
     ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(world.tuning.ai.thinkSeconds * 2);
   if (!(guessed && sighted)) ai.lastSeen = { x: from.x, y: from.y, tick };
-  // (2026-12, [D202]) Incoming fire: danger over there, the wider the vaguer.
-  if (fieldOn(world)) {
-    noteNoise(world, teamOf(victim), from, meters(guessed ? 8 : 4), guessed ? 0.6 : 1);
-  }
   if (!ai.awake) ai.awake = true;
   ai.nextThink = Math.min(ai.nextThink, tick + 1);
   shareWithSquad(world, victim, ai);

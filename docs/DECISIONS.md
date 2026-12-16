@@ -1128,12 +1128,22 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   changes how well it is used (Easy: re-picks slowly, looks 6 m round, ignores danger on the
   way, bunches, circles instead of cones, no focus; Hard: re-picks fast, looks 20 m round,
   weighs the route). Debug only: the arena's 🌡 per side draws it. `tuning.ai.tactics.field`.
-  Owner, 2026-12: **bullets in flight add danger**: every bullet that whizzes past or hits one
-  of a side's soldiers leaves a fading lane of danger from where it came, through where it
-  passed and a little on (`fireDanger` each, so heavy fire adds up). **Cover you can fire over,
-  facing the foe, adds opportunity** (`braceOpportunity`: braced on it, the aim is steadier),
-  and a soldier already shooting **tucks in** behind such cover within a few metres (the shielded
-  side, worked out exactly rather than by grid cell) instead of walking to a better spot.
+  Owner, 2026-12 (rework): the map is **written by the battle and fades by a share per
+  second** (a spike drops fast, a trace lingers; steady additions level off), one per team,
+  kept in the battle state. **Every soldier always emits**: danger where it could hit (threat
+  by class; set-up guns more; a turret's or set-up gun's arc; walls stop it, cover near a cell
+  shields it, a trench too (bullets pass overhead; its rim is a brace), bushes, smoke and mist
+  soften it) and opportunity where it could be hit from (more on its
+  weak side: outside a slow gun's arc, behind a Shield; cover facing it to brace on, more). A
+  moving soldier leaves a fading trail. Friends add a little danger where they stand (a crowd is
+  a target; standing still too long invites a sniper) and take a little off around them.
+  **Bullets in flight** add danger to every cell they cross by the damage they would still do
+  (tapering as they slow; cover that stops some stops their danger behind it). **Noises** add a
+  patch of danger, wider the louder. **Seeing an enemy** writes it into the team's shared layer
+  with a line of danger to it ("I see somebody!": scouts spot for the team). **A badly hurt
+  soldier calls for help**: opportunity around it. A soldier senses the map within its class's
+  sense radius (its sight), through walls; the shared layer anywhere. Fighting soldiers still
+  tuck in behind cover they can fire over (exact, not by cell).
 
 ## Platform & process
 

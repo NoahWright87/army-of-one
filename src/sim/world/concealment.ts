@@ -112,6 +112,31 @@ export function onRaisedGround(world: World, p: Vec2): boolean {
   return world.map.raisedGround?.some((r) => rectContains(r, p)) ?? false;
 }
 
+/**
+ * (2026-12, [D202]) How much of `s` shows through what hides it (bushes, smoke; 1: nothing):
+ * not a trench, lying prone or firing, only what stands between it and whoever looks.
+ */
+export function obscuredShare(world: World, s: SoldierState): number {
+  const t = world.tuning.concealment;
+  let share = 1;
+  if (!s.drive) {
+    for (const area of world.map.concealment ?? []) {
+      if (area.kind !== 'bush') continue;
+      const depth = depthInRect(s, area.rect);
+      if (depth < 0) continue;
+      const fullDepth = Math.min(t.bush.entryDepth, area.rect.w / 2, area.rect.h / 2);
+      const k = fullDepth > 0 ? Math.min(1, depth / fullDepth) : 1;
+      share *= 1 - k * (1 - t.bush.visibility);
+    }
+  }
+  for (const cloud of world.state.smoke ?? []) {
+    if (distanceSq(s, cloud) < cloud.radius ** 2) {
+      share *= transmission(density(cloud, world.state.tick), t);
+    }
+  }
+  return share;
+}
+
 export function soldierVisibility(world: World, s: SoldierState): number {
   if (!s.alive) return 1;
   const t = world.tuning.concealment;

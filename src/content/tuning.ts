@@ -119,25 +119,39 @@ export interface AiTactics {
     enabled: boolean;
     /** Grid cell size, metres. */
     cellMeters: number;
-    /** Knowledge is frozen and the grid rebuilt this often. */
+    /** Soldiers write their presence (and spotters what they see) this often. */
     everySeconds: number;
-    /** Cells this far from the side's own soldiers are computed (big maps). */
-    extentMeters: number;
-    /** A seen foe is remembered this long; a noise this long. */
-    foeMemorySeconds: number;
-    noiseSeconds: number;
-    maxNoises: number;
-    /** Heard noises add this share of their weight as (guessed) opportunity. */
-    noiseOpportunity: number;
-    /** A heard engine's weight (a tank's worth of danger). */
-    engineNoise: number;
+    /** Share of danger / opportunity that fades each second (a share, not a flat amount). */
+    dangerFade: number;
+    oppFade: number;
+    /** Danger and opportunity are compared in these units (what a rifleman near you adds). */
+    unit: number;
+    /** Each enemy soldier per second: danger where it could hit, opportunity where it's hittable. */
+    presenceDanger: number;
+    presenceOpportunity: number;
+    /** A set-up gun (deployed MG, prone Sniper, a turret) is this much more dangerous. */
+    setUpDanger: number;
+    /** Opportunity on an enemy's weak side (behind a slow gun's arc, behind a Shield), × 1 + this. */
+    weakSide: number;
     /** Outside a slow gun's arc its danger is this share (`cones` off: circles). */
     cones: boolean;
     coneOutside: number;
     /** Danger and opportunity fall off with distance: × (1 − this × distance / reach). */
     rangeFalloff: number;
+    /** A bullet in flight adds its remaining damage × this to every cell it crosses. */
+    bulletDanger: number;
+    /** A noise adds its `senses` heat × `noiseDanger`, over its audible range × `noiseSpread`. */
+    noiseDanger: number;
+    noiseSpread: number;
+    /** A spotted enemy, written into the team's shared layer per second (and a line to it). */
+    spotDanger: number;
+    spotOpportunity: number;
+    spotLine: number;
+    /** A badly hurt soldier's call for help: opportunity per second within `helpMeters`. */
+    helpOpportunity: number;
+    helpMeters: number;
     mineDanger: number;
-    /** Allies: within `crowdMeters` add up to `crowdDanger` (×2 vs blasts); within `supportMeters` take off up to `supportDanger`. */
+    /** Each friend per second: danger up to `crowdMeters` (a crowd is a target), less up to `supportMeters`. */
     crowdMeters: number;
     crowdDanger: number;
     supportMeters: number;
@@ -159,31 +173,19 @@ export interface AiTactics {
     claimCost: number;
     /** It only moves for a spot this much better than where it stands (× 1 + 2 × danger there). */
     moveGain: number;
-    /** With a clear shot it stays put unless the danger where it stands (÷ peak) is above this. */
+    /** With a clear shot it stays put unless the danger where it stands (÷ `unit`) is above this. */
     stayShootingDanger: number;
     /** Already shooting: it still takes a step this long (m) to a better spot (0: it stays, tucking in). */
     shortStepMeters: number;
-    /** Danger each incoming bullet adds along its lane (0: bullets add none). */
-    fireDanger: number;
-    /** How long (s) a bullet's lane is remembered (fading). */
-    fireSeconds: number;
-    /** A lane's half-width (m): danger fades to 0 this far from the line. */
-    fireWidthMeters: number;
-    /** A lane goes on this far (m) past where the bullet passed. */
-    fireBeyondMeters: number;
-    /** At most this many lanes per side. */
-    fireCap: number;
     /** It tucks in behind cover it can fire over within this (m) of its spot (0: off). */
     tuckMeters: number;
-    /** Opportunity × (1 + this) where it can brace on cover facing the foe (a steadier aim). */
+    /** Opportunity × (1 + this) where it can brace on cover facing an enemy (a steadier aim). */
     braceOpportunity: number;
-    /** Fire counts this share past a gun's range too, weaker (bullets carry on, [D146]). */
-    pastRange: number;
     /** Covered from its target already: it stays there too (and peeks round), not off to a spot. */
     stayCovered: boolean;
     /** The field only picks where a soldier goes once it means to move anyway (fighting). */
     onlyWhenMoving: boolean;
-    /** A safe spot this dangerous (÷ peak) or worse isn't one: it falls back the usual way. */
+    /** A safe spot this dangerous (÷ `unit`) or worse isn't one: it falls back the usual way. */
     safeMaxDanger: number;
     /** A safe spot is at least this much farther (m) from the nearest known foe than where it is. */
     safeAwayMeters: number;
@@ -1569,20 +1571,29 @@ export const DEFAULT_TUNING: Tuning = {
         enabled: true, // [D202]
         cellMeters: 2, // TUNE
         everySeconds: 0.5, // TUNE
-        extentMeters: 30, // TUNE
-        foeMemorySeconds: 8, // TUNE
-        noiseSeconds: 5, // TUNE
-        maxNoises: 48, // TUNE
-        noiseOpportunity: 0.3, // TUNE
-        engineNoise: 2, // TUNE
+        dangerFade: 0.5, // TUNE: half gone each second
+        oppFade: 0.5, // TUNE
+        unit: 2, // TUNE
+        presenceDanger: 0.3, // TUNE
+        presenceOpportunity: 0.3, // TUNE
+        setUpDanger: 0.5, // TUNE
+        weakSide: 0.5, // TUNE
         cones: true,
         coneOutside: 0.3, // TUNE
         rangeFalloff: 0.75, // TUNE: at full reach a hit counts a quarter
+        bulletDanger: 0.01, // TUNE: a rifle bullet (25) adds 0.25 per cell
+        noiseDanger: 1, // TUNE
+        noiseSpread: 0.25, // TUNE: a rifle shot: a 10 m patch
+        spotDanger: 0.2, // TUNE
+        spotOpportunity: 0.2, // TUNE
+        spotLine: 0.2, // TUNE
+        helpOpportunity: 0.5, // TUNE
+        helpMeters: 6, // TUNE
         mineDanger: 4, // TUNE
         crowdMeters: 1.5, // TUNE
         crowdDanger: 0.6, // TUNE
-        supportMeters: 8, // TUNE
-        supportDanger: 0.5, // TUNE
+        supportMeters: 6, // TUNE
+        supportDanger: 0.1, // TUNE
         shieldShare: 0.6, // TUNE
         revealedSeconds: 3, // TUNE
         revealedMeters: 3, // TUNE
@@ -1594,19 +1605,13 @@ export const DEFAULT_TUNING: Tuning = {
         claims: true, // Easy: off (they bunch)
         claimCost: 0.3, // TUNE
         moveGain: 0.3, // TUNE: relative to the field's peak; ×(1 + 2 × danger here)
-        stayShootingDanger: 0.6, // TUNE: ÷ the peak
+        stayShootingDanger: 2.5, // TUNE: ÷ the unit (bullets aimed at it count: 0.6 made it leave cover)
         shortStepMeters: 0, // TUNE (a step mid-fight cost wins: open 80→71%, indoors 50→24%)
-        fireDanger: 0.15, // TUNE
-        fireSeconds: 2, // TUNE
-        fireWidthMeters: 1.5, // TUNE
-        fireBeyondMeters: 8, // TUNE
-        fireCap: 60, // TUNE
         tuckMeters: 3, // TUNE
         braceOpportunity: 0.4, // TUNE: about what tuning.brace.spreadMultiplier (0.6) gives
-        pastRange: 0, // TUNE (0.6 cost the open field 84 → 75 %)
         stayCovered: false, // TUNE: true lost ground in town and rubble
         onlyWhenMoving: true, // TUNE
-        safeMaxDanger: 0, // TUNE: anything above lost fights in town and the open
+        safeMaxDanger: 0.15, // TUNE: ÷ the unit (nothing fades to exactly 0)
         safeAwayMeters: 3, // TUNE
         safeFoeMeters: 15, // TUNE
         safeOpportunity: 0.8, // TUNE: safe but still in the fight

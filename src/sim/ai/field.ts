@@ -1,18 +1,31 @@
 /**
- * (2026-12, [D202]) The battlefield as a side sees it: a grid of cells, each with a **danger**
- * (how much of what it knows could hurt a soldier standing there) and an **opportunity** per
- * weapon reach (how much it could hit from there, and how exposed those targets are from that
- * angle). Shared by every AI soldier on the side; each picks its spot from it.
+ * (2026-12, [D202]) The battlefield heat map: per team, a grid of cells, each with a **danger**
+ * (how likely a soldier standing there gets hurt) and an **opportunity** per weapon reach (how
+ * well it could hurt the other side from there). Shared by every AI soldier on the team; each
+ * picks its spot from it.
  *
- * Knowledge, not truth: foes it has seen (`SideIntel.foes`) and noises it has heard (gunfire,
- * impacts, engines, blasts: a soft patch where they seemed to come from). Every
- * `field.everySeconds` the knowledge is frozen into the world state (`intel.<side>.frozen`), and
- * the grid is a pure function of that frozen copy and the map, cached by the copy's identity: a
- * snapshot restored mid-way rebuilds exactly the same grid.
+ * The map is not worked out; it is **written by the battle** and fades by a share per second
+ * (`field.dangerFade` / `oppFade`): a big spike drops quickly, a trace lingers, and anything
+ * added steadily levels off where it breaks even with the fade. What writes it:
  *
- * Allies are added per soldier when it scores a spot (a small crowd ring adds danger, a wider
- * ring takes some off; a Shield's lee and a soldier who just fired a loud weapon), since those
- * depend on who is asking.
+ * - **Soldiers, always.** Every soldier emits danger into the other team's map where it could
+ *   hit (its threat, set-up guns more, a turret or set-up gun's arc, walls stop it, cover near
+ *   the cell shields it, bushes and mist around it soften it) and opportunity where it could be
+ *   hit from (more on its weak side: behind a turret's arc, behind a Shield; cover to brace on
+ *   facing it, more). In its own team's map it adds a little danger where it stands and takes a
+ *   little off around (a crowd is a target; friends nearby help). A moving soldier leaves a
+ *   fading trail.
+ * - **Bullets in flight**: danger in every cell they cross, by the damage they'd still do (it
+ *   tapers as they slow; cover that stops some stops their danger behind it).
+ * - **Noises** (gunfire, blasts, engines, impacts): a patch of danger, wider the louder.
+ * - **Spotting**: a soldier who sees an enemy writes it into its team's *shared* layer (the
+ *   enemy's danger and opportunity, and a line of danger between them): "I see somebody!"
+ * - **Calls for help**: a badly hurt soldier adds opportunity around itself to the shared layer.
+ *
+ * A soldier senses its team's map (the *world* layer) within its class's sense radius, through
+ * walls: it knows where it's safer without seeing the other side. The shared layer is the
+ * team's radio. Both layers live in `WorldState.heat`, so snapshots carry them and a resumed run
+ * plays exactly like the re-simulation. Reading never changes them (the renderer reads too).
  */
 import { roleDef } from '../../content/roles';
 import type { AiTactics } from '../../content/tuning';
@@ -21,124 +34,62 @@ import { secondsToTicks, type Tick } from '../core/time';
 import { distance, type Vec2 } from '../core/vec';
 import { mineHidden } from '../entities/mine';
 import { soldierMaxHp, teamOf, type SoldierState, type SoldierTeam } from '../entities/soldier';
+import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
-import {
-  allCover,
-  canFireOver,
-  coverCrossings,
-  standingCover,
-  type CoverPiece,
-} from '../world/cover';
+import { obscuredShare, trenchAt } from '../world/concealment';
+import { canFireOver, coverCrossings, standingCover } from '../world/cover';
 import { isWalkable } from '../world/nav';
+import { weatherSight } from '../world/atmosphere';
+import { engines, footsteps, soundsOf } from './senses';
 
 export type FieldTuning = AiTactics['field'];
-
-/** A foe the side has seen: where, when, how strong, and where its slow gun points (if any). */
-export interface KnownFoe {
-  id: string;
-  x: number;
-  y: number;
-  tick: Tick;
-  /** Role threat × health share. */
-  str: number;
-  /** Its weapon's reach, world units. */
-  reach: number;
-  /** Its weapon throws blasts (grenades, rockets, shells): crowds are worse. */
-  blast?: true;
-  /** A slow gun (turret, set-up MG, prone Sniper): where it points and half its arc. */
-  aim?: number;
-  half?: number;
-}
-
-/** Something heard (or shot at it) without seeing who: a soft patch of danger. */
-export interface Noise {
-  x: number;
-  y: number;
-  /** How wide the guess is, world units. */
-  r: number;
-  /** How dangerous (≈ a foe's strength). */
-  w: number;
-  tick: Tick;
-}
-
-/**
- * A bullet that flew past (or into) one of the side's soldiers: a lane from where it came from,
- * through where it passed, and on. Every bullet adds one: heavy fire is a lot of danger.
- */
-export interface FireLane {
-  x: number;
-  y: number;
-  /** Where it passed (the soldier it whizzed by or hit). */
-  px: number;
-  py: number;
-  tick: Tick;
-}
-
-export interface SideIntel {
-  foes: KnownFoe[];
-  noises: Noise[];
-  fire?: FireLane[];
-  /** The knowledge the current grid is built from, frozen at `at`. */
-  frozen?: Frozen;
-}
-
-/**
- * Everything the grid is built from, copied at `at`: the grid is a pure function of this and the
- * map, so a world resumed from a snapshot (the cache lost) rebuilds exactly the same grid.
- */
-export interface Frozen {
-  at: Tick;
-  foes: KnownFoe[];
-  noises: Noise[];
-  fire?: FireLane[];
-  /**
-   * The cells the grid is computed for (near the side's AI soldiers), as the ground was then
-   * (gates, wrecks, sandbags): open ones as (index, x, y) of the point each is judged from.
-   */
-  open: number[];
-  /** Cells near them that were not walkable. */
-  shut: number[];
-  /** Mines the side knew of (map indices). */
-  mines: number[];
-  /** How many cover pieces were down, and how many sandbags built (both only grow). */
-  down: number;
-  built: number;
-}
-
-/** Per side, in `WorldState.intel`. */
-export type Intel = Partial<Record<SoldierTeam, SideIntel>>;
 
 /** Reach classes for opportunity: short (shotgun, SMG), mid (rifle, MG…), long (sniper). */
 export type ReachClass = 0 | 1 | 2;
 
+/** One layer: per cell danger and the three opportunities (4 values), and when last touched. */
+export interface HeatLayer {
+  v: Float32Array;
+  t: Int32Array;
+}
+
+export interface TeamHeat {
+  /** What's around: sensed within a soldier's sense radius. */
+  world: HeatLayer;
+  /** What the team has told itself (spotted enemies, calls for help): read anywhere. */
+  shared: HeatLayer;
+  /** When each enemy was last written in by a spotter (one write per `everySeconds`). */
+  spotted: Record<string, Tick>;
+}
+
+/** In `WorldState.heat`. */
+export interface HeatMaps {
+  cell: number;
+  cols: number;
+  rows: number;
+  teams: Partial<Record<SoldierTeam, TeamHeat>>;
+}
+
+/** A team's map as read at one tick (cells worked out when first asked for). */
 export interface Field {
   cell: number;
   cols: number;
   rows: number;
-  /** Cells computed this time (near the side's soldiers); others are 0 and not walkable. */
+  tick: Tick;
+  /** 0: not read yet; 1: walkable; 2: not. */
   walk: Uint8Array;
-  /**
-   * Where each walkable cell is judged from (x, y pairs): its centre, or the open point in it
-   * nearest the centre when the centre is inside cover (a thin row of sandbags).
-   */
+  /** Where each walkable cell is judged from (x, y pairs): its centre or an open point in it. */
   at: Float32Array;
   danger: Float32Array;
   opp: [Float32Array, Float32Array, Float32Array];
-  /** Whether the foes it knows of throw blasts. */
-  blast: boolean;
   /** The reach of each class, world units. */
   reach: [number, number, number];
-  /** The biggest danger or opportunity anywhere (≥ 1): spot scores are relative to it. */
+  /** Danger and opportunity are divided by this to compare (`field.unit`). */
   peak: number;
 }
 
-// ---------- knowledge ----------
-
-function intelOf(world: World, side: SoldierTeam): SideIntel {
-  const all = (world.state.intel ??= {});
-  return (all[side] ??= { foes: [], noises: [] });
-}
+// ---------- weapons ----------
 
 /** A soldier's weapon reach, world units (vehicles: the cannon / MG). */
 export function reachOf(world: World, s: SoldierState): number {
@@ -184,156 +135,452 @@ export function slowGun(world: World, o: SoldierState): { aim: number; half: num
   return null;
 }
 
-/** `s`'s side has seen `o` now. */
-export function noteFoe(world: World, s: SoldierState, o: SoldierState): void {
-  const intel = intelOf(world, teamOf(s));
-  const hp = o.hp / Math.max(1, soldierMaxHp(world.tuning, o.roleId, o.team));
-  const w = roleDef(o.roleId).weapon;
-  const gun = slowGun(world, o);
-  const foe: KnownFoe = {
-    id: o.id,
-    x: o.x,
-    y: o.y,
-    tick: world.state.tick,
-    str: roleDef(o.roleId).ai.threat * Math.max(0.2, hp),
-    reach: reachOf(world, o),
-    ...(w === 'grenade' || w === 'rocket' || w === 'shell' ? { blast: true as const } : {}),
-    ...(gun ? { aim: gun.aim, half: gun.half } : {}),
-  };
-  const i = intel.foes.findIndex((f) => f.id === o.id);
-  if (i >= 0) intel.foes[i] = foe;
-  else {
-    intel.foes.push(foe);
-    intel.foes.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+function reaches(world: World): [number, number, number] {
+  const t = world.tuning;
+  return [t.shotgun.range * 1.2, t.rifle.range, t.sniper.range];
+}
+
+/** How far a soldier senses its team's map (its class sees and hears further or not). */
+export function senseRadius(world: World, s: SoldierState): number {
+  return world.tuning.ai.sightRange * (roleDef(s.roleId).ai.sight ?? 1);
+}
+
+// ---------- the layers ----------
+
+function newLayer(n: number): HeatLayer {
+  return { v: new Float32Array(n * 4), t: new Int32Array(n) };
+}
+
+/** The maps, made the first time (teams with AI soldiers get one). */
+function mapsOf(world: World): HeatMaps {
+  let h = world.state.heat;
+  if (!h) {
+    const cell = meters(world.tuning.ai.tactics.field.cellMeters);
+    const cols = Math.max(1, Math.ceil(world.map.width / cell));
+    const rows = Math.max(1, Math.ceil(world.map.height / cell));
+    h = world.state.heat = { cell, cols, rows, teams: {} };
   }
-}
-
-/** `side` heard (or was shot at from) somewhere around `at`, within about `r`. */
-export function noteNoise(world: World, side: SoldierTeam, at: Vec2, r: number, w: number): void {
-  const intel = intelOf(world, side);
-  const tick = world.state.tick;
-  // One patch per cell and tick is plenty (many hear the same shot).
-  const cell = meters(world.tuning.ai.tactics.field.cellMeters);
-  const same = intel.noises.find(
-    (n) => n.tick === tick && Math.abs(n.x - at.x) < cell && Math.abs(n.y - at.y) < cell,
-  );
-  if (same) {
-    same.w = Math.max(same.w, w);
-    same.r = Math.max(same.r, r);
-    return;
-  }
-  intel.noises.push({ x: at.x, y: at.y, r, w, tick });
-  const cap = world.tuning.ai.tactics.field.maxNoises;
-  if (intel.noises.length > cap) intel.noises.splice(0, intel.noises.length - cap);
-}
-
-/** (2026-12, [D202]) A bullet came at one of `side`'s soldiers from `from`, passing `past`. */
-export function noteFire(world: World, side: SoldierTeam, from: Vec2, past: Vec2): void {
-  const ft = world.tuning.ai.tactics.field;
-  if (ft.fireDanger <= 0) return;
-  const intel = intelOf(world, side);
-  const fire = (intel.fire ??= []);
-  fire.push({ x: from.x, y: from.y, px: past.x, py: past.y, tick: world.state.tick });
-  if (fire.length > ft.fireCap) fire.splice(0, fire.length - ft.fireCap);
-}
-
-/**
- * Freezes each side's knowledge every `field.everySeconds` (dropping what's too old, and foes
- * known dead). Called once per tick, before the AI thinks.
- */
-export function freezeIntel(world: World): void {
-  const f = world.tuning.ai.tactics.field;
-  const tick = world.state.tick;
-  const every = Math.max(1, secondsToTicks(f.everySeconds));
-  if (tick % every !== 0 || !world.state.intel) return;
-  const foeAge = secondsToTicks(f.foeMemorySeconds);
-  const noiseAge = secondsToTicks(f.noiseSeconds);
-  const fireAge = secondsToTicks(f.fireSeconds);
-  const alive = new Set(world.state.soldiers.filter((s) => s.alive).map((s) => s.id));
-  for (const side of ['enemy', 'player'] as const) {
-    const intel = world.state.intel[side];
-    if (!intel) continue;
-    intel.foes = intel.foes.filter((x) => tick - x.tick <= foeAge && alive.has(x.id));
-    intel.noises = intel.noises.filter((n) => tick - n.tick <= noiseAge);
-    if (intel.fire) intel.fire = intel.fire.filter((l) => tick - l.tick <= fireAge);
-    intel.frozen = {
-      at: tick,
-      foes: intel.foes.map((x) => ({ ...x })),
-      noises: intel.noises.map((n) => ({ ...n })),
-      ...(intel.fire?.length ? { fire: intel.fire.map((l) => ({ ...l })) } : {}),
-      ...walkCells(world, side),
-      mines: knownMines(world, side),
-      down: world.state.coverDestroyed?.length ?? 0,
-      built: world.state.built?.length ?? 0,
+  for (const s of world.state.soldiers) {
+    if (!s.ai || !s.alive) continue;
+    const team = teamOf(s);
+    h.teams[team] ??= {
+      world: newLayer(h.cols * h.rows),
+      shared: newLayer(h.cols * h.rows),
+      spotted: {},
     };
   }
+  return h;
 }
 
-/** The mines `side` knows of (map indices, live ones). */
-function knownMines(world: World, side: SoldierTeam): number[] {
-  const mt = world.tuning.mine;
-  const out: number[] = [];
-  world.state.mines.forEach((m, k) => {
-    if (m.state === 'detonated') return;
-    const known = side === 'enemy' ? false : mt.hidden ? !!m.spotted : !mineHidden(world, k);
-    if (known) out.push(k);
-  });
-  return out;
+/** Per-tick keep shares for danger and opportunity. */
+function keeps(ft: FieldTuning): [number, number] {
+  return [Math.pow(1 - ft.dangerFade, 1 / 60), Math.pow(1 - ft.oppFade, 1 / 60)];
 }
 
-/** The grid's cells near `side`'s AI soldiers, open or not, as the ground is now. */
-function walkCells(world: World, side: SoldierTeam): { open: number[]; shut: number[] } {
-  const ft = sideTuning(world, side);
-  const cell = meters(ft.cellMeters);
-  const cols = Math.max(1, Math.ceil(world.map.width / cell));
-  const rows = Math.max(1, Math.ceil(world.map.height / cell));
-  const near = meters(ft.extentMeters);
-  const seen = new Set<number>();
-  const open: number[] = [];
-  const shut: number[] = [];
-  for (const o of world.state.soldiers) {
-    if (!o.ai || !o.alive || teamOf(o) !== side) continue;
-    const c0 = Math.max(0, Math.floor((o.x - near) / cell));
-    const c1 = Math.min(cols - 1, Math.floor((o.x + near) / cell));
-    const r0 = Math.max(0, Math.floor((o.y - near) / cell));
-    const r1 = Math.min(rows - 1, Math.floor((o.y + near) / cell));
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) {
-        const i = r * cols + c;
-        if (seen.has(i)) continue;
-        seen.add(i);
-        const p = openPoint(world, cell, cols, i);
-        if (p) open.push(i, p.x, p.y);
-        else shut.push(i);
+/** Adds to cell `i` (fading what's there up to now first). */
+function add(
+  layer: HeatLayer,
+  i: number,
+  tick: Tick,
+  kd: number,
+  ko: number,
+  d: number,
+  o0 = 0,
+  o1 = 0,
+  o2 = 0,
+): void {
+  const dt = tick - layer.t[i]!;
+  const v = layer.v;
+  const k = i * 4;
+  if (dt > 0) {
+    const fd = Math.pow(kd, dt);
+    const fo = Math.pow(ko, dt);
+    v[k] = v[k]! * fd;
+    v[k + 1] = v[k + 1]! * fo;
+    v[k + 2] = v[k + 2]! * fo;
+    v[k + 3] = v[k + 3]! * fo;
+    layer.t[i] = tick;
+  }
+  v[k] = v[k]! + d;
+  v[k + 1] = v[k + 1]! + o0;
+  v[k + 2] = v[k + 2]! + o1;
+  v[k + 3] = v[k + 3]! + o2;
+}
+
+/** Value `j` (0 danger, 1..3 opportunity) of cell `i` at `tick`, faded (read-only). */
+function valueAt(layer: HeatLayer, i: number, j: number, tick: Tick, keep: number): number {
+  const dt = tick - layer.t[i]!;
+  const v = layer.v[i * 4 + j]!;
+  return dt > 0 ? v * Math.pow(keep, dt) : v;
+}
+
+function cellOf(h: HeatMaps, x: number, y: number): number {
+  const c = Math.floor(x / h.cell);
+  const r = Math.floor(y / h.cell);
+  if (c < 0 || r < 0 || c >= h.cols || r >= h.rows) return -1;
+  return r * h.cols + c;
+}
+
+// ---------- writing ----------
+
+/**
+ * Writes this tick's battle into the maps: bullets in flight and noises every tick; soldiers'
+ * presence and calls for help every `field.everySeconds`. Called once per tick, before the AI
+ * thinks.
+ */
+export function stepField(world: World, events: readonly SimEvent[]): void {
+  const h = mapsOf(world);
+  const teams = (['enemy', 'player'] as const).filter((t) => h.teams[t]);
+  if (teams.length === 0) return;
+  const ft = world.tuning.ai.tactics.field;
+  const tick = world.state.tick;
+  const [kd, ko] = keeps(ft);
+  // Bullets: danger in the cells they crossed this tick, by the damage they'd still do.
+  for (const b of world.state.bullets ?? []) {
+    const p = b.shot;
+    const full = p.speed ?? 0;
+    const v = b.v ?? full;
+    const dmg = p.damage * (full > 0 ? v / full : 1) * ft.bulletDanger;
+    if (dmg <= 0) continue;
+    const step = Math.min(b.travelled, v / 60);
+    const ux = Math.cos(p.angle);
+    const uy = Math.sin(p.angle);
+    for (const team of teams) {
+      if (team === p.team) continue;
+      const layer = h.teams[team]!.world;
+      let last = -1;
+      for (let s = 0; s <= step; s += h.cell / 2) {
+        const i = cellOf(h, b.x - ux * s, b.y - uy * s);
+        if (i < 0 || i === last) continue;
+        last = i;
+        add(layer, i, tick, kd, ko, dmg);
       }
     }
   }
-  return { open, shut };
+  // Noises (gunfire, blasts, impacts, footsteps, engines): a patch of danger, wider the louder.
+  const st = world.tuning.senses;
+  for (const sound of [...soundsOf(world, events), ...footsteps(world), ...engines(world)]) {
+    const row = st.sounds[sound.kind];
+    const r = meters(row.audibleMeters) * ft.noiseSpread * (sound.loud ?? 1);
+    const w = row.heat * ft.noiseDanger;
+    if (r <= 0 || w <= 0) continue;
+    for (const team of teams) {
+      if (team === sound.team) continue;
+      disc(h, h.teams[team]!.world, sound, r, tick, kd, ko, w, 0);
+    }
+  }
+  const every = Math.max(1, secondsToTicks(ft.everySeconds));
+  if (tick % every !== 0) return;
+  const scale = ft.everySeconds;
+  const alive = world.state.soldiers.filter((s) => s.alive);
+  for (const s of alive) {
+    const own = teamOf(s);
+    for (const team of teams) {
+      const layer = h.teams[team]!.world;
+      if (team === own) friendly(world, h, layer, s, scale, kd, ko);
+      else emit(world, h, layer, s, ft.presenceDanger * scale, ft.presenceOpportunity * scale);
+    }
+    // A call for help: there's a chance someone could help it.
+    const maxHp = soldierMaxHp(world.tuning, s.roleId, s.team);
+    const mine = h.teams[own];
+    if (mine && s.ai && s.hp < maxHp * ft.retreatHp) {
+      const w = ft.helpOpportunity * scale;
+      disc(h, mine.shared, s, meters(ft.helpMeters), tick, kd, ko, 0, w);
+    }
+  }
 }
 
-/** The cover standing when `frozen` was taken. */
-function coverAt(world: World, frozen: Frozen): readonly CoverPiece[] {
-  const all = allCover(world);
-  const n = all.length - ((world.state.built?.length ?? 0) - frozen.built);
-  const down = (world.state.coverDestroyed ?? []).slice(0, frozen.down);
-  const pieces = n < all.length ? all.slice(0, n) : all;
-  return down.length ? pieces.filter((c) => !down.includes(c.id)) : pieces;
+/** A soft disc (linear falloff) of danger `d` and opportunity `o` (every reach) at `at`. */
+function disc(
+  h: HeatMaps,
+  layer: HeatLayer,
+  at: Vec2,
+  r: number,
+  tick: Tick,
+  kd: number,
+  ko: number,
+  d: number,
+  o: number,
+): void {
+  const c0 = Math.max(0, Math.floor((at.x - r) / h.cell));
+  const c1 = Math.min(h.cols - 1, Math.floor((at.x + r) / h.cell));
+  const r0 = Math.max(0, Math.floor((at.y - r) / h.cell));
+  const r1 = Math.min(h.rows - 1, Math.floor((at.y + r) / h.cell));
+  for (let row = r0; row <= r1; row++) {
+    for (let c = c0; c <= c1; c++) {
+      const dx = (c + 0.5) * h.cell - at.x;
+      const dy = (row + 0.5) * h.cell - at.y;
+      const k = 1 - Math.hypot(dx, dy) / r;
+      if (k <= 0) continue;
+      add(layer, row * h.cols + c, tick, kd, ko, d * k, o * k, o * k, o * k);
+    }
+  }
 }
 
-// ---------- the grid ----------
+/** A friend: a little danger where it stands (a crowd is a target), a little off around it. */
+function friendly(
+  world: World,
+  h: HeatMaps,
+  layer: HeatLayer,
+  s: SoldierState,
+  scale: number,
+  kd: number,
+  ko: number,
+): void {
+  if (s.drive) return;
+  const ft = world.tuning.ai.tactics.field;
+  const tick = world.state.tick;
+  disc(h, layer, s, meters(ft.crowdMeters), tick, kd, ko, ft.crowdDanger * scale, 0);
+  disc(h, layer, s, meters(ft.supportMeters), tick, kd, ko, -ft.supportDanger * scale, 0);
+}
 
-const cache = new WeakMap<object, Field>();
+/**
+ * An enemy soldier `e` writes where it could hit (danger) and where it could be hit from
+ * (opportunity, per reach) into `layer`. Walls stop both; cover near a cell shields it (and the
+ * soldier there braces on it: more opportunity), cover near `e` shields `e`.
+ */
+function emit(
+  world: World,
+  h: HeatMaps,
+  layer: HeatLayer,
+  e: SoldierState,
+  danger: number,
+  opportunity: number,
+): void {
+  const ft = world.tuning.ai.tactics.field;
+  const t = world.tuning;
+  const tick = world.state.tick;
+  const [kd, ko] = keeps(ft);
+  const reach = reaches(world);
+  const own = reachOf(world, e);
+  const hp = e.hp / Math.max(1, soldierMaxHp(t, e.roleId, e.team));
+  const gun = slowGun(world, e);
+  // Bushes, smoke, mist: harder to see, so less of a threat and less of a target.
+  const seen = obscuredShare(world, e) * Math.min(1, weatherSight(world.map.weather, tick));
+  const threat =
+    roleDef(e.roleId).ai.threat * Math.max(0.2, hp) * seen * (gun ? 1 + ft.setUpDanger : 1);
+  const d0 = danger * threat;
+  const o0 = opportunity * seen;
+  const R = Math.max(own, ...reach);
+  const walls = world.map.walls;
+  const cover = standingCover(world);
+  const near2 = t.cover.fireOverDistance + h.cell * 0.5;
+  const shield = e.roleId === 'shield' && !e.drive;
+  // A trench: bullets pass overhead (`concealment.trench.dodge`), and its rim is a brace.
+  const areas = world.map.concealment;
+  const dodge = t.concealment.trench.dodge;
+  const theirTrench = !e.drive ? trenchAt(areas, e) : undefined;
+  const c0 = Math.max(0, Math.floor((e.x - R) / h.cell));
+  const c1 = Math.min(h.cols - 1, Math.floor((e.x + R) / h.cell));
+  const r0 = Math.max(0, Math.floor((e.y - R) / h.cell));
+  const r1 = Math.min(h.rows - 1, Math.floor((e.y + R) / h.cell));
+  for (let row = r0; row <= r1; row++) {
+    for (let c = c0; c <= c1; c++) {
+      const p = { x: (c + 0.5) * h.cell, y: (row + 0.5) * h.cell };
+      const d = distance(p, e);
+      if (d > R || d < 1) continue;
+      const dir = { x: (e.x - p.x) / d, y: (e.y - p.y) / d };
+      let blocked = false;
+      for (const w of walls) {
+        const hit = rayRect(p, dir, w);
+        if (hit !== null && hit < d) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) continue;
+      // Cover by the cell shields it (and it braces there); by `e`, shields `e`; between, both.
+      let shieldMe = 1;
+      let shieldThem = 1;
+      let braced = false;
+      for (const x of coverCrossings(cover, p, dir, d, t, 'bullet', false)) {
+        const k = 1 - x.piece.bullet;
+        const solid = x.piece.bullet >= t.cover.fireOverBelow;
+        if (solid || (x.distance > near2 && x.distance < d - near2)) {
+          shieldMe *= k;
+          shieldThem *= k;
+        } else if (x.distance <= near2) {
+          shieldMe *= k;
+          braced = true;
+        } else shieldThem *= k;
+      }
+      const myTrench = trenchAt(areas, p);
+      if (myTrench && myTrench !== theirTrench) {
+        shieldMe *= 1 - dodge;
+        braced = true;
+      }
+      if (theirTrench && theirTrench !== myTrench) shieldThem *= 1 - dodge;
+      // Which side of `e` the cell is on: a slow gun's arc, a Shield's front.
+      const to = Math.atan2(p.y - e.y, p.x - e.x);
+      let cone = 1;
+      let weak = false;
+      if (gun) {
+        const off = Math.abs(Math.atan2(Math.sin(to - gun.aim), Math.cos(to - gun.aim)));
+        if (off > gun.half) {
+          cone = ft.cones ? ft.coneOutside : 1;
+          weak = true;
+        }
+      } else if (shield) {
+        const off = Math.abs(Math.atan2(Math.sin(to - e.facing), Math.cos(to - e.facing)));
+        weak = off > Math.PI / 2;
+      }
+      const dd = d <= own ? d0 * hitShare(d, own, ft.rangeFalloff) * shieldMe * cone : 0;
+      const ov =
+        o0 * shieldThem * (braced ? 1 + ft.braceOpportunity : 1) * (weak ? 1 + ft.weakSide : 1);
+      add(
+        layer,
+        row * h.cols + c,
+        tick,
+        kd,
+        ko,
+        dd,
+        ov * hitShare(d, reach[0], ft.rangeFalloff),
+        ov * hitShare(d, reach[1], ft.rangeFalloff),
+        ov * hitShare(d, reach[2], ft.rangeFalloff),
+      );
+    }
+  }
+}
 
-/** The side's current grid (null before its first freeze or with the field off). */
+/** How likely (and hard) a hit is at `d` of a weapon's `reach`, relative to point blank. */
+function hitShare(d: number, reach: number, falloff: number): number {
+  return d > reach ? 0 : Math.max(0, 1 - falloff * (d / reach));
+}
+
+/**
+ * `s` sees `o`: it writes `o` into its team's shared layer ("I see somebody!"), with a line of
+ * danger from itself to `o`. Once per `field.everySeconds` per enemy.
+ */
+export function noteFoe(world: World, s: SoldierState, o: SoldierState): void {
+  const h = mapsOf(world);
+  const mine = h.teams[teamOf(s)];
+  if (!mine) return;
+  const ft = world.tuning.ai.tactics.field;
+  const tick = world.state.tick;
+  const every = Math.max(1, secondsToTicks(ft.everySeconds));
+  if (tick - (mine.spotted[o.id] ?? -1e9) < every) return;
+  mine.spotted[o.id] = tick;
+  const scale = ft.everySeconds;
+  emit(world, h, mine.shared, o, ft.spotDanger * scale, ft.spotOpportunity * scale);
+  const [kd, ko] = keeps(ft);
+  const w = roleDef(o.roleId).ai.threat * ft.spotLine * scale;
+  const d = distance(s, o);
+  let last = -1;
+  for (let k = 0; k <= d; k += h.cell / 2) {
+    const i = cellOf(
+      h,
+      s.x + ((o.x - s.x) * k) / Math.max(1, d),
+      s.y + ((o.y - s.y) * k) / Math.max(1, d),
+    );
+    if (i < 0 || i === last) continue;
+    last = i;
+    add(mine.shared, i, tick, kd, ko, w);
+  }
+}
+
+// ---------- reading ----------
+
+interface View extends Field {
+  world: World;
+  side: SoldierTeam;
+  team: TeamHeat;
+}
+
+const views = new WeakMap<TeamHeat, View>();
+
+/** The team's map as of now (null: no map yet, or the field is off). */
 export function fieldOf(world: World, side: SoldierTeam): Field | null {
-  const frozen = world.state.intel?.[side]?.frozen;
-  if (!frozen) return null;
-  let f = cache.get(frozen);
-  if (!f) {
-    f = buildField(world, side, frozen);
-    cache.set(frozen, f);
+  const h = world.state.heat;
+  const team = h?.teams[side];
+  if (!h || !team) return null;
+  const tick = world.state.tick;
+  let f = views.get(team);
+  if (!f || f.cols !== h.cols || f.rows !== h.rows) {
+    const n = h.cols * h.rows;
+    f = {
+      cell: h.cell,
+      cols: h.cols,
+      rows: h.rows,
+      tick: -1,
+      walk: new Uint8Array(n),
+      at: new Float32Array(n * 2),
+      danger: new Float32Array(n),
+      opp: [new Float32Array(n), new Float32Array(n), new Float32Array(n)],
+      reach: reaches(world),
+      peak: world.tuning.ai.tactics.field.unit,
+      world,
+      side,
+      team,
+    };
+    views.set(team, f);
+  }
+  if (f.tick !== tick || f.world !== world) {
+    f.walk.fill(0);
+    f.tick = tick;
+    f.world = world;
+    f.peak = world.tuning.ai.tactics.field.unit;
   }
   return f;
+}
+
+/** Works out cell `i` of `f` if not yet this tick. */
+function ensure(field: Field, i: number): void {
+  if (field.walk[i] !== 0) return;
+  const f = field as View;
+  const { world, side, team } = f;
+  const p = openPoint(world, f.cell, f.cols, i);
+  f.walk[i] = p ? 1 : 2;
+  if (!p) return;
+  f.at[i * 2] = p.x;
+  f.at[i * 2 + 1] = p.y;
+  const ft = world.tuning.ai.tactics.field;
+  const [kd, ko] = keeps(ft);
+  const tick = f.tick;
+  const both = (j: number, keep: number) =>
+    valueAt(team.world, i, j, tick, keep) + valueAt(team.shared, i, j, tick, keep);
+  f.danger[i] = Math.max(0, both(0, kd)) + mineDanger(world, side, p);
+  f.opp[0][i] = Math.max(0, both(1, ko));
+  f.opp[1][i] = Math.max(0, both(2, ko));
+  f.opp[2][i] = Math.max(0, both(3, ko));
+}
+
+/** Known mines near `p` (the player's side knows mines it can see or has spotted). */
+function mineDanger(world: World, side: SoldierTeam, p: Vec2): number {
+  if (side === 'enemy') return 0;
+  const mt = world.tuning.mine;
+  const r =
+    mt.triggerRadius +
+    mt.blastRadius * 0.5 +
+    meters(world.tuning.ai.tactics.field.cellMeters) * 0.5;
+  let d = 0;
+  world.state.mines.forEach((m, k) => {
+    if (m.state === 'detonated') return;
+    const known = mt.hidden ? !!m.spotted : !mineHidden(world, k);
+    if (known && distance(p, world.map.mines![k]!.position) < r) {
+      d += world.tuning.ai.tactics.field.mineDanger;
+    }
+  });
+  return d;
+}
+
+export function walkableCell(f: Field, i: number): boolean {
+  ensure(f, i);
+  return f.walk[i] === 1;
+}
+
+export function dangerAt(f: Field, i: number): number {
+  ensure(f, i);
+  return f.danger[i]!;
+}
+
+export function oppAt(f: Field, cls: ReachClass, i: number): number {
+  ensure(f, i);
+  return f.opp[cls][i]!;
+}
+
+/** Works out every cell (the arena's heat view). */
+export function readAll(f: Field): void {
+  for (let i = 0; i < f.cols * f.rows; i++) ensure(f, i);
 }
 
 export function cellIndex(f: Field, p: Vec2): number {
@@ -345,7 +592,12 @@ export function cellIndex(f: Field, p: Vec2): number {
 
 /** Where a walkable cell is judged from (see `Field.at`). */
 export function cellPoint(f: Field, i: number): Vec2 {
+  ensure(f, i);
   return f.walk[i] === 1 ? { x: f.at[i * 2]!, y: f.at[i * 2 + 1]! } : cellCentre(f, i);
+}
+
+export function cellCentre(f: Field, i: number): Vec2 {
+  return { x: ((i % f.cols) + 0.5) * f.cell, y: (Math.floor(i / f.cols) + 0.5) * f.cell };
 }
 
 /** The cell's centre if open, else the open point in it nearest the centre (null: none). */
@@ -369,186 +621,18 @@ function openPoint(world: World, cell: number, cols: number, i: number): Vec2 | 
   return null;
 }
 
-export function cellCentre(f: Field, i: number): Vec2 {
-  return { x: ((i % f.cols) + 0.5) * f.cell, y: (Math.floor(i / f.cols) + 0.5) * f.cell };
-}
-
-/** The tuning the side plays with (its first AI soldier's skill; difficulty is per side). */
-function sideTuning(world: World, side: SoldierTeam): FieldTuning {
-  const s = world.state.soldiers.find((o) => o.ai && o.alive && teamOf(o) === side);
-  const sk = s ? squadSkill(world, s) : undefined;
-  return { ...world.tuning.ai.tactics.field, ...(sk ?? {}) };
-}
-
 function squadSkill(world: World, s: SoldierState): Partial<FieldTuning> | undefined {
   const sq = (world.map.squads ?? []).find((q) => q.id === s.ai!.squad);
   return sq?.skill?.tactics?.field as Partial<FieldTuning> | undefined;
 }
 
-function buildField(world: World, side: SoldierTeam, frozen: Frozen): Field {
-  const ft = sideTuning(world, side);
-  const t = world.tuning;
-  const cell = meters(ft.cellMeters);
-  const cols = Math.max(1, Math.ceil(world.map.width / cell));
-  const rows = Math.max(1, Math.ceil(world.map.height / cell));
-  const n = cols * rows;
-  const reach: [number, number, number] = [t.shotgun.range * 1.2, t.rifle.range, t.sniper.range];
-  const f: Field = {
-    cell,
-    cols,
-    rows,
-    walk: new Uint8Array(n),
-    at: new Float32Array(n * 2),
-    danger: new Float32Array(n),
-    opp: [new Float32Array(n), new Float32Array(n), new Float32Array(n)],
-    blast: frozen.foes.some((x) => x.blast),
-    reach,
-    peak: 1,
-  };
-  // Only cells near the side's own soldiers matter (big campaign maps), as frozen.
-  for (let k = 0; k < frozen.open.length; k += 3) {
-    const i = frozen.open[k]!;
-    f.walk[i] = 1;
-    f.at[i * 2] = frozen.open[k + 1]!;
-    f.at[i * 2 + 1] = frozen.open[k + 2]!;
-  }
-  for (const i of frozen.shut) f.walk[i] = 2;
-  const walls = world.map.walls;
-  const cover = coverAt(world, frozen);
-  const near2 = t.cover.fireOverDistance + cell * 0.5;
-  const age = (tick: Tick, span: number) => Math.max(0, 1 - (frozen.at - tick) / Math.max(1, span));
-  const foeSpan = secondsToTicks(ft.foeMemorySeconds);
-  const noiseSpan = secondsToTicks(ft.noiseSeconds);
-  // Incoming fire: lanes from where it came, through where it passed, and on a little.
-  const fireSpan = secondsToTicks(ft.fireSeconds);
-  const laneW = meters(ft.fireWidthMeters);
-  const lanes = (frozen.fire ?? []).map((l) => {
-    const dx = l.px - l.x;
-    const dy = l.py - l.y;
-    const len = Math.hypot(dx, dy) || 1;
-    return {
-      x: l.x,
-      y: l.y,
-      ux: dx / len,
-      uy: dy / len,
-      end: len + meters(ft.fireBeyondMeters),
-      w: ft.fireDanger * age(l.tick, fireSpan),
-    };
-  });
-  // Bullets fly on past their range, weaker ([D146]): danger and opportunity do too.
-  const past = 1 + ft.pastRange;
-  const longest = Math.max(...reach) * past;
-  for (let i = 0; i < n; i++) {
-    if (f.walk[i] !== 1) continue;
-    const p = cellPoint(f, i);
-    let danger = 0;
-    let o0 = 0;
-    let o1 = 0;
-    let o2 = 0;
-    for (const foe of frozen.foes) {
-      const d = distance(p, foe);
-      const fade = 0.4 + 0.6 * age(foe.tick, foeSpan);
-      if (d > Math.max(foe.reach * past, longest) || d < 1) continue;
-      const dir = { x: (foe.x - p.x) / d, y: (foe.y - p.y) / d };
-      let blocked = false;
-      for (const w of walls) {
-        const h = rayRect(p, dir, w);
-        if (h !== null && h < d) {
-          blocked = true;
-          break;
-        }
-      }
-      if (blocked) continue;
-      // Cover by the cell shields it (and it fires over); by the foe, shields the foe; between,
-      // both. Solid cover nobody fires over shields both wherever it is.
-      let shieldMe = 1;
-      let shieldThem = 1;
-      let braced = false;
-      for (const x of coverCrossings(cover, p, dir, d, t, 'bullet', false)) {
-        const k = 1 - x.piece.bullet;
-        const solid = x.piece.bullet >= t.cover.fireOverBelow;
-        if (solid || (x.distance > near2 && x.distance < d - near2)) {
-          shieldMe *= k;
-          shieldThem *= k;
-        } else if (x.distance <= near2) {
-          shieldMe *= k;
-          // Steadied on it: a tighter cone, more hits ([D160] bracing).
-          braced = true;
-        } else shieldThem *= k;
-      }
-      if (d <= foe.reach * past) {
-        let cone = 1;
-        if (foe.aim !== undefined && ft.cones) {
-          const to = Math.atan2(p.y - foe.y, p.x - foe.x);
-          const off = Math.abs(Math.atan2(Math.sin(to - foe.aim), Math.cos(to - foe.aim)));
-          if (off > (foe.half ?? 0.5)) cone = ft.coneOutside;
-        }
-        danger += foe.str * hitShare(d, foe.reach * past, ft.rangeFalloff) * shieldMe * cone * fade;
-      }
-      // Hits get rarer with distance (spread, and bullets weaken past their range): both ways.
-      const v = foe.str * shieldThem * fade * (braced ? 1 + ft.braceOpportunity : 1);
-      o0 += v * hitShare(d, reach[0] * past, ft.rangeFalloff);
-      o1 += v * hitShare(d, reach[1] * past, ft.rangeFalloff);
-      o2 += v * hitShare(d, reach[2] * past, ft.rangeFalloff);
-    }
-    for (const l of lanes) {
-      if (l.w <= 0) continue;
-      const rx = p.x - l.x;
-      const ry = p.y - l.y;
-      const along = rx * l.ux + ry * l.uy;
-      if (along < 1 || along > l.end) continue;
-      const off = Math.abs(rx * l.uy - ry * l.ux);
-      if (off >= laneW) continue;
-      // Walls stop bullets; cover beside the cell shields it (as from a seen foe).
-      const dir = { x: -l.ux, y: -l.uy };
-      let blocked = false;
-      for (const w of walls) {
-        const h = rayRect(p, dir, w);
-        if (h !== null && h < along) {
-          blocked = true;
-          break;
-        }
-      }
-      if (blocked) continue;
-      let shield = 1;
-      for (const x of coverCrossings(cover, p, dir, along, t, 'bullet', false)) {
-        if (x.piece.bullet >= t.cover.fireOverBelow || x.distance <= near2)
-          shield *= 1 - x.piece.bullet;
-      }
-      danger += l.w * (1 - off / laneW) * shield;
-    }
-    for (const noise of frozen.noises) {
-      const d = distance(p, noise);
-      const fade = age(noise.tick, noiseSpan);
-      if (d < noise.r) danger += noise.w * (1 - d / noise.r) * fade;
-      const r1 = noise.r + reach[1];
-      if (d < r1) o1 += ft.noiseOpportunity * noise.w * (1 - d / r1) * fade;
-    }
-    f.danger[i] = danger;
-    f.opp[0][i] = o0;
-    f.opp[1][i] = o1;
-    f.opp[2][i] = o2;
-  }
-  for (let i = 0; i < n; i++) {
-    f.peak = Math.max(f.peak, f.danger[i]!, f.opp[0][i]!, f.opp[1][i]!, f.opp[2][i]!);
-  }
-  // Mines the side knows of.
-  const mt = t.mine;
-  const mineR = mt.triggerRadius + mt.blastRadius * 0.5;
-  for (const k of frozen.mines) {
-    const at = world.map.mines![k]!.position;
-    for (let i = 0; i < n; i++) {
-      if (f.walk[i] !== 1) continue;
-      const d = distance(cellPoint(f, i), at);
-      if (d < mineR + cell * 0.5) f.danger[i] = f.danger[i]! + ft.mineDanger;
-    }
-  }
-  return f;
-}
-
-/** How likely (and hard) a hit is at `d` of a weapon's `reach`, relative to point blank. */
-function hitShare(d: number, reach: number, falloff: number): number {
-  return d > reach ? 0 : Math.max(0, 1 - falloff * (d / reach));
+/** Enemies `s` senses (within its sense radius, through walls), nearest first. */
+function sensedFoes(world: World, s: SoldierState): SoldierState[] {
+  const r = senseRadius(world, s);
+  const side = teamOf(s);
+  return world.state.soldiers
+    .filter((o) => o.alive && teamOf(o) !== side && distance(o, s) <= r)
+    .sort((a, b) => distance(a, s) - distance(b, s) || (a.id < b.id ? -1 : 1));
 }
 
 // ---------- picking a spot ----------
@@ -563,10 +647,10 @@ export interface SpotChoice {
 }
 
 /**
- * The best cell for `s` within `field.searchMeters`: fighting, opportunity × keenness against
- * danger × caution; safe (hurt), mostly danger. Minus the walk there (and the danger on the way,
- * by `routeWeight`), cells teammates have claimed (`claims`) and the crowd. The cell it stands
- * in gets `stayBonus` (no dithering).
+ * The best cell for `s` within `field.searchMeters` (and what it senses): fighting, opportunity ×
+ * keenness against danger × caution; safe (hurt), mostly danger. Minus the walk there (and the
+ * danger on the way, by `routeWeight`) and cells teammates have claimed (`claims`). Moving has
+ * to be clearly better than staying (`moveGain`).
  */
 export function bestSpot(
   world: World,
@@ -582,19 +666,17 @@ export function bestSpot(
   if (!f) return null;
   const ft = sideTuningFor(world, s);
   const cls = reachClass(s);
-  const R = meters(Math.min(radiusMeters ?? ft.searchMeters, ft.searchMeters));
+  const R = Math.min(
+    meters(Math.min(radiusMeters ?? ft.searchMeters, ft.searchMeters)),
+    senseRadius(world, s),
+  );
   const here = cellIndex(f, s);
   const span = Math.ceil(R / f.cell);
   const c0 = Math.floor(s.x / f.cell);
   const r0 = Math.floor(s.y / f.cell);
   const tick = world.state.tick;
   const allies = world.state.soldiers.filter(
-    (o) =>
-      o !== s &&
-      o.alive &&
-      teamOf(o) === side &&
-      !o.drive &&
-      distance(o, s) <= R + meters(ft.supportMeters),
+    (o) => o !== s && o.alive && teamOf(o) === side && !o.drive && distance(o, s) <= R + meters(4),
   );
   const claims = ft.claims
     ? allies.flatMap((o) =>
@@ -603,9 +685,6 @@ export function bestSpot(
           : [],
       )
     : [];
-  const crowdR = meters(ft.crowdMeters);
-  const supportR = meters(ft.supportMeters);
-  const crowd = ft.crowdDanger * (f.blast ? 2 : 1);
   const revealedFor = secondsToTicks(ft.revealedSeconds);
   const loud = allies.filter((o) => {
     const w = roleDef(o.roleId).weapon;
@@ -615,8 +694,8 @@ export function bestSpot(
     );
   });
   const shields = allies.filter((o) => o.roleId === 'shield');
-  // Falling back means away: a safe spot must be farther from the nearest known foe than here.
-  const known = world.state.intel?.[side]?.frozen?.foes ?? [];
+  // Falling back means away: a safe spot must be farther from the nearest sensed foe than here.
+  const known = sensedFoes(world, s);
   const nearestFoe = (p: Vec2) => {
     let m = Infinity;
     for (const k of known) m = Math.min(m, distance(k, p));
@@ -626,49 +705,38 @@ export function bestSpot(
   let best: SpotChoice | null = null;
   let stay: SpotChoice | null = null;
   // Walking under fire costs more (and it can't shoot well on the move).
-  const dangerHere = here >= 0 ? f.danger[here]! / f.peak : 0;
-  const walkCost = ft.travelCost * (1 + 2 * dangerHere);
+  const dangerHere = here >= 0 ? dangerAt(f, here) / f.peak : 0;
+  const walkCost = ft.travelCost * (1 + 2 * Math.min(2, dangerHere));
   for (let r = r0 - span; r <= r0 + span; r++) {
     if (r < 0 || r >= f.rows) continue;
     for (let c = c0 - span; c <= c0 + span; c++) {
       if (c < 0 || c >= f.cols) continue;
       const i = r * f.cols + c;
-      if (f.walk[i] !== 1) continue;
+      if (!walkableCell(f, i)) continue;
       const p = cellPoint(f, i);
       const d = distance(p, s);
       if (d > R && i !== here) continue;
-      // Relative to the field's peak, so walking and staying put weigh the same in any fight.
       let danger = f.danger[i]! / f.peak;
-      // Allies: crowding adds danger, numbers nearby take some off; a Shield's lee more.
-      let support = 0;
-      for (const a of allies) {
-        const da = distance(a, p);
-        if (da < crowdR) danger += crowd * (1 - da / crowdR);
-        if (da < supportR) support++;
-      }
-      danger -= Math.min(danger * 0.5, ft.supportDanger * (1 - Math.pow(0.6, support)));
       for (const sh of shields) {
         if (distance(sh, p) < meters(2.5)) danger *= 1 - ft.shieldShare;
       }
       for (const a of loud) {
-        const da = distance(a, p);
-        if (da < meters(ft.revealedMeters)) danger += ft.revealedDanger;
+        if (distance(a, p) < meters(ft.revealedMeters)) danger += ft.revealedDanger;
       }
       if (
         away > 0 &&
         (nearestFoe(p) < meters(ft.safeFoeMeters) || (i !== here && nearestFoe(p) < away))
       )
         continue;
-      const opp = f.opp[cls][i]!;
-      const o = opp / f.peak;
-      const dn = danger;
-      let score = mode === 'fight' ? keen * o - caution * dn : -2 * dn + ft.safeOpportunity * o;
-      score -= walkCost * (d / R);
+      const o = f.opp[cls][i]! / f.peak;
+      let score =
+        mode === 'fight' ? keen * o - caution * danger : -2 * danger + ft.safeOpportunity * o;
+      score -= walkCost * (d / Math.max(1, R));
       if (ft.routeWeight > 0 && d > f.cell) {
         let route = 0;
         for (const k of [0.33, 0.66]) {
           const j = cellIndex(f, { x: s.x + (p.x - s.x) * k, y: s.y + (p.y - s.y) * k });
-          if (j >= 0) route += f.danger[j]! / f.peak;
+          if (j >= 0) route += dangerAt(f, j) / f.peak;
         }
         score -= ft.routeWeight * caution * route * 0.5;
       }
@@ -680,32 +748,17 @@ export function bestSpot(
       if (!best || score > best.score) best = choice;
     }
   }
-  // Moving has to be clearly worth it (more so under fire; a step behind cover is cheap); else
-  // it stays and fights, tucked in behind cover in its own cell if there is some.
-  const gain = (c: SpotChoice) =>
-    ft.moveGain *
-    (1 + 2 * dangerHere) *
-    (ft.shortStepMeters > 0
-      ? Math.max(0.25, Math.min(1, distance(c.at, s) / meters(ft.shortStepMeters)))
-      : 1);
-  if (stay && best && best !== stay && best.score < stay.score + gain(best)) best = stay;
+  // Moving has to be clearly worth it (more so under fire); else it stays and fights, tucked in
+  // behind cover in its own cell if there is some.
+  const gain = () => ft.moveGain * (1 + 2 * Math.min(2, dangerHere));
+  if (stay && best && best !== stay && best.score < stay.score + gain()) best = stay;
   if (!best) return null;
-  // Exactly where: tucked in behind cover near the cell's point (or where it stands, staying).
-  // (A safe spot is already out of danger: it goes there, not into a neighbouring cell.)
   if (mode === 'safe') return best;
   const from = best === stay ? { x: s.x, y: s.y } : best.at;
-  return { ...best, at: tuckIn(world, f, from, side, meters(ft.tuckMeters)) };
-}
-
-/** The nearest known foe to `p` within a gun's carry, or null. */
-function nearestKnown(world: World, f: Field, p: Vec2, side: SoldierTeam): KnownFoe | null {
-  const foes = world.state.intel?.[side]?.frozen?.foes ?? [];
-  let foe: KnownFoe | null = null;
-  for (const k of foes) if (!foe || distance(k, p) < distance(foe, p)) foe = k;
-  if (!foe) return null;
-  const d = distance(p, foe);
-  const carry = Math.max(...f.reach) * (1 + world.tuning.ai.tactics.field.pastRange);
-  return d >= 1 && d <= carry ? foe : null;
+  // Behind cover from what it's fighting: what it last saw, else the nearest it senses.
+  const seen = s.ai?.lastSeen;
+  const foe = seen && tick - seen.tick <= secondsToTicks(2) ? seen : (known[0] ?? null);
+  return { ...best, at: tuckIn(world, from, foe, meters(ft.tuckMeters)) };
 }
 
 /** Standing at `p`, cover it fires over is between it and `foe` (it's braced and shielded). */
@@ -721,12 +774,11 @@ function shieldedAt(world: World, p: Vec2, foe: Vec2): boolean {
 
 /**
  * Where to stand to fight from around `p`: `p` itself if cover it can fire over already shields it
- * from the nearest known foe, else the nearest point within `within` right behind a cover piece
+ * from the nearest sensed foe, else the nearest point within `within` right behind a cover piece
  * (along it, not at its very end), else `p`. The grid is too coarse for a thin row of sandbags.
  */
-function tuckIn(world: World, f: Field, p: Vec2, side: SoldierTeam, within: number): Vec2 {
-  const foe = nearestKnown(world, f, p, side);
-  if (!foe || shieldedAt(world, p, foe)) return p;
+function tuckIn(world: World, p: Vec2, foe: Vec2 | null, within: number): Vec2 {
+  if (!foe || within <= 0 || shieldedAt(world, p, foe)) return p;
   const t = world.tuning;
   let best: Vec2 | null = null;
   let bestD = within;

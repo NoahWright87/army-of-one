@@ -15,7 +15,7 @@ import {
   type ArenaConfig,
   type ArenaState,
 } from '../../gen/arena';
-import { cellCentre, fieldOf } from '../../sim/ai/field';
+import { cellCentre, fieldOf, readAll } from '../../sim/ai/field';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { teamOf } from '../../sim/entities/soldier';
 import { getView, type World } from '../../sim/sim';
@@ -129,7 +129,7 @@ export class ArenaScene extends Phaser.Scene {
     this.heat = view;
   }
 
-  /** The chosen side's field as it stands: danger red, opportunity green, picked spots ringed. */
+  /** The chosen side's heat map as it stands: danger red, opportunity blue, picked spots ringed. */
   private drawHeat(): void {
     const g = this.heatGfx;
     if (!g || !this.world) return;
@@ -139,6 +139,7 @@ export class ArenaScene extends Phaser.Scene {
     const mode = this.heat.mode;
     const f = fieldOf(this.world, team);
     if (!f) return;
+    readAll(f);
     const half = f.cell / 2;
     for (let i = 0; i < f.walk.length; i++) {
       if (f.walk[i] !== 1) continue;

@@ -306,7 +306,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   (`src/gen/arena.ts`). It also has terrain layouts (woods, rubble, trenches, town, indoors;
   `src/gen/arena-terrain.ts`), a large field, minefields (💣), a per-side ⛺ dig in and 🧠 squad
   tactics (the default AI since [D201], `src/sim/ai/tactics.ts`, `tuning.ai.tactics`; the button switches a side to the old AI,
-  [Q73]), a per-side 🌡 that draws that side's battlefield field ([D202], `src/sim/ai/field.ts`, `tuning.ai.tactics.field`;
+  [Q73]), a per-side 🌡 that draws that team's heat map, written by the battle and fading ([D202], `src/sim/ai/field.ts`, `tuning.ai.tactics.field`;
   red danger, blue opportunity, purple both; rings on picked spots), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
   `npm run arena` plays them all; findings in `docs/ai-arena-report.md`). No arena-only AI: both squads share an X of 9 rally points (corners,
   arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).

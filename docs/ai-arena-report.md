@@ -402,6 +402,49 @@ change where soldiers stand under heavy fire more than who wins.
 
 Overall: tactics vs the old AI **67 % vs 28 %** (980 fights; Round 6: 65 / 29).
 
+## Round 8: a heat map written by the battle (2026-12, owner's design for [D202])
+
+The map is no longer worked out from what a side knows every half second. Each team has one,
+kept in the battle state (snapshots carry it, so a resumed run plays like the re-simulation),
+**written by what happens** and fading by a share per second (half a second's worth: 50 %/s), so
+spikes drop fast, traces linger, and anything steady levels off:
+
+- every soldier, always: danger where it could hit and opportunity where it could be hit from,
+  into the other team's map (threat by class, set-up guns +50 %, turret and set-up arcs, walls
+  stop it, cover by a cell shields it, bushes, smoke and mist soften it; weak sides +50 %
+  opportunity, bracing on cover facing it +40 %); a little danger where friends stand and a
+  little off around them;
+- bullets in flight: their remaining damage × 0.01 in every cell they cross;
+- noises (gunfire, blasts, impacts, footsteps, engines): a patch a quarter of their audible range;
+- spotting: the enemy and a line of danger to it in the team's shared layer;
+- calls for help: opportunity around a badly hurt soldier, in the shared layer.
+
+A soldier reads its team's map within its class's sense radius (its sight), through walls; the
+shared layer anywhere.
+
+Two fixes it needed: a soldier with a clear shot now stays unless its cell is very hot
+(`stayShootingDanger` 0.6 → 2.5 units; the bullets aimed at it made it leave its cover), and a
+soldier falling back never counts as "staying to shoot". Softening a soldier in a trench (not only
+bushes and smoke) cost trenches 59 → 53 %, so only bushes, smoke and mist do. Then, at the
+owner's word, a trench counts like cover: a cell in one takes off the trench's dodge share of
+danger and can brace on the rim (+40 % opportunity), and an enemy in a trench is that much harder
+to hit: trenches 53 → 65 % (200 fights).
+
+Rifle 10v10, tactics vs the old AI (100 fights each):
+
+| Ground | Round 8 | Round 7 |
+|---|---|---|
+| open | 85 % | 81 % |
+| woods | 97 % | 93 % |
+| rubble | 72 % | 56 % |
+| trenches | 65 % | 59 % |
+| indoors | 50 % | 44 % |
+| town | 60 % | 55 % |
+
+1v1 rifles with sandbags: shielded share of fighting time 39 % (Round 7: 44 %).
+Not done yet: soldiers moving on the map's say when idle (investigating a trail, hugging cover on
+patrol), danger-weighted paths, and folding the per-soldier hearing heat into the map.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in
