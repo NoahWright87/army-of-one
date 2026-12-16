@@ -644,6 +644,28 @@ is the same rules on both sides: the seat noise at 30 fights is that large. None
 clear win or loss on its own; the cover bonus facing the threat no longer loses indoors and in
 town as the any-direction one does.
 
+## Round 14: auras, cover and concealment values ([D207])
+
+The crowd danger is now a per-role aura (same numbers); "support" is gone. Beside cover a cell
+gets 0.15 × the bullet share more opportunity and less danger; in a bush, trench, outcrop or smoke
+0.1 (mist and fog 0.05) × how much it hides.
+
+Rifle 10v10, 30 fights per ground: vs the old AI 100 / 100 / 97 / 83 / 57 / 93 % (round 13:
+100 / 100 / 97 / 80 / 70 / 87). Mirror, the new defaults (left) against a variant (right):
+
+| Ground | cover danger and hiding values 0 | no cover values at all | support back, as opportunity (0.1 → 0 over 6 m) |
+|---|---|---|---|
+| open | 15–15 | 15–15 | 12–18 |
+| woods | 16–13 | 15–12 | 7–22 |
+| rubble | 14–13 | 11–16 | 17–13 |
+| trenches | 19–11 | 17–13 | 16–13 |
+| indoors | 19–11 | 20–10 | 19–11 |
+| town | 10–8 | 10–6 | 13–6 |
+
+The new values come out ahead overall (93–71 against them off). An opportunity aura round friends
+won big in the open and in woods (open ground: staying together pays) and lost where there's
+cover; it's left at 0 for the owner to try in the Tuning tab.
+
 ## Not tested
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in

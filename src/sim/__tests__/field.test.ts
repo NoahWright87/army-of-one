@@ -161,7 +161,15 @@ describe('heat map ([D202])', () => {
 
   it("a team's map is written by that team's own settings (difficulty, the arena's knobs)", () => {
     const heat = (crowdDanger: number) => {
-      const field = { ...DEFAULT_TUNING.ai.tactics.field, crowdDanger };
+      const base = DEFAULT_TUNING.ai.tactics.field;
+      const rifle = base.auras.rifleman;
+      const field = {
+        ...base,
+        auras: {
+          ...base.auras,
+          rifleman: { ...rifle, danger: { ...rifle.danger, inner: crowdDanger } },
+        },
+      };
       const cfg: ArenaConfig = {
         left: { preset: 'normal', units: { rifleman: 3 }, tacticsTuning: { field } },
         right: { preset: 'normal', units: { rifleman: 3 } },
@@ -185,7 +193,7 @@ describe('heat map ([D202])', () => {
       const cover = [{ id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material }];
       const w = world(arena({ squads: [squad], cover }), {
         ai: {
-          tactics: { enabled: true, field: { coverOpportunity: 0.15, coverDirectional: false } },
+          tactics: { enabled: true, field: { opportunityPerCover: 0.15, coverDirectional: false } },
         },
       });
       if (enemy) soldierAt(w, { x: 500, y: 250 });
@@ -205,12 +213,12 @@ describe('heat map ([D202])', () => {
   it('directional cover: only cover facing foes the team spotted lately counts', () => {
     // The bonus alone: with it at 0.15 less with it at 0 (the enemy's own presence cancels out).
     const bonus = (spotted: boolean, at: { x: number; y: number }) => {
-      const read = (coverOpportunity: number) => {
+      const read = (opportunityPerCover: number) => {
         const cover = [
           { id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material: 'sandbags' as const },
         ];
         const w = world(arena({ squads: [squad], cover }), {
-          ai: { tactics: { enabled: true, field: { coverOpportunity } } },
+          ai: { tactics: { enabled: true, field: { opportunityPerCover } } },
         });
         const me = soldierAt(w, { x: 500, y: 250 });
         stepField(w, []);
@@ -233,24 +241,59 @@ describe('heat map ([D202])', () => {
     expect(bonus(false, behind)).toBeCloseTo(0, 6); // no foe known: no direction
   });
 
-  it('role rings: opportunity for its own side in a ring round it, by role', () => {
-    const ring = { opportunity: 1, innerMeters: 4, outerMeters: 8 };
+  it('auras: danger and opportunity round a soldier for its own side, a gradient by role', () => {
+    // Opportunity from 4 m (1) to 8 m (0.5); no danger.
+    const opportunity = { innerMeters: 4, outerMeters: 8, inner: 1, outer: 0.5 };
+    const danger = { innerMeters: 0, outerMeters: 1, inner: 0, outer: 0 };
     const w = world(arena({ squads: [squad] }), {
-      ai: { tactics: { enabled: true, field: { roleRings: { rifleman: ring } } } },
+      ai: { tactics: { enabled: true, field: { auras: { rifleman: { opportunity, danger } } } } },
     });
     stepField(w, []);
     const red = w.state.soldiers.find((s) => s.ai)!;
     const f = fieldOf(w, 'enemy')!;
     const at = (m: number) => oppAt(f, 1, cellIndex(f, { x: red.x + m * 44, y: red.y }));
-    expect(at(6)).toBeGreaterThan(0);
+    expect(at(5)).toBeGreaterThan(at(7)); // fading from inner to outer
+    expect(at(7)).toBeGreaterThan(0);
     expect(at(0)).toBe(0);
     expect(at(12)).toBe(0);
-    // Off by default.
+    expect(dangerAt(f, cellIndex(f, red))).toBe(0);
+    // By default a foot soldier writes a little danger where it stands and no opportunity.
     const plain = world(arena({ squads: [squad] }), T);
     stepField(plain, []);
     const pf = fieldOf(plain, 'enemy')!;
     const pr = plain.state.soldiers.find((s) => s.ai)!;
     expect(oppAt(pf, 1, cellIndex(pf, { x: pr.x + 6 * 44, y: pr.y }))).toBe(0);
+    expect(dangerAt(pf, cellIndex(pf, pr))).toBeGreaterThan(0);
+  });
+
+  it('cover takes danger off by how much it stops; hiding places add opportunity and take danger off', () => {
+    const bush = { id: 'b', kind: 'bush' as const, rect: { x: 200, y: 200, w: 200, h: 200 } };
+    const read = (field: object, at: { x: number; y: number }) => {
+      const cover = [
+        { id: 'c', rect: { x: 600, y: 600, w: 200, h: 24 }, material: 'sandbags' as const },
+      ];
+      const w = world(arena({ squads: [squad], cover, concealment: [bush] }), {
+        ai: { tactics: { enabled: true, field: { coverDirectional: false, ...field } } },
+      });
+      stepField(w, []);
+      // Some danger everywhere (as if under fire), so there's some to take off.
+      const h = w.state.heat!;
+      for (let i = 0; i < h.cols * h.rows; i++) {
+        h.teams.enemy!.world.v[i * 4] = 4;
+        h.teams.enemy!.world.t[i] = w.state.tick;
+      }
+      const f = fieldOf(w, 'enemy')!;
+      const i = cellIndex(f, at);
+      return { danger: dangerAt(f, i), opp: oppAt(f, 1, i) };
+    };
+    const byCover = { x: 700, y: 660 };
+    const inBush = { x: 300, y: 300 };
+    const none = { dangerPerCover: 0, opportunityPerCover: 0 };
+    expect(read({ dangerPerCover: 0.5 }, byCover).danger).toBeLessThan(read(none, byCover).danger);
+    const hid = { concealment: { bush: { opportunity: 0.5, danger: 0.5 } } };
+    const bare = { concealment: { bush: { opportunity: 0, danger: 0 } } };
+    expect(read(hid, inBush).danger).toBeLessThan(read(bare, inBush).danger);
+    expect(read(hid, inBush).opp).toBeGreaterThan(read(bare, inBush).opp);
   });
 
   it('out of combat: the spot near a waypoint is behind cover facing the threat', () => {
@@ -265,5 +308,18 @@ describe('heat map ([D202])', () => {
     expect(at.y).toBeGreaterThan(624); // south of the cover, the threat to the north
     const south = idleSpot(w, red, { x: 500, y: 612 }, { x: 500, y: 950 }, false)!;
     expect(south.y).toBeLessThan(600);
+  });
+});
+
+describe('tuning distances', () => {
+  it('the Tuning tab shows metres: tactics distances are stored in metres, not world units', () => {
+    const tac = DEFAULT_TUNING.ai.tactics as unknown as Record<string, unknown>;
+    const field = tac.field as Record<string, unknown>;
+    const metres = (k: string) => k.endsWith('Meters') || k === 'hopRadius' || k === 'nestReach';
+    for (const obj of [tac, field]) {
+      for (const [k, v] of Object.entries(obj)) {
+        if (metres(k) && typeof v === 'number') expect(v, k).toBeLessThan(100);
+      }
+    }
   });
 });

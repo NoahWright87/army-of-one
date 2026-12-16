@@ -307,7 +307,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `src/gen/arena-terrain.ts`), a large field, minefields (💣), a per-side ⛺ dig in and 🧠 squad
   tactics (the default AI since [D201], `src/sim/ai/tactics.ts`, `tuning.ai.tactics`; the button switches a side to the old AI,
   [Q73]), a per-side 🌡 that draws that team's heat map, written by the battle and fading ([D202], `src/sim/ai/field.ts`, `tuning.ai.tactics.field`; soldiers take the least exposed way, back off past their courage or hunker down, and look into danger they sense, [D203];
-  red danger and blue opportunity in stripes; rings on picked spots), a 🎛 Tuning tab that changes the tactics AI's numbers (heat map, courage, spots, per-role rings, out of combat) live, for one side or both (`src/ui/arena/tuning-tab.ts`, `ArenaConfig.tune`, `retuneArenaWorld`; [D206]), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
+  red danger and blue opportunity in stripes; rings on picked spots), a 🎛 Tuning tab that changes the tactics AI's numbers (heat map, cover and concealment, per-role auras, courage, spots, out of combat; distances in metres) live, for one side or both (`src/ui/arena/tuning-tab.ts`, `ArenaConfig.tune`, `retuneArenaWorld`; [D206], [D207]), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
   `npm run arena` plays them all; findings in `docs/ai-arena-report.md`). No arena-only AI: both squads share an X of 9 rally points (corners,
   arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
   Spawn points carry an `approach` path: new soldiers and echoes run in along it during the

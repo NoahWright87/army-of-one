@@ -2,14 +2,45 @@ import type { RoleId } from '../contracts/mission';
 import type { CoverMaterial } from '../sim/world/map';
 import { meters } from './units';
 
-/** (2026-12) A soldier's ring of opportunity for its own side (see `field.roleRings`). */
-export interface RoleRing {
-  opportunity: number;
+/**
+ * (2026-12) A gradient from `innerMeters` to `outerMeters` round a soldier: `inner` at the inner
+ * edge, `outer` at the outer edge, in between on a straight line (per second, before ÷ unit).
+ * Inner 0 makes a disc; outer 0 with inner > 0 fades out to the edge.
+ */
+export interface Gradient {
   innerMeters: number;
   outerMeters: number;
+  inner: number;
+  outer: number;
 }
 
-const NO_RING: RoleRing = { opportunity: 0, innerMeters: 2, outerMeters: 5 };
+/** (2026-12) What a soldier writes round itself into its own side's map (`field.auras`). */
+export interface Aura {
+  danger: Gradient;
+  opportunity: Gradient;
+}
+
+/** (2026-12) What hides a soldier, for `field.concealment`. */
+export type HidingKind = 'bush' | 'trench' | 'outcrop' | 'smoke' | 'mist' | 'fog';
+export const HIDING_KINDS: readonly HidingKind[] = [
+  'bush',
+  'trench',
+  'outcrop',
+  'smoke',
+  'mist',
+  'fog',
+];
+
+/** A foot soldier: a little danger close by (a crowd is a target), no opportunity. */
+const FOOT: Aura = {
+  danger: { innerMeters: 0, outerMeters: 1.5, inner: 0.6, outer: 0 }, // TUNE: the old crowd disc
+  opportunity: { innerMeters: 0, outerMeters: 6, inner: 0, outer: 0 }, // TUNE
+};
+const aura = (opp: Partial<Gradient> = {}, danger: Partial<Gradient> = {}): Aura => ({
+  danger: { ...FOOT.danger, ...danger },
+  opportunity: { ...FOOT.opportunity, ...opp },
+});
+const NO_DANGER = { inner: 0 };
 
 export const EMOTE_COUNTDOWN_BEAT_SECONDS = 1; // TUNE
 
@@ -68,7 +99,7 @@ export interface AiTactics {
   flankAngle: number;
   /** Advancing, it hops between cover (hidden from the target) instead of walking straight in. */
   coverHops: boolean;
-  /** …at most this far apart. */
+  /** …at most this far apart (metres). */
   hopRadius: number;
   /**
    * Teamwork: soldiers advance in a Shield's lee, Medics stay just behind the hurt, anchors hang
@@ -130,7 +161,7 @@ export interface AiTactics {
   secondRankHealthy: number;
   /** A set-up Machine Gunner (on its tripod) aims this × steadier than on foot. */
   mountedAimScale: number;
-  /** A Machine Gunner with a target in reach sets up where it stands unless cover is this near. */
+  /** A Machine Gunner with a target in reach sets up where it stands unless cover is this near (metres). */
   nestReach: number;
   /**
    * Pot shots: in cover with its target ducked out of sight, it steps out (up to `peekMeters`) to
@@ -200,11 +231,12 @@ export interface AiTactics {
     helpOpportunity: number;
     helpMeters: number;
     mineDanger: number;
-    /** Each friend per second: danger up to `crowdMeters` (a crowd is a target), less up to `supportMeters`. */
-    crowdMeters: number;
-    crowdDanger: number;
-    supportMeters: number;
-    supportDanger: number;
+    /**
+     * (2026-12) What each soldier writes round itself into its own side's map, per second, by
+     * role: danger (a crowd is a target) and opportunity ("it's got my back": a Sniper's wide
+     * ring, a Shield's tight one). See `Aura`.
+     */
+    auras: Record<RoleId, Aura>;
     /** Near a Shield, this share of the danger is gone. */
     shieldShare: number;
     /** Near an ally who just fired a loud weapon (Sniper, MG, rocket, shell): more danger. */
@@ -234,10 +266,17 @@ export interface AiTactics {
      */
     braceOpportunity: number;
     /**
-     * (2026-12) Cover is always worth a little, enemy or not: this ÷ unit × (best fire-over
-     * cover's share, combined with a trench's dodge), added to opportunity beside it.
+     * (2026-12) Cover is worth something, enemy or not: beside cover it could fire over, a cell
+     * gets this × the share of bullets the cover stops (÷ unit) more opportunity and less danger.
+     * See `coverDirectional`.
      */
-    coverOpportunity: number;
+    opportunityPerCover: number;
+    dangerPerCover: number;
+    /**
+     * (2026-12) Hidden is safer: a cell in a bush, a trench, an outcrop, smoke, mist or fog gets
+     * this much (÷ unit, × how much it hides) more opportunity and less danger.
+     */
+    concealment: Record<HidingKind, { opportunity: number; danger: number }>;
     /** Covered from its target already: it stays there too (and peeks round), not off to a spot. */
     stayCovered: boolean;
     /** The field only picks where a soldier goes once it means to move anyway (fighting). */
@@ -301,12 +340,6 @@ export interface AiTactics {
     idleCover: number;
     idleDanger: number;
     idleGain: number;
-    /**
-     * (2026-12) Each soldier, per second, writes opportunity into its own team's map in a ring
-     * from `innerMeters` to `outerMeters` around it, by role (a Sniper's wide ring: "it's got my
-     * back"; a Shield's tight one: stack up behind it). 0: none.
-     */
-    roleRings: Record<RoleId, RoleRing>;
   };
   /** A wall's or rock's corner counts as cover (hidden, then pot shots past the edge). */
   corners: boolean;
@@ -1684,7 +1717,7 @@ export const DEFAULT_TUNING: Tuning = {
       flank: 0.6, // TUNE
       flankAngle: 1.3, // TUNE: about 75°
       coverHops: true,
-      hopRadius: meters(7), // TUNE
+      hopRadius: 7, // TUNE
       coordinate: true,
       lobUnseen: true,
       lobMemorySeconds: 3, // TUNE
@@ -1700,15 +1733,15 @@ export const DEFAULT_TUNING: Tuning = {
       walkApproach: true, // (2026-12) owner: run to get out of danger, not into it
       rushInRanges: 2, // TUNE
       squadPace: true, // (2026-12) owner: slow down for the hurt
-      squadPaceMeters: meters(15), // TUNE
+      squadPaceMeters: 15, // TUNE
       squadPaceSpeed: 0.6, // TUNE
       secondRank: true, // (2026-12) owner: the hurt tag along behind a healthy group
       secondRankMinHp: 0.4, // TUNE
-      secondRankMeters: meters(5), // TUNE
-      secondRankJoinMeters: meters(25), // TUNE
+      secondRankMeters: 5, // TUNE
+      secondRankJoinMeters: 25, // TUNE
       secondRankHealthy: 2, // TUNE
       mountedAimScale: 0.4, // TUNE
-      nestReach: meters(2), // TUNE
+      nestReach: 2, // TUNE
       potShots: true,
       friendlyBlastShare: 0.75, // TUNE [D197]: was a flat 110 units; blasts fall off now
       chase: { trailSeconds: 10, leashMeters: 45, borrowSeconds: 45 }, // TUNE [D199]
@@ -1739,10 +1772,23 @@ export const DEFAULT_TUNING: Tuning = {
         helpOpportunity: 0.5, // TUNE
         helpMeters: 6, // TUNE
         mineDanger: 4, // TUNE
-        crowdMeters: 1.5, // TUNE
-        crowdDanger: 0.6, // TUNE
-        supportMeters: 6, // TUNE
-        supportDanger: 0.1, // TUNE
+        // TUNE (2026-12): opportunity off; the owner tries rings in the arena's Tuning tab.
+        auras: {
+          rifleman: aura(),
+          smg: aura(),
+          grenadier: aura(),
+          gunner: aura(),
+          sniper: aura({ innerMeters: 6, outerMeters: 14 }),
+          scout: aura(),
+          engineer: aura(),
+          mortar: aura(),
+          medic: aura(),
+          shield: aura({ innerMeters: 0.5, outerMeters: 2 }),
+          shotgun: aura(),
+          bazooka: aura(),
+          truck: aura({ innerMeters: 3, outerMeters: 6 }, NO_DANGER),
+          tank: aura({ innerMeters: 3, outerMeters: 7 }, NO_DANGER),
+        },
         shieldShare: 0.6, // TUNE
         revealedSeconds: 3, // TUNE
         revealedMeters: 3, // TUNE
@@ -1758,7 +1804,16 @@ export const DEFAULT_TUNING: Tuning = {
         shortStepMeters: 0, // TUNE (a step mid-fight cost wins: open 80→71%, indoors 50→24%)
         tuckMeters: 3, // TUNE
         braceOpportunity: 1, // TUNE (2026-12, owner): × (1 + the share it stops)
-        coverOpportunity: 0.15, // TUNE (2026-12): facing the threat only (`coverDirectional`); any way lost indoors and in town
+        opportunityPerCover: 0.15, // TUNE (2026-12): facing the threat only (`coverDirectional`); any way lost indoors and in town
+        dangerPerCover: 0.15, // TUNE (2026-12)
+        concealment: {
+          bush: { opportunity: 0.1, danger: 0.1 }, // TUNE (2026-12)
+          trench: { opportunity: 0.1, danger: 0.1 }, // TUNE
+          outcrop: { opportunity: 0.1, danger: 0.1 }, // TUNE
+          smoke: { opportunity: 0.1, danger: 0.1 }, // TUNE
+          mist: { opportunity: 0.05, danger: 0.05 }, // TUNE
+          fog: { opportunity: 0.05, danger: 0.05 }, // TUNE
+        },
         stayCovered: false, // TUNE: true lost ground in town and rubble
         onlyWhenMoving: true, // TUNE
         safeMaxDanger: 0.15, // TUNE: ÷ the unit (nothing fades to exactly 0)
@@ -1786,23 +1841,6 @@ export const DEFAULT_TUNING: Tuning = {
         idleCover: 1, // TUNE
         idleDanger: 2, // TUNE
         idleGain: 0.1, // TUNE
-        // TUNE (2026-12): all off; the owner tries values in the arena's Tuning tab.
-        roleRings: {
-          rifleman: { ...NO_RING },
-          smg: { ...NO_RING },
-          grenadier: { ...NO_RING },
-          gunner: { ...NO_RING },
-          sniper: { ...NO_RING, innerMeters: 6, outerMeters: 14 },
-          scout: { ...NO_RING },
-          engineer: { ...NO_RING },
-          mortar: { ...NO_RING },
-          medic: { ...NO_RING },
-          shield: { ...NO_RING, innerMeters: 0.5, outerMeters: 2 },
-          shotgun: { ...NO_RING },
-          bazooka: { ...NO_RING },
-          truck: { ...NO_RING, innerMeters: 3, outerMeters: 6 },
-          tank: { ...NO_RING, innerMeters: 3, outerMeters: 7 },
-        },
       },
       corners: true, // TUNE: [D194] corners stop 80 % of bullets; with them on the tactics AI won indoors 51 % (was 33 %)
       dodgeGuns: true,

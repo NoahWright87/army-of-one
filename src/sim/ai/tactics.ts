@@ -147,7 +147,7 @@ export function coverHop(
   threat: Vec2,
   tac: AiTactics,
 ): Vec2 | null {
-  const R = tac.hopRadius;
+  const R = meters(tac.hopRadius);
   const here = distance(s, goal);
   if (here < 90) return null;
   const off = world.tuning.soldier.wallRadius + 8;

@@ -28,7 +28,7 @@
  * plays exactly like the re-simulation. Reading never changes them (the renderer reads too).
  */
 import { roleDef } from '../../content/roles';
-import type { AiTactics } from '../../content/tuning';
+import { HIDING_KINDS, type AiTactics, type Gradient, type HidingKind } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { secondsToTicks, type Tick } from '../core/time';
 import { distance, type Vec2 } from '../core/vec';
@@ -37,10 +37,10 @@ import { soldierMaxHp, teamOf, type SoldierState, type SoldierTeam } from '../en
 import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
-import { obscuredShare, trenchAt } from '../world/concealment';
+import { depthInRect, obscuredShare, trenchAt } from '../world/concealment';
 import { canFireOver, coverCrossings, standingCover } from '../world/cover';
 import { isWalkable } from '../world/nav';
-import { weatherSight } from '../world/atmosphere';
+import { fogBanksAt, weatherSight } from '../world/atmosphere';
 import { engines, footsteps, soundsOf } from './senses';
 
 export type FieldTuning = AiTactics['field'];
@@ -353,7 +353,10 @@ function disc(
   }
 }
 
-/** A friend: a little danger where it stands (a crowd is a target), a little off around it. */
+/**
+ * (2026-12) A friend: its role's aura into its own side's map, danger (a crowd is a target) and
+ * opportunity ("it's got my back").
+ */
 function friendly(
   world: World,
   h: HeatMaps,
@@ -362,43 +365,34 @@ function friendly(
   scale: number,
   ft: FieldTuning,
 ): void {
+  const a = ft.auras?.[s.roleId ?? 'rifleman'];
+  if (!a) return;
   const tick = world.state.tick;
   const [kd, ko] = keeps(ft);
-  // (2026-12) Its role's ring of opportunity ("it's got my back": a Sniper wide, a Shield tight).
-  const ring = ft.roleRings?.[s.roleId ?? 'rifleman'];
-  if (ring && ring.opportunity !== 0 && ring.outerMeters > 0) {
-    band(
-      h,
-      layer,
-      s,
-      meters(ring.innerMeters),
-      meters(ring.outerMeters),
-      tick,
-      kd,
-      ko,
-      ring.opportunity * scale,
-    );
-  }
-  if (s.drive) return;
-  disc(h, layer, s, meters(ft.crowdMeters), tick, kd, ko, ft.crowdDanger * scale, 0);
-  disc(h, layer, s, meters(ft.supportMeters), tick, kd, ko, -ft.supportDanger * scale, 0);
+  gradient(h, layer, s, a.danger, tick, kd, ko, scale, 0);
+  gradient(h, layer, s, a.opportunity, tick, kd, ko, scale, 1);
 }
 
 /**
- * Opportunity `o` (every reach) in a ring from `inner` to `outer` round `at`, fading out over half
- * a cell either side (so a thin ring still shows on the grid).
+ * Gradient `g` (× `scale`) round `at` into danger (`ch` 0) or every reach's opportunity (1): `g.inner`
+ * at the inner edge, `g.outer` at the outer, a straight line between; past either edge it fades
+ * out over half a cell (so a thin ring still shows on the grid; an edge at 0 stays at 0).
  */
-function band(
+function gradient(
   h: HeatMaps,
   layer: HeatLayer,
   at: Vec2,
-  inner: number,
-  outer: number,
+  g: Gradient,
   tick: Tick,
   kd: number,
   ko: number,
-  o: number,
+  scale: number,
+  ch: 0 | 1,
 ): void {
+  if (g.inner === 0 && g.outer === 0) return;
+  const inner = meters(Math.max(0, g.innerMeters));
+  const outer = meters(Math.max(g.innerMeters, g.outerMeters));
+  if (outer <= 0) return;
   const soft = h.cell / 2;
   const r = outer + soft;
   const c0 = Math.max(0, Math.floor((at.x - r) / h.cell));
@@ -408,10 +402,17 @@ function band(
   for (let row = r0; row <= r1; row++) {
     for (let c = c0; c <= c1; c++) {
       const d = Math.hypot((c + 0.5) * h.cell - at.x, (row + 0.5) * h.cell - at.y);
-      const off = Math.max(inner - d, d - outer, 0);
-      const k = 1 - off / soft;
-      if (k <= 0) continue;
-      add(layer, row * h.cols + c, tick, kd, ko, 0, o * k, o * k, o * k);
+      let v: number;
+      if (d < inner) v = g.inner * Math.max(0, 1 - (inner - d) / soft);
+      else if (d > outer) v = g.outer * Math.max(0, 1 - (d - outer) / soft);
+      else
+        v =
+          outer > inner ? g.inner + ((g.outer - g.inner) * (d - inner)) / (outer - inner) : g.inner;
+      if (v === 0) continue;
+      v *= scale;
+      const i = row * h.cols + c;
+      if (ch === 0) add(layer, i, tick, kd, ko, v);
+      else add(layer, i, tick, kd, ko, 0, v, v, v);
     }
   }
 }
@@ -639,26 +640,36 @@ function ensure(field: Field, i: number): void {
   const both = (j: number, keep: number) =>
     valueAt(team.world, i, j, tick, keep) + valueAt(team.shared, i, j, tick, keep);
   f.danger[i] = Math.max(0, both(0, kd)) + mineDanger(world, side, p);
-  // (2026-12) Cover is always a little worth having, enemy or not (more the more it stops);
-  // directional: only cover facing the foes the team has spotted lately.
-  let base = 0;
-  if (ft.coverOpportunity > 0) {
+  // (2026-12) Cover and what hides: worth something enemy or not (more opportunity, less
+  // danger), by how much it stops or hides. Cover counts only facing the foes the team spotted
+  // lately (`coverDirectional`).
+  let opp = 0;
+  let safer = 0;
+  if (ft.opportunityPerCover !== 0 || ft.dangerPerCover !== 0) {
     if (ft.coverDirectional && f.threat === undefined) f.threat = teamThreat(world, side);
-    const toward = ft.coverDirectional ? f.threat : undefined;
-    base = coverWorth(world, p, toward) * ft.coverOpportunity * ft.unit;
+    const share = coverShare(world, p, ft.coverDirectional ? f.threat : undefined);
+    opp += ft.opportunityPerCover * share;
+    safer += ft.dangerPerCover * share;
   }
-  f.opp[0][i] = Math.max(0, both(1, ko)) + base;
-  f.opp[1][i] = Math.max(0, both(2, ko)) + base;
-  f.opp[2][i] = Math.max(0, both(3, ko)) + base;
+  const hid = hidingAt(world, p);
+  for (const k of HIDING_KINDS) {
+    const v = hid[k];
+    if (!v) continue;
+    opp += ft.concealment[k].opportunity * v;
+    safer += ft.concealment[k].danger * v;
+  }
+  if (safer !== 0) f.danger[i] = Math.max(0, f.danger[i]! - safer * ft.unit);
+  const base = opp * ft.unit;
+  f.opp[0][i] = Math.max(0, both(1, ko) + base);
+  f.opp[1][i] = Math.max(0, both(2, ko) + base);
+  f.opp[2][i] = Math.max(0, both(3, ko) + base);
 }
 
 /**
- * (2026-12) How good a firing spot `p` is for its cover: (1 + the share of bullets the best cover
- * it could fire over stops) × (1 + a trench's dodge) − 1. 0: none. With `toward`, only cover
- * between `p` and it (within ±20°) counts; null: no direction known, so no cover counts (a
- * trench's rim still does: it faces every way). Undefined: any direction.
+ * (2026-12) The share of bullets the best cover beside `p` stops that it could fire over (0:
+ * none): with `toward`, only cover between `p` and it (±20°); null: no direction known, none.
  */
-export function coverWorth(world: World, p: Vec2, toward?: Vec2 | null): number {
+function coverShare(world: World, p: Vec2, toward?: Vec2 | null): number {
   const t = world.tuning;
   const reach = t.cover.fireOverDistance + meters(t.ai.tactics.field.cellMeters) * 0.5;
   let best = 0;
@@ -680,6 +691,58 @@ export function coverWorth(world: World, p: Vec2, toward?: Vec2 | null): number 
       }
     }
   }
+  return best;
+}
+
+/**
+ * (2026-12) How much each kind of concealment at `p` hides (0..1): 1 − its visibility for a bush
+ * (by depth), a trench, an outcrop and smoke (by density); inside mist, 1; in fog, more toward a
+ * bank's middle.
+ */
+export function hidingAt(world: World, p: Vec2): Partial<Record<HidingKind, number>> {
+  const t = world.tuning.concealment;
+  const out: Partial<Record<HidingKind, number>> = {};
+  const more = (k: HidingKind, v: number) => {
+    if (v > 0) out[k] = 1 - (1 - (out[k] ?? 0)) * (1 - Math.min(1, v));
+  };
+  for (const area of world.map.concealment ?? []) {
+    const depth = depthInRect(p, area.rect);
+    if (depth < 0) continue;
+    if (area.kind === 'trench') more('trench', 1 - t.trench.visibility);
+    else if (area.kind === 'outcrop') more('outcrop', 1 - t.outcrop.visibility);
+    else if (area.kind === 'bush') {
+      const full = Math.min(t.bush.entryDepth, area.rect.w / 2, area.rect.h / 2);
+      more('bush', (full > 0 ? Math.min(1, depth / full) : 1) * (1 - t.bush.visibility));
+    }
+  }
+  const tick = world.state.tick;
+  for (const cloud of world.state.smoke ?? []) {
+    if (distance(p, cloud) >= cloud.radius) continue;
+    const dens = Math.max(
+      0,
+      Math.min(1, (cloud.end - tick) / Math.max(1, cloud.end - cloud.start)),
+    );
+    more('smoke', dens * (1 - t.smoke.visibility));
+  }
+  for (const r of world.map.mist ?? []) {
+    if (depthInRect(p, r) >= 0) more('mist', 1);
+  }
+  for (const bank of fogBanksAt(world.map.weather, tick)) {
+    const d = distance(p, bank);
+    if (d < bank.radius) more('fog', 1 - d / bank.radius);
+  }
+  return out;
+}
+
+/**
+ * (2026-12) How good a firing spot `p` is for its cover: (1 + the share of bullets the best cover
+ * it could fire over stops) × (1 + a trench's dodge) − 1. 0: none. With `toward`, only cover
+ * between `p` and it (within ±20°) counts; null: no direction known, so no cover counts (a
+ * trench's rim still does: it faces every way). Undefined: any direction.
+ */
+export function coverWorth(world: World, p: Vec2, toward?: Vec2 | null): number {
+  const t = world.tuning;
+  const best = coverShare(world, p, toward);
   const rim = trenchAt(world.map.concealment, p) ? t.concealment.trench.dodge : 0;
   return (1 + best) * (1 + rim) - 1;
 }
@@ -836,7 +899,7 @@ export function investigateSpot(world: World, s: SoldierState): { at: Vec2; peak
   const span = Math.ceil(R / f.cell);
   const c0 = Math.floor(s.x / f.cell);
   const r0 = Math.floor(s.y / f.cell);
-  const near = meters(ft.crowdMeters) + f.cell;
+  const near = meters(ft.auras.rifleman.danger.outerMeters) + f.cell;
   const friends = world.state.soldiers.filter(
     (o) => o.alive && teamOf(o) === side && distance(o, s) <= R + near,
   );

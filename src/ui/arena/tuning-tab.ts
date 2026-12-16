@@ -1,13 +1,13 @@
 /**
  * (2026-12) The arena's Tuning tab: the tactics AI's numbers (the heat map's danger and
- * opportunity, courage, spots, per-role rings, movement), changed by hand and applied to the
+ * opportunity, cover and concealment, per-role auras, courage, spots, movement; distances in metres), changed by hand and applied to the
  * running fight at once, for one side or both. Changes live in `ArenaConfig.tune` (saved with
  * the setup, used by the headless batch too). Dev tool: keys shown as they are in `tuning.ts`.
  */
 import { ROLES } from '../../content/roles';
 import { roleIconSvg } from '../../content/role-icons';
 import { str } from '../../content/strings';
-import type { AiTactics, RoleRing } from '../../content/tuning';
+import { HIDING_KINDS, type AiTactics, type Aura, type Gradient } from '../../content/tuning';
 import { presetSkill, type ArenaConfig, type ArenaTune } from '../../gen/arena';
 import { el } from '../dom';
 
@@ -45,28 +45,25 @@ const FIELD_GROUPS: readonly { id: TabId; keys: readonly FieldKey[] }[] = [
       'spotOpportunity',
       'helpOpportunity',
       'helpMeters',
-      'braceOpportunity',
-      'coverOpportunity',
-      'coverDirectional',
-      'threatMemorySeconds',
       'oppFade',
     ],
   },
   {
-    id: 'friends',
+    id: 'cover',
     keys: [
-      'crowdDanger',
-      'crowdMeters',
-      'supportDanger',
-      'supportMeters',
-      'courageAllies',
-      'courageAlliesMeters',
+      'opportunityPerCover',
+      'dangerPerCover',
+      'coverDirectional',
+      'threatMemorySeconds',
+      'braceOpportunity',
     ],
   },
   {
     id: 'courage',
     keys: [
       'courage',
+      'courageAllies',
+      'courageAlliesMeters',
       'sprintSafeShare',
       'pathDanger',
       'pathDangerCap',
@@ -110,20 +107,12 @@ const FIELD_GROUPS: readonly { id: TabId; keys: readonly FieldKey[] }[] = [
 const WORLD_KEYS: ReadonlySet<string> = new Set(['cellMeters', 'everySeconds', 'unit']);
 
 type TabId =
-  | 'danger'
-  | 'opportunity'
-  | 'friends'
-  | 'rings'
-  | 'courage'
-  | 'spots'
-  | 'idle'
-  | 'tactics'
-  | 'other';
+  'danger' | 'opportunity' | 'auras' | 'cover' | 'courage' | 'spots' | 'idle' | 'tactics' | 'other';
 const TABS: readonly TabId[] = [
   'danger',
   'opportunity',
-  'friends',
-  'rings',
+  'auras',
+  'cover',
   'courage',
   'spots',
   'idle',
@@ -142,7 +131,8 @@ export const TUNING_CSS = `
 .aoo-arena .knobs input[type=number] { width: 74px; background: #20262d; color: inherit;
   border: 1px solid #39414a; border-radius: 4px; font: inherit; font-size: 12px; padding: 1px 3px; }
 .aoo-arena .knobs .undo { padding: 0 3px; font-size: 11px; }
-.aoo-arena .rings { display: grid; grid-template-columns: 24px repeat(3, 1fr); gap: 3px; align-items: center; }
+.aoo-arena .rings { display: grid; grid-template-columns: 22px 14px repeat(4, 1fr); gap: 3px; align-items: center; }
+.aoo-arena .rings.hide { grid-template-columns: 1fr 70px 70px; }
 .aoo-arena .rings input { width: 100%; box-sizing: border-box; background: #20262d; color: inherit;
   border: 1px solid #39414a; border-radius: 4px; font: inherit; font-size: 12px; padding: 1px 3px; }
 .aoo-arena .rings input.changed { border-color: #ffd34d; }
@@ -226,7 +216,7 @@ export class TuningTab {
     }
     box.append(tabs);
     const base = this.base();
-    if (this.tab === 'rings') box.append(this.rings(base.field.roleRings));
+    if (this.tab === 'auras') box.append(this.auras(base.field.auras));
     else if (this.tab === 'tactics') {
       const keys = Object.keys(base).filter((k) => {
         const v = (base as unknown as Tree)[k];
@@ -237,9 +227,12 @@ export class TuningTab {
       const listed = new Set(FIELD_GROUPS.flatMap((g) => g.keys as readonly string[]));
       const keys =
         this.tab === 'other'
-          ? Object.keys(base.field).filter((k) => !listed.has(k) && k !== 'roleRings')
+          ? Object.keys(base.field).filter(
+              (k) => !listed.has(k) && k !== 'auras' && k !== 'concealment',
+            )
           : (FIELD_GROUPS.find((g) => g.id === this.tab)?.keys ?? []);
       box.append(this.knobs(['field'], keys as readonly string[], base.field as unknown as Tree));
+      if (this.tab === 'cover') box.append(this.hiding(base.field.concealment));
       if (this.tab === 'other') box.append(el('div', 'hint', str('arena.tune.worldHint')));
     }
     box.append(el('div', 'hint', str('arena.tune.hint')));
@@ -256,7 +249,7 @@ export class TuningTab {
       const label = el(
         'label',
         over === undefined ? '' : 'changed',
-        k + (WORLD_KEYS.has(k) ? ' *' : ''),
+        k + unitOf(k) + (WORLD_KEYS.has(k) ? ' *' : ''),
       );
       label.title = k;
       let input: HTMLInputElement;
@@ -285,36 +278,67 @@ export class TuningTab {
     return grid;
   }
 
-  /** One row per role: its ring's opportunity, inner and outer radius (metres). */
-  private rings(base: Record<string, RoleRing>): HTMLElement {
+  /** A number box for the value at `path` (yellow once changed; its title is the default). */
+  private numberAt(path: readonly string[], def: number, step: string): HTMLInputElement {
+    const over = this.get(path);
+    const input = el('input', over === undefined ? '' : 'changed');
+    input.type = 'number';
+    input.step = step;
+    input.value = String(round(Number(over ?? def)));
+    input.title = String(def);
+    input.onchange = () => {
+      const v = Number(input.value);
+      if (!Number.isFinite(v)) return;
+      this.set(path, v === def ? undefined : v);
+    };
+    return input;
+  }
+
+  /**
+   * Per role, what each soldier writes round itself for its own side: danger (🔴) and opportunity
+   * (🔵), each a gradient from the inner radius to the outer (metres), with its amount at each edge.
+   */
+  private auras(base: Record<string, Aura>): HTMLElement {
     const grid = el('div', 'rings');
     grid.append(
       el('span'),
-      el('small', '', str('arena.tune.ring.opportunity')),
-      el('small', '', str('arena.tune.ring.inner')),
-      el('small', '', str('arena.tune.ring.outer')),
+      el('span'),
+      el('small', '', str('arena.tune.aura.innerMeters')),
+      el('small', '', str('arena.tune.aura.outerMeters')),
+      el('small', '', str('arena.tune.aura.inner')),
+      el('small', '', str('arena.tune.aura.outer')),
     );
     for (const role of ROLES) {
-      const icon = el('span');
-      icon.innerHTML = roleIconSvg(role.id, 18);
-      icon.title = str(role.nameKey);
-      grid.append(icon);
-      const ring = base[role.id];
-      for (const k of ['opportunity', 'innerMeters', 'outerMeters'] as const) {
-        const path = ['field', 'roleRings', role.id, k];
-        const def = ring?.[k] ?? 0;
-        const over = this.get(path);
-        const input = el('input', over === undefined ? '' : 'changed');
-        input.type = 'number';
-        input.step = k === 'opportunity' ? '0.1' : '0.5';
-        input.value = String(round(Number(over ?? def)));
-        input.title = String(def);
-        input.onchange = () => {
-          const v = Number(input.value);
-          if (!Number.isFinite(v)) return;
-          this.set(path, v === def ? undefined : v);
-        };
-        grid.append(input);
+      for (const ch of ['danger', 'opportunity'] as const) {
+        const icon = el('span');
+        if (ch === 'danger') {
+          icon.innerHTML = roleIconSvg(role.id, 18);
+          icon.title = str(role.nameKey);
+        }
+        grid.append(icon, el('span', '', ch === 'danger' ? '🔴' : '🔵'));
+        const g = base[role.id]?.[ch];
+        for (const k of ['innerMeters', 'outerMeters', 'inner', 'outer'] as const) {
+          const def = (g as Gradient | undefined)?.[k] ?? 0;
+          const step = k.endsWith('Meters') ? '0.5' : '0.1';
+          grid.append(this.numberAt(['field', 'auras', role.id, ch, k], def, step));
+        }
+      }
+    }
+    return grid;
+  }
+
+  /** Per kind of concealment: opportunity added and danger taken off (× how much it hides). */
+  private hiding(base: Record<string, { opportunity: number; danger: number }>): HTMLElement {
+    const grid = el('div', 'rings hide');
+    grid.append(
+      el('small', '', str('arena.tune.hide.kind')),
+      el('small', '', str('arena.tune.hide.opportunity')),
+      el('small', '', str('arena.tune.hide.danger')),
+    );
+    for (const k of HIDING_KINDS) {
+      grid.append(el('span', '', str(`arena.tune.hide.${k}`)));
+      for (const v of ['opportunity', 'danger'] as const) {
+        grid.append(this.numberAt(['field', 'concealment', k, v], base[k]?.[v] ?? 0, '0.05'));
       }
     }
     return grid;
@@ -329,6 +353,20 @@ function prune(t: Tree): void {
       if (Object.keys(v).length === 0) delete t[k];
     }
   }
+}
+
+/** Units shown after a name: every distance is in metres (the sim converts). */
+function unitOf(k: string): string {
+  if (
+    k.endsWith('Meters') ||
+    k === 'hopRadius' ||
+    k === 'nestReach' ||
+    k === 'spacing' ||
+    k === 'spacingCalm'
+  )
+    return ' (m)';
+  if (k.endsWith('Seconds')) return ' (s)';
+  return '';
 }
 
 function round(v: number): number {

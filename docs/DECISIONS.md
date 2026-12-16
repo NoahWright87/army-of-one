@@ -1193,10 +1193,22 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   is headed for (`field.idle*`). Soldiers at a guard post stay where the level put them. **Cover's
   standing bonus** is back at 0.15, counting only cover between the spot and the foes the team
   spotted lately (`coverDirectional`); with none known it counts nothing. **Role rings**
-  (`field.roleRings`): each soldier writes opportunity for its own side in a ring round it, by
-  role; all 0 for now, for the owner to try. **The arena's 🎛 Tuning tab** changes every heat
+  (`field.roleRings`, now part of the auras, [D207]): each soldier writes opportunity for its own
+  side in a ring round it, by role; all 0 for now, for the owner to try. **The arena's 🎛 Tuning tab** changes every heat
   map, courage, spot, out-of-combat and tactics number (and the rings) for both sides or one,
   live in the running fight, saved with the setup and used by 🎲.
+
+- **[D207] Auras, cover and concealment values, metres** (owner, 2026-12). **Auras**
+  (`field.auras`, per role): what each soldier writes round itself for its own side, danger and
+  opportunity, each a gradient from an inner to an outer radius with an amount at each edge. The
+  old crowd danger is the default danger aura (0.6 at the soldier to 0 at 1.5 m); opportunity is
+  0 for every role for now. The old "support" (a little danger off within 6 m of friends) is gone.
+  **Cover and hiding places**: beside cover it could fire over, a cell gets `opportunityPerCover`
+  more opportunity and `dangerPerCover` less danger (× the share of bullets the cover stops, facing
+  the threat); in a bush, trench, outcrop, smoke, mist or fog, `field.concealment[kind]` more
+  opportunity and less danger (× how much it hides). Spot picking and the 🌡 see these; paths and
+  courage still read the battle's danger only. **Every distance in the Tuning tab is in metres**
+  (the tactics ones are stored in metres now too).
 
 ## Platform & process
 

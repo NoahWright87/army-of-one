@@ -875,7 +875,8 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     // In cover, or with none close by: fire from here (an MG still digs in first, to mount).
     const nearCover =
       coverSpot &&
-      distance(s, coverSpot) <= (s.roleId === 'gunner' ? tac.nestReach : t.coverSprintRadius);
+      distance(s, coverSpot) <=
+        (s.roleId === 'gunner' ? meters(tac.nestReach) : t.coverSprintRadius);
     // A Machine Gunner set up reaches further (across cover, [D158]).
     const reach = s.roleId === 'gunner' ? range * world.tuning.mg.coverRangeMultiplier : range;
     if (p.targetVisible && threatD <= reach * 0.95 && (covered || !nearCover)) {
@@ -1183,7 +1184,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     // Rushing in ([D137]): closing in is the job, not picking a spot.
     const closing = !!ai.rushing && !afraid;
     // Second rank, there: the safest spot a step away (still behind the group).
-    const ranked = !!ai.rank && distance(s, ai.rank) <= tac!.secondRankMeters;
+    const ranked = !!ai.rank && distance(s, ai.rank) <= meters(tac!.secondRankMeters);
     const fighting =
       !closing &&
       !afraid &&
@@ -2387,7 +2388,7 @@ function segmentHitsRect(
  * (away from the threat, or on its own side of them with none known); null without the group.
  */
 function rankSpot(world: World, s: SoldierState, threat: Vec2 | null, tac: AiTactics): Vec2 | null {
-  const r2 = tac.secondRankJoinMeters * tac.secondRankJoinMeters;
+  const r2 = meters(tac.secondRankJoinMeters) ** 2;
   const near: SoldierState[] = [];
   for (const a of world.state.soldiers) {
     if (a === s || !a.ai || a.team !== s.team || !isEligible(a) || a.drive) continue;
@@ -2406,7 +2407,7 @@ function rankSpot(world: World, s: SoldierState, threat: Vec2 | null, tac: AiTac
   }
   cx /= group.length;
   cy /= group.length;
-  const back = tac.secondRankMeters;
+  const back = meters(tac.secondRankMeters);
   let dx: number;
   let dy: number;
   if (threat) {
@@ -2437,7 +2438,7 @@ function idleToward(world: World, s: SoldierState, ai: AiState): Vec2 {
  * threat, or with none known, further from where it's going).
  */
 function hurtMateBehind(world: World, s: SoldierState, ai: AiState, tac: AiTactics): boolean {
-  const r2 = tac.squadPaceMeters * tac.squadPaceMeters;
+  const r2 = meters(tac.squadPaceMeters) ** 2;
   const ref = ai.lastSeen ?? ai.dest;
   for (const a of world.state.soldiers) {
     if (a === s || !a.ai?.wounded || a.team !== s.team || !isEligible(a) || a.drive) continue;
