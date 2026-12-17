@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
-import type { RoleId } from '../../contracts/mission';
+import type { ArrivalTicket, RoleId } from '../../contracts/mission';
+import type { RideView } from '../run-in';
 import type { Vec2 } from '../../sim/core/vec';
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierId, World } from '../../sim/sim';
@@ -75,6 +76,8 @@ export interface PendingArrival {
   team?: 'enemy';
   position?: Vec2;
   passenger?: number;
+  /** (PHASE25) Their arrival ticket: drawn on their ride / at their spot by tick. */
+  arrival?: ArrivalTicket;
 }
 
 /** What the scene needs from a driven battle (app/live-run.ts implements it). */
@@ -92,6 +95,10 @@ export interface SessionDriver {
   readonly cameraHome: Vec2;
   /** Units still to spawn: their entrances are rendered before they become interactive. */
   arrivals?: () => readonly PendingArrival[];
+  /** (PHASE25) Every truck and boat ride at the spawn points ([D211]). */
+  rides?: () => readonly RideView[];
+  /** (PHASE25) The live soldier's arrival while they're still on the way. */
+  liveArrival?: () => { spawnPointId: string; entryTick: number; arrival: ArrivalTicket } | null;
   /** Selected infantry sculpt for the live pre-spawn run-in. */
   readonly previewRoleId?: RoleId;
   /** (PHASE11) Money for the HUD; absent/null = not shown. */

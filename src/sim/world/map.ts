@@ -30,13 +30,35 @@ export interface SpawnPointDef {
   capturePointId?: string;
   /** Enemy entrances omit player deployment markers. */
   team?: 'enemy';
-  /**
-   * (PHASE13-d) Where a new soldier runs in from during the lead-in countdown, ending here
-   * ([D112]): for show only, the sim never reads it. May start off the map.
-   */
-  approach?: Vec2[];
   /** Authored transport route. Its final waypoint is the vehicle's drop-off. */
   transport?: { kind: 'truck' | 'boat'; path: Vec2[]; gateId?: string };
+  /**
+   * (PHASE25, [D210]) How reinforcements arrive here. Absent: `transport` if set (road for a
+   * truck, beach for a boat), else a parachute drop. See `arrivalOf`.
+   */
+  arrival?: SpawnArrival;
+}
+
+/** (PHASE25, [D210]) The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat). */
+export type ArrivalKind = 'parachute' | 'run' | 'road' | 'beach';
+
+/** (PHASE25) An entrance's arrival settings. Times in seconds, lengths in world units. */
+export interface SpawnArrival {
+  kind: ArrivalKind;
+  /**
+   * The entry line, from where they come from to where it ends (not including the spawn point
+   * itself): trucks and boats drive it and stop at its last point; run-ins follow it. May start
+   * off the map. Absent: a straight line in from behind the spawn's facing.
+   */
+  path?: Vec2[];
+  /** Drop circle radius (parachute) or lane width (the rest). Absent: `ARRIVAL` defaults. */
+  width?: number;
+  /** Gap between new soldiers for parachutes and run-ins. Absent: `tuning.spawn.intervalSeconds`. */
+  intervalSeconds?: number;
+  /** [D211] Gap between rides (trucks, boats, vehicles driving in). */
+  vehicleGapSeconds?: number;
+  /** [D211] Gap between soldiers getting off one ride. */
+  disembarkSeconds?: number;
 }
 
 /** (05-a) Capture stages ([D11]): lower the enemy flag → neutral; raise ours → ours. */

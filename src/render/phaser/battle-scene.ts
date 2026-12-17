@@ -19,7 +19,8 @@ import type { BattleSession, SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { LoadoutControls } from '../input/loadout-controls';
 import { WorldRenderer } from './world-renderer';
-import { arrivalPose, spawnAt } from '../run-in';
+import { arrivalPose, ridePose, spawnAt, ticketPose, type ArrivalPose } from '../run-in';
+import { arrivalSpot } from '../../sim/world/arrivals';
 import { ENTRANCE } from '../../content/tuning';
 import type { SpawnPointDef } from '../../sim/world/map';
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
@@ -814,6 +815,17 @@ export class BattleScene extends Phaser.Scene {
     return { x: pos.x + ahead.x, y: pos.y + ahead.y };
   }
 
+  /** Is this spawn's way in open (its supply gate open, its AA-guarded drop zone ours)? */
+  private arrivalOpen(spawn: SpawnPointDef): boolean {
+    const gate = spawn.transport?.gateId;
+    if (gate && !this.view.gates.some((g) => g.id === gate && g.open)) return false;
+    const capture = this.world.map.capturePoints?.find((cp) => cp.id === spawn.capturePointId);
+    return !(
+      capture?.antiAirTurrets &&
+      !this.view.capturePoints.some((cp) => cp.id === capture.id && cp.stage === 'ours')
+    );
+  }
+
   /** Draw arrivals before the simulation activates the soldier. */
   private updateRunners(driver: BattleSession['driver'], alpha: number): void {
     const seen = new Set<string>();
@@ -826,16 +838,10 @@ export class BattleScene extends Phaser.Scene {
       passenger?: number,
       destination?: Vec2,
       carrierKey = key,
+      pose?: ArrivalPose,
     ) => {
-      const gate = spawn.transport?.gateId;
-      if (gate && !this.view.gates.some((g) => g.id === gate && g.open)) return;
-      const capture = this.world.map.capturePoints?.find((cp) => cp.id === spawn.capturePointId);
-      if (
-        capture?.antiAirTurrets &&
-        !this.view.capturePoints.some((cp) => cp.id === capture.id && cp.stage === 'ours')
-      )
-        return;
-      const at = arrivalPose(spawn, roleId, progress, passenger, destination);
+      if (!this.arrivalOpen(spawn)) return;
+      const at = pose ?? arrivalPose(spawn, roleId, progress, passenger, destination);
       const mini = pilotMiniature(roleId, team);
       const vehicle = vehicleMiniature(roleId, team, true);
       const depth = team === 'live' ? DEPTH.live : DEPTH.echoes;
@@ -953,11 +959,44 @@ export class BattleScene extends Phaser.Scene {
       }
       layer('figure', mini, at.facing, depth, diameter * INFANTRY_FIGURE_SCALE, figure);
     };
+    // (PHASE25) Trucks and boats, one per ride, whoever is aboard ([D211]).
+    const lead = this.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
+    const tick = this.view.tick + alpha;
+    for (const r of driver?.rides?.() ?? []) {
+      const sp = this.world.map.spawnPoints.find((s) => s.id === r.spawnPointId);
+      if (!sp || !this.arrivalOpen(sp)) continue;
+      const pose = ridePose(sp, r, tick, lead);
+      if (!pose) continue;
+      const id = `ride:${sp.id}:${r.ride}:transport`;
+      seen.add(id);
+      let img = this.runners.get(id);
+      const asset: ImageKey = pose.kind === 'boat' ? 'arrival_boat' : 'arrival_truck';
+      if (!img) {
+        img = this.add.image(0, 0, asset);
+        this.runners.set(id, img);
+      }
+      const size = pose.kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength;
+      img
+        .setTexture(asset)
+        .setDepth(DEPTH.vehicles)
+        .setScale(size / fitPx(asset))
+        .setPosition(pose.pos.x, pose.pos.y)
+        .setRotation(pose.facing)
+        .setAlpha(pose.alpha);
+    }
     // The live soldier, until it exists.
     this.runnerPos = null;
     const left = driver?.countdown() ?? null;
     const exists = this.worldRenderer.soldierRenderPos(this.liveId, alpha) !== null;
-    if (this.arrivalSpawn && !exists && left !== null && left > 0) {
+    const mine = driver?.liveArrival?.() ?? null;
+    const mineSp = mine && this.world.map.spawnPoints.find((s) => s.id === mine.spawnPointId);
+    if (mine && mineSp && !exists && left !== null && left > 0) {
+      const roleId = driver?.previewRoleId;
+      const dest = arrivalSpot(mineSp, mine.arrival, roleId).pos;
+      const at = ticketPose(mineSp, roleId, mine.arrival, tick, mine.entryTick, lead, dest);
+      this.runnerPos = at.pos;
+      place('live', 'live', mineSp, 0, roleId, undefined, undefined, 'live', at);
+    } else if (this.arrivalSpawn && !exists && left !== null && left > 0) {
       const progress = 1 - left / this.runTotal;
       const at = arrivalPose(this.arrivalSpawn, driver?.previewRoleId, progress);
       this.runnerPos = at.visible ? at.pos : (at.transport?.pos ?? at.pos);
@@ -966,9 +1005,15 @@ export class BattleScene extends Phaser.Scene {
       this.arrivalSpawn = null;
     }
     // Echoes about to spawn.
-    const lead = this.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
-    const tick = this.view.tick + alpha;
     for (const a of driver?.arrivals?.() ?? []) {
+      if (a.arrival && a.position) {
+        const sp = this.world.map.spawnPoints.find((s) => s.id === a.spawnPointId);
+        const from = (a.arrival.rideTick ?? a.spawnTick) - lead;
+        if (!sp || tick < from || tick >= a.spawnTick) continue;
+        const at = ticketPose(sp, a.roleId, a.arrival, tick, a.spawnTick, lead, a.position);
+        place(a.id, a.team ?? 'echo', sp, 0, a.roleId, undefined, undefined, a.id, at);
+        continue;
+      }
       const ahead = a.spawnTick - tick;
       if (ahead <= 0 || ahead > lead) continue;
       const sp = this.world.map.spawnPoints.find((s) => s.id === a.spawnPointId);

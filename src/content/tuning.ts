@@ -2302,6 +2302,7 @@ export const ARRIVAL = {
   vehicleSpacingM: 3.2, // TUNE [D214] between vehicles side by side
   boatSpacingM: 3.4, // TUNE [D214] between boats landing side by side
   truckSpacingM: 2.9, // TUNE [D214]
+  dropBackM: 2.5, // TUNE trucks and boats stop this far short of the spawn point
   pathLengthM: 12, // TUNE default entry line length when an entrance has none drawn
   departSeconds: 1.6, // TUNE cosmetic: an empty ride pulling away
 } as const;

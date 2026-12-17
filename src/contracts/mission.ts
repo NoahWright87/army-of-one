@@ -108,6 +108,19 @@ export interface RecordingSegment {
   endReason: SegmentEndReason;
 }
 
+/**
+ * (PHASE25, [D211]–[D214]) A soldier's place in their spawn point's arrivals: `spot` is their
+ * index in the planned spread order; soldiers who came on a truck or boat also name the `ride`
+ * (numbered per spawn point), when it arrived (`rideTick`) and their `seat` (0 = first off).
+ * Vehicles driving themselves in have a ride of their own and no seat.
+ */
+export interface ArrivalTicket {
+  spot: number;
+  ride?: number;
+  rideTick?: Tick;
+  seat?: number;
+}
+
 export interface SoldierRecord {
   id: SoldierId;
   ordinal: number; // 1-based, for "Soldier 3"
@@ -115,6 +128,8 @@ export interface SoldierRecord {
   spawnTick: Tick; // === segments[0].startTick
   /** (07-c, additive) Absent = 'rifleman'. */
   roleId?: RoleId;
+  /** (PHASE25, additive) How this soldier arrived ([D211]); absent in older saves. */
+  arrival?: ArrivalTicket;
   segments: RecordingSegment[]; // contiguous: segments[i+1].startTick === segments[i].endTick + 1
 }
 
@@ -263,7 +278,13 @@ export interface LaneChange {
 // ---------- Spawn options (derived by 03-b) ----------
 
 export type SpawnOption =
-  | { kind: 'new'; spawnPointId: SpawnPointId; entryTick: Tick }
+  | {
+      kind: 'new';
+      spawnPointId: SpawnPointId;
+      entryTick: Tick;
+      /** (PHASE25) The arrival ticket at `entryTick` (for infantry unless picked per role). */
+      arrival?: ArrivalTicket;
+    }
   | { kind: 'resume'; soldierId: SoldierId; resumeTick: Tick; leadInFromTick: Tick };
 
 // ---------- Persisted mission (owned by 03-c) ----------
@@ -278,6 +299,8 @@ export interface InProgressLife {
   spawnPointId?: SpawnPointId;
   /** (07-c, additive) Role of a 'new' life ([D36]). Absent = rifleman. */
   roleId?: RoleId;
+  /** (PHASE25, additive) A 'new' life's arrival ticket. */
+  arrival?: ArrivalTicket;
 }
 
 export interface MissionState {

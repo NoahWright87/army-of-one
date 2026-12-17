@@ -3,11 +3,13 @@ import type {
   LaneTruth,
   MissionId,
   MissionState,
+  RoleId,
   SoldierRecord,
 } from '../contracts/mission';
 import { decodeSegment, encodeSegment } from './codec/segment-codec';
 import { migrate } from './migrations';
 import {
+  isArrivalTicket,
   isCaptureTruth,
   isLanes,
   isLossTruth,
@@ -137,6 +139,7 @@ export class MissionSaver {
       spawnPointId: s.spawnPointId,
       spawnTick: s.spawnTick,
       ...(s.roleId ? { roleId: s.roleId } : {}),
+      ...(s.arrival ? { arrival: s.arrival } : {}),
       segments: s.segments.map(encodeSegment),
     };
     const json = JSON.stringify(stored);
@@ -264,6 +267,8 @@ async function loadInProgress(
       attemptFromTick: r.attemptFromTick,
       segmentSoFar: decodeSegment(r.segmentSoFar),
       ...(typeof r.spawnPointId === 'string' ? { spawnPointId: r.spawnPointId } : {}),
+      ...(typeof r.roleId === 'string' ? { roleId: r.roleId as RoleId } : {}),
+      ...(isArrivalTicket(r.arrival) ? { arrival: r.arrival } : {}),
     };
   } catch {
     return undefined;

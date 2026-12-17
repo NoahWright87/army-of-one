@@ -3,7 +3,7 @@
  * keyboard cycling, the scrubber's dimmed range. The DOM layer (respawn-screen.ts) only renders
  * what these functions return. No DOM, no sim knowledge beyond the shared contracts.
  */
-import { str, strDynamic } from '../../content/strings';
+import { str, strDynamic, type StringKey } from '../../content/strings';
 import type {
   CaptureChange,
   CaptureTruth,
@@ -23,6 +23,7 @@ import { compareIds } from '../../sim/core/ids';
 import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
 import type { MapDef } from '../../sim/world/map';
 import { ROLES } from '../../content/roles';
+import { arrivalOf, canArriveAs } from '../../sim/world/arrivals';
 import {
   availableAt,
   balanceAt,
@@ -522,6 +523,21 @@ export interface RoleMoney {
   affordable: boolean;
   /** (PHASE14) Campaign reserves of this role left ([D117]): free spawns. */
   reserves: number;
+}
+
+/**
+ * (PHASE25, [D212]) Why a role can't arrive at this option's spawn point: no vehicles by
+ * parachute, no Tank by boat. Null: it can (or it's a resume).
+ */
+export function roleCantArrive(
+  p: Pick<RespawnProps, 'map'>,
+  o: SpawnOption | null,
+  roleId: RoleId,
+): StringKey | null {
+  if (o?.kind !== 'new') return null;
+  const sp = p.map.spawnPoints.find((x) => x.id === o.spawnPointId);
+  if (!sp || canArriveAs(sp, roleId)) return null;
+  return arrivalOf(sp).kind === 'parachute' ? 'role.card.noAirdrop' : 'role.card.noLanding';
 }
 
 /** (PHASE14) A role not open in this mission ([D120]). */

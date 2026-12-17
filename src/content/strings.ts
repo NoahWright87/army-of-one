@@ -204,6 +204,8 @@ export const STRINGS = {
   'role.card.stats': 'Stats',
   'role.card.locked': 'LOCKED',
   'role.card.tooPricey': 'TOO EXPENSIVE',
+  'role.card.noAirdrop': 'Not available for airdrop',
+  'role.card.noLanding': "Can't land by boat",
   'respawn.role.title': 'Role (1–9)',
   'respawn.role.keeps': 'A resumed soldier keeps their role',
   'spawn.mission03.west': 'West',

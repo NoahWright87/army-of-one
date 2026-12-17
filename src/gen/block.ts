@@ -19,7 +19,7 @@ import type { RoleId } from '../contracts/mission';
 import { isImageKey, type ImageKey } from '../content/assets';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
-import type { CoverMaterial } from '../sim/world/map';
+import type { ArrivalKind, CoverMaterial, SpawnArrival } from '../sim/world/map';
 
 /**
  * 4: blocks and scenarios share one format: any size, `kind`, the scenario editor's pieces
@@ -102,7 +102,7 @@ export type BlockItem =
    * (PHASE23) A way into the block from the edge it's next to ([D171]): where you deploy when
    * you play the block, and where campaign levels' seams (ways in and out) go.
    */
-  | (ItemBase & { kind: 'entrance'; at: CellPoint })
+  | (ItemBase & { kind: 'entrance'; at: CellPoint; arrival?: EntranceArrival })
   | (ItemBase & { kind: 'gate'; rect: CellRect; open?: boolean })
   | (ItemBase & { kind: 'lever'; at: CellPoint; target: string })
   | (ItemBase & { kind: 'turret'; at: CellPoint; facing: number })
@@ -112,6 +112,63 @@ export type BlockItem =
   | (ItemBase & { kind: 'capture'; at: CellPoint })
   /** Where a level objective may go ([D90]). The generator picks one; Play uses the first. */
   | (ItemBase & { kind: 'objective'; at: CellPoint });
+
+/**
+ * (PHASE25, [D210]) How reinforcements come in through an entrance. Absent: by parachute. The
+ * entry `line` runs from where they come from toward the entrance (cells, in the block's frame;
+ * it may run off the block: that's the map's edge). `width` is in cells: the drop circle's
+ * radius for parachutes, the lane's width for the rest. Gaps are seconds.
+ */
+export interface EntranceArrival {
+  kind: ArrivalKind;
+  line?: CellPoint[];
+  width?: number;
+  intervalSeconds?: number;
+  vehicleGapSeconds?: number;
+  disembarkSeconds?: number;
+}
+
+const ARRIVAL_KINDS: readonly ArrivalKind[] = ['parachute', 'run', 'road', 'beach'];
+
+/** (PHASE25) A stored entrance arrival, checked; anything off is dropped (parachute). */
+export function sanitizeArrival(v: unknown): EntranceArrival | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const a = v as Record<string, unknown>;
+  if (!ARRIVAL_KINDS.includes(a.kind as ArrivalKind)) return undefined;
+  const num = (x: unknown) =>
+    typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined;
+  const out: EntranceArrival = { kind: a.kind as ArrivalKind };
+  if (Array.isArray(a.line)) {
+    const line = a.line.filter((p): p is CellPoint => validTuple(p, 2));
+    if (line.length) out.line = line;
+  }
+  for (const k of ['width', 'intervalSeconds', 'vehicleGapSeconds', 'disembarkSeconds'] as const) {
+    const n = num(a[k]);
+    if (n !== undefined) out[k] = n;
+  }
+  return out;
+}
+
+/**
+ * (PHASE25) An entrance's arrival as a spawn point's (`SpawnPointDef.arrival`): cells → world
+ * units through `toWorld` (block cell → map position). No settings: a parachute drop.
+ */
+export function entranceSpawnArrival(
+  item: Extract<BlockItem, { kind: 'entrance' }>,
+  toWorld: (p: CellPoint) => { x: number; y: number },
+  cellSize: number,
+): SpawnArrival {
+  const a = item.arrival;
+  if (!a) return { kind: 'parachute' };
+  return {
+    kind: a.kind,
+    ...(a.line?.length ? { path: a.line.map(toWorld) } : {}),
+    ...(a.width !== undefined ? { width: a.width * cellSize } : {}),
+    ...(a.intervalSeconds !== undefined ? { intervalSeconds: a.intervalSeconds } : {}),
+    ...(a.vehicleGapSeconds !== undefined ? { vehicleGapSeconds: a.vehicleGapSeconds } : {}),
+    ...(a.disembarkSeconds !== undefined ? { disembarkSeconds: a.disembarkSeconds } : {}),
+  };
+}
 
 export type ItemKind = BlockItem['kind'];
 export type RectItem = Extract<BlockItem, { rect: CellRect }>;
@@ -543,6 +600,14 @@ export function parseBlockObject(raw: unknown): ParseResult {
   // Versions 1 and 2 had edge tags; their edges were painted to match, so the paint is enough.
   const { edges: _edges, ...rest } = b as Partial<BlockDef> & { edges?: unknown };
   void _edges;
+  // (PHASE25) Entrances' arrival settings: keep what's valid.
+  rest.items = (rest.items ?? []).map((i) => {
+    if (i.kind !== 'entrance' || !('arrival' in i)) return i;
+    const arrival = sanitizeArrival((i as { arrival?: unknown }).arrival);
+    const { arrival: _a, ...plain } = i as typeof i & { arrival?: unknown };
+    void _a;
+    return arrival ? { ...plain, arrival } : plain;
+  });
   const named: BlockDef = {
     ...(rest as BlockDef),
     v: BLOCK_VERSION,
