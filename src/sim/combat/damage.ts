@@ -87,12 +87,11 @@ export function damageSoldier(
     if (infantry && blast) {
       const overkill = amount / Math.max(1, before);
       const directShell = directBlast && cause === 'shell';
-      const fragmented = directShell
-        ? overkill >= BLAST_CASUALTY.directShellFragmentedRatio
-        : overkill >= BLAST_CASUALTY.fragmentedRatio && amount >= BLAST_CASUALTY.fragmentedDamage;
-      const mangled =
+      const fragmented =
         directShell ||
-        (overkill >= BLAST_CASUALTY.mangledRatio && amount >= BLAST_CASUALTY.mangledDamage);
+        (overkill >= BLAST_CASUALTY.fragmentedRatio && amount >= BLAST_CASUALTY.fragmentedDamage);
+      const mangled =
+        overkill >= BLAST_CASUALTY.mangledRatio && amount >= BLAST_CASUALTY.mangledDamage;
       s.blastRemains = {
         tick,
         direction: angle,

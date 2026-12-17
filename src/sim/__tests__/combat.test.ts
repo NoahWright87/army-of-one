@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { damageSoldier } from '../combat/damage';
-import { castRay, fireRifle, hasLineOfSight } from '../combat/shots';
+import { castRay, fireRifle, fireShot, hasLineOfSight } from '../combat/shots';
 import { getSoldier, getView, step } from '../sim';
 import { arena, idle, ofKind, run, soldierAt, walk, world } from './helpers';
 
@@ -20,6 +20,30 @@ describe('rifle', () => {
     const shots = ofKind(step(w, new Map()), 'shotFired');
     expect(shots).toHaveLength(1);
     expect(shots[0]).toMatchObject({ by: 'S9', fromX: 100, fromY: 300, angle: 0 });
+  });
+
+  it('reports the metal contact for hitscan and flying rounds', () => {
+    const hitscan = world(arena(turretAt(250, 300)));
+    fireRifle(hitscan, 'S9', { x: 100, y: 300 }, 0);
+    expect(ofKind(step(hitscan, new Map()), 'shotFired')[0]).toMatchObject({
+      hitId: 'turret-1',
+      metal: true,
+    });
+    const flying = world(arena());
+    soldierAt(flying, { x: 250, y: 300 }, { roleId: 'tank', team: 'enemy' });
+    fireShot(flying, {
+      by: 'S9',
+      team: 'player',
+      from: { x: 100, y: 300 },
+      angle: 0,
+      range: 500,
+      damage: 20,
+      cause: 'rifle',
+      speed: 1200,
+    });
+    const contact = ofKind(run(flying, 12), 'bulletStopped')[0];
+    expect(contact).toMatchObject({ metal: true, y: 300 });
+    expect(contact!.x).toBeLessThan(250);
   });
 
   it('stops at max range', () => {

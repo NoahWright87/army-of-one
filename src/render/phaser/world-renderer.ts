@@ -1,4 +1,4 @@
-import { hash01 } from '../../sim/core/hash';
+import type { SoldierView } from '../../sim/view';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
 /**
  * Draws a WorldView (+ the static MapDef) with pooled Phaser objects. Read-only with respect to
@@ -72,7 +72,7 @@ import { rectViewCenter } from '../geometry';
 import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
 import { emptyVisual, soldierVisual } from '../soldier-style';
 import { pilotMiniature } from '../pilot-miniatures';
-import { casualtyPose } from '../casualty-pose';
+import { BLAST_PARTS, blastPartPose, casualtyPose } from '../casualty-pose';
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { INFANTRY_BASE_SCALE, INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 import { flagHeights } from '../../sim/entities/capture-point';
@@ -914,20 +914,21 @@ export class WorldRenderer {
         }
         case 'impact': {
           const row = impactRow(c.x, c.y, c.metal);
+          const impactScale = c.metal ? 0.42 : 0.28;
           const obj = this.effectImages.take();
           obj
             .stop()
             .setTexture(IMPACT_SHEET.key, row * IMPACT_SHEET.columns)
             .setPosition(c.x, c.y)
             .setRotation(0)
-            .setScale(0.28)
+            .setScale(impactScale)
             .setAlpha(1);
           obj.play(impactAnimationKey(row));
           this.effects.push({
             obj,
             startMs: nowMs,
             durationMs: (IMPACT_SHEET.columns / IMPACT_SHEET.frameRate) * 1000,
-            baseScale: 0.28,
+            baseScale: impactScale,
             grow: 0,
             animated: true,
           });
@@ -1423,16 +1424,12 @@ export class WorldRenderer {
       const figureY = (pose?.y ?? py) - (pose?.height ?? 0);
       const figureFacing = pose?.facing ?? facing;
       if (pose?.severity === 3) {
-        const pieces = this.overlayGfx;
-        for (let i = 0; i < 9; i++) {
-          const phase = hash01(`${s.id}:piece:${i}`);
-          const angle = pose.facing + phase * Math.PI * 2;
-          const spread = (8 + 26 * phase) * pose.progress;
-          const x = figureX + Math.cos(angle) * spread;
-          const y = figureY + Math.sin(angle) * spread - pose.height * phase * 0.5;
-          pieces.fillStyle(i % 3 === 0 ? 0x433529 : i % 2 ? 0x700911 : 0xa22231, 0.94);
-          pieces.fillEllipse(x, y, 4 + phase * 10, 3 + phase * 5);
-        }
+        const center =
+          s.blastRemains?.tick === s.deathTick
+            ? { x: px, y: py }
+            : casualtyPose({ ...s, blastRemains: undefined }, px, py, r, tick);
+        this.drawBlastParts(s, center.x, center.y, tick);
+        continue;
       }
       const vehicleScale = vehicle ? vehicleArtSize(vBody, s.roleId) / fitPx(vehicle.hull) : 0;
       if (vehicle) {
@@ -1558,6 +1555,32 @@ export class WorldRenderer {
       }
     }
     this.culledSoldiers = culled;
+  }
+
+  private drawBlastParts(s: SoldierView, x: number, y: number, tick: number): void {
+    const g = this.overlayGfx;
+    for (let i = 0; i < BLAST_PARTS; i++) {
+      const part = blastPartPose(s, x, y, tick, i);
+      const cy = part.y - part.height;
+      const ux = Math.cos(part.rotation);
+      const uy = Math.sin(part.rotation);
+      const half = (i < 2 ? 8 : 5.5) * part.size;
+      const width = (i === 0 ? 5 : 3) * part.size;
+      const backX = part.x - ux * half;
+      const backY = cy - uy * half;
+      const tipX = part.x + ux * half;
+      const tipY = cy + uy * half;
+      g.fillStyle(0x290910, 0.32).fillEllipse(part.x, part.y + 3, half * 2, width * 1.4);
+      g.lineStyle(width * 2 + 2, 0x390e11, 0.98).lineBetween(backX, backY, tipX, tipY);
+      g.lineStyle(width * 1.6, i % 2 ? 0x74222a : 0x514735, 1).lineBetween(
+        backX,
+        backY,
+        part.x,
+        cy,
+      );
+      g.fillStyle(0xb32936).fillEllipse(tipX, tipY, width * 1.65, width * 1.4);
+      g.fillStyle(0x851722).fillCircle(tipX + ux * width, tipY + uy * width, width * 0.43);
+    }
   }
 
   /** The camera's world-space view rectangle, grown by `margin`. */

@@ -115,7 +115,9 @@ export class BattleImpactLayer {
     const t = age / SPRAY_TICKS;
     for (let i = 0; i < (blast ? 20 : 13); i++) {
       const bearing = angle + (hash01(`${seed}:${i}:spray`) - 0.5) * (blast ? 6.28 : 1.45);
-      const reach = size * (0.5 + 2.2 * t) * hash01(`${seed}:${i}:speed`);
+      // Most of the travel happens in the opening ticks, then drag leaves a drifting mist.
+      const travel = 1 - Math.exp(-(blast ? 0.34 : 0.57) * age);
+      const reach = size * (0.15 + 3.5 * travel) * (0.35 + 0.65 * hash01(`${seed}:${i}:speed`));
       const radius = size * (0.075 + hash01(`${seed}:${i}:drop`) * 0.16);
       this.spray
         .fillStyle(i % 2 ? 0xc01a2d : 0x870916, (1 - t) * 0.95)

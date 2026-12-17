@@ -881,7 +881,6 @@ export const BLAST_CASUALTY = {
   mangledDamage: 75, // TUNE
   fragmentedRatio: 4, // TUNE
   fragmentedDamage: 140, // TUNE
-  directShellFragmentedRatio: 2.4, // TUNE
   directShellLaunchScale: 1.5, // TUNE
 };
 

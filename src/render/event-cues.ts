@@ -113,7 +113,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
     switch (e.kind) {
       // (PHASE17) A flying bullet hit something or landed spent: a puff where it stopped.
       case 'bulletStopped':
-        out.push({ type: 'impact', x: e.x, y: e.y });
+        out.push({ type: 'impact', x: e.x, y: e.y, ...(e.metal ? { metal: true } : {}) });
         break;
       case 'shotFired': {
         const shooterKind = ctx.kindOf(e.by);
@@ -148,7 +148,8 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         });
         // A flying bullet's hitX/hitY is just where its range runs out: its puff comes from
         // `bulletStopped`, where (and when) it really stops.
-        if (!e.flying) out.push({ type: 'impact', x: e.hitX, y: e.hitY });
+        if (!e.flying)
+          out.push({ type: 'impact', x: e.hitX, y: e.hitY, ...(e.metal ? { metal: true } : {}) });
         const from = { x: e.fromX, y: e.fromY };
         if (shooterKind === 'turret')
           sound('sfx_turret_shot', from, style === 'incoming' ? 1 : 0.8);
@@ -159,7 +160,8 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         // (PHASE12-b) Armor ate the hit: a ricochet spark instead of a flash ([D70]).
         if (e.armored) {
           const p = ctx.positionOf(e.target);
-          if (p) out.push({ type: 'impact', x: p.x, y: p.y, metal: true });
+          if (p && !isVehicleRole(p.roleId))
+            out.push({ type: 'impact', x: p.x, y: p.y, metal: true });
           sound('sfx_hit', p, 0.25);
           break;
         }
