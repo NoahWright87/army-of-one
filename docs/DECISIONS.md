@@ -486,8 +486,8 @@ objectives.
 - **[D107] Campaign battles keep the board's orientation (owner, 2026-11-23).** Attack zooms into
   toward the opening spawn while battle loads. Flat tiles and textured terrain stay aligned while
   the detail fades in. Back to the campaign ends the replay and reverses the zoom from its current
-  view. An active campaign battle saved under the earlier screen-fitting rule keeps its recorded
-  orientation. The map fills the screen, with Attack or Resume above the selected territory.
+  view. (Owner, 2026-12:) maps never rotate, not even in the world playtester; the rotation code is
+  gone, and old saves with a rotated (`-r<q>`) mission id are dropped. The map fills the screen, with Attack or Resume above the selected territory.
   Level symbols are explained by the info button. Campaign management is under the gear.
 - **[D108] Every exit is an objective; entries are spawns.** A crossing into ground you don't hold
   is a capture point, and the level is won when every one is ours. A crossing from ground you hold

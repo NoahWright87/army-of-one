@@ -21,8 +21,6 @@ import {
 import { generateLevel } from '../gen/level';
 import { parseGenMissionId, parseWorldMissionId, worldMissionId } from '../gen/mission-id';
 import { generateWorld, worldLevelMap, type GeneratedWorld } from '../gen/world';
-import { mainEntrySide } from '../gen/region';
-import { fitTurns, rotateMap } from '../gen/rotate-map';
 import { blockToPreviewMap } from '../gen/preview';
 import type { MapDef } from '../sim/world/map';
 import { SCENARIO_PREVIEW_ID } from './scenario-route';
@@ -204,7 +202,7 @@ export function generatedMap(
       ...(wid.budget !== undefined ? { budget: wid.budget } : {}),
       ...(wid.held ? { held: new Set(wid.held) } : {}),
     }).map;
-    return wid.turns ? rotateMap(map, wid.turns) : map;
+    return map;
   }
   const gid = parseGenMissionId(id);
   if (!gid) return null;
@@ -228,7 +226,7 @@ export function isRuntimeMission(id: string): boolean {
 
 /**
  * (PHASE13-d) The mission id for playing one level of a world: with the neighbours held (for a
- * campaign) or turned to fit this screen for a standalone world playtest ([D107]).
+ * campaign). Maps are never turned to fit the screen.
  */
 export function worldLevelMissionId(
   world: GeneratedWorld,
@@ -237,11 +235,6 @@ export function worldLevelMissionId(
   held?: ReadonlySet<number>,
 ): string {
   const lv = world.levels[level]!;
-  const screen = window.innerHeight >= window.innerWidth ? 'portrait' : 'landscape';
-  // Campaign battles share the board's compass. The standalone world playtester can still fit.
-  const turns = held
-    ? undefined
-    : fitTurns(lv.box.w, lv.box.h, screen, mainEntrySide(world, level));
   // Only the neighbours matter (the id stays short and the save slot stable).
   const near = new Set(
     world.crossings
@@ -251,7 +244,6 @@ export function worldLevelMissionId(
   );
   return worldMissionId(world.seed, level, budget, {
     ...(held ? { held: [...held].filter((h) => near.has(h)) } : {}),
-    ...(turns !== undefined ? { turns } : {}),
     ...lv.conditions,
   });
 }

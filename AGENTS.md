@@ -263,8 +263,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `src/gen/region.ts`. Attack opens
   `?mission=world-<seed>-<level>-<budget>-h<held…>&from=campaign` (`h`: neighbours held).
   The camera moves from the board to the battle's spawn view without rotating ([D107]).
-  "Back to the campaign" ends the replay and zooms out. Old active missions can still have
-  an `r` suffix for their saved orientation. Your saved blocks are only used with `pool=mine`.
+  "Back to the campaign" ends the replay and zooms out. Maps never rotate (old `-r` ids are dropped). Your saved blocks are only used with `pool=mine`.
   PHASE14 ([D116]–[D126]): one level at a time (the active level, Resume only); money,
   income, reserves (survivors as free spawns) and unlocked roles carry over
   (`src/gen/campaign-result.ts`, `applyLevelSettings` in `src/app/campaign-storage.ts`); level

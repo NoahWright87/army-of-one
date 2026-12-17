@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newBlock, parseBlock, blockToJson } from '../../gen/block';
 import { blockToPreviewMap } from '../../gen/preview';
-import { rotateMap } from '../../gen/rotate-map';
 import { orientBlock } from '../../gen/transform';
 import { EditorModel } from './editor-model';
 
@@ -56,10 +55,6 @@ describe('EditorModel', () => {
       { id: bush.id, kind: 'bush' },
       { id: trench.id, kind: 'trench' },
     ]);
-    const original = preview.concealment![1]!.rect;
-    const rotated = rotateMap(preview, 1).concealment![1]!.rect;
-    expect(rotated.w).toBe(original.h);
-    expect(rotated.h).toBe(original.w);
   });
 
   it('paints trenches as ground and stacks mist once per stroke', () => {

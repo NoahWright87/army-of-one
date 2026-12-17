@@ -530,26 +530,6 @@ export function worldLevelMap(
   };
 }
 
-/**
- * Which side of the level its main way in is on (the widest entry), given what's held: for
- * turning the map to fit the screen ([D107]).
- */
-export function mainEntrySide(
-  world: GeneratedWorld,
-  index: number,
-  held?: ReadonlySet<number>,
-): 'south' | 'north' | 'east' | 'west' {
-  const touching = world.crossings.filter((c) => c.a === index || c.b === index);
-  const other = (c: Crossing) => (c.a === index ? c.b : c.a);
-  const h = held ?? new Set(touching.map(other).filter((o) => o >= 0 && o < index));
-  const entries = touching.filter((c) => other(c) === -1 || h.has(other(c)));
-  if (entries.length === 0) return 'south';
-  const c = entries.reduce((m, x) => (x.width > m.width ? x : m));
-  const [oy, ox] = c.a === index ? c.atA : c.atB;
-  const [ty, tx] = c.a === index ? c.atB : c.atA;
-  return ty > oy ? 'south' : ty < oy ? 'north' : tx > ox ? 'east' : 'west';
-}
-
 /** The HQ block's objective slot (else its centre), in board units. */
 function hqObjective(world: GeneratedWorld): Vec2 | null {
   const n = BLOCK_CELLS;
