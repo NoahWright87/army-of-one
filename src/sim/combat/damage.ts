@@ -1,3 +1,4 @@
+import { BLAST_CASUALTY } from '../../content/tuning';
 import { addSmoke } from '../world/concealment';
 import { CORPSE_OFFSET_RADII } from '../../content/miniatures';
 import type { BlastEvent } from '../events';
@@ -34,6 +35,7 @@ export function damageSoldier(
   from?: Vec2,
   /** (PHASE12-b) Damage kind for pierce (default `cause`), e.g. 'fragment' for shrapnel. */
   kind: string = cause,
+  directBlast = false,
 ): void {
   if (!isEligible(s) || amount <= 0) return;
   // (PHASE16) Enemies hit softer ([D136]).
@@ -58,6 +60,11 @@ export function damageSoldier(
   s.hp = Math.max(s.hp - amount, s.minHp, 0);
   const tick = world.state.tick;
   const applied = before - s.hp;
+  const dx = from ? s.x - from.x : 0;
+  const dy = from ? s.y - from.y : 0;
+  const angle = dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : s.facing;
+  const blast = isExplosiveDeath(cause);
+  const infantry = !isVehicleRole(s.roleId);
   if (raw > 0) s.hurtTick = tick; // (PHASE16) regeneration waits ([D133])
   if (applied > 0 || (raw > 0 && through < 0.3)) {
     emit(world, {
@@ -65,6 +72,9 @@ export function damageSoldier(
       tick,
       target: s.id,
       amount: applied,
+      ...(infantry && applied > 0 && through >= 0.3
+        ? { wound: { x: s.x, y: s.y, angle, force: amount, blast } }
+        : {}),
       ...(by ? { by } : {}),
       // (PHASE12-b) Armor ate most of it: the renderer shows a ricochet.
       ...(through < 0.3 ? { armored: true as const } : {}),
@@ -74,11 +84,21 @@ export function damageSoldier(
     s.alive = false;
     s.deathTick = tick;
     s.deathCause = cause;
-    const dx = from ? s.x - from.x : 0;
-    const dy = from ? s.y - from.y : 0;
-    s.deathDirection = dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : s.facing;
-    if (!isVehicleRole(s.roleId) && isExplosiveDeath(cause)) {
-      s.blastRemains = { tick, direction: s.deathDirection };
+    s.deathDirection = angle;
+    if (infantry && blast) {
+      const overkill = amount / Math.max(1, before);
+      const directShell = directBlast && cause === 'shell';
+      const fragmented =
+        directShell ||
+        (overkill >= BLAST_CASUALTY.fragmentedRatio && amount >= BLAST_CASUALTY.fragmentedDamage);
+      const mangled =
+        overkill >= BLAST_CASUALTY.mangledRatio && amount >= BLAST_CASUALTY.mangledDamage;
+      s.blastRemains = {
+        tick,
+        direction: angle,
+        severity: fragmented ? 3 : mangled ? 2 : 1,
+        force: amount * (directShell ? BLAST_CASUALTY.directShellLaunchScale : 1),
+      };
     }
     emit(world, { kind: 'soldierDied', tick, id: s.id, cause, ...(by ? { by } : {}) });
     // (PHASE17) Killing every enemy soldier also wins ([D139]).
@@ -95,7 +115,13 @@ export function damageSoldier(
  * Scatters ordinary infantry corpses caught in a blast (and counts the ones it just killed): true
  * if any, so the blast leaves a crater. Run after the blast's damage (`blastSoldiers`, [D193]).
  */
-export function scatterCorpses(world: World, center: Vec2, radius: number): boolean {
+export function scatterCorpses(
+  world: World,
+  center: Vec2,
+  radius: number,
+  /** The blast's damage: how hard it throws what it scatters. */
+  amount: number,
+): boolean {
   const { tick, soldiers } = world.state;
   const offset = world.tuning.soldier.spriteRadius * CORPSE_OFFSET_RADII;
   const radiusSq = radius * radius;
@@ -122,6 +148,8 @@ export function scatterCorpses(world: World, center: Vec2, radius: number): bool
     if (dx * dx + dy * dy > radiusSq) continue;
     soldier.blastRemains ??= {
       tick,
+      severity: amount >= BLAST_CASUALTY.fragmentedDamage ? 3 : 2,
+      force: amount,
       direction: dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : direction,
     };
     scattered = true;
@@ -228,7 +256,7 @@ export function detonateMine(world: World, index: number, by: string): void {
     (s, amount) => damageSoldier(world, s, amount, m.id, 'mine', c),
     tuning.blast.mineEdgeShare,
   );
-  if (scatterCorpses(world, c, mt.blastRadius)) blast.crater = true;
+  if (scatterCorpses(world, c, mt.blastRadius, mt.blastDamage)) blast.crater = true;
 
   if (mt.damagesHazards) {
     const within = (p: { x: number; y: number }, extra: number) =>

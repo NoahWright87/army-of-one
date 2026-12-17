@@ -36,8 +36,14 @@ export function combatGalleryView(tick: number): WorldView {
       const y = 135 + row * 125;
       let ix = 760;
       while (impactRow(ix, y, row % 2 === 1) !== row) ix++;
-      if (row % 2 === 0) events.push({ kind: 'bulletStopped', tick, by: 'review', x: ix, y });
-      else events.push({ kind: 'damaged', tick, target: `metal-${row}`, amount: 0, armored: true });
+      events.push({
+        kind: 'bulletStopped',
+        tick,
+        by: 'review',
+        x: ix,
+        y,
+        ...(row % 2 === 1 ? { metal: true as const } : {}),
+      });
     }
   return {
     tick,

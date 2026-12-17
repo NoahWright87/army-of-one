@@ -1,4 +1,4 @@
-import type { RoleId } from '../contracts/mission';
+import type { RoleId, VehicleRoleId } from '../contracts/mission';
 import type { StringKey } from './strings';
 
 /**
@@ -20,7 +20,7 @@ export interface RoleDef {
    */
   weapon: 'rifle' | 'smg' | 'grenade' | 'mg' | 'sniper' | 'pistol' | 'shotgun' | 'rocket' | 'shell';
   /** (PHASE12-b) A vehicle you drive ([D55], [D63]): its driving numbers are `tuning.drive.*`. */
-  vehicle?: 'truck' | 'tank';
+  vehicle?: VehicleRoleId;
   /** (07-d) How an AI soldier of this role behaves ([D46]). */
   ai: AiProfile;
 }
@@ -564,6 +564,38 @@ export const ROLES: readonly RoleDef[] = [
       }, // TUNE
       outranged: 'charge', // TUNE
       protect: 0.6, // TUNE
+    },
+  },
+  {
+    id: 'sidecar',
+    nameKey: 'role.sidecar',
+    blurbKey: 'role.sidecar.blurb',
+    cost: 65, // TUNE
+    weapon: 'mg',
+    vehicle: 'sidecar',
+    ai: {
+      coverPreference: 0, // TUNE
+      preferredRange: 0.7, // TUNE
+      aggression: 0.7, // TUNE
+      bravery: 2, // TUNE
+      retreatHp: 0.2, // TUNE
+      leash: 900, // TUNE
+      burstTolerance: 2, // TUNE
+      threat: 1.8, // TUNE
+      roam: {
+        loiter: [2, 5],
+        travel: 0.8,
+        stay: -0.3,
+        danger: 0,
+        assist: 0.6,
+        crowd: 0.5,
+        cover: -0.8,
+        rear: 0,
+        jitter: 0.6,
+        walk: 0.6,
+      }, // TUNE
+      outranged: 'charge', // TUNE
+      protect: 0.4, // TUNE
     },
   },
 ];

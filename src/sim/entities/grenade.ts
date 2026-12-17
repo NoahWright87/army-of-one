@@ -335,7 +335,7 @@ function explode(world: World, g: GrenadeEntity): void {
   blastSoldiers(world, c, gt.blastRadius, gt.blastDamage, g.by, (s, amount) =>
     damageSoldier(world, s, amount, g.by, 'grenade', c),
   );
-  if (scatterCorpses(world, c, gt.blastRadius)) blast.crater = true;
+  if (scatterCorpses(world, c, gt.blastRadius, gt.blastDamage)) blast.crater = true;
   // (PHASE12-b) The blast damages breakable cover ([Q40]); the fragments hit it as shots.
   blastCover(world, c, gt.blastRadius, gt.blastDamage, 'grenade', g.by);
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (gt.blastRadius + extra) ** 2;

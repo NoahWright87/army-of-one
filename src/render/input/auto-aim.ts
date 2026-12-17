@@ -1,3 +1,4 @@
+import { aimWithinVehicleArc, isVehicleRole } from '../../sim/entities/soldier';
 /**
  * (07-b) Auto-aim ([D41]): picks a target for the live soldier from the read-only view, and an
  * `InputSource` decorator that aims (and optionally fires) at it. Works on top of keyboard/mouse
@@ -118,6 +119,7 @@ export function rankTargets(
   preferVehicles = false,
   /** (PHASE12-b) Share of a hit that gets through a soldier/vehicle of this role ([D70]). */
   share: (roleId: SoldierView['roleId']) => number = () => 1,
+  canAimAt?: (target: AimTarget) => boolean,
 ): Candidate[] {
   const blockers = solidBlockers(map, view);
   const out: Candidate[] = [];
@@ -128,7 +130,7 @@ export function rankTargets(
   const consider = (t: AimTarget, tier: number, visibility?: number) => {
     const { id, x, y } = t;
     const d = Math.hypot(x - me.x, y - me.y);
-    if (d > range) return;
+    if (d > range || (canAimAt && !canAimAt(t))) return;
     const sight = sideVisibility(
       eye,
       scouts,
@@ -159,7 +161,7 @@ export function rankTargets(
   for (const s of view.soldiers) {
     if (!s.alive || s.role !== 'enemy') continue;
     const armored = share(s.roleId) < WORTH_SHOOTING;
-    const vehicle = s.roleId === 'truck' || s.roleId === 'tank';
+    const vehicle = isVehicleRole(s.roleId);
     consider(s, preferVehicles && vehicle ? -1 : armored ? 4 : 2, s.visibility);
   }
   for (const o of view.objectives) if (!o.destroyed) consider(o, 3);
@@ -176,8 +178,9 @@ export function pickTarget(
   currentId: string | null,
   preferVehicles = false,
   share?: (roleId: SoldierView['roleId']) => number,
+  canAimAt?: (target: AimTarget) => boolean,
 ): AimTarget | null {
-  const ranked = rankTargets(view, map, me, range, preferVehicles, share);
+  const ranked = rankTargets(view, map, me, range, preferVehicles, share, canAimAt);
   if (ranked.length === 0) return null;
   const best = ranked[0]!;
   const current = currentId ? ranked.find((c) => c.id === currentId) : undefined;
@@ -262,6 +265,15 @@ export class AutoAimInput implements InputSource {
       this.target?.id ?? null,
       rockets,
       (r) => damageShare(tuning, kind, r),
+      me.roleId === 'sidecar'
+        ? (target) =>
+            aimWithinVehicleArc(
+              tuning,
+              me.roleId,
+              me.facing,
+              Math.atan2(target.y - me.y, target.x - me.x),
+            )
+        : undefined,
     );
     if (!this.target) return input;
     const tgt = this.target;
@@ -272,9 +284,7 @@ export class AutoAimInput implements InputSource {
       ? { x: (tgt.x - prev.x) / this.prevTicks, y: (tgt.y - prev.y) / this.prevTicks }
       : { x: 0, y: 0 };
     const speedFrac = sv ? Math.hypot(vel.x, vel.y) / walk : 0;
-    const isVehicle = sv
-      ? sv.roleId === 'truck' || sv.roleId === 'tank'
-      : view.vehicles.some((v) => v.id === tgt.id);
+    const isVehicle = sv ? isVehicleRole(sv.roleId) : view.vehicles.some((v) => v.id === tgt.id);
     // (PHASE12-d) A rocket or shell is slow: lead a moving vehicle so it meets it.
     const projectile =
       me.gun === 'rocket' ? tuning.rocket.speed : me.gun === 'shell' ? tuning.shell.speed : 0;

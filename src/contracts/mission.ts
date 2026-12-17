@@ -29,7 +29,10 @@ export type RoleId =
   | 'bazooka'
   /** (PHASE12-b) Vehicles: one unit you drive ([D55], [D63]). */
   | 'truck'
-  | 'tank';
+  | 'tank'
+  | 'sidecar';
+
+export type VehicleRoleId = Extract<RoleId, 'truck' | 'tank' | 'sidecar'>;
 
 /**
  * (PHASE12-a) What fired a recorded shot. Absent on a shot action = the role's own gun (older

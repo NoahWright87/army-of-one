@@ -973,6 +973,10 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   pass. Keep existing gameplay and interactions. Campaign art surrounds the real generated map;
   title text and controls remain native UI.
 
+- **[A131] Remove unit base plates (owner, 2026-12-16).** Infantry and vehicles draw their
+  painted figures and soft shadows directly on the battlefield. This supersedes the earlier
+  display-base shape and finish decisions.
+
 ## Map editor and big blocks (owner session 2026-11, PHASE22)
 
 - **[D163] One editor for blocks and scenarios.** A scenario is a block marked as a scenario: any
@@ -1059,10 +1063,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D185] Medic.** Very weak weapon. Raises the health regen of nearby soldiers. **No reviving**
   (that's not how the game works), but regen during a replay can turn a past death into a
   survivor on low HP: a save made by healing. Pairs with the Shield (both fragile otherwise).
-- **[D186] Later.** Bike + sidecar MG (faster, little armor, front-only arc); the troop transport
-  (a giant mobile shield that soldiers ride and shoot from); aircraft with anti-aircraft weapons;
-  boats from water-only spawns. Not now. The **Logistics officer** (a negative-cost unit) is
-  parked: unclear what it would do.
+- **[D186] Vehicles.** The playable sidecar motorcycle is faster than the gun truck, with light
+  armor and a forward-arc MG. Troop transports, aircraft with anti-aircraft weapons, and boats
+  from water-only spawns are deferred. The Logistics officer (a negative-cost unit) is parked.
 
 - **[D187] Basic training is the real game.** No special unit stats, held posts or hardwired
   behaviour, only Sarge's instructions (and the level itself). If you die, you die: redeploy.

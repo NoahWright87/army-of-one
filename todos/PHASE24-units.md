@@ -65,7 +65,7 @@ only for 24-b.
 
 ## Later ([D186])
 
-Sidecar bike, troop transport, aircraft + AA, boats. The Logistics officer is parked.
+Troop transports, aircraft + AA, and boats. The Logistics officer is parked.
 
 ## Notes from implementation
 
@@ -119,3 +119,7 @@ Sidecar bike, troop transport, aircraft + AA, boats. The Logistics officer is pa
 - Campaign: a new campaign starts with 1 tech point (`campaign.techStart`), enough to buy the SMG
   (tech 1) or save. The PHASE24 roles had no tech cost, so they could never be bought; now
   scout/engineer/medic 2, mortar 3 (`campaign.roleTech`), and a test checks every locked role has a cost.
+
+- The sidecar motorcycle is playable under [D186]. It uses the existing ally and enemy concept
+  sprites, vehicle driving and tire marks, and an MG limited to the forward arc. The role costs
+  $65 to deploy and 1 tech point to unlock in campaign.

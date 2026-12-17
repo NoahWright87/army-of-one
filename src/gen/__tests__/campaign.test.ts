@@ -221,7 +221,7 @@ describe('level tags ([D121])', () => {
         .flat()
         .reduce((n, x) => n + (x.kind === 'tech' ? x.n : 0), 0);
       const need = lockedRoles().reduce((n, r) => n + roleTechCost(r), 0);
-      expect(total).toBeGreaterThanOrEqual(need);
+      expect(total + BLOCK_TUNING.campaign.techStart).toBeGreaterThanOrEqual(need);
     }
   });
 });

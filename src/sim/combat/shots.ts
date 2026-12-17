@@ -1,6 +1,12 @@
 import { distance, fromAngle, type Vec2 } from '../core/vec';
 import { objectiveRadius } from '../entities/objective';
-import { hitRadiusOf, isEligible, teamOf, type SoldierState } from '../entities/soldier';
+import {
+  hitRadiusOf,
+  isEligible,
+  isVehicleRole,
+  teamOf,
+  type SoldierState,
+} from '../entities/soldier';
 import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
 import { dynamicBlockers, type Blocker } from '../world/blockers';
@@ -31,7 +37,7 @@ export type Team = 'player' | 'enemy' | 'neutral';
 /** What a ray stopped on. `index` points into the matching `world.state` array. */
 export type RayTarget =
   | { kind: 'wall' }
-  | { kind: 'cover'; id: string }
+  | { kind: 'cover'; id: string; metal?: true }
   | {
       kind: 'soldier' | 'turret' | 'mine' | 'vehicle' | 'objective' | 'charge';
       id: string;
@@ -126,7 +132,11 @@ export function castRay(
     )) {
       if (c.distance >= best) break;
       if (coverStops(opts.coverKey, c.piece.id, c.piece.bullet)) {
-        consider(c.distance, { kind: 'cover', id: c.piece.id });
+        consider(c.distance, {
+          kind: 'cover',
+          id: c.piece.id,
+          ...(c.piece.material === 'fence' ? { metal: true as const } : {}),
+        });
         break;
       }
     }
@@ -147,7 +157,11 @@ export function castRay(
   }
   for (const b of opts.blockers ?? dynamicBlockers(world)) {
     if (b.blocksShots && b.id !== opts.ignoreId) {
-      consider(rayRect(from, dir, b.rect), { kind: 'cover', id: b.id });
+      consider(rayRect(from, dir, b.rect), {
+        kind: 'cover',
+        id: b.id,
+        ...(b.metal ? { metal: b.metal } : {}),
+      });
     }
   }
 
@@ -304,6 +318,18 @@ export interface ShotResult {
   hitId?: string;
 }
 
+function metalImpact(world: World, target: RayTarget | null): boolean {
+  if (!target) return false;
+  if (target.kind === 'cover') return target.metal === true;
+  if (target.kind === 'soldier') return isVehicleRole(world.state.soldiers[target.index]?.roleId);
+  return (
+    target.kind === 'turret' ||
+    target.kind === 'vehicle' ||
+    target.kind === 'mine' ||
+    target.kind === 'charge'
+  );
+}
+
 /** Resolves one hitscan shot: ray cast, `shotFired` event, then damage to an opposing target. */
 export function fireShot(world: World, p: ShotParams): ShotResult {
   if (!p.silent) markFired(world, p.by);
@@ -359,6 +385,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
       hitX: result.hitX,
       hitY: result.hitY,
       ...(hitId !== undefined ? { hitId } : {}),
+      ...(metalImpact(world, tgt) ? { metal: true as const } : {}),
       ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
     });
   if (tgt) applyShotHit(world, p, tgt, hit.distance);
@@ -486,8 +513,16 @@ export function stepBullets(world: World): void {
     const hitId = tgt && 'id' in tgt ? tgt.id : undefined;
     nearMisses(world, b, x0, y0, hitId);
     if (tgt) {
+      const metal = metalImpact(world, tgt);
       applyShotHit(world, p, tgt, b.travelled, scale);
-      emit(world, { kind: 'bulletStopped', tick: st.tick, by: p.by, x: b.x, y: b.y });
+      emit(world, {
+        kind: 'bulletStopped',
+        tick: st.tick,
+        by: p.by,
+        x: b.x,
+        y: b.y,
+        ...(metal ? { metal: true as const } : {}),
+      });
       continue;
     }
     if (drag > 0) {

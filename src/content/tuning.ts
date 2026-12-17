@@ -65,6 +65,8 @@ export interface VehicleDrive {
   /** Accelerates to full speed once within this many degrees of the wanted heading. */
   alignDegrees: number;
   turretTurnRate: number;
+  /** Maximum aim angle in degrees to either side of the hull. */
+  gunHalfArc?: number;
   /** For run-over and ram damage. */
   weight: number;
 }
@@ -559,6 +561,7 @@ export interface Tuning {
     ramSelfShare: number;
     truck: VehicleDrive;
     tank: VehicleDrive;
+    sidecar: VehicleDrive;
   };
   /** (PHASE12-a) Per-role HP and walking-speed multipliers (sprint multiplies on top). */
   roleStats: Record<RoleId, { hp: number; speed: number }>;
@@ -1219,6 +1222,7 @@ export interface Tuning {
       bazooka: number;
       truck: number;
       tank: number;
+      sidecar: number;
       turret: number;
       vehicle: number;
       mine: number;
@@ -1243,11 +1247,20 @@ export const TERRAIN_SPEED = {
   I: [0.98, 0.87],
 } as const;
 
+export const BLAST_CASUALTY = {
+  mangledRatio: 1.8, // TUNE
+  mangledDamage: 75, // TUNE
+  fragmentedRatio: 4, // TUNE
+  fragmentedDamage: 140, // TUNE
+  directShellLaunchScale: 1.5, // TUNE
+};
+
 export const GROUND_MARKS = {
   footSpacing: meters(0.54), // TUNE
   vehicleSpacing: meters(0.32), // TUNE
   pavedSpacing: meters(1.45), // TUNE
   footOffset: meters(0.12), // TUNE
+  sidecarOffset: meters(0.26), // TUNE
   truckOffset: meters(0.43), // TUNE
   tankOffset: meters(0.56), // TUNE
   maxStep: meters(0.85), // TUNE: ignore discontinuous movement
@@ -1386,6 +1399,7 @@ export const DEFAULT_TUNING: Tuning = {
       shield: { front: 0.8, side: 0, rear: 0, frontArc: 135, rearArc: 0 }, // TUNE [D60], [D70]
       shotgun: all(0.3), // TUNE [D70], [D179]: 0.1 → 0.2 → 0.3, a breacher
       bazooka: NONE,
+      sidecar: all(0.15), // TUNE [D186]
       truck: all(0.6), // TUNE [D70]: 50–75 %
       // TUNE [D70]; [D197]: side 0.99 → 0.97, a rifle's few hundred hits on its flank do tell
       tank: { front: 0.99, side: 0.97, rear: 0.9, frontArc: 180, rearArc: 90 },
@@ -1452,6 +1466,20 @@ export const DEFAULT_TUNING: Tuning = {
       turretTurnRate: 1.4, // TUNE
       weight: 10, // TUNE
     },
+    sidecar: {
+      bodyRadius: meters(0.39), // TUNE
+      maxSpeed: meters(7.5), // TUNE
+      reverseSpeed: meters(2), // TUNE
+      accel: meters(7.5), // TUNE
+      brake: meters(11), // TUNE
+      turnRate: 3.4, // TUNE
+      turnInPlace: false,
+      crawlSpeed: meters(1.4), // TUNE
+      alignDegrees: 24, // TUNE
+      turretTurnRate: 6, // TUNE
+      gunHalfArc: 38, // TUNE [D186]
+      weight: 0.75, // TUNE
+    },
   },
   roleStats: {
     rifleman: { hp: 1, speed: 1 },
@@ -1466,6 +1494,7 @@ export const DEFAULT_TUNING: Tuning = {
     shield: { hp: 1.2, speed: 0.9 }, // TUNE: heavy
     shotgun: { hp: 1.8, speed: 1 }, // TUNE [D61], [D179]: was 1.5; it has to survive the run in
     bazooka: { hp: 1, speed: 0.8 }, // TUNE [D62]: bazookas are heavy
+    sidecar: { hp: 1.6, speed: 1 }, // TUNE [D186]
     truck: { hp: 4, speed: 1 }, // TUNE (driving speed is `drive.truck`)
     tank: { hp: 10, speed: 1 }, // TUNE (driving speed is `drive.tank`)
   },
@@ -1776,6 +1805,7 @@ export const DEFAULT_TUNING: Tuning = {
           bazooka: aura(),
           truck: aura({ innerMeters: 3, outerMeters: 6 }, NO_DANGER),
           tank: aura({ innerMeters: 3, outerMeters: 7 }, NO_DANGER),
+          sidecar: aura({ innerMeters: 2, outerMeters: 5 }, NO_DANGER),
         },
         shieldShare: 0.6, // TUNE
         revealedSeconds: 3, // TUNE
@@ -1959,6 +1989,7 @@ export const DEFAULT_TUNING: Tuning = {
       shield: 10, // TUNE
       shotgun: 10, // TUNE
       bazooka: 12, // TUNE
+      sidecar: 24, // TUNE
       truck: 60, // TUNE
       tank: 120, // TUNE
       turret: 20, // TUNE
@@ -2022,6 +2053,7 @@ export const BLOCK_TUNING = {
       shield: 15, // TUNE
       shotgun: 15, // TUNE
       bazooka: 20, // TUNE
+      sidecar: 24, // TUNE
       truck: 60, // TUNE
       tank: 120, // TUNE
     },
@@ -2092,6 +2124,7 @@ export const BLOCK_TUNING = {
       sniper: 3,
       bazooka: 3,
       mortar: 3,
+      sidecar: 1, // TUNE
       truck: 4,
       tank: 6,
     }, // TUNE (PHASE24: smg 1, starting tech 1)

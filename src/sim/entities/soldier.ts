@@ -12,7 +12,7 @@ import {
   type SpawnPointId,
 } from '../world/map';
 import { roofAt, snowDepth } from '../world/atmosphere';
-import type { EmoteId, RoleId, StanceId } from '../../contracts/mission';
+import type { EmoteId, RoleId, StanceId, VehicleRoleId } from '../../contracts/mission';
 import { roleDef } from '../../content/roles';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
@@ -150,7 +150,7 @@ export interface SoldierState {
   /** Presentation only: direction away from the lethal damage source. */
   deathDirection?: number;
   /** Visual state of infantry remains scattered by an explosion. */
-  blastRemains?: { tick: Tick; direction: number };
+  blastRemains?: { tick: Tick; direction: number; force?: number; severity?: 1 | 2 | 3 };
   /**
    * (03-a) Presentation override for `WorldView.role`. Absent: derived from the flags
    * (controllable → live, interactive → echo, else static). 'live' marks the player's soldier
@@ -241,13 +241,23 @@ export function isExplosiveDeath(cause: string | null | undefined): boolean {
 }
 
 /** (PHASE12-b) Is this role a vehicle ([D63])? */
-export function isVehicleRole(roleId: RoleId | undefined): boolean {
-  return roleId === 'truck' || roleId === 'tank';
+export function isVehicleRole(roleId: RoleId | undefined): roleId is VehicleRoleId {
+  return roleId === 'truck' || roleId === 'tank' || roleId === 'sidecar';
 }
 
 /** (PHASE12-b) A vehicle's driving numbers, or null for a soldier. */
+export function aimWithinVehicleArc(
+  tuning: Tuning,
+  roleId: RoleId | undefined,
+  facing: number,
+  aim: number,
+): boolean {
+  const arc = driveOf(tuning, roleId)?.gunHalfArc;
+  return arc === undefined || Math.abs(wrapAngle(aim - facing)) <= (arc * Math.PI) / 180;
+}
+
 export function driveOf(tuning: Tuning, roleId: RoleId | undefined): VehicleDrive | null {
-  return roleId === 'truck' || roleId === 'tank' ? tuning.drive[roleId] : null;
+  return isVehicleRole(roleId) ? tuning.drive[roleId] : null;
 }
 
 /** (PHASE12-b) Collision radius against walls (a vehicle's body, else the soldier's). */
@@ -420,4 +430,9 @@ function stepVehicleMovement(
   s.y = next.y;
   const tr = d.turretTurnRate * DT;
   dv.turret = wrapAngle(dv.turret + Math.max(-tr, Math.min(tr, wrapAngle(input.aim - dv.turret))));
+  if (d.gunHalfArc !== undefined) {
+    const limit = (d.gunHalfArc * Math.PI) / 180;
+    const offset = wrapAngle(dv.turret - s.facing);
+    dv.turret = wrapAngle(s.facing + Math.max(-limit, Math.min(limit, offset)));
+  }
 }

@@ -3,7 +3,7 @@ import type { EmoteId, RoleId } from '../../contracts/mission';
 import { advance, catchUpCap, createFixedStepper, type FixedStepper } from '../../app/fixed-step';
 import { hashState } from '../../sim/core/hash';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
-import { IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
+import { driveOf, IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
 import { getView, step, type World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
 import { isGroundEvent } from '../../sim/events';
@@ -22,7 +22,7 @@ import { WorldRenderer } from './world-renderer';
 import { arrivalPose, spawnAt } from '../run-in';
 import { ENTRANCE } from '../../content/tuning';
 import type { SpawnPointDef } from '../../sim/world/map';
-import { vehicleMiniature } from '../vehicle-miniatures';
+import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { DEPTH } from '../depth';
 import type { Vec2 } from '../../sim/core/vec';
 import { fitPx, type ImageKey } from '../../content/assets';
@@ -31,7 +31,7 @@ import type { Tape } from '../../sim/tape/tape';
 import { TimeClock } from '../time-clock';
 import { PauseModel } from '../pause-model';
 import type { TimeControls } from '../time-controls';
-import { INFANTRY_BASE_SCALE, INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
+import { INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 
 /** Debug countdown length (PHASE04's lead-in is 5 s too, [D5]). */
 const DEMO_COUNTDOWN_TICKS = 5 * TICKS_PER_SECOND;
@@ -925,9 +925,16 @@ export class BattleScene extends Phaser.Scene {
         }
       }
       if (!at.visible) return;
-      if (vehicle && (roleId === 'truck' || roleId === 'tank')) {
-        const size = this.world.tuning.drive[roleId].bodyRadius * 2 * ENTRANCE.vehicleArtScale;
-        layer('base', vehicle.base, at.facing, depth - 0.1, size);
+      const drive = driveOf(this.world.tuning, roleId);
+      if (vehicle && drive) {
+        const size = vehicleArtSize(drive.bodyRadius, roleId);
+        layer(
+          'shadow',
+          vehicle.shadow,
+          0,
+          depth - 0.2,
+          (size * fitPx(vehicle.shadow)) / fitPx(vehicle.hull),
+        );
         layer('figure', vehicle.hull, at.facing, depth, size);
         if (vehicle.turret) layer('turret', vehicle.turret, at.facing, depth + 0.1, size);
         return;
@@ -944,10 +951,7 @@ export class BattleScene extends Phaser.Scene {
         );
         return;
       }
-      if (mini.base && at.height === 0 && (!at.transport || progress > 0.9)) {
-        layer('base', mini.base, 0, depth - 0.1, diameter * INFANTRY_BASE_SCALE);
-      }
-      layer('figure', mini.figure, at.facing, depth, diameter * INFANTRY_FIGURE_SCALE, figure);
+      layer('figure', mini, at.facing, depth, diameter * INFANTRY_FIGURE_SCALE, figure);
     };
     // The live soldier, until it exists.
     this.runnerPos = null;

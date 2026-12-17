@@ -32,11 +32,12 @@ import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
 import { compareIds } from '../core/ids';
 import { secondsToTicks, type Tick } from '../core/time';
-import { distance, distanceSq, leadPoint, type Vec2 } from '../core/vec';
+import { distance, distanceSq, leadPoint, wrapAngle, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
 import { attackKind, currentSpread, gunOf } from '../combat/guns';
 import { damageShare, WORTH_SHOOTING } from '../combat/armor';
 import {
+  aimWithinVehicleArc,
   driveOf,
   isEligible,
   isOurEligible,
@@ -2703,6 +2704,17 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
   // Holding still steadies the aim: engaging soldiers stand; others move.
   // (2026-12, [D202]) …unless the field sent it to a better spot.
   if (ai.behavior === 'engage' && !ai.peek && !(ai.spot && ai.dest)) move = { x: 0, y: 0 };
+  // A forward-firing vehicle (the sidecar's gun) rolls into the turn while its target is outside
+  // the gun's arc. Steer sideways first when the target is behind it.
+  if (
+    ai.behavior === 'engage' &&
+    live &&
+    !aimWithinVehicleArc(world.tuning, s.roleId, s.facing, aim)
+  ) {
+    const offset = wrapAngle(aim - s.facing);
+    const heading = s.facing + Math.max(-Math.PI / 2, Math.min(Math.PI / 2, offset));
+    move = { x: Math.cos(heading), y: Math.sin(heading) };
+  }
   // (Prototype) Set up (MG / Mortar deployed, Sniper prone) and firing lately: stay set up a while
   // longer rather than be caught packing up in the open. Only a grenade or a bad wound moves it.
   if (
