@@ -1,12 +1,20 @@
 import type Phaser from 'phaser';
-import { isBlastEvent, isGroundEvent, type GroundEvent, type SimEvent } from '../../sim/events';
+import {
+  isBlastEvent,
+  isGroundTrack,
+  isGroundEvent,
+  type GroundEvent,
+  type SimEvent,
+} from '../../sim/events';
 import type { MapDef } from '../../sim/world/map';
 import { GroundScarIndex, type GroundScar } from '../ground-scars';
 import { GroundTrackLayer } from './ground-track-layer';
+import { BattleImpactLayer } from './battle-impact-layer';
 import { DEPTH } from '../depth';
 
 /** The tape owns playback history. Live steps only add the portion they actually simulated. */
 export class GroundScarLayer {
+  private readonly impacts: BattleImpactLayer;
   private readonly tracks: GroundTrackLayer;
   private index: GroundScarIndex;
   private history: readonly GroundEvent[] | null = null;
@@ -21,6 +29,7 @@ export class GroundScarLayer {
   ) {
     this.index = new GroundScarIndex(map);
     this.tracks = new GroundTrackLayer(scene, map);
+    this.impacts = new BattleImpactLayer(scene, map);
   }
 
   startLive(past: readonly GroundEvent[], fromTick: number): void {
@@ -28,6 +37,7 @@ export class GroundScarLayer {
     this.history = null;
     this.liveFrom = fromTick;
     this.tracks.reset();
+    this.impacts.reset();
     for (const event of past) this.add(event);
   }
 
@@ -42,6 +52,7 @@ export class GroundScarLayer {
     if (history !== this.history) {
       this.index = new GroundScarIndex(this.map);
       this.tracks.reset();
+      this.impacts.reset();
       this.history = history;
       this.indexed = 0;
     }
@@ -51,12 +62,14 @@ export class GroundScarLayer {
 
   private add(event: GroundEvent): void {
     if (isBlastEvent(event)) this.index.add(event);
-    else this.tracks.add(event);
+    else if (isGroundTrack(event)) this.tracks.add(event);
+    else this.impacts.add(event);
   }
 
   render(tick: number): void {
     if (!this.history) this.tracks.trim(tick);
     this.tracks.render(tick);
+    this.impacts.render(tick, this.scene.cameras.main.worldView, !this.history);
     const visible = this.index.query(tick, this.scene.cameras.main.worldView);
     if (visible === this.drawn) return;
     const previousLength = this.drawn?.length ?? 0;

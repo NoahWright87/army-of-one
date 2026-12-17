@@ -21,6 +21,7 @@ export type SimEvent =
       hitX: number;
       hitY: number;
       hitId?: string;
+      metal?: true;
       /** (PHASE12-a) The soldier weapon that fired it (recorded with the shot when it matters). */
       weapon?: ShotWeapon;
       /**
@@ -30,7 +31,15 @@ export type SimEvent =
       flying?: true;
     }
   /** (PHASE17) A flying bullet stopped: hit something, or `landed` spent ([D146]). */
-  | { kind: 'bulletStopped'; tick: Tick; by: string; x: number; y: number; landed?: true }
+  | {
+      kind: 'bulletStopped';
+      tick: Tick;
+      by: string;
+      x: number;
+      y: number;
+      landed?: true;
+      metal?: true;
+    }
   /** (PHASE17) A bullet whizzed close past an enemy soldier, fired from (fromX, fromY). */
   | { kind: 'nearMiss'; tick: Tick; target: string; by: string; fromX: number; fromY: number }
   | {
@@ -41,6 +50,8 @@ export type SimEvent =
       by?: string;
       /** (PHASE12-b) Armor stopped most of the hit (a ricochet, [D70]). */
       armored?: true;
+      /** Infantry impact at the time it happened, independent of later tape samples. */
+      wound?: { x: number; y: number; angle: number; force: number; blast: boolean };
     }
   | { kind: 'soldierDied'; tick: Tick; id: SoldierId; cause: string; by?: string }
   | { kind: 'hazardDestroyed'; tick: Tick; id: string; by?: string }
@@ -189,10 +200,20 @@ export function isGroundTrack(event: SimEvent): event is GroundTrackEvent {
   return event.kind === 'groundTrack';
 }
 
-export type GroundEvent = BlastEvent | GroundTrackEvent;
+export type ImpactEvent = Extract<SimEvent, { kind: 'damaged' | 'shotFired' | 'rocketLaunched' }>;
+
+export function isImpactEvent(e: SimEvent): e is ImpactEvent {
+  return (
+    (e.kind === 'damaged' && !!e.wound) ||
+    (e.kind === 'shotFired' && !!e.weapon) ||
+    (e.kind === 'rocketLaunched' && e.shell === true)
+  );
+}
+
+export type GroundEvent = BlastEvent | GroundTrackEvent | ImpactEvent;
 
 export function isGroundEvent(event: SimEvent): event is GroundEvent {
-  return isBlastEvent(event) || isGroundTrack(event);
+  return isBlastEvent(event) || isGroundTrack(event) || isImpactEvent(event);
 }
 
 export type BridgeState = 'down' | 'raising' | 'up' | 'lowering' | 'destroyed';

@@ -1,3 +1,4 @@
+import type { SoldierView } from '../../sim/view';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
 /**
  * Draws a WorldView (+ the static MapDef) with pooled Phaser objects. Read-only with respect to
@@ -70,7 +71,8 @@ import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../ev
 import { rectViewCenter } from '../geometry';
 import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
 import { emptyVisual, soldierVisual } from '../soldier-style';
-import { pilotMiniature, corpsePose } from '../pilot-miniatures';
+import { pilotMiniature } from '../pilot-miniatures';
+import { BLAST_PARTS, blastPartPose, casualtyPose } from '../casualty-pose';
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { INFANTRY_BASE_SCALE, INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 import { flagHeights } from '../../sim/entities/capture-point';
@@ -912,20 +914,21 @@ export class WorldRenderer {
         }
         case 'impact': {
           const row = impactRow(c.x, c.y, c.metal);
+          const impactScale = c.metal ? 0.42 : 0.28;
           const obj = this.effectImages.take();
           obj
             .stop()
             .setTexture(IMPACT_SHEET.key, row * IMPACT_SHEET.columns)
             .setPosition(c.x, c.y)
             .setRotation(0)
-            .setScale(0.28)
+            .setScale(impactScale)
             .setAlpha(1);
           obj.play(impactAnimationKey(row));
           this.effects.push({
             obj,
             startMs: nowMs,
             durationMs: (IMPACT_SHEET.columns / IMPACT_SHEET.frameRate) * 1000,
-            baseScale: 0.28,
+            baseScale: impactScale,
             grow: 0,
             animated: true,
           });
@@ -1389,14 +1392,18 @@ export class WorldRenderer {
       }
       const mini = pilotMiniature(s.roleId, s.role, s.alive);
       const vehicle = vehicleMiniature(s.roleId, s.role, s.alive);
+      const pose = mini && !s.alive ? casualtyPose(s, px, py, r, tick) : null;
       const scattered =
-        mini &&
-        !s.alive &&
-        (s.blastRemains
-          ? s.blastRemains.tick <= tick
-          : s.deathTick === undefined && isExplosiveDeath(s.deathCause));
+        (pose?.severity ?? 0) >= 2 ||
+        (!!pose && s.deathTick === undefined && isExplosiveDeath(s.deathCause));
       const vBody = driveOf(DEFAULT_TUNING, s.roleId)?.bodyRadius ?? 0;
-      const texture = scattered ? 'fx_blast_remains' : (vehicle?.hull ?? mini ?? v.texture);
+      const texture = scattered
+        ? 'fx_blast_remains'
+        : (vehicle?.hull ??
+          (pose && pose.progress < 0.25 && !s.blastRemains
+            ? pilotMiniature(s.roleId, s.role)
+            : mini) ??
+          v.texture);
       const visibility = s.alive
         ? Math.min(
             1,
@@ -1413,11 +1420,17 @@ export class WorldRenderer {
           )
         : 1;
       const opacity = (mini && !s.alive ? Math.max(v.alpha, 0.55) : v.alpha) * visibility;
-      const pose = mini && !s.alive ? corpsePose(px, py, s.deathDirection ?? s.facing, r) : null;
       const figureX = pose?.x ?? px;
-      const figureY = pose?.y ?? py;
-      const figureFacing =
-        (scattered ? s.blastRemains?.direction : undefined) ?? pose?.facing ?? facing;
+      const figureY = (pose?.y ?? py) - (pose?.height ?? 0);
+      const figureFacing = pose?.facing ?? facing;
+      if (pose?.severity === 3) {
+        const center =
+          s.blastRemains?.tick === s.deathTick
+            ? { x: px, y: py }
+            : casualtyPose({ ...s, blastRemains: undefined }, px, py, r, tick);
+        this.drawBlastParts(s, center.x, center.y, tick);
+        continue;
+      }
       const vehicleScale = vehicle ? vehicleArtSize(vBody, s.roleId) / fitPx(vehicle.hull) : 0;
       if (vehicle) {
         v.label = null;
@@ -1451,7 +1464,7 @@ export class WorldRenderer {
           this.miniatureShadows
             .get(s.id)
             .setTexture('mini_shadow_infantry')
-            .setPosition(figureX + shadowDx, figureY + shadowDy)
+            .setPosition(figureX + shadowDx, (pose?.y ?? figureY) + shadowDy)
             .setRotation(0)
             .setScale(scale * (s.alive ? INFANTRY_BASE_SCALE : 0.8))
             .setAlpha(opacity)
@@ -1461,13 +1474,14 @@ export class WorldRenderer {
       const spr = this.soldiers.get(s.id);
       // (06-c) Only touch what changed: most soldiers in a crowd (corpses, statics, waiting
       // echoes) are still, and each setter call stores fresh numbers on the sprite.
-      spr.setTexture(texture).setDepth(v.depth);
+      spr.setTexture(texture).setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
       if (spr.x !== figureX || spr.y !== figureY) spr.setPosition(figureX, figureY);
       if (spr.rotation !== figureFacing) spr.setRotation(figureFacing);
       const scale = vehicle
         ? vehicleScale
         : ((r * 2) / fitPx(texture)) * (mini ? INFANTRY_FIGURE_SCALE : 1);
-      if (spr.scaleX !== scale || spr.scaleY !== scale) spr.setScale(scale);
+      const scaleY = scale * (pose?.scaleY ?? 1);
+      if (spr.scaleX !== scale || spr.scaleY !== scaleY) spr.setScale(scale, scaleY);
       if (spr.alpha !== opacity) spr.setAlpha(opacity);
       // (PHASE12-d) The role icon on the circle, upright so it reads at a glance.
       if (vBody === 0 && s.alive && !mini) {
@@ -1541,6 +1555,32 @@ export class WorldRenderer {
       }
     }
     this.culledSoldiers = culled;
+  }
+
+  private drawBlastParts(s: SoldierView, x: number, y: number, tick: number): void {
+    const g = this.overlayGfx;
+    for (let i = 0; i < BLAST_PARTS; i++) {
+      const part = blastPartPose(s, x, y, tick, i);
+      const cy = part.y - part.height;
+      const ux = Math.cos(part.rotation);
+      const uy = Math.sin(part.rotation);
+      const half = (i < 2 ? 8 : 5.5) * part.size;
+      const width = (i === 0 ? 5 : 3) * part.size;
+      const backX = part.x - ux * half;
+      const backY = cy - uy * half;
+      const tipX = part.x + ux * half;
+      const tipY = cy + uy * half;
+      g.fillStyle(0x290910, 0.32).fillEllipse(part.x, part.y + 3, half * 2, width * 1.4);
+      g.lineStyle(width * 2 + 2, 0x390e11, 0.98).lineBetween(backX, backY, tipX, tipY);
+      g.lineStyle(width * 1.6, i % 2 ? 0x74222a : 0x514735, 1).lineBetween(
+        backX,
+        backY,
+        part.x,
+        cy,
+      );
+      g.fillStyle(0xb32936).fillEllipse(tipX, tipY, width * 1.65, width * 1.4);
+      g.fillStyle(0x851722).fillCircle(tipX + ux * width, tipY + uy * width, width * 0.43);
+    }
   }
 
   /** The camera's world-space view rectangle, grown by `margin`. */
