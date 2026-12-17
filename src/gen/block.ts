@@ -128,7 +128,7 @@ export interface EntranceArrival {
   disembarkSeconds?: number;
 }
 
-const ARRIVAL_KINDS: readonly ArrivalKind[] = ['parachute', 'run', 'road', 'beach'];
+export const ARRIVAL_KINDS: readonly ArrivalKind[] = ['parachute', 'run', 'road', 'beach'];
 
 /** (PHASE25) A stored entrance arrival, checked; anything off is dropped (parachute). */
 export function sanitizeArrival(v: unknown): EntranceArrival | undefined {
