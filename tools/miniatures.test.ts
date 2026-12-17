@@ -60,8 +60,8 @@ const specOf = (file: string): MiniFile => miniatureFiles().find((f) => f.file =
 
 describe('miniature spec', () => {
   it('maps every role to a base shape, and every role is a real role', () => {
-    for (const r of ROLES) expect(BASE_SHAPE_BY_ROLE[r.id], r.id).toBeDefined();
-    expect(Object.keys(BASE_SHAPE_BY_ROLE).sort()).toEqual(ROLES.map((r) => r.id).sort());
+    const basedArtRoles = ROLES.map((r) => r.id).filter((role) => role !== 'sidecar');
+    expect(Object.keys(BASE_SHAPE_BY_ROLE).sort()).toEqual(basedArtRoles.sort());
   });
 
   it('has unique files and keys, and a base for every shape × finish', () => {

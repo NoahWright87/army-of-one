@@ -1,3 +1,4 @@
+import { roleDef } from '../../content/roles';
 /**
  * (PHASE13-c) A quick top-down sketch of a `MapDef` on a 2D canvas: painted ground, walls,
  * water, cover, gates, and what's in it (enemy soldiers by role, turrets, mines, capture points,
@@ -18,6 +19,7 @@ const ROLE_COLOR: Record<string, string> = {
   shield: '#8d99ae',
   shotgun: '#ff7043',
   bazooka: '#ffb300',
+  sidecar: '#ffd54f',
   truck: '#ffd54f',
   tank: '#fff176',
 };
@@ -76,7 +78,7 @@ export function drawMapSketch(ctx: CanvasRenderingContext2D, map: MapDef, k: num
   }
   for (const sq of map.squads ?? []) {
     for (const m of sq.members) {
-      const big = m.role === 'truck' || m.role === 'tank';
+      const big = roleDef(m.role).vehicle !== undefined;
       dot(m.position.x, m.position.y, big ? 4.5 : 2.6, roleColor(m.role));
     }
   }

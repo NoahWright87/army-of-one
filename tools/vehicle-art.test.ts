@@ -34,14 +34,20 @@ describe('vehicle layers', () => {
         `miniatures/${spec.file}`,
       );
   });
-  it('selects faction, live/echo base and turret-free wreck layers', () => {
+  it('selects baseless faction hulls and turret-free wreck layers', () => {
     for (const role of ['truck', 'tank'] as const) {
-      expect(vehicleMiniature(role, 'live', true)?.base).toBe(`mini_base_${role}_gold`);
-      expect(vehicleMiniature(role, 'echo', true)?.base).toBe(`mini_base_${role}_gold_tarnished`);
+      expect(vehicleMiniature(role, 'live', true)).not.toHaveProperty('base');
+      expect(vehicleMiniature(role, 'echo', true)?.hull).toBe(`mini_hull_${role}_ally`);
       expect(vehicleMiniature(role, 'enemy', true)?.hull).toBe(`mini_hull_${role}_enemy`);
       expect(vehicleMiniature(role, 'enemy', false)?.turret).toBeNull();
       expect(vehicleMiniature(role, 'echo', false)?.hull).toBe(`mini_wreck_${role}`);
     }
+    expect(vehicleMiniature('sidecar', 'live', true)).toMatchObject({
+      hull: 'sidecar_ally',
+      turret: null,
+    });
+    expect(vehicleMiniature('sidecar', 'enemy', true)?.hull).toBe('sidecar_enemy');
+    expect(vehicleMiniature('sidecar', 'echo', false)?.wreckTint).toBeDefined();
     expect(vehicleMiniature('rifleman', 'live', true)).toBeNull();
   });
 });

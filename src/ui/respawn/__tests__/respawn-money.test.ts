@@ -51,6 +51,7 @@ describe('respawn money (PHASE11)', () => {
       ['bazooka', '$60', false],
       ['truck', '$120', false],
       ['tank', '$250', false],
+      ['sidecar', '$65', false],
     ]);
     expect(cantAffordText(at(0), 'gunner', { economy: ledger(40) })).toBe(
       'Not enough money at 0:00 (needs $50, $40 to spend)',

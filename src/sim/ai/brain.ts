@@ -32,11 +32,12 @@ import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
 import { compareIds } from '../core/ids';
 import { secondsToTicks, type Tick } from '../core/time';
-import { distance, distanceSq, leadPoint, type Vec2 } from '../core/vec';
+import { distance, distanceSq, leadPoint, wrapAngle, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
 import { attackKind, currentSpread, gunOf } from '../combat/guns';
 import { damageShare, WORTH_SHOOTING } from '../combat/armor';
 import {
+  aimWithinVehicleArc,
   isEligible,
   isOurEligible,
   soldierMaxHp,
@@ -1591,7 +1592,15 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     if (Math.abs(off) > 0.12) fire = false;
   }
   // Holding still steadies the aim: engaging soldiers stand; others move.
-  if (ai.behavior === 'engage') move = { x: 0, y: 0 };
+  if (ai.behavior === 'engage') {
+    move = { x: 0, y: 0 };
+    if (live && !aimWithinVehicleArc(world.tuning, s.roleId, s.facing, aim)) {
+      // Roll into the turn. Steer sideways first when the target is behind the bike.
+      const offset = wrapAngle(aim - s.facing);
+      const heading = s.facing + Math.max(-Math.PI / 2, Math.min(Math.PI / 2, offset));
+      move = { x: Math.cos(heading), y: Math.sin(heading) };
+    }
+  }
   // (07-e) Sprint ([D49]) away from grenades, on a retreat, or to cover while under fire.
   const underFire = tick - ai.hurtTick < secondsToTicks(1.5);
   const sprint =

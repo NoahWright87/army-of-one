@@ -82,15 +82,19 @@ const CASUALTY_Y = 122;
 export const CASUALTY_GALLERY_MAP: MapDef = {
   ...EXPLOSION_GALLERY_MAP,
   id: 'casualty-gallery',
-  width: 720,
+  width: 850,
   height: 280,
-  walls: borderWalls(720, 280),
+  walls: borderWalls(850, 280),
 };
 
-/** Review infantry wounds and both fallen variants through the normal effect and sprite pools. */
+/** Repeatable examples of wounds and explosive deaths through the battle renderer. */
 export function casualtyGalleryView(tick: number): WorldView {
   const view = explosionGalleryView(0);
   view.tick = tick;
+  const cycle = tick - (tick % 180);
+  const phase = tick - cycle;
+  const death = cycle + 32;
+  const strayBlast = cycle + STRAY_BLAST_TICK;
   view.soldiers = [0, 1, 2, 3].map((column): SoldierView => ({
     kind: 'soldier',
     id: 'unit-' + column,
@@ -98,24 +102,50 @@ export function casualtyGalleryView(tick: number): WorldView {
     x: casualtyX(column),
     y: CASUALTY_Y,
     facing: 0,
-    hp: column === 0 ? 70 : 0,
+    hp: column === 0 || phase < 32 ? 70 : 0,
     maxHp: 100,
-    alive: column === 0,
+    alive: column === 0 || phase < 32,
     leadIn: false,
     role: 'enemy',
     roleId: 'rifleman',
-    ...(column > 0 ? { deathTick: 0, deathDirection: 0 } : {}),
-    ...(column === 2 ? { blastRemains: { tick: 0, direction: 0 } } : {}),
-    ...(column === 3 && tick >= STRAY_BLAST_TICK
-      ? { blastRemains: { tick: STRAY_BLAST_TICK, direction: 0.6 } }
+    ...(column > 0 && phase >= 32
+      ? { deathTick: death, deathDirection: column === 1 ? 1.2 : -1.2 }
+      : {}),
+    ...(column === 2 && phase >= 32
+      ? { blastRemains: { tick: death, direction: -1.2, force: 75, severity: 1 } }
+      : {}),
+    ...(column === 3 && tick >= strayBlast
+      ? { blastRemains: { tick: strayBlast, direction: -0.18, force: 500, severity: 3 } }
       : {}),
   }));
-  if (tick % 90 === 10) view.events.push({ kind: 'damaged', tick, target: 'unit-0', amount: 10 });
-  if (tick === STRAY_BLAST_TICK) {
+  if (phase === 10 || phase === 80) {
+    const damage = phase === 10 ? 18 : 75;
+    view.events.push(
+      {
+        kind: 'shotFired',
+        tick,
+        by: 'demo',
+        fromX: 53,
+        fromY: CASUALTY_Y,
+        hitX: casualtyX(0),
+        hitY: CASUALTY_Y,
+        angle: 0,
+        weapon: 'rifle',
+      },
+      {
+        kind: 'damaged',
+        tick,
+        target: 'unit-0',
+        amount: damage,
+        wound: { x: casualtyX(0), y: CASUALTY_Y, angle: 0, force: damage, blast: false },
+      },
+    );
+  }
+  if (tick === strayBlast) {
     view.events.push({
       kind: 'grenadeExploded',
       tick,
-      id: 'stray-blast',
+      id: `stray-blast-${cycle}`,
       by: 'demo',
       x: casualtyX(3) + 16,
       y: CASUALTY_Y,
@@ -128,8 +158,8 @@ export function casualtyGalleryView(tick: number): WorldView {
 }
 
 export const CASUALTY_CAPTIONS = [
-  'Infantry hit',
-  'Fallen soldier',
-  'Blast fatality',
-  'Stray blast after death',
+  'Light and heavy wounds',
+  'Fall',
+  'Blast throw',
+  'Heavy blast',
 ].map((text, column) => ({ x: casualtyX(column), y: CASUALTY_Y + 72, text }));

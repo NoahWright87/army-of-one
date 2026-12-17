@@ -2,10 +2,11 @@
 
 ## Infantry wounds and blast casualties
 
-`blood_splatter.png` is a brief directional infantry hit effect with a budget of 12 pooled
-sprites in view. `blast_remains.png` replaces the ordinary fallen sprite when a blast kills
-infantry or catches an existing corpse. Rewinding restores the earlier pose and ground marks.
-See `?scene=gallery&casualties=1` for the impact, fallen figure, and blast variants.
+Infantry impacts draw seeded, damage-scaled spray and leave smaller entry-side stains and larger
+exit-side stains. Blood and rolling casings follow the battle clock when replayed. Blast casualties
+can retain a fallen figure, land mangled, or scatter into fragments according to overkill. The
+body and fragments are animated from recorded damage with no change to collision or damage.
+Review the effects at `?scene=gallery&casualties=1`.
 
 ## Rewindable ground scars
 

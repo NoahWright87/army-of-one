@@ -12,6 +12,7 @@ export interface Blocker {
   rect: Rect;
   /** Also stops shots/LOS as plain cover (damageable entities are handled by the ray cast). */
   blocksShots: boolean;
+  metal?: true;
 }
 
 /**
@@ -23,7 +24,8 @@ export function dynamicBlockers(world: World): Blocker[] {
   const { map, state: st, tuning } = world;
   const out: Blocker[] = [];
   (map.gates ?? []).forEach((def, i) => {
-    if (!st.gates[i]!.open) out.push({ id: def.id, rect: def.rect, blocksShots: true });
+    if (!st.gates[i]!.open)
+      out.push({ id: def.id, rect: def.rect, blocksShots: true, metal: true });
   });
   (map.bridges ?? []).forEach((def, i) => {
     const b = st.bridges[i]!;
@@ -44,14 +46,19 @@ export function dynamicBlockers(world: World): Blocker[] {
   for (const v of st.vehicles) {
     if (v.state === 'moving') continue;
     const blocksShots = v.state === 'wreck' && tuning.vehicle.wreckBlocksShots;
-    out.push({ id: v.id, rect: vehicleRect(v, lanes[v.lane]!), blocksShots });
+    out.push({ id: v.id, rect: vehicleRect(v, lanes[v.lane]!), blocksShots, metal: true });
   }
   // (PHASE12-b) Destroyed vehicles leave wrecks that block movement and shots ([D67]).
   for (const s of st.soldiers) {
     if (s.alive || !s.drive) continue;
     const d = driveOf(tuning, s.roleId);
     if (d)
-      out.push({ id: `wreck:${s.id}`, rect: squareAround(s, d.bodyRadius), blocksShots: true });
+      out.push({
+        id: `wreck:${s.id}`,
+        rect: squareAround(s, d.bodyRadius),
+        blocksShots: true,
+        metal: true,
+      });
   }
   // (PHASE24, [D183]) Standing sandbags (shots are handled as cover).
   const down = st.coverDestroyed;

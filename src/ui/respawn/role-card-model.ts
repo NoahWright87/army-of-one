@@ -278,10 +278,9 @@ function baseOf(t: Tuning, roleId: RoleId): Base {
   const a = t.armor.roles[roleId];
   const armor = a ? Math.max(a.front, a.side, a.rear) : 0;
   const rs = t.roleStats[roleId];
-  const vehicle = isVehicle(roleId);
-  const walk = vehicle
-    ? t.drive[roleDef(roleId).vehicle === 'tank' ? 'tank' : 'truck'].maxSpeed
-    : t.soldier.speed * rs.speed;
+  const driveRole = roleDef(roleId).vehicle;
+  const vehicle = driveRole !== undefined;
+  const walk = vehicle ? t.drive[driveRole].maxSpeed : t.soldier.speed * rs.speed;
   return {
     hp: t.soldier.maxHp * rs.hp,
     armor,
@@ -294,7 +293,8 @@ function baseOf(t: Tuning, roleId: RoleId): Base {
 const max = (xs: number[]): number => Math.max(1e-9, ...xs);
 
 export function roleCard(t: Tuning, roleId: RoleId): RoleCard {
-  const vehicle = isVehicle(roleId);
+  const driveRole = roleDef(roleId).vehicle;
+  const vehicle = driveRole !== undefined;
   const group = ROLES.filter((r) => isVehicle(r.id) === vehicle).map((r) => baseOf(t, r.id));
   const b = baseOf(t, roleId);
   const hpMax = max(group.map((g) => g.hp));
@@ -302,9 +302,7 @@ export function roleCard(t: Tuning, roleId: RoleId): RoleCard {
   const rangeMax = max(group.map((g) => g.raw.range.max));
   const speedMax = max(group.map((g) => g.sprint));
   const regen = vehicle ? 0 : Math.max(0, t.soldier.regen.perSecond);
-  const drive = vehicle
-    ? t.drive[roleDef(roleId).vehicle === 'tank' ? 'tank' : 'truck']
-    : undefined;
+  const drive = vehicle ? t.drive[driveRole] : undefined;
   return {
     roleId,
     vehicle,

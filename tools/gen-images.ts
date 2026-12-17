@@ -239,6 +239,7 @@ function tile(r: Raster, fn: (x: number, y: number) => Rgba): Raster {
 type PlaceholderImageKey = Exclude<
   ImageKey,
   | `mini_${string}`
+  | `sidecar_${string}`
   | `fx_${string}`
   | `projectile_${string}`
   | `parachute_${string}`
