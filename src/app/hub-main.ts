@@ -95,7 +95,15 @@ export function startHub(deps: HubDeps): void {
       openCampaignMap();
     }
   };
-  const driver = new HubDriver(deps.tuning, leave, role, (id) => party?.canArrive(id) ?? true);
+  const start =
+    new URLSearchParams(window.location.search).get('area') === 'range' ? 'range' : 'lobby';
+  const driver = new HubDriver(
+    deps.tuning,
+    leave,
+    role,
+    (id) => party?.canArrive(id) ?? true,
+    start,
+  );
   let signs: SignpostLayer | null = null;
   const party = deps.partyMenu
     ? coordinatePartyHq(

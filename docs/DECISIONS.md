@@ -1229,6 +1229,15 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   saved ones are listed in the arena as *My arena maps*. Ones the owner hands over go in
   `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
 
+- **[D210] The HQ is an overview of areas you zoom into** (owner, 2026-12). `/` lands on the
+  title and a map of the base split into areas: **Basic training**, the **Firing range**, the
+  **Command post** (indoor HQ: launch skirmishes and campaigns) and the **Workshop** (map editor).
+  Clicking an area shows a card (what it is, one button); the button zooms smoothly into the area,
+  like a campaign level, and opens its page; "← HQ" (or Back) zooms back out of it. The first
+  visit still goes straight to basic training. Areas are data (`src/content/hq-areas.ts`); the page
+  is `src/app/hq-main.ts`. For now the range and the command post are two entrances of the PHASE18
+  HQ map (`?scene=hub&area=range` starts you on the range); see [Q74].
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1632,3 +1641,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   players are manual now, so they must press Z to mount); the lessons need rewriting for stances
   ([D160]: "we'll fix it later").
 - **[Q70] A prone soldier looks standing (PHASE20).** The sprite doesn't change with stance yet.
+- **[Q74] Split the HQ map into one map per area ([D210]).** The owner wants the firing range to be
+  its own map "with more to it" and the command post an indoor map. Today both overview areas open
+  the one PHASE18 HQ map at different spots. Which extras the range gets, and whether the walkable
+  lobby keeps its skirmish/campaign gates or the command post becomes a menu room, are open.

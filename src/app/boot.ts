@@ -20,7 +20,18 @@ const params = new URLSearchParams(window.location.search);
 
 async function boot(): Promise<void> {
   const campaignBattle = params.get('from') === 'campaign' && !campaignFrame();
-  if (params.get('scene') === 'campaign' || campaignBattle) {
+  const landing =
+    !params.has('scene') &&
+    !params.has('screen') &&
+    !params.has('mission') &&
+    !params.has('autoplay') &&
+    !params.has('stress') &&
+    !window.location.hash.includes('replay=');
+  if (landing) {
+    // [D210] The HQ overview: pick an area of the base and zoom into it. Plain DOM, no Phaser.
+    const m = await import('./hq-main');
+    m.startHqOverview(document.getElementById('ui-root') ?? document.body);
+  } else if (params.get('scene') === 'campaign' || campaignBattle) {
     // (PHASE13-d) The campaign map: plain DOM, no Phaser.
     const m = await import('./campaign-main');
     m.startCampaignMap(
