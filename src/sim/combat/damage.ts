@@ -118,6 +118,7 @@ export function blastSoldiers(
   amount: number,
   by: string,
   cause: string,
+  directId?: string,
 ): boolean {
   const { tick, soldiers } = world.state;
   const offset = world.tuning.soldier.spriteRadius * CORPSE_OFFSET_RADII;
@@ -127,7 +128,7 @@ export function blastSoldiers(
   for (const soldier of soldiers) {
     if (soldier.alive) {
       if (isEligible(soldier) && distanceSq(soldier, center) <= radiusSq) {
-        damageSoldier(world, soldier, amount, by, cause, center);
+        damageSoldier(world, soldier, amount, by, cause, center, cause, soldier.id === directId);
         if (soldier.blastRemains?.tick === tick) scattered = true;
       }
       continue;

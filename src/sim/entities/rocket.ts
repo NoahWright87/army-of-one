@@ -142,7 +142,8 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
     if (s) damageSoldier(world, s, rt.directDamage, r.by, cause, c, cause, true);
   }
   // The blast hurts everyone in it: friendly fire ([D62]).
-  if (blastSoldiers(world, c, rt.blastRadius, rt.blastDamage, r.by, cause)) blast.crater = true;
+  if (blastSoldiers(world, c, rt.blastRadius, rt.blastDamage, r.by, cause, directId))
+    blast.crater = true;
   blastCover(world, c, rt.blastRadius, rt.hazardDamage, cause, r.by); // [Q40]
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (rt.blastRadius + extra) ** 2;
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
