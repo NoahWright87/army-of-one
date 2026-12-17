@@ -1229,6 +1229,39 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   saved ones are listed in the arena as *My arena maps*. Ones the owner hands over go in
   `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
 
+## Arrivals (owner session 2026-12, PHASE25)
+
+- **[D210] Entrances say how reinforcements arrive** (owner, 2026-12). Each entrance in the map
+  editor has a type: **parachute** (the default), **run in**, **road** or **beach landing**, an
+  **entry line** (where they come from; it may run off the block, which means the map's edge, not
+  enemy ground) and a **width** (the drop circle's radius for parachutes, the lane's width
+  otherwise). Campaign spawns are the blocks' entrances with these settings; a captured exit
+  uses the settings of the entrance it sits on. Supersedes [D112]'s "parachute when there is no
+  authored entrance": the unlocks it describes (supply door, AA, beachhead) stay as built on
+  mission 5 and are not extended here. The old **objective** item is retired: capture points
+  make spawns; destroyable objectives come later.
+- **[D211] Rides run on two gaps** (owner, 2026-12). Each entrance has a **vehicle gap** (between
+  trucks, boats and vehicles driving in) and a **disembark gap** (between soldiers getting off
+  one ride). A soldier joins the earliest ride that still has a seat, filling it front to back;
+  otherwise a new ride comes at the next vehicle slot. Example (2 s, 0.5 s): a Tank at 0:00; a
+  soldier → truck at 0:02, off at 0:02; another → same truck, off 0:02.5; a sidecar at 0:04;
+  another soldier → the same truck, off 0:03. A ride leaves after its last seat's turn, filled
+  or not. Echoes never move: new soldiers fit around them. The plain spawn gap stays per
+  entrance (default as before) for parachutes and run-ins.
+- **[D212] Who can arrive how** (owner, 2026-12). Parachute: infantry only; vehicles are greyed
+  out there ("Not available for airdrop"). Run in: soldiers on foot, vehicles drive themselves.
+  Road: soldiers by truck (4 seats), vehicles drive themselves. Beach: soldiers by boat (6
+  seats); a Gun truck or sidecar takes a boat to itself; a Tank can't land by boat. Control
+  starts when the soldier is off the ride (or lands, or ends the run).
+- **[D213] Arrivals spread out** (owner, 2026-12). Soldiers no longer all appear on one spot:
+  parachutists land around the drop circle, run-ins and vehicles spread across the lane, and
+  each new boat lands at its own place along the beach, then backs out.
+- **[D214] Spread in a planned order** (owner, 2026-12). Spots are taken in a fixed order that
+  jumps back and forth across the width (a 10-wide beach: 0, 7, 4, 1, 8, …), so it looks random
+  but two arrivals close in time never share a spot and replays always match.
+- **[D215] No enemy reinforcements** (owner, 2026-12). Arrival rules are for the player's side;
+  battles don't respawn enemies (the HQ drill is a demo that will go).
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
