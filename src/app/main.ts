@@ -161,7 +161,7 @@ import {
 import { browserStorage } from './storage';
 import { SEED_TAG_SETTING, seedTagSettingDef, seedTagText, showSeedTag } from '../ui/hud/seed-tag';
 import { buildInfo } from './build-info';
-import { campaignFrame, type BattleProjection } from './campaign-frame';
+import { campaignFrame, hqFrame, type BattleProjection } from './campaign-frame';
 
 export const SETTINGS_STORAGE_KEY = 'army-of-one.settings.v1';
 
@@ -266,6 +266,15 @@ function openHub(): void {
     window.sessionStorage.removeItem(BT_ACTIVE_KEY); // leaving ends basic training in progress
   } catch {
     // fine
+  }
+  // [D210] An area of the HQ overview: fly back out to it.
+  const hq = hqFrame();
+  if (hq) {
+    const projection = campaignProjection();
+    game.loop.sleep();
+    game.sound?.stopAll();
+    hq.returnToMap(projection);
+    return;
   }
   const url = new URL(window.location.href);
   const dev = url.searchParams.get('dev');
@@ -687,6 +696,24 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
   u.searchParams.set('go', '1');
   window.location.replace(u.toString());
 } else if (mode === 'hub') {
+  // [D210] Shown inside the HQ overview: the first painted frame lines up with its board, and a
+  // way back out.
+  const hq = hqFrame();
+  if (hq) {
+    const firstHubFrame = () => {
+      const projection = campaignProjection();
+      if (!projection) return;
+      game.events.off(Phaser.Core.Events.POST_RENDER, firstHubFrame);
+      game.loop.sleep();
+      hq.ready(projection, () => game.loop.wake());
+    };
+    game.events.on(Phaser.Core.Events.POST_RENDER, firstHubFrame);
+    const back = el('button', undefined, str('hub.back'));
+    back.style.cssText =
+      'position:fixed;z-index:21;top:44px;left:50%;transform:translateX(-50%);font:14px system-ui,sans-serif;color:#e7e9ec;background:#181c21;border:1px solid #59626e;border-radius:4px;padding:5px 12px;cursor:pointer;min-height:44px;touch-action:manipulation';
+    back.onclick = openHub;
+    uiRoot.append(back);
+  }
   startHub({
     game,
     tuning: gameTuning(),
@@ -803,7 +830,7 @@ async function startGame(): Promise<void> {
   countdown.setPlacement('upper');
   const store = scenarioMap || party ? new MemoryStore() : await openBestStore();
 
-  const frame = campaignBattle ? campaignFrame() : undefined;
+  const frame = campaignBattle ? campaignFrame() : hqFrame();
   function returnToCampaign(): void {
     if (!frame) {
       openCampaignMap();

@@ -1,12 +1,24 @@
 /**
- * The HQ overview ([D210]): the landing page is a map of the base, split into areas you click,
- * read about and zoom into, like campaign levels. Each area opens its own page.
+ * The HQ overview ([D210]): the landing page is a board of the base's real maps, seen from far
+ * above like the campaign map. Areas are parts of it you click, read about and zoom into; the
+ * zoom lands on the area's own map, as a campaign level's does.
  *
- * Plain data. Rects are in overview units (the board is HQ_BOARD wide and tall, scaled to fit).
+ * Plain data, in world units. Each map sits on the board at `at`; an area is a rect of the board.
  */
+import { BT_H, BT_W } from './maps/basic-training';
+import { HUB_H, HUB_W } from './hub';
 import type { StringKey } from './strings';
 
 export type HqAreaId = 'training' | 'range' | 'command' | 'workshop';
+/** Which real map an area opens (null: a page with no map). */
+export type HqMapId = 'training' | 'hub';
+
+export interface HqRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 export interface HqArea {
   id: HqAreaId;
@@ -14,25 +26,48 @@ export interface HqArea {
   infoKey: StringKey;
   goKey: StringKey;
   icon: string;
-  /** Where it sits on the overview board. */
-  rect: { x: number; y: number; w: number; h: number };
-  /** Ground colour of the area (placeholder art). */
-  color: string;
+  /** Where it is on the board. */
+  rect: HqRect;
+  /** The map it lands on, and the map point the camera starts near (before the page reports it). */
+  map: HqMapId | null;
+  aim?: { x: number; y: number };
   /** Query string of the page it opens (`dev` is kept). */
   query: Record<string, string>;
 }
 
-export const HQ_BOARD = { w: 1000, h: 640 };
+/** Where each map lies on the board. */
+export const HQ_MAPS: Record<HqMapId, { x: number; y: number; w: number; h: number }> = {
+  training: { x: 0, y: 0, w: BT_W, h: BT_H },
+  hub: { x: BT_W + 600, y: 1400, w: HUB_W, h: HUB_H },
+};
+
+const hub = HQ_MAPS.hub;
+/** The hub map's split between the indoor HQ (top) and the range (below). */
+const RANGE_TOP = 1160;
+
+export const HQ_BOARD = { w: hub.x + hub.w, h: BT_H };
 
 export const HQ_AREAS: readonly HqArea[] = [
+  {
+    id: 'training',
+    nameKey: 'hq.area.training',
+    infoKey: 'hq.area.training.info',
+    goKey: 'hq.area.training.go',
+    icon: '🪖',
+    rect: { ...HQ_MAPS.training },
+    map: 'training',
+    aim: { x: BT_W / 2, y: BT_H - 600 },
+    query: { mission: 'basic-training', go: '1' },
+  },
   {
     id: 'command',
     nameKey: 'hq.area.command',
     infoKey: 'hq.area.command.info',
     goKey: 'hq.area.command.go',
     icon: '🏛',
-    rect: { x: 380, y: 70, w: 260, h: 200 },
-    color: '#5b5f63',
+    rect: { x: hub.x, y: hub.y, w: hub.w, h: RANGE_TOP },
+    map: 'hub',
+    aim: { x: 1200, y: 640 },
     query: { scene: 'hub' },
   },
   {
@@ -41,19 +76,10 @@ export const HQ_AREAS: readonly HqArea[] = [
     infoKey: 'hq.area.range.info',
     goKey: 'hq.area.range.go',
     icon: '🎯',
-    rect: { x: 360, y: 330, w: 300, h: 250 },
-    color: '#7a6a45',
+    rect: { x: hub.x, y: hub.y + RANGE_TOP, w: hub.w, h: hub.h - RANGE_TOP },
+    map: 'hub',
+    aim: { x: 1200, y: 1270 },
     query: { scene: 'hub', area: 'range' },
-  },
-  {
-    id: 'training',
-    nameKey: 'hq.area.training',
-    infoKey: 'hq.area.training.info',
-    goKey: 'hq.area.training.go',
-    icon: '🪖',
-    rect: { x: 60, y: 150, w: 240, h: 380 },
-    color: '#4f6b3c',
-    query: { mission: 'basic-training', go: '1' },
   },
   {
     id: 'workshop',
@@ -61,14 +87,12 @@ export const HQ_AREAS: readonly HqArea[] = [
     infoKey: 'hq.area.workshop.info',
     goKey: 'hq.area.workshop.go',
     icon: '🛠',
-    rect: { x: 720, y: 200, w: 220, h: 200 },
-    color: '#4c5a6e',
+    rect: { x: hub.x + 400, y: hub.y + hub.h + 500, w: 1600, h: 1100 },
+    map: null,
     query: { scene: 'editor' },
   },
 ];
 
-/** Overview zoom timings. */
 export const HQ_CAMERA = {
-  zoomMs: 900, // TUNE: flight into / out of an area
-  fadeMs: 250, // TUNE: last part of the flight fades to the page colour
+  zoomMs: 900, // TUNE: flight into a page with no map (the workshop)
 };

@@ -4,6 +4,7 @@
  * there is to do. Signs with choices carry buttons; picking a skirmish or a campaign opens a gate
  * you walk out of.
  */
+import { pageWindow } from './campaign-frame';
 import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
 import type Phaser from 'phaser';
 import { fitPx } from '../content/assets';
@@ -88,7 +89,7 @@ export function startHub(deps: HubDeps): void {
       } catch {
         // just this visit
       }
-      window.location.assign(pageUrl({ mission: skirmish.id, go: '1' }));
+      pageWindow().location.assign(pageUrl({ mission: skirmish.id, go: '1' }));
     }
     if (id === 'campaign' && campaign) {
       if (campaign === 'new') createCampaign();
@@ -142,7 +143,8 @@ export function startHub(deps: HubDeps): void {
       return [
         {
           label: str('hub.btn.watch', { label }),
-          run: () => window.location.assign(pageUrl({ scene: 'title' }, `#replay=${e.packed}`)),
+          run: () =>
+            pageWindow().location.assign(pageUrl({ scene: 'title' }, `#replay=${e.packed}`)),
         },
       ];
     });
@@ -295,7 +297,7 @@ export function startHub(deps: HubDeps): void {
         return null;
     }
   };
-  const go = (p: Record<string, string>) => window.location.assign(pageUrl(p));
+  const go = (p: Record<string, string>) => pageWindow().location.assign(pageUrl(p));
   const pickSkirmish = (id: string, label: string) => {
     skirmish = { id, label };
     party?.pick({ door: 'skirmish', mission: id, label });

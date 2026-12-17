@@ -1230,10 +1230,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
 
 - **[D210] The HQ is an overview of areas you zoom into** (owner, 2026-12). `/` lands on the
-  title and a map of the base split into areas: **Basic training**, the **Firing range**, the
+  title and a board of the base's real maps, drawn like the campaign map (you see each map's
+  outline before going in), split into areas: **Basic training**, the **Firing range**, the
   **Command post** (indoor HQ: launch skirmishes and campaigns) and the **Workshop** (map editor).
-  Clicking an area shows a card (what it is, one button); the button zooms smoothly into the area,
-  like a campaign level, and opens its page; "← HQ" (or Back) zooms back out of it. The first
+  Clicking an area shows a card (what it is, one button); the button flies into the area's map
+  with the campaign's own camera flight (`CampaignFlight`; the page loads in an iframe and its
+  first frame lines up with the board), and "← HQ" flies back out. The first
   visit still goes straight to basic training. Areas are data (`src/content/hq-areas.ts`); the page
   is `src/app/hq-main.ts`. For now the range and the command post are two entrances of the PHASE18
   HQ map (`?scene=hub&area=range` starts you on the range); see [Q74].

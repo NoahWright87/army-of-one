@@ -134,8 +134,9 @@ npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
 ```
 
-In the browser: `/` is the HQ overview ([D210]: the title and a map of areas — basic training,
-firing range, command post, workshop — you click and zoom into; `src/app/hq-main.ts`,
+In the browser: `/` is the HQ overview ([D210]: the title over the base's real maps, split into areas — basic
+training, firing range, command post, workshop — you click and fly into with the campaign's
+camera flight (pages load in an iframe, `&from=hq`, `hqFrame()`); `src/app/hq-main.ts`,
 `src/content/hq-areas.ts`). `?scene=hub` is the walkable HQ (PHASE18, [D153]; `&area=range` starts
 on the range); signs with buttons start the campaign or a skirmish. `?scene=title` is the old title menu and the game flow (title →
 respawn screen → lead-in → battle → …, PHASE04); `?mission=<id>` also goes to the game
