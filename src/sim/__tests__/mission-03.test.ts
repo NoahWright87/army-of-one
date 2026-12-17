@@ -388,7 +388,7 @@ describe('mission-03 bots', () => {
     const again = new ArmyBuilder({ map: MISSION_03, tuning: T, seed: 7, lifeSeconds: [10, 30] });
     again.growTo(15);
     expect(again.observations.at(-1)!.lanes).toEqual(last.lanes);
-  }, 20_000); // Two full army builds can exceed the default timeout on CI.
+  }, 60_000); // Two full army builds can exceed the default timeout on CI.
 });
 
 describe('mission-03 road patrol (PHASE12-d, [D75])', () => {

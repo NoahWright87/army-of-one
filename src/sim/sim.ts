@@ -60,6 +60,7 @@ import {
   gunOf,
   mountTicksNeeded,
   stanceBonus,
+  gunArc,
   swapProgress,
 } from './combat/guns';
 import { simPerf } from './perf';
@@ -609,6 +610,7 @@ function aimView(
   braceAim?: number;
   loadout?: LoadoutView;
   gun?: SoldierView['gun'];
+  arc?: { center: number; half: number };
 } {
   const live =
     s.alive &&
@@ -633,6 +635,8 @@ function aimView(
   }
   // The aim bonus applies: the reticle goes cyan ([D40]).
   if (stanceBonus(world, s, s.facing) > 0) out.mounted = true;
+  const arc = gunArc(world, s);
+  if (arc) out.arc = { center: arc.center, half: arc.half };
   if (s.settled !== undefined) {
     out.steady = true;
     // (PHASE18) Braced on cover ([D158]): the camera looks further.

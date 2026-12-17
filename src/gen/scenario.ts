@@ -40,6 +40,12 @@ export function scenarioMap(
 ): MapDef | undefined {
   const spawns = block.items.flatMap((i) => (i.kind === 'spawn' ? [i] : []));
   if (spawns.length === 0 || spawns.some((s) => spawnBlocked(block, s.at))) return undefined;
+  return scenarioContent(block, id, nameKey);
+}
+
+/** (2026-12, [D209]) The map of a scenario or an arena map, spawns or not. */
+export function scenarioContent(block: BlockDef, id: string, nameKey = 'scenario.title'): MapDef {
+  const spawns = block.items.flatMap((i) => (i.kind === 'spawn' ? [i] : []));
   const cs = scenarioCellSize(block);
   const { width, height } = scenarioExtent(block);
   const cols = blockCols(block);

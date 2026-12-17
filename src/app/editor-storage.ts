@@ -255,3 +255,28 @@ export function worldLevelMissionId(
     ...lv.conditions,
   });
 }
+
+/** (2026-12, [D209]) The arena's stored setup (`startArena` in main.ts). */
+export const ARENA_SETUP_KEY = 'army-of-one.arena.v1';
+
+/** (2026-12, [D209]) Makes `doc` the arena's map in its stored setup (the rest kept). */
+export function writeArenaMap(doc: BlockDef): void {
+  const s = storage();
+  if (!s) return;
+  let cfg: Record<string, unknown> = {};
+  try {
+    const raw = s.getItem(ARENA_SETUP_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object') cfg = parsed as Record<string, unknown>;
+  } catch {
+    // a fresh setup
+  }
+  cfg.map = doc;
+  delete cfg.terrain;
+  delete cfg.size;
+  try {
+    s.setItem(ARENA_SETUP_KEY, JSON.stringify(cfg));
+  } catch {
+    // full: nothing to do
+  }
+}

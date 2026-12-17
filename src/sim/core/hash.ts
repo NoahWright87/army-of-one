@@ -24,9 +24,11 @@ export function hashState(value: unknown): string {
       case 'boolean':
         return feed(v ? 't' : 'f');
       case 'object': {
-        if (Array.isArray(v)) {
+        // Arrays and typed arrays (the AI's heat maps) alike.
+        if (Array.isArray(v) || ArrayBuffer.isView(v)) {
           feed('[');
-          v.forEach(visit);
+          const a = v as unknown as ArrayLike<number>;
+          for (let i = 0; i < a.length; i++) visit(a[i]);
           return feed(']');
         }
         feed('{');

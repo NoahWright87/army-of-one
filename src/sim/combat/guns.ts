@@ -321,9 +321,59 @@ function snapToCover(world: World, s: SoldierState): void {
 const standUp = (s: SoldierState): void => {
   delete s.stance;
   delete s.settled;
+  delete s.arcCenter;
   s.mountTicks = 0;
   s.braceId = null;
 };
+
+/**
+ * (2026-12, [D198]) The arc a set-up gun covers: a deployed Machine Gunner or a prone Sniper (on
+ * its rifle). null: free aim (standing, braced, the Mortar, vehicles).
+ */
+export function gunArc(
+  world: World,
+  s: SoldierState,
+): { center: number; half: number; turn: number } | null {
+  const a = world.tuning.stance.arc;
+  if (!a.enabled || s.drive) return null;
+  const w = roleDef(s.roleId).weapon;
+  let turn: number;
+  if (s.settled === 'deployed' && w === 'mg') turn = a.mgTurnDegrees;
+  else if (s.settled === 'prone' && w === 'sniper' && !s.sidearm) turn = a.proneTurnDegrees;
+  else return null;
+  if (s.arcCenter === undefined) return null;
+  return {
+    center: s.arcCenter,
+    half: (a.degrees * Math.PI) / 360,
+    turn: (turn * Math.PI) / 180 / 60,
+  };
+}
+
+/**
+ * (2026-12, [D198]) Where a set-up gun really points this tick: within its arc. Aiming past the
+ * edge swings the mount that way (`stance.arc.*TurnDegrees` per second); it keeps firing.
+ */
+export function arcAim(world: World, s: SoldierState, aim: number): number {
+  const w = roleDef(s.roleId).weapon;
+  const arcs =
+    (s.settled === 'deployed' && w === 'mg') ||
+    (s.settled === 'prone' && w === 'sniper' && !s.sidearm);
+  if (!arcs) {
+    delete s.arcCenter;
+    return aim;
+  }
+  s.arcCenter ??= aim;
+  const arc = gunArc(world, s);
+  if (!arc) return aim;
+  const off = Math.atan2(Math.sin(aim - arc.center), Math.cos(aim - arc.center));
+  if (Math.abs(off) <= arc.half) return aim;
+  const past = Math.abs(off) - arc.half;
+  const step = Math.min(arc.turn, past) * Math.sign(off);
+  const c = arc.center + step;
+  s.arcCenter = Math.atan2(Math.sin(c), Math.cos(c));
+  const edge = s.arcCenter + arc.half * Math.sign(off);
+  return Math.atan2(Math.sin(edge), Math.cos(edge));
+}
 
 /**
  * One tick of stance and weapon choice ([D40], [D59], [D158], PHASE20 [D160]).

@@ -8,11 +8,15 @@
  * Cancel). Play this block plays the draft; Play a random level uses saved blocks only.
  * `&open=<id>` opens a block on arrival (the world map viewer's "Open in editor").
  */
+import { OFFICIAL_ARENAS } from '../content/arenas';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
+import { terrainDoc } from '../gen/arena-doc';
+import { ARENA_TERRAINS } from '../gen/arena-terrain';
 import { str, type StringKey } from '../content/strings';
 import {
   blocksToBundle,
   blockToJson,
+  isArenaDoc,
   isScenario,
   newBlock,
   parseBlock,
@@ -33,6 +37,7 @@ import {
   readDraft,
   readLibrary,
   readPlayBudget,
+  writeArenaMap,
   writeDraft,
   writeLibrary,
   writePlayBudget,
@@ -47,8 +52,10 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   const lib = readLibrary();
   // The old scenario editor's single draft joins My blocks & scenarios (once).
   if (migrateScenarioDraft(lib)) writeLibrary(lib);
-  const officialIds = new Set(OFFICIAL_BLOCKS.map((b) => b.id));
-  const official = (id: string) => OFFICIAL_BLOCKS.find((b) => b.id === id);
+  // (2026-12, [D209]) Official arena maps open like official blocks.
+  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS];
+  const officialIds = new Set(OFFICIAL.map((b) => b.id));
+  const official = (id: string) => OFFICIAL.find((b) => b.id === id);
   const mine = (id: string) => lib.blocks.find((b) => b.id === id);
   const taken = (id: string, except?: string) =>
     officialIds.has(id) || lib.blocks.some((b) => b.id === id && b.id !== except);
@@ -144,7 +151,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
 
   const go = (set: Record<string, string>) => {
     const url = new URL(window.location.href);
-    for (const k of ['scene', 'mission', 'open', 'pool']) url.searchParams.delete(k);
+    for (const k of ['scene', 'mission', 'open', 'pool', 'arena']) url.searchParams.delete(k);
     for (const [k, v] of Object.entries(set)) url.searchParams.set(k, v);
     url.hash = '';
     window.location.assign(url.toString());
@@ -200,6 +207,11 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
         );
         load(layoutToBlock(scenarioTemplate(template), id, name), { kind: 'new', id });
       }),
+    openArenaTemplate: (terrain) =>
+      guard(() => {
+        const id = freeId(`arena-${terrain}`);
+        load(terrainDoc(terrain, id, str(`arena.terrain.${terrain}`)), { kind: 'new', id });
+      }),
     download: () => {
       const blob = new Blob([blockToJson(model.block)], { type: 'application/json' });
       const a = document.createElement('a');
@@ -243,7 +255,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
       });
     },
     library: () => ({
-      official: OFFICIAL_BLOCKS,
+      official: OFFICIAL,
       custom: lib.blocks,
       current: draft.source,
     }),
@@ -307,6 +319,12 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
       }),
     play: () => {
       writeDraft(draft);
+      if (isArenaDoc(model.block)) {
+        // (2026-12, [D209]) Into the arena's setup as its map, then over there.
+        writeArenaMap(model.block);
+        go({ scene: 'arena' });
+        return;
+      }
       if (isScenario(model.block)) {
         if (saveScenarioPreview(model.block)) go({ mission: SCENARIO_PREVIEW_ID });
         else window.alert(str('scenario.previewFailed'));
@@ -322,6 +340,14 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
     },
   });
 
+  // (2026-12, [D209]) `&arena=<layout>`: the arena's ✏️ on a built-in layout.
+  const layout = ARENA_TERRAINS.find((k) => k === params?.get('arena'));
+  if (layout) {
+    guard(() => {
+      const id = freeId(`arena-${layout}`);
+      load(terrainDoc(layout, id, str(`arena.terrain.${layout}`)), { kind: 'new', id });
+    });
+  }
   const wanted = params?.get('open');
   if (wanted && wanted !== draft.source.id) guard(() => openById(wanted));
   (window as unknown as { __aoo?: unknown }).__aoo = { editor: model, view, library: lib };

@@ -115,6 +115,8 @@ export interface SoldierView {
   braceAim?: number;
   /** (PHASE20) Live soldier: the stance and weapon icons ([D160]). */
   loadout?: LoadoutView;
+  /** (2026-12, [D198]) Live soldier with a set-up gun: the arc it covers (centre, half width). */
+  arc?: { center: number; half: number };
 }
 
 /** (07-c) A grenade in flight ([D37]). */

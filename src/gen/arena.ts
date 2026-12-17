@@ -7,7 +7,15 @@
  */
 import { DIFFICULTY } from '../content/difficulty';
 import { ROLES } from '../content/roles';
-import { DEFAULT_TUNING, WEATHER_TUNING, withTuning, type Tuning } from '../content/tuning';
+import {
+  DEFAULT_TUNING,
+  mergeDeep,
+  WEATHER_TUNING,
+  withTuning,
+  type AiTactics,
+  type DeepPartial,
+  type Tuning,
+} from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
 import { createRng, nextFloat } from '../sim/core/rng';
 import { secondsToTicks, type Tick } from '../sim/core/time';
@@ -23,6 +31,15 @@ import {
   type WeatherKind,
 } from '../sim/world/map';
 import { generateWeather } from './weather';
+import { isArenaDoc, parseBlockObject, type BlockDef } from './block';
+import { scenarioContent, scenarioExtent } from './scenario';
+import { arenaMines, arenaTerrain, ARENA_TERRAINS, type ArenaTerrain } from './arena-terrain';
+import { coveredFrom, type Behavior } from '../sim/ai/brain';
+import { forgetTeamTuning } from '../sim/ai/field';
+import type { SimEvent } from '../sim/events';
+import { driveOf, isEligible } from '../sim/entities/soldier';
+
+export { ARENA_TERRAINS, type ArenaTerrain };
 
 export type ArenaPreset = 'human' | 'easy' | 'normal' | 'hard';
 export const ARENA_PRESETS: readonly ArenaPreset[] = ['human', 'easy', 'normal', 'hard'];
@@ -30,6 +47,18 @@ export const ARENA_PRESETS: readonly ArenaPreset[] = ['human', 'easy', 'normal',
 export interface ArenaSide {
   preset: ArenaPreset;
   units: Partial<Record<RoleId, number>>;
+  /**
+   * Squad tactics (`tuning.ai.tactics`, at the preset's difficulty). Default on ([D201]); false:
+   * the old AI, to compare against.
+   */
+  tactics?: boolean;
+  /** (Prototype) Tactics knobs on top of the preset's (the CLI's `--tac`, for trying ideas). */
+  tacticsTuning?: Partial<AiTactics>;
+  /**
+   * Dug in: it holds its ground (never moves, only turns and shoots) in a line behind sandbags
+   * just in front of its start. For attack-into-a-position tests (a minefield, an MG nest).
+   */
+  dugIn?: boolean;
 }
 
 /** A placed piece: cover of a material, or a rock (a solid wall). */
@@ -60,7 +89,24 @@ export const ARENA_WEATHER = [
   'snow',
 ] as const satisfies readonly ('clear' | WeatherKind)[];
 
+/** Small: one screen; large: about 2.6× the ground, for long sight lines and flanking room. */
+export type ArenaSize = 'small' | 'large';
+export const ARENA_SIZES: Readonly<Record<ArenaSize, { w: number; h: number }>> = {
+  small: { w: 1600, h: 1000 },
+  large: { w: 2600, h: 1600 }, // TUNE
+};
+
 export interface ArenaConfig {
+  size?: ArenaSize;
+  /** A whole layout (woods, a town, …), the same on both halves. Default open. */
+  terrain?: ArenaTerrain;
+  /**
+   * (2026-12, [D209]) An arena map made in the editor (`kind: 'arena'`): its ground and pieces
+   * replace `terrain` and `size` (the arena's own spots scale to its size).
+   */
+  map?: BlockDef;
+  /** Minefields: only the left (blue) side sets them off (the map's mines are the enemy's). */
+  mines?: BarrierSides;
   weather?: (typeof ARENA_WEATHER)[number];
   water?: 'liquid' | 'frozen';
   roof?: BarrierSides;
@@ -68,6 +114,23 @@ export interface ArenaConfig {
   right: ArenaSide;
   /** Each kind of barrier, on neither, one or both halves (at its fixed spots). */
   barriers: Partial<Record<ArenaPiece['kind'], BarrierSides>>;
+  /** (2026-12) The Tuning tab's changes to the tactics AI (heat map included), for one or both sides. */
+  tune?: ArenaTune;
+}
+
+/** (2026-12) Values changed by hand in the arena's Tuning tab, on top of each side's preset. */
+export interface ArenaTune {
+  tactics: DeepPartial<AiTactics>;
+  /** Which side's soldiers use them (default both: the other side keeps its preset's). */
+  sides?: 'both' | 'left' | 'right';
+}
+
+/** The tuning a side's soldiers get from the Tuning tab (none if it isn't for that side). */
+export function sideTune(cfg: ArenaConfig, side: 'left' | 'right'): DeepPartial<AiTactics> {
+  const t = cfg.tune;
+  if (!t) return {};
+  const sides = t.sides ?? 'both';
+  return sides === 'both' || sides === side ? t.tactics : {};
 }
 
 /**
@@ -99,14 +162,29 @@ export const BARRIER_SPOTS: Readonly<Record<ArenaPiece['kind'], readonly ArenaPi
   bunkerWindow: [],
 };
 
-/** The barrier pieces a setup puts on the field. */
+/** The arena's width and height for a setup, and its scale from the small one. */
+export function arenaDims(cfg: Pick<ArenaConfig, 'size' | 'map'>): {
+  w: number;
+  h: number;
+  sx: number;
+  sy: number;
+} {
+  const { w, h } = cfg.map
+    ? (({ width, height }) => ({ w: width, h: height }))(scenarioExtent(cfg.map))
+    : ARENA_SIZES[cfg.size ?? 'small'];
+  return { w, h, sx: w / ARENA_W, sy: h / ARENA_H };
+}
+
+/** The barrier pieces a setup puts on the field (spots spread out with the arena's size). */
 export function arenaPieces(cfg: ArenaConfig): ArenaPiece[] {
+  const { w, sx, sy } = arenaDims(cfg);
   const out: ArenaPiece[] = [];
   for (const kind of BARRIER_KINDS) {
     const sides = cfg.barriers?.[kind] ?? 'none';
-    for (const p of BARRIER_SPOTS[kind]) {
+    for (const p0 of BARRIER_SPOTS[kind]) {
+      const p = { ...p0, x: p0.x * sx, y: p0.y * sy };
       if (sides === 'left' || sides === 'both') out.push(p);
-      if (sides === 'right' || sides === 'both') out.push({ ...p, x: ARENA_W - p.x });
+      if (sides === 'right' || sides === 'both') out.push({ ...p, x: w - p.x });
     }
   }
   return out;
@@ -124,10 +202,27 @@ export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConf
     if (BARRIER_SIDES.includes(v as BarrierSides)) barriers[k] = v as BarrierSides;
   }
   const weather = ARENA_WEATHER.find((kind) => kind === o.weather) ?? fallback.weather;
+  const size = (['small', 'large'] as const).find((k) => k === o.size);
+  const terrain = ARENA_TERRAINS.find((k) => k === o.terrain);
+  const mines = BARRIER_SIDES.find((k) => k === o.mines && k !== 'none');
+  const parsed = o.map && typeof o.map === 'object' ? parseBlockObject(o.map) : null;
+  const map = parsed?.ok && isArenaDoc(parsed.block) ? parsed.block : undefined;
+  const tune =
+    o.tune && typeof o.tune === 'object' && o.tune.tactics && typeof o.tune.tactics === 'object'
+      ? {
+          tactics: o.tune.tactics,
+          ...(o.tune.sides === 'left' || o.tune.sides === 'right' ? { sides: o.tune.sides } : {}),
+        }
+      : undefined;
   return {
+    ...(tune ? { tune } : {}),
     left: side(o.left, fallback.left),
     right: side(o.right, fallback.right),
     barriers,
+    ...(size && size !== 'small' ? { size } : {}),
+    ...(terrain && terrain !== 'open' ? { terrain } : {}),
+    ...(map ? { map } : {}),
+    ...(mines ? { mines } : {}),
     weather,
     water: o.water === 'liquid' || o.water === 'frozen' ? o.water : undefined,
     roof: o.roof === true ? 'both' : BARRIER_SIDES.find((side) => side === o.roof),
@@ -151,6 +246,53 @@ export const ARENA_RALLY: readonly Vec2[] = [
   { x: ARENA_W - 500, y: ARENA_H - 325 },
   { x: ARENA_W / 2, y: ARENA_H / 2 },
 ];
+/** The rally points for an arena of this size: the small X, spread out, moved off anything solid. */
+export function arenaRally(
+  cfg: Pick<ArenaConfig, 'size' | 'map'>,
+  solids: readonly Rect[] = [],
+): Vec2[] {
+  const { sx, sy } = arenaDims(cfg);
+  return ARENA_RALLY.map((p) => clearSpot({ x: p.x * sx, y: p.y * sy }, solids));
+}
+
+/** The nearest point to `p` (on rings around it) with nothing solid within 28 units. */
+function clearSpot(p: Vec2, solids: readonly Rect[]): Vec2 {
+  const free = (q: Vec2) =>
+    !solids.some(
+      (r) => q.x > r.x - 28 && q.x < r.x + r.w + 28 && q.y > r.y - 28 && q.y < r.y + r.h + 28,
+    );
+  if (free(p)) return p;
+  for (let r = 24; r <= 240; r += 24) {
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const q = { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+      if (free(q)) return q;
+    }
+  }
+  return p;
+}
+
+/** Where each side's formation starts (its centre x), and the ground kept clear around it. */
+export function arenaHome(cfg: Pick<ArenaConfig, 'size' | 'map'>, side: 'left' | 'right'): number {
+  const { w, sx } = arenaDims(cfg);
+  return side === 'left' ? 260 * sx : w - 260 * sx;
+}
+
+export function formationZone(
+  cfg: Pick<ArenaConfig, 'size' | 'map'>,
+  side: 'left' | 'right',
+): Rect {
+  const { h } = arenaDims(cfg);
+  const x = arenaHome(cfg, side);
+  return { x: x - 150, y: h / 2 - 240, w: 300, h: 480 };
+}
+
+/** How long a fight may run before it's a draw: longer on the large field. */
+export function arenaMaxTicks(cfg: Pick<ArenaConfig, 'size' | 'map'>): Tick {
+  const { w, h } = arenaDims(cfg);
+  return secondsToTicks(w * h > ARENA_W * ARENA_H * 1.5 ? 300 : 180);
+}
+
 /** Most soldiers per side. */
 export const ARENA_MAX_PER_SIDE = 40;
 
@@ -158,7 +300,41 @@ export const ARENA_MAX_PER_SIDE = 40;
  * The AI skill for a preset. HUMAN: the player's stats, no AI handicaps (sees as far as the
  * screen, reacts like a person, aims straight, no burst pauses). CPU: the difficulty's tuning.
  */
-export function presetSkill(p: ArenaPreset): Partial<Tuning['ai']> {
+export function presetSkill(
+  p: ArenaPreset,
+  tactics = false,
+  more: Partial<AiTactics> = {},
+  /** (2026-12) The Tuning tab's values, merged in last (deeply). */
+  tune: DeepPartial<AiTactics> = {},
+): Partial<Tuning['ai']> {
+  const diff = DIFFICULTY[p === 'human' ? 'normal' : p].tuning.ai?.tactics ?? {};
+  const tac: AiTactics = {
+    ...mergeDeep(DEFAULT_TUNING.ai.tactics, diff),
+    ...more,
+    enabled: tactics,
+  };
+  return { ...presetBase(p), tactics: { ...mergeDeep(tac, tune), enabled: tactics } };
+}
+
+/** (2026-12) A side's AI skill in this setup (its preset, its knobs, the Tuning tab's values). */
+export function sideSkill(cfg: ArenaConfig, side: 'left' | 'right'): Partial<Tuning['ai']> {
+  const s = cfg[side];
+  return presetSkill(s.preset, s.tactics ?? true, s.tacticsTuning, sideTune(cfg, side));
+}
+
+/**
+ * (2026-12) The Tuning tab, live: gives a running fight's squads the setup's current skill (the
+ * heat map's own settings are read afresh). The fight carries on; only the AI's numbers change.
+ */
+export function retuneArenaWorld(world: World, cfg: ArenaConfig): void {
+  for (const sq of world.map.squads ?? []) {
+    if (sq.id !== 'left' && sq.id !== 'right') continue;
+    (sq as { skill?: Partial<Tuning['ai']> }).skill = sideSkill(cfg, sq.id);
+  }
+  forgetTeamTuning(world);
+}
+
+function presetBase(p: ArenaPreset): Partial<Tuning['ai']> {
   if (p === 'human') {
     return {
       sightRange: 900, // TUNE: about what a player sees on screen
@@ -168,7 +344,8 @@ export function presetSkill(p: ArenaPreset): Partial<Tuning['ai']> {
       burstPauseSeconds: 0,
     };
   }
-  return { ...(DIFFICULTY[p].tuning.ai ?? {}) };
+  const { tactics: _tactics, ...rest } = DIFFICULTY[p].tuning.ai ?? {};
+  return rest as Partial<Tuning['ai']>;
 }
 
 /** The arena's world tuning: everyone awake from the start. */
@@ -194,37 +371,121 @@ function pieceRect(p: ArenaPiece): Rect {
 }
 
 /** Grid positions for `n` soldiers in a block centred at x, facing the other side. */
-function formation(n: number, cx: number, rng: ReturnType<typeof createRng>): Vec2[] {
+/**
+ * A side's starting block, roomy enough that nobody starts touching: soldiers ~1.3 m apart,
+ * vehicles a body's width apart (they used to start bumper to bumper and ram each other).
+ */
+function formation(
+  roles: readonly RoleId[],
+  cx: number,
+  cy: number,
+  rng: ReturnType<typeof createRng>,
+): Vec2[] {
+  const n = roles.length;
   const rows = Math.max(1, Math.ceil(Math.sqrt(n * 1.6)));
   const cols = Math.ceil(n / rows);
-  const gap = 46;
+  let body = 0;
+  for (const r of roles) body = Math.max(body, driveOf(DEFAULT_TUNING, r)?.bodyRadius ?? 0);
+  const gap = body > 0 ? body * 2 + 40 : 58;
   const out: Vec2[] = [];
   for (let i = 0; i < n; i++) {
     const c = Math.floor(i / rows);
     const r = i % rows;
     out.push({
       x: cx + (c - (cols - 1) / 2) * gap + (nextFloat(rng) - 0.5) * 16,
-      y: ARENA_H / 2 + (r - (rows - 1) / 2) * gap + (nextFloat(rng) - 0.5) * 16,
+      y: cy + (r - (rows - 1) / 2) * gap + (nextFloat(rng) - 0.5) * 16,
     });
   }
   return out;
 }
 
+/**
+ * A dug-in side: soldiers in columns of up to 8, the front column just behind a wall of sandbags
+ * (vertical pieces, end to end), all facing the other side (`dir` +1: right).
+ */
+function dugInLine(
+  n: number,
+  home: number,
+  cy: number,
+  dir: 1 | -1,
+): { line: Vec2[]; sandbags: Rect[] } {
+  const gap = 46;
+  const rows = Math.min(8, n);
+  const cols = Math.ceil(n / rows);
+  const front = home + dir * ((cols - 1) / 2) * gap;
+  const line: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = Math.floor(i / rows);
+    const r = i % rows;
+    line.push({ x: front - dir * c * gap, y: cy + (r - (rows - 1) / 2) * gap });
+  }
+  const top = cy - ((rows - 1) / 2) * gap - 40;
+  const bottom = cy + ((rows - 1) / 2) * gap + 40;
+  const x = front + dir * 34 - 11;
+  const sandbags: Rect[] = [];
+  for (let y = top; y < bottom; y += 92)
+    sandbags.push({ x, y, w: 22, h: Math.min(90, bottom - y) });
+  return { line, sandbags };
+}
+
 /** The arena's map: an open field, the pieces, and one squad per side (formations jittered by seed). */
 export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
   const rng = createRng(seed >>> 0);
+  const { w: W, h: H, sx, sy } = arenaDims(cfg);
+  // (2026-12, [D209]) An editor-made arena map: its own walls (border included), ground and
+  // pieces; spawns, squads and objectives in it are the arena's to place.
+  const doc = cfg.map ? scenarioContent(cfg.map, 'dev-arena', 'arena.title') : undefined;
+  const terrain = doc
+    ? {
+        walls: doc.walls,
+        cover: doc.cover ?? [],
+        concealment: doc.concealment ?? [],
+        roofs: doc.roofs ?? [],
+      }
+    : arenaTerrain(cfg.terrain ?? 'open', W, H, [
+        formationZone(cfg, 'left'),
+        formationZone(cfg, 'right'),
+      ]);
+  const cover: CoverDef[] = [...terrain.cover];
+  // Dug-in sides: a line of soldiers behind a line of sandbags.
+  const rolesOf = (side: 'left' | 'right'): RoleId[] => {
+    const out: RoleId[] = [];
+    for (const r of ROLES) for (let k = 0; k < (cfg[side].units[r.id] ?? 0); k++) out.push(r.id);
+    return out.slice(0, ARENA_MAX_PER_SIDE);
+  };
+  const dugLines = new Map<'left' | 'right', Vec2[]>();
+  for (const side of ['left', 'right'] as const) {
+    const n = rolesOf(side).length;
+    if (!cfg[side].dugIn || n === 0) continue;
+    const { line, sandbags } = dugInLine(n, arenaHome(cfg, side), H / 2, side === 'left' ? 1 : -1);
+    dugLines.set(side, line);
+    sandbags.forEach((rect, i) =>
+      cover.push({ id: `dug-${side}-${i}`, rect, material: 'sandbags' }),
+    );
+  }
+  const walls: Rect[] = doc ? [...terrain.walls] : [...borderWalls(W, H), ...terrain.walls];
+  arenaPieces(cfg).forEach((p, i) => {
+    if (p.kind === 'rock') walls.push(pieceRect(p));
+    else cover.push({ id: `piece-${i}`, rect: pieceRect(p), material: p.kind });
+  });
+  const water: Rect[] = [
+    ...(doc?.water ?? []),
+    ...(cfg.water ? [{ x: 355 * sx, y: 260 * sy, w: 65, h: 480 * sy }] : []),
+  ];
+  const solids = [...walls, ...cover.map((c) => c.rect), ...water];
+  const rally = arenaRally(cfg, solids);
   const squad = (side: 'left' | 'right'): SquadDef | null => {
     const s = cfg[side];
-    const roles: RoleId[] = [];
-    for (const r of ROLES) for (let k = 0; k < (s.units[r.id] ?? 0); k++) roles.push(r.id);
-    const list = roles.slice(0, ARENA_MAX_PER_SIDE);
+    const list = rolesOf(side);
     if (list.length === 0) return null;
-    const home = side === 'left' ? 260 : ARENA_W - 260;
-    const at = formation(list.length, home, rng);
+    const placed = dugLines.get(side) ?? formation(list, arenaHome(cfg, side), H / 2, rng);
+    // On a drawn map the formation may land on something solid: step off it.
+    const at = doc ? placed.map((p) => clearSpot(p, solids)) : placed;
     return {
       id: side,
       ...(side === 'left' ? { team: 'player' as const } : {}),
-      skill: presetSkill(s.preset),
+      ...(s.dugIn ? { hold: true as const } : {}),
+      skill: sideSkill(cfg, side),
       members: list.map((role, i) => ({
         role,
         position: at[i]!,
@@ -233,38 +494,45 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
       order: { kind: 'guard' },
       // (PHASE24) Both sides roam the same points: an X from corner to corner through the
       // middle. They meet by sight, as in a real level.
-      rally: ARENA_RALLY.map((p) => ({ ...p })),
+      rally: rally.map((p) => ({ ...p })),
     };
   };
-  const cover: CoverDef[] = [];
-  const walls: Rect[] = [...borderWalls(ARENA_W, ARENA_H)];
-  arenaPieces(cfg).forEach((p, i) => {
-    if (p.kind === 'rock') walls.push(pieceRect(p));
-    else cover.push({ id: `piece-${i}`, rect: pieceRect(p), material: p.kind });
-  });
   const weather =
     cfg.weather && cfg.weather !== 'clear'
-      ? generateWeather(cfg.weather, `arena:${seed}`, ARENA_W, ARENA_H)
+      ? generateWeather(cfg.weather, `arena:${seed}`, W, H)
       : undefined;
   if (weather?.kind === 'thunderstorm') {
     weather.openingStrikeTick = secondsToTicks(WEATHER_TUNING.arenaOpeningStrikeSeconds);
   }
-  const leftRoof = { x: 520, y: 425, w: 250, h: 150 };
-  const roofs: Rect[] = [];
+  const leftRoof = { x: 520 * sx, y: 500 * sy - 75, w: 250, h: 150 };
+  const roofs: Rect[] = [...terrain.roofs];
   if (cfg.roof === 'left' || cfg.roof === 'both') roofs.push(leftRoof);
   if (cfg.roof === 'right' || cfg.roof === 'both') {
-    roofs.push({ ...leftRoof, x: ARENA_W - leftRoof.x - leftRoof.w });
+    roofs.push({ ...leftRoof, x: W - leftRoof.x - leftRoof.w });
   }
+  const mineSolids = [...walls, ...cover.map((c) => c.rect)];
+  const mines = [
+    ...(doc?.mines ?? []),
+    ...(cfg.mines === 'left' || cfg.mines === 'both' ? arenaMines('left', W, H, mineSolids) : []),
+    ...(cfg.mines === 'right' || cfg.mines === 'both' ? arenaMines('right', W, H, mineSolids) : []),
+  ];
+  // What the drawn map brings besides (ground, mist, gates, raised ground, ladders, props…).
+  const extra: Partial<MapDef> = doc ? { ...doc } : {};
+  for (const k of ['squads', 'capturePoints', 'turrets', 'spawnPoints', 'mines'] as const)
+    delete extra[k];
   return {
+    ...extra,
     id: 'dev-arena',
     nameKey: 'arena.title',
-    width: ARENA_W,
-    height: ARENA_H,
+    width: W,
+    height: H,
     walls,
-    water: cfg.water ? [{ x: 355, y: 260, w: 65, h: 480 }] : [],
+    water,
     ...(cfg.water === 'frozen' ? { ice: true } : {}),
     ...(roofs.length ? { roofs } : {}),
     cover,
+    ...(terrain.concealment.length ? { concealment: terrain.concealment } : {}),
+    ...(mines.length ? { mines } : {}),
     ...(weather ? { weather } : {}),
     // Unused (nobody deploys here), but every map has one.
     spawnPoints: [
@@ -316,22 +584,30 @@ export function arenaState(world: World, maxTicks: Tick = secondsToTicks(180)): 
 }
 
 export function createArenaWorld(cfg: ArenaConfig, seed = 0, base?: Tuning): World {
-  const w = createWorld(arenaMap(cfg, seed), arenaTuning(base));
+  // (2026-12) The Tuning tab's values for both sides are the map's own too (its grid, how often
+  // soldiers write their presence).
+  const both = cfg.tune && (cfg.tune.sides ?? 'both') === 'both';
+  const tuning = both
+    ? withTuning(arenaTuning(base), { ai: { tactics: cfg.tune!.tactics } })
+    : arenaTuning(base);
+  const w = createWorld(arenaMap(cfg, seed), tuning);
   // Everyone awake and thinking from the first tick: no staggered wake-ups.
   // (PHASE24) Each soldier heads for a random rally point at GO (seeded), so both sides spread out
   // and run into each other.
   const rng = createRng((seed ^ 0x5eed) >>> 0);
+  const rally = w.map.squads?.[0]?.rally ?? [];
+  const mid = w.map.width / 2;
   for (const s of w.state.soldiers) {
-    if (!s.ai) continue;
+    if (!s.ai || rally.length === 0) continue;
     s.ai.awake = true;
     s.ai.nextThink = 0;
     // A point on its own half or the middle: the far corners are past the AI's path search.
-    const near = ARENA_RALLY.map((p, k) => k).filter(
-      (k) => k === ARENA_RALLY.length - 1 || ARENA_RALLY[k]!.x < ARENA_W / 2 === s.x < ARENA_W / 2,
-    );
+    const near = rally
+      .map((p, k) => k)
+      .filter((k) => k === rally.length - 1 || rally[k]!.x < mid === s.x < mid);
     const i = near[Math.min(near.length - 1, Math.floor(nextFloat(rng) * near.length))]!;
     s.ai.roamIdx = i;
-    s.ai.roamSpot = { ...ARENA_RALLY[i]! };
+    s.ai.roamSpot = { ...rally[i]! };
     s.ai.loiterUntil = undefined;
     s.ai.planTick = -secondsToTicks(60); // plan the first path at once
   }
@@ -339,19 +615,159 @@ export function createArenaWorld(cfg: ArenaConfig, seed = 0, base?: Tuning): Wor
 }
 
 /** One arena tick: the plain sim, no arena-only AI (PHASE24: the old enemy radar is gone). */
-export function arenaStep(world: World): void {
-  step(world, NO_INPUT);
+export function arenaStep(world: World): readonly SimEvent[] {
+  return step(world, NO_INPUT);
 }
 
 const NO_INPUT = new Map();
 
+/**
+ * What one side did in a fight, for judging the AI (the CLI prints these): how it spent its time
+ * once it knew of a foe, how closely it bunched, and how it died.
+ */
+export interface ArenaSideStats {
+  /** Soldier-seconds in each behaviour while a foe was known (seen or heard of, recently). */
+  behavior: Partial<Record<Behavior, number>>;
+  /** Sum and count of samples of the distance to the nearest living squadmate, in contact. */
+  spacingSum: number;
+  spacingN: number;
+  /** Samples (in contact) with a squadmate within 1.5 m: one blast could take both. */
+  huddled: number;
+  deaths: number;
+  /** Deaths to grenades, rockets, shells, mortar rounds and mines. */
+  blastDeaths: number;
+  /** Ticks on which one blast killed two or more of this side. */
+  multiKills: number;
+  /** Shots, throws and launches. */
+  shots: number;
+  /** Damage dealt to the other side. */
+  damage: number;
+  /** Deaths by role. */
+  deathsByRole: Partial<Record<string, number>>;
+  /** Hits on the other side (damage events). */
+  hits: number;
+  /** Shots fired with no foe in view in the last half second (covering / blind fire). */
+  blindShots: number;
+  /** Samples (in contact) in cover from the foe it knows of. */
+  covered: number;
+}
+
+export interface ArenaStats {
+  left: ArenaSideStats;
+  right: ArenaSideStats;
+}
+
+export function emptyArenaStats(): ArenaStats {
+  const side = (): ArenaSideStats => ({
+    behavior: {},
+    spacingSum: 0,
+    spacingN: 0,
+    huddled: 0,
+    deaths: 0,
+    blastDeaths: 0,
+    multiKills: 0,
+    shots: 0,
+    damage: 0,
+    deathsByRole: {},
+    hits: 0,
+    blindShots: 0,
+    covered: 0,
+  });
+  return { left: side(), right: side() };
+}
+
+const SAMPLE_TICKS = 15;
+const BLAST = /grenade|rocket|shell|mortar|mine|blast|explo/;
+
+/** Adds one tick of a fight to the stats (call after each `arenaStep`). */
+export function recordArenaStats(
+  world: World,
+  events: readonly SimEvent[],
+  stats: ArenaStats,
+): void {
+  const st = world.state;
+  const sideOf = (id: string | undefined): 'left' | 'right' | null => {
+    if (!id) return null;
+    const s = st.soldiers.find((o) => o.id === id);
+    if (!s?.ai) return null;
+    return s.team === 'enemy' ? 'right' : 'left';
+  };
+  const blastKills = { left: 0, right: 0 };
+  for (const e of events) {
+    if (e.kind === 'soldierDied') {
+      const side = sideOf(e.id);
+      if (!side) continue;
+      const s = stats[side];
+      s.deaths++;
+      const role = st.soldiers.find((o) => o.id === e.id)?.roleId ?? 'rifleman';
+      s.deathsByRole[role] = (s.deathsByRole[role] ?? 0) + 1;
+      if (BLAST.test(e.cause)) {
+        s.blastDeaths++;
+        blastKills[side]++;
+      }
+    } else if (e.kind === 'damaged') {
+      const by = sideOf(e.by);
+      const to = sideOf(e.target);
+      if (by && to && by !== to) {
+        stats[by].damage += e.amount;
+        stats[by].hits++;
+      }
+    } else if (
+      e.kind === 'shotFired' ||
+      e.kind === 'grenadeThrown' ||
+      e.kind === 'rocketLaunched'
+    ) {
+      const id = 'by' in e ? e.by : undefined;
+      const by = sideOf(id);
+      if (by) {
+        stats[by].shots++;
+        const ai = st.soldiers.find((o) => o.id === id)?.ai;
+        if (ai && !(ai.lastSeen && ai.targetId && st.tick - ai.lastSeen.tick <= 30)) {
+          stats[by].blindShots++;
+        }
+      }
+    }
+  }
+  for (const side of ['left', 'right'] as const)
+    if (blastKills[side] >= 2) stats[side].multiKills++;
+  if (st.tick % SAMPLE_TICKS !== 0) return;
+  const dt = SAMPLE_TICKS / 60;
+  const alive = st.soldiers.filter((s) => s.ai && isEligible(s));
+  for (const s of alive) {
+    const ai = s.ai!;
+    const contact = !!ai.lastSeen && st.tick - ai.lastSeen.tick <= secondsToTicks(4);
+    if (!contact) continue;
+    const side = s.team === 'enemy' ? 'right' : 'left';
+    const out = stats[side];
+    out.behavior[ai.behavior] = (out.behavior[ai.behavior] ?? 0) + dt;
+    if (coveredFrom(world, s, ai.lastSeen!)) out.covered++;
+    let nearest = Infinity;
+    for (const o of alive) {
+      if (o === s || o.team !== s.team) continue;
+      nearest = Math.min(nearest, Math.hypot(o.x - s.x, o.y - s.y));
+    }
+    if (nearest < Infinity) {
+      out.spacingSum += nearest;
+      out.spacingN++;
+      if (nearest < 66) out.huddled++;
+    }
+  }
+}
+
 /** Plays one arena fight headless to the end (or `maxTicks`, a draw). */
-export function runArena(cfg: ArenaConfig, seed = 0, maxTicks = secondsToTicks(180)): ArenaState {
-  const w = createArenaWorld(cfg, seed);
+export function runArena(
+  cfg: ArenaConfig,
+  seed = 0,
+  maxTicks = arenaMaxTicks(cfg),
+  stats?: ArenaStats,
+  base?: Tuning,
+): ArenaState {
+  const w = createArenaWorld(cfg, seed, base);
   for (;;) {
     const st = arenaState(w, maxTicks);
     if (st.winner) return st;
-    arenaStep(w);
+    const events = arenaStep(w);
+    if (stats) recordArenaStats(w, events, stats);
   }
 }
 
@@ -367,12 +783,18 @@ export interface ArenaBatch {
 }
 
 /** `runs` fights with the formations jittered by seed: win rates. */
-export function runArenaBatch(cfg: ArenaConfig, runs: number, firstSeed = 1): ArenaBatch {
+export function runArenaBatch(
+  cfg: ArenaConfig,
+  runs: number,
+  firstSeed = 1,
+  stats?: ArenaStats,
+  base?: Tuning,
+): ArenaBatch {
   const out: ArenaBatch = { runs, left: 0, right: 0, draws: 0, meanSeconds: 0, meanSurvivors: 0 };
   let survivors = 0;
   let wins = 0;
   for (let k = 0; k < runs; k++) {
-    const r = runArena(cfg, firstSeed + k);
+    const r = runArena(cfg, firstSeed + k, arenaMaxTicks(cfg), stats, base);
     if (r.winner === 'left') out.left++;
     else if (r.winner === 'right') out.right++;
     else out.draws++;

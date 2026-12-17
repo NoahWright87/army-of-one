@@ -168,16 +168,20 @@ const EDGE_BLOCKING: ReadonlySet<ItemKind> = new Set([
   'target',
 ]);
 
-/** A block (stitched into generated levels) or a scenario (a whole map, played as is). */
-export type DocKind = 'block' | 'scenario';
+/**
+ * A block (stitched into generated levels), a scenario (a whole map, played as is) or an arena
+ * map (a scenario the dev arena fights on, [D209]: its ground and pieces; the arena brings the
+ * soldiers, so spawns, squads and objectives in it are ignored).
+ */
+export type DocKind = 'block' | 'scenario' | 'arena';
 
 export interface BlockDef {
   v: typeof BLOCK_VERSION;
   id: string;
   /** Author-facing name (shown in the editor, not in the game). */
   name: string;
-  /** A scenario; absent for a block. */
-  kind?: 'scenario';
+  /** A scenario or an arena map; absent for a block. */
+  kind?: 'scenario' | 'arena';
   /** (PHASE13) A player start (levels grow from it) or an enemy HQ (the objective). */
   role?: BlockRole;
   /**
@@ -202,7 +206,10 @@ export interface BlockDef {
 }
 
 export const docKind = (b: BlockDef): DocKind => b.kind ?? 'block';
-export const isScenario = (b: BlockDef) => b.kind === 'scenario';
+/** A scenario or an arena map: a whole map of any size, edited the same way. */
+export const isScenario = (b: BlockDef) => b.kind === 'scenario' || b.kind === 'arena';
+/** (2026-12, [D209]) An arena map. */
+export const isArenaDoc = (b: BlockDef) => b.kind === 'arena';
 export const blockCols = (b: BlockDef) => b.ground[0]?.length ?? 0;
 export const blockRows = (b: BlockDef) => b.ground.length;
 
@@ -338,7 +345,7 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
       }
     }
   }
-  if (scenario) {
+  if (scenario && !isArenaDoc(block)) {
     const spawns = block.items.filter((i) => i.kind === 'spawn');
     if (spawns.length === 0) out.push({ key: 'editor.problem.noSpawn' });
     for (const sp of spawns) {
@@ -519,7 +526,7 @@ export function parseBlockObject(raw: unknown): ParseResult {
     return { ok: false, key: 'editor.load.notBlock' };
   }
   if (
-    (b.kind !== undefined && b.kind !== 'scenario') ||
+    (b.kind !== undefined && b.kind !== 'scenario' && b.kind !== 'arena') ||
     (b.cellSize !== undefined && !(Number.isSafeInteger(b.cellSize) && b.cellSize > 0)) ||
     (b.extent !== undefined && !validExtent(b.extent, b.cellSize, cols, b.ground.length)) ||
     !b.items.every((i) => {

@@ -666,7 +666,6 @@ const game = new Phaser.Game({
     textLabScene,
   ],
 });
-if (mode === 'arena') void startArena();
 if (mode === 'textlab') void startTextLab();
 /**
  * (PHASE18) The very first visit goes to basic training. After that `/` is the HQ, graduated or
@@ -1847,7 +1846,9 @@ async function startArena(): Promise<void> {
   hud.setVisible(false);
   const { ArenaPanel } = await import('../ui/arena/arena-panel');
   const arena = await import('../gen/arena');
-  const KEY = 'army-of-one.arena.v1';
+  const { OFFICIAL_ARENAS } = await import('../content/arenas');
+  const { readLibrary, ARENA_SETUP_KEY: KEY } = await import('./editor-storage');
+  const { isArenaDoc } = await import('../gen/block');
   const defaults: ArenaConfig = {
     weather: 'clear',
     left: { preset: 'human', units: { rifleman: 1 } },
@@ -1887,6 +1888,15 @@ async function startArena(): Promise<void> {
         arenaScene.loadFight(panel.config, seed);
       },
       speed: (x) => arenaScene.setSpeed(x),
+      heat: (view) => arenaScene.setHeat(view),
+      tune: (c) => {
+        try {
+          window.localStorage.setItem(KEY, JSON.stringify(c));
+        } catch {
+          // this page only
+        }
+        arenaScene.retune(c);
+      },
       auto: (on) => {
         autoRepeat = on;
         tally = { left: 0, right: 0, draws: 0 };
@@ -1897,6 +1907,16 @@ async function startArena(): Promise<void> {
         new Promise((resolve) =>
           setTimeout(() => resolve(arena.runArenaBatch(panel.config, n, seed * 1000)), 30),
         ),
+      maps: () => ({
+        official: OFFICIAL_ARENAS,
+        mine: readLibrary().blocks.filter(isArenaDoc),
+      }),
+      editMap: (what) => {
+        const u = new URL(href('editor'));
+        if ('terrain' in what) u.searchParams.set('arena', what.terrain);
+        else u.searchParams.set('open', what.map.id);
+        window.location.assign(u.toString());
+      },
     },
     [
       { label: str('dev.arena'), href: href('arena'), here: true },

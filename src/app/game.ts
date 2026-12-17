@@ -1133,7 +1133,7 @@ export class GameController {
 
   /** Saves the tape (deflated) when it changed since the last save. */
   private async saveTape(): Promise<void> {
-    const sig = `${this.tape.length}:${this.tape.start}:${this.tape.end}`;
+    const sig = `${this.tape.rev}:${this.tape.length}:${this.tape.start}:${this.tape.end}`;
     if (sig === this.tapeSaved || this.tape.length === 0) return;
     this.tapeSaved = sig;
     const frames = this.tape.all();
@@ -1149,7 +1149,7 @@ export class GameController {
       if (t.v !== 1 || !Array.isArray(t.frames) || t.frames.length === 0) return false;
       this.tape = new Tape(t.frames);
       this.keepTapeUntil = this.tape.end ?? -1;
-      this.tapeSaved = `${this.tape.length}:${this.tape.start}:${this.tape.end}`;
+      this.tapeSaved = `${this.tape.rev}:${this.tape.length}:${this.tape.start}:${this.tape.end}`;
       return true;
     } catch (e) {
       this.log(`Tape unreadable (${String(e)})`);

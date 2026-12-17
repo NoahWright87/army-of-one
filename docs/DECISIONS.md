@@ -279,6 +279,9 @@ revise with justification in a PR).
   (How it works: [Q39].)
 - **[D66] Vehicles run people over,** ours included. The damage comes from speed and weight: the
   tank crushes slowly, the truck has to hit hard and only hurts at low speed.
+- **[D192] Vehicles bumping each other (2026-12).** Vehicles on the same side only hurt each
+  other when going fast (`drive.friendlyRamMinSpeed`), so a column of trucks can jostle without
+  wrecking itself. Tanks aren't hurt by any vehicle running into them (nor by ramming one).
 - **[D67] Vehicle wrecks block paths.**
 - **[D68] Vehicles can capture points,** behind a setting so it can be turned off later.
 - **[D69] Longer levels.** Missions need more room for vehicles and everything else. A new,
@@ -287,7 +290,7 @@ revise with justification in a PR).
 - **[D70] Unified armor (was Q39).** Armor reduces damage by a percentage and can be
   directional; some weapons pierce armor. One rule for everything:
   `damage taken = hit × (1 − max(0, armor from that direction − pierce))`. Shotgunner 10 %,
-  Shield 80 % (front), truck 60 %, tank 99 % (front and sides) / 90 % (rear). Pierce: sniper
+  Shield 80 % (front), truck 60 %, tank 99 % (front and sides; sides 97 % since [D197]) / 90 % (rear). Pierce: sniper
   5 %, rockets and tank shells 50 %, being run over 100 % (armor doesn't stop a tank running you
   over; a truck smashing into a tank damages the truck too).
 - **[D71] Grenades have two damage sets.** The explosion: small area, decent damage, 50 % pierce
@@ -1076,6 +1079,156 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D191] The Medic's aura heals the Medic too.** To keep Medics from being oddly hard to kill,
   their own base regen is a bit lower.
 
+## Combat and AI round (owner session 2026-12, PR #66)
+
+- **[D193] Blasts fall off, cover absorbs them, walls stop them.** Rockets, shells and grenades
+  do full damage at the centre, falling off to `blast.edgeShare` at the edge. Cover between the
+  blast and a soldier absorbs its share (50 % cover takes 50 % off); a wall or rock in the way
+  stops it entirely (the soldier is only rattled, like a near miss). Mines keep full damage to
+  their edge.
+- **[D194] Corners are 80 % cover, and can be fired round.** A shot that only clips a wall's or
+  rock's corner is stopped 80 % of the time; one standing at that corner shoots, throws grenades
+  and sees round it (the player too). Sight passes corners.
+- **[D195] Reaction is accuracy, not freezing (AI only).** First contact: a short recognition
+  pause. In a fight, switching targets, a near miss or a hit *rattles* the soldier: it keeps
+  shooting, but wider, for a while (a hit longer than a near miss; harder difficulty = shorter).
+  The player is never rattled: this is how the AI controller behaves, not a game rule.
+- **[D196] Leading.** The AI aims ahead of moving soldiers by a share of their velocity (Easy
+  0.2, Normal 0.6, Hard 0.9; grouping is the aim error). Touch auto-aim leads like Hard, as its
+  own tuning value (`aimAssist.leadShare`).
+- **[D197] Vehicles are seen and heard; heavy weapons hunt them.** Vehicles are seen from
+  further away (tank 1.6×, truck 1.3×) and their engines are always heard, known for a vehicle.
+  Bazookas, Grenadiers and Mortars go for vehicles first, and go after an engine they heard if
+  nobody is shooting at them. Riflemen take pot shots at a tank when nothing better is in view:
+  mostly a distraction, but its sides are now 97 % armor (was 99 %, [D70]), so a few hundred
+  hits tell. A Bazooka fires past friends close by; it only holds for a friend well inside the
+  blast. Rubble slowing vehicles is part of per-terrain speeds (issue #67, later).
+- **[D198] Set-up guns cover a fixed arc.** A deployed Machine Gunner and a prone Sniper fire
+  within 90° of where they set up; aiming past it turns the mount slowly (MG 30°/s, Sniper
+  60°/s) and they keep firing meanwhile. The player sees the arc's edges as faint dotted lines.
+  The Mortar is excluded.
+- **[D199] Chasing.** A stronger side follows a lost foe's trail longer and further (with a
+  limit, so it can be drawn into a trap). Far from home with nothing to fight (after a chase or
+  a retreat), a soldier takes up the nearest friendly squad's rally points for a while, then
+  heads home.
+- **[D200] Spacing and attention.** Soldiers keep a soldier's width or two apart, always (wider
+  in a fight; tucked in behind a Shield is the exception); vehicles a car length. A slow gun (a
+  tank's turret, a dug-in MG) can only watch one way: the one it points at dodges, the others
+  press in, and flankers circle round it.
+- **[D201] The squad-tactics AI is the default.** `tuning.ai.tactics.enabled` is on everywhere,
+  the campaign included (was arena-only, [Q73]).
+- **[D202] The battlefield field (heat map).** Each side keeps what it knows: foes it has seen
+  (for a few seconds) and fuzzy patches where shots came from or noise was heard (an engine
+  shades a wide area). From that, a grid per side of **danger** (in reach of a known foe: cones
+  for turned tanks, prone Snipers and set-up MGs; known mines; cover between takes off its share
+  from that side; a wall stops it) and **opportunity** (where it could hit an exposed foe).
+  Allies change it per soldier: too close adds danger, friends nearby take some off, a Shield's
+  lee more, and a soldier near a loud weapon that just fired (Sniper, MG, rocket, shell) gets
+  extra. Soldiers fight from the best nearby spot (opportunity against danger) and, nearly dead,
+  fall back to a spot no known foe covers, farther away and well clear of them (none: the old
+  fall-back); half-hurt soldiers keep fighting. They focus fire. One already shooting stays put
+  unless its spot is hot; rushing soldiers, Shotgunners and SMGs don't use spots. Difficulty
+  changes how well it is used (Easy: re-picks slowly, looks 6 m round, ignores danger on the
+  way, bunches, circles instead of cones, no focus; Hard: re-picks fast, looks 20 m round,
+  weighs the route). Debug only: the arena's 🌡 per side draws it. `tuning.ai.tactics.field`.
+  Owner, 2026-12 (rework): the map is **written by the battle and fades by a share per
+  second** (a spike drops fast, a trace lingers; steady additions level off), one per team,
+  kept in the battle state. **Every soldier always emits**: danger where it could hit (threat
+  by class; set-up guns more; a turret's or set-up gun's arc; walls stop it, cover near a cell
+  shields it, a trench too (bullets pass overhead; its rim is a brace), bushes, smoke and mist
+  soften it) and opportunity where it could be hit from (more on its
+  weak side: outside a slow gun's arc, behind a Shield; cover facing it to brace on, more). A
+  moving soldier leaves a fading trail. Friends add a little danger where they stand (a crowd is
+  a target; standing still too long invites a sniper) and take a little off around them.
+  **Bullets in flight** add danger to every cell they cross by the damage they would still do
+  (tapering as they slow; cover that stops some stops their danger behind it). **Noises** add a
+  patch of danger, wider the louder. **Seeing an enemy** writes it into the team's shared layer
+  with a line of danger to it ("I see somebody!": scouts spot for the team). **A badly hurt
+  soldier calls for help**: opportunity around it. A soldier senses the map within its class's
+  sense radius (its sight), through walls; the shared layer anywhere. Fighting soldiers still
+  tuck in behind cover they can fire over (exact, not by cell).
+- **[D203] What soldiers do with the heat map** (owner, 2026-12). **Least exposed way**: a
+  path costs more through danger the team senses (`field.pathDanger`), so soldiers go round a
+  field of fire, along walls and behind cover, when the walk is worth it. **Courage**
+  (`field.courage`: × the class's bravery, × health, more with friends close by): a soldier
+  standing in more danger than that gets out to a clearly cooler spot within its courage,
+  **sprinting** when the way there is safe; with nowhere cooler it **hunkers down** where it is
+  and keeps shooting. Brave soldiers still go toward danger (they close in and pick hot,
+  high-opportunity spots), but never to a spot hotter than their courage. **Investigating**: with
+  no enemy known, danger it senses (not where its friends are) is looked into, if it isn't too
+  hot for its courage; it walks there carefully, the way it would after losing sight of someone.
+  Easy takes the straight way and doesn't go looking; Hard keeps to cover more and hunts hotter
+  leads. Footprints and tyre tracks: later.
+- **[D204] Volume of fire, lanes and supporting fire** (owner, 2026-12). **Walking and shooting**:
+  the tactics AI fires on the move when its cone at the target is within 3× what it waits for
+  standing (`tactics.moveFireTolerance`), and walks at half pace with a target in sight and in
+  reach so the cone stays tight (`moveFireSpeed`): no ammo limit, so shooting more beats lining up
+  the perfect shot. Shotgunners and SMGs keep their old rule (a shot ends their sprint in).
+  **Return fire is off** for the tactics AI (`tactics.returnFire`): firing at a guessed bearing
+  started volleys at empty walls. **Supporting fire** only joins what a squadmate is shooting at
+  right now (not an old sighting, not a soldier falling back's), and it keeps walking while it
+  does. **Spotting a heavy gun** (a vehicle's turret, a set-up MG, a prone Sniper) writes its
+  lane into the team's shared map: danger down where it points, tapering with distance, less than
+  its bullets add when it fires. Spotting anyone else writes no line. A soldier falling back
+  while outnumbered only moves to spots farther from its foes. The arena's 🌡 draws danger and
+  opportunity as alternating red and blue stripes (8 per cell).
+  Each team's map is written by that team's own settings (its difficulty: Easy's map now treats
+  guns' arcs as circles, as its spot picking already did).
+  Cover's bracing bonus is × (1 + the share of bullets it stops): sandbags ×1.5, a fence ×1.1; a
+  trench's rim by its dodge, and both multiply. An always-on bonus beside cover (no enemy
+  needed) is built but off: it lost indoors and in town.
+- **[D205] Moving as a squad** (owner, 2026-12). **Walking in**: the tactics AI walks up to a
+  fight and sprints to get out of danger (a grenade, a hot spot, close cover under fire, falling
+  back), not to go and help, guard a squadmate or reach a far spot (`tactics.walkApproach`). A
+  soldier closing on a shooter that outranges it sprints only while it's being hit; a Shotgunner
+  or an SMG sprints the last stretch (its target within 2× its reach, `rushInRanges`).
+  **Slower squads**: with a wounded squadmate within 15 m falling behind, a soldier moves at 60 %
+  (`squadPace*`). **Second rank**: a wounded soldier healed to 40 % (`secondRankMinHp`) with two
+  healthy squadmates within 25 m follows 5 m behind the nearest of them (away from the threat),
+  takes the safest spot a step from there, keeps shooting and still backs off what it can't take;
+  it rejoins the front at 55 % as before. Below 40 % it gets out and heals first: tagging along
+  straight away lost fights in town (the hurt died instead of coming back healed).
+- **[D206] Out of combat, cover facing the threat, and tuning by hand** (owner, 2026-12).
+  **Out of combat** a roaming soldier reads the heat map too: the spot it walks to at each
+  waypoint, and every 3 s while it waits there, is the best within 4 m: cover facing the threat
+  (where it last saw a foe, else foes its team spotted in the last 10 s, else the way it faces),
+  minus danger (friends' crowding included), minus standing close to a squadmate or a spot one
+  is headed for (`field.idle*`). Soldiers at a guard post stay where the level put them. **Cover's
+  standing bonus** is back at 0.15, counting only cover between the spot and the foes the team
+  spotted lately (`coverDirectional`); with none known it counts nothing. **Role rings**
+  (`field.roleRings`, now part of the auras, [D207]): each soldier writes opportunity for its own
+  side in a ring round it, by role; all 0 for now, for the owner to try. **The arena's 🎛 Tuning tab** changes every heat
+  map, courage, spot, out-of-combat and tactics number (and the rings) for both sides or one,
+  live in the running fight, saved with the setup and used by 🎲.
+
+- **[D207] Auras, cover and concealment values, metres** (owner, 2026-12). **Auras**
+  (`field.auras`, per role): what each soldier writes round itself for its own side, danger and
+  opportunity, each a gradient from an inner to an outer radius with an amount at each edge. The
+  old crowd danger is the default danger aura (0.6 at the soldier to 0 at 1.5 m); opportunity is
+  0 for every role for now. The old "support" (a little danger off within 6 m of friends) is gone.
+  **Cover and hiding places**: replaced by [D208] (multipliers, no per-kind table). **Every distance in the Tuning tab is in metres**
+  (the tactics ones are stored in metres now too).
+- **[D208] Cover and concealment multiply what is there** (owner, 2026-12). No bonus per kind
+  of cover or hiding place: anything new that stops bullets or hides counts by itself. **Cover**:
+  the share of bullets the cover beside a cell stops, facing each foe that writes there (a
+  trench's dodge counts): that foe's opportunity × (1 + `opportunityPerCover` × it), its danger ×
+  (1 + `dangerPerCover` × it). Defaults 1 and −1: sandbags stopping half make opportunity ×1.5 and
+  danger ×0.5 (the old brace and shield, now named). **Concealment**: 1 − how visible a soldier
+  there would be (`placeVisibility`: bushes by depth, trenches, outcrops, smoke by density; raised
+  ground counts against), times what mist, fog and rain let through over `concealMeters` (20 m)
+  toward the threat: danger × (1 + `dangerPerConcealment` × it) (−1: hidden half, danger halved),
+  opportunity likewise (`opportunityPerConcealment`, 0 for now). Applied as the field is read, so
+  smoke and weather count the moment they're there, and in paths and courage too (mines aside).
+  Out of combat, a spot also scores how hidden it is (`idleHidden`). Never below 0.
+- **[D209] Arena maps are edited in the editor** (owner, 2026-12). A third document type, **arena
+  map** (`kind: 'arena'`): a scenario the dev arena fights on. Its ground and pieces are the
+  battlefield; the arena brings both sides (blue left, red right, stepped off anything solid), its
+  rally X and its barrier spots, scaled to the map's size; spawns, squads and objectives in it are
+  ignored. The arena's six built-in layouts open in the editor as templates (File → Arena layouts,
+  or ✏️ next to the arena's map list); **Fight on it in the arena** sends the draft to the arena;
+  saved ones are listed in the arena as *My arena maps*. Ones the owner hands over go in
+  `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1136,6 +1289,34 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
+
+- **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
+  20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and
+  vehicles fleeing from riflemen. A prototype is built behind `tuning.ai.tactics.enabled`
+  (**off**: the campaign is unchanged); the arena's 🧠 button turns it on per side. Details and
+  numbers in `docs/ai-arena-report.md`. Questions: (1) turn it on for the campaign, and with which
+  per-difficulty knobs (proposal: Easy hunkers but bunches and walks straight in; Normal adds
+  1.5 m spacing, some flanking, teamwork; Hard 2.5 m spacing and full flanking)? (2) Spacing
+  costs firepower: wider spacing loses even fights against squads without explosives. How much
+  spread do you want vs. how hard the AI should be? (3) Fix the always-on bugs now, without the
+  rest: vehicles fleeing (rush/flee counting heads, not threat), the Mortar AI fighting at pistol
+  range, Grenadiers not throwing on the run? (4) Should the enemy AI build Engineer sandbags
+  ([Q72])? (5) The Gun truck loses to 4 riflemen every time, with or without tactics: balance?
+  (6) Round 2 (owner's notes, same day): courage by strength (role threat × health) and sounds
+  that point back at the shooter are built, but **inside tactics**: switched on for everyone
+  they made basic training's R1C and R4 stations harder (enemies find and press a wounded
+  player sooner). Turning tactics on in the campaign brings them with it: basic training will
+  need a look then. (7) The arena's HUMAN preset (an AI with a player's stats and no handicaps):
+  rename it, or remove it and its scenario? (8) Bazookas vs a Tank: the Tank sees and fires
+  first (shell range 800 vs rocket 700, both see ~600), so 3 Bazookas + 2 riflemen win only
+  40–45 % in the open and less around cover. A single Bazooka is not meant to kill a Tank (owner,
+  2026-12). Levers: vehicles easier to spot (a ×1.4 visibility on vehicles gave the bazookas
+  +10 % in the open), rocket range nearer the shell's, or leave the Tank this strong. Later in
+  2026-12: with dodging round the slow turret (and the Tank leading its shots) they win ~59 % in
+  the open, less around cover; this lever may be enough. **Answered (owner, 2026-12):** (1)
+  tactics on by default, campaign included ([D201]); (8) [D193] and [D197] (vehicles seen
+  further, blasts through cover): 3 Bazookas + 2 riflemen now win ~80 % with tactics. Still
+  open: (2), (5), (6) (basic training R4/R5 fail with tactics on; the owner will look at it), (7).
 
 - **[Q72] PHASE24 details for the owner.** Built as first guesses: the Shotgunner has 1.8× HP
   (was 1.5×) and 30 % armor all round (was 20 %); grenades reach 560 (was 420, past the rifle)

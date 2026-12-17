@@ -35,8 +35,8 @@ Each device simulates the battlefield. The room carries player input, spawn deci
 finished recordings. The host resolves completed lives in the order it receives them and
 publishes the resulting history. A player's active attempt keeps its original history.
 
-Each in-repository PR has a Cloudflare Worker used by its GitHub Pages preview. It also serves
-the game from the verified link in the PR comment and is deleted when the PR closes. The main
+Each in-repository PR has a Cloudflare Worker used by its GitHub Pages preview (no PR comment
+of its own: the game preview uses it automatically). It is deleted when the PR closes. The main
 GitHub Pages build and Netlify's production site at `https://army.noahwright.dev` use the same
 production Worker. The main workflow deploys that Worker with both site origins allowed, and
 `netlify.toml` supplies its URL to the production build. Cloudflare keeps temporary room seats

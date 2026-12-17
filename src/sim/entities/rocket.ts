@@ -13,7 +13,7 @@ import { distanceSq, fromAngle, type Vec2 } from '../core/vec';
 import { castRay, type Team } from '../combat/shots';
 import type { BlastEvent } from '../events';
 import {
-  blastSoldiers,
+  scatterCorpses,
   damageCharge,
   damageObjective,
   damageSoldier,
@@ -25,6 +25,7 @@ import { emit, type World } from '../state';
 import { addSmoke, markFired } from '../world/concealment';
 import { circleOverlapsRect } from '../world/collision';
 import { blastCover } from '../world/cover';
+import { blastSoldiers } from '../combat/blast';
 import { objectiveRadius } from './objective';
 import { laneInfo, vehicleRect } from './traffic';
 
@@ -142,8 +143,11 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
     if (s) damageSoldier(world, s, rt.directDamage, r.by, cause, c, cause, true);
   }
   // The blast hurts everyone in it: friendly fire ([D62]).
-  if (blastSoldiers(world, c, rt.blastRadius, rt.blastDamage, r.by, cause, directId))
-    blast.crater = true;
+  // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
+  blastSoldiers(world, c, rt.blastRadius, rt.blastDamage, r.by, (s, amount) =>
+    damageSoldier(world, s, amount, r.by, cause, c, cause, s.id === directId),
+  );
+  if (scatterCorpses(world, c, rt.blastRadius, rt.blastDamage)) blast.crater = true;
   blastCover(world, c, rt.blastRadius, rt.hazardDamage, cause, r.by); // [Q40]
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (rt.blastRadius + extra) ** 2;
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));

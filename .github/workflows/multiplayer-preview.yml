@@ -1,12 +1,14 @@
 name: Multiplayer preview
 
+# Deploys this PR's multiplayer Worker, which the PR's GitHub Pages preview uses. No PR comment:
+# the game preview links to it by itself.
+
 on:
   pull_request:
     types: [opened, reopened, synchronize, closed]
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: multiplayer-preview-${{ github.event.pull_request.number }}
@@ -101,28 +103,3 @@ jobs:
           if [[ "$status" == 404 ]]; then exit 0; fi
           [[ "$status" == 200 ]]
           npx --yes wrangler@4.169.1 delete --name "$WORKER" --force
-
-      - name: Update multiplayer link on the PR
-        if: steps.live.outcome == 'success' || steps.cleanup.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PLAY_URL: ${{ steps.live.outputs.url }}
-        run: |
-          set -euo pipefail
-          marker='<!-- army-of-one-multiplayer-preview -->'
-          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- army-of-one-multiplayer-preview -->"))) | .id' | head -n 1)"
-          if [[ -n "$PLAY_URL" ]]; then
-            printf '%s\n\n[**Play multiplayer preview**](%s)\n\nBuilt from `%s`. Tap **👥 Multiplayer** beside pause and callouts. The regular GitHub Pages preview uses this Worker too.\n' \
-              "$marker" "$PLAY_URL" "${HEAD_SHA:0:7}" > "$RUNNER_TEMP/multiplayer-comment.md"
-            cat "$RUNNER_TEMP/multiplayer-comment.md" >> "$GITHUB_STEP_SUMMARY"
-          elif [[ -n "$id" ]]; then
-            printf '%s\n\nMultiplayer preview removed when this PR closed.\n' "$marker" > "$RUNNER_TEMP/multiplayer-comment.md"
-          else
-            exit 0
-          fi
-          if [[ -n "$id" ]]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/multiplayer-comment.md"
-          else
-            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$RUNNER_TEMP/multiplayer-comment.md"
-          fi

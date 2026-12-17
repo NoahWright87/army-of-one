@@ -19,6 +19,7 @@ import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
 import { circleOverlapsRect } from '../world/collision';
 import { armorFrom, pierceOf, roleArmor, throughArmor } from './armor';
+import { blastSoldiers } from './blast';
 
 /**
  * Damage and deaths are always simulated, never replayed ([E3]). HP is floored at `minHp`
@@ -110,15 +111,16 @@ export function damageSoldier(
   }
 }
 
-/** Damage living soldiers and scatter ordinary infantry corpses in the same blast pass. */
-export function blastSoldiers(
+/**
+ * Scatters ordinary infantry corpses caught in a blast (and counts the ones it just killed): true
+ * if any, so the blast leaves a crater. Run after the blast's damage (`blastSoldiers`, [D193]).
+ */
+export function scatterCorpses(
   world: World,
   center: Vec2,
   radius: number,
+  /** The blast's damage: how hard it throws what it scatters. */
   amount: number,
-  by: string,
-  cause: string,
-  directId?: string,
 ): boolean {
   const { tick, soldiers } = world.state;
   const offset = world.tuning.soldier.spriteRadius * CORPSE_OFFSET_RADII;
@@ -126,11 +128,9 @@ export function blastSoldiers(
   const corpseReachSq = (radius + offset) ** 2;
   let scattered = false;
   for (const soldier of soldiers) {
-    if (soldier.alive) {
-      if (isEligible(soldier) && distanceSq(soldier, center) <= radiusSq) {
-        damageSoldier(world, soldier, amount, by, cause, center, cause, soldier.id === directId);
-        if (soldier.blastRemains?.tick === tick) scattered = true;
-      }
+    if (soldier.alive) continue;
+    if (soldier.blastRemains?.tick === tick) {
+      scattered = true;
       continue;
     }
     if (
@@ -246,8 +246,17 @@ export function detonateMine(world: World, index: number, by: string): void {
   };
   emit(world, blast);
 
-  const r2 = mt.blastRadius * mt.blastRadius;
-  if (blastSoldiers(world, c, mt.blastRadius, mt.blastDamage, m.id, 'mine')) blast.crater = true;
+  // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
+  blastSoldiers(
+    world,
+    c,
+    mt.blastRadius,
+    mt.blastDamage,
+    m.id,
+    (s, amount) => damageSoldier(world, s, amount, m.id, 'mine', c),
+    tuning.blast.mineEdgeShare,
+  );
+  if (scatterCorpses(world, c, mt.blastRadius, mt.blastDamage)) blast.crater = true;
 
   if (mt.damagesHazards) {
     const within = (p: { x: number; y: number }, extra: number) =>
@@ -273,6 +282,7 @@ export function detonateMine(world: World, index: number, by: string): void {
     });
   }
 
+  const r2 = mt.blastRadius * mt.blastRadius;
   const chain = secondsToTicks(mt.chainFuseSeconds);
   (map.mines ?? []).forEach((def, i) => {
     if (i !== index && distanceSq(def.position, c) <= r2) armMine(st.mines[i]!, chain);

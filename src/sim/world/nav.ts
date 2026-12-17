@@ -233,9 +233,11 @@ export function findCellPath(
   start: number,
   goal: number,
   maxCost = Infinity,
+  /** (2026-12, [D203]) Extra cost per unit of step into cell `i` (≥ 0; 0: plain distance). */
+  extra?: (i: number) => number,
 ): number[] | null {
   if (!isCellOpen(nav, start) || !isCellOpen(nav, goal)) return null;
-  if (simPerf.navBuffers) return findCellPathBuffered(nav, start, goal, maxCost);
+  if (simPerf.navBuffers) return findCellPathBuffered(nav, start, goal, maxCost, extra);
   const n = nav.cols * nav.rows;
   const g = new Float64Array(n).fill(Infinity);
   const parent = new Int32Array(n).fill(-1);
@@ -273,7 +275,7 @@ export function findCellPath(
         if (!isCellOpen(nav, row * nav.cols + nc) || !isCellOpen(nav, nr * nav.cols + col))
           continue;
       }
-      const ng = g[cur]! + cost;
+      const ng = g[cur]! + (extra ? cost * (1 + extra(ni)) : cost);
       if (ng < g[ni]!) {
         g[ni] = ng;
         parent[ni] = cur;
@@ -408,6 +410,7 @@ function findCellPathBuffered(
   start: number,
   goal: number,
   maxCost: number,
+  extra?: (i: number) => number,
 ): number[] | null {
   const b = buffersFor(nav);
   const gen = b.gen;
@@ -448,7 +451,7 @@ function findCellPathBuffered(
       if (dc !== 0 && dr !== 0) {
         if (!isCellOpen(nav, row * cols + nc) || !isCellOpen(nav, nr * cols + col)) continue;
       }
-      const ng = g[cur]! + cost;
+      const ng = g[cur]! + (extra ? cost * (1 + extra(ni)) : cost);
       if (ng < gOf(ni)) {
         g[ni] = ng;
         parent[ni] = cur;
@@ -483,12 +486,21 @@ function smooth(nav: NavGrid, pts: Vec2[]): Vec2[] {
  *
  * (03-a) `opts.maxLength` bounds the search: paths longer than that (approximately, in grid
  * terms) return null, so "can I get there in time?" queries stay cheap on a big map.
+ *
+ * (2026-12, [D203]) `opts.extra(p)`: an extra cost per unit walked at `p` (≥ 0, at most
+ * `opts.extraCap`), e.g. danger. The path goes round costly ground when that's worth the walk,
+ * and smoothing never cuts a corner through ground costlier than what it skips.
  */
 export function findPath(
   world: World,
   from: Vec2,
   to: Vec2,
-  opts: { maxLength?: number; vehicle?: boolean } = {},
+  opts: {
+    maxLength?: number;
+    vehicle?: boolean;
+    extra?: (p: Vec2) => number;
+    extraCap?: number;
+  } = {},
 ): Vec2[] | null {
   const nav = syncNav(world, opts.vehicle);
   const snap = world.tuning.nav.snapRadiusCells;
@@ -497,16 +509,74 @@ export function findPath(
   if (s < 0 || g < 0) return null;
   const a = { x: from.x, y: from.y };
   const b = { x: to.x, y: to.y };
-  if (s === g || isSegmentOpen(nav, a, b)) return [a, b];
+  const ex = opts.extra;
+  const exCell = ex ? memoExtra(nav, ex) : undefined;
+  const along = (p: Vec2, q: Vec2) => (exCell ? segmentExtra(nav, p, q, exCell) : 0);
+  if (s === g || (isSegmentOpen(nav, a, b) && along(a, b) <= EXTRA_FLAT)) return [a, b];
+  const cap = ex ? Math.max(0, opts.extraCap ?? 4) : 0;
   const maxCost =
-    opts.maxLength === undefined ? Infinity : opts.maxLength / nav.cellSize + 2 * SQRT2;
-  const cells = findCellPath(nav, s, g, maxCost);
+    opts.maxLength === undefined
+      ? Infinity
+      : (opts.maxLength / nav.cellSize + 2 * SQRT2) * (1 + cap);
+  const cells = findCellPath(nav, s, g, maxCost, exCell);
   if (!cells) return null;
   // Keep the snapped start/goal cell centers when the endpoints themselves sit in closed cells.
   const first = cellIndexAt(nav, a) === s ? 1 : 0;
   const last = cellIndexAt(nav, b) === g ? cells.length - 1 : cells.length;
   const pts = [a, ...cells.slice(first, last).map((c) => indexCenter(nav, c)), b];
-  return smooth(nav, pts);
+  return exCell ? smoothCosted(nav, pts, exCell) : smooth(nav, pts);
+}
+
+/** Below this, a stretch counts as free of extra cost (a straight line is fine). */
+const EXTRA_FLAT = 0.05;
+
+function memoExtra(nav: NavGrid, ex: (p: Vec2) => number): (i: number) => number {
+  const memo = new Map<number, number>();
+  return (i) => {
+    let v = memo.get(i);
+    if (v === undefined) {
+      v = Math.max(0, ex(indexCenter(nav, i)));
+      memo.set(i, v);
+    }
+    return v;
+  };
+}
+
+/** The highest extra cost along `a`→`b` (sampled every half cell). */
+function segmentExtra(nav: NavGrid, a: Vec2, b: Vec2, ex: (i: number) => number): number {
+  const d = distance(a, b);
+  const n = Math.max(1, Math.ceil(d / (nav.cellSize / 2)));
+  let m = 0;
+  for (let k = 0; k <= n; k++) {
+    const i = cellIndexAt(nav, { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+    if (i >= 0) m = Math.max(m, ex(i));
+  }
+  return m;
+}
+
+/** String-pulling that keeps a detour: a shortcut may not cross costlier ground than it skips. */
+function smoothCosted(nav: NavGrid, pts: Vec2[], ex: (i: number) => number): Vec2[] {
+  if (pts.length <= 2) return pts;
+  const out: Vec2[] = [pts[0]!];
+  let anchor = 0;
+  let skipped = 0;
+  const at = (k: number) => {
+    const i = cellIndexAt(nav, pts[k]!);
+    return i >= 0 ? ex(i) : 0;
+  };
+  for (let k = 2; k < pts.length; k++) {
+    skipped = Math.max(skipped, at(k - 1), at(anchor));
+    const ok =
+      isSegmentOpen(nav, pts[anchor]!, pts[k]!) &&
+      segmentExtra(nav, pts[anchor]!, pts[k]!, ex) <= Math.max(skipped, at(k)) + EXTRA_FLAT;
+    if (!ok) {
+      anchor = k - 1;
+      skipped = 0;
+      out.push(pts[anchor]!);
+    }
+  }
+  out.push(pts[pts.length - 1]!);
+  return out;
 }
 
 export function pathLength(path: readonly Vec2[]): number {

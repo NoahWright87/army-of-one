@@ -16,14 +16,16 @@ import { hash01 } from '../core/hash';
 import { DT, secondsToTicks } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
 import {
-  blastSoldiers,
+  scatterCorpses,
   damageCharge,
   damageObjective,
+  damageSoldier,
   damageTurret,
   damageVehicle,
   detonateMine,
 } from '../combat/damage';
 import { fireShot } from '../combat/shots';
+import { blastSoldiers } from '../combat/blast';
 import { emit, type World } from '../state';
 import { addSmoke, markFired } from '../world/concealment';
 import { dynamicBlockers } from '../world/blockers';
@@ -51,6 +53,11 @@ export interface GrenadeEntity {
   thrownOver: string[];
   /** Cover ids it's passing through right now (an airborne roll said "over"). */
   passing: string[];
+  /**
+   * (2026-12, [D194]) Where it was thrown from: on its first flight it passes a wall's corner
+   * there (thrown round a corner by one standing at it).
+   */
+  cornerFrom?: { x: number; y: number };
   /** Contacts so far: part of each roll's key, so repeated contacts roll afresh. */
   contacts: number;
   /**
@@ -100,7 +107,7 @@ export function throwGrenade(
       .map((c) => c.id),
     passing: [],
     contacts: 0,
-    ...(mortar ? { mortar: true as const } : {}),
+    ...(mortar ? { mortar: true as const } : { cornerFrom: { x: from.x, y: from.y } }),
   };
   const list = liveGrenades(world);
   list.push(g);
@@ -125,6 +132,8 @@ interface Obstacle {
   /** Cover id (rolled against `lobbed`), or undefined for solid geometry. */
   coverId?: string;
   lobbed: number;
+  /** A wall (corners can be thrown round, [D194]). */
+  wall?: true;
 }
 
 /** First entry of the segment p → p + v into rect r: t in [0, 1] and the hit axis. */
@@ -157,7 +166,7 @@ function sweep(p: Vec2, v: Vec2, r: Rect): { t: number; axis: 'x' | 'y' } | null
 
 function obstacles(world: World): Obstacle[] {
   const { map } = world;
-  const out: Obstacle[] = map.walls.map((rect) => ({ rect, lobbed: 1 }));
+  const out: Obstacle[] = map.walls.map((rect) => ({ rect, lobbed: 1, wall: true as const }));
   for (const c of standingCover(world)) out.push({ rect: c.rect, coverId: c.id, lobbed: c.lobbed });
   const standing = new Set([
     ...(map.turrets ?? []).map((t) => t.id),
@@ -168,6 +177,26 @@ function obstacles(world: World): Obstacle[] {
     if (b.blocksShots || standing.has(b.id)) out.push({ rect: b.rect, lobbed: 1 });
   }
   return out;
+}
+
+/**
+ * (2026-12, [D194]) Thrown from beside one of the wall's corners and touching it near that corner:
+ * it goes round.
+ */
+function roundCorner(world: World, r: Rect, from: Vec2, at: Vec2): boolean {
+  const { reach, standReach } = world.tuning.cover.corner;
+  if (reach <= 0) return false;
+  for (const c of [
+    { x: r.x, y: r.y },
+    { x: r.x + r.w, y: r.y },
+    { x: r.x, y: r.y + r.h },
+    { x: r.x + r.w, y: r.y + r.h },
+  ]) {
+    if (distanceSq(c, from) <= standReach * standReach && distanceSq(c, at) <= reach * reach) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Moves one grenade one tick: gravity, ground bounce/roll, wall and cover bounces. */
@@ -224,6 +253,10 @@ function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): 
         if (g.firstFlight && g.thrownOver.includes(o.coverId)) continue;
       }
       const hit = sweep(g, v, o.rect);
+      if (hit && o.wall && g.firstFlight && g.cornerFrom) {
+        const at = { x: g.x + v.x * hit.t, y: g.y + v.y * hit.t };
+        if (roundCorner(world, o.rect, g.cornerFrom, at)) continue;
+      }
       if (hit && (!best || hit.t < best.t)) best = { ...hit, o };
     }
     if (!best) {
@@ -298,7 +331,11 @@ function explode(world: World, g: GrenadeEntity): void {
   };
   emit(world, blast);
 
-  if (blastSoldiers(world, c, gt.blastRadius, gt.blastDamage, g.by, 'grenade')) blast.crater = true;
+  // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
+  blastSoldiers(world, c, gt.blastRadius, gt.blastDamage, g.by, (s, amount) =>
+    damageSoldier(world, s, amount, g.by, 'grenade', c),
+  );
+  if (scatterCorpses(world, c, gt.blastRadius, gt.blastDamage)) blast.crater = true;
   // (PHASE12-b) The blast damages breakable cover ([Q40]); the fragments hit it as shots.
   blastCover(world, c, gt.blastRadius, gt.blastDamage, 'grenade', g.by);
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (gt.blastRadius + extra) ** 2;

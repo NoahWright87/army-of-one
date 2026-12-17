@@ -35,7 +35,8 @@ export type SoundKind =
   | 'explosion'
   | 'impact'
   | 'shout'
-  | 'footsteps';
+  | 'footsteps'
+  | 'engine';
 
 export const SOUND_KINDS: readonly SoundKind[] = [
   'rifle',
@@ -50,6 +51,7 @@ export const SOUND_KINDS: readonly SoundKind[] = [
   'impact',
   'shout',
   'footsteps',
+  'engine',
 ];
 
 export interface Sound {
@@ -60,6 +62,13 @@ export interface Sound {
   by?: string;
   /** Whose side made it; 'none': nobody's (a mine). */
   team: SoldierTeam | 'none';
+  /**
+   * (2026-12) Where whoever caused it is, when that isn't where the sound is: a bullet's impact
+   * points back at the shooter, a friend's cry at what hit it. Hearers guess toward this.
+   */
+  source?: Vec2;
+  /** (2026-12, [D197]) Scales how far it carries (an idling truck is quieter than a tank). */
+  loud?: number;
 }
 
 /** Plain-data heat on a soldier (rides in `AiState`, so snapshots carry it). */
@@ -71,6 +80,8 @@ export interface HeatState {
   reactAt?: Tick;
   /** Where the latest sound seemed to come from (a guess), and whether it has acted on it. */
   spot?: { x: number; y: number; tick: Tick; used: boolean };
+  /** (2026-12, [D197]) Where it last heard an enemy engine (a guess): a vehicle is out there. */
+  engine?: { x: number; y: number; tick: Tick };
 }
 
 /** Heat right now (it decays linearly, `senses.heat.decayPerSecond`). */
@@ -114,9 +125,19 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
           team: teamOfShooter(e.by),
         });
         break;
-      case 'bulletStopped':
-        out.push({ kind: 'impact', x: e.x, y: e.y, by: e.by, team: teamOfShooter(e.by) });
+      case 'bulletStopped': {
+        // The crack and the thud give the line it came along: the shooter, not the wall it hit.
+        const shooter = soldier(e.by);
+        out.push({
+          kind: 'impact',
+          x: e.x,
+          y: e.y,
+          by: e.by,
+          team: teamOfShooter(e.by),
+          ...(shooter ? { source: { x: shooter.x, y: shooter.y } } : {}),
+        });
         break;
+      }
       case 'grenadeExploded':
       case 'rocketExploded':
         out.push({ kind: 'explosion', x: e.x, y: e.y, by: e.by, team: teamOfShooter(e.by) });
@@ -129,7 +150,20 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
         // A cry: a friend hurt or killed calls out where it is.
         const id = e.kind === 'damaged' ? e.target : e.id;
         const s = soldier(id);
-        if (s && s.ai) out.push({ kind: 'shout', x: s.x, y: s.y, by: s.id, team: teamOf(s) });
+        // "Contact, over there!": the cry points at whoever did it, when it's the other side.
+        const by = soldier(e.by);
+        const source =
+          by && by !== s && s && teamOf(by) !== teamOf(s) ? { x: by.x, y: by.y } : null;
+        if (s && s.ai) {
+          out.push({
+            kind: 'shout',
+            x: s.x,
+            y: s.y,
+            by: s.id,
+            team: teamOf(s),
+            ...(source ? { source } : {}),
+          });
+        }
         break;
       }
       default:
@@ -143,12 +177,30 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
 const FOOTSTEP_EVERY = 20;
 
 /** (PHASE21) Sprinting is loud: one footstep sound every `FOOTSTEP_EVERY` ticks per runner. */
-function footsteps(world: World): Sound[] {
+export function footsteps(world: World): Sound[] {
   if (world.state.tick % FOOTSTEP_EVERY !== 0) return [];
   const out: Sound[] = [];
   for (const s of world.state.soldiers) {
     if (!s.alive || !s.sprinting || s.drive) continue;
     out.push({ kind: 'footsteps', x: s.x, y: s.y, by: s.id, team: teamOf(s) });
+  }
+  return out;
+}
+
+/**
+ * (2026-12, [D197]) Vehicles are never quiet: every `senses.engine.everySeconds` each one makes an
+ * engine sound, quieter idling and from a truck. Hearers know it is a vehicle.
+ */
+export function engines(world: World): Sound[] {
+  const e = world.tuning.senses.engine;
+  const every = Math.max(1, secondsToTicks(e.everySeconds));
+  if (world.state.tick % every !== 0) return [];
+  const out: Sound[] = [];
+  for (const s of world.state.soldiers) {
+    if (!s.alive || !s.drive) continue;
+    const moving = Math.abs(s.drive.speed) > 1;
+    const loud = (s.roleId === 'truck' ? e.truckShare : 1) * (moving ? 1 : e.idleShare);
+    out.push({ kind: 'engine', x: s.x, y: s.y, by: s.id, team: teamOf(s), loud });
   }
   return out;
 }
@@ -190,6 +242,7 @@ export function addHeat(
     tick,
     ...(reactAt !== undefined ? { reactAt } : {}),
     ...(keepSpot ? { spot: keepSpot } : {}),
+    ...(prev?.engine ? { engine: prev.engine } : {}),
   };
 }
 
@@ -197,10 +250,15 @@ export function addHeat(
  * Everything AI soldiers hear this tick: `events` are last tick's (as `stepAi` is given them).
  * Each hearer gets heat (and a guess where it came from) in proportion to how loud and close.
  */
-export function listen(world: World, events: readonly SimEvent[]): void {
+export function listen(
+  world: World,
+  events: readonly SimEvent[],
+  /** (Prototype tactics) Whether this hearer guesses toward a sound's `source`. */
+  bySource: (s: SoldierState) => boolean = () => true,
+): void {
   const t = world.tuning.senses;
   if (!t.enabled) return;
-  const sounds = [...soundsOf(world, events), ...footsteps(world)];
+  const sounds = [...soundsOf(world, events), ...footsteps(world), ...engines(world)];
   if (sounds.length === 0) return;
   const tick = world.state.tick;
   const outdoorsHearing = weatherHearing(world.map.weather, tick);
@@ -211,21 +269,23 @@ export function listen(world: World, events: readonly SimEvent[]): void {
     for (const sound of sounds) {
       if (!suspicious(sound, s)) continue;
       const row = t.sounds[sound.kind];
-      const reach = meters(row.audibleMeters * t.hearingScale * hearing);
+      const reach = meters(row.audibleMeters * t.hearingScale * hearing * (sound.loud ?? 1));
       const d = distance(s, sound);
       if (d >= reach) continue;
       const gain = row.heat * (1 - d / reach);
-      // A direction, not a place: the farther, the worse the guess.
+      // A direction, not a place: the farther, the worse the guess. Toward whoever caused it
+      // (an impact's shooter, a friend's attacker) when the sound says so.
+      const at = (sound.source && bySource(s) ? sound.source : null) ?? sound;
+      const da = distance(s, at);
       const err = Math.min(
         t.bearingErrorMax,
-        t.bearingErrorBase + t.bearingErrorPerMeter * toMeters(d),
+        t.bearingErrorBase + t.bearingErrorPerMeter * toMeters(da),
       );
       const roll = hash01(`${salt(world)}${s.id}@${tick}:${sound.kind}:hear`) * 2 - 1;
-      const bearing = Math.atan2(sound.y - s.y, sound.x - s.x) + roll * err;
-      addHeat(world, ai, gain, tick, {
-        x: s.x + Math.cos(bearing) * d,
-        y: s.y + Math.sin(bearing) * d,
-      });
+      const bearing = Math.atan2(at.y - s.y, at.x - s.x) + roll * err;
+      const guess = { x: s.x + Math.cos(bearing) * da, y: s.y + Math.sin(bearing) * da };
+      addHeat(world, ai, gain, tick, guess);
+      if (sound.kind === 'engine' && ai.heat) ai.heat.engine = { ...guess, tick };
     }
   }
 }

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { lightningAge } from '../../sim/world/atmosphere';
+import { isWalkable } from '../../sim/world/nav';
+import { ARENA_SCENARIOS, judgeScenario } from '../arena-scenarios';
 import {
+  ARENA_TERRAINS,
   ARENA_W,
   BARRIER_KINDS,
+  arenaDims,
+  arenaMaxTicks,
+  emptyArenaStats,
   PIECE_SIZE,
   arenaMap,
   arenaStep,
@@ -162,5 +168,67 @@ describe('dev arena (PHASE17, [D142])', () => {
     s.hp = w.tuning.soldier.maxHp;
     for (let i = 0; i < 30; i++) arenaStep(w);
     expect(s.ai!.wounded).toBe(false);
+  });
+});
+
+describe('arena terrain, sizes and minefields', () => {
+  const setup = (more: Partial<ArenaConfig>): ArenaConfig => ({
+    left: { preset: 'normal', units: { rifleman: 20, shotgun: 20 } },
+    right: { preset: 'normal', units: { rifleman: 20, sniper: 20 } },
+    barriers: {},
+    ...more,
+  });
+
+  it.each(
+    ARENA_TERRAINS.flatMap((terrain) =>
+      (['small', 'large'] as const).map((size) => [terrain, size] as const),
+    ),
+  )('%s (%s): mirrored, formations and rally points on open ground', (terrain, size) => {
+    const cfg = setup({ terrain, size });
+    const w = createArenaWorld(cfg, 3);
+    const { w: W, h: H } = arenaDims(cfg);
+    expect([w.map.width, w.map.height]).toEqual([W, H]);
+    for (const s of w.state.soldiers) expect(isWalkable(w, s), `${s.id}`).toBe(true);
+    for (const p of w.map.squads![0]!.rally!) expect(isWalkable(w, p)).toBe(true);
+    // The same ground on both halves.
+    const key = (r: { x: number; y: number; w: number; h: number }) =>
+      `${Math.round(Math.min(r.x, W - r.x - r.w))},${Math.round(r.y)},${Math.round(r.w)},${Math.round(r.h)}`;
+    const count = (rs: { x: number; y: number; w: number; h: number }[]) => {
+      const m = new Map<string, number>();
+      for (const r of rs) m.set(key(r), (m.get(key(r)) ?? 0) + 1);
+      return m;
+    };
+    for (const m of count(w.map.walls).values()) expect([1, 2]).toContain(m);
+    expect(arenaMap(cfg, 3)).toEqual(arenaMap(cfg, 3));
+  });
+
+  it('lays minefields on the halves asked for, clear of cover and walls', () => {
+    const right = arenaMap(setup({ mines: 'right', terrain: 'rubble' }));
+    expect(right.mines!.length).toBeGreaterThan(6);
+    expect(right.mines!.every((m) => m.position.x > ARENA_W / 2)).toBe(true);
+    const both = arenaMap(setup({ mines: 'both' }));
+    expect(both.mines!.length).toBe(2 * arenaMap(setup({ mines: 'left' })).mines!.length);
+    expect(
+      parseArenaConfig({ ...setup({}), mines: 'left', terrain: 'town', size: 'large' }, setup({})),
+    ).toMatchObject({ mines: 'left', terrain: 'town', size: 'large' });
+  });
+
+  it('records how each side fought', () => {
+    const stats = emptyArenaStats();
+    const r = runArena(setup({}), 1, arenaMaxTicks({}), stats);
+    expect(r.winner).not.toBeNull();
+    expect(stats.left.deaths + stats.right.deaths).toBeGreaterThan(0);
+    expect(stats.left.shots + stats.right.shots).toBeGreaterThan(0);
+    expect(Object.keys(stats.left.behavior).length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('every scenario builds, and judging works', () => {
+    for (const s of ARENA_SCENARIOS) expect(() => arenaMap(s.cfg, 1), s.id).not.toThrow();
+    const ids = new Set(ARENA_SCENARIOS.map((s) => s.id));
+    for (const s of ARENA_SCENARIOS)
+      if ('better' in s.expect) expect(ids.has(s.expect.better)).toBe(true);
+    const even = ARENA_SCENARIOS.find((s) => s.id === 'mirror')!;
+    expect(judgeScenario(even, 0.5, 0.5, new Map())).toBe(true);
+    expect(judgeScenario(even, 0.9, 0.1, new Map())).toBe(false);
   });
 });

@@ -20,7 +20,8 @@
     "check:art": "tsx tools/check-miniatures.ts",
     "sim": "tsx tools/sim-cli.ts",
     "bench": "tsx tools/bench.ts",
-    "gen": "tsx tools/gen-cli.ts"
+    "gen": "tsx tools/gen-cli.ts",
+    "arena": "tsx tools/arena-cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

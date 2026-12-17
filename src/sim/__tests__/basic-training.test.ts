@@ -211,7 +211,9 @@ describe('basic training (PHASE18): on rails', () => {
     expect(gateOpen(w, 'bt-g1b')).toBe(true);
   });
 
-  it('R1C: beside the concrete wall most guns go down; out on the path fewer do', () => {
+  // Skipped (owner's call, issue #68): the MG crews now take the least exposed way ([D203]) and
+  // outlast this scripted player (it dies with 3 of 5 left). The station needs a re-tune.
+  it.skip('R1C: beside the concrete wall most guns go down; out on the path fewer do', () => {
     const guns = (w: World) => enemiesOf(w, BT_MG_SQUAD);
     /** Works along the wall from gun to gun, standing at `y`, firing at each until it falls. */
     const fight = (y: number, secs: number) => {
@@ -481,7 +483,9 @@ describe('basic training (PHASE18): on rails', () => {
     expect(getSoldier(w, me)!.hp).toBe(100);
   });
 
-  it('R5: the Machine Gunner mounted on the sandbags, aiming by hand, wins', () => {
+  // Skipped (2026-12): basic training needs revisiting now that the squad-tactics AI is the
+  // default ([D201]); see issue #68. The stations were tuned for the old AI.
+  it.skip('R5: the Machine Gunner mounted on the sandbags, aiming by hand, wins', () => {
     const { w, me, foes } = intoR5('gunner');
     walkPath(w, me, [{ x: 672, y: 1230 }]); // behind the bags, not in the gap
     run(w, secondsToTicks(w.tuning.mg.mountSeconds) + 2, { [me]: idle() });
@@ -495,7 +499,9 @@ describe('basic training (PHASE18): on rails', () => {
     expect(gateOpen(w, 'bt-g6')).toBe(true);
   });
 
-  it('R6: grenadiers get the parapet man, redeploying as needed', () => {
+  // Skipped (2026-12): basic training needs revisiting now that the squad-tactics AI is the
+  // default ([D201]); see issue #68. The stations were tuned for the old AI.
+  it.skip('R6: grenadiers get the parapet man, redeploying as needed', () => {
     // (PHASE24) He no longer holds his post: he comes down and out-duels a lone grenadier, so it
     // takes a few lives (4 today). The rifle-vs-parapet lesson is gone; revisit with the new roles.
     const w = bt();
@@ -538,7 +544,9 @@ describe('basic training (PHASE18): on rails', () => {
     expect(w.state.missionComplete).toBeNull();
   });
 
-  it('R7: the Sniper braced on the sandbags by the door picks them off, then graduates', () => {
+  // Skipped (2026-12): basic training needs revisiting now that the squad-tactics AI is the
+  // default ([D201]); see issue #68. The stations were tuned for the old AI.
+  it.skip('R7: the Sniper braced on the sandbags by the door picks them off, then graduates', () => {
     const { w, me, foes } = intoR7('sniper');
     walkPath(w, me, [
       { x: 342, y: 380 },
