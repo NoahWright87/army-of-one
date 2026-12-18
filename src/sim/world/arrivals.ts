@@ -37,8 +37,9 @@ export function arrivalOf(sp: SpawnPointDef): ResolvedArrival {
       : legacy
         ? sp.transport!.path.map((p) => ({ ...p }))
         : defaultPath(sp);
-  if (!legacy && (kind === 'road' || kind === 'beach')) {
-    // Trucks and boats stop just short of the spawn point; the soldiers step out ahead.
+  if (!legacy && !a?.path?.length && (kind === 'road' || kind === 'beach')) {
+    // No line drawn: trucks and boats stop just short of the spawn point; the soldiers step
+    // out ahead. (A drawn line ends where they stop.)
     const last = path[path.length - 1]!;
     const d = Math.hypot(sp.position.x - last.x, sp.position.y - last.y);
     const back = Math.min(d, meters(ARRIVAL.dropBackM));
@@ -209,9 +210,24 @@ export function arrivalSpot(
     const n = places(a.width, spacing);
     return at(0, placeOffset(spreadIndex(ticket.spot, n), n, spacing));
   }
-  // Off a ride: vehicles roll off at their lane's drop-off; soldiers step out two by two.
+  // Off a ride: vehicles roll off at their lane's drop-off; soldiers step out two by two. With
+  // a drawn line the ride stops at its end, so they step out just ahead of that, not at the
+  // spawn point (a boat on the shore, say, short of an entrance further inland).
   const lane = rideOffset(sp, ticket.ride ?? 0, roleId);
-  if (vehicle) return at(0, lane);
+  const drawn = !!sp.arrival?.path?.length;
+  const end = a.path[a.path.length - 1]!;
+  const ahead = meters(ARRIVAL.stepOutM);
+  const from = (along: number, across: number) =>
+    drawn
+      ? {
+          pos: {
+            x: end.x + fwd.x * (ahead + along) + side.x * across,
+            y: end.y + fwd.y * (ahead + along) + side.y * across,
+          },
+          facing,
+        }
+      : at(along, across);
+  if (vehicle) return from(0, lane);
   const seat = ticket.seat ?? 0;
-  return at(Math.floor(seat / 2) * soldier, lane + ((seat % 2) - 0.5) * soldier);
+  return from(Math.floor(seat / 2) * soldier, lane + ((seat % 2) - 0.5) * soldier);
 }

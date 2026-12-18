@@ -961,7 +961,14 @@ export class BattleScene extends Phaser.Scene {
     };
     // (PHASE25) Trucks and boats, one per ride, whoever is aboard ([D211]).
     const lead = this.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
-    const tick = this.view.tick + alpha;
+    // During the countdown, arrivals run on the countdown's clock: in the frozen pre-battle hold
+    // (a deploy at 0:00) the world stands at tick 0 but the boat still has to come in.
+    const mine = driver?.liveArrival?.() ?? null;
+    const left = driver?.countdown() ?? null;
+    const tick =
+      mine && left !== null && left > 0
+        ? Math.min(this.view.tick + alpha, mine.entryTick - left)
+        : this.view.tick + alpha;
     for (const r of driver?.rides?.() ?? []) {
       const sp = this.world.map.spawnPoints.find((s) => s.id === r.spawnPointId);
       if (!sp || !this.arrivalOpen(sp)) continue;
@@ -986,9 +993,7 @@ export class BattleScene extends Phaser.Scene {
     }
     // The live soldier, until it exists.
     this.runnerPos = null;
-    const left = driver?.countdown() ?? null;
     const exists = this.worldRenderer.soldierRenderPos(this.liveId, alpha) !== null;
-    const mine = driver?.liveArrival?.() ?? null;
     const mineSp = mine && this.world.map.spawnPoints.find((s) => s.id === mine.spawnPointId);
     if (mine && mineSp && !exists && left !== null && left > 0) {
       const roleId = driver?.previewRoleId;

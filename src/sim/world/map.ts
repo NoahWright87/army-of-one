@@ -47,8 +47,9 @@ export interface SpawnArrival {
   kind: ArrivalKind;
   /**
    * The entry line, from where they come from to where it ends (not including the spawn point
-   * itself): trucks and boats drive it and stop at its last point; run-ins follow it. May start
-   * off the map. Absent: a straight line in from behind the spawn's facing.
+   * itself): trucks and boats drive it and stop at its last point; run-ins follow it, then on to
+   * the spawn. May start off the map. Absent: a straight line in from behind the spawn's facing
+   * (rides stop just short of the spawn).
    */
   path?: Vec2[];
   /** Drop circle radius (parachute) or lane width (the rest). Absent: `ARRIVAL` defaults. */

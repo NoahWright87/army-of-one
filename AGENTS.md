@@ -237,6 +237,12 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   as 15×15 slices (`src/gen/big.ts`, `GrownCell.big`) sharing one id prefix; items keep their full
   size and may hang over a slice edge (read in board coordinates). Carving keeps a big block in
   one level (`carveBoard`'s `bigs`).
+- Arrivals (PHASE25, [D210]–[D215], `todos/PHASE25-arrivals.md`): an entrance's inspector in the
+  editor picks parachute (default) / run in / road / beach, a width and gaps, and an entry line.
+  Spawn points carry it as `arrival`; rides seat 4 (truck) / 6 (boat), fill front to back and come
+  a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
+  (greyed out on the respawn screen). Try it: Play the river mouth block (beach). Hand-built maps
+  without `arrival` are unchanged.
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances

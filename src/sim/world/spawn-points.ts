@@ -3,7 +3,7 @@ import { roleDef } from '../../content/roles';
 import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
 import { arrivalSpot } from './arrivals';
-import { isWalkable } from './nav';
+import { cellCenter, isWalkable, nearestOpenCell, syncNav } from './nav';
 import { isPointOurs } from '../entities/capture-point';
 import type { World } from '../state';
 import type { SpawnPointId } from './map';
@@ -34,6 +34,14 @@ export function arrivalPlacement(
   const p = world.map.spawnPoints.find((sp) => sp.id === pointId);
   if (!p || !ticket) return {};
   const spot = arrivalSpot(p, ticket, roleId);
-  if (!isWalkable(world, spot.pos, !!roleDef(roleId).vehicle)) return {};
-  return { position: spot.pos, facing: spot.facing };
+  const vehicle = !!roleDef(roleId).vehicle;
+  if (isWalkable(world, spot.pos, vehicle)) return { position: spot.pos, facing: spot.facing };
+  // Against a wall or in the water: the nearest open ground close by, else the spawn point.
+  const nav = syncNav(world, vehicle);
+  const i = nearestOpenCell(nav, spot.pos, 3);
+  if (i < 0) return {};
+  return {
+    position: cellCenter(nav, i % nav.cols, Math.floor(i / nav.cols)),
+    facing: spot.facing,
+  };
 }
