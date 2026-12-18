@@ -2305,6 +2305,16 @@ export const CAMPAIGN_AUTOPILOT = {
   livesPerApproach: 3,
   stalledResumeCooldown: 4,
   idleAimDistance: meters(3),
+  firingDistanceShares: [0.5, 0.8],
+  firingSampleCount: 12,
+  // TUNE: favor general-purpose fighters while retaining a chance of every affordable class.
+  roleWeights: {
+    rifleman: 4,
+    smg: 3,
+    gunner: 3,
+    grenadier: 2,
+    shotgun: 2,
+  } as Partial<Record<RoleId, number>>,
 };
 
 export const CAMPAIGN_CAMERA = {

@@ -3,15 +3,33 @@ import { str } from '../content/strings';
 import { CAMPAIGN_AUTOPILOT as limits } from '../content/tuning';
 import type { LaneTruth, RoleId, SoldierId, SpawnOption } from '../contracts/mission';
 import { createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
+import {
+  accessRevision,
+  accessRoute,
+  attackRoute,
+  pilotWeaponRange,
+  shouldOpenLever,
+  type AccessRoute,
+} from '../sim/bots/access-route';
+import { castRay } from '../sim/combat/shots';
 import { hash01 } from '../sim/core/hash';
 import { secondsToTicks } from '../sim/core/time';
 import { distance, type Vec2 } from '../sim/core/vec';
 import { CAPTURE_FULL } from '../sim/entities/capture-point';
-import { IDLE_INPUT, isOurEligible, soldierMaxHp } from '../sim/entities/soldier';
+import { mineHidden } from '../sim/entities/mine';
+import {
+  IDLE_INPUT,
+  isOurEligible,
+  soldierMaxHp,
+  type SoldierState,
+  type SoldierInput,
+} from '../sim/entities/soldier';
+import type { World } from '../sim/state';
 import type { Tape } from '../sim/tape/tape';
 import type { WorldView } from '../sim/view';
 import type { MapDef } from '../sim/world/map';
-import { findPath, isSegmentWalkable } from '../sim/world/nav';
+import { isSegmentWalkable } from '../sim/world/nav';
+import { weatherSight } from '../sim/world/atmosphere';
 import type { GameController } from './game';
 import type { LiveRun } from './live-run';
 
@@ -89,6 +107,25 @@ export function safeResume(tape: Tape, soldierId: SoldierId, tick: number): bool
   );
 }
 
+function spawnThreat(
+  tape: Tape,
+  map: MapDef,
+  option: Extract<SpawnOption, { kind: 'new' }>,
+): number {
+  const view = tape.viewAt(option.entryTick);
+  const point = map.spawnPoints.find((s) => s.id === option.spawnPointId);
+  if (!view || !point) return 0;
+  const nearby = view.soldiers.filter(
+    (s) => s.alive && distance(s, point.position) <= limits.safeEnemyDistance,
+  );
+  const enemies = nearby.filter((s) => s.role === 'enemy').length;
+  const support = nearby.filter((s) => s.role === 'echo' || s.role === 'live').length;
+  const turrets = view.turrets.filter(
+    (s) => s.state !== 'destroyed' && distance(s, point.position) <= s.range,
+  ).length;
+  return Math.max(0, enemies + turrets - support);
+}
+
 /** Sample the walkable route at fixed intervals so later lives can meet the earlier recordings. */
 function rallyPoints(path: readonly Vec2[]): Vec2[] {
   const points: Vec2[] = [];
@@ -109,6 +146,39 @@ function rallyPoints(path: readonly Vec2[]): Vec2[] {
   const end = path.at(-1);
   if (end && points.length && distance(points.at(-1)!, end) < limits.rallyArrival * 2) points.pop();
   return points;
+}
+
+function shootHazard(world: World, soldier: SoldierState, input: SoldierInput): SoldierInput {
+  if (input.fire || input.sprint || input.aimDistance !== undefined) return input;
+  const range = pilotWeaponRange(world, soldier);
+  if (!range) return input;
+  const visibleRange = Math.min(
+    range,
+    world.tuning.ai.sightRange * weatherSight(world.map.weather, world.state.tick),
+  );
+  const candidates = [
+    ...(world.map.turrets ?? []).filter((_, i) => world.state.turrets[i]?.mode !== 'destroyed'),
+    ...(world.map.objectives ?? []).filter((_, i) => !world.state.objectives[i]?.destroyed),
+    ...(world.map.mines ?? []).filter(
+      (_, i) => !mineHidden(world, i) && world.state.mines[i]?.state !== 'detonated',
+    ),
+  ].sort((a, b) => distance(soldier, a.position) - distance(soldier, b.position));
+  for (const target of candidates) {
+    const gap = distance(soldier, target.position);
+    if (gap > visibleRange) break;
+    const aim = Math.atan2(target.position.y - soldier.y, target.position.x - soldier.x);
+    const hit = castRay(world, soldier, aim, gap, 'player', { ignoreId: soldier.id }).target;
+    if (!hit || !('id' in hit) || hit.id !== target.id) continue;
+    return {
+      ...input,
+      aim,
+      aimDistance: gap,
+      fire: true,
+      move: { x: 0, y: 0 },
+      ...(soldier.roleId === 'gunner' ? { autoStance: false, stance: !soldier.stance } : {}),
+    };
+  }
+  return input;
 }
 
 export class CampaignAutopilot {
@@ -154,7 +224,14 @@ export class CampaignAutopilot {
       (a, b) => b.entryTick - a.entryTick,
     );
     const wave = Math.floor(this.newLives / limits.livesPerApproach);
-    const option = resume ?? (entries.length ? entries[wave % entries.length] : undefined);
+    // Use the timeline visible to the player to avoid arriving alone into an overrun entry.
+    const ranked = entries.map((entry) => ({
+      entry,
+      threat: spawnThreat(controller.tape, this.map, entry),
+    }));
+    const safest = Math.min(...ranked.map((r) => r.threat));
+    const choices = ranked.filter((r) => r.threat === safest).map((r) => r.entry);
+    const option = resume ?? (choices.length ? choices[wave % choices.length] : undefined);
     if (!option) {
       this.stop(str('campaign.autopilotNoDeployment'));
       return;
@@ -163,8 +240,11 @@ export class CampaignAutopilot {
       const available = AUTOPILOT_ROLES.filter(
         (role) => controller.affordableRole(option.entryTick, role) === role,
       );
+      const weighted = available.flatMap((role) =>
+        Array<RoleId>(limits.roleWeights[role] ?? 1).fill(role),
+      );
       const roll = hash01(`${this.map.id}:${controller.mission.attemptCount}:role`);
-      controller.roleId = available[Math.floor(roll * available.length)] ?? DEFAULT_ROLE;
+      controller.roleId = weighted[Math.floor(roll * weighted.length)] ?? DEFAULT_ROLE;
       this.newLives++;
       this.lastDecision = `${controller.roleId} at ${option.spawnPointId}, tick ${option.entryTick}`;
     } else {
@@ -180,7 +260,9 @@ export class CampaignAutopilot {
     let lastProgress = 0;
     let closest = Infinity;
     let bestCapture = 0;
-    let goal: NonNullable<MapDef['capturePoints']>[number] | undefined;
+    let goal: { id: string; position: Vec2; kind: 'flag' | 'target' } | undefined;
+    let route: AccessRoute | undefined;
+    let topology = '';
     let posts: Vec2[] = [];
     let postIndex = 0;
     let pausedAt: number | undefined;
@@ -188,33 +270,67 @@ export class CampaignAutopilot {
     let previousHp = 0;
     let lastWaypoint: Vec2 | undefined;
     let start: Vec2 | undefined;
-    const flags = this.map.capturePoints?.filter((point) => point.objective) ?? [];
+    const flags = (this.map.capturePoints ?? []).map((point) => ({
+      ...point,
+      kind: 'flag' as const,
+    }));
+    const targets = (this.map.objectives ?? [])
+      .filter((point) => !point.target)
+      .map((point) => ({ ...point, kind: 'target' as const }));
     run.drive = () => {
       const soldier = run.attempt.liveSoldier();
       if (!soldier?.alive) return IDLE_INPUT;
       const world = run.attempt.world;
       const tick = run.tick;
+      if (
+        world.state.events.some(
+          (event) =>
+            (event.kind === 'damaged' && event.by === run.liveId && event.amount > 0) ||
+            (event.kind === 'interacted' && event.by === run.liveId) ||
+            (event.kind === 'soldierDied' && event.by === run.liveId),
+        )
+      )
+        lastProgress = tick;
       if (began === undefined) {
         began = lastProgress = tick;
         start = { x: soldier.x, y: soldier.y };
       }
       let capture = world.state.capturePoints.find((c) => c.id === goal?.id);
-      if (!goal || capture?.stage === 'ours') {
-        const pending = flags.filter(
+      const goalDone =
+        goal?.kind === 'flag'
+          ? capture?.stage === 'ours'
+          : world.state.objectives.find((o) => o.id === goal?.id)?.destroyed;
+      let changed = false;
+      if (!goal || goalDone) {
+        let pending: NonNullable<typeof goal>[] = flags.filter(
           (point) => world.state.capturePoints.find((c) => c.id === point.id)?.stage !== 'ours',
         );
+        if (!pending.length)
+          pending = targets.filter(
+            (point) => !world.state.objectives.find((o) => o.id === point.id)?.destroyed,
+          );
         pending.sort((a, b) => distance(soldier, a.position) - distance(soldier, b.position));
         const wave = Math.floor(Math.max(0, this.newLives - 1) / limits.livesPerApproach);
         goal = pending.length ? pending[wave % pending.length] : undefined;
         capture = world.state.capturePoints.find((c) => c.id === goal?.id);
-        const path = goal && findPath(world, soldier, goal.position, { vehicle: !!soldier.drive });
+        changed = true;
+        bestCapture = 0;
+      }
+      const revision = accessRevision(world);
+      if (goal && (changed || revision !== topology || !route)) {
+        topology = revision;
+        route =
+          goal.kind === 'target'
+            ? attackRoute(world, soldier, goal)
+            : accessRoute(world, soldier, goal.position);
+        const path = route.path;
         posts =
           path && !soldier.drive
             ? rallyPoints(path).map((post) => {
                 const cover = findCoverSpot(
                   world,
                   { ...soldier, ...post },
-                  goal!.position,
+                  route!.destination,
                   limits.rallyCoverSearch,
                 );
                 return cover && isSegmentWalkable(world, post, cover) ? cover : post;
@@ -222,7 +338,6 @@ export class CampaignAutopilot {
             : [];
         postIndex = 0;
         pausedAt = undefined;
-        bestCapture = 0;
       }
       const hp = soldier.hp / soldierMaxHp(world.tuning, soldier.roleId, soldier.team);
       if (fallback && hp >= limits.regroupHp) fallback = undefined;
@@ -254,7 +369,7 @@ export class CampaignAutopilot {
       } else {
         pausedAt = undefined;
       }
-      const waypoint = fallback ?? posts[postIndex] ?? goal?.position;
+      const waypoint = fallback ?? posts[postIndex] ?? route?.destination;
       if (waypoint) {
         if (lastWaypoint !== waypoint) {
           lastWaypoint = waypoint;
@@ -302,7 +417,13 @@ export class CampaignAutopilot {
         fallBack: !!fallback && !holding,
         pace: catchingUp ? 1 : limits.infantryPace,
       });
-      return { ...input, aimDistance: input.aimDistance ?? limits.idleAimDistance };
+      const open = !fallback && shouldOpenLever(world, soldier, route?.lever);
+      const combat = shootHazard(world, soldier, input);
+      return {
+        ...combat,
+        interact: open,
+        aimDistance: combat.aimDistance ?? limits.idleAimDistance,
+      };
     };
   }
 }

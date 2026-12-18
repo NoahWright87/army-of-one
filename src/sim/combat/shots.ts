@@ -384,6 +384,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
       angle: p.angle,
       hitX: result.hitX,
       hitY: result.hitY,
+      accuracyHit: !!tgt && 'id' in tgt && tgt.kind !== 'cover',
       ...(hitId !== undefined ? { hitId } : {}),
       ...(metalImpact(world, tgt) ? { metal: true as const } : {}),
       ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
@@ -521,6 +522,7 @@ export function stepBullets(world: World): void {
         by: p.by,
         x: b.x,
         y: b.y,
+        ...(!p.silent ? { accuracyHit: 'id' in tgt && tgt.kind !== 'cover' } : {}),
         ...(metal ? { metal: true as const } : {}),
       });
       continue;
@@ -537,11 +539,22 @@ export function stepBullets(world: World): void {
           x: b.x,
           y: b.y,
           landed: true,
+          ...(!p.silent ? { accuracyHit: false } : {}),
         });
         continue;
       }
       keep.push(b);
     } else if (b.travelled < p.range - 1e-6) keep.push(b);
+    else
+      emit(world, {
+        kind: 'bulletStopped',
+        tick: st.tick,
+        by: p.by,
+        x: b.x,
+        y: b.y,
+        landed: true,
+        ...(!p.silent ? { accuracyHit: false } : {}),
+      });
   }
   world.state.bullets = keep;
 }

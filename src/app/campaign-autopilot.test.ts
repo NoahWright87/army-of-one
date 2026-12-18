@@ -3,6 +3,8 @@ import { CAMPAIGN_AUTOPILOT, DEFAULT_TUNING } from '../content/tuning';
 import type { LaneTruth, SpawnOption } from '../contracts/mission';
 import { arena } from '../sim/__tests__/helpers';
 import { damageSoldier } from '../sim/combat/damage';
+import { MISSION_03 } from '../content/maps/mission-03';
+import { accessRoute, attackRoute } from '../sim/bots/access-route';
 import { IDLE_INPUT } from '../sim/entities/soldier';
 import { createWorld, getView, spawnSoldier } from '../sim/sim';
 import { Tape, tapeFrame } from '../sim/tape/tape';
@@ -177,5 +179,96 @@ describe('campaign autopilot', () => {
     for (let step = 0; step < 120; step++) run.step(IDLE_INPUT);
     expect(soldier.x).toBeLessThan(500);
     expect(soldier.x).toBeGreaterThan(400);
+  });
+
+  it('uses the normal interact input to open a gate blocking the route', async () => {
+    const map = arena({
+      roles: ['rifleman'],
+      walls: [
+        { x: 400, y: 0, w: 20, h: 460 },
+        { x: 400, y: 540, w: 20, h: 460 },
+      ],
+      gates: [{ id: 'door', rect: { x: 400, y: 460, w: 20, h: 80 }, initiallyOpen: false }],
+      levers: [
+        { id: 'west-lever', position: { x: 350, y: 500 }, targetId: 'door' },
+        { id: 'east-lever', position: { x: 480, y: 500 }, targetId: 'door' },
+      ],
+      capturePoints: [
+        {
+          id: 'exit',
+          nameKey: 'capture.gallery.name',
+          position: { x: 750, y: 500 },
+          objective: true,
+        },
+      ],
+    });
+    const bot = new CampaignAutopilot(map, () => {});
+    const h = createHarness({
+      map,
+      battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+    });
+    await h.game.newMission();
+    await bot.deploy(h.game);
+    const { run } = h.runs[0]!;
+    let interacted = false;
+    for (let step = 0; step < 6000 && !run.ended; step++) {
+      run.step(IDLE_INPUT);
+      interacted ||= run.attempt.world.state.events.some(
+        (e) => e.kind === 'interacted' && e.by === run.liveId,
+      );
+    }
+    expect(interacted).toBe(true);
+    expect(run.attempt.world.state.gates[0]?.open).toBe(true);
+    expect(run.attempt.world.state.missionComplete).not.toBeNull();
+  });
+
+  it('finds the approach-side gate lever on Breach itself', () => {
+    const world = createWorld(MISSION_03, DEFAULT_TUNING);
+    const id = spawnSoldier(world, 'centre');
+    const soldier = world.state.soldiers.find((s) => s.id === id)!;
+    const forward = MISSION_03.capturePoints!.find((point) => point.id === 'cp-forward')!;
+    expect(accessRoute(world, soldier, forward.position).lever?.id).toBe('m3-lever-gate-s');
+    world.state.gates[0]!.open = true;
+    world.state.bridges[0]!.state = 'down';
+    const nearBridge = { ...soldier, x: 930, y: 2060 };
+    expect(attackRoute(world, nearBridge, MISSION_03.objectives![0]!).path).not.toBeNull();
+  });
+
+  it('lowers and crosses the Breach drawbridge from the approach-side lever', async () => {
+    const map = {
+      ...MISSION_03,
+      roles: ['rifleman'] as const,
+      spawnPoints: [{ ...MISSION_03.spawnPoints[0]!, position: { x: 930, y: 2060 } }],
+      capturePoints: [
+        {
+          id: 'destination',
+          nameKey: 'capture.gallery.name',
+          position: { x: 800, y: 1650 },
+          objective: true,
+        },
+      ],
+      objectives: [],
+      turrets: [],
+      mines: [],
+      squads: [],
+    };
+    const bot = new CampaignAutopilot(map, () => {});
+    const h = createHarness({
+      map,
+      battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+    });
+    await h.game.newMission();
+    await bot.deploy(h.game);
+    const { run } = h.runs[0]!;
+    for (
+      let step = 0;
+      step < 3000 && !run.ended && (run.attempt.liveSoldier()?.y ?? Infinity) >= 1880;
+      step++
+    ) {
+      run.step(IDLE_INPUT);
+    }
+    expect(run.attempt.world.state.bridges[0]?.state).toBe('down');
+    const soldier = run.attempt.liveSoldier()!;
+    expect(soldier.y).toBeLessThan(1880);
   });
 });

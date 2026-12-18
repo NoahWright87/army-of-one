@@ -18,6 +18,7 @@ import type { SpawnOption } from '../contracts/mission';
 import { formatBattleTime, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
 import { CAMPAIGN_AUTOPILOT, DEFAULT_TUNING, withTuning } from '../content/tuning';
+import { meters } from '../content/units';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BattleScene } from '../render/phaser/battle-scene';
 import { GalleryScene } from '../render/phaser/gallery-scene';
@@ -61,6 +62,8 @@ import {
 import { CountdownOverlay } from '../ui/hud/countdown-overlay';
 import { EmoteOverlay } from '../ui/hud/emote-overlay';
 import { PauseOverlay } from '../ui/hud/pause-overlay';
+import { showSoldierPerformance } from '../ui/hud/soldier-performance';
+import { soldierPerformance } from '../sim/tape/soldier-performance';
 import { DebugOverlay, Hud } from '../ui/hud/hud';
 import { Minimap } from '../ui/minimap/minimap';
 import {
@@ -808,9 +811,9 @@ async function startGame(): Promise<void> {
   let campaignReady = !frame;
   let campaignTimer: ReturnType<typeof setTimeout> | undefined;
   const campaignPilot =
-    frame?.autopilot && !party
+    (frame?.autopilot || params.get('pilot') === '1') && !party
       ? new CampaignAutopilot(MISSION, (detail) => {
-          frame.autopilot?.stop();
+          frame?.autopilot?.stop();
           const message = str('campaign.autopilotStopped', { mission: MISSION.id, reason: detail });
           const error = el('div', '', message);
           error.setAttribute('role', 'alert');
@@ -818,6 +821,7 @@ async function startGame(): Promise<void> {
             'position:fixed;z-index:100;top:12px;left:12px;max-width:80vw;padding:10px;background:#522;color:white';
           uiRoot.append(error);
           console.warn(message);
+          console.table(soldierPerformance(controller.performanceFrames()));
         })
       : null;
   function scheduleCampaignDeploy(): void {
@@ -910,7 +914,7 @@ async function startGame(): Promise<void> {
     showTitle: (p) => {
       // (PHASE13-d) A campaign battle goes straight in (or carries on where you left it).
       // (PHASE18) So does a skirmish picked in the HQ.
-      if (campaignBattle || fromHub || training || scenarioMap) {
+      if (campaignBattle || fromHub || training || scenarioMap || campaignPilot) {
         // (PHASE18) Basic training from the start (the HQ's "again", or nothing saved yet).
         // Only a reload in the middle of it carries on; loading it any other way starts over.
         let midway = false;
@@ -1002,6 +1006,7 @@ async function startGame(): Promise<void> {
       };
     },
     showComplete: (stats, onPlayAgain, extra) => {
+      if (campaignPilot) console.table(soldierPerformance(controller.performanceFrames()));
       stopBattleScene();
       if (training) {
         // (PHASE18) Graduated: from now on the front door is the HQ.
@@ -1641,6 +1646,20 @@ async function startGame(): Promise<void> {
     onEvent: (e) => {
       if (e.type === 'flow' && e.state.kind === 'deathBeat') diedAt = performance.now();
       autopilot.onEvent(e);
+      if (campaignPilot && e.type === 'attemptEnded' && e.observation.live) {
+        const life = e.observation.live;
+        const frames = controller.tape.all().filter((frame) => frame.tick >= life.controlFromTick);
+        const row = soldierPerformance(frames, life.soldierId)[0];
+        if (row)
+          console.info('[autopilot] deployment', {
+            attempt: e.observation.attempt,
+            mode: life.mode,
+            reason: e.observation.endReason,
+            ...row,
+            distanceMetres: row.distance / meters(1),
+            accuracy: row.resolvedShots ? row.hits / row.resolvedShots : null,
+          });
+      }
       if (e.type === 'resolveFailed') {
         campaignPilot?.stop(str('campaign.autopilotResolveFailed', { message: e.message }));
       }
@@ -1657,6 +1676,8 @@ async function startGame(): Promise<void> {
   autopilot.attach(controller);
   // (PHASE24, [D181]) X / the pause card's Step out: leave the live soldier alive.
   services.commands.stepOut = () => controller.stepOut();
+  pauseUi.onDetails = () =>
+    showSoldierPerformance(uiRoot, soldierPerformance(controller.performanceFrames()));
   // (07-b) Tapping the quick-redeploy hint redeploys (the touch death beat's big button).
   quickHint.onTap = () => {
     if (!quickHint.visible) return;

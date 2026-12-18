@@ -20,3 +20,19 @@ The pilot uses the same approach for several fresh deployments so echoes can joi
 points. Machine gunners hold longer to set up. Wounded soldiers can fall back to the previous
 rally point. A stalled soldier has a short resume cooldown to give the next lives time to change
 the fight. The watchdog allows 120 deployments per level, including resumes.
+
+Standalone missions can be watched at normal speed with `?mission=mission-03&pilot=1&go=1&dev=1`.
+The pilot plans via reachable gate and drawbridge levers when the direct route is blocked, then
+issues the normal interact input. It shoots visible turrets and destructible objectives. The
+pilot chooses a walkable firing position for a solid objective whose centre cannot be reached.
+In a browser run of Breach with squads enabled, early riflemen dealt 159 damage at 42% combined
+gun accuracy while a sniper and engineer dealt none. The pilot now weights general-purpose
+fighters and checks the recorded battle for an overrun spawn before choosing its next entry.
+With squads disabled to isolate navigation, the pilot opened the real gate and drawbridge.
+The playtest exposed the solid Command Post centre problem. After adding firing positions, the
+navigation run crossed the drawbridge and won with six soldiers, two rescues and 2:30 battle
+time. The normal enemy-enabled run has not been verified to win.
+
+The pause menu's Soldier performance report groups allies and enemies by class and logs the current
+battle's per-soldier metrics to the browser console. Accuracy uses resolved gun projectiles;
+distance is estimated from battle tape samples.

@@ -1091,6 +1091,16 @@ export class GameController {
     };
   }
 
+  performanceFrames(): readonly TapeFrame[] {
+    const run = this.run;
+    if (!run || run.ended) return this.tape.all();
+    const from = run.attempt.tapeFromTick;
+    return [
+      ...this.tape.all().filter((frame) => frame.tick < from),
+      ...run.attempt.performanceFrames().filter((frame) => frame.tick >= from),
+    ];
+  }
+
   private showComplete(): void {
     this.a.ui.showComplete(this.stats(), () => void this.playAgain(), {
       mission: this.mission,

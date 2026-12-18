@@ -246,6 +246,10 @@ export class Attempt {
     return this.tape.drain();
   }
 
+  performanceFrames(): TapeFrame[] {
+    return this.tape.preview(this.view());
+  }
+
   /** Ground events already simulated before the live scene attaches. */
   get preparedGroundEvents() {
     return this.tape.groundEvents;
