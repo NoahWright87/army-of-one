@@ -25,7 +25,7 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
-import type { AiTactics, Tuning } from '../../content/tuning';
+import { CAMPAIGN_AUTOPILOT, type AiTactics, type Tuning } from '../../content/tuning';
 import { roofAt, weatherSight } from '../world/atmosphere';
 import { roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
@@ -462,11 +462,13 @@ function perceive(
       return (
         distance(o, s) *
         (1 - 0.35 * focus.focus * Math.min(2, on)) *
-        (1 - 0.3 * focus.focus * (1 - hp)) *
+        (1 - (reportSighting ? 0.3 * focus.focus : CAMPAIGN_AUTOPILOT.woundedFocus) * (1 - hp)) *
         (o === cur ? 0.77 : 1)
       );
     };
-    const reachable = pool.filter((o) => distance(o, s) <= distance(nearest, s) * 1.6);
+    const nearestDistance = distance(nearest, s);
+    const reach = reportSighting ? Infinity : Math.max(nearestDistance, weaponRange(world, s));
+    const reachable = pool.filter((o) => distance(o, s) <= Math.min(nearestDistance * 1.6, reach));
     let bestCost = Infinity;
     for (const o of reachable) {
       const c = cost(o);
@@ -1350,7 +1352,7 @@ export function createWaypointDriver() {
       }
       ai.nextThink = tick + Math.max(1, secondsToTicks(world.tuning.ai.thinkSeconds));
     }
-    const input = execute(world, s, ai);
+    const input = execute(world, s, ai, true);
     if (face && ai.behavior !== 'evade') {
       const idleAim = !ai.targetId && !input.fire;
       const gunner = s.roleId === 'gunner';
@@ -2566,7 +2568,7 @@ function alliesNear(world: World, s: SoldierState, r: number): number {
 
 // ---------- execution ----------
 
-function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
+function execute(world: World, s: SoldierState, ai: AiState, pilot = false): SoldierInput {
   const tick = world.state.tick;
   const target = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
   const candidate = target && isEligible(target) && target.team !== s.team ? target : undefined;
@@ -2638,7 +2640,8 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     }
     // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
-    aim = Math.atan2(at.y - s.y, at.x - s.x) + ai.aimErr * steady;
+    const accuracy = pilot ? CAMPAIGN_AUTOPILOT.aimErrorScale : 1;
+    aim = Math.atan2(at.y - s.y, at.x - s.x) + ai.aimErr * steady * accuracy;
     // (2026-12, [D195]) Rattled: wilder for a while.
     const rattled = shakenLevel(ai, tick);
     if (rattled > 0) {
@@ -2659,12 +2662,13 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
       // (PHASE12-a) Much worse with a sniper rifle ([D59]).
       const extra =
         gunOf(s, world.tuning) === 'sniper' ? world.tuning.sniper.movingTargetAimError : 0;
-      aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac;
+      aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac * accuracy;
     }
     // (PHASE16) Worse at range than the player ([D132]).
     if (live && skillOf(world, s).distanceAimError > 0) {
       const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
-      aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady) / 500;
+      aim +=
+        (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady * accuracy) / 500;
     }
     // (PHASE12-a) Rockets are very inaccurate against people ([D62]); (PHASE12-b) shells a bit.
     const heavy = roleDef(s.roleId).weapon;

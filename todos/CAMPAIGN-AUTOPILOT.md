@@ -33,6 +33,10 @@ The playtest exposed the solid Command Post centre problem. After adding firing 
 navigation run crossed the drawbridge and won with six soldiers, two rescues and 2:30 battle
 time. The normal enemy-enabled run has not been verified to win.
 
+After 13 fresh soldiers in the enemy-enabled run, the riflemen had dealt 345 damage at 21%
+accuracy and had no kills. The live-input controller now scales down the AI's aiming handicap
+and favors wounded opponents within its weapon's range. Ordinary enemy aiming is unaffected.
+
 The pause menu's Soldier performance report groups allies and enemies by class and logs the current
 battle's per-soldier metrics to the browser console. Accuracy uses resolved gun projectiles;
 distance is estimated from battle tape samples.

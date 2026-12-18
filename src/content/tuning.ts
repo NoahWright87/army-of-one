@@ -2307,6 +2307,9 @@ export const CAMPAIGN_AUTOPILOT = {
   idleAimDistance: meters(3),
   firingDistanceShares: [0.5, 0.8],
   firingSampleCount: 12,
+  // TUNE: the live pilot aims closer to a player's cursor precision; the weapon's real spread still applies.
+  aimErrorScale: 0.25,
+  woundedFocus: 0.8,
   // TUNE: favor general-purpose fighters while retaining a chance of every affordable class.
   roleWeights: {
     rifleman: 4,

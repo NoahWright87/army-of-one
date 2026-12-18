@@ -5,6 +5,7 @@ import { arena } from '../sim/__tests__/helpers';
 import { damageSoldier } from '../sim/combat/damage';
 import { MISSION_03 } from '../content/maps/mission-03';
 import { accessRoute, attackRoute } from '../sim/bots/access-route';
+import { createWaypointDriver } from '../sim/ai/brain';
 import { IDLE_INPUT } from '../sim/entities/soldier';
 import { createWorld, getView, spawnSoldier } from '../sim/sim';
 import { Tape, tapeFrame } from '../sim/tape/tape';
@@ -232,6 +233,27 @@ describe('campaign autopilot', () => {
     world.state.bridges[0]!.state = 'down';
     const nearBridge = { ...soldier, x: 930, y: 2060 };
     expect(attackRoute(world, nearBridge, MISSION_03.objectives![0]!).path).not.toBeNull();
+  });
+
+  it('focuses a wounded visible opponent within weapon range', () => {
+    const world = createWorld(
+      arena({
+        squads: [
+          {
+            id: 'guards',
+            order: { kind: 'guard' },
+            members: [{ position: { x: 220, y: 500 } }, { position: { x: 270, y: 540 } }],
+          },
+        ],
+      }),
+      DEFAULT_TUNING,
+    );
+    const id = spawnSoldier(world, 'a');
+    const pilot = world.state.soldiers.find((s) => s.id === id)!;
+    const enemy = world.state.soldiers.find((s) => s.id === 'E2')!;
+    enemy.hp = 1;
+    const input = createWaypointDriver()(world, pilot, { x: 900, y: 500 });
+    expect(input.aimDistance).toBeGreaterThan(160);
   });
 
   it('lowers and crosses the Breach drawbridge from the approach-side lever', async () => {
