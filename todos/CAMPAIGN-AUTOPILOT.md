@@ -39,6 +39,10 @@ Its live input is wrapped in the same AutoAimInput used by human players, which 
 aim, fire flag and reticle. The pilot uses ordinary movement, recoil, weapon spread and stance
 rules. A regression compares its output to human auto-attack on the same battle views.
 
+The live pilot has its own tactical courage and retreat tuning because it can build an army
+over successive lives. It accepts more danger, rushes at lower odds and falls back on damage
+below 25% health, returning at 65%. These thresholds apply only to Autopilot.
+
 The pause menu's Soldier performance report groups allies and enemies by class and logs the current
 battle's per-soldier metrics to the browser console. Accuracy uses resolved gun projectiles;
 distance is estimated from battle tape samples.

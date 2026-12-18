@@ -518,7 +518,9 @@ function perceive(
     const ft = sideTuningFor(world, s);
     if (ft.investigate) {
       const spot = investigateSpot(world, s);
-      if (spot && spot.peak <= courageOf(world, s) * ft.investigateCourage) {
+      const courage =
+        courageOf(world, s) * (reportSighting ? 1 : CAMPAIGN_AUTOPILOT.tactics.courageScale);
+      if (spot && spot.peak <= courage * ft.investigateCourage) {
         remembered = { x: spot.at.x, y: spot.at.y, tick };
         ai.looking = spot.at;
       }
@@ -638,6 +640,7 @@ function think(
   const threatD = p.targetPos ? distance(s, p.targetPos) : Infinity;
   // (Prototype) Squad tactics, when on for its side.
   const tac = tacticsOf(world, s);
+  const pilot = waypoint ? CAMPAIGN_AUTOPILOT.tactics : undefined;
   const hunker = !!tac?.hunker;
   // Indoors there are no long sight lines to hold: anchors move like everyone else.
   const anchor = hunker && !!prof.anchor && !roofAt(world.map, s);
@@ -683,6 +686,10 @@ function think(
   // (2026-12, [D202]) With the field: only nearly dead falls back; half health still fights.
   const fieldCourage = !!tac?.field.enabled;
   if (fieldCourage) retreatHp = Math.min(retreatHp, tac!.field.retreatHp);
+  if (pilot) {
+    retreatHp *= pilot.retreatHpScale;
+    bravery *= pilot.braveryScale;
+  }
   if (p.danger > bravery) ai.shakenUntil = tick + secondsToTicks(SHAKEN_SECONDS);
   const shaken = (ai.shakenUntil ?? -1) > tick;
   // (PHASE13) No yo-yo: after being shaken it stays cautious a while (no advancing), and once
@@ -860,7 +867,7 @@ function think(
       theirs = threatNear(world, p.targetPos, t.numbersRadius, ours);
     }
     const ratio = mine / Math.max(tac ? 0.5 : 1, theirs);
-    if (ratio >= t.rushRatio) {
+    if (ratio >= t.rushRatio * (pilot?.rushRatioScale ?? 1)) {
       ai.rushing = true;
       if (threatD > range * 0.6 || !p.targetVisible) {
         scores.approach = Math.max(scores.approach, 1.05);
@@ -874,7 +881,7 @@ function think(
       if (!ai.wounded) scores.retreat = Math.min(scores.retreat, 0.5);
       // Covering a hurt squadmate comes before joining the rush ([D99]).
       if (scores.protect > 0) scores.protect = Math.max(scores.protect, 1.15);
-    } else if (ratio <= 1 / t.fleeRatio && !covered) {
+    } else if (ratio <= 1 / (t.fleeRatio * (pilot?.fleeRatioScale ?? 1)) && !covered) {
       // (Prototype) Outnumbered in the open: to cover if there's some near; an anchor with a
       // target keeps firing.
       if (anchor && p.targetVisible) scores.engage = Math.max(scores.engage, 1.05);
@@ -908,7 +915,7 @@ function think(
     tend = tendSpot(world, s, p.targetPos, salt(world));
     if (tend) scores.tend = 1.1;
   }
-  if ((ai.wounded || cautious) && !ai.rushing) scores.approach = 0;
+  if ((ai.wounded || (cautious && !pilot)) && !ai.rushing) scores.approach = 0;
   // (2026-12, [D200]) Attention: a slow gun (a vehicle's turret, a dug-in MG) can only point one
   // way. Whoever it isn't pointed at uses that to close in; the one it watches dodges (execute).
   if (tac && tac.attentionArc > 0 && p.target && !s.drive && !ai.wounded) {
@@ -975,6 +982,7 @@ function think(
   // (Prototype) Anchors change their minds (and positions) less often.
   // (Prototype) A vehicle doesn't park behind sandbags: it's its own cover.
   if (tac && s.drive) scores.cover = 0;
+  if (pilot && !ai.wounded) scores.retreat *= pilot.healthyRetreatScoreScale;
   const commit = t.commitSeconds * (anchor && tac?.coordinate ? 3 : 1);
   if (tick - ai.behaviorSince < secondsToTicks(commit) && scores[ai.behavior] > 0) {
     scores[ai.behavior] += 0.15;
@@ -1178,7 +1186,7 @@ function think(
   const tf = tac?.field;
   // (2026-12, [D203]) Courage: where it stands is hotter than it can take, it gets out.
   const brave = !!tf?.enabled && fieldOn(world) && !s.drive;
-  const courage = brave ? courageOf(world, s) : Infinity;
+  const courage = brave ? courageOf(world, s) * (pilot?.courageScale ?? 1) : Infinity;
   ai.courage = brave ? courage : undefined;
   const hotHere = brave ? dangerNear(world, teamOf(s), s) : 0;
   const afraid = brave && hotHere > courage && best !== 'evade';

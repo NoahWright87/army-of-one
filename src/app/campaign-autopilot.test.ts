@@ -223,10 +223,33 @@ describe('campaign autopilot', () => {
     }
     const soldier = run.attempt.liveSoldier()!;
     expect(soldier.x).toBeGreaterThanOrEqual(550);
-    damageSoldier(run.attempt.world, soldier, soldier.hp - 30, undefined, 'test');
+    damageSoldier(run.attempt.world, soldier, soldier.hp - 35, undefined, 'test');
+    const woundedAt = soldier.x;
+    for (let step = 0; step < 30; step++) run.step(IDLE_INPUT);
+    expect(soldier.x).toBeGreaterThan(woundedAt);
+    damageSoldier(run.attempt.world, soldier, soldier.hp - 20, undefined, 'test');
     for (let step = 0; step < 120; step++) run.step(IDLE_INPUT);
     expect(soldier.x).toBeLessThan(500);
     expect(soldier.x).toBeGreaterThan(400);
+  });
+
+  it('pushes toward a superior force when healthy instead of retreating for numbers alone', () => {
+    const world = createWorld(
+      arena({
+        squads: [
+          {
+            id: 'guards',
+            order: { kind: 'guard' },
+            members: [470, 490, 510, 530].map((y) => ({ position: { x: 660, y } })),
+          },
+        ],
+      }),
+      DEFAULT_TUNING,
+    );
+    const id = spawnSoldier(world, 'a');
+    const pilot = world.state.soldiers.find((s) => s.id === id)!;
+    const input = createWaypointDriver()(world, pilot, { x: 900, y: 500 });
+    expect(input.move.x).toBeGreaterThan(0);
   });
 
   it('uses the normal interact input to open a gate blocking the route', async () => {
