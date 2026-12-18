@@ -684,7 +684,7 @@ export interface Tuning {
     arc: { enabled: boolean; degrees: number; mgTurnDegrees: number; proneTurnDegrees: number };
   };
   /** (2026-12, [D196]) The player's auto-aim leads a moving target by this share of its velocity. */
-  aimAssist: { leadShare: number };
+  aimAssist: { leadShare: number; retainDamageShare: number };
   /**
    * (2026-12, [D193]) Blasts (rockets, shells, grenades, mines): damage falls off linearly from the
    * centre to `edgeShare` of it at the edge; cover in the way absorbs its `bullet` share; walls
@@ -1583,6 +1583,7 @@ export const DEFAULT_TUNING: Tuning = {
   },
   aimAssist: {
     leadShare: 0.9, // TUNE [D196]: like Hard
+    retainDamageShare: 0.4, // TUNE: keep firing at the same target until bullet power falls to 40%
   },
   blast: {
     edgeShare: 0.35, // TUNE [D193]
@@ -2310,6 +2311,11 @@ export const CAMPAIGN_AUTOPILOT = {
     rushRatioScale: 0.65,
     fleeRatioScale: 2.5,
     healthyRetreatScoreScale: 0.45,
+    preferredRangeScale: 0.75,
+    shieldPreferredRange: 0.18,
+    advanceScore: 1.05,
+    shieldAdvanceScore: 1.45,
+    shieldCourageScale: 2,
   },
   livesPerApproach: 3,
   stalledResumeCooldown: 4,

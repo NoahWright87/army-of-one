@@ -18,6 +18,7 @@ import {
   friendlyInBlast,
   leadPoint,
   autoAimRange,
+  autoAimRetainRange,
   pickTarget,
   rankTargets,
   RETICLE_SHORT_OF_TARGET,
@@ -110,6 +111,49 @@ describe('auto-aim picker ([D41])', () => {
   it('nothing in range → null', () => {
     const { view, me } = viewWith();
     expect(pickTarget(view, map, me, 50, null)).toBeNull();
+  });
+
+  it('retains only a target already being fired at, until its bullets lose power', () => {
+    const terrain = { ...arena(), walls: [], width: 2000 };
+    const world = createWorld(terrain, T);
+    const live = spawnSoldier(world, 'a');
+    const me = getSoldier(world, live)!;
+    const enemy = spawnSoldier(world, 'a', {
+      team: 'enemy',
+      position: { x: me.x + T.rifle.range + 10, y: me.y },
+    });
+    const foe = getSoldier(world, enemy)!;
+    let fire = true;
+    const base: InputSource = {
+      read: () => ({ ...idle(), fire }),
+      pointerWorld: () => null,
+      destroy() {},
+    };
+    const input = new AutoAimInput(base, {
+      map: terrain,
+      tuning: T,
+      liveId: live,
+      fireMode: () => 'hold',
+    });
+    const readAt = (distance: number) => {
+      foe.x = me.x + distance;
+      input.observe(getView(world));
+      input.read(me);
+      return input.currentTarget?.id;
+    };
+    const retained = autoAimRetainRange(T, T.rifle.range, 'rifle');
+    expect(retained).toBeCloseTo(
+      T.rifle.range + (T.bullets.speed.rifle / T.bullets.drag.rifle) * 0.6,
+    );
+    expect(readAt(T.rifle.range + 10)).toBeUndefined();
+    expect(readAt(T.rifle.range - 10)).toBe(enemy);
+    expect(readAt(retained - 10)).toBe(enemy);
+    expect(readAt(retained + 10)).toBeUndefined();
+    expect(readAt(T.rifle.range + 10)).toBeUndefined();
+    expect(readAt(T.rifle.range - 10)).toBe(enemy);
+    fire = false;
+    expect(readAt(T.rifle.range + 10)).toBeUndefined();
+    expect(autoAimRetainRange(T, T.rocket.range, 'rocket')).toBe(T.rocket.range);
   });
 
   it('range follows the role', () => {

@@ -63,6 +63,22 @@ export function autoAimRange(
   }
 }
 
+/** Bullets lose damage in proportion to speed. Integrating the exponential drag gives
+ * the extra distance travelled by the time the bullet reaches the desired power. */
+export function autoAimRetainRange(tuning: Tuning, range: number, gun: SoldierView['gun']): number {
+  if (!tuning.bullets.enabled || !gun || !(gun in tuning.bullets.drag)) return range;
+  const kind = gun as keyof Tuning['bullets']['drag'];
+  const drag = tuning.bullets.drag[kind];
+  if (drag <= 0) return range;
+  const power = Math.max(tuning.aimAssist.retainDamageShare, tuning.bullets.minSpeedShare);
+  return Math.min(range * 6, range + (tuning.bullets.speed[kind] / drag) * (1 - power));
+}
+
+interface RetainedTarget {
+  id: string;
+  range: number;
+}
+
 /**
  * (PHASE12-a) Auto-aim's own error ([D59], [D62]), radians: a Sniper's rifle is bad against
  * moving targets (× their speed, a walk = 1), and a Bazooka is bad against people (vehicles
@@ -120,6 +136,7 @@ export function rankTargets(
   /** (PHASE12-b) Share of a hit that gets through a soldier/vehicle of this role ([D70]). */
   share: (roleId: SoldierView['roleId']) => number = () => 1,
   canAimAt?: (target: AimTarget) => boolean,
+  retained?: RetainedTarget,
 ): Candidate[] {
   const blockers = solidBlockers(map, view);
   const out: Candidate[] = [];
@@ -130,7 +147,8 @@ export function rankTargets(
   const consider = (t: AimTarget, tier: number, visibility?: number) => {
     const { id, x, y } = t;
     const d = Math.hypot(x - me.x, y - me.y);
-    if (d > range || (canAimAt && !canAimAt(t))) return;
+    const reach = retained?.id === id ? retained.range : range;
+    if (d > reach || (canAimAt && !canAimAt(t))) return;
     const sight = sideVisibility(
       eye,
       scouts,
@@ -144,7 +162,7 @@ export function rankTargets(
         tick: view.tick,
       },
     );
-    if (sight <= 0 || d > range * sight || !clearLine(me, t, blockers)) return;
+    if (sight <= 0 || d > reach * sight || !clearLine(me, t, blockers)) return;
     out.push({ id, x, y, tier, d });
   };
   for (const t of view.turrets) {
@@ -179,8 +197,9 @@ export function pickTarget(
   preferVehicles = false,
   share?: (roleId: SoldierView['roleId']) => number,
   canAimAt?: (target: AimTarget) => boolean,
+  retained?: RetainedTarget,
 ): AimTarget | null {
-  const ranked = rankTargets(view, map, me, range, preferVehicles, share, canAimAt);
+  const ranked = rankTargets(view, map, me, range, preferVehicles, share, canAimAt, retained);
   if (ranked.length === 0) return null;
   const best = ranked[0]!;
   const current = currentId ? ranked.find((c) => c.id === currentId) : undefined;
@@ -223,6 +242,7 @@ export interface AutoAimOptions {
  */
 export class AutoAimInput implements InputSource {
   private target: AimTarget | null = null;
+  private firingAt: { id: string; gun: SoldierView['gun'] } | null = null;
   private view: WorldView | null = null;
   private lastPos: Vec2 | null = null;
   /** (PHASE12-a) Positions one view ago (target speed: the Sniper's error, rocket leading). */
@@ -246,17 +266,24 @@ export class AutoAimInput implements InputSource {
     const me = view?.soldiers.find((s) => s.id === this.opts.liveId);
     if (!view || !me || !me.alive) {
       this.target = null;
+      this.firingAt = null;
       return input;
     }
     // (PHASE12-d) Off for this role, or the player is aiming by hand (tap-to-aim): pass through.
     if (this.opts.enabledFor?.(me.roleId) === false || this.base.manualAim?.()) {
       this.target = null;
+      this.firingAt = null;
       return input;
     }
-    const range = autoAimRange(this.opts.tuning, me.roleId, me.gun);
+    const range = me.maxDamageRange ?? autoAimRange(this.opts.tuning, me.roleId, me.gun);
     const rockets = me.gun === 'rocket' || me.gun === 'shell';
     const kind = me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle');
     const tuning = this.opts.tuning;
+    const wantsFire = this.opts.fireMode() === 'auto' || input.fire;
+    const retained =
+      wantsFire && this.firingAt && this.firingAt.gun === me.gun
+        ? { id: this.firingAt.id, range: autoAimRetainRange(tuning, range, me.gun) }
+        : undefined;
     this.target = pickTarget(
       view,
       this.opts.map,
@@ -274,7 +301,9 @@ export class AutoAimInput implements InputSource {
               Math.atan2(target.y - me.y, target.x - me.x),
             )
         : undefined,
+      retained,
     );
+    this.firingAt = null;
     if (!this.target) return input;
     const tgt = this.target;
     const sv = view.soldiers.find((s) => s.id === tgt.id);
@@ -324,7 +353,7 @@ export class AutoAimInput implements InputSource {
     );
     const aim = Math.atan2(aimAt.y - me.y, aimAt.x - me.x) + err + concealmentError;
     const aimDistance = Math.hypot(aimAt.x - me.x, aimAt.y - me.y);
-    let fire = this.opts.fireMode() === 'auto' ? true : input.fire;
+    let fire = wantsFire;
     // (PHASE12-d) Never set off an explosive on our own soldiers (or ourselves).
     const weapon = roleDef(me.roleId).weapon;
     const blast =
@@ -338,6 +367,7 @@ export class AutoAimInput implements InputSource {
     if (fire && blast > 0 && friendlyInBlast(view, aimAt, blast + tuning.soldier.hitboxRadius)) {
       fire = false;
     }
+    if (fire) this.firingAt = { id: tgt.id, gun: me.gun };
     return { ...input, aim, aimDistance, fire };
   }
 

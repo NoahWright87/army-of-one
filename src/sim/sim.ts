@@ -60,6 +60,7 @@ import {
   gunOf,
   mountTicksNeeded,
   stanceBonus,
+  gunRange,
   gunArc,
   swapProgress,
 } from './combat/guns';
@@ -610,6 +611,7 @@ function aimView(
   braceAim?: number;
   loadout?: LoadoutView;
   gun?: SoldierView['gun'];
+  maxDamageRange?: number;
   arc?: { center: number; half: number };
 } {
   const live =
@@ -625,6 +627,7 @@ function aimView(
   };
   const loadout = loadoutView(world, s, weapon, gun);
   if (loadout) out.loadout = loadout;
+  if (gun) out.maxDamageRange = gunRange(world, gun, s, s.facing, s);
   if (weapon === 'rocket' || weapon === 'shell') {
     // (PHASE18, [D159]) The Bazooka's / tank's reload fills the same ring.
     const r = reloadProgress(world, s);

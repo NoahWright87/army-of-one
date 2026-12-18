@@ -252,6 +252,21 @@ describe('campaign autopilot', () => {
     expect(input.move.x).toBeGreaterThan(0);
   });
 
+  it('advances a Shield even when already in pistol range', () => {
+    const world = createWorld(
+      arena({
+        squads: [
+          { id: 'guards', order: { kind: 'guard' }, members: [{ position: { x: 250, y: 500 } }] },
+        ],
+      }),
+      DEFAULT_TUNING,
+    );
+    const id = spawnSoldier(world, 'a', { roleId: 'shield' });
+    const pilot = world.state.soldiers.find((s) => s.id === id)!;
+    const input = createWaypointDriver()(world, pilot, { x: 900, y: 500 });
+    expect(input.move.x).toBeGreaterThan(0);
+  });
+
   it('uses the normal interact input to open a gate blocking the route', async () => {
     const map = arena({
       roles: ['rifleman'],

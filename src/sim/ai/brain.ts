@@ -644,6 +644,11 @@ function think(
   const hunker = !!tac?.hunker;
   // Indoors there are no long sight lines to hold: anchors move like everyone else.
   const anchor = hunker && !!prof.anchor && !roofAt(world.map, s);
+  const assault = pilot && !anchor && s.roleId !== 'medic';
+  const shield = assault && s.roleId === 'shield';
+  const preferredRange = shield
+    ? pilot.shieldPreferredRange
+    : prof.preferredRange * (assault ? pilot.preferredRangeScale : 1);
 
   const scores: Record<Behavior, number> = {
     evade: 0,
@@ -819,7 +824,7 @@ function think(
   }
   if (p.targetPos) {
     const d = distance(s, p.targetPos);
-    if (d > range * prof.preferredRange) scores.approach = 0.35 + prof.aggression * 0.35;
+    if (d > range * preferredRange) scores.approach = 0.35 + prof.aggression * 0.35;
   }
   // (PHASE13) Reacting to being shot: get in range, or get a line of sight, or (badly outranged)
   // charge in or fall back to friends, by type and health.
@@ -973,6 +978,15 @@ function think(
   }
   if (squad?.order.kind === 'patrol' && !p.targetPos) scores.patrol = 0.2;
   if ((squad?.rally?.length || lent) && !p.targetPos) scores.roam = 0.25;
+  // Campaign lives can lead the next reinforcement into the fight, especially with a shield.
+  if (assault && !ai.wounded && p.targetPos && threatD > range * preferredRange) {
+    scores.approach = Math.max(
+      scores.approach,
+      shield ? pilot.shieldAdvanceScore : pilot.advanceScore,
+    );
+    ai.rushing = true;
+    if (!p.targetVisible) ai.seekSight = true;
+  }
   // Too far from its post: drop the chase (a rush goes further, [D137]).
   if (!leashOk(s) && !(ai.rushing && posts.some((h) => distance(s, h) <= chaseLeash))) {
     scores.approach = 0;
@@ -1107,10 +1121,10 @@ function think(
       const tp = p.targetPos!;
       const d = distance(s, tp);
       // Seeking a line of sight: a step toward the shooter, not all the way.
-      const keep = ai.seekSight ? Math.max(0, d - 150) : range * prof.preferredRange * 0.8;
+      const keep = ai.seekSight ? Math.max(0, d - 150) : range * preferredRange * 0.8;
       const k = d > 0 ? Math.max(0, (d - keep) / d) : 0;
       let goal = { x: s.x + (tp.x - s.x) * k, y: s.y + (tp.y - s.y) * k };
-      if (tac) goal = tacticalApproach(world, s, ai, tp, goal, keep, tac, covered);
+      if (tac && !shield) goal = tacticalApproach(world, s, ai, tp, goal, keep, tac, covered);
       dest = clampToLeash(
         goal,
         ai.home,
@@ -1186,7 +1200,9 @@ function think(
   const tf = tac?.field;
   // (2026-12, [D203]) Courage: where it stands is hotter than it can take, it gets out.
   const brave = !!tf?.enabled && fieldOn(world) && !s.drive;
-  const courage = brave ? courageOf(world, s) * (pilot?.courageScale ?? 1) : Infinity;
+  const courage = brave
+    ? courageOf(world, s) * (pilot?.courageScale ?? 1) * (shield ? pilot.shieldCourageScale : 1)
+    : Infinity;
   ai.courage = brave ? courage : undefined;
   const hotHere = brave ? dangerNear(world, teamOf(s), s) : 0;
   const afraid = brave && hotHere > courage && best !== 'evade';
