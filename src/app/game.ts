@@ -1233,6 +1233,7 @@ export class GameController {
       this.resolvedUntil = null;
     }
     if (this.run) {
+      this.run.deployment?.localClock?.unregister(this.run.deployment.seat);
       this.run.attempt.abandon();
       this.run = null;
     }

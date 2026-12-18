@@ -1,5 +1,6 @@
 import { BATTLE_SEATS, type BattleRoom, type BattleSeat } from './battle';
 import type { Envelope, PartyRoom } from './room';
+import { LocalBattleClock } from './local-clock';
 
 const KEY = 'army-of-one.party-autopilots';
 export const PARTY_MAX_PLAYERS = BATTLE_SEATS.length;
@@ -40,17 +41,18 @@ export function autopilotRooms(scope: string, count: number, network?: NetworkRo
   const members = BATTLE_SEATS.slice(0, humans + autopilotCount(count, humans));
   const bots = own === 'host' ? members.slice(humans) : [];
   const endpoints = new Map<BattleSeat, Set<(message: Envelope) => void>>();
+  const localClock = new LocalBattleClock();
   let disposed = false;
 
+  const deliverNow = (message: Envelope) => {
+    if (disposed) return;
+    for (const [seat, listeners] of endpoints) {
+      if (seat === message.sender) continue;
+      for (const listener of listeners) listener(structuredClone(message));
+    }
+  };
   const deliver = (message: Envelope) => {
-    // The same turn-based delivery as the real message transport, even for local peers.
-    queueMicrotask(() => {
-      if (disposed) return;
-      for (const [seat, listeners] of endpoints) {
-        if (seat === message.sender) continue;
-        for (const listener of listeners) listener(structuredClone(message));
-      }
-    });
+    queueMicrotask(() => deliverNow(message));
   };
   const unsubscribe = network?.subscribe((message) => {
     if (message.scope !== scope) return;
@@ -66,6 +68,7 @@ export function autopilotRooms(scope: string, count: number, network?: NetworkRo
       seat,
       members,
       local: !network,
+      localClock,
       get paired() {
         return network?.paired ?? true;
       },
@@ -77,12 +80,17 @@ export function autopilotRooms(scope: string, count: number, network?: NetworkRo
       connect: () => network?.connect(),
       send(messageScope, type, data) {
         if (disposed) return;
-        deliver({ scope: messageScope, type, data, sender: seat });
+        if (type === 'end') deliverNow({ scope: messageScope, type, data, sender: seat });
+        else if (type !== 'input') deliver({ scope: messageScope, type, data, sender: seat });
         network?.send(messageScope, type, data, seat);
+      },
+      sendLocalInput(messageScope, data) {
+        deliverNow({ scope: messageScope, type: 'input', data, sender: seat });
       },
       async sendPacked(messageScope, type, data) {
         if (disposed) return;
-        deliver({ scope: messageScope, type, data, sender: seat });
+        if (type === 'finish') deliverNow({ scope: messageScope, type, data, sender: seat });
+        else deliver({ scope: messageScope, type, data, sender: seat });
         await network?.sendPacked(messageScope, type, data, seat);
       },
     };

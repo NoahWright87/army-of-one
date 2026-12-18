@@ -275,10 +275,15 @@ export class AutoAimInput implements InputSource {
       this.firingAt = null;
       return input;
     }
-    const range = me.maxDamageRange ?? autoAimRange(this.opts.tuning, me.roleId, me.gun);
-    const rockets = me.gun === 'rocket' || me.gun === 'shell';
-    const kind = me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle');
     const tuning = this.opts.tuning;
+    const mortar = me.loadout?.weapon === 'mortar';
+    const range = mortar
+      ? tuning.mortar.maxRange
+      : (me.maxDamageRange ?? autoAimRange(tuning, me.roleId, me.gun));
+    const rockets = me.gun === 'rocket' || me.gun === 'shell';
+    const kind = mortar
+      ? 'mortar'
+      : (me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle'));
     const wantsFire = this.opts.fireMode() === 'auto' || input.fire;
     const retained =
       wantsFire && this.firingAt && this.firingAt.gun === me.gun
@@ -292,15 +297,17 @@ export class AutoAimInput implements InputSource {
       this.target?.id ?? null,
       rockets,
       (r) => damageShare(tuning, kind, r),
-      me.roleId === 'sidecar'
-        ? (target) =>
-            aimWithinVehicleArc(
-              tuning,
-              me.roleId,
-              me.facing,
-              Math.atan2(target.y - me.y, target.x - me.x),
-            )
-        : undefined,
+      mortar
+        ? (target) => Math.hypot(target.x - me.x, target.y - me.y) >= tuning.mortar.minRange
+        : me.roleId === 'sidecar'
+          ? (target) =>
+              aimWithinVehicleArc(
+                tuning,
+                me.roleId,
+                me.facing,
+                Math.atan2(target.y - me.y, target.x - me.x),
+              )
+          : undefined,
       retained,
     );
     this.firingAt = null;
@@ -356,8 +363,9 @@ export class AutoAimInput implements InputSource {
     let fire = wantsFire;
     // (PHASE12-d) Never set off an explosive on our own soldiers (or ourselves).
     const weapon = roleDef(me.roleId).weapon;
-    const blast =
-      weapon === 'rocket'
+    const blast = mortar
+      ? tuning.mortar.blastRadius
+      : weapon === 'rocket'
         ? tuning.rocket.blastRadius
         : weapon === 'shell'
           ? tuning.shell.blastRadius

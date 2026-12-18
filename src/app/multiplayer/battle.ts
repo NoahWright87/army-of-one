@@ -14,6 +14,7 @@ import { emptyMission } from '../game';
 import type { ResolveRunner } from '../resolve-runner';
 import type { Envelope } from './room';
 import { decodeSegment, encodeSegment } from '../../persistence/codec/segment-codec';
+import type { LocalBattleClock } from './local-clock';
 
 const JOIN_MIN = TICKS_PER_SECOND * 0.75;
 const JOIN_MAX = TICKS_PER_SECOND * 5;
@@ -58,6 +59,9 @@ export interface PartyDeployment {
   history: MissionState;
   simulation: AttemptParty;
   together: boolean;
+  branch: number;
+  seat: BattleSeat;
+  localClock?: LocalBattleClock;
   canStart(): boolean;
   catchUpTo(): number | null;
   prepared(): void;
@@ -131,11 +135,13 @@ export interface BattleRoom {
   readonly seat: BattleSeat | undefined;
   readonly paired: boolean;
   readonly local?: boolean;
+  readonly localClock?: LocalBattleClock;
   readonly members?: readonly BattleSeat[];
   watch(fn: () => void): () => void;
   subscribe(fn: (message: Envelope & { sender?: BattleSeat }) => void): () => void;
   connect(): void;
   send(scope: string, type: string, data?: unknown): void;
+  sendLocalInput?(scope: string, data: unknown): void;
   sendPacked(scope: string, type: string, data: unknown): Promise<void>;
 }
 
@@ -181,6 +187,7 @@ export class BattleParty {
   }
 
   dispose(): void {
+    this.room.localClock?.unregister(this.seat);
     this.unsubscribe();
     this.unwatch();
     this.hooks = undefined;
@@ -406,6 +413,9 @@ export class BattleParty {
       live: own.live,
       history,
       together: own.together,
+      branch: own.branch,
+      seat: own.seat,
+      localClock: this.room.localClock,
       simulation: {
         companions: () =>
           this.othersOnBranch(own).map(({ plan, end }) => ({ live: plan.live, until: end })),
@@ -432,6 +442,11 @@ export class BattleParty {
         else this.room.send(this.scope, 'prepared', own.id);
       },
       input: (tick, input) => {
+        if (this.room.sendLocalInput) {
+          const sample = { tick, input };
+          this.sample(this.seat, own.id, sample);
+          this.room.sendLocalInput(this.scope, { id: own.id, sample });
+        }
         if (
           last &&
           tick - last.tick < INPUT_INTERVAL &&
@@ -447,6 +462,7 @@ export class BattleParty {
         this.room.send(this.scope, 'input', { id: own.id, sample: last });
       },
       finish: (tick, segment) => {
+        this.room.localClock?.unregister(own.seat);
         const msg: Finished = {
           id: own.id,
           tick,

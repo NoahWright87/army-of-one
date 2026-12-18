@@ -49,6 +49,19 @@ function viewWith(mut?: (v: WorldView) => void): {
 }
 
 describe('auto-aim picker ([D41])', () => {
+  it('uses the deployed mortar range and ignores targets too close for a shell', () => {
+    const world = createWorld(map, T);
+    const live = spawnSoldier(world, 'a', { roleId: 'mortar' });
+    const me = getSoldier(world, live)!;
+    me.stance = me.settled = 'deployed';
+    const base: InputSource = { read: () => idle(), pointerWorld: () => null, destroy() {} };
+    const input = new AutoAimInput(base, { map, tuning: T, liveId: live, fireMode: () => 'auto' });
+    input.observe(getView(world));
+    const aimed = input.read(me);
+    expect(input.currentTarget?.id).toBe('far');
+    expect(aimed.aimDistance).toBeCloseTo(450);
+    expect(aimed.fire).toBe(true);
+  });
   it('ranks turrets in range with a clear line, nearest first, objectives last', () => {
     const { view, me } = viewWith();
     const ids = rankTargets(view, map, me, 520).map((c) => c.id);

@@ -59,5 +59,10 @@ pause holds all of its controllers. Background battles use a timer when renderin
 and campaign transitions finish if the tab becomes hidden. Browser scheduling still governs how
 often a hidden page can advance.
 
+Local participants sharing a branch now publish each tick's inputs before any of their simulations
+advance. The visible participant drives the common clock when present. A participant on an
+independent branch continues on its own timer, and the primary retries rejected spawn choices
+while waiting on the respawn screen. Deployed Mortars acquire targets in their shell range.
+
 Select the teammate count and optionally **Autopilot my player** in the Multiplayer menu in HQ
 before starting a mission. The direct Breach test is `?mission=mission-03&pilot=1&partyBots=1&go=1`.

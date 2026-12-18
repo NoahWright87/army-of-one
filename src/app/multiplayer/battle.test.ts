@@ -274,7 +274,7 @@ it('runs two real Autopilot controllers through a shared deployment and an indep
         pilot.attach(run);
         timer = setInterval(() => {
           if (!paused && !run.ended) run.step(IDLE_INPUT);
-        }, 1000 / 60);
+        }, 1000 / 45); // Deliberately different cadence to the secondary's own timer.
       },
       stop() {
         clearInterval(timer);
@@ -294,13 +294,19 @@ it('runs two real Autopilot controllers through a shared deployment and an indep
     await secondary.start();
     await vi.advanceTimersByTimeAsync(0);
     await pilot.deploy(primary);
-    await vi.advanceTimersByTimeAsync(5500);
+    await vi.advanceTimersByTimeAsync(6500);
     const first = primary.run!;
     const second = secondary.controller.run!;
     expect(first.willHonorInput && second.willHonorInput).toBe(true);
     expect(first.drivenInput).not.toBeNull();
     expect(second.drivenInput).not.toBeNull();
-    expect(first.view().soldiers.some((s) => s.id === second.liveId && s.teammate)).toBe(true);
+    const teammate = first.view().soldiers.find((s) => s.id === second.liveId && s.teammate);
+    const secondLive = second.view().soldiers.find((s) => s.id === second.liveId);
+    expect(teammate).toBeDefined();
+    expect(first.tick).toBe(second.tick);
+    expect(teammate?.x).toBeGreaterThan(100);
+    expect(teammate?.x).toBeCloseTo(secondLive!.x);
+    expect(teammate?.y).toBeCloseTo(secondLive!.y);
     expect(second.view().soldiers.some((s) => s.id === first.liveId && s.teammate)).toBe(true);
     paused = true;
     const ticks = [first.tick, second.tick];

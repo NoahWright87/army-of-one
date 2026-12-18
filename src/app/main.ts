@@ -850,7 +850,10 @@ async function startGame(): Promise<void> {
       }
       void campaignPilot
         .deploy(controller)
-        .catch((error: unknown) => campaignPilot.stop(String(error)));
+        .catch((error: unknown) => campaignPilot.stop(String(error)))
+        .finally(() => {
+          if (party && controller.flow.kind === 'respawn') scheduleCampaignDeploy();
+        });
     }, CAMPAIGN_AUTOPILOT.respawnMs);
   }
   function readyCampaign(): void {
