@@ -878,7 +878,7 @@ export class BattleScene extends Phaser.Scene {
           'transport',
           kind === 'boat' ? 'arrival_boat' : 'arrival_truck',
           facing,
-          DEPTH.vehicles,
+          DEPTH.arrivals,
           kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength,
           pos,
           alpha,
@@ -985,7 +985,7 @@ export class BattleScene extends Phaser.Scene {
       const size = pose.kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength;
       img
         .setTexture(asset)
-        .setDepth(DEPTH.vehicles)
+        .setDepth(DEPTH.arrivals)
         .setScale(size / fitPx(asset))
         .setPosition(pose.pos.x, pose.pos.y)
         .setRotation(pose.facing)
