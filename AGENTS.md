@@ -317,8 +317,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   red danger and blue opportunity in stripes; rings on picked spots), a 🎛 Tuning tab that changes the tactics AI's numbers (heat map, cover and concealment as multipliers ([D208], `placeVisibility`), per-role auras, courage, spots, out of combat; distances in metres) live, for one side or both (`src/ui/arena/tuning-tab.ts`, `ArenaConfig.tune`, `retuneArenaWorld`; [D206], [D207]), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
   `npm run arena` plays them all; findings in `docs/ai-arena-report.md`). No arena-only AI: both squads share an X of 9 rally points (corners,
   arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
-  Spawn points carry an `approach` path: new soldiers and echoes run in along it during the
-  lead-in (`src/render/run-in.ts`, drawn by the battle scene; for show only, [D112]).
+  Spawn points carry an `arrival` (PHASE25): new soldiers and echoes come in by parachute, on
+  foot, by truck or by boat during the lead-in (`src/render/run-in.ts`, drawn by the battle scene).
 - World map generator (PHASE13-c): `?scene=world[&seed=N]` (title-screen link). The whole board
   (`src/gen/world.ts`), regenerate at will (R, ◀ ▶), click a block or level for details, a budget
   slider, a sketch and **Playtest** (`?mission=world-<seed>-<level>[-<budget>]`). Overlays are
