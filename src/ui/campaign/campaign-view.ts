@@ -31,6 +31,7 @@ const WEATHER_ICONS = {
 } as const;
 
 export interface CampaignViewModel {
+  autopilot?: boolean;
   weather: readonly { kind?: WeatherKind; ice?: boolean }[];
   world: GeneratedWorld;
   taken: readonly number[];
@@ -59,6 +60,7 @@ export interface CampaignViewModel {
 }
 
 export interface CampaignViewActions {
+  setAutopilot?(enabled: boolean): void;
   /** A level at this campaign's budget: the budget, its map and how many enemies it holds. */
   levelInfo(index: number): { budget: number; enemies: number };
   attack(index: number): void;
@@ -84,6 +86,8 @@ const css = `
   transform: translate(-50%, -100%); }
 .aoo-cp .level-actions button, .aoo-cp .campaign-toolbar button { width: auto; margin: 0; }
 .aoo-cp .level-actions button.info { min-width: 44px; min-height: 44px; font-size: 20px; }
+.aoo-cp .autopilot { display: flex; align-items: center; gap: 5px; min-height: 44px;
+  padding: 0 8px; border-radius: 6px; background: #161a1f; cursor: pointer; }
 .aoo-cp aside { position: absolute; right: 16px; top: 68px; width: min(344px, calc(100% - 32px));
   max-height: calc(100% - 84px); overflow: auto; box-sizing: border-box; padding: 16px;
   background: #161a1f; border: 1px solid #39414a; border-radius: 10px;
@@ -402,10 +406,28 @@ export class CampaignView {
         const go = el(
           'button',
           'go',
-          str(m.active === lv.index ? 'campaign.resume' : 'campaign.attack'),
+          str(
+            m.autopilot
+              ? 'campaign.startAutopilot'
+              : m.active === lv.index
+                ? 'campaign.resume'
+                : 'campaign.attack',
+          ),
         );
         go.onclick = () => this.actions.attack(lv.index);
         this.actionsBar.append(go);
+        if (m.autopilot !== undefined) {
+          const label = el('label', 'autopilot');
+          const checkbox = el('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = m.autopilot;
+          checkbox.onchange = () => {
+            this.actions.setAutopilot?.(checkbox.checked);
+            this.actionsBar.querySelector('input')?.focus({ preventScroll: true });
+          };
+          label.append(checkbox, str('campaign.autopilot'));
+          this.actionsBar.append(label);
+        }
       }
       const info = el('button', 'info', 'ℹ');
       info.setAttribute('aria-label', str('campaign.levelInfo'));

@@ -184,6 +184,7 @@ export type GameEvent =
       captureChanges: CaptureChange[];
     }
   | { type: 'resolveProgress'; observation: AttemptObservation; done: boolean }
+  | { type: 'resolveFailed'; message: string }
   | { type: 'saved' };
 
 /** Fast-forwards longer than this show the spinner first (≈150 ms as measured on the old, bigger mission-01). */
@@ -909,6 +910,7 @@ export class GameController {
           this.resolve = null;
           this.resolvedUntil = null;
           this.respawn?.update({ resolvedUntil: null });
+          this.emit({ type: 'resolveFailed', message: msg });
         },
       },
     );

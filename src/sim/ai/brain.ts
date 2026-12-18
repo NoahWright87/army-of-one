@@ -402,6 +402,7 @@ function perceive(
   s: SoldierState,
   ai: AiState,
   ours: readonly SoldierState[],
+  reportSighting = true,
 ): Perception {
   const t = skillOf(world, s);
   const tick = world.state.tick;
@@ -430,7 +431,7 @@ function perceive(
     if (!seesThroughCover(standingCover(world), s, o, reach, world.tuning)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     visible.push(o);
-    if (noting) noteFoe(world, s, o);
+    if (noting && reportSighting) noteFoe(world, s, o);
   }
   // Target: keep the current one while visible and not much farther than the nearest.
   // (PHASE12-b) Prefer targets its weapon can hurt: a rifle doesn't waste itself on a tank
@@ -485,7 +486,7 @@ function perceive(
     }
     ai.targetId = target.id;
     ai.lastSeen = { x: target.x, y: target.y, tick };
-    shareWithSquad(world, s, ai);
+    if (reportSighting) shareWithSquad(world, s, ai);
   }
   // (PHASE21) Seeing opposition raises heat as well.
   noteSeen(world, ai, visible.length);
@@ -603,11 +604,17 @@ function weaponRange(world: World, s: SoldierState): number {
 
 // ---------- decision ----------
 
-function think(world: World, s: SoldierState, ai: AiState, ours: readonly SoldierState[]): void {
+function think(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  ours: readonly SoldierState[],
+  waypoint?: Vec2,
+): void {
   const t = skillOf(world, s);
   const tick = world.state.tick;
   const prof = profileOf(s.roleId);
-  const p = perceive(world, s, ai, ours);
+  const p = perceive(world, s, ai, ours, waypoint === undefined);
   const range = weaponRange(world, s);
   const squad = squadOf(world, ai);
   // (PHASE12-d) A patrol's "post" is its whole route, not where it started; (PHASE13) a roaming
@@ -680,7 +687,10 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // badly hurt it's wounded for good: it falls back once, then fights from there.
   const cautious =
     ai.shakenUntil !== undefined && tick < ai.shakenUntil + secondsToTicks(t.cautiousSeconds);
-  if (hpFrac < retreatHp) ai.wounded = true;
+  if (hpFrac < retreatHp) {
+    ai.wounded = true;
+    if (waypoint && !p.targetPos && !underFire) ai.fellBack = true;
+  }
   // (PHASE24) Healed up again (regen, a Medic): back to roaming and fighting.
   else if (
     ai.wounded &&
@@ -1118,6 +1128,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       // (PHASE13) Shaken lately: hold where it is rather than walk back to its post.
       dest = !cautious && distance(s, ai.home) > arriveRadius(s, 24) ? ai.home : null;
       if (ai.rank) dest = distance(s, ai.rank) > arriveRadius(s, 40) ? ai.rank : null;
+      if (waypoint && !p.targetPos && !ai.rank && !underFire) dest = waypoint;
       break;
   }
   // (2026-12) Out of combat, roaming: hug cover facing the threat and spread out near its waypoint, by
@@ -1280,7 +1291,82 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     } else delete ai.spot;
   } else if (ai.spot) delete ai.spot;
   if (tac?.potShots) dest = potShot(world, s, ai, p, best, dest, covered, range, tac);
-  setDest(world, s, ai, dest);
+  setDest(world, s, ai, dest, waypoint !== undefined && dest === waypoint);
+}
+
+/** Drive the normal live-input stream with the combat brain and private, unrecorded AI memory. */
+export function createWaypointDriver() {
+  let ai: AiState | undefined;
+  let goal: Vec2 | undefined;
+  let wasFallingBack = false;
+  return (
+    world: World,
+    s: SoldierState,
+    waypoint: Vec2,
+    { face, fallBack = false, pace = 1 }: { face?: Vec2; fallBack?: boolean; pace?: number } = {},
+  ): SoldierInput => {
+    const tick = world.state.tick;
+    ai ??= {
+      squad: '',
+      home: { x: s.x, y: s.y },
+      homeFacing: s.facing,
+      awake: true,
+      nextThink: tick,
+      behavior: 'hold',
+      behaviorSince: tick,
+      targetId: null,
+      lastSeen: null,
+      reactAt: tick,
+      dest: null,
+      path: null,
+      pathIdx: 0,
+      planTick: -Infinity,
+      patrolIdx: 0,
+      aimErr: 0,
+      lastHp: s.hp,
+      hurtTick: -Infinity,
+    };
+    for (const event of world.state.events) {
+      if (event.kind === 'damaged' && event.target === s.id && event.by) {
+        queueHear(world, s.id, event.by, undefined, ai);
+      } else if (event.kind === 'nearMiss' && event.target === s.id) {
+        queueHear(world, s.id, event.by, { x: event.fromX, y: event.fromY }, ai);
+      }
+    }
+    if (ai.heard && tick >= ai.heard.at) {
+      const heard = ai.heard;
+      ai.heard = undefined;
+      hearHit(world, s.id, heard.by, { x: heard.x, y: heard.y }, heard.guessed, ai);
+    }
+    if (tick >= ai.nextThink || goal !== waypoint || fallBack !== wasFallingBack) {
+      goal = waypoint;
+      wasFallingBack = fallBack;
+      ai.home = { x: s.x, y: s.y };
+      const foes = world.state.soldiers.filter((o) => o.team === 'enemy' && isEligible(o));
+      think(world, s, ai, foes, waypoint);
+      if (fallBack && ai.behavior !== 'evade') {
+        ai.behavior = 'retreat';
+        setDest(world, s, ai, waypoint, true);
+      }
+      ai.nextThink = tick + Math.max(1, secondsToTicks(world.tuning.ai.thinkSeconds));
+    }
+    const input = execute(world, s, ai);
+    if (face && ai.behavior !== 'evade') {
+      const idleAim = !ai.targetId && !input.fire;
+      const gunner = s.roleId === 'gunner';
+      return {
+        ...input,
+        ...(idleAim ? { aim: Math.atan2(face.y - s.y, face.x - s.x) } : {}),
+        move: { x: 0, y: 0 },
+        sprint: false,
+        ...(gunner ? { autoStance: false, stance: !s.stance } : {}),
+      };
+    }
+    if (pace < 1 && !s.drive && !input.sprint && !ai.targetId && !fallBack) {
+      return { ...input, move: { x: input.move.x * pace, y: input.move.y * pace } };
+    }
+    return input;
+  };
 }
 
 /**
@@ -1593,7 +1679,13 @@ function clampToLeash(p: Vec2, home: Vec2, leash: number): Vec2 {
   return { x: home.x + (p.x - home.x) * k, y: home.y + (p.y - home.y) * k };
 }
 
-function setDest(world: World, s: SoldierState, ai: AiState, dest: Vec2 | null): void {
+function setDest(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  dest: Vec2 | null,
+  strategic = false,
+): void {
   const tick = world.state.tick;
   if (!dest) {
     ai.dest = null;
@@ -1630,7 +1722,7 @@ function setDest(world: World, s: SoldierState, ai: AiState, dest: Vec2 | null):
   }
   ai.path =
     findPath(world, s, ai.dest, {
-      maxLength: PATH_MAX_LENGTH,
+      ...(strategic ? {} : { maxLength: PATH_MAX_LENGTH }),
       vehicle: !!s.drive,
       ...pathCost(world, s, ai),
     }) ?? null;
@@ -1821,11 +1913,17 @@ export function retreatSpot(
  * direction rather than a position: the guessed spot is off by up to `nearMissBearingError`
  * radians as seen from the soldier. Overwritten only by something sooner.
  */
-function queueHear(world: World, targetId: string, byId: string, from?: Vec2): void {
+function queueHear(
+  world: World,
+  targetId: string,
+  byId: string,
+  from?: Vec2,
+  privateAi?: AiState,
+): void {
   const idx = soldierIndex(world.state.soldiers);
   const victim = idx.get(targetId);
   const by = idx.get(byId);
-  const ai = victim?.ai;
+  const ai = privateAi ?? victim?.ai;
   if (!victim || !ai || !victim.alive || !by || by.team === victim.team) return;
   const t = world.tuning.ai;
   const tick = world.state.tick;
@@ -1866,11 +1964,18 @@ function shakenLevel(ai: AiState, tick: Tick): number {
  * The reaction itself (see `queueHear`): it now knows where the shot came from (and wakes), its
  * squad hears about it, and squadmates nearby may come to protect it.
  */
-function hearHit(world: World, targetId: string, byId: string, from: Vec2, guessed: boolean): void {
+function hearHit(
+  world: World,
+  targetId: string,
+  byId: string,
+  from: Vec2,
+  guessed: boolean,
+  privateAi?: AiState,
+): void {
   const idx = soldierIndex(world.state.soldiers);
   const victim = idx.get(targetId);
   const by = idx.get(byId);
-  const ai = victim?.ai;
+  const ai = privateAi ?? victim?.ai;
   // (PHASE17) Any shooter of the other side (AI ones too: the arena), not friendly fire.
   if (!victim || !ai || !victim.alive || !by || by.team === victim.team) return;
   const tick = world.state.tick;
@@ -1885,6 +1990,7 @@ function hearHit(world: World, targetId: string, byId: string, from: Vec2, guess
   if (!(guessed && sighted)) ai.lastSeen = { x: from.x, y: from.y, tick };
   if (!ai.awake) ai.awake = true;
   ai.nextThink = Math.min(ai.nextThink, tick + 1);
+  if (privateAi) return;
   shareWithSquad(world, victim, ai);
   const r2 = world.tuning.ai.protectRadius ** 2;
   for (const o of world.state.soldiers) {

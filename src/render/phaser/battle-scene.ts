@@ -369,6 +369,7 @@ export class BattleScene extends Phaser.Scene {
       const t0 = performance.now();
       if (driver) {
         if (!driver.step(stepInput)) continue; // frozen pre-battle hold: the world doesn't advance
+        this.lastInput = driver.drivenInput ?? input;
         this.prevView = this.view;
         this.view = driver.view();
       } else {
@@ -446,11 +447,20 @@ export class BattleScene extends Phaser.Scene {
       );
     }
     const r0 = performance.now();
+    const pilot = driver?.drivenInput;
+    const aimDistance = pilot?.aimDistance;
+    const pointer =
+      pilot && target && aimDistance !== undefined
+        ? {
+            x: target.x + Math.cos(pilot.aim) * aimDistance,
+            y: target.y + Math.sin(pilot.aim) * aimDistance,
+          }
+        : this.source.pointerWorld();
     this.worldRenderer.render({
       alpha: frozen ? 1 : alpha,
       nowMs: time,
       liveId: this.liveId,
-      pointer: frozen ? null : this.source.pointerWorld(),
+      pointer: frozen ? null : pointer,
       scarTick: this.view.tick,
     });
     this.session.overlay?.update(

@@ -39,6 +39,9 @@ export class LiveRun {
   private cached: WorldView | null = null;
   /** (PHASE11) The money at the current tick, for the HUD; null/absent = economy off. */
   money?: () => { balance: number; rate: number } | null;
+  /** Optional controller for this live input stream. Null requests the normal Step out action. */
+  drive?: (run: LiveRun) => SoldierInput | null;
+  drivenInput: SoldierInput | null = null;
 
   /** (PHASE13-d) Echoes still to spawn, for their run-ins ([D112]). */
   arrivals(): readonly { id: string; spawnPointId: string; spawnTick: number; roleId?: RoleId }[] {
@@ -126,6 +129,11 @@ export class LiveRun {
       this.killRequested = false;
       const s = this.attempt.liveSoldier();
       if (s?.alive) damageSoldier(this.attempt.world, s, s.hp + 1000, undefined, 'dev');
+    }
+    if (this.willHonorInput && this.drive) {
+      const next = this.drive(this);
+      if (next === null && this.stepOut()) return false;
+      if (next) input = this.drivenInput = next;
     }
     if (this.willHonorInput) this.deployment?.input(this.tick, input);
     const r = this.attempt.step(input);

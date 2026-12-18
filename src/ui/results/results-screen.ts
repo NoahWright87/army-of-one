@@ -29,6 +29,8 @@ const CSS = `
 .aoo-results .btns button { flex: 1; min-height: 40px; font: 700 14px system-ui, sans-serif; border-radius: 6px;
   border: 0; cursor: pointer; background: #2a323b; color: #e6e9ec; }
 .aoo-results .btns button.primary { background: #ffd34d; color: #1a1406; }
+.aoo-results .btns button.autopilot { position: relative; }
+.aoo-results .btns button.autopilot span { position: absolute; right: 4px; top: 65%; pointer-events: none; }
 .aoo-results .card .toggle { position: absolute; right: 8px; top: 8px; background: none; border: 0; color: #9aa6b2;
   font-size: 18px; cursor: pointer; }
 .aoo-results .card.min { width: auto; }
@@ -129,6 +131,11 @@ export class ResultsScreen {
   private readonly playBtn = el('button', '', '❚❚');
   private readonly speedBtns: HTMLButtonElement[] = [];
   private readonly quietEl = el('span', 'quiet');
+  private primary: HTMLButtonElement | null = null;
+
+  clickPrimary(): void {
+    if (this.visible) this.primary?.click();
+  }
 
   constructor(parent: HTMLElement) {
     injectStyle('aoo-results-css', CSS);
@@ -151,6 +158,7 @@ export class ResultsScreen {
       /** (PHASE12-e) Viewer mode: a different heading and main button, plus "Main menu". */
       title?: string;
       playLabel?: string;
+      autopilot?: boolean;
       onMenu?(): void;
     },
   ): void {
@@ -196,6 +204,13 @@ export class ResultsScreen {
     watch.onclick = () => actions.onWatchAgain();
     const again = el('button', 'primary', actions.playLabel ?? str('complete.playAgain'));
     again.onclick = () => actions.onPlayAgain();
+    this.primary = again;
+    if (actions.autopilot) {
+      again.classList.add('autopilot');
+      const pointer = el('span', '', '👆');
+      pointer.setAttribute('aria-hidden', 'true');
+      again.append(pointer);
+    }
     btns.append(watch);
     if (actions.onShare) {
       const share = el('button', '', str('replay.share'));

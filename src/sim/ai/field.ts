@@ -986,7 +986,7 @@ function openPoint(world: World, cell: number, cols: number, i: number): Vec2 | 
 }
 
 function squadSkill(world: World, s: SoldierState): Partial<FieldTuning> | undefined {
-  const sq = (world.map.squads ?? []).find((q) => q.id === s.ai!.squad);
+  const sq = (world.map.squads ?? []).find((q) => q.id === s.ai?.squad);
   return sq?.skill?.tactics?.field as Partial<FieldTuning> | undefined;
 }
 

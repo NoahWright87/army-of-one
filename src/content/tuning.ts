@@ -2277,6 +2277,36 @@ export const PROJECTILE_VISUAL_TUNING = {
   grenadeShadowHeightSpread: 0.1, // TUNE
 } as const;
 
+export const CAMPAIGN_AUTOPILOT = {
+  // TUNE: leave enough time to see each screen and its automatic decision.
+  mapMs: 1800,
+  respawnMs: 1200,
+  resultsMs: 3500,
+  // TUNE: recovery limits in battle time, independent of pause and frame rate.
+  stalledSeconds: 22,
+  lifeSeconds: 150,
+  maxDeployments: 120,
+  progressDistance: meters(0.75),
+  safeEnemyDistance: meters(12),
+  safeProjectileDistance: meters(4),
+  safeDamageLookbackSeconds: 2,
+  rallySpacing: meters(8),
+  rallyArrival: meters(1),
+  gunnerRallyArrival: meters(0.3),
+  rallyCoverSearch: meters(3),
+  rallySeconds: 3,
+  rallyWithCompanySeconds: 1.25,
+  supportSeconds: 7,
+  catchUpDistance: meters(9),
+  formationDistance: meters(2),
+  infantryPace: 0.65,
+  fallbackHp: 0.45,
+  regroupHp: 0.75,
+  livesPerApproach: 3,
+  stalledResumeCooldown: 4,
+  idleAimDistance: meters(3),
+};
+
 export const CAMPAIGN_CAMERA = {
   minFlightMs: 1700, // TUNE
   msPerDoubling: 440, // TUNE

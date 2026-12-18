@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import { CAMPAIGN_AUTOPILOT, DEFAULT_TUNING } from '../content/tuning';
+import type { LaneTruth, SpawnOption } from '../contracts/mission';
+import { arena } from '../sim/__tests__/helpers';
+import { damageSoldier } from '../sim/combat/damage';
+import { IDLE_INPUT } from '../sim/entities/soldier';
+import { createWorld, getView, spawnSoldier } from '../sim/sim';
+import { Tape, tapeFrame } from '../sim/tape/tape';
+import { CampaignAutopilot, healthyResume, safeResume } from './campaign-autopilot';
+import { createHarness } from './test-harness';
+
+describe('campaign autopilot', () => {
+  it('resumes the newest legal soldier strictly above half health, skipping stalled endpoints', () => {
+    const options: SpawnOption[] = ['S1', 'S2', 'S3'].map((soldierId) => ({
+      kind: 'resume',
+      soldierId,
+      resumeTick: 100,
+      leadInFromTick: 0,
+    }));
+    const lanes: LaneTruth[] = [0.75, 0.51, 0.5].map((hp, i) => ({
+      soldierId: `S${i + 1}`,
+      recordedFrom: 0,
+      recordedTo: 100,
+      spans: [],
+      markers: [],
+      end: { kind: 'open', tick: 100, hp },
+    }));
+    const newest = ['S3', 'S2', 'S1'];
+    expect(healthyResume(options, lanes, newest, new Set())).toEqual(options[1]);
+    expect(healthyResume(options, lanes, newest, new Set(['S2']))).toEqual(options[0]);
+    expect(healthyResume(options.slice(2), lanes, newest, new Set())).toBeUndefined();
+    expect(healthyResume(options, lanes, newest, new Set(), () => true)).toEqual(options[2]);
+  });
+
+  it('uses the resume tick to reject nearby threats and recent damage', () => {
+    const world = createWorld(arena(), DEFAULT_TUNING);
+    const id = spawnSoldier(world, 'a');
+    const view = getView(world);
+    const pilot = view.soldiers[0]!;
+    const nearbyEnemy = { ...pilot, id: 'enemy', role: 'enemy' as const, x: pilot.x + 10 };
+    const tape = new Tape([
+      tapeFrame({ ...view, tick: 0, soldiers: [pilot, nearbyEnemy] }, []),
+      tapeFrame({ ...view, tick: 60 }, [{ kind: 'damaged', target: id, amount: 5, tick: 60 }]),
+      tapeFrame({ ...view, tick: 240 }, []),
+    ]);
+    expect(safeResume(tape, id, 0)).toBe(false);
+    expect(safeResume(tape, id, 60)).toBe(false);
+    expect(safeResume(tape, id, 240)).toBe(true);
+    expect(safeResume(tape, id, 241)).toBe(false);
+  });
+
+  it('takes a flag through live inputs on a map with a squad and records the win', async () => {
+    const map = arena({
+      capturePoints: [
+        {
+          id: 'exit',
+          nameKey: 'capture.gallery.name',
+          position: { x: 250, y: 500 },
+          objective: true,
+        },
+      ],
+      squads: [
+        { id: 'guards', order: { kind: 'guard' }, members: [{ position: { x: 900, y: 900 } }] },
+      ],
+    });
+    const errors: string[] = [];
+    const bot = new CampaignAutopilot(map, (error) => errors.push(error));
+    const h = createHarness({
+      map,
+      tuning: DEFAULT_TUNING,
+      battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+    });
+    await h.game.newMission();
+    await bot.deploy(h.game);
+    const { run } = h.runs[0]!;
+    for (let step = 0; step < 1200 && !run.ended; step++) run.step(IDLE_INPUT);
+    await h.settle();
+    expect(errors).toEqual([]);
+    expect(h.game.flow.kind).toBe('complete');
+    expect(h.game.mission.completed?.bySoldierId).toBe(run.liveId);
+    expect(h.game.mission.soldiers[0]?.segments).toHaveLength(1);
+  });
+
+  it('steps out of a blocked life and deploys a fresh soldier instead of resuming there', async () => {
+    const map = arena({
+      walls: [{ x: 400, y: 0, w: 20, h: 1000 }],
+      capturePoints: [
+        {
+          id: 'exit',
+          nameKey: 'capture.gallery.name',
+          position: { x: 900, y: 500 },
+          objective: true,
+        },
+      ],
+    });
+    const bot = new CampaignAutopilot(map, (error) => {
+      throw new Error(error);
+    });
+    const h = createHarness({
+      map,
+      battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+    });
+    await h.game.newMission();
+    await bot.deploy(h.game);
+    const { run } = h.runs[0]!;
+    for (let step = 0; step < 2400 && !run.ended; step++) run.step(IDLE_INPUT);
+    await h.settle();
+    expect(run.steppedOut).toBe(true);
+    expect(h.game.mission.lanes[0]?.end).toMatchObject({ kind: 'open', hp: 1 });
+    await bot.deploy(h.game);
+    expect(h.runs[1]?.run.option.kind).toBe('new');
+  });
+
+  it('halts and deploys a machine gun at a rally point near cover', async () => {
+    const map = arena({
+      roles: ['gunner'],
+      cover: [{ id: 'sandbags', material: 'sandbags', rect: { x: 474, y: 460, w: 20, h: 80 } }],
+      capturePoints: [
+        {
+          id: 'exit',
+          nameKey: 'capture.gallery.name',
+          position: { x: 900, y: 500 },
+          objective: true,
+        },
+      ],
+    });
+    const bot = new CampaignAutopilot(map, () => {});
+    const h = createHarness({
+      map,
+      battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+    });
+    await h.game.newMission();
+    h.game.roleId = 'gunner';
+    await h.game.deploy(h.game.options()[0]!);
+    const { run } = h.runs[0]!;
+    let mounted = false;
+    for (let step = 0; step < 1000 && !mounted && !run.ended; step++) {
+      run.step(IDLE_INPUT);
+      mounted = run.attempt.liveSoldier()?.settled === 'deployed';
+    }
+    expect(mounted).toBe(true);
+    expect(run.attempt.liveSoldier()?.braceId).toBe('sandbags');
+    expect(run.attempt.liveSoldier()!.x).toBeLessThan(500);
+    expect(run.drivenInput?.move).toEqual({ x: 0, y: 0 });
+  });
+
+  it('sets a slower approach pace and returns to the rally point after a wound', async () => {
+    const map = arena({
+      roles: ['rifleman'],
+      capturePoints: [
+        {
+          id: 'exit',
+          nameKey: 'capture.gallery.name',
+          position: { x: 900, y: 500 },
+          objective: true,
+        },
+      ],
+    });
+    const bot = new CampaignAutopilot(map, () => {});
+    const h = createHarness({
+      map,
+      battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+    });
+    await h.game.newMission();
+    await bot.deploy(h.game);
+    const { run } = h.runs[0]!;
+    for (let step = 0; step < 600 && !run.willHonorInput; step++) run.step(IDLE_INPUT);
+    expect(run.willHonorInput).toBe(true);
+    run.step(IDLE_INPUT);
+    expect(run.drivenInput?.move.x).toBeCloseTo(CAMPAIGN_AUTOPILOT.infantryPace);
+    for (let step = 0; step < 900 && (run.attempt.liveSoldier()?.x ?? 0) < 550; step++) {
+      run.step(IDLE_INPUT);
+    }
+    const soldier = run.attempt.liveSoldier()!;
+    expect(soldier.x).toBeGreaterThanOrEqual(550);
+    damageSoldier(run.attempt.world, soldier, soldier.hp - 30, undefined, 'test');
+    for (let step = 0; step < 120; step++) run.step(IDLE_INPUT);
+    expect(soldier.x).toBeLessThan(500);
+    expect(soldier.x).toBeGreaterThan(400);
+  });
+});

@@ -17,7 +17,7 @@ import { str, strDynamic } from '../content/strings';
 import type { SpawnOption } from '../contracts/mission';
 import { formatBattleTime, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
-import { DEFAULT_TUNING, withTuning } from '../content/tuning';
+import { CAMPAIGN_AUTOPILOT, DEFAULT_TUNING, withTuning } from '../content/tuning';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BattleScene } from '../render/phaser/battle-scene';
 import { GalleryScene } from '../render/phaser/gallery-scene';
@@ -97,6 +97,7 @@ import {
 import { addToLibrary, readLibrary } from './replay-library';
 import { offerLink, packedFromHash, packRun, shareUrl, unpackRun, type SharedRun } from './share';
 import { Autopilot } from './autoplay';
+import { CampaignAutopilot } from './campaign-autopilot';
 import { AUTO_LIVES, parseAutoplay } from './autoplay-lives';
 import { createDefaultSession } from './battle-setup';
 import { BattleParty, rebuildPartyHistory } from './multiplayer/battle';
@@ -804,7 +805,36 @@ async function startGame(): Promise<void> {
   const store = scenarioMap || party ? new MemoryStore() : await openBestStore();
 
   const frame = campaignBattle ? campaignFrame() : undefined;
+  let campaignReady = !frame;
+  let campaignTimer: ReturnType<typeof setTimeout> | undefined;
+  const campaignPilot =
+    frame?.autopilot && !party
+      ? new CampaignAutopilot(MISSION, (detail) => {
+          frame.autopilot?.stop();
+          const message = str('campaign.autopilotStopped', { mission: MISSION.id, reason: detail });
+          const error = el('div', '', message);
+          error.setAttribute('role', 'alert');
+          error.style.cssText =
+            'position:fixed;z-index:100;top:12px;left:12px;max-width:80vw;padding:10px;background:#522;color:white';
+          uiRoot.append(error);
+          console.warn(message);
+        })
+      : null;
+  function scheduleCampaignDeploy(): void {
+    if (!campaignReady || !campaignPilot || campaignPilot.stopped) return;
+    clearTimeout(campaignTimer);
+    campaignTimer = setTimeout(() => {
+      void campaignPilot
+        .deploy(controller)
+        .catch((error: unknown) => campaignPilot.stop(String(error)));
+    }, CAMPAIGN_AUTOPILOT.respawnMs);
+  }
+  function readyCampaign(): void {
+    campaignReady = true;
+    scheduleCampaignDeploy();
+  }
   function returnToCampaign(): void {
+    clearTimeout(campaignTimer);
     if (!frame) {
       openCampaignMap();
       return;
@@ -856,13 +886,16 @@ async function startGame(): Promise<void> {
     openingCamera = false;
     game.events.off(Phaser.Core.Events.POST_RENDER, firstFrame);
     game.loop.sleep();
-    frame?.ready(projection, wakeLoop);
+    frame?.ready(projection, () => {
+      wakeLoop();
+      readyCampaign();
+    });
   };
   if (frame) game.events.on(Phaser.Core.Events.POST_RENDER, firstFrame);
   const showWithoutBattle = () => {
     openingCamera = false;
     game.events.off(Phaser.Core.Events.POST_RENDER, firstFrame);
-    frame?.ready(null, () => {});
+    frame?.ready(null, readyCampaign);
   };
 
   // Respawn screen + "History shifted" notice.
@@ -991,7 +1024,21 @@ async function startGame(): Promise<void> {
           showResults(extra, returnToCampaign, {
             title: str('campaign.levelWon'),
             playLabel: str('campaign.backToMap'),
+            autopilot: !!campaignPilot && !campaignPilot.stopped,
           });
+        }
+        if (
+          campaignPilot &&
+          !campaignPilot.stopped &&
+          readCampaign()?.active?.missionId === MISSION.id
+        ) {
+          campaignPilot.stop(str('campaign.autopilotWinSaveFailed'));
+        } else if (campaignPilot && !campaignPilot.stopped) {
+          clearTimeout(campaignTimer);
+          campaignTimer = setTimeout(
+            extra ? () => results.clickPrimary() : returnToCampaign,
+            CAMPAIGN_AUTOPILOT.resultsMs,
+          );
         }
         return;
       }
@@ -1070,7 +1117,7 @@ async function startGame(): Promise<void> {
   const showResults = (
     r: CompleteResults,
     onPlayAgain: () => void,
-    labels: { title?: string; playLabel?: string } = {},
+    labels: { title?: string; playLabel?: string; autopilot?: boolean } = {},
   ) => {
     const m = r.mission;
     const endTick = (m.completed?.tick ?? 0) + 2 * 60;
@@ -1540,6 +1587,7 @@ async function startGame(): Promise<void> {
   let partyTimer: number | undefined;
   const battle: BattleHost = {
     start(run) {
+      if (campaignPilot && !campaignPilot.stopped) campaignPilot.attach(run);
       (autopilot.playHeadless ? headless : phaserHost).start(run);
       if (!party) return;
       window.clearInterval(partyTimer);
@@ -1584,12 +1632,24 @@ async function startGame(): Promise<void> {
       skipEmptyRespawn: () =>
         !party &&
         (Boolean(scenarioMap) ||
-          (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) && !autopilot.active && !training)),
+          (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) &&
+            !autopilot.active &&
+            !campaignPilot &&
+            !training)),
       spinnerThresholdMs: () => settings.getNumber(GAME_SETTING_IDS.spinnerThresholdMs),
     },
     onEvent: (e) => {
       if (e.type === 'flow' && e.state.kind === 'deathBeat') diedAt = performance.now();
       autopilot.onEvent(e);
+      if (e.type === 'resolveFailed') {
+        campaignPilot?.stop(str('campaign.autopilotResolveFailed', { message: e.message }));
+      }
+      if (
+        e.type === 'respawnShown' ||
+        (e.type === 'resolveProgress' && e.done && controller.flow.kind === 'respawn')
+      ) {
+        scheduleCampaignDeploy();
+      }
       refreshDev();
     },
     log: (m) => console.warn(`[game] ${m}`),
