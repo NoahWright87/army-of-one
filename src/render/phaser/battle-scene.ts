@@ -183,9 +183,12 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', onKey);
     this.input.keyboard?.on('keydown-P', onKey);
     const onHidden = () => {
-      if (document.visibilityState === 'hidden') this.requestPause();
+      if (document.visibilityState === 'hidden' && !this.session.backgroundPlay)
+        this.requestPause();
     };
-    const onAway = () => this.requestPause();
+    const onAway = () => {
+      if (!this.session.backgroundPlay) this.requestPause();
+    };
     document.addEventListener('visibilitychange', onHidden);
     window.addEventListener('pagehide', onAway);
     window.addEventListener('blur', onAway);
@@ -223,6 +226,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Pauses the live battle (not in the respawn view or after the run ended). */
+  get manuallyPaused(): boolean {
+    return this.pauseModel.holding;
+  }
+
   private requestPause(): void {
     if (
       this.session.sharedClock ||
@@ -338,7 +345,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     // The party's timer drives the attempt while a same-device teammate has focus.
-    if (this.session.sharedClock && document.hidden) return;
+    if ((this.session.sharedClock || this.session.backgroundPlay) && document.hidden) return;
     // Paused (or counting back in): no time passes, the last frame stays drawn.
     const wasHolding = this.pauseModel.holding;
     this.pauseModel.tick(deltaMs);
@@ -347,7 +354,8 @@ export class BattleScene extends Phaser.Scene {
       if (!this.pauseModel.holding) this.stepper.accumulatorMs = 0; // resumed: no burst
     }
     this.services.pauseUi?.render(this.pauseModel.state, this.pauseModel.countdownLabel);
-    const speed = this.session.sharedClock ? 1 : Number(display.timeScale) || 1;
+    const speed =
+      this.session.sharedClock || this.session.partyClock ? 1 : Number(display.timeScale) || 1;
     const { steps, alpha } = advance(
       this.stepper,
       deltaMs,

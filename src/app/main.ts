@@ -104,8 +104,10 @@ import { CampaignAutopilot } from './campaign-autopilot';
 import { AUTO_LIVES, parseAutoplay } from './autoplay-lives';
 import { createDefaultSession } from './battle-setup';
 import { BattleParty, rebuildPartyHistory } from './multiplayer/battle';
-import { multiplayerAvailable, partyCode, partyRoom } from './multiplayer/room';
+import { partyCode, partyRoom } from './multiplayer/room';
 import { PartyMenu } from './multiplayer/menu';
+import { autopilotCount, autopilotRooms, partyAutopilots } from './multiplayer/autopilot-room';
+import { AutopilotPlayer } from './multiplayer/autopilot-player';
 import {
   GameController,
   type BattleHost,
@@ -386,9 +388,7 @@ const hud = new Hud(uiRoot);
 const countdown = new CountdownOverlay(uiRoot);
 const pauseUi = new PauseOverlay(uiRoot);
 const emoteUi = new EmoteOverlay(uiRoot);
-const partyUi = multiplayerAvailable()
-  ? new PartyMenu(uiRoot, mode === 'hub', openPartyHq, params.get('partyMenu') === '1')
-  : undefined;
+const partyUi = new PartyMenu(uiRoot, mode === 'hub', openPartyHq, params.get('partyMenu') === '1');
 const leadInHint = new LeadInHint(uiRoot);
 const debug = new DebugOverlay(uiRoot);
 const caption = new Caption(uiRoot);
@@ -794,16 +794,31 @@ async function startGame(): Promise<void> {
   hud.setVisible(false);
   const partyScope = params.get('partyBattle');
   const shared = Boolean(partyScope && partyCode());
+  const pilotSettings = partyAutopilots();
+  const botCount = training
+    ? 0
+    : autopilotCount(
+        params.has('partyBots')
+          ? Number(params.get('partyBots'))
+          : shared && partyRoom().seat === 'guest'
+            ? 0
+            : pilotSettings.count,
+        shared ? 2 : 1,
+      );
+  const scope = partyScope ?? 'local-autopilot';
+  const rooms = botCount ? autopilotRooms(scope, botCount, shared ? partyRoom() : undefined) : null;
+  const botPlayers: AutopilotPlayer[] = [];
   const tuningForMission = () =>
     shared
       ? campaignBattle
         ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
         : DEFAULT_TUNING
       : gameTuning();
-  const resolver = makeResolver(shared);
-  const party = shared
-    ? new BattleParty(partyRoom(), partyScope!, MISSION, tuningForMission(), resolver)
-    : null;
+  const resolver = makeResolver(shared || !!rooms);
+  const party =
+    shared || rooms
+      ? new BattleParty(rooms?.primary ?? partyRoom(), scope, MISSION, tuningForMission(), resolver)
+      : null;
   countdown.setPlacement('upper');
   const store = scenarioMap || party ? new MemoryStore() : await openBestStore();
 
@@ -811,7 +826,8 @@ async function startGame(): Promise<void> {
   let campaignReady = !frame;
   let campaignTimer: ReturnType<typeof setTimeout> | undefined;
   const campaignPilot =
-    (frame?.autopilot || params.get('pilot') === '1') && !party
+    !training &&
+    (frame?.autopilot || params.get('pilot') === '1' || (!frame && pilotSettings.primary))
       ? new CampaignAutopilot(MISSION, (detail) => {
           frame?.autopilot?.stop();
           const message = str('campaign.autopilotStopped', { mission: MISSION.id, reason: detail });
@@ -828,6 +844,10 @@ async function startGame(): Promise<void> {
     if (!campaignReady || !campaignPilot || campaignPilot.stopped) return;
     clearTimeout(campaignTimer);
     campaignTimer = setTimeout(() => {
+      if (party && controller.flow.kind === 'respawn' && !controller.canAutopilotDeploy) {
+        scheduleCampaignDeploy();
+        return;
+      }
       void campaignPilot
         .deploy(controller)
         .catch((error: unknown) => campaignPilot.stop(String(error)));
@@ -901,6 +921,15 @@ async function startGame(): Promise<void> {
     game.events.off(Phaser.Core.Events.POST_RENDER, firstFrame);
     frame?.ready(null, readyCampaign);
   };
+  const startHiddenCampaign = () => {
+    if (openingCamera && campaignPilot && document.hidden) showWithoutBattle();
+  };
+  document.addEventListener('visibilitychange', startHiddenCampaign);
+  window.addEventListener(
+    'pagehide',
+    () => document.removeEventListener('visibilitychange', startHiddenCampaign),
+    { once: true },
+  );
 
   // Respawn screen + "History shifted" notice.
   let respawn: RespawnScreen | null = null;
@@ -1522,7 +1551,9 @@ async function startGame(): Promise<void> {
           ...run.attempt.preparedGroundEvents.filter((event) => event.tick >= liveFrom),
         ],
       },
-      sharedClock: !!party,
+      sharedClock: shared,
+      partyClock: !!party,
+      backgroundPlay: !!campaignPilot || !!party,
       partyMenu: true,
       makeInput: (scene: Phaser.Scene) =>
         autopilot.inputFor(run) ??
@@ -1594,19 +1625,19 @@ async function startGame(): Promise<void> {
     start(run) {
       if (campaignPilot && !campaignPilot.stopped) campaignPilot.attach(run);
       (autopilot.playHeadless ? headless : phaserHost).start(run);
-      if (!party) return;
+      if (!party && !campaignPilot) return;
       window.clearInterval(partyTimer);
       let last = performance.now();
       const stepMs = 1000 / TICKS_PER_SECOND;
       partyTimer = window.setInterval(() => {
         const now = performance.now();
-        if (!document.hidden || run.ended) {
+        if (!document.hidden || run.ended || battleScene().manuallyPaused) {
           last = now;
           return;
         }
         const ticks = Math.min(TICKS_PER_SECOND, Math.floor((now - last) / stepMs));
         if (!ticks) return;
-        last = now;
+        last += ticks * stepMs;
         const idle = { ...IDLE_INPUT, aim: run.attempt.liveSoldier()?.facing ?? 0 };
         for (let i = 0; i < ticks && !run.ended; i++) run.step(idle);
       }, 50);
@@ -1786,12 +1817,32 @@ async function startGame(): Promise<void> {
 
   if (party) {
     let revision = 0;
+    for (const room of rooms?.bots ?? []) {
+      const botParty = new BattleParty(room, scope, MISSION, tuningForMission(), resolver);
+      botPlayers.push(
+        new AutopilotPlayer(
+          botParty,
+          { map: MISSION, tuning: tuningForMission, clock, resolver },
+          () => !shared && battleScene().manuallyPaused,
+          (reason) => {
+            const message = str('duo.autopilotStopped', { seat: botParty.seat, reason });
+            console.warn(message);
+            const error = el('div', '', message);
+            error.setAttribute('role', 'alert');
+            error.style.cssText =
+              'position:fixed;z-index:100;top:12px;left:12px;max-width:80vw;padding:10px;background:#522;color:white';
+            uiRoot.append(error);
+          },
+        ),
+      );
+    }
     await controller.newMission({ deploy: false });
     party.attach({
       deploy: (plan) => void controller.deployWithParty(plan).catch(reportFatalError),
       history(state, frames) {
         revision = state.attemptCount;
         controller.applyPartyHistory(state, frames);
+        if (frames) for (const bot of botPlayers) bot.history(state, frames);
         // Assemble the view locally from the host's recordings and truth.
         if (!frames && state.soldiers.length) {
           void rebuildPartyHistory(resolver, MISSION, tuningForMission(), state)
@@ -1802,7 +1853,18 @@ async function startGame(): Promise<void> {
         }
       },
     });
-    window.addEventListener('pagehide', () => party.dispose(), { once: true });
+    await Promise.all(botPlayers.map((bot) => bot.start()));
+    startHiddenCampaign();
+    scheduleCampaignDeploy();
+    window.addEventListener(
+      'pagehide',
+      () => {
+        for (const bot of botPlayers) bot.dispose();
+        rooms?.dispose();
+        party.dispose();
+      },
+      { once: true },
+    );
     return;
   }
 
@@ -1830,6 +1892,7 @@ async function startGame(): Promise<void> {
     return;
   }
   await controller.boot();
+  startHiddenCampaign();
   // (PHASE12-e) Opened from a shared link: watch it over the title screen ([D79]).
   const packed = packedFromHash(window.location.hash);
   if (packed) {

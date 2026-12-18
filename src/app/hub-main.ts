@@ -106,7 +106,12 @@ export function startHub(deps: HubDeps): void {
         },
         (choice, state) => {
           if (choice.mission) {
-            go({ mission: choice.mission, go: '1', partyBattle: choice.id });
+            go({
+              mission: choice.mission,
+              go: '1',
+              partyBattle: choice.id,
+              partyBots: String(choice.autopilots ?? 0),
+            });
           } else {
             if (state) writeCampaign(state);
             openCampaignMap();

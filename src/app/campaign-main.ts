@@ -44,6 +44,7 @@ import {
 } from './campaign-storage';
 
 import { partyCode, partyRoom } from './multiplayer/room';
+import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
 import { el, setText } from '../ui/dom';
 import { animate, CampaignFlight } from './campaign-flight';
 import type { CampaignBattleFrame } from './campaign-frame';
@@ -67,7 +68,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   applySeedTag();
 
   let frame: CampaignBattleFrame | null = null;
-  let autopilot = false;
+  let autopilot = partyAutopilots().primary;
   let nextAttack: ReturnType<typeof setTimeout> | undefined;
   const party = partyCode() ? partyRoom() : null;
   let teammateOnMap = false;
@@ -114,7 +115,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     newCampaign: () => {
       if (party?.seat === 'guest') return;
       clearTimeout(nextAttack);
-      autopilot = false;
+      autopilot = partyAutopilots().primary;
       if (!party) status.hidden = true;
       // The same block set as the campaign before.
       state = createCampaign(state.blockSet);
@@ -147,6 +148,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     if (!url) return;
     if (party) {
       url.searchParams.set('partyBattle', crypto.randomUUID());
+      url.searchParams.set('partyBots', String(autopilotCount(partyAutopilots().count, 2)));
       party.send('campaign', 'battle', { query: url.search, state: readCampaign() });
     }
     enterBattle(url, true);
@@ -154,7 +156,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
 
   function advance(): void {
     clearTimeout(nextAttack);
-    if (!autopilot || frame) return;
+    if (!autopilot || frame || party?.seat === 'guest') return;
     const world = campaignWorld(state);
     if (campaignWon(world, state)) return;
     const choices = attackable(world, state);
@@ -188,7 +190,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     if (state.active) savedMissions.set(state.active.level, state.active.missionId);
     view.show(
       {
-        ...(!party ? { autopilot } : {}),
+        ...(party?.seat !== 'guest' ? { autopilot } : {}),
         world,
         weather: world.levels.map(({ index, conditions }) => {
           const saved = parseWorldMissionId(savedMissions.get(index) ?? '');

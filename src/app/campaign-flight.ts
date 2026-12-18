@@ -9,12 +9,22 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => n * n * (3 - 2 * n);
 
 export function animate(element: HTMLElement, frames: Keyframe[], duration: number): Promise<void> {
+  if (document.hidden) {
+    Object.assign(element.style, frames[frames.length - 1]);
+    return Promise.resolve();
+  }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) duration = 0;
   const animation = element.animate(frames, { duration, easing: 'ease-in-out', fill: 'forwards' });
-  return animation.finished.then(() => {
-    Object.assign(element.style, frames[frames.length - 1]);
-    animation.cancel();
-  });
+  const finishHidden = () => {
+    if (document.hidden) animation.finish();
+  };
+  document.addEventListener('visibilitychange', finishHidden);
+  return animation.finished
+    .then(() => {
+      Object.assign(element.style, frames[frames.length - 1]);
+      animation.cancel();
+    })
+    .finally(() => document.removeEventListener('visibilitychange', finishHidden));
 }
 
 export class CampaignFlight {
@@ -110,10 +120,29 @@ export class CampaignFlight {
       let travelled = 0;
       let registration = entering ? 0 : 1;
       let speed = 1;
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        document.removeEventListener('visibilitychange', finishHidden);
+        if (!this.removed) {
+          battle.style.transform = '';
+          battle.style.maskImage = '';
+          battle.style.opacity = entering ? '1' : '0';
+          const ui = battle.contentDocument?.getElementById('ui-root');
+          if (ui) ui.style.opacity = '';
+        }
+        resolve();
+      };
+      const finishHidden = () => {
+        if (document.hidden) finish();
+      };
+      document.addEventListener('visibilitychange', finishHidden);
       paint(entering ? 0 : 1, registration);
       const tick = (now: number) => {
+        if (settled) return;
         if (this.removed) {
-          resolve();
+          finish();
           return;
         }
         const dt = Math.min(50, Math.max(0, now - last));
@@ -133,15 +162,10 @@ export class CampaignFlight {
           : Math.min(limit, travelled + (dt / duration) * speed);
         paint(entering ? travelled : 1 - travelled, smooth(registration));
         if (travelled < 1) requestAnimationFrame(tick);
-        else {
-          battle.style.transform = '';
-          battle.style.maskImage = '';
-          const ui = battle.contentDocument?.getElementById('ui-root');
-          if (ui) ui.style.opacity = '';
-          resolve();
-        }
+        else finish();
       };
-      requestAnimationFrame(tick);
+      if (document.hidden) finish();
+      else requestAnimationFrame(tick);
     });
   }
 

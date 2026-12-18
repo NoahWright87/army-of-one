@@ -375,6 +375,19 @@ export class GameController {
     );
   }
 
+  /** Autopilot must wait for the party's spawn grant and the next shared history. */
+  get canAutopilotDeploy(): boolean {
+    return (
+      this.flow.kind === 'respawn' &&
+      !this.resolving &&
+      (!this.a.party || (this.a.party.ready && !this.a.party.waiting))
+    );
+  }
+
+  get autopilotSeat(): string {
+    return this.a.party?.seat ?? '';
+  }
+
   /** (PHASE11) The money in the current truth ([D51]), optionally with a not-yet-recorded life. */
   ledger(pending?: { tick: Tick; roleId: RoleId }): Ledger {
     return buildLedger({
@@ -662,7 +675,7 @@ export class GameController {
    */
   stepOut(): boolean {
     const run = this.run;
-    if (!run || run.deployment) return false;
+    if (!run || (run.deployment && !this.a.party?.local)) return false;
     return run.stepOut();
   }
 
@@ -681,7 +694,7 @@ export class GameController {
     steppedOut = false,
   ): void {
     if (deployment) {
-      this.endPartyAttempt(attempt, deployment);
+      this.endPartyAttempt(attempt, deployment, steppedOut);
       return;
     }
     const over = attempt.overReason();
@@ -794,10 +807,20 @@ export class GameController {
     }
   }
 
-  private endPartyAttempt(attempt: Attempt, deployment: PartyDeployment): void {
-    const result = attempt.finish();
+  private endPartyAttempt(
+    attempt: Attempt,
+    deployment: PartyDeployment,
+    steppedOut: boolean,
+  ): void {
+    const result = attempt.finish(steppedOut ? 'stepOut' : undefined);
     this.tape.splice(attempt.tapeFromTick, attempt.drainTape());
     this.reachedTick = result.observation.toTick;
+    this.emit({
+      type: 'attemptEnded',
+      observation: result.observation,
+      changes: [],
+      captureChanges: [],
+    });
     this.run = null;
     deployment.finish(attempt.tick, result.liveSegment);
     if (result.historyShifted) {
@@ -807,8 +830,8 @@ export class GameController {
       if (this.flow.kind === 'respawn') this.showRespawn();
       return;
     }
-    this.go({ type: 'attemptEnded', reason: 'death' });
-    if (attempt.overReason() !== 'missionComplete') this.a.ui.showCaption('kia');
+    this.go({ type: 'attemptEnded', reason: steppedOut ? 'stepOut' : 'death' });
+    if (!steppedOut && attempt.overReason() !== 'missionComplete') this.a.ui.showCaption('kia');
     this.beatTimer = this.a.clock.after(50, () => {
       this.beatTimer = null;
       this.a.ui.showCaption(null);
@@ -1216,6 +1239,10 @@ export class GameController {
     this.a.battle.stop();
     this.respawn?.destroy();
     this.respawn = null;
+  }
+
+  dispose(): void {
+    this.teardown();
   }
 
   private go(e: FlowEvent): void {

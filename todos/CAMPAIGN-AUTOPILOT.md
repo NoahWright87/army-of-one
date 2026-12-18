@@ -7,6 +7,9 @@
 - [x] Use rally stops, cover, fallback and catch-up pacing. Randomize affordable classes by attempt.
 - [x] Draw the live reticle from the bot's own aim and point at Back to campaign on the results card.
 - [x] Report a blocking failure with the mission and the last deployment decision.
+- [x] Continue at ordinary battle speed when the browser loses focus, with an explicit pause.
+- [x] Add up to three Autopilot teammates from the multiplayer menu, including the option to pilot the primary player.
+- [x] Run teammate participants through multiplayer's deployment, live input, recording and shared history flow.
 
 ## Notes from implementation
 
@@ -46,3 +49,15 @@ below 25% health, returning at 65%. These thresholds apply only to Autopilot.
 The pause menu's Soldier performance report groups allies and enemies by class and logs the current
 battle's per-soldier metrics to the browser console. Accuracy uses resolved gun projectiles;
 distance is estimated from battle tape samples.
+
+Local Autopilots use the existing multiplayer protocol and `GameController`, with an in-process
+message transport and a real-time battle host that omits the secondary renderer and UI. A local
+party supports up to four participants. An online party can include its two existing human seats
+and up to two host-local Autopilots. Each pilot controls its own soldier, keeps its own respawn
+choices, and publishes finished recordings to the host's shared history. A local party's explicit
+pause holds all of its controllers. Background battles use a timer when rendering is suspended,
+and campaign transitions finish if the tab becomes hidden. Browser scheduling still governs how
+often a hidden page can advance.
+
+Select the teammate count and optionally **Autopilot my player** in the Multiplayer menu in HQ
+before starting a mission. The direct Breach test is `?mission=mission-03&pilot=1&partyBots=1&go=1`.

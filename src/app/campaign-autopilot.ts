@@ -198,7 +198,7 @@ export class CampaignAutopilot {
   }
 
   async deploy(controller: GameController): Promise<void> {
-    if (this.stopped || controller.flow.kind !== 'respawn' || controller.resolving) return;
+    if (this.stopped || !controller.canAutopilotDeploy) return;
     if (this.deployments >= limits.maxDeployments) {
       this.stop(str('campaign.autopilotDeploymentLimit', { count: this.deployments }));
       return;
@@ -241,7 +241,9 @@ export class CampaignAutopilot {
       const weighted = available.flatMap((role) =>
         Array<RoleId>(limits.roleWeights[role] ?? 1).fill(role),
       );
-      const roll = hash01(`${this.map.id}:${controller.mission.attemptCount}:role`);
+      const roll = hash01(
+        `${this.map.id}:${controller.mission.attemptCount}:role${controller.autopilotSeat}`,
+      );
       controller.roleId = weighted[Math.floor(roll * weighted.length)] ?? DEFAULT_ROLE;
       this.newLives++;
       this.lastDecision = `${controller.roleId} at ${option.spawnPointId}, tick ${option.entryTick}`;

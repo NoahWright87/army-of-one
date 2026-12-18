@@ -26,6 +26,12 @@ export const STRINGS = {
   'duo.waitSpawn': 'Spawn locked in. Waiting to deploy.',
   'duo.teammateAt': 'Teammate · {time}',
   'duo.campaignGuest': 'The host chooses the campaign’s next mission.',
+  'duo.autopilots': 'Autopilots: {count} ({total}/{max} players)',
+  'duo.addAutopilot': 'Add Autopilot teammate',
+  'duo.removeAutopilot': 'Remove Autopilot teammate',
+  'duo.primaryAutopilot': 'Autopilot my player',
+  'duo.autopilotsNextMission': 'Applies to the next mission.',
+  'duo.autopilotStopped': 'Autopilot {seat} stopped · {reason}',
   // Startup / recovery (available before the renderer loads).
   'loading.opening': 'Opening Army of One…',
   'loading.images': 'Loading images… {done}/{total}',

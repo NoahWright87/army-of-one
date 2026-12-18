@@ -1,4 +1,5 @@
 import { packJson, unpackJson } from '../share';
+import type { BattleSeat } from './battle';
 
 export type Seat = 'host' | 'guest';
 export const ROOM_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -44,6 +45,7 @@ export interface Envelope {
   scope: string;
   type: string;
   data?: unknown;
+  sender?: BattleSeat;
 }
 
 /** The campaign map and its same-origin battle frame share one seat and connection. */
@@ -191,14 +193,14 @@ export class PartyRoom {
     };
   }
 
-  send(scope: string, type: string, data?: unknown): void {
-    this.sendWire(this.socket, JSON.stringify({ scope, type, data }));
+  send(scope: string, type: string, data?: unknown, sender?: BattleSeat): void {
+    this.sendWire(this.socket, JSON.stringify({ scope, type, data, sender }));
   }
 
   /** Only used at life boundaries. Live controls take the uncompressed path. */
-  async sendPacked(scope: string, type: string, data: unknown): Promise<void> {
+  async sendPacked(scope: string, type: string, data: unknown, sender?: BattleSeat): Promise<void> {
     const socket = this.socket;
-    this.sendWire(socket, '~' + (await packJson({ scope, type, data })));
+    this.sendWire(socket, '~' + (await packJson({ scope, type, data, sender })));
   }
 
   private sendWire(socket: WebSocket | undefined, payload: string): void {

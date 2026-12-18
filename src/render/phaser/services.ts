@@ -33,6 +33,10 @@ export interface BattleSession {
   groundHistory?: { events: readonly GroundEvent[]; liveFrom: number };
   /** A shared battle clock keeps running while either player is away. */
   sharedClock?: boolean;
+  /** Local party participants must also run at the same battle speed. */
+  partyClock?: boolean;
+  /** A local Autopilot keeps running when focus leaves the game; manual pause still works. */
+  backgroundPlay?: boolean;
   /** Nothing can hurt you here (the HQ): no pausing, by key, button or looking away. */
   noPause?: boolean;
   /** This session has the standard game toolbar. */
