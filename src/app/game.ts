@@ -38,6 +38,7 @@ import {
   type LiveSpec,
   type WorldSnapshot,
 } from '../sim/attempt';
+import type { LocalCompanions } from '../sim/attempt/attempt';
 import { secondsToTicks, type Tick } from '../sim/core/time';
 import type { Vec2 } from '../sim/core/vec';
 import { getSoldier } from '../sim/sim';
@@ -56,6 +57,7 @@ import {
   reservesLeft,
   roleCost,
   type Ledger,
+  type LedgerInput,
 } from '../timeline/economy';
 import { applyLossObservation } from '../timeline/losses';
 import { revealOptions } from '../timeline/reveal';
@@ -167,6 +169,11 @@ export interface GameAdapters {
   clock: Clock;
   resolver: ResolveRunner;
   party?: BattleParty;
+  localCompanions?: (
+    controller: GameController,
+    live: LiveSpec,
+    deployment?: PartyDeployment,
+  ) => LocalCompanions;
   options: GameOptions;
   /** Notifications for dev tools / autoplay / tests. */
   onEvent?: (e: GameEvent) => void;
@@ -389,7 +396,7 @@ export class GameController {
   }
 
   /** (PHASE11) The money in the current truth ([D51]), optionally with a not-yet-recorded life. */
-  ledger(pending?: { tick: Tick; roleId: RoleId }): Ledger {
+  ledger(pending?: LedgerInput['pending']): Ledger {
     return buildLedger({
       map: this.a.map,
       tuning: this.tuning,
@@ -405,10 +412,14 @@ export class GameController {
    * (PHASE11) The role a new soldier at `entryTick` deploys as: the picked role if the money
    * available then covers it ([Q30]), else a free Rifleman ([D18]; quick redeploy relies on it).
    */
-  affordableRole(entryTick: Tick, roleId: RoleId = this.roleId): RoleId {
+  affordableRole(
+    entryTick: Tick,
+    roleId: RoleId = this.roleId,
+    pending?: LedgerInput['pending'],
+  ): RoleId {
     const open = this.a.map.roles; // (PHASE14) roles locked in this campaign ([D120])
     if (open && !open.includes(roleId)) return DEFAULT_ROLE;
-    const l = this.ledger();
+    const l = this.ledger(pending);
     if (reservesLeft(l, roleId) > 0) return roleId; // (PHASE14) a free reserve ([D117])
     return canAfford(l, entryTick, roleCost(roleId, this.tuning)) ? roleId : DEFAULT_ROLE;
   }
@@ -507,6 +518,17 @@ export class GameController {
       await this.yieldFrame();
     }
     const ff0 = this.a.clock.nowMs?.();
+    const local = this.a.localCompanions?.(this, live, deployment);
+    if (local && deployment) {
+      deployment.addCompanions?.(local.lives);
+      const input = local.input;
+      local.input = (world, id, view) => {
+        const next = input(world, id, view);
+        if (next) deployment.companionInput?.(id, world.state.tick, next);
+        return next;
+      };
+      local.end = (id, tick) => deployment.companionEnd?.(id, tick);
+    }
     const attempt = startAttempt({
       map: this.a.map,
       tuning: this.tuning,
@@ -514,6 +536,7 @@ export class GameController {
       attempt: (deployment?.history.attemptCount ?? this.mission.attemptCount) + 1,
       from,
       live,
+      localCompanions: local,
       ...(deployment
         ? { party: deployment.simulation }
         : { snapshots: this.snapshots, tape: this.tape }),
@@ -646,12 +669,18 @@ export class GameController {
     if (!shouldSaveInProgress(this.policy, run.tick, trigger)) return;
     const seg = run.attempt.liveSegmentSoFar();
     if (!seg) return;
+    const companions = run.attempt.companionSegmentsSoFar().map(({ live, segment }) => ({
+      soldierId: live.soldierId,
+      ...(live.mode === 'new' ? { spawnPointId: live.spawnPointId, roleId: live.roleId } : {}),
+      segmentSoFar: segment,
+    }));
     const life: InProgressLife = {
       soldierId: run.liveId,
       mode: run.option.kind,
       attempt: run.attempt.attemptNumber,
       attemptFromTick: run.attempt.fromTick,
       segmentSoFar: seg,
+      ...(companions.length ? { companions } : {}),
       ...(run.option.kind === 'new' ? { spawnPointId: run.option.spawnPointId } : {}),
       ...(run.attempt.live?.mode === 'new' && run.attempt.live.roleId
         ? { roleId: run.attempt.live.roleId }
@@ -675,7 +704,7 @@ export class GameController {
    */
   stepOut(): boolean {
     const run = this.run;
-    if (!run || (run.deployment && !this.a.party?.local)) return false;
+    if (!run || run.deployment) return false;
     return run.stepOut();
   }
 
@@ -718,6 +747,9 @@ export class GameController {
         },
         res.liveSegment,
       );
+    }
+    for (const { live: companion, segment } of res.companionSegments) {
+      this.mission.soldiers = addSegment(this.mission.soldiers, companion, segment);
     }
     const changes = this.fold(res.observation);
     this.pendingChanges = changes;
@@ -822,7 +854,7 @@ export class GameController {
       captureChanges: [],
     });
     this.run = null;
-    deployment.finish(attempt.tick, result.liveSegment);
+    deployment.finish(attempt.tick, result.liveSegment, result.companionSegments);
     if (result.historyShifted) {
       this.a.battle.stop();
       this.go({ type: 'attemptEnded', reason: 'historyShifted' });
@@ -852,6 +884,9 @@ export class GameController {
     const so = a.worldSoFar();
     const live = a.live;
     const tick = Math.max(0, a.tick);
+    const pending = [live, ...a.localLives].flatMap((life) =>
+      life?.mode === 'new' ? [{ tick: life.entryTick, roleId: life.roleId ?? DEFAULT_ROLE }] : [],
+    );
     const l = buildLedger({
       map: this.a.map,
       tuning: this.tuning,
@@ -859,9 +894,7 @@ export class GameController {
       lanes: this.mission.lanes,
       captures: applyCaptureObservation(this.mission.captureTruth ?? [], so).captures,
       losses: applyLossObservation(this.mission.lossTruth, so),
-      ...(live?.mode === 'new'
-        ? { pending: { tick: live.entryTick, roleId: live.roleId ?? DEFAULT_ROLE } }
-        : {}),
+      pending,
     });
     return { balance: balanceAt(l, tick), rate: rateAt(l, tick) };
   }
@@ -1000,7 +1033,7 @@ export class GameController {
     await this.yieldFrame();
     try {
       const seg = life.segmentSoFar;
-      const soldiers = addSegment(
+      let soldiers = addSegment(
         this.mission.soldiers,
         {
           soldierId: life.soldierId,
@@ -1011,6 +1044,9 @@ export class GameController {
         },
         seg,
       );
+      for (const { segmentSoFar, ...companion } of life.companions ?? []) {
+        soldiers = addSegment(soldiers, companion, segmentSoFar);
+      }
       const attempt = startAttempt({
         map: this.a.map,
         tuning: this.tuning,
@@ -1233,7 +1269,6 @@ export class GameController {
       this.resolvedUntil = null;
     }
     if (this.run) {
-      this.run.deployment?.localClock?.unregister(this.run.deployment.seat);
       this.run.attempt.abandon();
       this.run = null;
     }

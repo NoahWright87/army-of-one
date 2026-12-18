@@ -33,6 +33,7 @@ import { isSegmentWalkable } from '../sim/world/nav';
 import { weatherSight } from '../sim/world/atmosphere';
 import type { GameController } from './game';
 import type { LiveRun } from './live-run';
+import { getSoldier } from '../sim/sim';
 
 // General-purpose infantry first. Keep specialized roles in the purchase roster for later.
 export const AUTOPILOT_ROLES: readonly RoleId[] = [
@@ -52,6 +53,13 @@ export const AUTOPILOT_ROLES: readonly RoleId[] = [
   'mortar',
   'sidecar',
 ];
+
+export function chooseAutopilotRole(seed: string, affordable: (role: RoleId) => boolean): RoleId {
+  const weighted = AUTOPILOT_ROLES.filter(affordable).flatMap((role) =>
+    Array<RoleId>(limits.roleWeights[role] ?? 1).fill(role),
+  );
+  return weighted[Math.floor(hash01(seed) * weighted.length)] ?? DEFAULT_ROLE;
+}
 
 export function healthyResume(
   options: readonly SpawnOption[],
@@ -235,16 +243,10 @@ export class CampaignAutopilot {
       return;
     }
     if (option.kind === 'new') {
-      const available = AUTOPILOT_ROLES.filter(
+      controller.roleId = chooseAutopilotRole(
+        `${this.map.id}:${controller.mission.attemptCount}:role${controller.autopilotSeat}`,
         (role) => controller.affordableRole(option.entryTick, role) === role,
       );
-      const weighted = available.flatMap((role) =>
-        Array<RoleId>(limits.roleWeights[role] ?? 1).fill(role),
-      );
-      const roll = hash01(
-        `${this.map.id}:${controller.mission.attemptCount}:role${controller.autopilotSeat}`,
-      );
-      controller.roleId = weighted[Math.floor(roll * weighted.length)] ?? DEFAULT_ROLE;
       this.newLives++;
       this.lastDecision = `${controller.roleId} at ${option.spawnPointId}, tick ${option.entryTick}`;
     } else {
@@ -255,6 +257,34 @@ export class CampaignAutopilot {
   }
 
   attach(run: LiveRun): void {
+    run.drive = this.driver(
+      run.attempt.world,
+      run.liveId,
+      () => run.view(),
+      (pointer) => {
+        run.drivenPointer = pointer;
+      },
+    );
+  }
+
+  /** Same tactics and weapon controller for a teammate in the primary world. */
+  companionDriver(
+    world: World,
+    id: SoldierId,
+    mode: SpawnOption['kind'],
+    view: () => WorldView,
+  ): () => SoldierInput | null {
+    this.deployments++;
+    if (mode === 'new') this.newLives++;
+    return this.driver(world, id, view);
+  }
+
+  private driver(
+    world: World,
+    liveId: SoldierId,
+    view: () => WorldView,
+    pointer?: (point: Vec2 | null) => void,
+  ): () => SoldierInput | null {
     const brain = createWaypointDriver();
     let tacticalInput: SoldierInput = IDLE_INPUT;
     let idlePointer: Vec2 | null = null;
@@ -266,8 +296,8 @@ export class CampaignAutopilot {
       },
       {
         map: this.map,
-        tuning: run.attempt.world.tuning,
-        liveId: run.liveId,
+        tuning: world.tuning,
+        liveId,
         fireMode: () => 'auto',
       },
     );
@@ -292,17 +322,16 @@ export class CampaignAutopilot {
     const targets = (this.map.objectives ?? [])
       .filter((point) => !point.target)
       .map((point) => ({ ...point, kind: 'target' as const }));
-    run.drive = () => {
-      const soldier = run.attempt.liveSoldier();
+    return () => {
+      const soldier = getSoldier(world, liveId);
       if (!soldier?.alive) return IDLE_INPUT;
-      const world = run.attempt.world;
-      const tick = run.tick;
+      const tick = world.state.tick;
       if (
         world.state.events.some(
           (event) =>
-            (event.kind === 'damaged' && event.by === run.liveId && event.amount > 0) ||
-            (event.kind === 'interacted' && event.by === run.liveId) ||
-            (event.kind === 'soldierDied' && event.by === run.liveId),
+            (event.kind === 'damaged' && event.by === liveId && event.amount > 0) ||
+            (event.kind === 'interacted' && event.by === liveId) ||
+            (event.kind === 'soldierDied' && event.by === liveId),
         )
       )
         lastProgress = tick;
@@ -409,7 +438,7 @@ export class CampaignAutopilot {
         tick - lastProgress >= secondsToTicks(limits.stalledSeconds) ||
         tick - began >= secondsToTicks(limits.lifeSeconds)
       ) {
-        this.stalled.set(run.liveId, this.deployments + limits.stalledResumeCooldown);
+        this.stalled.set(liveId, this.deployments + limits.stalledResumeCooldown);
         this.lastDecision += `; stepped out at tick ${tick}, objective ${goal?.id ?? 'unavailable'}`;
         if (!goal) this.stop(str('campaign.autopilotNoWaypoint'));
         return null;
@@ -440,7 +469,7 @@ export class CampaignAutopilot {
         aimDistance: input.aimDistance ?? limits.idleAimDistance,
       };
       // Feed the same read-only, per-tick view the human input source receives.
-      autoAttack.observe(run.view());
+      autoAttack.observe(view());
       let combat = autoAttack.read(soldier);
       const target = autoAttack.currentTarget;
       if (target && !fallback && !input.sprint) {
@@ -462,7 +491,7 @@ export class CampaignAutopilot {
         x: soldier.x + Math.cos(combat.aim) * reach,
         y: soldier.y + Math.sin(combat.aim) * reach,
       };
-      run.drivenPointer = autoAttack.pointerWorld();
+      pointer?.(autoAttack.pointerWorld());
       return {
         ...combat,
         aimDistance: reach,

@@ -278,6 +278,13 @@ export interface InProgressLife {
   spawnPointId?: SpawnPointId;
   /** (07-c, additive) Role of a 'new' life ([D36]). Absent = rifleman. */
   roleId?: RoleId;
+  /** Other locally controlled lives, checkpointed at the primary player's tick. */
+  companions?: {
+    soldierId: SoldierId;
+    spawnPointId?: SpawnPointId;
+    roleId?: RoleId;
+    segmentSoFar: RecordingSegment;
+  }[];
 }
 
 export interface MissionState {

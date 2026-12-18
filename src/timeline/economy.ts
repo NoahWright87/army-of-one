@@ -75,7 +75,7 @@ export interface LedgerInput {
   captures?: readonly CaptureTruth[];
   losses?: LossTruth;
   /** A purchase without a record yet (the life being played). */
-  pending?: { tick: Tick; roleId: RoleId };
+  pending?: { tick: Tick; roleId: RoleId } | readonly { tick: Tick; roleId: RoleId }[];
 }
 
 /** The bounty for one enemy loss ([D53]). */
@@ -121,7 +121,10 @@ export function buildLedger(input: LedgerInput): Ledger {
   const spawns: { tick: Tick; roleId: RoleId; soldierId?: SoldierId }[] = input.soldiers
     .filter((s) => !neverSpawned.has(s.id)) // [Q31]: only soldiers who spawn are charged
     .map((s) => ({ tick: s.spawnTick, roleId: s.roleId ?? 'rifleman', soldierId: s.id }));
-  if (input.pending) spawns.push({ tick: input.pending.tick, roleId: input.pending.roleId });
+  if (input.pending) {
+    const pending = 'tick' in input.pending ? [input.pending] : input.pending;
+    for (const purchase of pending) spawns.push(purchase);
+  }
   spawns.sort((a, b) => a.tick - b.tick); // stable: ordinal order within a tick
   const left: Partial<Record<RoleId, number>> = { ...(map.economy?.reserves ?? {}) };
   const purchases: Purchase[] = [];

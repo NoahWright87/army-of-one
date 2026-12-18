@@ -70,7 +70,6 @@ export class LiveRun {
   ) {
     this.liveId = attempt.liveSoldierId!;
     this.holdLeft = holdTicks;
-    deployment?.localClock?.register(this, deployment.branch, deployment.seat);
   }
 
   get ended(): boolean {
@@ -118,26 +117,14 @@ export class LiveRun {
 
   /** One fixed step. Returns true if the world advanced a tick. */
   step(input: SoldierInput): boolean {
-    if (this.deployment?.localClock) return this.deployment.localClock.step(this, input);
-    const prepared = this.prepareStep(input);
-    return prepared ? this.advancePrepared(prepared) : false;
-  }
-
-  /** Publish this tick's input before any synchronized local participant advances. */
-  prepareStep(input: SoldierInput, localTogether = false): SoldierInput | null {
-    if (this.over || this.deployment?.canStart() === false) return null;
+    if (this.over || this.deployment?.canStart() === false) return false;
     // An incoming player waits on the active branch's clock during the lead-in.
     const frontier = this.deployment?.catchUpTo();
-    if (
-      !this.willHonorInput &&
-      frontier != null &&
-      (localTogether ? this.tick > frontier : this.tick >= frontier)
-    )
-      return null;
+    if (!this.willHonorInput && frontier != null && this.tick >= frontier) return false;
     if (this.holdLeft > 0) {
       this.holdLeft--;
       this.checkControl();
-      return null;
+      return false;
     }
     if (this.killRequested && this.attempt.inControl) {
       this.killRequested = false;
@@ -146,16 +133,10 @@ export class LiveRun {
     }
     if (this.willHonorInput && this.drive) {
       const next = this.drive(this);
-      if (next === null && this.stepOut()) return null;
+      if (next === null && this.stepOut()) return false;
       if (next) input = this.drivenInput = next;
     }
     if (this.willHonorInput) this.deployment?.input(this.tick, input);
-    return input;
-  }
-
-  /** Finish a step whose live input has already been published. */
-  advancePrepared(input: SoldierInput): boolean {
-    if (this.over) return false;
     const r = this.attempt.step(input);
     this.cached = null;
     if (this.controlFired) this.goTicks++;
@@ -174,7 +155,9 @@ export class LiveRun {
     const v = this.attempt.view();
     if (this.holdLeft > 0 && this.option.kind === 'new') {
       v.soldiers = v.soldiers.filter(
-        (s) => s.id !== this.liveId && !(this.deployment?.together && s.teammate),
+        (s) =>
+          s.id !== this.liveId &&
+          !((this.deployment?.together || this.attempt.localLives.length > 0) && s.teammate),
       );
     }
     this.cached = v;

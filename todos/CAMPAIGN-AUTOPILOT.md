@@ -50,19 +50,16 @@ The pause menu's Soldier performance report groups allies and enemies by class a
 battle's per-soldier metrics to the browser console. Accuracy uses resolved gun projectiles;
 distance is estimated from battle tape samples.
 
-Local Autopilots use the existing multiplayer protocol and `GameController`, with an in-process
-message transport and a real-time battle host that omits the secondary renderer and UI. A local
-party supports up to four participants. An online party can include its two existing human seats
-and up to two host-local Autopilots. Each pilot controls its own soldier, keeps its own respawn
-choices, and publishes finished recordings to the host's shared history. A local party's explicit
-pause holds all of its controllers. Background battles use a timer when rendering is suspended,
-and campaign transitions finish if the tab becomes hidden. Browser scheduling still governs how
-often a hidden page can advance.
-
-Local participants sharing a branch now publish each tick's inputs before any of their simulations
-advance. The visible participant drives the common clock when present. A participant on an
-independent branch continues on its own timer, and the primary retries rejected spawn choices
-while waiting on the respawn screen. Deployed Mortars acquire targets in their shell range.
+Local Autopilots share the primary player's `Attempt` and world. Each teammate drives one soldier
+through ordinary sim inputs and records its own movements and actions. Surviving teammates step
+out when the primary life ends, and wait for the next primary deployment. They prefer a nearby
+healthy or safe O at the same battle tick, otherwise the nearest available entry. Their new role
+purchases are budgeted alongside the primary's purchases. Partial companion recordings are included
+in the primary autosave. A local group supports up to four participants. An online party can include
+the two existing human seats and up to two host-local Autopilots, whose inputs and recordings are
+published by the host. Background battles use a timer when rendering is suspended, and campaign
+transitions finish if the tab becomes hidden. Browser scheduling still governs how often a hidden
+page can advance. Deployed Mortars acquire targets in their shell range.
 
 Select the teammate count and optionally **Autopilot my player** in the Multiplayer menu in HQ
 before starting a mission. The direct Breach test is `?mission=mission-03&pilot=1&partyBots=1&go=1`.
