@@ -527,7 +527,18 @@ export class GameController {
         if (next) deployment.companionInput?.(id, world.state.tick, next);
         return next;
       };
-      local.end = (id, tick) => deployment.companionEnd?.(id, tick);
+      const end = local.end;
+      local.end = (id, tick) => {
+        end?.(id, tick);
+        deployment.companionEnd?.(id, tick);
+      };
+      const replenish = local.replenish;
+      if (replenish)
+        local.replenish = (attempt) => {
+          const plans = replenish(attempt);
+          if (plans.length) deployment.addCompanions?.(plans);
+          return plans;
+        };
     }
     const attempt = startAttempt({
       map: this.a.map,

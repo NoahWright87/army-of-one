@@ -77,6 +77,8 @@ export interface LocalCompanions {
   lives: readonly LiveSpec[];
   input(world: World, id: SoldierId, view: WorldView): SoldierInput | null;
   end?(id: SoldierId, tick: Tick): void;
+  /** Plan replacements from the current simulation, before echoes reach their open endpoints. */
+  replenish?(attempt: Attempt): readonly LiveSpec[];
 }
 
 export interface AttemptParams {
@@ -580,6 +582,7 @@ export class Attempt {
 
   private activateCompanions(tick: Tick): void {
     if (!this.party && !this.localCompanions) return;
+    if (this.controlling && !this.isOver()) this.localCompanions?.replenish?.(this);
     const local = this.controlling && !this.isOver() ? (this.localCompanions?.lives ?? []) : [];
     const plans: Companion[] = [
       ...(this.party?.companions() ?? []),

@@ -1,14 +1,26 @@
 import { DEFAULT_ROLE } from '../../content/roles';
 import { distance, type Vec2 } from '../../sim/core/vec';
-import { nextSoldierId, type LiveSpec } from '../../sim/attempt';
+import { nextSoldierId, type Attempt, type LiveSpec } from '../../sim/attempt';
 import type { LocalCompanions } from '../../sim/attempt/attempt';
 import type { MapDef } from '../../sim/world/map';
 import type { WorldView } from '../../sim/view';
-import type { SoldierInput } from '../../sim/entities/soldier';
+import { soldierMaxHp, type SoldierInput } from '../../sim/entities/soldier';
 import type { SpawnOption } from '../../contracts/mission';
-import { CampaignAutopilot, chooseAutopilotRole, safeResume } from '../campaign-autopilot';
+import {
+  CampaignAutopilot,
+  autopilotPerformance,
+  chooseAutopilotRole,
+  clearOfDanger,
+  safeResume,
+} from '../campaign-autopilot';
 import type { GameController } from '../game';
 import type { PartyDeployment } from './battle';
+import { getSoldier } from '../../sim/sim';
+import { isSpawnPointOpen } from '../../sim/world/spawn-points';
+import { nextEntryTick, spawnRules } from '../../timeline/spawn-options';
+import { balanceAt, buildLedger, canAfford, reservesLeft, roleCost } from '../../timeline/economy';
+import { applyCaptureObservation } from '../../timeline/captures';
+import { applyLossObservation } from '../../timeline/losses';
 
 /** Picks teammates on the same timeline as the primary player and drives them in its world. */
 export class LocalAutopilotSquad {
@@ -94,6 +106,8 @@ export class LocalAutopilotSquad {
         const roleId = chooseAutopilotRole(
           `${this.map.id}:${controller.mission.attemptCount}:role${index + 2}`,
           (role) => controller.affordableRole(entryTick, role, pending) === role,
+          autopilotPerformance(controller),
+          balanceAt(controller.ledger(pending), entryTick),
         );
         live = {
           mode: 'new',
@@ -109,8 +123,147 @@ export class LocalAutopilotSquad {
     }
     const drivers = new Map<string, () => SoldierInput | null>();
     let currentView: WorldView;
+    const release = (id: string) => {
+      owners.delete(id);
+      drivers.delete(id);
+      const index = lives.findIndex((live) => live.soldierId === id);
+      if (index >= 0) lives.splice(index, 1);
+    };
+    const replenish = (attempt: Attempt): readonly LiveSpec[] => {
+      const world = attempt.world;
+      const at = attempt.tick;
+      const player = attempt.liveSoldier();
+      if (!player?.alive) return [];
+      for (const live of [...lives]) {
+        const entry = live.mode === 'new' ? live.entryTick : live.controlFromTick;
+        if (
+          entry >= at ||
+          attempt.localLives.some((activated) => activated.soldierId === live.soldierId)
+        )
+          continue;
+        release(live.soldierId);
+        deployment?.companionEnd?.(live.soldierId, at);
+      }
+      const available = this.pilots.filter(
+        (pilot) => !pilot.stopped && ![...owners.values()].includes(pilot),
+      );
+      if (!available.length) return [];
+      const history = deployment?.history ?? controller.mission;
+      const rules = spawnRules(world.tuning);
+      const notice = deployment ? rules.leadInTicks : 0;
+      const earliest = at + notice;
+      const observation = attempt.worldSoFar();
+      const already = new Set([
+        primary.soldierId,
+        ...attempt.localLives.map((live) => live.soldierId),
+        ...lives.map((live) => live.soldierId),
+      ]);
+      const purchases = new Map(
+        [primary, ...attempt.localLives, ...lives]
+          .filter((life): life is Extract<LiveSpec, { mode: 'new' }> => life.mode === 'new')
+          .map((life) => [life.soldierId, life]),
+      );
+      const respawnCandidates = [...attempt.echoes.schedules.values()]
+        .flatMap((schedule) => {
+          if (
+            already.has(schedule.id) ||
+            schedule.endTick < earliest ||
+            schedule.endTick > earliest + rules.leadInTicks
+          )
+            return [];
+          const soldier = getSoldier(world, schedule.id);
+          const echo = attempt.echoes.echo(schedule.id);
+          if (!soldier?.alive || (echo?.mode !== 'following' && echo?.mode !== 'offSchedule'))
+            return [];
+          const hp = soldier.hp / soldierMaxHp(world.tuning, soldier.roleId);
+          if (
+            hp < (rules.minResumeHp ?? 0) ||
+            (hp <= 0.5 && !clearOfDanger(attempt.view(), soldier))
+          )
+            return [];
+          return [{ id: soldier.id, tick: schedule.endTick, gap: distance(player, soldier) }];
+        })
+        .sort((a, b) => a.tick - b.tick || a.gap - b.gap);
+      const added: LiveSpec[] = [];
+      for (const pilot of available) {
+        const records = [
+          ...history.soldiers,
+          ...[...purchases.values()].map((life) => ({
+            spawnPointId: life.spawnPointId,
+            spawnTick: life.entryTick,
+          })),
+        ];
+        const spawn = this.map.spawnPoints
+          .flatMap((point) => {
+            if (!isSpawnPointOpen(world, point.id, at)) return [];
+            const capture = this.map.capturePoints?.find((cp) => cp.id === point.capturePointId);
+            const open =
+              point.kind === 'initial'
+                ? 0
+                : (world.state.capturePoints.find((cp) => cp.id === point.capturePointId)
+                    ?.capturedTick ?? at);
+            const staging =
+              point.kind === 'capture' && (point.transport || capture?.antiAirTurrets)
+                ? rules.leadInTicks
+                : 0;
+            return [
+              {
+                point,
+                entryTick: Math.max(
+                  earliest,
+                  nextEntryTick(open + staging, point.id, records, rules),
+                ),
+                gap: distance(player, point.position),
+              },
+            ];
+          })
+          .sort((a, b) => a.entryTick - b.entryTick || a.gap - b.gap)[0];
+        const resume = respawnCandidates[0];
+        let live: LiveSpec;
+        if (resume && (!spawn || resume.tick <= spawn.entryTick)) {
+          respawnCandidates.shift();
+          live = { mode: 'resume', soldierId: resume.id, controlFromTick: resume.tick };
+        } else if (spawn) {
+          const ledger = buildLedger({
+            map: this.map,
+            tuning: world.tuning,
+            soldiers: history.soldiers,
+            lanes: history.lanes,
+            captures: applyCaptureObservation(history.captureTruth ?? [], observation).captures,
+            losses: applyLossObservation(history.lossTruth, observation),
+            pending: [...purchases.values()].map((life) => ({
+              tick: life.entryTick,
+              roleId: life.roleId ?? DEFAULT_ROLE,
+            })),
+          });
+          const roleId = chooseAutopilotRole(
+            `${this.map.id}:${controller.mission.attemptCount}:reinforce:${at}:${nextId}`,
+            (role) =>
+              (!this.map.roles || this.map.roles.includes(role)) &&
+              (reservesLeft(ledger, role) > 0 ||
+                canAfford(ledger, spawn.entryTick, roleCost(role, world.tuning))),
+            autopilotPerformance(controller),
+            balanceAt(ledger, spawn.entryTick),
+          );
+          live = {
+            mode: 'new',
+            soldierId: deployment?.allocateCompanionId?.() ?? `S${nextId++}`,
+            spawnPointId: spawn.point.id,
+            entryTick: spawn.entryTick,
+            roleId,
+          };
+          purchases.set(live.soldierId, live);
+        } else continue;
+        lives.push(live);
+        added.push(live);
+        owners.set(live.soldierId, pilot);
+      }
+      return added;
+    };
     return {
       lives,
+      replenish,
+      end: release,
       input(world, id, view) {
         currentView = view;
         let drive = drivers.get(id);

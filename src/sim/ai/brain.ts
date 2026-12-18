@@ -66,6 +66,7 @@ import {
   dangerAt as fieldDanger,
   dangerNear,
   fieldOf,
+  enablePilotField,
   idleSpot,
   investigateSpot,
   noteFoe,
@@ -431,7 +432,7 @@ function perceive(
     if (!seesThroughCover(standingCover(world), s, o, reach, world.tuning)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     visible.push(o);
-    if (noting && reportSighting) noteFoe(world, s, o);
+    if (noting) noteFoe(world, s, o);
   }
   // Target: keep the current one while visible and not much farther than the nearest.
   // (PHASE12-b) Prefer targets its weapon can hurt: a rifle doesn't waste itself on a tank
@@ -1332,6 +1333,7 @@ export function createWaypointDriver() {
     { face, fallBack = false, pace = 1 }: { face?: Vec2; fallBack?: boolean; pace?: number } = {},
   ): SoldierInput => {
     const tick = world.state.tick;
+    if (fieldOn(world)) enablePilotField(world);
     ai ??= {
       squad: '',
       home: { x: s.x, y: s.y },
@@ -1388,8 +1390,8 @@ export function createWaypointDriver() {
         ...(gunner ? { autoStance: false, stance: !s.stance } : {}),
       };
     }
-    if (pace < 1 && !s.drive && !input.sprint && !ai.targetId && !fallBack) {
-      return { ...input, move: { x: input.move.x * pace, y: input.move.y * pace } };
+    if (pace < 1 && !s.drive && !fallBack && ai.behavior !== 'evade' && ai.behavior !== 'retreat') {
+      return { ...input, sprint: false, move: { x: input.move.x * pace, y: input.move.y * pace } };
     }
     return input;
   };

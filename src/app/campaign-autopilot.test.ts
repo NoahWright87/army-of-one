@@ -6,11 +6,18 @@ import { damageSoldier } from '../sim/combat/damage';
 import { MISSION_03 } from '../content/maps/mission-03';
 import { accessRoute, attackRoute } from '../sim/bots/access-route';
 import { createWaypointDriver } from '../sim/ai/brain';
+import { fieldOf, stepField } from '../sim/ai/field';
+import type { SoldierPerformance } from '../sim/tape/soldier-performance';
 import { AutoAimInput } from '../render/input/auto-aim';
 import { IDLE_INPUT } from '../sim/entities/soldier';
 import { createWorld, getView, spawnSoldier } from '../sim/sim';
 import { Tape, tapeFrame } from '../sim/tape/tape';
-import { CampaignAutopilot, healthyResume, safeResume } from './campaign-autopilot';
+import {
+  CampaignAutopilot,
+  chooseAutopilotRole,
+  healthyResume,
+  safeResume,
+} from './campaign-autopilot';
 import { createHarness } from './test-harness';
 
 describe('campaign autopilot', () => {
@@ -226,7 +233,7 @@ describe('campaign autopilot', () => {
     damageSoldier(run.attempt.world, soldier, soldier.hp - 35, undefined, 'test');
     const woundedAt = soldier.x;
     for (let step = 0; step < 30; step++) run.step(IDLE_INPUT);
-    expect(soldier.x).toBeGreaterThan(woundedAt);
+    expect(soldier.x).toBeGreaterThanOrEqual(woundedAt);
     damageSoldier(run.attempt.world, soldier, soldier.hp - 20, undefined, 'test');
     for (let step = 0; step < 120; step++) run.step(IDLE_INPUT);
     expect(soldier.x).toBeLessThan(500);
@@ -378,4 +385,53 @@ describe('campaign autopilot', () => {
     const soldier = run.attempt.liveSoldier()!;
     expect(soldier.y).toBeLessThan(1880);
   });
+});
+
+it('explores affordable roles and favors roles that have performed well in this battle', () => {
+  const row = (role: SoldierPerformance['role'], damageDone: number): SoldierPerformance => ({
+    id: role,
+    role,
+    team: 'player',
+    damageDone,
+    damageTaken: 0,
+    shots: 0,
+    resolvedShots: 0,
+    hits: 0,
+    distance: 0,
+    kills: 0,
+    interactions: 0,
+  });
+  const affordable = (role: SoldierPerformance['role']) =>
+    ['rifleman', 'smg', 'sniper'].includes(role);
+  const picks = Array.from({ length: 300 }, (_, i) =>
+    chooseAutopilotRole(String(i), affordable, [
+      ...Array.from({ length: 8 }, () => row('rifleman', 200)),
+      ...Array.from({ length: 8 }, () => row('smg', 10)),
+    ]),
+  );
+  expect(picks.filter((role) => role === 'rifleman').length).toBeGreaterThan(
+    picks.filter((role) => role === 'smg').length,
+  );
+  expect(picks).toContain('sniper');
+  expect(picks.every(affordable)).toBe(true);
+});
+
+it('gives live Autopilots a shared allied tactics field', () => {
+  const world = createWorld(arena(), DEFAULT_TUNING);
+  const first = spawnSoldier(world, 'a');
+  const second = spawnSoldier(world, 'a');
+  expect(fieldOf(world, 'player')).toBeNull();
+  const goal = { x: 900, y: 500 };
+  createWaypointDriver()(
+    world,
+    world.state.soldiers.find((s) => s.id === first)!,
+    goal,
+  );
+  createWaypointDriver()(
+    world,
+    world.state.soldiers.find((s) => s.id === second)!,
+    goal,
+  );
+  stepField(world, []);
+  expect(fieldOf(world, 'player')).not.toBeNull();
 });

@@ -63,3 +63,16 @@ page can advance. Deployed Mortars acquire targets in their shell range.
 
 Select the teammate count and optionally **Autopilot my player** in the Multiplayer menu in HQ
 before starting a mission. The direct Breach test is `?mission=mission-03&pilot=1&partyBots=1&go=1`.
+
+Local teammates that die can now rejoin while the primary remains alive, at a legal new entry
+or a nearby resumable echo's recorded endpoint. Every replacement uses the shared economy and
+separate recording. Autopilots share their own team's existing tactical heat field, report
+sightings and give allied opportunity a larger weight. They assemble near the first waypoint,
+keep a wave's approach when safe and slow down when teammates lag behind.
+
+Role choices use the current battle tape's damage, kills and interactions, with a smoothed
+performance score, an exploration preference for less-tested classes and an affordable
+investment preference when funds accumulate. Captured forward spawn positions are checked
+against movement terrain and repaired near the flag when blocked. Recorded echo poses remain
+authoritative. Seeds 93544281 and 111777668 reproduce invalid forward arrivals and are regression
+fixtures.

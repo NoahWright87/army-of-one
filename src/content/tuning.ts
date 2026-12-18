@@ -2292,6 +2292,14 @@ export const CAMPAIGN_AUTOPILOT = {
   safeProjectileDistance: meters(4),
   safeDamageLookbackSeconds: 2,
   rallySpacing: meters(8),
+  firstRallySpacing: meters(2.5),
+  rolePriorLives: 2, // TUNE: smooth the first few role performance samples.
+  roleExplorationWeight: 3,
+  rolePerformanceFloor: 0.35,
+  rolePerformanceCeiling: 4,
+  roleKillCredit: 25,
+  roleInteractionCredit: 25,
+  roleSavingsCostMultiple: 3,
   rallyArrival: meters(1),
   gunnerRallyArrival: meters(0.3),
   rallyCoverSearch: meters(3),
@@ -2301,6 +2309,10 @@ export const CAMPAIGN_AUTOPILOT = {
   catchUpDistance: meters(9),
   formationDistance: meters(2),
   infantryPace: 0.65,
+  formationLeadPace: 0.4,
+  shieldLeadPace: 0.65,
+  freshLivesBetweenResumes: 2,
+  approachThreatMargin: 1,
   // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
   fallbackHp: 0.25,
   regroupHp: 0.65,
@@ -2308,6 +2320,7 @@ export const CAMPAIGN_AUTOPILOT = {
     retreatHpScale: 0.6,
     braveryScale: 2,
     courageScale: 2.5,
+    allyOpportunityScale: 3,
     rushRatioScale: 0.65,
     fleeRatioScale: 2.5,
     healthyRetreatScoreScale: 0.45,
@@ -2323,14 +2336,6 @@ export const CAMPAIGN_AUTOPILOT = {
   firingDistanceShares: [0.5, 0.8],
   firingSampleCount: 12,
   woundedFocus: 0.8,
-  // TUNE: favor general-purpose fighters while retaining a chance of every affordable class.
-  roleWeights: {
-    rifleman: 4,
-    smg: 3,
-    gunner: 3,
-    grenadier: 2,
-    shotgun: 2,
-  } as Partial<Record<RoleId, number>>,
 };
 
 export const CAMPAIGN_CAMERA = {
