@@ -42,6 +42,7 @@ export class LiveRun {
   /** Optional controller for this live input stream. Null requests the normal Step out action. */
   drive?: (run: LiveRun) => SoldierInput | null;
   drivenInput: SoldierInput | null = null;
+  drivenPointer: Vec2 | null = null;
 
   /** (PHASE13-d) Echoes still to spawn, for their run-ins ([D112]). */
   arrivals(): readonly { id: string; spawnPointId: string; spawnTick: number; roleId?: RoleId }[] {

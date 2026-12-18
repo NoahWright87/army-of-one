@@ -34,8 +34,10 @@ navigation run crossed the drawbridge and won with six soldiers, two rescues and
 time. The normal enemy-enabled run has not been verified to win.
 
 After 13 fresh soldiers in the enemy-enabled run, the riflemen had dealt 345 damage at 21%
-accuracy and had no kills. The live-input controller now scales down the AI's aiming handicap
-and favors wounded opponents within its weapon's range. Ordinary enemy aiming is unaffected.
+accuracy and had no kills. The waypoint brain still supplies the pilot's tactics and positioning.
+Its live input is wrapped in the same AutoAimInput used by human players, which supplies the actual
+aim, fire flag and reticle. The pilot uses ordinary movement, recoil, weapon spread and stance
+rules. A regression compares its output to human auto-attack on the same battle views.
 
 The pause menu's Soldier performance report groups allies and enemies by class and logs the current
 battle's per-soldier metrics to the browser console. Accuracy uses resolved gun projectiles;

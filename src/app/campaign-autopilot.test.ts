@@ -6,6 +6,7 @@ import { damageSoldier } from '../sim/combat/damage';
 import { MISSION_03 } from '../content/maps/mission-03';
 import { accessRoute, attackRoute } from '../sim/bots/access-route';
 import { createWaypointDriver } from '../sim/ai/brain';
+import { AutoAimInput } from '../render/input/auto-aim';
 import { IDLE_INPUT } from '../sim/entities/soldier';
 import { createWorld, getView, spawnSoldier } from '../sim/sim';
 import { Tape, tapeFrame } from '../sim/tape/tape';
@@ -13,6 +14,52 @@ import { CampaignAutopilot, healthyResume, safeResume } from './campaign-autopil
 import { createHarness } from './test-harness';
 
 describe('campaign autopilot', () => {
+  it('uses the same target, aim, fire command and reticle as human auto-attack', async () => {
+    const map = arena({
+      roles: ['rifleman'],
+      squads: [
+        { id: 'guards', order: { kind: 'guard' }, members: [{ position: { x: 300, y: 520 } }] },
+      ],
+      capturePoints: [
+        {
+          id: 'exit',
+          nameKey: 'capture.gallery.name',
+          position: { x: 900, y: 500 },
+          objective: true,
+        },
+      ],
+    });
+    const bot = new CampaignAutopilot(map, () => {});
+    const h = createHarness({
+      map,
+      tuning: DEFAULT_TUNING,
+      battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+    });
+    await h.game.newMission();
+    await bot.deploy(h.game);
+    const { run } = h.runs[0]!;
+    for (let step = 0; step < 600 && !run.willHonorInput; step++) run.step(IDLE_INPUT);
+    expect(run.willHonorInput).toBe(true);
+    const human = new AutoAimInput(
+      { read: () => IDLE_INPUT, pointerWorld: () => null, destroy: () => {} },
+      { map, tuning: DEFAULT_TUNING, liveId: run.liveId, fireMode: () => 'auto' },
+    );
+    for (let tick = 0; tick < 12 && !run.ended; tick++) {
+      const view = run.view();
+      const soldier = view.soldiers.find((s) => s.id === run.liveId)!;
+      human.observe(view);
+      const expected = human.read(soldier);
+      expect(human.currentTarget?.id).toBe('E1');
+      expect(expected.fire).toBe(true);
+      run.step(IDLE_INPUT);
+      expect(run.drivenInput).toMatchObject({
+        aim: expected.aim,
+        aimDistance: expected.aimDistance,
+        fire: expected.fire,
+      });
+      expect(run.drivenPointer).toEqual(human.pointerWorld());
+    }
+  });
   it('resumes the newest legal soldier strictly above half health, skipping stalled endpoints', () => {
     const options: SpawnOption[] = ['S1', 'S2', 'S3'].map((soldierId) => ({
       kind: 'resume',

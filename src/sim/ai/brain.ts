@@ -2640,43 +2640,45 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     }
     // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
-    const accuracy = pilot ? CAMPAIGN_AUTOPILOT.aimErrorScale : 1;
-    aim = Math.atan2(at.y - s.y, at.x - s.x) + ai.aimErr * steady * accuracy;
-    // (2026-12, [D195]) Rattled: wilder for a while.
-    const rattled = shakenLevel(ai, tick);
-    if (rattled > 0) {
-      aim +=
-        (hash01(`${salt(world)}${s.id}@${tick}:shaken`) * 2 - 1) *
-        skillOf(world, s).shake.aimError *
-        rattled;
-    }
-    if (live)
-      aim += concealmentAimError(
-        world.tuning,
-        visibility,
-        `${salt(world)}${s.id}@${tick}:concealment`,
-      );
-    // (07-e) Moving targets are harder to hit ([D50]): jitter that grows with their speed.
-    if (live && live.moveFrac > 0) {
-      const jitter = hash01(`${salt(world)}${s.id}@${tick}:moving`) * 2 - 1;
-      // (PHASE12-a) Much worse with a sniper rifle ([D59]).
-      const extra =
-        gunOf(s, world.tuning) === 'sniper' ? world.tuning.sniper.movingTargetAimError : 0;
-      aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac * accuracy;
-    }
-    // (PHASE16) Worse at range than the player ([D132]).
-    if (live && skillOf(world, s).distanceAimError > 0) {
-      const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
-      aim +=
-        (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady * accuracy) / 500;
-    }
-    // (PHASE12-a) Rockets are very inaccurate against people ([D62]); (PHASE12-b) shells a bit.
-    const heavy = roleDef(s.roleId).weapon;
-    const vehicleTarget = !!live?.drive;
-    if (live && !vehicleTarget && (heavy === 'rocket' || heavy === 'shell')) {
-      aim +=
-        (hash01(`${salt(world)}${s.id}@${tick}:rocket`) * 2 - 1) *
-        world.tuning[heavy].soldierAimError;
+    aim = Math.atan2(at.y - s.y, at.x - s.x);
+    // The live pilot's tactical heading is clean; player auto-attack supplies the actual aim.
+    if (!pilot) {
+      aim += ai.aimErr * steady;
+      // (2026-12, [D195]) Rattled: wilder for a while.
+      const rattled = shakenLevel(ai, tick);
+      if (rattled > 0) {
+        aim +=
+          (hash01(`${salt(world)}${s.id}@${tick}:shaken`) * 2 - 1) *
+          skillOf(world, s).shake.aimError *
+          rattled;
+      }
+      if (live)
+        aim += concealmentAimError(
+          world.tuning,
+          visibility,
+          `${salt(world)}${s.id}@${tick}:concealment`,
+        );
+      // (07-e) Moving targets are harder to hit ([D50]): jitter that grows with their speed.
+      if (live && live.moveFrac > 0) {
+        const jitter = hash01(`${salt(world)}${s.id}@${tick}:moving`) * 2 - 1;
+        // (PHASE12-a) Much worse with a sniper rifle ([D59]).
+        const extra =
+          gunOf(s, world.tuning) === 'sniper' ? world.tuning.sniper.movingTargetAimError : 0;
+        aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac;
+      }
+      // (PHASE16) Worse at range than the player ([D132]).
+      if (live && skillOf(world, s).distanceAimError > 0) {
+        const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
+        aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady) / 500;
+      }
+      // (PHASE12-a) Rockets are very inaccurate against people ([D62]); (PHASE12-b) shells a bit.
+      const heavy = roleDef(s.roleId).weapon;
+      const vehicleTarget = !!live?.drive;
+      if (live && !vehicleTarget && (heavy === 'rocket' || heavy === 'shell')) {
+        aim +=
+          (hash01(`${salt(world)}${s.id}@${tick}:rocket`) * 2 - 1) *
+          world.tuning[heavy].soldierAimError;
+      }
     }
     aimDistance = distance(s, aimAt);
   } else if (move.x !== 0 || move.y !== 0) {

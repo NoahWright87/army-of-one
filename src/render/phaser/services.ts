@@ -81,6 +81,7 @@ export interface PendingArrival {
 export interface SessionDriver {
   /** The input used by a synthetic pilot, when it controls this life. */
   readonly drivenInput?: SoldierInput | null;
+  readonly drivenPointer?: Vec2 | null;
   /** One fixed step with the input read this tick. Returns true if the world advanced. */
   step(input: SoldierInput): boolean;
   view(): WorldView;

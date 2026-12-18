@@ -7,11 +7,12 @@ import {
   accessRevision,
   accessRoute,
   attackRoute,
-  pilotWeaponRange,
   shouldOpenLever,
   type AccessRoute,
 } from '../sim/bots/access-route';
 import { castRay } from '../sim/combat/shots';
+import { gunOf } from '../sim/combat/guns';
+import { AutoAimInput } from '../render/input/auto-aim';
 import { hash01 } from '../sim/core/hash';
 import { secondsToTicks } from '../sim/core/time';
 import { distance, type Vec2 } from '../sim/core/vec';
@@ -148,21 +149,18 @@ function rallyPoints(path: readonly Vec2[]): Vec2[] {
   return points;
 }
 
-function shootHazard(world: World, soldier: SoldierState, input: SoldierInput): SoldierInput {
-  if (input.fire || input.sprint || input.aimDistance !== undefined) return input;
-  const range = pilotWeaponRange(world, soldier);
-  if (!range) return input;
+/** Mines are manually cleared when advancing; the ordinary auto-aim handles all combat targets. */
+function shootMine(world: World, soldier: SoldierState, input: SoldierInput): SoldierInput {
+  const gun = gunOf(soldier, world.tuning);
+  if (!gun || input.sprint) return input;
+  const range = world.tuning[gun].range;
   const visibleRange = Math.min(
     range,
     world.tuning.ai.sightRange * weatherSight(world.map.weather, world.state.tick),
   );
-  const candidates = [
-    ...(world.map.turrets ?? []).filter((_, i) => world.state.turrets[i]?.mode !== 'destroyed'),
-    ...(world.map.objectives ?? []).filter((_, i) => !world.state.objectives[i]?.destroyed),
-    ...(world.map.mines ?? []).filter(
-      (_, i) => !mineHidden(world, i) && world.state.mines[i]?.state !== 'detonated',
-    ),
-  ].sort((a, b) => distance(soldier, a.position) - distance(soldier, b.position));
+  const candidates = (world.map.mines ?? [])
+    .filter((_, i) => !mineHidden(world, i) && world.state.mines[i]?.state !== 'detonated')
+    .sort((a, b) => distance(soldier, a.position) - distance(soldier, b.position));
   for (const target of candidates) {
     const gap = distance(soldier, target.position);
     if (gap > visibleRange) break;
@@ -256,6 +254,21 @@ export class CampaignAutopilot {
 
   attach(run: LiveRun): void {
     const brain = createWaypointDriver();
+    let tacticalInput: SoldierInput = IDLE_INPUT;
+    let idlePointer: Vec2 | null = null;
+    const autoAttack = new AutoAimInput(
+      {
+        read: () => tacticalInput,
+        pointerWorld: () => idlePointer,
+        destroy: () => {},
+      },
+      {
+        map: this.map,
+        tuning: run.attempt.world.tuning,
+        liveId: run.liveId,
+        fireMode: () => 'auto',
+      },
+    );
     let began: number | undefined;
     let lastProgress = 0;
     let closest = Infinity;
@@ -418,11 +431,39 @@ export class CampaignAutopilot {
         pace: catchingUp ? 1 : limits.infantryPace,
       });
       const open = !fallback && shouldOpenLever(world, soldier, route?.lever);
-      const combat = shootHazard(world, soldier, input);
+      tacticalInput = {
+        ...input,
+        fire: false,
+        interact: open,
+        aimDistance: input.aimDistance ?? limits.idleAimDistance,
+      };
+      // Feed the same read-only, per-tick view the human input source receives.
+      autoAttack.observe(run.view());
+      let combat = autoAttack.read(soldier);
+      const target = autoAttack.currentTarget;
+      if (target && !fallback && !input.sprint) {
+        // Set up and fire at stationary emplacements from the current firing position.
+        const stationary =
+          this.map.turrets?.some((t) => t.id === target.id) ||
+          this.map.objectives?.some((t) => t.id === target.id);
+        if (stationary && input.aimDistance === undefined) {
+          combat = { ...combat, move: { x: 0, y: 0 } };
+        }
+        if (gunner && combat.move.x === 0 && combat.move.y === 0) {
+          combat = { ...combat, autoStance: false, stance: !soldier.stance };
+        }
+      } else if (!target && !fallback) {
+        combat = shootMine(world, soldier, combat);
+      }
+      const reach = combat.aimDistance ?? limits.idleAimDistance;
+      idlePointer = {
+        x: soldier.x + Math.cos(combat.aim) * reach,
+        y: soldier.y + Math.sin(combat.aim) * reach,
+      };
+      run.drivenPointer = autoAttack.pointerWorld();
       return {
         ...combat,
-        interact: open,
-        aimDistance: combat.aimDistance ?? limits.idleAimDistance,
+        aimDistance: reach,
       };
     };
   }

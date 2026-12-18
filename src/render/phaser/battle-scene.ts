@@ -413,7 +413,7 @@ export class BattleScene extends Phaser.Scene {
       // (07-b) Auto-aim jumps between targets: ease the look-ahead toward the aim instead of
       // snapping the view ([D43]). Mouse aim follows the hand, so it stays direct.
       const aim = counting ? facing : this.lastInput.aim;
-      if (this.source.aimTarget) {
+      if (this.source.aimTarget || driver?.drivenInput) {
         const k = 1 - Math.exp(-deltaMs / LOOK_AIM_EASE_MS);
         this.lookAim = this.lookAim === null ? aim : lerpAngle(this.lookAim, aim, k);
       } else {
@@ -448,14 +448,7 @@ export class BattleScene extends Phaser.Scene {
     }
     const r0 = performance.now();
     const pilot = driver?.drivenInput;
-    const aimDistance = pilot?.aimDistance;
-    const pointer =
-      pilot && target && aimDistance !== undefined
-        ? {
-            x: target.x + Math.cos(pilot.aim) * aimDistance,
-            y: target.y + Math.sin(pilot.aim) * aimDistance,
-          }
-        : this.source.pointerWorld();
+    const pointer = pilot ? (driver?.drivenPointer ?? null) : this.source.pointerWorld();
     this.worldRenderer.render({
       alpha: frozen ? 1 : alpha,
       nowMs: time,
