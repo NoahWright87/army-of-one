@@ -10,7 +10,7 @@ import { BLOCK_CELLS } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
 import type { MapDef } from '../sim/world/map';
 import { assembleMap, INWARD } from './assemble';
-import { nearestSide, type BlockDef } from './block';
+import { entranceSpawnArrival, nearestSide, type BlockDef } from './block';
 import { spendBudget } from './budget';
 import { sliceBlock } from './big';
 
@@ -52,6 +52,7 @@ export function blockToPreviewMap(block: BlockDef, opts: PreviewOptions): MapDef
             {
               position: { x: it.at[0] * cs, y: it.at[1] * cs },
               facing: INWARD[nearestSide(block, it.at)],
+              arrival: entranceSpawnArrival(it, ([x, y]) => ({ x: x * cs, y: y * cs }), cs),
             },
           ]
         : [],

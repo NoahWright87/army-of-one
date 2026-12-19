@@ -1,4 +1,5 @@
 import type {
+  ArrivalTicket,
   RecordingSegment,
   RoleId,
   SoldierId,
@@ -20,7 +21,13 @@ export function recordedTo(rec: SoldierRecord): Tick {
  */
 export function addSegment(
   records: readonly SoldierRecord[],
-  live: { soldierId: SoldierId; spawnPointId?: SpawnPointId; ordinal?: number; roleId?: RoleId },
+  live: {
+    soldierId: SoldierId;
+    spawnPointId?: SpawnPointId;
+    ordinal?: number;
+    roleId?: RoleId;
+    arrival?: ArrivalTicket;
+  },
   segment: RecordingSegment,
 ): SoldierRecord[] {
   const existing = records.find((r) => r.id === live.soldierId);
@@ -41,6 +48,7 @@ export function addSegment(
       spawnPointId: live.spawnPointId,
       spawnTick: segment.startTick,
       ...(live.roleId && live.roleId !== 'rifleman' ? { roleId: live.roleId } : {}),
+      ...(live.arrival ? { arrival: live.arrival } : {}),
       segments: [segment],
     };
   }

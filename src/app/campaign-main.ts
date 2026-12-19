@@ -198,7 +198,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     party?.send('campaign', 'away');
     refreshParty();
     view.setInteractive(false);
-    const canFlyIn = flyIn && !mission.turns;
+    const canFlyIn = flyIn;
     view.setLoading(flyIn);
     if (canFlyIn) flight = new CampaignFlight(view, host);
     // The first crossing estimates the opening camera while the battle renderer starts.
@@ -260,7 +260,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
         void (async () => {
           state = readCampaign() ?? state;
           show(true);
-          if (projection && !mission.turns) {
+          if (projection) {
             flight = new CampaignFlight(view, host);
             flight.register(projection);
             await Promise.all([flight.move(level, battle, false), save]);

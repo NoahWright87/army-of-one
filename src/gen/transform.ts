@@ -68,6 +68,10 @@ export function orientBlock(block: BlockDef, o: Orientation): BlockDef {
     }
     if (isRectItem(it)) return { ...it, rect: orientRect_(it.rect) };
     const at = orientPoint_(it.at);
+    if (it.kind === 'entrance' && it.arrival?.line) {
+      // (PHASE25) The entry line turns with the block.
+      return { ...it, at, arrival: { ...it.arrival, line: it.arrival.line.map(orientPoint_) } };
+    }
     return 'facing' in it ? { ...it, at, facing: orientFacing(it.facing, o) } : { ...it, at };
   });
   return {

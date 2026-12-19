@@ -1,0 +1,240 @@
+/**
+ * (PHASE25) Sprites for soldiers and vehicles on their way in: parachutes, run-ins, and the trucks
+ * and boats that bring them ([D210]-[D215]). Shared by the battle scene (live and echoes) and the
+ * replay scene. Call `begin()`, draw, then `end()` once per frame: whatever wasn't drawn goes.
+ */
+import Phaser from 'phaser';
+import type { RoleId } from '../../contracts/mission';
+import { driveOf } from '../../sim/entities/soldier';
+import type { Vec2 } from '../../sim/core/vec';
+import type { SpawnPointDef, MapDef } from '../../sim/world/map';
+import type { Tuning } from '../../content/tuning';
+import { ENTRANCE } from '../../content/tuning';
+import { fitPx, type ImageKey } from '../../content/assets';
+import { INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
+import { arrivalPose, ridePose, ticketPose, type ArrivalPose, type RideView } from '../run-in';
+import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
+import { pilotMiniature } from '../pilot-miniatures';
+import { DEPTH } from '../depth';
+import type { PendingArrival } from './services';
+
+export class ArrivalSprites {
+  private images = new Map<string, Phaser.GameObjects.Image>();
+  private seen = new Set<string>();
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly map: MapDef,
+    private readonly tuning: Tuning,
+    /** Is this spawn's way in open right now? */
+    private readonly open: (spawn: SpawnPointDef) => boolean = () => true,
+  ) {}
+
+  begin(): void {
+    this.seen = new Set();
+  }
+
+  end(): void {
+    for (const [key, img] of this.images) {
+      if (!this.seen.has(key)) {
+        img.destroy();
+        this.images.delete(key);
+      }
+    }
+  }
+
+  clear(): void {
+    for (const img of this.images.values()) img.destroy();
+    this.images = new Map();
+  }
+
+  spawn(id: string): SpawnPointDef | undefined {
+    return this.map.spawnPoints.find((s) => s.id === id);
+  }
+
+  /** Trucks and boats, one per ride, whoever is aboard ([D211]). */
+  rides(rides: readonly RideView[], tick: number, lead: number): void {
+    for (const r of rides) {
+      const sp = this.spawn(r.spawnPointId);
+      if (!sp || !this.open(sp)) continue;
+      const pose = ridePose(sp, r, tick, lead);
+      if (!pose) continue;
+      const id = `ride:${sp.id}:${r.ride}:transport`;
+      this.seen.add(id);
+      let img = this.images.get(id);
+      const asset: ImageKey = pose.kind === 'boat' ? 'arrival_boat' : 'arrival_truck';
+      if (!img) {
+        img = this.scene.add.image(0, 0, asset);
+        this.images.set(id, img);
+      }
+      const size = pose.kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength;
+      img
+        .setTexture(asset)
+        .setDepth(DEPTH.arrivals)
+        .setScale(size / fitPx(asset))
+        .setPosition(pose.pos.x, pose.pos.y)
+        .setRotation(pose.facing)
+        .setAlpha(pose.alpha);
+    }
+  }
+
+  /** Recorded soldiers (echoes, or everyone in a replay) about to spawn. */
+  pending(arrivals: readonly PendingArrival[], tick: number, lead: number): void {
+    for (const a of arrivals) {
+      if (a.arrival && a.position) {
+        const sp = this.spawn(a.spawnPointId);
+        const from = (a.arrival.rideTick ?? a.spawnTick) - lead;
+        if (!sp || tick < from || tick >= a.spawnTick) continue;
+        const at = ticketPose(sp, a.roleId, a.arrival, tick, a.spawnTick, lead, a.position);
+        this.place(a.id, a.team ?? 'echo', sp, 0, a.roleId, undefined, undefined, a.id, at);
+        continue;
+      }
+      const ahead = a.spawnTick - tick;
+      if (ahead <= 0 || ahead > lead) continue;
+      const sp = this.spawn(a.spawnPointId);
+      if (!sp) continue;
+      this.place(
+        a.id,
+        a.team ?? 'echo',
+        sp,
+        1 - ahead / lead,
+        a.roleId,
+        a.passenger,
+        a.position,
+        `${sp.id}:${a.spawnTick}`,
+      );
+    }
+  }
+
+  /** One soldier (or vehicle) on its way in, by progress or by a given pose. */
+  place(
+    key: string,
+    team: 'live' | 'echo' | 'enemy',
+    spawn: SpawnPointDef,
+    progress: number,
+    roleId: RoleId = 'rifleman',
+    passenger?: number,
+    destination?: Vec2,
+    carrierKey = key,
+    pose?: ArrivalPose,
+  ): void {
+    if (!this.open(spawn)) return;
+    const at = pose ?? arrivalPose(spawn, roleId, progress, passenger, destination);
+    const mini = pilotMiniature(roleId, team);
+    const vehicle = vehicleMiniature(roleId, team, true);
+    const depth = team === 'live' ? DEPTH.live : DEPTH.echoes;
+    const diameter = this.tuning.soldier.spriteRadius * 2;
+    const layer = (
+      suffix: string,
+      asset: ImageKey,
+      rotation: number,
+      z: number,
+      size = diameter,
+      pos = at.pos,
+      opacity = 1,
+      owner = key,
+    ) => {
+      const id = `${owner}:${suffix}`;
+      this.seen.add(id);
+      let img = this.images.get(id);
+      if (!img) {
+        img = this.scene.add.image(0, 0, asset);
+        this.images.set(id, img);
+      }
+      img
+        .setTexture(asset)
+        .setDepth(z)
+        .setScale(size / fitPx(asset))
+        .setPosition(pos.x, pos.y)
+        .setRotation(rotation)
+        .setAlpha(opacity);
+      return img;
+    };
+    if (at.transport && !this.seen.has(`${carrierKey}:transport`)) {
+      const { pos, facing, alpha, kind } = at.transport;
+      layer(
+        'transport',
+        kind === 'boat' ? 'arrival_boat' : 'arrival_truck',
+        facing,
+        DEPTH.arrivals,
+        kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength,
+        pos,
+        alpha,
+        carrierKey,
+      );
+    }
+    if (at.parachute) {
+      const { altitude, collapse } = at.parachute;
+      const size = diameter * ENTRANCE.parachuteDiameter;
+      const drift = ENTRANCE.parachuteDrift * altitude;
+      const canopy = { x: at.pos.x - drift, y: at.pos.y + drift * 0.3 };
+      const inflated = Math.max(0, 1 - collapse * 2.5);
+      if (inflated > 0) {
+        const shadowOffset = ENTRANCE.parachuteShadowOffset * altitude;
+        const shadow = { x: canopy.x + shadowOffset, y: canopy.y + shadowOffset * 0.7 };
+        layer(
+          'canopy-shadow',
+          'parachute_open',
+          at.facing,
+          DEPTH.decals,
+          size * (1 - altitude * 0.14),
+          shadow,
+          (0.23 - altitude * 0.11) * inflated,
+        )
+          .setTint(0x172013)
+          .setTintMode(Phaser.TintModes.FILL);
+        layer(
+          'canopy',
+          'parachute_open',
+          at.facing + altitude * 0.18,
+          depth + 0.2,
+          size * (1 + altitude * 0.26 - collapse * 0.3),
+          canopy,
+          inflated,
+        );
+      }
+      if (collapse > 0) {
+        const slide = size * 0.65 * collapse;
+        const fall = { x: at.pos.x - slide, y: at.pos.y + slide * 0.45 };
+        const alpha = Math.min(collapse * 2.5, (1 - collapse) * 4, 1);
+        layer(
+          'canopy-folded',
+          'parachute_folded',
+          at.facing + collapse * 0.55,
+          collapse < 0.5 ? depth + 0.2 : DEPTH.decals,
+          size * (0.89 - collapse * 0.18),
+          fall,
+          alpha,
+        );
+      }
+    }
+    if (!at.visible) return;
+    const drive = driveOf(this.tuning, roleId);
+    if (vehicle && drive) {
+      const size = vehicleArtSize(drive.bodyRadius, roleId);
+      layer(
+        'shadow',
+        vehicle.shadow,
+        0,
+        depth - 0.2,
+        (size * fitPx(vehicle.shadow)) / fitPx(vehicle.hull),
+      );
+      layer('figure', vehicle.hull, at.facing, depth, size);
+      if (vehicle.turret) layer('turret', vehicle.turret, at.facing, depth + 0.1, size);
+      return;
+    }
+    const figure = { x: at.pos.x, y: at.pos.y - at.height };
+    if (!mini) {
+      layer(
+        'figure',
+        team === 'live' ? 'soldier_live' : team === 'enemy' ? 'soldier_enemy' : 'soldier_echo',
+        at.facing,
+        depth,
+        diameter,
+        figure,
+      );
+      return;
+    }
+    layer('figure', mini, at.facing, depth, diameter * INFANTRY_FIGURE_SCALE, figure);
+  }
+}
