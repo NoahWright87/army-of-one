@@ -1192,6 +1192,13 @@ export interface Tuning {
     occludeByWalls: boolean;
     /** Recordings are sampled every this many ticks (gaps are interpolated). */
     sampleTicks: number;
+    /**
+     * Minimap: an enemy shows (red) only while the live soldier or an ally has it in sight within
+     * this distance (walls and roofs block; concealment applies). World units.
+     */
+    enemySight: number;
+    /** Minimap: seconds an enemy's dot takes to fade after it drops out of sight. */
+    enemyFadeSeconds: number;
   };
   /**
    * (PHASE11) Money on the timeline ([D51]–[D54]). UI and flow only: the sim never reads it.
@@ -1970,6 +1977,8 @@ export const DEFAULT_TUNING: Tuning = {
     cellSize: 64, // TUNE
     occludeByWalls: false, // TUNE
     sampleTicks: 30, // TUNE: 0.5 s; the gaps between samples are interpolated
+    enemySight: meters(13.6), // TUNE: ~ai.sightRange
+    enemyFadeSeconds: 3, // TUNE
   },
   economy: {
     enabled: true,

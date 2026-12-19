@@ -15,7 +15,7 @@ import { loadScenarioPreview } from './scenario-storage';
 import { recordedTo } from '../sim/recording/records';
 import { str, strDynamic } from '../content/strings';
 import type { SpawnOption } from '../contracts/mission';
-import { formatBattleTime, TICKS_PER_SECOND } from '../sim/core/time';
+import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
 import { DEFAULT_TUNING, withTuning } from '../content/tuning';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
@@ -1305,6 +1305,10 @@ async function startGame(): Promise<void> {
       liveId: '',
       camera: () => c.viewport(),
       onLook: (x, y) => c.focus(x, y),
+      enemySight: {
+        range: controller.tuning.reveal.enemySight,
+        fadeTicks: secondsToTicks(controller.tuning.reveal.enemyFadeSeconds),
+      },
       // Bigger on wide screens; a phone keeps the usual corner map.
       big: window.innerWidth > 760,
     });
@@ -1529,6 +1533,10 @@ async function startGame(): Promise<void> {
       known: () => knownThings(MISSION, grid, soldiers, lanes, captures),
       view: () => run.view(),
       liveId: run.liveId,
+      enemySight: {
+        range: controller.tuning.reveal.enemySight,
+        fadeTicks: secondsToTicks(controller.tuning.reveal.enemyFadeSeconds),
+      },
       camera: () => {
         const scene = game.scene.getScene('battle');
         const cam = scene?.cameras?.main;
