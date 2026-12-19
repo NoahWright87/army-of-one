@@ -58,3 +58,10 @@ trucks and parachutes, but battles only ever used parachutes (only mission 5 and
 - **Not done.** Multiplayer companions use the option's infantry ticket even when the other
   player picks a vehicle; the respawn timeline still shows the infantry entry time for a
   vehicle (the vehicle's own slot is used when deploying).
+
+- Replays (results card, shared `#replay=` links) draw arrivals too: `ArrivalSprites`
+  (`src/render/phaser/arrival-sprites.ts`, shared with the battle scene) fed by
+  `recordedArrivals` (`src/render/recorded-arrivals.ts`) from the run's soldier records. Most
+  soldiers enter at 0:00, so their boat / truck / parachute comes in during the lead-in, before
+  the tape begins: the replay opens with a short pre-roll that holds the world at 0:00 (those
+  soldiers hidden) while they come in. The replay camera frames soldiers on their way in.

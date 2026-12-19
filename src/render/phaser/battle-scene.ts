@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
-import type { EmoteId, RoleId } from '../../contracts/mission';
+import type { EmoteId } from '../../contracts/mission';
 import { advance, catchUpCap, createFixedStepper, type FixedStepper } from '../../app/fixed-step';
 import { hashState } from '../../sim/core/hash';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
-import { driveOf, IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
+import { IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
 import { getView, step, type World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
 import { isGroundEvent } from '../../sim/events';
@@ -19,20 +19,15 @@ import type { BattleSession, SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { LoadoutControls } from '../input/loadout-controls';
 import { WorldRenderer } from './world-renderer';
-import { arrivalPose, ridePose, spawnAt, ticketPose, type ArrivalPose } from '../run-in';
+import { ArrivalSprites } from './arrival-sprites';
+import { arrivalPose, spawnAt, ticketPose } from '../run-in';
 import { arrivalSpot } from '../../sim/world/arrivals';
-import { ENTRANCE } from '../../content/tuning';
 import type { SpawnPointDef } from '../../sim/world/map';
-import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
-import { DEPTH } from '../depth';
 import type { Vec2 } from '../../sim/core/vec';
-import { fitPx, type ImageKey } from '../../content/assets';
-import { pilotMiniature } from '../pilot-miniatures';
 import type { Tape } from '../../sim/tape/tape';
 import { TimeClock } from '../time-clock';
 import { PauseModel } from '../pause-model';
 import type { TimeControls } from '../time-controls';
-import { INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 
 /** Debug countdown length (PHASE04's lead-in is 5 s too, [D5]). */
 const DEMO_COUNTDOWN_TICKS = 5 * TICKS_PER_SECOND;
@@ -90,7 +85,7 @@ export class BattleScene extends Phaser.Scene {
   private arrivalSpawn: SpawnPointDef | null = null;
   private runTotal = 1;
   private runnerPos: Vec2 | null = null;
-  private runners = new Map<string, Phaser.GameObjects.Image>();
+  private runners: ArrivalSprites | null = null;
   private frameMs: number | null = null;
   private frameMax = 0;
   private frameMaxWindow = 0;
@@ -297,8 +292,10 @@ export class BattleScene extends Phaser.Scene {
     // Preview a new soldier's arrival during the countdown.
     this.arrivalSpawn = null;
     this.runnerPos = null;
-    for (const img of this.runners.values()) img.destroy();
-    this.runners = new Map();
+    this.runners?.clear();
+    this.runners = new ArrivalSprites(this, this.world.map, this.world.tuning, (sp) =>
+      this.arrivalOpen(sp),
+    );
     const left0 = driver?.countdown() ?? null;
     if (driver && !live && left0 !== null && left0 > 0) {
       const sp = spawnAt(map.spawnPoints, driver.cameraHome);
@@ -565,8 +562,10 @@ export class BattleScene extends Phaser.Scene {
     this.services.leadInHint?.set(false);
     this.ghost.clear();
     this.ghostDrawn = false;
-    for (const img of this.runners.values()) img.destroy();
-    this.runners = new Map();
+    this.runners?.clear();
+    this.runners = new ArrivalSprites(this, this.world.map, this.world.tuning, (sp) =>
+      this.arrivalOpen(sp),
+    );
     this.input.setDefaultCursor('grab');
     // The free camera may look past the map's edge (edge spawns sit above the timeline).
     this.cameras.main.removeBounds();
@@ -828,138 +827,9 @@ export class BattleScene extends Phaser.Scene {
 
   /** Draw arrivals before the simulation activates the soldier. */
   private updateRunners(driver: BattleSession['driver'], alpha: number): void {
-    const seen = new Set<string>();
-    const place = (
-      key: string,
-      team: 'live' | 'echo' | 'enemy',
-      spawn: SpawnPointDef,
-      progress: number,
-      roleId: RoleId = 'rifleman',
-      passenger?: number,
-      destination?: Vec2,
-      carrierKey = key,
-      pose?: ArrivalPose,
-    ) => {
-      if (!this.arrivalOpen(spawn)) return;
-      const at = pose ?? arrivalPose(spawn, roleId, progress, passenger, destination);
-      const mini = pilotMiniature(roleId, team);
-      const vehicle = vehicleMiniature(roleId, team, true);
-      const depth = team === 'live' ? DEPTH.live : DEPTH.echoes;
-      const diameter = this.world.tuning.soldier.spriteRadius * 2;
-      const layer = (
-        suffix: string,
-        asset: ImageKey,
-        rotation: number,
-        z: number,
-        size = diameter,
-        pos = at.pos,
-        opacity = 1,
-        owner = key,
-      ) => {
-        const id = `${owner}:${suffix}`;
-        seen.add(id);
-        let img = this.runners.get(id);
-        if (!img) {
-          img = this.add.image(0, 0, asset);
-          this.runners.set(id, img);
-        }
-        img
-          .setTexture(asset)
-          .setDepth(z)
-          .setScale(size / fitPx(asset))
-          .setPosition(pos.x, pos.y)
-          .setRotation(rotation)
-          .setAlpha(opacity);
-        return img;
-      };
-      if (at.transport && !seen.has(`${carrierKey}:transport`)) {
-        const { pos, facing, alpha, kind } = at.transport;
-        layer(
-          'transport',
-          kind === 'boat' ? 'arrival_boat' : 'arrival_truck',
-          facing,
-          DEPTH.arrivals,
-          kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength,
-          pos,
-          alpha,
-          carrierKey,
-        );
-      }
-      if (at.parachute) {
-        const { altitude, collapse } = at.parachute;
-        const size = diameter * ENTRANCE.parachuteDiameter;
-        const drift = ENTRANCE.parachuteDrift * altitude;
-        const canopy = { x: at.pos.x - drift, y: at.pos.y + drift * 0.3 };
-        const inflated = Math.max(0, 1 - collapse * 2.5);
-        if (inflated > 0) {
-          const shadowOffset = ENTRANCE.parachuteShadowOffset * altitude;
-          const shadow = { x: canopy.x + shadowOffset, y: canopy.y + shadowOffset * 0.7 };
-          layer(
-            'canopy-shadow',
-            'parachute_open',
-            at.facing,
-            DEPTH.decals,
-            size * (1 - altitude * 0.14),
-            shadow,
-            (0.23 - altitude * 0.11) * inflated,
-          )
-            .setTint(0x172013)
-            .setTintMode(Phaser.TintModes.FILL);
-          layer(
-            'canopy',
-            'parachute_open',
-            at.facing + altitude * 0.18,
-            depth + 0.2,
-            size * (1 + altitude * 0.26 - collapse * 0.3),
-            canopy,
-            inflated,
-          );
-        }
-        if (collapse > 0) {
-          const slide = size * 0.65 * collapse;
-          const fall = { x: at.pos.x - slide, y: at.pos.y + slide * 0.45 };
-          const alpha = Math.min(collapse * 2.5, (1 - collapse) * 4, 1);
-          layer(
-            'canopy-folded',
-            'parachute_folded',
-            at.facing + collapse * 0.55,
-            collapse < 0.5 ? depth + 0.2 : DEPTH.decals,
-            size * (0.89 - collapse * 0.18),
-            fall,
-            alpha,
-          );
-        }
-      }
-      if (!at.visible) return;
-      const drive = driveOf(this.world.tuning, roleId);
-      if (vehicle && drive) {
-        const size = vehicleArtSize(drive.bodyRadius, roleId);
-        layer(
-          'shadow',
-          vehicle.shadow,
-          0,
-          depth - 0.2,
-          (size * fitPx(vehicle.shadow)) / fitPx(vehicle.hull),
-        );
-        layer('figure', vehicle.hull, at.facing, depth, size);
-        if (vehicle.turret) layer('turret', vehicle.turret, at.facing, depth + 0.1, size);
-        return;
-      }
-      const figure = { x: at.pos.x, y: at.pos.y - at.height };
-      if (!mini) {
-        layer(
-          'figure',
-          team === 'live' ? 'soldier_live' : team === 'enemy' ? 'soldier_enemy' : 'soldier_echo',
-          at.facing,
-          depth,
-          diameter,
-          figure,
-        );
-        return;
-      }
-      layer('figure', mini, at.facing, depth, diameter * INFANTRY_FIGURE_SCALE, figure);
-    };
-    // (PHASE25) Trucks and boats, one per ride, whoever is aboard ([D211]).
+    const sprites = this.runners;
+    if (!sprites) return;
+    sprites.begin();
     const lead = this.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
     // During the countdown, arrivals run on the countdown's clock: in the frozen pre-battle hold
     // (a deploy at 0:00) the world stands at tick 0 but the boat still has to come in.
@@ -969,77 +839,28 @@ export class BattleScene extends Phaser.Scene {
       mine && left !== null && left > 0
         ? Math.min(this.view.tick + alpha, mine.entryTick - left)
         : this.view.tick + alpha;
-    for (const r of driver?.rides?.() ?? []) {
-      const sp = this.world.map.spawnPoints.find((s) => s.id === r.spawnPointId);
-      if (!sp || !this.arrivalOpen(sp)) continue;
-      const pose = ridePose(sp, r, tick, lead);
-      if (!pose) continue;
-      const id = `ride:${sp.id}:${r.ride}:transport`;
-      seen.add(id);
-      let img = this.runners.get(id);
-      const asset: ImageKey = pose.kind === 'boat' ? 'arrival_boat' : 'arrival_truck';
-      if (!img) {
-        img = this.add.image(0, 0, asset);
-        this.runners.set(id, img);
-      }
-      const size = pose.kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength;
-      img
-        .setTexture(asset)
-        .setDepth(DEPTH.arrivals)
-        .setScale(size / fitPx(asset))
-        .setPosition(pose.pos.x, pose.pos.y)
-        .setRotation(pose.facing)
-        .setAlpha(pose.alpha);
-    }
+    sprites.rides(driver?.rides?.() ?? [], tick, lead);
     // The live soldier, until it exists.
     this.runnerPos = null;
     const exists = this.worldRenderer.soldierRenderPos(this.liveId, alpha) !== null;
-    const mineSp = mine && this.world.map.spawnPoints.find((s) => s.id === mine.spawnPointId);
+    const mineSp = mine && sprites.spawn(mine.spawnPointId);
     if (mine && mineSp && !exists && left !== null && left > 0) {
       const roleId = driver?.previewRoleId;
       const dest = arrivalSpot(mineSp, mine.arrival, roleId).pos;
       const at = ticketPose(mineSp, roleId, mine.arrival, tick, mine.entryTick, lead, dest);
       this.runnerPos = at.pos;
-      place('live', 'live', mineSp, 0, roleId, undefined, undefined, 'live', at);
+      sprites.place('live', 'live', mineSp, 0, roleId, undefined, undefined, 'live', at);
     } else if (this.arrivalSpawn && !exists && left !== null && left > 0) {
       const progress = 1 - left / this.runTotal;
       const at = arrivalPose(this.arrivalSpawn, driver?.previewRoleId, progress);
       this.runnerPos = at.visible ? at.pos : (at.transport?.pos ?? at.pos);
-      place('live', 'live', this.arrivalSpawn, progress, driver?.previewRoleId);
+      sprites.place('live', 'live', this.arrivalSpawn, progress, driver?.previewRoleId);
     } else if (exists) {
       this.arrivalSpawn = null;
     }
     // Echoes about to spawn.
-    for (const a of driver?.arrivals?.() ?? []) {
-      if (a.arrival && a.position) {
-        const sp = this.world.map.spawnPoints.find((s) => s.id === a.spawnPointId);
-        const from = (a.arrival.rideTick ?? a.spawnTick) - lead;
-        if (!sp || tick < from || tick >= a.spawnTick) continue;
-        const at = ticketPose(sp, a.roleId, a.arrival, tick, a.spawnTick, lead, a.position);
-        place(a.id, a.team ?? 'echo', sp, 0, a.roleId, undefined, undefined, a.id, at);
-        continue;
-      }
-      const ahead = a.spawnTick - tick;
-      if (ahead <= 0 || ahead > lead) continue;
-      const sp = this.world.map.spawnPoints.find((s) => s.id === a.spawnPointId);
-      if (!sp) continue;
-      place(
-        a.id,
-        a.team ?? 'echo',
-        sp,
-        1 - ahead / lead,
-        a.roleId,
-        a.passenger,
-        a.position,
-        `${sp.id}:${a.spawnTick}`,
-      );
-    }
-    for (const [key, img] of this.runners) {
-      if (!seen.has(key)) {
-        img.destroy();
-        this.runners.delete(key);
-      }
-    }
+    sprites.pending(driver?.arrivals?.() ?? [], tick, lead);
+    sprites.end();
   }
 
   /** Lead-in preview: a ghost arrow for the movement being held ([D5]). */
