@@ -46,6 +46,7 @@ import {
   type RespawnUpdate,
   moneyTip,
   optionMoney,
+  roleCantArrive,
   roleLocked,
   roleMoney,
   shownEconomy,
@@ -244,6 +245,7 @@ export class RespawnScreen {
   pickRole(roleId: RoleId): void {
     this.previewId = null;
     if (roleLocked(this.props, roleId)) return; // (PHASE14) [D120]
+    if (roleCantArrive(this.props, this.selectedOption(), roleId)) return; // (PHASE25) [D212]
     this.props = { ...this.props, roleId };
     this.props.onRole?.(roleId);
     this.renderOptions();
@@ -755,9 +757,10 @@ export class RespawnScreen {
     const items = ROLES.map((r, i) => {
       const rm = money.find((x) => x.roleId === r.id);
       const shut = roleLocked(this.props, r.id); // (PHASE14) [D120]
-      const off = shut || (!!rm && !rm.affordable);
+      const away = roleCantArrive(this.props, o, r.id); // (PHASE25) [D212]
+      const off = shut || !!away || (!!rm && !rm.affordable);
       const sel = r.id === (this.previewId ?? roleId);
-      const tip = shut ? str('respawn.roleLocked') : str(r.blurbKey);
+      const tip = shut ? str('respawn.roleLocked') : away ? str(away) : str(r.blurbKey);
       return (
         `<button type="button" class="rs-rm-item${sel ? ' sel' : ''}${off ? ' poor off' : ''}" data-role="${esc(r.id)}"` +
         ` title="${esc(tip)}">` +
@@ -784,6 +787,8 @@ export class RespawnScreen {
     const id = this.previewId;
     if (!id || this.roleMenu.hidden) return null;
     if (roleLocked(this.props, id)) return 'role.card.locked';
+    const away = roleCantArrive(this.props, this.selectedOption(), id);
+    if (away) return away;
     const rm = roleMoney(this.selectedOption(), this.props).find((x) => x.roleId === id);
     return rm && !rm.affordable ? 'role.card.tooPricey' : null;
   }

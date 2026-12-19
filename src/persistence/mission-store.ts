@@ -8,6 +8,7 @@ import type {
 import { decodeSegment, encodeSegment } from './codec/segment-codec';
 import { migrate } from './migrations';
 import {
+  isArrivalTicket,
   isCaptureTruth,
   isLanes,
   isLossTruth,
@@ -149,6 +150,7 @@ export class MissionSaver {
       spawnPointId: s.spawnPointId,
       spawnTick: s.spawnTick,
       ...(s.roleId ? { roleId: s.roleId } : {}),
+      ...(s.arrival ? { arrival: s.arrival } : {}),
       segments: s.segments.map(encodeSegment),
     };
     const json = JSON.stringify(stored);
@@ -295,6 +297,7 @@ async function loadInProgress(
       segmentSoFar: decodeSegment(r.segmentSoFar),
       ...(typeof r.spawnPointId === 'string' ? { spawnPointId: r.spawnPointId } : {}),
       ...(isRoleId(r.roleId) ? { roleId: r.roleId } : {}),
+      ...(isArrivalTicket(r.arrival) ? { arrival: r.arrival } : {}),
       ...(companions.length ? { companions } : {}),
     };
   } catch {

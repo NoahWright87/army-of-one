@@ -22,6 +22,9 @@ import {
 import type { SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { WorldRenderer } from './world-renderer';
+import { ArrivalSprites } from './arrival-sprites';
+import type { SoldierRecord } from '../../contracts/mission';
+import { recordedArrivals } from '../recorded-arrivals';
 
 /** How long a key moment (death, capture, the win) stays in the framing. */
 const MOMENT_HOLD_TICKS = 90;
@@ -65,6 +68,8 @@ export interface ReplaySessionData {
   startTick?: Tick;
   /** (POC) Drag pans and the wheel zooms (the camera stops following the action). */
   pannable?: boolean;
+  /** (PHASE25) The run's soldiers: their boats, trucks and parachutes are drawn coming in. */
+  soldiers?: readonly SoldierRecord[];
 }
 
 /** (POC) Zoom of a `focus()` without one: close enough to read the fight. */
@@ -89,6 +94,15 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
   private prevView!: WorldView;
   private view!: WorldView;
   private worldRenderer!: WorldRenderer;
+  private arrivals!: ArrivalSprites;
+  private arrivalPlan!: ReturnType<typeof recordedArrivals>;
+  /**
+   * (PHASE25) Battle time before 0:00, while the world holds at the start and the first boats,
+   * trucks and parachutes come in (they arrive during the lead-in, before the tape begins).
+   * 0 once the tape plays.
+   */
+  private preroll = 0;
+  private prerolling = false;
   private sounds!: SoundBank;
   private cam!: CameraState;
   private moments: FocusMoment[] = [];
@@ -127,6 +141,9 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
       { spriteRadius: this.player.world.tuning.soldier.spriteRadius },
     );
     this.highlight = this.add.graphics().setDepth(44);
+    this.arrivals = new ArrivalSprites(this, this.player.world.map, this.player.world.tuning);
+    this.arrivalPlan = recordedArrivals(this.data0.soldiers ?? []);
+    this.startPreroll();
     this.worldRenderer.groundScars.play(this.player.groundEvents);
     this.input.setDefaultCursor('default');
     const f = framing(this.points(), this.config(), this.home());
@@ -169,6 +186,7 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
     this.skipQuiet = on;
   }
   seek(tick: Tick): void {
+    this.preroll = 0;
     this.worldRenderer.speech.resetEmotes();
     this.player.seek(tick);
     this.view = this.player.view();
@@ -244,16 +262,49 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
   }
   restart(): void {
     this.seek(0);
+    this.startPreroll();
     this._playing = true;
+  }
+
+  /** Hold at 0:00 while the first arrivals come in; those still on their way aren't drawn yet. */
+  private startPreroll(): void {
+    this.preroll = this.prerollStart();
+    if (this.preroll >= 0) return;
+    const coming = new Set(
+      this.arrivalPlan.pending.filter((a) => a.spawnTick <= 0).map((a) => a.id),
+    );
+    const held = { ...this.view, soldiers: this.view.soldiers.filter((x) => !coming.has(x.id)) };
+    this.worldRenderer.onStep(held, held, null, true);
+  }
+
+  /** How far before 0:00 the first arrival starts coming in (≤ 0). */
+  private prerollStart(): number {
+    const lead = this.player.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
+    let from = 0;
+    for (const a of this.arrivalPlan.pending) {
+      from = Math.min(from, (a.arrival?.rideTick ?? a.spawnTick) - lead);
+    }
+    return Math.max(from, -lead);
+  }
+
+  /** The battle time drawn now (fractional, negative during the pre-roll). */
+  private drawTick(alpha: number): number {
+    return this.preroll < 0 ? this.preroll : this.view.tick + alpha;
   }
 
   // ---------- frame ----------
 
   override update(time: number, delta: number): void {
     const speed = this._speed * (this.quiet ? QUIET_SPEEDUP : 1);
+    if (this.preroll < 0 && this.playing) {
+      this.preroll = Math.min(0, this.preroll + (delta / 1000) * TICKS_PER_SECOND * this._speed);
+    }
+    const holding = this.preroll < 0;
+    if (!holding && this.prerolling) this.worldRenderer.onStep(this.view, this.view, null, true);
+    this.prerolling = holding;
     const { steps, alpha } = advance(
       this.stepper,
-      this.playing ? delta : 0,
+      this.playing && !holding ? delta : 0,
       speed,
       Math.ceil(4 * speed),
     );
@@ -280,7 +331,17 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
       liveId: null,
       pointer: null,
     });
+    this.drawArrivals(this.drawTick(this.player.ended ? 1 : alpha));
     this.drawHighlight();
+  }
+
+  /** (PHASE25) Soldiers and vehicles on their way in, before the tape has them. */
+  private drawArrivals(tick: number): void {
+    const lead = this.player.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
+    this.arrivals.begin();
+    this.arrivals.rides(this.arrivalPlan.rides, tick, lead);
+    this.arrivals.pending(this.arrivalPlan.pending, tick, lead);
+    this.arrivals.end();
   }
 
   private config(): DirectorConfig {
@@ -307,6 +368,16 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
       (s) => s.alive && (s.role === 'echo' || s.role === 'interrupted' || s.role === 'live'),
     );
     const pts = framePoints(alive, this.moments, this.player.tick, MOMENT_HOLD_TICKS);
+    // (PHASE25) Soldiers on their way in: frame where they'll land.
+    const lead = this.player.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
+    for (const a of this.arrivalPlan.pending) {
+      const from = (a.arrival?.rideTick ?? a.spawnTick) - lead;
+      const now = this.drawTick(0);
+      if (now < from || now >= a.spawnTick) continue;
+      const sp = this.player.world.map.spawnPoints.find((p) => p.id === a.spawnPointId);
+      const at = a.position ?? sp?.position;
+      if (at) pts.push({ x: at.x, y: at.y });
+    }
     if (this.player.input.endTick - this.player.tick < 3 * TICKS_PER_SECOND) {
       pts.push(...this.data0.objectives);
     }

@@ -105,13 +105,12 @@ describe('generateWorld ([D101], [D102])', () => {
     }
   });
 
-  it('entries have a run-in path from outside the level ([D112])', () => {
+  it('every entry and exit spawn says how reinforcements arrive ([D210])', () => {
     const w = generateWorld(OFFICIAL_BLOCKS, { seed: 7 });
     const m = worldLevelMap(w, 0, { id: 'x', nameKey: 'x' }).map;
-    for (const s of m.spawnPoints.filter((sp) => sp.kind === 'initial')) {
-      expect(s.approach!.length).toBeGreaterThan(2);
-      expect(s.approach!.at(-1)).toEqual(s.position);
-    }
+    const ways = m.spawnPoints.filter((sp) => /^(entry|exit-spawn)-/.test(sp.id));
+    expect(ways.length).toBeGreaterThan(0);
+    for (const s of ways) expect(s.arrival?.kind).toBeDefined();
   });
 
   it('budgets rise from the first levels to the base', () => {

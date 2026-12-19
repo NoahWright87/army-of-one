@@ -14,7 +14,7 @@ import { SCENARIO_PREVIEW_ID } from './scenario-route';
 import { loadScenarioPreview } from './scenario-storage';
 import { recordedTo } from '../sim/recording/records';
 import { str, strDynamic } from '../content/strings';
-import type { SpawnOption } from '../contracts/mission';
+import type { SoldierRecord, SpawnOption } from '../contracts/mission';
 import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
 import { DEFAULT_TUNING, withTuning } from '../content/tuning';
@@ -1236,7 +1236,7 @@ async function startGame(): Promise<void> {
         },
       },
     );
-    playReplay(r.map, player, (c) => (controls = c));
+    playReplay(r.map, player, (c) => (controls = c), m.soldiers);
   };
 
   /** Starts the replay scene for `player` under the results card. */
@@ -1244,6 +1244,7 @@ async function startGame(): Promise<void> {
     map: MapDef,
     player: ReplaySource,
     onControls: (c: ReplayControls) => void,
+    soldiers?: readonly SoldierRecord[],
   ) => {
     void assetsReady
       .then(() => {
@@ -1251,6 +1252,7 @@ async function startGame(): Promise<void> {
         wakeLoop();
         game.scene.start('replay', {
           player,
+          ...(soldiers ? { soldiers } : {}),
           objectives: (map.objectives ?? []).map((o) => ({ x: o.position.x, y: o.position.y })),
           insets: () => results.insets(),
           onReady: (c: ReplayControls) => {
@@ -1481,7 +1483,7 @@ async function startGame(): Promise<void> {
         onPlayAgain: () => void (done ? pickMission(run.missionId) : continueFrom(run)),
       },
     );
-    playReplay(map, player, (c) => (controls = c));
+    playReplay(map, player, (c) => (controls = c), m.soldiers);
   };
 
   /** Adopts a shared in-progress run as this browser's save for its mission, then plays it. */

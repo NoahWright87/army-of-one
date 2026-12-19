@@ -12,7 +12,7 @@ import { createRng, nextFloat, type RngState } from '../sim/core/rng';
 import type { Vec2 } from '../sim/core/vec';
 import type { MapDef, Rect } from '../sim/world/map';
 import { assembleMap, type PlacedBlock } from './assemble';
-import { nearestSide, type BlockDef } from './block';
+import { entranceSpawnArrival, nearestSide, type BlockDef } from './block';
 import { blockTotalCost, spendBudget } from './budget';
 import { bottomTiles, connect, growBoard, Palette, type GrownCell } from './grow';
 import type { Orientation } from './transform';
@@ -231,6 +231,11 @@ function southEntrances(placed: readonly PlacedBlock[], rows: number) {
                 {
                   position: { x: (pb.col * n + it.at[0]) * cs, y: (pb.row * n + it.at[1]) * cs },
                   facing: -Math.PI / 2,
+                  arrival: entranceSpawnArrival(
+                    it,
+                    ([x, y]) => ({ x: (pb.col * n + x) * cs, y: (pb.row * n + y) * cs }),
+                    cs,
+                  ),
                 },
               ]
             : [],

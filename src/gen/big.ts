@@ -18,7 +18,7 @@
  * Pure and deterministic.
  */
 import { BLOCK_CELLS } from '../content/ground';
-import { blockSlots, isRectItem, type BlockDef, type BlockItem } from './block';
+import { blockSlots, isRectItem, type BlockDef, type BlockItem, type CellPoint } from './block';
 
 export { blockSlots };
 
@@ -75,7 +75,16 @@ export function sliceBlock(block: BlockDef): BlockDef[][] {
     const dy = sr * n;
     const moved: BlockItem = isRectItem(it)
       ? { ...it, rect: [it.rect[0] - dx, it.rect[1] - dy, it.rect[2], it.rect[3]] }
-      : { ...it, at: [it.at[0] - dx, it.at[1] - dy] };
+      : it.kind === 'entrance' && it.arrival?.line
+        ? {
+            ...it,
+            at: [it.at[0] - dx, it.at[1] - dy],
+            arrival: {
+              ...it.arrival,
+              line: it.arrival.line.map(([x, y]): CellPoint => [x - dx, y - dy]),
+            },
+          }
+        : { ...it, at: [it.at[0] - dx, it.at[1] - dy] };
     slices[sr]![sc]!.items.push(moved);
   }
   for (const g of block.groups) {

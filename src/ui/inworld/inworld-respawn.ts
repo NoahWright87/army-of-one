@@ -24,6 +24,7 @@ import { availableAt, formatMoney } from '../../timeline/economy';
 import { el, injectStyle, setText } from '../dom';
 import {
   ordinalFromId,
+  roleCantArrive,
   roleLocked,
   roleMoney,
   shownEconomy,
@@ -688,6 +689,8 @@ export class InWorldRespawn {
     };
     const blockOf = (id: RoleId): StringKey | null => {
       if (roleLocked(this.props, id)) return 'role.card.locked';
+      const here = roleCantArrive(this.props, o, id); // (PHASE25) [D212]
+      if (here) return here;
       const m = money.get(id);
       return m && !m.affordable ? 'role.card.tooPricey' : null;
     };

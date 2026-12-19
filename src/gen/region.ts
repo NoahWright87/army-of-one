@@ -16,9 +16,15 @@ import { repairCaptureArrivals } from '../sim/world/spawn-points';
 import { ingressPoints } from './ingress';
 import { generateWeather } from './weather';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
-import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
+import { BLOCK_TUNING } from '../content/tuning';
 import type { Vec2 } from '../sim/core/vec';
-import { borderWalls, type MapDef, type SpawnPointDef, type WeatherKind } from '../sim/world/map';
+import {
+  borderWalls,
+  type MapDef,
+  type SpawnArrival,
+  type SpawnPointDef,
+  type WeatherKind,
+} from '../sim/world/map';
 import {
   addBlockContent,
   emptyContent,
@@ -34,7 +40,7 @@ import {
   type Content,
   type PlacedBlock,
 } from './assemble';
-import { isRectItem, type BlockDef, type BlockItem } from './block';
+import { entranceSpawnArrival, isRectItem, type BlockDef, type BlockItem } from './block';
 import { blockTotalCost, spendBudget } from './budget';
 import { fillGaps, type Crossing } from './carve';
 import type { GrownCell } from './grow';
@@ -132,9 +138,6 @@ export function worldLevelMap(
   const { w: W, h: H, ground } = world.tiles;
   const owner = world.owner;
   const pad = BLOCK_TUNING.carve.mapMargin;
-  const runTiles = Math.round(
-    (DEFAULT_TUNING.spawn.leadInSeconds * DEFAULT_TUNING.soldier.speed) / BLOCK_TUNING.cellSize,
-  );
   const { x: x0, y: y0 } = worldLevelOrigin(lv);
   const x1 = Math.min(W, lv.box.x + lv.box.w + pad);
   // A level on the start edge gets a strip of ground beyond the board to run in across ([D112]).
@@ -296,18 +299,35 @@ export function worldLevelMap(
     return ty > oy ? 'south' : ty < oy ? 'north' : tx > ox ? 'east' : 'west';
   };
   /**
-   * The run in through a crossing ([D112]): board tiles from about a lead-in's run away on the
-   * far side up to it, along walkable ground (straight in from beyond the board's edge at the
-   * start).
+   * (PHASE25, [D210]) The arrival settings of the block entrance a crossing goes through (the
+   * nearest within reach on either side), in this level's units. None: a parachute drop.
    */
-  const runIn = (c: Crossing): [number, number][] => {
-    const [ty, tx] = theirTile(c);
-    if (ty >= H) {
-      const out: [number, number][] = [];
-      for (let d = runTiles; d >= 0; d--) out.push([H + d, tx]);
-      return out;
+  const reach = BLOCK_TUNING.carve.entranceReach + 1;
+  const entranceArrival = (c: Crossing): SpawnArrival => {
+    let best: { d: number; arrival: SpawnArrival } | null = null;
+    for (const [ty, tx] of [c.atA, c.atB]) {
+      for (let br = Math.floor((ty - reach) / n); br <= Math.floor((ty + reach) / n); br++) {
+        for (let bc = Math.floor((tx - reach) / n); bc <= Math.floor((tx + reach) / n); bc++) {
+          for (const it of world.grid[br]?.[bc]?.placed.items ?? []) {
+            if (it.kind !== 'entrance') continue;
+            const d = Math.max(
+              Math.abs(bc * n + Math.floor(it.at[0]) - tx),
+              Math.abs(br * n + Math.floor(it.at[1]) - ty),
+            );
+            if (d > reach || (best && best.d <= d)) continue;
+            best = {
+              d,
+              arrival: entranceSpawnArrival(
+                it,
+                ([x, y]) => ({ x: (bc * n + x - x0) * cs, y: (br * n + y - y0) * cs }),
+                cs,
+              ),
+            };
+          }
+        }
+      }
     }
-    return approachPath(world, index, [ty, tx], runTiles);
+    return best?.arrival ?? { kind: 'parachute' };
   };
   const spawns: SpawnPointDef[] = entries.map((c, k) => {
     const [oy, ox] = ourTile(c);
@@ -319,7 +339,7 @@ export function worldLevelMap(
       position,
       facing: Math.atan2(oy - ty, ox - tx),
       kind: 'initial' as const,
-      approach: [...runIn(c).map(([y, x]) => centre(y, x)), position],
+      arrival: entranceArrival(c),
     };
   });
   const flags: { pos: Vec2; key: string }[] = exits.map((c) => ({
@@ -363,7 +383,8 @@ export function worldLevelMap(
       facing: Math.atan2(ty - oy, tx - ox),
       kind: 'capture',
       capturePointId: `exit-${k}`,
-      approach: [...runIn(c).map(([y, x]) => centre(y, x)), position],
+      // (PHASE25) A captured exit takes its entrance's way in, coming from behind (our side).
+      arrival: (({ path: _p, ...rest }) => (void _p, rest))(entranceArrival(c)),
     });
   });
   // (PHASE17) Entries you hold start as green flags ([D139]): yours, but enemies can retake them.
@@ -449,20 +470,6 @@ export function worldLevelMap(
   });
   // Block spawns (forward posts at block capture points) stay; entries go first.
   content.spawnPoints.unshift(...spawns);
-  // Spawns inside the level (forward posts, outposts): run in along the way from the entries.
-  for (const sp of content.spawnPoints) {
-    if (sp.approach) continue;
-    const tx = Math.floor(sp.position.x / cs);
-    const ty = Math.floor(sp.position.y / cs);
-    const back = downhill(far, w, h, tx, ty, runTiles);
-    if (back.length > 1) {
-      sp.approach = [
-        ...back.reverse().map(([y, x]) => ({ x: (x + 0.5) * cs, y: (y + 0.5) * cs })),
-        sp.position,
-      ];
-    }
-  }
-
   if (rows.some((row) => row.includes('U'))) {
     addPaintedBushes(
       maskRects(w, h, cs, (x, y) => inside(x, y) && rows[y]?.[x] === 'U'),
@@ -532,26 +539,6 @@ export function worldLevelMap(
   };
 }
 
-/**
- * Which side of the level its main way in is on (the widest entry), given what's held: for
- * turning the map to fit the screen ([D107]).
- */
-export function mainEntrySide(
-  world: GeneratedWorld,
-  index: number,
-  held?: ReadonlySet<number>,
-): 'south' | 'north' | 'east' | 'west' {
-  const touching = world.crossings.filter((c) => c.a === index || c.b === index);
-  const other = (c: Crossing) => (c.a === index ? c.b : c.a);
-  const h = held ?? new Set(touching.map(other).filter((o) => o >= 0 && o < index));
-  const entries = touching.filter((c) => other(c) === -1 || h.has(other(c)));
-  if (entries.length === 0) return 'south';
-  const c = entries.reduce((m, x) => (x.width > m.width ? x : m));
-  const [oy, ox] = c.a === index ? c.atA : c.atB;
-  const [ty, tx] = c.a === index ? c.atB : c.atA;
-  return ty > oy ? 'south' : ty < oy ? 'north' : tx > ox ? 'east' : 'west';
-}
-
 /** The HQ block's objective slot (else its centre), in board units. */
 function hqObjective(world: GeneratedWorld): Vec2 | null {
   const n = BLOCK_CELLS;
@@ -591,39 +578,6 @@ function keepClear(
     items.some((it) => it.kind === 'rally' && it.group === g.id),
   );
   return { ...block, items, groups };
-}
-
-/**
- * Board tiles from about `run` tiles away on the far side of a crossing up to `from` (the far
- * side's tile), over walkable ground that isn't this level: where a soldier runs in from.
- */
-function approachPath(
-  world: GeneratedWorld,
-  index: number,
-  from: [number, number],
-  run: number,
-): [number, number][] {
-  const { w, h, open } = world.tiles;
-  const start = from[0] * w + from[1];
-  const prev = new Map<number, number>([[start, -1]]);
-  let front = [start];
-  let last = start;
-  for (let d = 0; d < run && front.length; d++) {
-    const next: number[] = [];
-    for (const i of front) {
-      const x = i % w;
-      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-        if (j < 0 || j >= w * h || prev.has(j) || !open[j] || world.owner[j] === index) continue;
-        prev.set(j, i);
-        next.push(j);
-      }
-    }
-    if (next.length) last = next[0]!;
-    front = next;
-  }
-  const out: [number, number][] = [];
-  for (let i = last; i >= 0; i = prev.get(i)!) out.push([Math.floor(i / w), i % w]);
-  return out;
 }
 
 /**

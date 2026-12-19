@@ -19,7 +19,13 @@
  * Controller state (`EchoControllerState`) is plain data and goes into world snapshots.
  */
 import type { Tuning } from '../../content/tuning';
-import type { SoldierId, SoldierRecord, Waypoint, RoleId } from '../../contracts/mission';
+import type {
+  ArrivalTicket,
+  SoldierId,
+  SoldierRecord,
+  Waypoint,
+  RoleId,
+} from '../../contracts/mission';
 import { fireGun, gunCooldownTicks, gunOf, type GunKind } from '../combat/guns';
 import { throwGrenade } from '../entities/grenade';
 import { buildSandbags } from '../entities/sandbags';
@@ -78,6 +84,17 @@ export interface EchoState {
 export interface EchoControllerState {
   /** Id-sorted. */
   echoes: EchoState[];
+}
+
+/** (PHASE25) An echo still to arrive, for drawing its run-in or ride. */
+export interface PendingEchoArrival {
+  id: SoldierId;
+  spawnPointId: string;
+  spawnTick: Tick;
+  roleId?: RoleId;
+  arrival?: ArrivalTicket;
+  /** Where its recording starts (its arrival spot), with `arrival`. */
+  position?: { x: number; y: number };
 }
 
 /** A lane transition the attempt runner turns into a timeline marker. */
@@ -214,19 +231,46 @@ export class EchoController {
    * (PHASE13-d) Echoes not spawned yet: where and when they will. Read-only, for the renderer's
    * run-ins ([D112]).
    */
-  pendingArrivals(): { id: SoldierId; spawnPointId: string; spawnTick: Tick; roleId?: RoleId }[] {
-    const out: { id: SoldierId; spawnPointId: string; spawnTick: Tick; roleId?: RoleId }[] = [];
+  pendingArrivals(): PendingEchoArrival[] {
+    const out: PendingEchoArrival[] = [];
     for (const e of this.state.echoes) {
       if (e.mode !== 'pending') continue;
       const s = this.schedules.get(e.id)!;
+      const w = s.waypoints[0]!;
       out.push({
         id: e.id,
         spawnPointId: s.spawnPointId,
         spawnTick: s.spawnTick,
         ...(s.roleId ? { roleId: s.roleId } : {}),
+        ...(s.arrival ? { arrival: s.arrival, position: { x: w.x, y: w.y } } : {}),
       });
     }
     return out;
+  }
+
+  /**
+   * (PHASE25, [D211]) Every truck and boat ride the recorded soldiers came on (and vehicles
+   * that drove in on a ride of their own), whether or not they've arrived yet: a ride waits
+   * after its last passenger and then leaves.
+   */
+  rides(): { spawnPointId: string; ride: number; rideTick: Tick; vehicleRoleId?: RoleId }[] {
+    const seen = new Map<
+      string,
+      { spawnPointId: string; ride: number; rideTick: Tick; vehicleRoleId?: RoleId }
+    >();
+    for (const s of this.schedules.values()) {
+      const t = s.arrival;
+      if (t?.ride === undefined) continue;
+      const key = `${s.spawnPointId}:${t.ride}`;
+      if (seen.has(key)) continue;
+      seen.set(key, {
+        spawnPointId: s.spawnPointId,
+        ride: t.ride,
+        rideTick: t.rideTick ?? s.spawnTick,
+        ...(t.seat === undefined && s.roleId ? { vehicleRoleId: s.roleId } : {}),
+      });
+    }
+    return [...seen.values()];
   }
 
   /** After a step: echoes the world killed become dead. */

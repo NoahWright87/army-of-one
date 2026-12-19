@@ -16,6 +16,7 @@ export const DEPTH = {
   vehicles: 20,
   turrets: 22,
   overlays: 25, // ranges, telegraphs, lever links
+  arrivals: 26, // boats and trucks bringing reinforcements in (above the ground and rings, under soldiers)
   static: 30,
   echoes: 31,
   interrupted: 32,

@@ -237,6 +237,12 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   as 15×15 slices (`src/gen/big.ts`, `GrownCell.big`) sharing one id prefix; items keep their full
   size and may hang over a slice edge (read in board coordinates). Carving keeps a big block in
   one level (`carveBoard`'s `bigs`).
+- Arrivals (PHASE25, [D210]–[D215], `todos/PHASE25-arrivals.md`): an entrance's inspector in the
+  editor picks parachute (default) / run in / road / beach, a width and gaps, and an entry line.
+  Spawn points carry it as `arrival`; rides seat 4 (truck) / 6 (boat), fill front to back and come
+  a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
+  (greyed out on the respawn screen). Try it: `?mission=arrivals&go=1` (one spawn of each kind, no enemies, shoot the bunker to win), or Play the river mouth block (beach). Hand-built maps
+  without `arrival` are unchanged.
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances
@@ -263,8 +269,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `src/gen/region.ts`. Attack opens
   `?mission=world-<seed>-<level>-<budget>-h<held…>&from=campaign` (`h`: neighbours held).
   The camera moves from the board to the battle's spawn view without rotating ([D107]).
-  "Back to the campaign" ends the replay and zooms out. Old active missions can still have
-  an `r` suffix for their saved orientation. Your saved blocks are only used with `pool=mine`.
+  "Back to the campaign" ends the replay and zooms out. Maps never rotate (old `-r` ids are dropped). Your saved blocks are only used with `pool=mine`.
   PHASE14 ([D116]–[D126]): one level at a time (the active level, Resume only); money,
   income, reserves (survivors as free spawns) and unlocked roles carry over
   (`src/gen/campaign-result.ts`, `applyLevelSettings` in `src/app/campaign-storage.ts`); level
@@ -312,8 +317,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   red danger and blue opportunity in stripes; rings on picked spots), a 🎛 Tuning tab that changes the tactics AI's numbers (heat map, cover and concealment as multipliers ([D208], `placeVisibility`), per-role auras, courage, spots, out of combat; distances in metres) live, for one side or both (`src/ui/arena/tuning-tab.ts`, `ArenaConfig.tune`, `retuneArenaWorld`; [D206], [D207]), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
   `npm run arena` plays them all; findings in `docs/ai-arena-report.md`). No arena-only AI: both squads share an X of 9 rally points (corners,
   arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
-  Spawn points carry an `approach` path: new soldiers and echoes run in along it during the
-  lead-in (`src/render/run-in.ts`, drawn by the battle scene; for show only, [D112]).
+  Spawn points carry an `arrival` (PHASE25): new soldiers and echoes come in by parachute, on
+  foot, by truck or by boat during the lead-in (`src/render/run-in.ts`, drawn by the battle scene).
 - World map generator (PHASE13-c): `?scene=world[&seed=N]` (title-screen link). The whole board
   (`src/gen/world.ts`), regenerate at will (R, ◀ ▶), click a block or level for details, a budget
   slider, a sketch and **Playtest** (`?mission=world-<seed>-<level>[-<budget>]`). Overlays are

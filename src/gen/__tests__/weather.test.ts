@@ -35,11 +35,10 @@ it.each(climateWeather)('rolls only $climate weather deterministically', ({ clim
 it.each(['fog', 'rain', 'thunderstorm', 'snow'] as const)(
   'preserves %s in mission IDs',
   (weather) => {
-    const id = worldMissionId(39, 2, 500, { turns: 1, held: [1], weather });
+    const id = worldMissionId(39, 2, 500, { held: [1], weather });
     expect(parseWorldMissionId(id)).toEqual({
       seed: 39,
       level: 2,
-      turns: 1,
       held: [1],
       budget: 500,
       weather,

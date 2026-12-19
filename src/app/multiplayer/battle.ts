@@ -388,6 +388,7 @@ export class BattleParty {
               spawnPointId: option.spawnPointId,
               entryTick: option.entryTick,
               roleId: pick.role,
+              ...(option.arrival ? { arrival: option.arrival } : {}),
             }
           : { mode: 'resume', soldierId: option.soldierId, controlFromTick: option.resumeTick };
       return {

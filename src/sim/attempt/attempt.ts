@@ -14,6 +14,7 @@
  */
 import type { Tuning } from '../../content/tuning';
 import type {
+  ArrivalTicket,
   AttemptObservation,
   RecordingSegment,
   RoleId,
@@ -36,7 +37,7 @@ import {
 } from '../sim';
 import type { WorldView } from '../view';
 import type { MapDef } from '../world/map';
-import { isSpawnPointOpen } from '../world/spawn-points';
+import { arrivalPlacement, isSpawnPointOpen } from '../world/spawn-points';
 import { EchoController, applyFlags } from '../recording/echo-controller';
 import { Recorder } from '../recording/recorder';
 import { ordinalOf, recordedTo } from '../recording/records';
@@ -58,6 +59,8 @@ export type LiveSpec =
       ordinal?: number;
       /** (07-c) Default 'rifleman' ([D36]). */
       roleId?: RoleId;
+      /** (PHASE25) Where they land ([D213]); absent: the spawn point itself. */
+      arrival?: ArrivalTicket;
     }
   | { mode: 'resume'; soldierId: SoldierId; controlFromTick: Tick };
 
@@ -544,6 +547,7 @@ export class Attempt {
           id: live.soldierId,
           ordinal: live.ordinal ?? ordinalOf(live.soldierId, 1),
           ...(live.roleId ? { roleId: live.roleId } : {}),
+          ...arrivalPlacement(w, live.spawnPointId, live.arrival, live.roleId),
         });
         this.controlling = true;
         this.recorder = new Recorder(live.soldierId);
@@ -594,7 +598,11 @@ export class Attempt {
       if (live.mode === 'new') {
         if (tick !== live.entryTick || !isSpawnPointOpen(this.world, live.spawnPointId, tick))
           continue;
-        spawnSoldier(this.world, live.spawnPointId, { id: live.soldierId, roleId: live.roleId });
+        spawnSoldier(this.world, live.spawnPointId, {
+          id: live.soldierId,
+          roleId: live.roleId,
+          ...arrivalPlacement(this.world, live.spawnPointId, live.arrival, live.roleId),
+        });
       } else {
         const echo = this.echoes.echo(live.soldierId);
         if (tick !== live.controlFromTick || !echo || !this.releaseEcho(live.soldierId)) continue;

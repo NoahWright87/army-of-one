@@ -25,6 +25,7 @@ import {
   type ObjectiveDef,
   type MineDef,
   type Rect,
+  type SpawnArrival,
   type SpawnPointDef,
   type SquadDef,
   type TurretDef,
@@ -63,7 +64,7 @@ export interface AssembleOptions {
    * (PHASE23) Where the player deploys: blocks' entrances ([D171]), in world units. Empty or
    * missing: three spawns on the grass strip south of the blocks.
    */
-  entrances?: readonly { position: Vec2; facing: number }[];
+  entrances?: readonly { position: Vec2; facing: number; arrival?: SpawnArrival }[];
 }
 
 export function assembleMap(opts: AssembleOptions): MapDef {
@@ -107,6 +108,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
         position: e.position,
         facing: e.facing,
         kind: 'initial' as const,
+        ...(e.arrival ? { arrival: e.arrival } : {}),
       }))
     : (['west', 'centre', 'east'] as const).map((k, i) => ({
         id: `spawn-${k}`,

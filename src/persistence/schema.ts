@@ -2,7 +2,13 @@
  * Hand-rolled shape guards for persisted data. They check structure (not every semantic
  * invariant) so garbage in storage turns into a clean load error instead of a crash later.
  */
-import type { CaptureTruth, LaneTruth, LossTruth, RoleId } from '../contracts/mission';
+import type {
+  ArrivalTicket,
+  CaptureTruth,
+  LaneTruth,
+  LossTruth,
+  RoleId,
+} from '../contracts/mission';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -39,7 +45,20 @@ export interface StoredSoldierV1 {
   spawnTick: number;
   /** (07-c, additive) Absent = rifleman. */
   roleId?: RoleId;
+  /** (PHASE25, additive) How they arrived. */
+  arrival?: ArrivalTicket;
   segments: string[];
+}
+
+/** (PHASE25) An arrival ticket as stored. */
+export function isArrivalTicket(v: unknown): v is ArrivalTicket {
+  return (
+    isObj(v) &&
+    isNum(v.spot) &&
+    (v.ride === undefined || isNum(v.ride)) &&
+    (v.rideTick === undefined || isNum(v.rideTick)) &&
+    (v.seat === undefined || isNum(v.seat))
+  );
 }
 
 export function isStoredSoldier(v: unknown): v is StoredSoldierV1 {
@@ -50,6 +69,7 @@ export function isStoredSoldier(v: unknown): v is StoredSoldierV1 {
     isStr(v.spawnPointId) &&
     isNum(v.spawnTick) &&
     (v.roleId === undefined || isStr(v.roleId)) &&
+    (v.arrival === undefined || isArrivalTicket(v.arrival)) &&
     Array.isArray(v.segments) &&
     v.segments.every(isStr)
   );

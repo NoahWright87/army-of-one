@@ -46,7 +46,13 @@ import type { MapDef } from '../sim/world/map';
 import { Tape, type TapeFrame } from '../sim/tape/tape';
 import { packJson, unpackJson } from './share';
 import { compareViews } from '../sim/tape/drift';
-import { deriveSpawnOptions, leadInStart, spawnRules } from '../timeline/spawn-options';
+import { canArriveAs } from '../sim/world/arrivals';
+import {
+  deriveSpawnOptions,
+  leadInStart,
+  optionForRole,
+  spawnRules,
+} from '../timeline/spawn-options';
 import { applyObservation } from '../timeline/truth';
 import { applyCaptureObservation } from '../timeline/captures';
 import {
@@ -424,6 +430,25 @@ export class GameController {
     return canAfford(l, entryTick, roleCost(roleId, this.tuning)) ? roleId : DEFAULT_ROLE;
   }
 
+  /**
+   * (PHASE25) A new soldier's option as the role they'd deploy as ([D211], [D212]): its own
+   * entry tick and arrival ticket. A role that can't arrive there falls back to a Rifleman.
+   */
+  arrivalFor(option: SpawnOption, roleId: RoleId = this.roleId): SpawnOption {
+    if (option.kind !== 'new') return option;
+    const plan = (r: RoleId) =>
+      optionForRole(
+        this.a.map,
+        option,
+        this.mission.soldiers,
+        spawnRules(this.tuning),
+        r,
+        this.mission.captureTruth ?? [],
+      );
+    const role = this.affordableRole(option.entryTick, roleId);
+    return plan(role) ?? plan(DEFAULT_ROLE) ?? option;
+  }
+
   /** Deploys a spawn option from the respawn screen. */
   async deploy(option: SpawnOption): Promise<void> {
     if (this.flow.kind !== 'respawn') return;
@@ -484,7 +509,10 @@ export class GameController {
   }
 
   /** Snapshot ≤ lead-in start, headless fast-forward, then the countdown on screen. */
-  private async prepare(option: SpawnOption, deployment?: PartyDeployment): Promise<void> {
+  private async prepare(picked: SpawnOption, deployment?: PartyDeployment): Promise<void> {
+    // (PHASE25, [D211]) The picked role's own arrival: a vehicle takes the next vehicle slot, a
+    // soldier a seat; a role that can't arrive here deploys as a Rifleman.
+    const option = deployment ? picked : this.arrivalFor(picked);
     this.lastSpawnPointId =
       option.kind === 'new'
         ? option.spawnPointId
@@ -499,7 +527,12 @@ export class GameController {
       : Math.max(0, -start - ffTarget);
     const snap = deployment ? null : this.snapshots.nearestValidSnapshot(ffTarget);
     const from: AttemptFrom = snap ? { kind: 'snapshot', snapshot: snap } : { kind: 'start' };
-    const role = option.kind === 'new' ? this.affordableRole(option.entryTick) : DEFAULT_ROLE;
+    const sp =
+      option.kind === 'new'
+        ? this.a.map.spawnPoints.find((p) => p.id === option.spawnPointId)
+        : undefined;
+    const affordable = option.kind === 'new' ? this.affordableRole(option.entryTick) : DEFAULT_ROLE;
+    const role = !sp || canArriveAs(sp, affordable) ? affordable : DEFAULT_ROLE;
     const live: LiveSpec =
       deployment?.live ??
       (option.kind === 'new'
@@ -509,6 +542,7 @@ export class GameController {
             spawnPointId: option.spawnPointId,
             entryTick: option.entryTick,
             ...(role !== DEFAULT_ROLE ? { roleId: role } : {}),
+            ...(option.arrival ? { arrival: option.arrival } : {}),
           }
         : { mode: 'resume', soldierId: option.soldierId, controlFromTick: option.resumeTick });
 
@@ -696,6 +730,9 @@ export class GameController {
       ...(run.attempt.live?.mode === 'new' && run.attempt.live.roleId
         ? { roleId: run.attempt.live.roleId }
         : {}),
+      ...(run.attempt.live?.mode === 'new' && run.attempt.live.arrival
+        ? { arrival: run.attempt.live.arrival }
+        : {}),
     };
     markSaved(this.policy, run.tick);
     this.queue(async () => {
@@ -755,6 +792,7 @@ export class GameController {
           soldierId: live.soldierId,
           ...(option.kind === 'new' ? { spawnPointId: option.spawnPointId } : {}),
           ...(live.mode === 'new' && live.roleId ? { roleId: live.roleId } : {}),
+          ...(live.mode === 'new' && live.arrival ? { arrival: live.arrival } : {}),
         },
         res.liveSegment,
       );
@@ -1052,6 +1090,7 @@ export class GameController {
             ? { spawnPointId: life.spawnPointId ?? this.nearestSpawn(seg.waypoints[0]) }
             : {}),
           ...(life.mode === 'new' && life.roleId ? { roleId: life.roleId } : {}),
+          ...(life.mode === 'new' && life.arrival ? { arrival: life.arrival } : {}),
         },
         seg,
       );

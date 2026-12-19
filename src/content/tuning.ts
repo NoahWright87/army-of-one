@@ -2361,6 +2361,28 @@ export const CAMPAIGN_CAMERA = {
   blendMs: 160, // TUNE fallback for views without a terrain projection
 } as const;
 
+/**
+ * (PHASE25, [D210]–[D215]) How reinforcements arrive at an entrance: seats, gaps and how far
+ * apart they land. An entrance's own settings (`SpawnPointDef.arrival`) override the defaults.
+ * Distances are metres (`meters()`), times seconds.
+ */
+export const ARRIVAL = {
+  truckSeats: 4, // TUNE [D212]
+  boatSeats: 6, // TUNE [D212]
+  vehicleGapSeconds: 2, // TUNE [D211] default gap between trucks, boats and vehicles
+  disembarkSeconds: 0.5, // TUNE [D211] default gap between soldiers getting off one ride
+  parachuteRadiusM: 2.5, // TUNE [D213] default drop circle
+  laneWidthM: 3, // TUNE [D213] default run-in / road / beach width
+  soldierSpacingM: 1.1, // TUNE [D214] two arrivals are never closer than this
+  vehicleSpacingM: 3.2, // TUNE [D214] between vehicles side by side
+  boatSpacingM: 3.4, // TUNE [D214] between boats landing side by side
+  truckSpacingM: 2.9, // TUNE [D214]
+  stepOutM: 2.6, // TUNE with a drawn entry line: how far ahead of the stopped ride they land
+  dropBackM: 2.5, // TUNE trucks and boats stop this far short of the spawn point
+  pathLengthM: 12, // TUNE default entry line length when an entrance has none drawn
+  departSeconds: 1.6, // TUNE cosmetic: an empty ride pulling away
+} as const;
+
 // TUNE: cosmetic entrance distances and timing within the deploy countdown.
 export const ENTRANCE = {
   parachuteTouchdownFraction: 0.76,

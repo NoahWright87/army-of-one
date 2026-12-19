@@ -5,6 +5,7 @@ import { MISSION_04 } from './mission-04';
 import { MISSION_05 } from './mission-05';
 import { TEST_RANGE } from './test-range';
 import { BASIC_TRAINING } from './basic-training';
+import { ARRIVALS_TEST } from './arrivals-test';
 
 /**
  * Playable missions, in title-screen order. [D31]: Breach is the template and the default;
@@ -16,8 +17,11 @@ export const MISSIONS: readonly MapDef[] = [MISSION_03, MISSION_04, MISSION_05];
 /** (06-a) The mission a fresh game plays ([D27], [D28], [D31]). */
 export const DEFAULT_MISSION: MapDef = MISSION_03;
 
-/** (PHASE18) Basic training: playable by id, not listed with the missions. */
-const HIDDEN: readonly MapDef[] = [BASIC_TRAINING];
+/**
+ * (PHASE18) Basic training: playable by id, not listed with the missions. (PHASE25) Arrivals: one
+ * spawn of each arrival kind, for testing (`?mission=arrivals&go=1`).
+ */
+const HIDDEN: readonly MapDef[] = [BASIC_TRAINING, ARRIVALS_TEST];
 
 const ALL: readonly MapDef[] = [...MISSIONS, ...HIDDEN, TEST_RANGE];
 
