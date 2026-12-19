@@ -386,11 +386,15 @@ function friendly(
   const tick = world.state.tick;
   const [kd, ko] = keeps(ft);
   gradient(h, layer, s, a.danger, tick, kd, ko, scale, 0);
-  const opportunityScale =
-    teamOf(s) === 'player' && pilotFields.has(world)
-      ? CAMPAIGN_AUTOPILOT.tactics.allyOpportunityScale
-      : 1;
-  gradient(h, layer, s, a.opportunity, tick, kd, ko, scale * opportunityScale, 1);
+  const pilot =
+    (teamOf(s) === 'player' && pilotFields.has(world)) ||
+    world.map.squads?.some((q) => q.autopilot && (q.team ?? 'enemy') === teamOf(s))
+      ? (world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT).tactics
+      : undefined;
+  const opportunity = pilot
+    ? { ...a.opportunity, inner: a.opportunity.inner + pilot.allyOpportunityBase }
+    : a.opportunity;
+  gradient(h, layer, s, opportunity, tick, kd, ko, scale * (pilot?.allyOpportunityScale ?? 1), 1);
 }
 
 /**

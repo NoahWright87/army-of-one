@@ -365,6 +365,8 @@ export interface AiTactics {
  * unless the name says Ticks, angles in radians.
  */
 export interface Tuning {
+  /** Optional player-pilot policy, carried with the battle settings. */
+  autopilot?: AutopilotTuning;
   /**
    * (PHASE17) Soldiers' gun shots fly as bullets ([D145]) at these speeds (units/s) instead of
    * hitting at once, so they can be dodged. Off: hitscan (the scripted tests' world).
@@ -2321,6 +2323,7 @@ export const CAMPAIGN_AUTOPILOT = {
     braveryScale: 2,
     courageScale: 2.5,
     allyOpportunityScale: 3,
+    allyOpportunityBase: 0.25, // TUNE: player teammates attract allies even with zero authored aura.
     rushRatioScale: 0.65,
     fleeRatioScale: 2.5,
     healthyRetreatScoreScale: 0.45,
@@ -2337,6 +2340,8 @@ export const CAMPAIGN_AUTOPILOT = {
   firingSampleCount: 12,
   woundedFocus: 0.8,
 };
+
+export type AutopilotTuning = typeof CAMPAIGN_AUTOPILOT;
 
 export const CAMPAIGN_CAMERA = {
   minFlightMs: 1700, // TUNE

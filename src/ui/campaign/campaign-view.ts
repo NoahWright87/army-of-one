@@ -61,6 +61,7 @@ export interface CampaignViewModel {
 
 export interface CampaignViewActions {
   setAutopilot?(enabled: boolean): void;
+  tuneAutopilot?(): void;
   /** A level at this campaign's budget: the budget, its map and how many enemies it holds. */
   levelInfo(index: number): { budget: number; enemies: number };
   attack(index: number): void;
@@ -399,6 +400,11 @@ export class CampaignView {
       this.toolbar.querySelector('button')?.focus({ preventScroll: true });
     };
     this.toolbar.append(settings);
+    if (this.actions.tuneAutopilot) {
+      const tune = el('button', '', str('autopilot.tune.title'));
+      tune.onclick = () => this.actions.tuneAutopilot?.();
+      this.toolbar.append(tune);
+    }
 
     const lv = this.selected !== null ? m.world.levels[this.selected] : undefined;
     if (lv) {

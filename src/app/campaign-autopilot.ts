@@ -1,6 +1,6 @@
 import { DEFAULT_ROLE, roleDef } from '../content/roles';
 import { str } from '../content/strings';
-import { CAMPAIGN_AUTOPILOT as limits } from '../content/tuning';
+import { CAMPAIGN_AUTOPILOT as defaults, type AutopilotTuning } from '../content/tuning';
 import type { LaneTruth, RoleId, SoldierId, SpawnOption } from '../contracts/mission';
 import { createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
 import {
@@ -61,6 +61,7 @@ export function chooseAutopilotRole(
   affordable: (role: RoleId) => boolean,
   rows: readonly SoldierPerformance[] = [],
   balance = 0,
+  limits = defaults,
 ): RoleId {
   const choices = AUTOPILOT_ROLES.filter(affordable);
   const allies = rows.filter((row) => row.team === 'player');
@@ -115,7 +116,7 @@ export function healthyResume(
   }
 }
 
-export function clearOfDanger(view: WorldView, soldier: Vec2): boolean {
+export function clearOfDanger(view: WorldView, soldier: Vec2, limits = defaults): boolean {
   return (
     !view.soldiers.some(
       (other) =>
@@ -140,13 +141,18 @@ export function clearOfDanger(view: WorldView, soldier: Vec2): boolean {
   );
 }
 
-export function safeResume(tape: Tape, soldierId: SoldierId, tick: number): boolean {
+export function safeResume(
+  tape: Tape,
+  soldierId: SoldierId,
+  tick: number,
+  limits = defaults,
+): boolean {
   const view = tape.viewAt(tick, tick - secondsToTicks(limits.safeDamageLookbackSeconds));
   const soldier = view?.soldiers.find((s) => s.id === soldierId && s.alive);
   return (
     !!view &&
     !!soldier &&
-    clearOfDanger(view, soldier) &&
+    clearOfDanger(view, soldier, limits) &&
     !view.events.some(
       (event) =>
         (event.kind === 'damaged' || event.kind === 'nearMiss') && event.target === soldierId,
@@ -158,6 +164,7 @@ function spawnThreat(
   tape: Tape,
   map: MapDef,
   option: Extract<SpawnOption, { kind: 'new' }>,
+  limits = defaults,
 ): number {
   const view = tape.viewAt(option.entryTick);
   const point = map.spawnPoints.find((s) => s.id === option.spawnPointId);
@@ -174,7 +181,7 @@ function spawnThreat(
 }
 
 /** Sample the walkable route at fixed intervals so later lives can meet the earlier recordings. */
-function rallyPoints(path: readonly Vec2[], firstSpacing = limits.rallySpacing): Vec2[] {
+function rallyPoints(path: readonly Vec2[], firstSpacing: number, limits: AutopilotTuning): Vec2[] {
   const points: Vec2[] = [];
   let remaining = firstSpacing;
   for (let i = 1; i < path.length; i++) {
@@ -232,7 +239,7 @@ export class CampaignAutopilot {
   private readonly stalled = new Map<SoldierId, number>();
   private deployments = 0;
   private newLives = 0;
-  private freshSinceResume = limits.freshLivesBetweenResumes;
+  private freshSinceResume = Infinity;
   private waveSpawn?: string;
   private lastDecision = '';
   stopped = false;
@@ -250,6 +257,7 @@ export class CampaignAutopilot {
 
   async deploy(controller: GameController): Promise<void> {
     if (this.stopped || !controller.canAutopilotDeploy) return;
+    const limits = controller.tuning.autopilot ?? defaults;
     if (this.deployments >= limits.maxDeployments) {
       this.stop(str('campaign.autopilotDeploymentLimit', { count: this.deployments }));
       return;
@@ -263,7 +271,7 @@ export class CampaignAutopilot {
       controller.mission.lanes,
       [...controller.mission.soldiers].sort((a, b) => b.ordinal - a.ordinal).map((s) => s.id),
       recentlyStalled,
-      (o) => safeResume(controller.tape, o.soldierId, o.resumeTick),
+      (o) => safeResume(controller.tape, o.soldierId, o.resumeTick, limits),
     );
     const spawns = options
       .filter((o) => o.kind === 'new')
@@ -276,7 +284,7 @@ export class CampaignAutopilot {
     // Use the timeline visible to the player to avoid arriving alone into an overrun entry.
     const ranked = entries.map((entry) => ({
       entry,
-      threat: spawnThreat(controller.tape, this.map, entry),
+      threat: spawnThreat(controller.tape, this.map, entry, limits),
     }));
     const safest = Math.min(...ranked.map((r) => r.threat));
     const choices = ranked.filter((r) => r.threat === safest).map((r) => r.entry);
@@ -303,6 +311,7 @@ export class CampaignAutopilot {
         (role) => controller.affordableRole(option.entryTick, role) === role,
         autopilotPerformance(controller),
         balanceAt(controller.ledger(), option.entryTick),
+        limits,
       );
       this.newLives++;
       this.freshSinceResume++;
@@ -346,6 +355,7 @@ export class CampaignAutopilot {
     view: () => WorldView,
     pointer?: (point: Vec2 | null) => void,
   ): () => SoldierInput | null {
+    const limits = world.tuning.autopilot ?? defaults;
     const brain = createWaypointDriver();
     let tacticalInput: SoldierInput = IDLE_INPUT;
     let idlePointer: Vec2 | null = null;
@@ -440,7 +450,10 @@ export class CampaignAutopilot {
           path && !soldier.drive
             ? rallyPoints(
                 path,
-                soldier.roleId === 'gunner' ? limits.rallySpacing : limits.firstRallySpacing,
+                soldier.roleId === 'gunner'
+                  ? limits.rallySpacing
+                  : Math.min(limits.firstRallySpacing, limits.rallySpacing),
+                limits,
               ).map((post) => {
                 const cover = findCoverSpot(
                   world,

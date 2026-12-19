@@ -4,6 +4,8 @@
  * there is to do. Signs with choices carry buttons; picking a skirmish or a campaign opens a gate
  * you walk out of.
  */
+import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
+import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
 import type Phaser from 'phaser';
 import { fitPx } from '../content/assets';
@@ -203,6 +205,11 @@ export function startHub(deps: HubDeps): void {
                     if (on && !window.confirm(str('title.newConfirm'))) return;
                     pickCampaign('new');
                   },
+                },
+                {
+                  label: str('autopilot.tune.title'),
+                  run: () =>
+                    openAutopilotTuning(deps.uiRoot, readAutopilotTuning(), writeAutopilotTuning),
                 },
               ],
         };

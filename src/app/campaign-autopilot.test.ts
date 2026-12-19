@@ -435,3 +435,30 @@ it('gives live Autopilots a shared allied tactics field', () => {
   stepField(world, []);
   expect(fieldOf(world, 'player')).not.toBeNull();
 });
+
+it('uses the configured campaign formation pace for a new battle', async () => {
+  const map = arena({
+    roles: ['rifleman'],
+    capturePoints: [
+      {
+        id: 'exit',
+        nameKey: 'capture.gallery.name',
+        position: { x: 900, y: 500 },
+        objective: true,
+      },
+    ],
+  });
+  const autopilot = { ...structuredClone(CAMPAIGN_AUTOPILOT), infantryPace: 0.3 };
+  const bot = new CampaignAutopilot(map, () => {});
+  const h = createHarness({
+    map,
+    tuning: { ...DEFAULT_TUNING, autopilot },
+    battle: () => ({ start: (run) => bot.attach(run), stop() {} }),
+  });
+  await h.game.newMission();
+  await bot.deploy(h.game);
+  const { run } = h.runs[0]!;
+  for (let step = 0; step < 600 && !run.willHonorInput; step++) run.step(IDLE_INPUT);
+  run.step(IDLE_INPUT);
+  expect(run.drivenInput?.move.x).toBeCloseTo(0.3);
+});

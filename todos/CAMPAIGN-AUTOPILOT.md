@@ -76,3 +76,10 @@ investment preference when funds accumulate. Captured forward spawn positions ar
 against movement terrain and repaired near the flag when blocked. Recorded echo poses remain
 authoritative. Seeds 93544281 and 111777668 reproduce invalid forward arrivals and are regression
 fixtures.
+
+The arena's AUTOPILOT preset uses the same combat policy as campaign Autopilot (with the
+arena's normal squad rally and combat controller). Its Autopilot tab edits the shared,
+browser-local policy live, including the ally opportunity base and multiplier. The HQ campaign
+table sign and campaign map toolbar open the same tuning panel. Campaign-only formation,
+recovery, class selection and deployment controls are saved for subsequent battles. Individual
+values and the entire profile can be reset to defaults.

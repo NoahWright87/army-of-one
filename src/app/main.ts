@@ -17,7 +17,8 @@ import { str, strDynamic } from '../content/strings';
 import type { SpawnOption } from '../contracts/mission';
 import { formatBattleTime, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
-import { CAMPAIGN_AUTOPILOT, DEFAULT_TUNING, withTuning } from '../content/tuning';
+import { DEFAULT_TUNING, withTuning } from '../content/tuning';
+import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { meters } from '../content/units';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BattleScene } from '../render/phaser/battle-scene';
@@ -376,7 +377,7 @@ function gameTuning() {
   const base = campaignBattle
     ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
     : DEFAULT_TUNING;
-  const t = effectiveTuning(settings, base);
+  const t = { ...effectiveTuning(settings, base), autopilot: readAutopilotTuning() };
   const flag = params.get('enemies');
   const off = flag === '0' || (params.has('autoplay') && flag !== '1');
   return off ? withTuning(t, { ai: { enabled: false } }) : t;
@@ -820,9 +821,12 @@ async function startGame(): Promise<void> {
       : null;
   const tuningForMission = () =>
     shared
-      ? campaignBattle
-        ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
-        : DEFAULT_TUNING
+      ? {
+          ...(campaignBattle
+            ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
+            : DEFAULT_TUNING),
+          autopilot: readAutopilotTuning(),
+        }
       : gameTuning();
   const resolver = makeResolver(shared);
   const party = shared
@@ -863,7 +867,7 @@ async function startGame(): Promise<void> {
         .finally(() => {
           if (party && controller.flow.kind === 'respawn') scheduleCampaignDeploy();
         });
-    }, CAMPAIGN_AUTOPILOT.respawnMs);
+    }, readAutopilotTuning().respawnMs);
   }
   function readyCampaign(): void {
     campaignReady = true;
@@ -1083,7 +1087,7 @@ async function startGame(): Promise<void> {
           clearTimeout(campaignTimer);
           campaignTimer = setTimeout(
             extra ? () => results.clickPrimary() : returnToCampaign,
-            CAMPAIGN_AUTOPILOT.resultsMs,
+            readAutopilotTuning().resultsMs,
           );
         }
         return;
@@ -1411,7 +1415,10 @@ async function startGame(): Promise<void> {
 
   // ---------- (PHASE12-e) Shareable replays and the replay library ([D79]) ----------
 
-  const currentOverrides = () => tuningOverrides(settings, DEFAULT_TUNING);
+  const currentOverrides = () => ({
+    ...tuningOverrides(settings, DEFAULT_TUNING),
+    autopilot: readAutopilotTuning(),
+  });
 
   const shareLink = async (packed: string) => {
     const res = await offerLink(shareUrl(packed), str('title.name'));
@@ -1992,6 +1999,7 @@ async function startArena(): Promise<void> {
   } catch {
     // defaults
   }
+  cfg.autopilot = readAutopilotTuning();
   let seed = 1;
   const base = new URL(window.location.href);
   const href = (scene: string | null) => {
@@ -2020,6 +2028,7 @@ async function startArena(): Promise<void> {
       speed: (x) => arenaScene.setSpeed(x),
       heat: (view) => arenaScene.setHeat(view),
       tune: (c) => {
+        if (c.autopilot) writeAutopilotTuning(c.autopilot);
         try {
           window.localStorage.setItem(KEY, JSON.stringify(c));
         } catch {

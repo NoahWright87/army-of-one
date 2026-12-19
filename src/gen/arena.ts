@@ -5,6 +5,7 @@
  * meet by sight and fight until one side is gone. `runArena` plays it headless; `runArenaBatch` repeats it with the
  * formations jittered for win rates. Pure and deterministic.
  */
+import { parseAutopilotTuning } from '../content/autopilot-tuning';
 import { DIFFICULTY } from '../content/difficulty';
 import { ROLES } from '../content/roles';
 import {
@@ -41,8 +42,14 @@ import { driveOf, isEligible } from '../sim/entities/soldier';
 
 export { ARENA_TERRAINS, type ArenaTerrain };
 
-export type ArenaPreset = 'human' | 'easy' | 'normal' | 'hard';
-export const ARENA_PRESETS: readonly ArenaPreset[] = ['human', 'easy', 'normal', 'hard'];
+export type ArenaPreset = 'autopilot' | 'human' | 'easy' | 'normal' | 'hard';
+export const ARENA_PRESETS: readonly ArenaPreset[] = [
+  'human',
+  'autopilot',
+  'easy',
+  'normal',
+  'hard',
+];
 
 export interface ArenaSide {
   preset: ArenaPreset;
@@ -116,6 +123,7 @@ export interface ArenaConfig {
   barriers: Partial<Record<ArenaPiece['kind'], BarrierSides>>;
   /** (2026-12) The Tuning tab's changes to the tactics AI (heat map included), for one or both sides. */
   tune?: ArenaTune;
+  autopilot?: Tuning['autopilot'];
 }
 
 /** (2026-12) Values changed by hand in the arena's Tuning tab, on top of each side's preset. */
@@ -216,6 +224,7 @@ export function parseArenaConfig(raw: unknown, fallback: ArenaConfig): ArenaConf
       : undefined;
   return {
     ...(tune ? { tune } : {}),
+    ...(o.autopilot ? { autopilot: parseAutopilotTuning(o.autopilot) } : {}),
     left: side(o.left, fallback.left),
     right: side(o.right, fallback.right),
     barriers,
@@ -307,7 +316,8 @@ export function presetSkill(
   /** (2026-12) The Tuning tab's values, merged in last (deeply). */
   tune: DeepPartial<AiTactics> = {},
 ): Partial<Tuning['ai']> {
-  const diff = DIFFICULTY[p === 'human' ? 'normal' : p].tuning.ai?.tactics ?? {};
+  const diff =
+    DIFFICULTY[p === 'human' || p === 'autopilot' ? 'normal' : p].tuning.ai?.tactics ?? {};
   const tac: AiTactics = {
     ...mergeDeep(DEFAULT_TUNING.ai.tactics, diff),
     ...more,
@@ -331,11 +341,12 @@ export function retuneArenaWorld(world: World, cfg: ArenaConfig): void {
     if (sq.id !== 'left' && sq.id !== 'right') continue;
     (sq as { skill?: Partial<Tuning['ai']> }).skill = sideSkill(cfg, sq.id);
   }
+  world.tuning.autopilot = cfg.autopilot;
   forgetTeamTuning(world);
 }
 
 function presetBase(p: ArenaPreset): Partial<Tuning['ai']> {
-  if (p === 'human') {
+  if (p === 'human' || p === 'autopilot') {
     return {
       sightRange: 900, // TUNE: about what a player sees on screen
       reactionSeconds: 0.25, // TUNE: a person's reaction
@@ -486,6 +497,7 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
       ...(side === 'left' ? { team: 'player' as const } : {}),
       ...(s.dugIn ? { hold: true as const } : {}),
       skill: sideSkill(cfg, side),
+      ...(s.preset === 'autopilot' ? { autopilot: true } : {}),
       members: list.map((role, i) => ({
         role,
         position: at[i]!,
@@ -590,7 +602,10 @@ export function createArenaWorld(cfg: ArenaConfig, seed = 0, base?: Tuning): Wor
   const tuning = both
     ? withTuning(arenaTuning(base), { ai: { tactics: cfg.tune!.tactics } })
     : arenaTuning(base);
-  const w = createWorld(arenaMap(cfg, seed), tuning);
+  const w = createWorld(arenaMap(cfg, seed), {
+    ...tuning,
+    autopilot: cfg.autopilot ?? tuning.autopilot,
+  });
   // Everyone awake and thinking from the first tick: no staggered wake-ups.
   // (PHASE24) Each soldier heads for a random rally point at GO (seeded), so both sides spread out
   // and run into each other.

@@ -404,8 +404,10 @@ function perceive(
   ai: AiState,
   ours: readonly SoldierState[],
   reportSighting = true,
+  pilot = !reportSighting,
 ): Perception {
   const t = skillOf(world, s);
+  const limits = world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT;
   const tick = world.state.tick;
   const sightRange = sightRangeOf(world, s);
   const { sprintBonus, firingBonus } = world.tuning.concealment;
@@ -463,12 +465,12 @@ function perceive(
       return (
         distance(o, s) *
         (1 - 0.35 * focus.focus * Math.min(2, on)) *
-        (1 - (reportSighting ? 0.3 * focus.focus : CAMPAIGN_AUTOPILOT.woundedFocus) * (1 - hp)) *
+        (1 - (pilot ? limits.woundedFocus : 0.3 * focus.focus) * (1 - hp)) *
         (o === cur ? 0.77 : 1)
       );
     };
     const nearestDistance = distance(nearest, s);
-    const reach = reportSighting ? Infinity : Math.max(nearestDistance, weaponRange(world, s));
+    const reach = pilot ? Math.max(nearestDistance, weaponRange(world, s)) : Infinity;
     const reachable = pool.filter((o) => distance(o, s) <= Math.min(nearestDistance * 1.6, reach));
     let bestCost = Infinity;
     for (const o of reachable) {
@@ -519,8 +521,7 @@ function perceive(
     const ft = sideTuningFor(world, s);
     if (ft.investigate) {
       const spot = investigateSpot(world, s);
-      const courage =
-        courageOf(world, s) * (reportSighting ? 1 : CAMPAIGN_AUTOPILOT.tactics.courageScale);
+      const courage = courageOf(world, s) * (pilot ? limits.tactics.courageScale : 1);
       if (spot && spot.peak <= courage * ft.investigateCourage) {
         remembered = { x: spot.at.x, y: spot.at.y, tick };
         ai.looking = spot.at;
@@ -619,7 +620,9 @@ function think(
   const t = skillOf(world, s);
   const tick = world.state.tick;
   const prof = profileOf(s.roleId);
-  const p = perceive(world, s, ai, ours, waypoint === undefined);
+  const pilotEnabled =
+    waypoint !== undefined || !!world.map.squads?.find((q) => q.id === ai.origSquad)?.autopilot;
+  const p = perceive(world, s, ai, ours, waypoint === undefined, pilotEnabled);
   const range = weaponRange(world, s);
   const squad = squadOf(world, ai);
   // (PHASE12-d) A patrol's "post" is its whole route, not where it started; (PHASE13) a roaming
@@ -641,7 +644,7 @@ function think(
   const threatD = p.targetPos ? distance(s, p.targetPos) : Infinity;
   // (Prototype) Squad tactics, when on for its side.
   const tac = tacticsOf(world, s);
-  const pilot = waypoint ? CAMPAIGN_AUTOPILOT.tactics : undefined;
+  const pilot = pilotEnabled ? (world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT).tactics : undefined;
   const hunker = !!tac?.hunker;
   // Indoors there are no long sight lines to hold: anchors move like everyone else.
   const anchor = hunker && !!prof.anchor && !roofAt(world.map, s);

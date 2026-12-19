@@ -4,8 +4,10 @@
  * battle (`from=campaign`); while it's active, Resume is the only way in. Winning it brings you
  * back here with the level taken and its money, survivors and unlocks carried over (app/main.ts).
  */
-import { CAMPAIGN_AUTOPILOT, CAMPAIGN_CAMERA, DEFAULT_TUNING } from '../content/tuning';
+import { CAMPAIGN_CAMERA, DEFAULT_TUNING } from '../content/tuning';
 import { str } from '../content/strings';
+import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
+import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import {
   attackable,
   campaignBudget,
@@ -89,6 +91,12 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   mapUrl.hash = '';
 
   const view = new CampaignView(host, {
+    tuneAutopilot: () => {
+      clearTimeout(nextAttack);
+      openAutopilotTuning(host, readAutopilotTuning(), writeAutopilotTuning, () => {
+        if (autopilot && !frame) nextAttack = setTimeout(advance, readAutopilotTuning().mapMs);
+      });
+    },
     levelInfo: (index) => {
       const world = campaignWorld(state);
       const budget =
@@ -334,7 +342,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
           if (flyIn) history.back();
           else history.replaceState(null, '', mapUrl);
           if (autopilot && state.taken.length > takenBeforeBattle) {
-            nextAttack = setTimeout(advance, CAMPAIGN_AUTOPILOT.mapMs);
+            nextAttack = setTimeout(advance, readAutopilotTuning().mapMs);
           }
         })();
       },

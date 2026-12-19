@@ -77,7 +77,8 @@ export class LocalAutopilotSquad {
         )?.end;
         return (
           end?.kind === 'open' &&
-          ((end.hp ?? 0) > 0.5 || safeResume(controller.tape, option.soldierId, tick))
+          ((end.hp ?? 0) > 0.5 ||
+            safeResume(controller.tape, option.soldierId, tick, controller.tuning.autopilot))
         );
       })
       .sort((a, b) => gap(position(a.soldierId)) - gap(position(b.soldierId)));
@@ -108,6 +109,7 @@ export class LocalAutopilotSquad {
           (role) => controller.affordableRole(entryTick, role, pending) === role,
           autopilotPerformance(controller),
           balanceAt(controller.ledger(pending), entryTick),
+          controller.tuning.autopilot,
         );
         live = {
           mode: 'new',
@@ -178,7 +180,7 @@ export class LocalAutopilotSquad {
           const hp = soldier.hp / soldierMaxHp(world.tuning, soldier.roleId);
           if (
             hp < (rules.minResumeHp ?? 0) ||
-            (hp <= 0.5 && !clearOfDanger(attempt.view(), soldier))
+            (hp <= 0.5 && !clearOfDanger(attempt.view(), soldier, world.tuning.autopilot))
           )
             return [];
           return [{ id: soldier.id, tick: schedule.endTick, gap: distance(player, soldier) }];
@@ -244,6 +246,7 @@ export class LocalAutopilotSquad {
                 canAfford(ledger, spawn.entryTick, roleCost(role, world.tuning))),
             autopilotPerformance(controller),
             balanceAt(ledger, spawn.entryTick),
+            world.tuning.autopilot,
           );
           live = {
             mode: 'new',

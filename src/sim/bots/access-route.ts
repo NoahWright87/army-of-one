@@ -1,7 +1,7 @@
 import { compareIds } from '../core/ids';
 import { distance, type Vec2 } from '../core/vec';
 import { roleDef } from '../../content/roles';
-import { CAMPAIGN_AUTOPILOT as limits } from '../../content/tuning';
+import { CAMPAIGN_AUTOPILOT } from '../../content/tuning';
 import { gunOf } from '../combat/guns';
 import { castRay } from '../combat/shots';
 import { isLeverOn } from '../entities/lever';
@@ -54,6 +54,7 @@ export function attackRoute(
   soldier: SoldierState,
   target: { id: string; position: Vec2 },
 ): AccessRoute {
+  const limits = world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT;
   const range = pilotWeaponRange(world, soldier);
   const direction = Math.atan2(soldier.y - target.position.y, soldier.x - target.position.x);
   const candidates: Vec2[] = [];
