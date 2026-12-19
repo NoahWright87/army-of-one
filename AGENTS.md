@@ -134,11 +134,15 @@ npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
 ```
 
-In the browser: `/` is the HQ overview ([D210]: the title over the base's real maps, split into areas — basic
-training, firing range, command post, workshop — you click and fly into with the campaign's
-camera flight (pages load in an iframe, `&from=hq`, `hqFrame()`); `src/app/hq-main.ts`,
-`src/content/hq-areas.ts`). `?scene=hub` is the walkable HQ (PHASE18, [D153]; `&area=range` starts
-on the range); signs with buttons start the campaign or a skirmish. `?scene=title` is the old title menu and the game flow (title →
+In the browser: `/` is the HQ overview ([D210], [D211]): one base drawn from above. Basic training
+is on the left, the firing range on the right, and Mission Command, Records and the R&D Lab run down
+the middle. You click an area and fly into it with the campaign's camera flight (pages load in an
+iframe, `&from=hq`, `hqFrame()`; `src/app/hq-main.ts`, `src/content/hq-areas.ts`). The areas' maps
+are editor scenarios in `src/content/hq/` (in the editor's library), with **HQ stations**
+(`src/content/hq-stations.ts`, editor Props tab) that open like signs. `?scene=hub&area=command|records|lab`
+is a walk-around area (`src/app/area.ts`, `area-main.ts`; the truck ride is in `AreaDriver`), and
+`?mission=hq-range&go=1` is the range (spawn screen, every class free, Respawn button).
+`?scene=hub&old=1` is the old PHASE18 HQ. `?scene=title` is the old title menu and the game flow (title →
 respawn screen → lead-in → battle → …, PHASE04); `?mission=<id>` also goes to the game
 (`&go=1`: straight in, with a "← HQ" button).
 `/?scene=gallery` renders every entity/soldier state from a fixture (visual test page),

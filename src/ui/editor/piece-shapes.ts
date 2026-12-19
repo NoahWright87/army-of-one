@@ -24,6 +24,7 @@ export function pieceShape(kind: ItemKind): PieceShape {
       return 'line';
     case 'prop':
     case 'target':
+    case 'station':
       return 'stamp';
     case 'raised':
     case 'roof':

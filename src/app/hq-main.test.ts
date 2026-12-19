@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { HQ_AREAS, HQ_BOARD, HQ_MAPS } from '../content/hq-areas';
-import { areaAt, areaUrl, boardScale, flightTarget } from './hq-main';
+import { HQ_AREAS, HQ_BOARD } from '../content/hq-areas';
+import { areaAt, areaMap, areaUrl, boardScale, flightTarget } from './hq-main';
 
 describe('HQ overview', () => {
   it('areas sit on the board without overlapping', () => {
@@ -25,11 +25,7 @@ describe('HQ overview', () => {
     const k = boardScale(800, 600);
     for (const a of HQ_AREAS) {
       const t = flightTarget(a, k);
-      if (!a.map) {
-        expect(t).toBeNull();
-        continue;
-      }
-      const at = HQ_MAPS[a.map];
+      const at = a.rect;
       expect(t!.originX).toBeCloseTo(at.x * k);
       expect(t!.originY).toBeCloseTo(at.y * k);
       expect(t!.worldPerPx).toBeCloseTo(1 / k);
@@ -41,13 +37,20 @@ describe('HQ overview', () => {
     }
   });
 
+  it("each area's map fills its slot exactly", () => {
+    for (const a of HQ_AREAS) {
+      const m = areaMap(a);
+      expect([m.width, m.height], a.id).toEqual([a.rect.w, a.rect.h]);
+    }
+  });
+
   it('area links keep dev, drop the rest, and mark framed pages', () => {
-    const range = HQ_AREAS.find((a) => a.id === 'range')!;
+    const range = HQ_AREAS.find((a) => a.id === 'lab')!;
     const u = new URL(areaUrl(range, 'http://x/p/?dev=1&mission=m#replay=z', true));
     expect(u.pathname).toBe('/p/');
     expect(u.searchParams.get('dev')).toBe('1');
     expect(u.searchParams.get('scene')).toBe('hub');
-    expect(u.searchParams.get('area')).toBe('range');
+    expect(u.searchParams.get('area')).toBe('lab');
     expect(u.searchParams.get('from')).toBe('hq');
     expect(u.searchParams.has('mission')).toBe(false);
     expect(u.hash).toBe('');

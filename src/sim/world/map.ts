@@ -229,6 +229,8 @@ export interface LadderDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
+  /** [D211] HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
+  stations?: { id: string; station: string; rect: Rect }[];
   ladders?: LadderDef[];
   /** Walkable elevated surfaces, with a movement-only barrier at their perimeter. */
   raisedGround?: Rect[];

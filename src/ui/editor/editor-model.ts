@@ -491,6 +491,8 @@ export function defaultItem(
       };
     case 'prop':
       return { ...base, priority: 0, kind, rect: rectAround(x, y, 1, 1), image: 'hub_banner' };
+    case 'station':
+      return { ...base, priority: 0, kind, rect: rectAround(x, y, 2, 1), station: 'campaign' };
   }
 }
 

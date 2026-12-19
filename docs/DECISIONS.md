@@ -1238,7 +1238,28 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   first frame lines up with the board), and "← HQ" flies back out. The first
   visit still goes straight to basic training. Areas are data (`src/content/hq-areas.ts`); the page
   is `src/app/hq-main.ts`. For now the range and the command post are two entrances of the PHASE18
-  HQ map (`?scene=hub&area=range` starts you on the range); see [Q74].
+  HQ map; [D211] replaced that with one map per area.
+
+- **[D211] The HQ is one base of five maps** (owner, 2026-12; answers [Q74]). The overview board
+  is one military base, with roads between its areas: **Basic Training** (left, tall), the
+  **Firing Range** (right, tall), and down the middle **Mission Command**, **Records** and the
+  **R&D Lab**. Each area is its own map, and you swap maps by going back to the board. The maps
+  are editor scenarios (`src/content/hq/*.json`) that the owner arranges by hand. They open in
+  the editor's library, and a map must keep its size so it fits its slot on the board.
+  - Every area starts you as a basic Rifleman and has an **EXIT** button back to the board.
+  - **HQ stations** are a new map piece (editor Props tab: campaign table, mission table,
+    projector, records desk, stats desk, lab terminal, build plaque, truck). Walk up to one and it
+    opens like a sign.
+  - **Mission Command:** picking a mission or the campaign opens the door at the top
+    (`mission-door`). Walk into the truck's bed (with your teammate, in a party) and the truck
+    drives north, then the mission or campaign loads.
+  - **Records:** replays (projector), your records (desks) and stats ("COMING SOON").
+  - **R&D Lab:** the tools.
+  - **Firing Range:** a mission (`?mission=hq-range`) with the normal spawn screen. Its spawns are
+    the long-gun, indoor and vehicle ranges. Every class is free, there's no money and no echoes:
+    **Respawn** (or dying) starts over at the spawn screen. The tower and the wall walk are
+    optional firing positions.
+  - The PHASE18 walk-around HQ stays reachable at `?scene=hub&old=1`.
 
 ## Platform & process
 
@@ -1643,7 +1664,3 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   players are manual now, so they must press Z to mount); the lessons need rewriting for stances
   ([D160]: "we'll fix it later").
 - **[Q70] A prone soldier looks standing (PHASE20).** The sprite doesn't change with stance yet.
-- **[Q74] Split the HQ map into one map per area ([D210]).** The owner wants the firing range to be
-  its own map "with more to it" and the command post an indoor map. Today both overview areas open
-  the one PHASE18 HQ map at different spots. Which extras the range gets, and whether the walkable
-  lobby keeps its skirmish/campaign gates or the command post becomes a menu room, are open.

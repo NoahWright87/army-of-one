@@ -728,6 +728,63 @@ export const IMAGE_ASSETS = {
     'A trophy case in the HQ: read it to see your records.',
     `${TOPDOWN}. A glass trophy case with medals and cups, 64×64, transparent background.`,
   ),
+  // [D211] HQ stations (`src/content/hq-stations.ts`). Placeholders are plain boxes.
+  campaign_table: img(
+    'campaign_table',
+    192,
+    128,
+    'Mission Command: the campaign table. Walk up to it to start or resume the campaign.',
+    `${TOPDOWN}. A large wooden war-room table with a campaign map spread on it, pins and ` +
+      'small unit markers, 192×128, transparent background.',
+  ),
+  mission_table: img(
+    'mission_table',
+    128,
+    96,
+    'Mission Command: the smaller table where you pick a handmade mission (Breach…).',
+    `${TOPDOWN}. A small metal field table with mission folders and a briefing map, ` +
+      '128×96, transparent background.',
+  ),
+  projector: img(
+    'projector',
+    64,
+    64,
+    'Records: the projector you pick replays from.',
+    `${TOPDOWN}. A vintage film projector on a small stand with two reels, 64×64, ` +
+      'transparent background.',
+  ),
+  records_desk: img(
+    'records_desk',
+    128,
+    64,
+    'Records: a desk holding your records (best times, fewest soldiers).',
+    `${TOPDOWN}. A wooden office desk with stacked folders, a ledger and a lamp, 128×64, ` +
+      'transparent background.',
+  ),
+  stats_desk: img(
+    'stats_desk',
+    128,
+    64,
+    'Records: the stats desk (coming soon).',
+    `${TOPDOWN}. A desk with a typewriter and charts pinned to a board, 128×64, ` +
+      'transparent background.',
+  ),
+  lab_terminal: img(
+    'lab_terminal',
+    128,
+    64,
+    'R&D Lab: the terminal that opens the tools (map editor, arena…).',
+    `${TOPDOWN}. A lab bench with a chunky green-screen computer terminal, blueprints and ` +
+      'tools, 128×64, transparent background.',
+  ),
+  hq_truck: img(
+    'hq_truck',
+    96,
+    192,
+    'Mission Command: the truck you climb into to leave for a mission (faces north).',
+    `${TOPDOWN}. An olive-drab military cargo truck with an open canvas-frame bed and ` +
+      'benches, cab at the top (facing up), 96×192, transparent background.',
+  ),
   sign_gun_table: img(
     'sign_gun_table',
     96,

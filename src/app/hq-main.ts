@@ -1,21 +1,15 @@
 /**
  * The HQ overview ([D210]): `/` with nothing else asked for. No Phaser. The title over a board of
- * the base's real maps (basic training, the HQ with its firing range, the workshop), drawn like
+ * the base's real maps (basic training, Mission Command, Records, the R&D Lab, the firing range,
+ * [D211]), drawn like
  * the campaign map. Clicking an area shows what it is; its button flies into the area's own map
  * with the campaign's camera flight (`CampaignFlight`) and the page takes over in place. Leaving
  * it ("← HQ") flies back out.
  */
-import {
-  HQ_AREAS,
-  HQ_BOARD,
-  HQ_CAMERA,
-  HQ_MAPS,
-  type HqArea,
-  type HqMapId,
-  type HqRect,
-} from '../content/hq-areas';
-import { HUB_MAP } from '../content/hub';
+import { HQ_AREAS, HQ_BOARD, HQ_ROADS, type HqArea, type HqRect } from '../content/hq-areas';
+import { HQ_DOCS, type HqDocId } from '../content/hq';
 import { BASIC_TRAINING } from '../content/maps/basic-training';
+import { scenarioContent } from '../gen/scenario';
 import { str } from '../content/strings';
 import { CAMPAIGN_CAMERA } from '../content/tuning';
 import type { MapDef } from '../sim/world/map';
@@ -25,7 +19,12 @@ import { BT_DONE_KEY, BT_SENT_KEY } from './basic-training';
 import { animate, CampaignFlight, type FlightTarget } from './campaign-flight';
 import type { CampaignBattleFrame } from './campaign-frame';
 
-const MAPS: Record<HqMapId, MapDef> = { training: BASIC_TRAINING, hub: HUB_MAP };
+/** Each area's map (the board draws them all). */
+export function areaMap(area: HqArea): MapDef {
+  return area.id === 'training'
+    ? BASIC_TRAINING
+    : scenarioContent(HQ_DOCS[area.id as HqDocId], `hq-${area.id}`, area.nameKey);
+}
 
 const CSS = `
 .aoo-hq { position: fixed; inset: 0; background: #0d1014; color: #e7e9ec;
@@ -91,10 +90,9 @@ export function boardScale(w: number, h: number): number {
 }
 
 /** Where `area`'s map lies on the board picture, for the campaign flight. */
-export function flightTarget(area: HqArea, k: number): FlightTarget | null {
-  if (!area.map) return null;
-  const at = HQ_MAPS[area.map];
-  const aim = area.aim ?? { x: at.w / 2, y: at.h / 2 };
+export function flightTarget(area: HqArea, k: number): FlightTarget {
+  const at = area.rect;
+  const aim = area.aim;
   return {
     originX: at.x * k,
     originY: at.y * k,
@@ -143,6 +141,7 @@ export function startHqOverview(host: HTMLElement): void {
   root.append(canvas, title, list, info);
   host.append(style, root);
 
+  const maps = new Map(HQ_AREAS.map((a) => [a.id, areaMap(a)]));
   let k = 1;
   let picked: HqArea | null = null;
   let hover: HqArea | null = null;
@@ -167,29 +166,14 @@ export function startHqOverview(host: HTMLElement): void {
     t.setTransform(dpr, 0, 0, dpr, 0, 0);
     t.fillStyle = '#1a2117';
     t.fillRect(0, 0, w, h);
-    // A road between the maps (placeholder art).
-    const hub = HQ_MAPS.hub;
+    // Roads between the maps (placeholder art).
     t.fillStyle = '#4a4740';
-    t.fillRect(
-      HQ_MAPS.training.w * k,
-      (hub.y + 600) * k,
-      (hub.x - HQ_MAPS.training.w) * k,
-      160 * k,
-    );
-    for (const id of Object.keys(HQ_MAPS) as HqMapId[]) {
-      const at = HQ_MAPS[id];
+    for (const r of HQ_ROADS) t.fillRect(r.x * k, r.y * k, r.w * k, r.h * k);
+    for (const area of HQ_AREAS) {
       t.save();
-      t.translate(at.x * k, at.y * k);
-      drawMapSketch(t, MAPS[id], k);
+      t.translate(area.rect.x * k, area.rect.y * k);
+      drawMapSketch(t, maps.get(area.id)!, k);
       t.restore();
-    }
-    const ws = HQ_AREAS.find((a) => a.id === 'workshop');
-    if (ws) {
-      const r = ws.rect;
-      t.fillStyle = '#3a4350';
-      t.fillRect(r.x * k, r.y * k, r.w * k, r.h * k);
-      t.fillStyle = '#1d2024';
-      t.fillRect(r.x * k, r.y * k, r.w * k, 60 * k);
     }
     paint();
   }
@@ -290,35 +274,10 @@ export function startHqOverview(host: HTMLElement): void {
     };
   }
 
-  /** A page with no map (the workshop): zoom onto its plot, then go. */
-  async function zoomAway(area: HqArea): Promise<void> {
-    const r = canvas.getBoundingClientRect();
-    const cx = r.left + (area.rect.x + area.rect.w / 2) * k;
-    const cy = r.top + (area.rect.y + area.rect.h / 2) * k;
-    const s = Math.min(innerWidth / (area.rect.w * k), innerHeight / (area.rect.h * k));
-    canvas.style.transformOrigin = `${cx - r.left}px ${cy - r.top}px`;
-    await animate(
-      canvas,
-      [
-        { transform: 'translate(0px,0px) scale(1)', opacity: '1' },
-        {
-          transform: `translate(${innerWidth / 2 - cx}px,${innerHeight / 2 - cy}px) scale(${s})`,
-          opacity: '0',
-        },
-      ],
-      HQ_CAMERA.zoomMs,
-    );
-    window.location.assign(areaUrl(area));
-  }
-
   function enter(area: HqArea, flyIn: boolean): void {
     if (frame) return;
     info.hidden = true;
     const target = flightTarget(area, k);
-    if (!target) {
-      void zoomAway(area);
-      return;
-    }
     const url = areaUrl(area, window.location.href, true);
     if (flyIn) history.pushState({ hq: area.id }, '', url);
     const page = document.createElement('iframe') as CampaignBattleFrame;
@@ -371,7 +330,7 @@ export function startHqOverview(host: HTMLElement): void {
         page.inert = true;
         void (async () => {
           const back = flightTarget(area, k);
-          if (projection && back) {
+          if (projection) {
             flight?.remove();
             flight = new CampaignFlight(board(), host);
             flight.register(projection);
