@@ -33,6 +33,10 @@ export interface BattleSession {
   groundHistory?: { events: readonly GroundEvent[]; liveFrom: number };
   /** A shared battle clock keeps running while either player is away. */
   sharedClock?: boolean;
+  /** Local party participants must also run at the same battle speed. */
+  partyClock?: boolean;
+  /** A local Autopilot keeps running when focus leaves the game; manual pause still works. */
+  backgroundPlay?: boolean;
   /** Nothing can hurt you here (the HQ): no pausing, by key, button or looking away. */
   noPause?: boolean;
   /** This session has the standard game toolbar. */
@@ -79,6 +83,9 @@ export interface PendingArrival {
 
 /** What the scene needs from a driven battle (app/live-run.ts implements it). */
 export interface SessionDriver {
+  /** The input used by a synthetic pilot, when it controls this life. */
+  readonly drivenInput?: SoldierInput | null;
+  readonly drivenPointer?: Vec2 | null;
   /** One fixed step with the input read this tick. Returns true if the world advanced. */
   step(input: SoldierInput): boolean;
   view(): WorldView;

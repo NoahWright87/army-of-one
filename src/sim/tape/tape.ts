@@ -85,6 +85,12 @@ export class TapeRecorder {
     return this.frames.splice(0, this.frames.length);
   }
 
+  /** For an on-demand paused report, including the as-yet unsampled end of a life. */
+  preview(view: WorldView): TapeFrame[] {
+    if (view.tick === this.lastTick && this.events.length === 0) return [...this.frames];
+    return [...this.frames, tapeFrame(view, this.events)];
+  }
+
   /** Impacts during fast-forward, including the ticks waiting for their next frame. */
   get groundEvents(): readonly GroundEvent[] {
     return collectEvents(this.frames, isGroundEvent).concat(this.events.filter(isGroundEvent));

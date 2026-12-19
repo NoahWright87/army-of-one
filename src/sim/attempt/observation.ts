@@ -217,14 +217,23 @@ export class ObservationBuilder {
     echoes: EchoController,
     endReason: AttemptObservation['endReason'],
     liveSoldierId?: SoldierId,
+    companionIds: readonly SoldierId[] = [],
   ): AttemptObservation {
     const toTick = world.state.tick;
     const lanes: Record<SoldierId, LaneFate> = {};
     const ids = new Set<SoldierId>([...echoes.schedules.keys()]);
     if (liveSoldierId) ids.add(liveSoldierId);
+    for (const id of companionIds) ids.add(id);
+    const controlledCompanions = new Set(companionIds);
     const byId = simPerf.soldierIndex ? soldierIndex(world.state.soldiers) : null;
     for (const id of [...ids].sort(compareIds)) {
-      const fate = laneFate(world, echoes, id, this.existed.has(id), byId);
+      const fate = laneFate(
+        world,
+        echoes,
+        id,
+        this.existed.has(id) || controlledCompanions.has(id),
+        byId,
+      );
       if (fate) lanes[id] = fate;
     }
     const mc = world.state.missionComplete;

@@ -39,6 +39,10 @@ export class LiveRun {
   private cached: WorldView | null = null;
   /** (PHASE11) The money at the current tick, for the HUD; null/absent = economy off. */
   money?: () => { balance: number; rate: number } | null;
+  /** Optional controller for this live input stream. Null requests the normal Step out action. */
+  drive?: (run: LiveRun) => SoldierInput | null;
+  drivenInput: SoldierInput | null = null;
+  drivenPointer: Vec2 | null = null;
 
   /** (PHASE13-d) Echoes still to spawn, for their run-ins ([D112]). */
   arrivals(): readonly { id: string; spawnPointId: string; spawnTick: number; roleId?: RoleId }[] {
@@ -127,6 +131,11 @@ export class LiveRun {
       const s = this.attempt.liveSoldier();
       if (s?.alive) damageSoldier(this.attempt.world, s, s.hp + 1000, undefined, 'dev');
     }
+    if (this.willHonorInput && this.drive) {
+      const next = this.drive(this);
+      if (next === null && this.stepOut()) return false;
+      if (next) input = this.drivenInput = next;
+    }
     if (this.willHonorInput) this.deployment?.input(this.tick, input);
     const r = this.attempt.step(input);
     this.cached = null;
@@ -146,7 +155,9 @@ export class LiveRun {
     const v = this.attempt.view();
     if (this.holdLeft > 0 && this.option.kind === 'new') {
       v.soldiers = v.soldiers.filter(
-        (s) => s.id !== this.liveId && !(this.deployment?.together && s.teammate),
+        (s) =>
+          s.id !== this.liveId &&
+          !((this.deployment?.together || this.attempt.localLives.length > 0) && s.teammate),
       );
     }
     this.cached = v;

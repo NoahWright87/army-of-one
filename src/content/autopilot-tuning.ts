@@ -1,0 +1,147 @@
+import { CAMPAIGN_AUTOPILOT, type AutopilotTuning } from './tuning';
+import { meters, toMeters } from './units';
+
+type NumericKey = Exclude<keyof AutopilotTuning, 'tactics' | 'firingDistanceShares'>;
+type TacticKey = keyof AutopilotTuning['tactics'];
+
+export interface AutopilotKnob {
+  key: string;
+  min: number;
+  max: number;
+  step: number;
+  unit?: 'm' | 's' | 'ms';
+  get(tuning: AutopilotTuning): number;
+  set(tuning: AutopilotTuning, value: number): void;
+}
+
+function knob(
+  key: NumericKey,
+  min = 0,
+  max = 100,
+  step = 0.05,
+  unit?: AutopilotKnob['unit'],
+): AutopilotKnob {
+  return {
+    key,
+    min,
+    max,
+    step,
+    unit,
+    get: (tuning) => (unit === 'm' ? toMeters(tuning[key]) : tuning[key]),
+    set: (tuning, value) => {
+      tuning[key] = unit === 'm' ? meters(value) : value;
+    },
+  };
+}
+
+function tactic(key: TacticKey): AutopilotKnob {
+  return {
+    key,
+    min: key === 'allyOpportunityBase' || key === 'allyOpportunityScale' ? 0 : 0.01,
+    max: 20,
+    step: 0.05,
+    get: (tuning) => tuning.tactics[key],
+    set: (tuning, value) => {
+      tuning.tactics[key] = value;
+    },
+  };
+}
+
+function firingShare(index: number): AutopilotKnob {
+  return {
+    key: `firingDistanceShares[${index}]`,
+    min: 0.05,
+    max: 1,
+    step: 0.05,
+    get: (tuning) => tuning.firingDistanceShares[index]!,
+    set: (tuning, value) => {
+      tuning.firingDistanceShares[index] = value;
+    },
+  };
+}
+
+export const AUTOPILOT_KNOB_GROUPS = [
+  {
+    id: 'combat',
+    knobs: [
+      ...Object.keys(CAMPAIGN_AUTOPILOT.tactics).map((key) => tactic(key as TacticKey)),
+      knob('woundedFocus', 0, 1),
+    ],
+  },
+  {
+    id: 'formation',
+    knobs: [
+      knob('fallbackHp', 0, 1),
+      knob('regroupHp', 0, 1),
+      knob('idleAimDistance', 0.1, 30, 0.1, 'm'),
+      firingShare(0),
+      firingShare(1),
+      knob('firingSampleCount', 1, 64, 1),
+      knob('rallySpacing', 0.25, 40, 0.25, 'm'),
+      knob('firstRallySpacing', 0.25, 40, 0.25, 'm'),
+      knob('rallyArrival', 0.05, 10, 0.05, 'm'),
+      knob('gunnerRallyArrival', 0.05, 10, 0.05, 'm'),
+      knob('rallyCoverSearch', 0, 20, 0.1, 'm'),
+      knob('rallySeconds', 0, 60, 0.25, 's'),
+      knob('rallyWithCompanySeconds', 0, 60, 0.25, 's'),
+      knob('supportSeconds', 0, 60, 0.25, 's'),
+      knob('catchUpDistance', 0.1, 40, 0.1, 'm'),
+      knob('formationDistance', 0.1, 20, 0.1, 'm'),
+      knob('infantryPace', 0.05, 1),
+      knob('formationLeadPace', 0.05, 1),
+      knob('shieldLeadPace', 0.05, 1),
+      knob('livesPerApproach', 1, 30, 1),
+      knob('approachThreatMargin', 0, 100, 1),
+    ],
+  },
+  {
+    id: 'deployment',
+    knobs: [
+      knob('maxDeployments', 1, 10000, 1),
+      knob('stalledSeconds', 1, 600, 1, 's'),
+      knob('lifeSeconds', 1, 1800, 1, 's'),
+      knob('progressDistance', 0.05, 10, 0.05, 'm'),
+      knob('safeEnemyDistance', 0, 100, 0.1, 'm'),
+      knob('safeProjectileDistance', 0, 30, 0.1, 'm'),
+      knob('safeDamageLookbackSeconds', 0, 30, 0.1, 's'),
+      knob('freshLivesBetweenResumes', 0, 50, 1),
+      knob('stalledResumeCooldown', 0, 100, 1),
+      knob('rolePriorLives', 1, 100, 1),
+      knob('roleExplorationWeight'),
+      knob('rolePerformanceFloor', 0.01),
+      knob('rolePerformanceCeiling', 0.01),
+      knob('roleKillCredit', 0, 1000, 1),
+      knob('roleInteractionCredit', 0, 1000, 1),
+      knob('roleSavingsCostMultiple', 0.1, 100, 0.1),
+      knob('mapMs', 0, 60000, 100, 'ms'),
+      knob('respawnMs', 0, 60000, 100, 'ms'),
+      knob('resultsMs', 0, 60000, 100, 'ms'),
+    ],
+  },
+] as const;
+
+/** Keep only known, finite values and restore missing/invalid settings to current defaults. */
+export function parseAutopilotTuning(raw: unknown): AutopilotTuning {
+  const result = structuredClone(CAMPAIGN_AUTOPILOT);
+  if (!raw || typeof raw !== 'object') return result;
+  for (const { knobs } of AUTOPILOT_KNOB_GROUPS) {
+    for (const knob of knobs) {
+      let value: number;
+      try {
+        value = knob.get(raw as AutopilotTuning);
+      } catch {
+        continue;
+      }
+      if (
+        typeof value !== 'number' ||
+        !Number.isFinite(value) ||
+        value < knob.min ||
+        value > knob.max
+      )
+        continue;
+      if (knob.step === 1 && !Number.isInteger(value)) continue;
+      knob.set(result, value);
+    }
+  }
+  return result;
+}

@@ -29,6 +29,8 @@ export type SimEvent =
        * the bullet is drawn from the view and hits when it gets there.
        */
       flying?: true;
+      /** Hit a damageable target immediately (for hitscan accuracy). */
+      accuracyHit?: boolean;
     }
   /** (PHASE17) A flying bullet stopped: hit something, or `landed` spent ([D146]). */
   | {
@@ -39,6 +41,8 @@ export type SimEvent =
       y: number;
       landed?: true;
       metal?: true;
+      /** Present on new tapes: whether a non-fragment projectile hit a damageable target. */
+      accuracyHit?: boolean;
     }
   /** (PHASE17) A bullet whizzed close past an enemy soldier, fired from (fromX, fromY). */
   | { kind: 'nearMiss'; tick: Tick; target: string; by: string; fromX: number; fromY: number }

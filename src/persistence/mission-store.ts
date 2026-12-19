@@ -17,6 +17,7 @@ import {
   type StoredSoldierV1,
 } from './schema';
 import type { KeyValueStore, StoreResult } from './storage';
+import { isRoleId } from '../content/roles';
 
 /**
  * Mission save layout (namespaced + versioned):
@@ -108,10 +109,21 @@ export class MissionSaver {
   }
 
   async saveInProgress(life: InProgressLife): Promise<StoreResult> {
-    const { segmentSoFar, ...rest } = life;
+    const { segmentSoFar, companions, ...rest } = life;
     return this.write(
       this.keys.inProgress,
-      JSON.stringify({ ...rest, segmentSoFar: encodeSegment(segmentSoFar) }),
+      JSON.stringify({
+        ...rest,
+        segmentSoFar: encodeSegment(segmentSoFar),
+        ...(companions?.length
+          ? {
+              companions: companions.map(({ segmentSoFar, ...companion }) => ({
+                ...companion,
+                segmentSoFar: encodeSegment(segmentSoFar),
+              })),
+            }
+          : {}),
+      }),
     );
   }
 
@@ -257,6 +269,24 @@ async function loadInProgress(
     return undefined; // a lost in-progress life is acceptable; never block loading the mission
   }
   try {
+    const companions = Array.isArray(r.companions)
+      ? r.companions.flatMap((value: unknown) => {
+          if (typeof value !== 'object' || value === null) return [];
+          const companion = value as Record<string, unknown>;
+          if (typeof companion.soldierId !== 'string' || typeof companion.segmentSoFar !== 'string')
+            return [];
+          return [
+            {
+              soldierId: companion.soldierId,
+              segmentSoFar: decodeSegment(companion.segmentSoFar),
+              ...(typeof companion.spawnPointId === 'string'
+                ? { spawnPointId: companion.spawnPointId }
+                : {}),
+              ...(isRoleId(companion.roleId) ? { roleId: companion.roleId } : {}),
+            },
+          ];
+        })
+      : [];
     return {
       soldierId: r.soldierId,
       mode: r.mode,
@@ -264,6 +294,8 @@ async function loadInProgress(
       attemptFromTick: r.attemptFromTick,
       segmentSoFar: decodeSegment(r.segmentSoFar),
       ...(typeof r.spawnPointId === 'string' ? { spawnPointId: r.spawnPointId } : {}),
+      ...(isRoleId(r.roleId) ? { roleId: r.roleId } : {}),
+      ...(companions.length ? { companions } : {}),
     };
   } catch {
     return undefined;

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { CAMPAIGN_AUTOPILOT } from '../../content/tuning';
+import { stepField } from '../../sim/ai/field';
 import { lightningAge } from '../../sim/world/atmosphere';
 import { isWalkable } from '../../sim/world/nav';
 import { ARENA_SCENARIOS, judgeScenario } from '../arena-scenarios';
@@ -17,6 +19,7 @@ import {
   parseArenaConfig,
   runArena,
   runArenaBatch,
+  retuneArenaWorld,
   type ArenaConfig,
 } from '../arena';
 
@@ -231,4 +234,28 @@ describe('arena terrain, sizes and minefields', () => {
     expect(judgeScenario(even, 0.5, 0.5, new Map())).toBe(true);
     expect(judgeScenario(even, 0.9, 0.1, new Map())).toBe(false);
   });
+});
+
+it('uses the shared Autopilot combat tuning only for preset sides and updates it live', () => {
+  const setup = cfg(2, 2);
+  setup.left.preset = 'autopilot';
+  setup.autopilot = structuredClone(CAMPAIGN_AUTOPILOT);
+  setup.autopilot.tactics.allyOpportunityScale = 1;
+  const first = createArenaWorld(setup, 4);
+  expect(first.map.squads?.find((s) => s.id === 'left')?.autopilot).toBe(true);
+  expect(first.map.squads?.find((s) => s.id === 'right')?.autopilot).toBeUndefined();
+  stepField(first, []);
+  const changed = structuredClone(setup);
+  changed.autopilot!.tactics.allyOpportunityScale = 8;
+  const second = createArenaWorld(changed, 4);
+  stepField(second, []);
+  const opportunity = (world: typeof first, team: 'player' | 'enemy') =>
+    world.state.heat!.teams[team]!.world.v.reduce((sum, v, i) => sum + (i % 4 === 0 ? 0 : v), 0);
+  expect(opportunity(second, 'player')).toBeGreaterThan(opportunity(first, 'player'));
+  expect(opportunity(second, 'enemy')).toBe(opportunity(first, 'enemy'));
+  retuneArenaWorld(first, changed);
+  expect(first.tuning.autopilot?.tactics.allyOpportunityScale).toBe(8);
+  expect(parseArenaConfig(JSON.parse(JSON.stringify(changed)), cfg(1, 1)).autopilot).toEqual(
+    changed.autopilot,
+  );
 });

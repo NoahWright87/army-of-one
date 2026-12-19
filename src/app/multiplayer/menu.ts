@@ -1,6 +1,12 @@
 import { str } from '../../content/strings';
 import { el, injectStyle, setText } from '../../ui/dom';
-import { partyRoom } from './room';
+import { multiplayerAvailable, partyRoom } from './room';
+import {
+  autopilotCount,
+  partyAutopilots,
+  PARTY_MAX_PLAYERS,
+  setPartyAutopilots,
+} from './autopilot-room';
 
 const CSS = `
 .aoo-party { position: fixed; top: 44px; right: 112px; z-index: 25;
@@ -20,6 +26,10 @@ body.aoo-touch-mode .aoo-party form { right: auto; left: -146px; }
 .aoo-party form button { background: #34484a; color: inherit; cursor: pointer; }
 .aoo-party input { text-transform: uppercase; font-size: 16px; }
 .aoo-party p { margin: 0; }
+.aoo-party .bot-row { display: flex; gap: 6px; align-items: center; }
+.aoo-party .bot-row button { width: 44px; padding: 0; flex: none; }
+.aoo-party .bot-primary { display: flex; align-items: center; gap: 8px; }
+.aoo-party .bot-primary input { width: 22px; min-height: 22px; }
 .aoo-party .room-code { font: 700 20px ui-monospace, monospace; user-select: all; }
 .aoo-party .door-status { position: fixed; top: 102px; left: 50%; transform: translateX(-50%);
   padding: 8px 12px; border-radius: 6px; background: #20252c; text-align: center; pointer-events: none; }
@@ -40,6 +50,13 @@ export class PartyMenu {
   private readonly roomCode = el('p', 'room-code');
   private readonly status = el('p');
   private readonly doorStatus = el('p', 'door-status', str('duo.waitDoor'));
+  private readonly bots = el('div', 'bot-row');
+  private readonly botCount = el('p');
+  private readonly addBot = el('button', '', '+');
+  private readonly removeBot = el('button', '', '−');
+  private readonly primary = el('input');
+  private readonly botLabel = el('label', 'bot-primary');
+  private readonly botHint = el('p', '', str('duo.autopilotsNextMission'));
   private doorWaiting = false;
   private goToHq = false;
 
@@ -53,6 +70,24 @@ export class PartyMenu {
     this.root.hidden = this.doorStatus.hidden = true;
     this.form.id = 'aoo-party-options';
     this.toggle.type = this.create.type = this.leave.type = this.hq.type = 'button';
+    this.addBot.type = this.removeBot.type = 'button';
+    this.addBot.setAttribute('aria-label', str('duo.addAutopilot'));
+    this.removeBot.setAttribute('aria-label', str('duo.removeAutopilot'));
+    this.primary.type = 'checkbox';
+    this.botLabel.append(this.primary, document.createTextNode(str('duo.primaryAutopilot')));
+    this.bots.append(this.botCount, this.removeBot, this.addBot);
+    const change = (delta: number) => {
+      const settings = partyAutopilots();
+      setPartyAutopilots({
+        ...settings,
+        count: autopilotCount(settings.count + delta, this.room.code ? 2 : 1),
+      });
+      this.render();
+    };
+    this.addBot.onclick = () => change(1);
+    this.removeBot.onclick = () => change(-1);
+    this.primary.onchange = () =>
+      setPartyAutopilots({ ...partyAutopilots(), primary: this.primary.checked });
     this.toggle.setAttribute('aria-label', str('duo.title'));
     this.toggle.title = str('duo.title');
     this.toggle.setAttribute('aria-controls', this.form.id);
@@ -97,6 +132,9 @@ export class PartyMenu {
     this.form.append(
       this.roomCode,
       this.status,
+      this.bots,
+      this.botLabel,
+      this.botHint,
       this.create,
       this.code,
       this.join,
@@ -141,12 +179,24 @@ export class PartyMenu {
       this.openHq();
       return;
     }
-    this.create.hidden = this.join.hidden = this.code.hidden = !!code;
+    this.create.hidden = this.join.hidden = this.code.hidden = !!code || !multiplayerAvailable();
     this.leave.hidden = this.roomCode.hidden = !code;
-    this.hq.hidden = this.inHq || !code;
-    this.toggle.toggleAttribute('data-in-room', !!code);
+    const bots = partyAutopilots();
+    this.hq.hidden = this.inHq || (!code && !bots.count);
+    this.toggle.toggleAttribute('data-in-room', !!code || bots.count > 0);
+    const humans = code ? 2 : 1;
+    const count = autopilotCount(bots.count, humans);
+    this.bots.hidden = this.botHint.hidden = seat === 'guest';
+    this.botCount.textContent = str('duo.autopilots', {
+      count,
+      total: humans + count,
+      max: PARTY_MAX_PLAYERS,
+    });
+    this.removeBot.disabled = count === 0;
+    this.addBot.disabled = humans + count >= PARTY_MAX_PLAYERS;
+    this.primary.checked = bots.primary;
     setText(this.roomCode, code ? str('duo.room', { code }) : '');
-    this.status.hidden = !error && !code && this.inHq;
+    this.status.hidden = !error && !code && (this.inHq || !multiplayerAvailable());
     setText(
       this.status,
       error
