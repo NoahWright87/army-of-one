@@ -1789,6 +1789,16 @@ export class WorldRenderer {
         .setScale((o.radius * 2) / fitPx(key));
       if (!this.applyHitFlash(spr, o.id, this.now)) this.clearTint(spr);
       if (!o.destroyed) this.hpBar(o.x, o.y - o.radius - 12, 56, o.hp, o.maxHp);
+      if (o.regen !== undefined) {
+        // (HQ range) The refill ring, clockwise from 12 o'clock.
+        const g = this.overlayGfx;
+        g.lineStyle(3, 0x000000, 0.35);
+        g.strokeCircle(o.x, o.y, o.radius + 6);
+        g.lineStyle(3, 0x7dd3fc, 0.95);
+        g.beginPath();
+        g.arc(o.x, o.y, o.radius + 6, -Math.PI / 2, -Math.PI / 2 + o.regen * Math.PI * 2);
+        g.strokePath();
+      }
     }
   }
 

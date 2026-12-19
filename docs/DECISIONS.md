@@ -1229,6 +1229,45 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   saved ones are listed in the arena as *My arena maps*. Ones the owner hands over go in
   `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
 
+- **[D210] The HQ is an overview of areas you zoom into** (owner, 2026-12). `/` lands on the
+  title and a board of the base's real maps, drawn like the campaign map (you see each map's
+  outline before going in), split into areas: **Basic training**, the **Firing range**, the
+  **Command post** (indoor HQ: launch skirmishes and campaigns) and the **Workshop** (map editor).
+  Clicking an area shows a card (what it is, one button); the button flies into the area's map
+  with the campaign's own camera flight (`CampaignFlight`; the page loads in an iframe and its
+  first frame lines up with the board), and "← HQ" flies back out. The first
+  visit still goes straight to basic training. Areas are data (`src/content/hq-areas.ts`); the page
+  is `src/app/hq-main.ts`. For now the range and the command post are two entrances of the PHASE18
+  HQ map; [D211] replaced that with one map per area.
+
+- **[D211] The HQ is one base of five maps** (owner, 2026-12; answers [Q74]). The overview board
+  is one military base, with roads between its areas: **Basic Training** (left, tall), the
+  **Firing Range** (right, tall), and down the middle **Mission Command**, **Records** and the
+  **R&D Lab**. Each area is its own map, and you swap maps by going back to the board. The maps
+  are editor scenarios (`src/content/hq/*.json`) that the owner arranges by hand. They open in
+  the editor's library, and a map must keep its size so it fits its slot on the board.
+  - Every area starts you as a basic Rifleman and has an **EXIT** button back to the board.
+  - **HQ stations** are a new map piece (editor Props tab: campaign table, mission table,
+    projector, records desk, stats desk, lab terminal, build plaque, truck). Walk up to one and it
+    opens like a sign.
+  - **Mission Command:** picking a mission or the campaign opens the door at the top
+    (`mission-door`). Climb into the truck's bed and a **5 s countdown** runs; stepping out
+    resets it. In a party it only runs while everyone is in, and the truck says "1/2 players
+    ready". Then the truck drives north and the mission or campaign loads.
+  - **Records:** replays (projector), your records (desks) and stats ("COMING SOON").
+  - **R&D Lab:** the tools.
+  - **Firing Range:** a mission (`?mission=hq-range`) with the normal spawn screen. Its spawns are
+    the long-gun, indoor and vehicle ranges. Every class is free, there's no money and no echoes:
+    **Respawn** (or dying) starts over at the spawn screen. The tower and the wall walk are
+    optional firing positions. Practice targets **regenerate**: after 2 s without damage (or
+    lying down), a ring fills over 5 s and they're back at full health (`ObjectiveDef.regen`,
+    `tuning.objective.regen`).
+  - **The board** fills the screen like the campaign map: a small title, short one-word labels
+    (TRAINING, MISSIONS, RECORDS, R&D, RANGE), and the info card only when you tap an area. On a
+    phone it scrolls sideways, and a chip at the edge points to the areas off screen.
+  - Ladder ends must sit clear of raised edges; the editor's problem list says so.
+  - The PHASE18 walk-around HQ stays reachable at `?scene=hub&old=1`.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures

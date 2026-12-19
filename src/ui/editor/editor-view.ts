@@ -8,6 +8,7 @@
  * All edits go through `EditorModel` (undo, gestures); this file only turns pointer and keys into
  * model calls and draws. Plays the document in the real game via `actions.play`.
  */
+import { STATIONS, stationDef, type StationId } from '../../content/hq-stations';
 import type { ImageKey } from '../../content/assets';
 import { BLOCK_CELLS, EDGE_PRESETS, GROUND, GROUND_KINDS, PAINT_KINDS } from '../../content/ground';
 import { ROLES } from '../../content/roles';
@@ -241,6 +242,7 @@ function itemLayer(kind: ItemKind): Layer {
       return 'structures';
     case 'prop':
     case 'target':
+    case 'station':
       return 'props';
     case 'mist':
       return 'weather';
@@ -330,6 +332,7 @@ export class EditorView {
   private drawKind: DrawKind = 'wall';
   private material: CoverMaterial = 'sandbags';
   private propImage: ImageKey = 'hub_banner';
+  private stationId: StationId = 'campaign';
   private brushSize = 1;
   private hoverCell: Vec2 | null = null;
   private stroke: Gesture | null = null;
@@ -566,7 +569,29 @@ export class EditorView {
       );
       propGrid.append(button);
     }
-    panel('props').append(propGrid, eraser());
+    // [D211] HQ stations: furniture you use in the HQ areas.
+    const stationGrid = el('div', 'prop-grid');
+    for (const st of STATIONS) {
+      const button = this.button(st.labelKey, () => {
+        if (this.stroke) return;
+        this.stationId = st.id;
+        this.drawKind = 'station';
+        this.useTool('draw');
+      });
+      button.className = 'prop-tile';
+      button.prepend(this.thumbnail(st.image));
+      this.tools.set(
+        button,
+        () => this.tool === 'draw' && this.drawKind === 'station' && this.stationId === st.id,
+      );
+      stationGrid.append(button);
+    }
+    panel('props').append(
+      propGrid,
+      el('h2', '', str('editor.kind.station')),
+      stationGrid,
+      eraser(),
+    );
 
     // Weather: mist coats (painted, deepen by painting again) and ground-mist areas.
     const mist = el('div', 'row');
@@ -1778,6 +1803,17 @@ export class EditorView {
         return { kind: 'wall', rect };
       }
       case 'stamp': {
+        if (kind === 'station') {
+          const [w, h] = stationDef(this.stationId).tiles;
+          const at = { x: Math.round(last.x * 2) / 2, y: Math.round(last.y * 2) / 2 };
+          const rect: CellRect = [
+            Math.max(0, Math.min(world.x - w, at.x - w / 2)),
+            Math.max(0, Math.min(world.y - h, at.y - h / 2)),
+            w,
+            h,
+          ];
+          return { kind, rect, station: this.stationId };
+        }
         const image = kind === 'target' ? 'target_dummy' : this.propImage;
         const rect = stampRect(image, last, scenarioCellSize(this.model.block), world);
         return kind === 'target' ? { kind, rect } : { kind: 'prop', image, rect };
@@ -2156,6 +2192,8 @@ export class EditorView {
       }
     } else if (it.kind === 'prop' || it.kind === 'target') {
       image = this.art(it.kind === 'prop' ? it.image : 'target_dummy');
+    } else if (it.kind === 'station') {
+      image = this.art(stationDef(it.station).image);
     } else if (it.kind === 'ladder') {
       const a = { x: x + w * it.bottom[0], y: y + h * it.bottom[1] };
       const b = { x: x + w * it.top[0], y: y + h * it.top[1] };

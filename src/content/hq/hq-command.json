@@ -1,0 +1,80 @@
+{
+  "v": 4,
+  "id": "hq-command",
+  "name": "HQ: Mission Command",
+  "kind": "scenario",
+  "ground": [
+    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
+    "GGXXXXXXXXXXXXXXXCCCCXXXXXXXXXXXXXXXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXGG"
+  ],
+  "items": [
+    {
+      "priority": 0,
+      "id": "mission-door",
+      "kind": "gate",
+      "rect": [17, 8, 4, 0.5],
+      "open": false
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "truck",
+      "rect": [18, 1.5, 2, 4],
+      "id": "truck"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "campaign",
+      "rect": [17.5, 13, 3, 2],
+      "id": "campaign-table"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "missions",
+      "rect": [8, 14, 2, 1.5],
+      "id": "mission-table"
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "image": "hub_banner",
+      "rect": [15, 9, 8, 2],
+      "id": "prop-1"
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "at": [19, 23],
+      "id": "spawn"
+    }
+  ],
+  "groups": []
+}

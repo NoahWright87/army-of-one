@@ -1072,6 +1072,8 @@ export interface Tuning {
     maxHp: number;
     /** Default radius when the map doesn't give one. */
     radius: number;
+    /** (HQ range) Regenerating practice targets: quiet time, then the refill. */
+    regen: { waitSeconds: number; fillSeconds: number };
   };
   /** (05-a) Battlefield 2-style capture points ([D10]–[D12]). */
   capture: {
@@ -1925,6 +1927,7 @@ export const DEFAULT_TUNING: Tuning = {
   objective: {
     maxHp: 600, // TUNE
     radius: 40, // TUNE
+    regen: { waitSeconds: 2, fillSeconds: 5 }, // TUNE
   },
   capture: {
     radius: 110, // TUNE
@@ -2275,6 +2278,12 @@ export const PROJECTILE_VISUAL_TUNING = {
   snapDistance: 192, // TUNE discard jumps/teleports rather than drawing a line across the map
   grenadeShadowWidth: 12, // TUNE
   grenadeShadowHeightSpread: 0.1, // TUNE
+} as const;
+
+/** [D211] The HQ overview board. */
+export const HQ_OVERVIEW = {
+  /** How far past the screen the board may run (× the fitted size) before it stops growing. */
+  maxOverflow: 3, // TUNE
 } as const;
 
 export const CAMPAIGN_CAMERA = {

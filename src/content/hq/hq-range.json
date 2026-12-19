@@ -1,0 +1,385 @@
+{
+  "v": 4,
+  "id": "hq-range",
+  "name": "HQ: Firing range",
+  "kind": "scenario",
+  "ground": [
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGXXXXXXXXXXXXXXXXXXXXXXXXXXXXGGG",
+    "GGGXCCCCCCCCCCCCXCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCXCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCXCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCXCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCXCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCXCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCXCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCXCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXXXXXXXXXXXXCCCCXXXXXXXXXXXXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXCCCCCCCCCCCCCCCCCCCCCCCCCCXGGG",
+    "GGGXXXXXXXXXXXXCCCCXXXXXXXXXXXXGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHH"
+  ],
+  "items": [
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [4.7, 2.7, 0.6, 0.6],
+      "id": "target-1"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [11.7, 2.7, 0.6, 0.6],
+      "id": "target-2"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [21.7, 2.7, 0.6, 0.6],
+      "id": "target-3"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [28.7, 2.7, 0.6, 0.6],
+      "id": "target-4"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [7.7, 9.7, 0.6, 0.6],
+      "id": "target-5"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [16.7, 9.7, 0.6, 0.6],
+      "id": "target-6"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [25.7, 9.7, 0.6, 0.6],
+      "id": "target-7"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [4.7, 17.7, 0.6, 0.6],
+      "id": "target-8"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [12.7, 17.7, 0.6, 0.6],
+      "id": "target-9"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [20.7, 17.7, 0.6, 0.6],
+      "id": "target-10"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [28.7, 17.7, 0.6, 0.6],
+      "id": "target-11"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [3, 26, 2.5, 0.4],
+      "id": "cover-12"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "crate",
+      "rect": [8, 25.6, 0.8, 0.8],
+      "id": "cover-13"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "fence",
+      "rect": [12, 26, 2.5, 0.2],
+      "id": "cover-14"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [20, 26, 2.2, 0.3],
+      "id": "cover-15"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "window",
+      "rect": [24, 26, 2.2, 0.3],
+      "id": "cover-16"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "bunkerWindow",
+      "rect": [28, 26, 2.2, 0.3],
+      "id": "cover-17"
+    },
+    {
+      "priority": 0,
+      "id": "tower",
+      "kind": "raised",
+      "rect": [15.5, 22, 3, 3]
+    },
+    {
+      "priority": 0,
+      "id": "tower-n",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [15.5, 22, 3, 0.25],
+      "firingSurface": "tower",
+      "bullet": 0.4
+    },
+    {
+      "priority": 0,
+      "id": "tower-w",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [15.5, 22, 0.25, 3],
+      "firingSurface": "tower",
+      "bullet": 0.4
+    },
+    {
+      "priority": 0,
+      "id": "tower-e",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [18.25, 22, 0.25, 3],
+      "firingSurface": "tower",
+      "bullet": 0.4
+    },
+    {
+      "priority": 0,
+      "kind": "ladder",
+      "rect": [16.5, 24.4, 1, 2],
+      "bottom": [0.5, 0.9],
+      "top": [0.5, 0.1],
+      "id": "ladder-18"
+    },
+    {
+      "priority": 0,
+      "id": "walk",
+      "kind": "raised",
+      "rect": [3, 21, 5, 1]
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "rect": [3, 20.75, 5, 0.25],
+      "firingSurface": "walk",
+      "id": "wall-19"
+    },
+    {
+      "priority": 0,
+      "kind": "ladder",
+      "rect": [7, 21.4, 1, 2],
+      "bottom": [0.5, 0.9],
+      "top": [0.5, 0.1],
+      "id": "ladder-20"
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "at": [17, 29],
+      "name": "hq.spawn.longGuns",
+      "id": "spawn-long-guns"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [7.7, 38.7, 0.6, 0.6],
+      "id": "target-21"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [24.7, 39.7, 0.6, 0.6],
+      "id": "target-22"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [9.7, 49.7, 0.6, 0.6],
+      "id": "target-23"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [21.7, 51.7, 0.6, 0.6],
+      "id": "target-24"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [16.7, 48.7, 0.6, 0.6],
+      "id": "target-25"
+    },
+    {
+      "priority": 0,
+      "kind": "roof",
+      "rect": [3, 35, 28, 11],
+      "id": "roof-26"
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "at": [17, 61],
+      "name": "hq.spawn.indoor",
+      "id": "spawn-indoor"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [5.7, 67.7, 0.6, 0.6],
+      "id": "target-27"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [16.7, 66.7, 0.6, 0.6],
+      "id": "target-28"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [27.7, 68.7, 0.6, 0.6],
+      "id": "target-29"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [10.7, 73.7, 0.6, 0.6],
+      "id": "target-30"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [22.7, 74.7, 0.6, 0.6],
+      "id": "target-31"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [5, 72, 3, 0.4],
+      "id": "cover-32"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [15, 72, 3, 0.3],
+      "id": "cover-33"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "crate",
+      "rect": [26, 71.5, 0.8, 0.8],
+      "id": "cover-34"
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "at": [17, 92],
+      "name": "hq.spawn.vehicles",
+      "id": "spawn-vehicles"
+    }
+  ],
+  "groups": []
+}

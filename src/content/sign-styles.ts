@@ -66,6 +66,13 @@ export const SIGN_KINDS = {
   tv: { post: 'sign_tv', frame: 'plain' },
   trophy: { post: 'sign_trophy', frame: 'wood' },
   guns: { post: 'sign_gun_table', frame: 'plate' },
+  // [D211] HQ stations.
+  campaignTable: { post: 'campaign_table', frame: 'wood' },
+  missionTable: { post: 'mission_table', frame: 'plate' },
+  projector: { post: 'projector', frame: 'plain' },
+  recordsDesk: { post: 'records_desk', frame: 'clipboard' },
+  statsDesk: { post: 'stats_desk', frame: 'clipboard' },
+  labTerminal: { post: 'lab_terminal', frame: 'plain' },
 } as const satisfies Record<string, SignKind>;
 
 export type SignKindId = keyof typeof SIGN_KINDS;

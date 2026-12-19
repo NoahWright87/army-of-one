@@ -219,6 +219,7 @@ export interface Content {
   ladders: LadderDef[];
   scenery: { image: ImageKey; rect: Rect }[];
   objectives: ObjectiveDef[];
+  stations: NonNullable<MapDef['stations']>;
 }
 
 export function emptyContent(): Content {
@@ -240,13 +241,17 @@ export function emptyContent(): Content {
     ladders: [],
     scenery: [],
     objectives: [],
+    stations: [],
   };
 }
 
 /** The optional `MapDef` fields from `acc` that have anything in them. */
 export function extraContent(
   acc: Content,
-): Pick<MapDef, 'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'objectives' | 'roofs'> {
+): Pick<
+  MapDef,
+  'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'objectives' | 'roofs' | 'stations'
+> {
   return {
     ...(acc.roofs.length ? { roofs: acc.roofs } : {}),
     ...(acc.raisedGround.length ? { raisedGround: acc.raisedGround } : {}),
@@ -254,6 +259,7 @@ export function extraContent(
     ...(acc.ladders.length ? { ladders: acc.ladders } : {}),
     ...(acc.scenery.length ? { scenery: acc.scenery } : {}),
     ...(acc.objectives.length ? { objectives: acc.objectives } : {}),
+    ...(acc.stations.length ? { stations: acc.stations } : {}),
   };
 }
 
@@ -328,6 +334,9 @@ export function addBlockContent(
           break;
         case 'prop':
           acc.scenery.push({ image: it.image, rect: rect(it.rect) });
+          break;
+        case 'station':
+          acc.stations.push({ id: id(it.id), station: it.station, rect: rect(it.rect) });
           break;
         case 'ladder': {
           const r = rect(it.rect);

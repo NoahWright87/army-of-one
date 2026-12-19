@@ -1,0 +1,78 @@
+{
+  "v": 4,
+  "id": "hq-records",
+  "name": "HQ: Records",
+  "kind": "scenario",
+  "ground": [
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
+    "GGXXXXXXXXXXXXXXXCCCCXXXXXXXXXXXXXXXGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  "items": [
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "replays",
+      "rect": [18.5, 5, 1, 1],
+      "id": "projector"
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "image": "sign_tv",
+      "rect": [16, 2, 6, 1],
+      "id": "prop-1"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "records",
+      "rect": [6, 10, 2, 1],
+      "id": "records-desk-1"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "records",
+      "rect": [6, 14, 2, 1],
+      "id": "records-desk-2"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "stats",
+      "rect": [30, 10, 2, 1],
+      "id": "stats-desk"
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "at": [19, 20],
+      "id": "spawn"
+    }
+  ],
+  "groups": []
+}

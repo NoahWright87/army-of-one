@@ -676,6 +676,37 @@ function signRecipes() {
       r.shape(circle(76, 30, 4), '#4f5a34', OUT, 1.5);
       return r.shape(circle(66, 32, 4), '#4f5a34', OUT, 1.5);
     },
+    // [D211] HQ stations: plain boxes until the real art arrives.
+    campaign_table: (r: Raster) => {
+      r.shape(box(96, 64, 90, 58, 6), '#6b4a2b', OUT, 3);
+      return r.paint(box(96, 64, 72, 42, 2), '#8fa36a');
+    },
+    mission_table: (r: Raster) => {
+      r.shape(box(64, 48, 58, 40, 4), '#596068', OUT, 3);
+      return r.paint(box(64, 48, 40, 26, 2), '#d8cfa8');
+    },
+    projector: (r: Raster) => {
+      r.shape(box(32, 36, 20, 16, 3), '#2b2f36', OUT, 2.5);
+      r.shape(circle(22, 18, 8), '#555b63', OUT, 2);
+      return r.shape(circle(42, 18, 8), '#555b63', OUT, 2);
+    },
+    records_desk: (r: Raster) => {
+      r.shape(box(64, 32, 60, 26, 3), '#7a5a3a', OUT, 2.5);
+      return r.paint(box(44, 30, 14, 10, 1), '#e8e0c8');
+    },
+    stats_desk: (r: Raster) => {
+      r.shape(box(64, 32, 60, 26, 3), '#5a4a3a', OUT, 2.5);
+      return r.paint(box(84, 30, 16, 12, 1), '#9fc3e8');
+    },
+    lab_terminal: (r: Raster) => {
+      r.shape(box(64, 32, 60, 26, 3), '#4c5560', OUT, 2.5);
+      return r.paint(box(64, 30, 18, 14, 2), '#5fd16a');
+    },
+    hq_truck: (r: Raster) => {
+      r.shape(box(48, 36, 36, 30, 6), '#4f5a34', OUT, 3);
+      r.shape(box(48, 122, 42, 64, 4), '#5d6a3e', OUT, 3);
+      return r.paint(box(48, 122, 34, 56, 2), '#3d4628');
+    },
     hub_banner: (r: Raster) => {
       r.shape(box(256, 64, 248, 56, 4), '#4f5a34', OUT, 3);
       r.paint(box(256, 64, 238, 46, 2), hex('#3d4628', 0.8));
