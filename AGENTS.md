@@ -241,7 +241,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   editor picks parachute (default) / run in / road / beach, a width and gaps, and an entry line.
   Spawn points carry it as `arrival`; rides seat 4 (truck) / 6 (boat), fill front to back and come
   a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
-  (greyed out on the respawn screen). Try it: Play the river mouth block (beach). Hand-built maps
+  (greyed out on the respawn screen). Try it: `?mission=arrivals&go=1` (one spawn of each kind, no enemies, shoot the bunker to win), or Play the river mouth block (beach). Hand-built maps
   without `arrival` are unchanged.
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random

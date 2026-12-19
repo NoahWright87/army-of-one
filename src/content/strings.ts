@@ -125,6 +125,11 @@ export const STRINGS = {
 
   // Maps and spawn points
   'map.testRange.name': 'Test Range',
+  'map.arrivals.name': 'Arrivals test',
+  'spawn.arrivals.beach': 'Beach',
+  'spawn.arrivals.road': 'Road',
+  'spawn.arrivals.run': 'Run in',
+  'spawn.arrivals.parachute': 'Parachute',
   'map.gallery.name': 'Gallery',
   'spawn.west': 'West',
   'spawn.south': 'South',
