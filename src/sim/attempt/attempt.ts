@@ -75,6 +75,15 @@ export interface AttemptParty {
   input(id: SoldierId, tick: Tick): SoldierInput | undefined;
 }
 
+/** Teammates controlled in this world and recorded along with the primary life. */
+export interface LocalCompanions {
+  lives: readonly LiveSpec[];
+  input(world: World, id: SoldierId, view: WorldView): SoldierInput | null;
+  end?(id: SoldierId, tick: Tick): void;
+  /** Plan replacements from the current simulation, before echoes reach their open endpoints. */
+  replenish?(attempt: Attempt): readonly LiveSpec[];
+}
+
 export interface AttemptParams {
   map: MapDef;
   tuning: Tuning;
@@ -95,6 +104,7 @@ export interface AttemptParams {
    */
   tape?: Tape;
   party?: AttemptParty;
+  localCompanions?: LocalCompanions;
 }
 
 export interface TickResult {
@@ -117,6 +127,7 @@ export interface AttemptResult {
   observation: AttemptObservation;
   /** The live soldier's new segment; null if control never began (or no live soldier). */
   liveSegment: RecordingSegment | null;
+  companionSegments: { live: LiveSpec; segment: RecordingSegment }[];
   /** Set if the chosen deployment became impossible during the fast-forward/lead-in. */
   historyShifted: HistoryShift | null;
   /** World at the last simulated tick (committed to the store): a resolve pass starts here. */
@@ -146,9 +157,15 @@ export class Attempt {
   private drift: string | null = null;
   private readonly party?: AttemptParty;
   private readonly companions = new Set<SoldierId>();
+  private readonly localCompanions?: LocalCompanions;
+  private readonly companionRecorders = new Map<
+    SoldierId,
+    { live: LiveSpec; recorder: Recorder; ended?: SegmentEndReason }
+  >();
 
   constructor(p: AttemptParams) {
     this.party = p.party;
+    this.localCompanions = p.localCompanions;
     this.kind = p.kind ?? 'attempt';
     this.truth = p.tape ?? null;
     this.attemptNumber = p.attempt;
@@ -218,9 +235,15 @@ export class Attempt {
       moveUncontrolled: this.echoes.hooks.moveUncontrolled!,
       actUncontrolled: this.echoes.hooks.actUncontrolled!,
       afterMovement: (w) => {
-        if (!this.controlling || !this.recorder) return;
-        const s = getSoldier(w, this.recorder.soldierId);
-        if (s?.alive) this.recorder.recordPose(s, w.state.tick);
+        if (this.controlling && this.recorder) {
+          const s = getSoldier(w, this.recorder.soldierId);
+          if (s?.alive) this.recorder.recordPose(s, w.state.tick);
+        }
+        for (const { recorder, ended } of this.companionRecorders.values()) {
+          if (ended) continue;
+          const s = getSoldier(w, recorder.soldierId);
+          if (s?.alive) recorder.recordPose(s, w.state.tick);
+        }
       },
     };
 
@@ -249,6 +272,10 @@ export class Attempt {
     return this.tape.drain();
   }
 
+  performanceFrames(): TapeFrame[] {
+    return this.tape.preview(this.view());
+  }
+
   /** Ground events already simulated before the live scene attaches. */
   get preparedGroundEvents() {
     return this.tape.groundEvents;
@@ -266,6 +293,10 @@ export class Attempt {
   /** The live soldier's id (also during its lead-in, before it exists). */
   get liveSoldierId(): SoldierId | null {
     return this.live?.soldierId ?? null;
+  }
+
+  get localLives(): readonly LiveSpec[] {
+    return [...this.companionRecorders.values()].map((item) => item.live);
   }
 
   liveSoldier(): SoldierState | undefined {
@@ -310,8 +341,11 @@ export class Attempt {
   }
 
   view(): WorldView {
-    const view = getView(this.world, this.party ? (this.liveSoldierId ?? '') : undefined);
-    if (this.party) {
+    const view = getView(
+      this.world,
+      this.party || this.localCompanions ? (this.liveSoldierId ?? '') : undefined,
+    );
+    if (this.party || this.localCompanions) {
       for (const soldier of view.soldiers) {
         if (
           soldier.id !== this.liveSoldierId &&
@@ -330,6 +364,8 @@ export class Attempt {
   /** Advances one tick. `input` is ignored until `controlFromTick`. */
   step(input: SoldierInput = IDLE_INPUT): TickResult {
     if (this.finished) throw new Error('Attempt already finished');
+    // A host can publish its local teammates while the remote player is in the deployment hold.
+    if (this.party) this.activateCompanions(this.tick);
     const inputs = new Map<SoldierId, SoldierInput>();
     const live = this.liveSoldier();
     const controlled = this.controlling && !!live?.alive && live.controllable;
@@ -350,10 +386,28 @@ export class Attempt {
         }
       }
     }
+    if (controlled && this.localCompanions) {
+      let view: WorldView | undefined;
+      for (const { recorder, ended } of this.companionRecorders.values()) {
+        const soldier = getSoldier(this.world, recorder.soldierId);
+        if (ended || !soldier?.alive) continue;
+        const next = this.localCompanions.input(this.world, soldier.id, (view ??= this.view()));
+        if (next) inputs.set(soldier.id, next);
+        else this.endCompanion(soldier.id, 'stepOut');
+      }
+    }
     const events = step(this.world, inputs, this.hooks);
     if (this.recorder && controlled) {
       this.recorder.recordEvents(events, this.world);
       this.recorder.recordStance(live);
+    }
+    for (const { recorder, ended } of this.companionRecorders.values()) {
+      if (ended) continue;
+      const soldier = getSoldier(this.world, recorder.soldierId);
+      if (!soldier) continue;
+      recorder.recordEvents(events, this.world);
+      recorder.recordStance(soldier);
+      if (!soldier.alive) this.endCompanion(soldier.id, 'death');
     }
     this.obs.ingest(this.world, events);
     this.echoes.syncDeaths(this.world);
@@ -397,10 +451,19 @@ export class Attempt {
     return this.recorder?.segment('suspended') ?? null;
   }
 
+  companionSegmentsSoFar(): AttemptResult['companionSegments'] {
+    return [...this.companionRecorders.values()].flatMap(({ live, recorder, ended }) => {
+      const segment = recorder.segment(ended ?? 'suspended');
+      return segment ? [{ live, segment }] : [];
+    });
+  }
+
   /** The observation so far (resolve passes report these progressively). */
   observationSoFar(endReason: AttemptObservation['endReason']): AttemptObservation {
     this.obs.ingestTransitions(this.echoes.drainTransitions());
-    return this.obs.build(this.world, this.echoes, endReason, this.live?.soldierId);
+    return this.obs.build(this.world, this.echoes, endReason, this.live?.soldierId, [
+      ...this.companionRecorders.keys(),
+    ]);
   }
 
   /**
@@ -419,9 +482,17 @@ export class Attempt {
           : this.live && this.controlling && !this.liveSoldier()?.alive
             ? 'death'
             : 'suspended');
+    for (const { recorder, ended } of this.companionRecorders.values()) {
+      if (!ended)
+        this.endCompanion(
+          recorder.soldierId,
+          reason === 'missionComplete' ? 'missionComplete' : 'stepOut',
+        );
+    }
     const observation = this.observationSoFar(reason);
     const segReason: SegmentEndReason = reason === 'resolved' ? 'suspended' : reason;
     const liveSegment = this.recorder?.segment(segReason) ?? null;
+    const companionSegments = this.companionSegmentsSoFar();
     const endSnapshot = this.takeSnapshot();
     this.tape.onTick(this.tick, [], () => this.view(), true);
     this.snapshots.stage(endSnapshot);
@@ -431,7 +502,13 @@ export class Attempt {
       toTick: this.tick,
     });
     this.finished = true;
-    return { observation, liveSegment, historyShifted: this.shifted, endSnapshot };
+    return {
+      observation,
+      liveSegment,
+      companionSegments,
+      historyShifted: this.shifted,
+      endSnapshot,
+    };
   }
 
   /** Throws the attempt away without touching the snapshot store's valid set. */
@@ -508,8 +585,14 @@ export class Attempt {
   }
 
   private activateCompanions(tick: Tick): void {
-    if (!this.party) return;
-    for (const { live, until } of this.party.companions()) {
+    if (!this.party && !this.localCompanions) return;
+    if (this.controlling && !this.isOver()) this.localCompanions?.replenish?.(this);
+    const local = this.controlling && !this.isOver() ? (this.localCompanions?.lives ?? []) : [];
+    const plans: Companion[] = [
+      ...(this.party?.companions() ?? []),
+      ...local.map((live) => ({ live })),
+    ];
+    for (const { live, until } of plans) {
       if (live.soldierId === this.liveSoldierId || this.companions.has(live.soldierId)) continue;
       if (until !== undefined && tick >= until) continue;
       if (live.mode === 'new') {
@@ -525,7 +608,21 @@ export class Attempt {
         if (tick !== live.controlFromTick || !echo || !this.releaseEcho(live.soldierId)) continue;
       }
       this.companions.add(live.soldierId);
+      if (local.includes(live)) {
+        const recorder = new Recorder(live.soldierId);
+        if (live.mode === 'new') recorder.recordPose(getSoldier(this.world, live.soldierId)!, tick);
+        this.companionRecorders.set(live.soldierId, { live, recorder });
+      }
     }
+  }
+
+  private endCompanion(id: SoldierId, reason: SegmentEndReason): void {
+    const recorded = this.companionRecorders.get(id);
+    if (!recorded || recorded.ended) return;
+    recorded.ended = reason;
+    this.localCompanions?.end?.(id, this.tick);
+    const soldier = getSoldier(this.world, id);
+    if (soldier?.alive && reason === 'stepOut') applyFlags(soldier, 'static');
   }
 
   private handOver(): void {

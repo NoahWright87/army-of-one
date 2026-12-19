@@ -9,7 +9,13 @@ import type { MapDef } from '../sim/world/map';
 import { MemoryStore } from '../persistence/storage';
 import type { InputSource } from '../render/input/input-source';
 import { findAutoLife, pickOption, type AutoLife } from './autoplay-lives';
-import { GameController, type BattleHost, type GameEvent, type GameOptions } from './game';
+import {
+  GameController,
+  type BattleHost,
+  type GameAdapters,
+  type GameEvent,
+  type GameOptions,
+} from './game';
 import { HeadlessBattleHost, ManualClock, RecordingUi } from './headless';
 import type { LiveRun } from './live-run';
 import { createInlineResolveRunner } from './resolve-runner';
@@ -47,6 +53,7 @@ export interface HarnessOptions {
   options?: Partial<GameOptions>;
   /** (06-c) Give the clock a `nowMs()` (the manual clock's time) for the spinner estimate. */
   clockNow?: boolean;
+  localCompanions?: GameAdapters['localCompanions'];
 }
 
 export function createHarness(o: HarnessOptions = {}): Harness {
@@ -75,6 +82,7 @@ export function createHarness(o: HarnessOptions = {}): Harness {
       o.resolveSlice ?? 600,
     ),
     options: { resolvePace: () => null, resumeOnReload: true, ...o.options },
+    localCompanions: o.localCompanions,
     log: (m) => logs.push(m),
     onEvent: (e) => {
       events.push(e);

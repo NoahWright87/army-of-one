@@ -301,6 +301,13 @@ export interface InProgressLife {
   roleId?: RoleId;
   /** (PHASE25, additive) A 'new' life's arrival ticket. */
   arrival?: ArrivalTicket;
+  /** Other locally controlled lives, checkpointed at the primary player's tick. */
+  companions?: {
+    soldierId: SoldierId;
+    spawnPointId?: SpawnPointId;
+    roleId?: RoleId;
+    segmentSoFar: RecordingSegment;
+  }[];
 }
 
 export interface MissionState {

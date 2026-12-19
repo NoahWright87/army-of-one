@@ -12,7 +12,7 @@ import { deriveSpawnOptions, spawnRules } from '../../timeline/spawn-options';
 import { applyObservation } from '../../timeline/truth';
 import { emptyMission } from '../game';
 import type { ResolveRunner } from '../resolve-runner';
-import { type PartyRoom, type Seat } from './room';
+import type { Envelope, Seat } from './room';
 import { decodeSegment, encodeSegment } from '../../persistence/codec/segment-codec';
 
 const JOIN_MIN = TICKS_PER_SECOND * 0.75;
@@ -20,13 +20,14 @@ const JOIN_MAX = TICKS_PER_SECOND * 5;
 const INPUT_INTERVAL = 4;
 const INPUT_TIMEOUT = 30;
 const MAX_TICK = TICKS_PER_SECOND * 60 * 40;
-const SEATS = ['host', 'guest'] as const;
+const BATTLE_SEATS = ['host', 'guest'] as const;
+type BattleSeat = Seat;
 
 interface Plan {
   id: number;
   branch: number;
   revision: number;
-  seat: Seat;
+  seat: BattleSeat;
   option: SpawnOption;
   live: LiveSpec;
   group: number;
@@ -44,6 +45,7 @@ interface Activity {
   samples: Sample[];
   ready: boolean;
   end?: number;
+  companions: Map<string, { live: LiveSpec; samples: Sample[]; end?: number }>;
 }
 
 interface SpawnPick {
@@ -61,7 +63,15 @@ export interface PartyDeployment {
   catchUpTo(): number | null;
   prepared(): void;
   input(tick: number, input: SoldierInput): void;
-  finish(tick: number, segment: RecordingSegment | null): void;
+  allocateCompanionId?(): string;
+  addCompanions?(lives: readonly LiveSpec[]): void;
+  companionInput?(id: string, tick: number, input: SoldierInput): void;
+  companionEnd?(id: string, tick: number): void;
+  finish(
+    tick: number,
+    segment: RecordingSegment | null,
+    companions?: { live: LiveSpec; segment: RecordingSegment }[],
+  ): void;
 }
 
 export interface BattlePartyHooks {
@@ -126,22 +136,27 @@ export function rebuildPartyHistory(
   });
 }
 
-type BattleRoom = Pick<
-  PartyRoom,
-  'seat' | 'paired' | 'watch' | 'subscribe' | 'connect' | 'send' | 'sendPacked'
->;
+export interface BattleRoom {
+  readonly seat: BattleSeat | undefined;
+  readonly paired: boolean;
+  watch(fn: () => void): () => void;
+  subscribe(fn: (message: Envelope) => void): () => void;
+  connect(): void;
+  send(scope: string, type: string, data?: unknown): void;
+  sendPacked(scope: string, type: string, data: unknown): Promise<void>;
+}
 
 export class BattleParty {
   private state: MissionState;
   private histories = new Map<number, MissionState>();
-  private picks = new Map<Seat, SpawnPick>();
-  private active = new Map<Seat, Activity>();
+  private picks = new Map<BattleSeat, SpawnPick>();
+  private active = new Map<BattleSeat, Activity>();
   private activities = new Map<number, Activity>();
   private starts = new Map<number, number>();
   private serial = 0;
-  private soldier = { host: 1, guest: 2 };
+  private soldier = new Map<BattleSeat, number>();
   private hostBusy = false;
-  private present = false;
+  private present = new Set<BattleSeat>();
   private helloSent = false;
   private commits = Promise.resolve();
   private unsubscribe: () => void;
@@ -159,7 +174,8 @@ export class BattleParty {
     this.state = emptyMission(map.id, map.rev);
     this.histories.set(0, this.state);
     this.unsubscribe = room.subscribe((msg) => {
-      if (msg.scope === scope) this.receive(msg.type, msg.data);
+      if (msg.scope === scope)
+        this.receive(msg.type, msg.data, this.seat === 'host' ? 'guest' : 'host');
     });
     this.unwatch = room.watch(() => this.presence());
     room.connect();
@@ -177,24 +193,32 @@ export class BattleParty {
     this.hooks = undefined;
   }
 
-  get seat(): Seat {
+  get seat(): BattleSeat {
     return this.room.seat!;
+  }
+  private get members(): readonly BattleSeat[] {
+    return BATTLE_SEATS;
   }
   get waiting(): boolean {
     return this.localPick;
   }
   get ready(): boolean {
-    return this.room.paired && this.present;
+    return (
+      this.room.paired &&
+      (this.seat === 'host'
+        ? this.members.every((seat) => seat === 'host' || this.present.has(seat))
+        : this.present.has('host'))
+    );
   }
 
   get teammateTick(): number | null {
-    const peer = this.active.get(this.seat === 'host' ? 'guest' : 'host');
+    const peer = [...this.active.values()].find((activity) => activity.plan.seat !== this.seat);
     return peer?.samples.at(-1)?.tick ?? null;
   }
 
   owns(id: string, seat = this.seat): boolean {
     const n = Number(id.slice(1));
-    return n % 2 === (seat === 'host' ? 1 : 0);
+    return (n - 1) % this.members.length === this.members.indexOf(seat);
   }
 
   choose(option: SpawnOption, role: RoleId): void {
@@ -207,7 +231,8 @@ export class BattleParty {
 
   private presence(): void {
     if (!this.room.paired) {
-      this.present = this.helloSent = false;
+      this.present.clear();
+      this.helloSent = false;
       this.localPick = false;
       this.picks.clear();
     } else if (this.hooks && !this.helloSent) {
@@ -216,47 +241,71 @@ export class BattleParty {
     }
   }
 
-  private receive(type: string, data: unknown): void {
+  private receive(type: string, data: unknown, sender: BattleSeat): void {
+    if (!this.members.includes(sender) || sender === this.seat) return;
     switch (type) {
       case 'hello':
-        this.present = true;
+        this.present.add(sender);
         this.room.send(this.scope, 'welcome');
         break;
       case 'welcome':
-        this.present = true;
+        this.present.add(sender);
         break;
       case 'pick':
-        if (this.seat === 'host') this.select('guest', data as SpawnPick);
+        if (this.seat === 'host') this.select(sender, data as SpawnPick);
         break;
       case 'grant':
-        if (this.seat === 'guest') this.grant(data as Plan[]);
+        if (this.seat !== 'host' && sender === 'host') this.grant(data as Plan[]);
         break;
       case 'prepared':
-        if (this.seat === 'host') this.prepared('guest', Number(data));
+        if (this.seat === 'host') this.prepared(sender, Number(data));
         break;
       case 'start':
-        if (this.seat === 'guest') this.start(Number(data));
+        if (this.seat !== 'host' && sender === 'host') this.start(Number(data));
         break;
       case 'input': {
         const packet = data as { id: number; sample: Sample };
-        this.sample(this.seat === 'host' ? 'guest' : 'host', packet.id, packet.sample);
+        this.sample(sender, packet.id, packet.sample);
+        break;
+      }
+      case 'companionPlan': {
+        if (sender !== 'host' || this.seat === 'host') break;
+        const packet = data as { id: number; lives: LiveSpec[] };
+        const activity = this.activities.get(packet.id);
+        if (activity?.plan.seat === sender) this.addCompanions(activity, packet.lives);
+        break;
+      }
+      case 'companionInput': {
+        if (sender !== 'host' || this.seat === 'host') break;
+        const packet = data as { id: number; soldierId: string; sample: Sample };
+        const activity = this.activities.get(packet.id);
+        if (activity?.plan.seat === sender)
+          this.sampleCompanion(activity, packet.soldierId, packet.sample);
+        break;
+      }
+      case 'companionEnd': {
+        if (sender !== 'host' || this.seat === 'host') break;
+        const packet = data as { id: number; soldierId: string; tick: number };
+        const companion = this.activities.get(packet.id)?.companions.get(packet.soldierId);
+        if (companion) companion.end = packet.tick;
         break;
       }
       case 'finish':
-        if (this.seat === 'host') this.finish('guest', data as Finished);
+        if (this.seat === 'host') this.finish(sender, data as Finished);
         break;
       case 'end':
-        if (this.seat === 'guest') {
+        if (this.seat !== 'host' && sender === 'host') {
           const end = data as Finished;
           const activity = this.activities.get(end.id);
           if (activity) this.markEnded(activity, end.tick);
         }
         break;
       case 'history':
-        if (this.seat === 'guest') this.acceptHistory(data as MissionState);
+        if (this.seat !== 'host' && sender === 'host') this.acceptHistory(data as MissionState);
         break;
       case 'repick':
-        if (this.seat === 'guest') this.repick();
+        if (this.seat !== 'host' && sender === 'host' && (!data || data === this.seat))
+          this.repick();
         break;
     }
   }
@@ -272,7 +321,7 @@ export class BattleParty {
     );
   }
 
-  private select(seat: Seat, pick: SpawnPick): void {
+  private select(seat: BattleSeat, pick: SpawnPick): void {
     if (this.active.has(seat) || !pick?.option) return;
     this.picks.set(seat, pick);
     this.schedule();
@@ -280,8 +329,8 @@ export class BattleParty {
 
   private schedule(): void {
     if (!this.room.paired || this.hostBusy || this.state.completed) return;
-    const ready = SEATS.filter((seat) => this.picks.has(seat));
-    if (!ready.length || (!this.active.size && ready.length !== 2)) return;
+    const ready = this.members.filter((seat) => this.picks.has(seat));
+    if (!ready.length || (!this.active.size && ready.length !== this.members.length)) return;
 
     const options = this.options(this.state);
     for (const seat of ready) {
@@ -293,20 +342,28 @@ export class BattleParty {
       ) {
         this.picks.delete(seat);
         if (seat === 'host') this.repick();
-        else this.room.send(this.scope, 'repick');
+        else this.room.send(this.scope, 'repick', seat);
         return;
       }
     }
 
     const group = ++this.serial;
-    const together = ready.length === 2;
+    const together = ready.length > 1;
     const common =
       together &&
-      spawnTick(this.picks.get('host')!.option) === spawnTick(this.picks.get('guest')!.option);
+      ready.every(
+        (seat) =>
+          spawnTick(this.picks.get(seat)!.option) === spawnTick(this.picks.get(ready[0]!)!.option),
+      );
     const plans = ready.map((seat): Plan => {
       const pick = this.picks.get(seat)!;
       this.picks.delete(seat);
-      const other = this.active.get(seat === 'host' ? 'guest' : 'host');
+      const other = [...this.active.values()].find(
+        ({ plan, samples }) =>
+          plan.seat !== seat &&
+          samples.length &&
+          canJoinRun(samples.at(-1)!.tick, spawnTick(pick.option)),
+      );
       const base = other && this.histories.get(other.plan.revision);
       const at = other?.samples.at(-1)?.tick;
       const join =
@@ -350,15 +407,15 @@ export class BattleParty {
     this.grant(plans);
   }
 
-  private allocateSoldier(seat: Seat): string {
-    const id = this.soldier[seat];
-    this.soldier[seat] += 2;
+  private allocateSoldier(seat: BattleSeat): string {
+    const id = this.soldier.get(seat) ?? this.members.indexOf(seat) + 1;
+    this.soldier.set(seat, id + this.members.length);
     return `S${id}`;
   }
 
   private grant(plans: Plan[]): void {
     for (const plan of plans) {
-      const activity = { plan, samples: [], ready: false };
+      const activity: Activity = { plan, samples: [], ready: false, companions: new Map() };
       this.active.set(plan.seat, activity);
       this.activities.set(plan.id, activity);
     }
@@ -371,6 +428,7 @@ export class BattleParty {
     }
     this.localPick = false;
     let last: Sample | undefined;
+    const owned = this.activities.get(own.id)!;
     this.hooks?.deploy({
       option: own.option,
       live: own.live,
@@ -378,15 +436,26 @@ export class BattleParty {
       together: own.together,
       simulation: {
         companions: () =>
-          this.othersOnBranch(own).map(({ plan, end }) => ({ live: plan.live, until: end })),
+          this.othersOnBranch(own).flatMap(({ plan, end, companions }) => [
+            { live: plan.live, until: end },
+            ...[...companions.values()].map((companion) => ({
+              live: companion.live,
+              until: companion.end ?? end,
+            })),
+          ]),
         input: (id, tick) => {
-          const activity = this.othersOnBranch(own).find(
-            (item) =>
+          for (const item of this.othersOnBranch(own)) {
+            if (
               item.plan.live.soldierId === id &&
               spawnTick(item.plan.option) <= tick &&
-              (item.end === undefined || tick < item.end),
-          );
-          return activity && inputAt(activity.samples, tick);
+              (item.end === undefined || tick < item.end)
+            )
+              return inputAt(item.samples, tick);
+            const companion = item.companions.get(id);
+            if (companion && (companion.end === undefined || tick < companion.end))
+              return inputAt(companion.samples, tick);
+          }
+          return undefined;
         },
       },
       canStart: () => performance.now() >= (this.starts.get(own.group) ?? Infinity),
@@ -416,11 +485,49 @@ export class BattleParty {
         this.sample(this.seat, own.id, last);
         this.room.send(this.scope, 'input', { id: own.id, sample: last });
       },
-      finish: (tick, segment) => {
+      ...(this.seat === 'host'
+        ? {
+            allocateCompanionId: () => this.allocateSoldier('host'),
+            addCompanions: (lives: readonly LiveSpec[]) => {
+              this.addCompanions(owned, lives);
+              this.room.send(this.scope, 'companionPlan', { id: own.id, lives });
+            },
+            companionInput: (soldierId: string, tick: number, input: SoldierInput) => {
+              const sample = { tick, input };
+              const companion = owned.companions.get(soldierId);
+              const last = companion?.samples.at(-1);
+              if (
+                last &&
+                tick - last.tick < INPUT_INTERVAL &&
+                input.fire === last.input.fire &&
+                input.interact === last.input.interact &&
+                input.stance === last.input.stance &&
+                input.swap === last.input.swap
+              )
+                return;
+              this.sampleCompanion(owned, soldierId, sample);
+              this.room.send(this.scope, 'companionInput', { id: own.id, soldierId, sample });
+            },
+            companionEnd: (soldierId: string, tick: number) => {
+              const companion = owned.companions.get(soldierId);
+              if (companion) companion.end = tick;
+              this.room.send(this.scope, 'companionEnd', { id: own.id, soldierId, tick });
+            },
+          }
+        : {}),
+      finish: (tick, segment, companions) => {
         const msg: Finished = {
           id: own.id,
           tick,
           segment: segment ? encodeSegment(segment) : null,
+          ...(companions?.length
+            ? {
+                companions: companions.map(({ live, segment }) => ({
+                  soldierId: live.soldierId,
+                  segment: encodeSegment(segment),
+                })),
+              }
+            : {}),
         };
         if (this.seat === 'host') this.finish('host', msg);
         else {
@@ -438,7 +545,32 @@ export class BattleParty {
     );
   }
 
-  private sample(seat: Seat, id: number, sample: Sample): void {
+  private addCompanions(activity: Activity, lives: readonly LiveSpec[]): void {
+    for (const live of lives.slice(0, 2)) {
+      if (live.soldierId !== activity.plan.live.soldierId && this.owns(live.soldierId, 'host'))
+        activity.companions.set(live.soldierId, { live, samples: [] });
+    }
+  }
+
+  private sampleCompanion(activity: Activity, id: string, sample: Sample): void {
+    const companion = activity.companions.get(id);
+    if (
+      !companion ||
+      companion.end !== undefined ||
+      !sample?.input ||
+      !Number.isSafeInteger(sample.tick) ||
+      sample.tick > MAX_TICK ||
+      sample.tick <
+        (companion.live.mode === 'new'
+          ? companion.live.entryTick
+          : companion.live.controlFromTick) ||
+      sample.tick <= (companion.samples.at(-1)?.tick ?? -1)
+    )
+      return;
+    if (validInput(sample.input)) companion.samples.push(sample);
+  }
+
+  private sample(seat: BattleSeat, id: number, sample: Sample): void {
     const activity = this.activities.get(id);
     if (
       !activity ||
@@ -451,18 +583,10 @@ export class BattleParty {
       sample.tick <= (activity.samples.at(-1)?.tick ?? -1)
     )
       return;
-    const { input } = sample;
-    if (
-      !input.move ||
-      !Number.isFinite(input.move.x) ||
-      !Number.isFinite(input.move.y) ||
-      !Number.isFinite(input.aim)
-    )
-      return;
-    activity.samples.push(sample);
+    if (validInput(sample.input)) activity.samples.push(sample);
   }
 
-  private prepared(seat: Seat, id: number): void {
+  private prepared(seat: BattleSeat, id: number): void {
     const activity = this.active.get(seat);
     if (!activity || activity.plan.id !== id) return;
     activity.ready = true;
@@ -477,7 +601,7 @@ export class BattleParty {
     this.starts.set(group, performance.now() + 220);
   }
 
-  private finish(seat: Seat, msg: Finished): void {
+  private finish(seat: BattleSeat, msg: Finished): void {
     const activity = this.active.get(seat);
     if (
       !activity ||
@@ -513,10 +637,23 @@ export class BattleParty {
           segment.endTick > MAX_TICK
         )
           return;
+        let soldiers = addSegment(this.state.soldiers, live, segment);
+        for (const item of msg.companions ?? []) {
+          const companion = activity.companions.get(item.soldierId);
+          if (!companion) continue;
+          const teammateSegment = decodeSegment(item.segment);
+          const start =
+            companion.live.mode === 'new'
+              ? companion.live.entryTick
+              : companion.live.controlFromTick + 1;
+          if (teammateSegment.startTick !== start || teammateSegment.endTick > msg.tick)
+            throw new Error(`Invalid companion recording for ${item.soldierId}`);
+          soldiers = addSegment(soldiers, companion.live, teammateSegment);
+        }
         const state = {
           ...this.state,
           attemptCount: this.state.attemptCount + 1,
-          soldiers: addSegment(this.state.soldiers, live, segment),
+          soldiers,
         };
         const resolved = await rebuildPartyHistory(this.resolver, this.map, this.tuning, state);
         await this.room.sendPacked(this.scope, 'history', resolved.state);
@@ -564,6 +701,16 @@ interface Finished {
   id: number;
   tick: number;
   segment: string | null;
+  companions?: { soldierId: string; segment: string }[];
+}
+
+function validInput(input: SoldierInput): boolean {
+  return (
+    !!input.move &&
+    Number.isFinite(input.move.x) &&
+    Number.isFinite(input.move.y) &&
+    Number.isFinite(input.aim)
+  );
 }
 
 export function inputAt(samples: readonly Sample[], tick: number): SoldierInput | undefined {

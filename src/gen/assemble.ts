@@ -9,6 +9,7 @@
  * squad. Capture points get a forward spawn just south of them. One flag objective goes at
  * `objective` (world units): capture it to win.
  */
+import { repairCaptureArrivals } from '../sim/world/spawn-points';
 import { BLOCK_CELLS, GROUND, isGroundKind, type GroundKind } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
 import type { Vec2 } from '../sim/core/vec';
@@ -164,7 +165,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     objective: true,
   });
 
-  return {
+  return repairCaptureArrivals({
     id: opts.id,
     nameKey: opts.nameKey,
     width,
@@ -184,7 +185,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     spawnPoints,
     capturePoints,
     squads,
-  };
+  });
 }
 
 /** Facing (radians) for walking into a block from its `side`. */

@@ -7,6 +7,7 @@ export interface BattleProjection {
 
 export interface CampaignBattleFrame extends HTMLIFrameElement {
   campaign: {
+    autopilot?: { stop(): void };
     ready(projection: BattleProjection | null, resume: () => void): void;
     returnToMap(projection: BattleProjection | null, save?: Promise<void>): void;
     failed(): void;

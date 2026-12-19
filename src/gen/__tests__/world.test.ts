@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_BLOCKS } from '../../content/blocks';
 import { BLOCK_CELLS } from '../../content/ground';
-import { BLOCK_TUNING } from '../../content/tuning';
+import { BLOCK_TUNING, DEFAULT_TUNING } from '../../content/tuning';
 import { createRng } from '../../sim/core/rng';
+import { movementSolids } from '../../sim/entities/soldier';
+import { circleOverlapsRect } from '../../sim/world/collision';
 import { validateMap } from '../../sim/world/map';
 import { newBlock, type BlockDef } from '../block';
 import { edgesMatch, sideProfiles } from '../edges';
@@ -396,3 +398,23 @@ describe('entrances and capture points (PHASE23, [D171], [D172])', () => {
     expect(kept).toBeGreaterThan(0);
   });
 });
+
+it.each([
+  [93544281, 0, 410],
+  [111777668, 1, 379],
+])(
+  'keeps captured forward arrivals clear of water and rock for campaign seed %s',
+  (seed, level, budget) => {
+    const world = generateWorld(OFFICIAL_BLOCKS, { seed });
+    const { map } = worldLevelMap(world, level, { id: 'x', nameKey: 'x', budget });
+    const solids = movementSolids(map);
+    for (const point of map.spawnPoints.filter((spawn) => spawn.kind === 'capture')) {
+      expect(
+        solids.some((rect) =>
+          circleOverlapsRect(point.position, DEFAULT_TUNING.soldier.wallRadius, rect),
+        ),
+        point.id,
+      ).toBe(false);
+    }
+  },
+);

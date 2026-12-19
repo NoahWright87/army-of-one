@@ -13,7 +13,14 @@ import type { MapDef } from '../../sim/world/map';
 import type { WorldView } from '../../sim/view';
 import { revealedRuns, type RevealedMap, type RevealGrid } from '../../timeline/reveal';
 import { el, injectStyle } from '../dom';
-import { DOT_STYLE, dotKind, minimapBox, type MinimapBox } from './minimap-model';
+import {
+  clearSight,
+  DOT_STYLE,
+  dotKind,
+  EnemySightings,
+  minimapBox,
+  type MinimapBox,
+} from './minimap-model';
 import { DEFAULT_MINIMAP_SETTINGS, type MinimapSettings } from './minimap-settings';
 
 export interface MinimapSource {
@@ -30,6 +37,8 @@ export interface MinimapSource {
   onLook?: (x: number, y: number) => void;
   /** (PHASE19) Bigger (the respawn view, where the map matters most). */
   big?: boolean;
+  /** Enemies show only in sight of you or an ally, within `range`, fading over `fadeTicks`. */
+  enemySight?: { range: number; fadeTicks: number };
 }
 
 const CSS = `
@@ -51,6 +60,7 @@ export class Minimap {
   private raf = 0;
   private drawnVersion = -1;
   private lastKey = '';
+  private sightings: EnemySightings | null = null;
 
   constructor(parent: HTMLElement) {
     injectStyle('aoo-minimap-css', CSS);
@@ -94,6 +104,7 @@ export class Minimap {
 
   start(src: MinimapSource): void {
     this.src = src;
+    this.sightings = new EnemySightings(src.enemySight?.fadeTicks ?? 0);
     this.root.style.pointerEvents = src.onLook ? 'auto' : '';
     this.root.style.cursor = src.onLook ? 'crosshair' : '';
     // (PHASE19) Above the respawn view's timeline.
@@ -258,19 +269,40 @@ export class Minimap {
       ctx.fillRect(t.x - 2.5 * u, t.y - 2.5 * u, 5 * u, 5 * u);
     }
     const scouts = viewScouts(view.soldiers); // (PHASE24, [D182])
+    const atmo = { map: src.map, tick: view.tick };
+    // Eyes: you and every living ally. Enemies show only while one of them sees it, then fade.
+    const eyes = view.soldiers.filter((s) => s.alive && s.role !== 'enemy');
+    const range = src.enemySight?.range ?? Infinity;
+    const sightings = this.sightings;
+    sightings?.advance(view.tick);
     for (const s of view.soldiers) {
       const kind = dotKind(s, src.liveId);
       if (!kind) continue;
       if (kind === 'live') continue;
-      if (!live && roofAt(src.map, s)) continue;
+      let alpha = 1;
+      if (kind === 'enemy') {
+        const seen = eyes.some(
+          (e) =>
+            (e.x - s.x) ** 2 + (e.y - s.y) ** 2 <= range * range &&
+            canSeeUnderRoof(src.map, e, s) &&
+            clearSight(e, s, src.map.walls) &&
+            sideVisibility(
+              e,
+              scouts,
+              s,
+              s.visibility,
+              src.map.concealment,
+              view.smoke,
+              view.sight,
+              atmo,
+            ) >= 0.5,
+        );
+        if (seen) sightings?.see(s.id, view.tick);
+        alpha = sightings ? sightings.alpha(s.id, view.tick) : seen ? 1 : 0;
+        if (alpha <= 0) continue;
+      } else if (!live && roofAt(src.map, s)) continue;
       const st = DOT_STYLE[kind];
-      ctx.globalAlpha = Math.min(
-        1,
-        sideVisibility(live, scouts, s, s.visibility, src.map.concealment, view.smoke, view.sight, {
-          map: src.map,
-          tick: view.tick,
-        }),
-      );
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = st.fill;
       ctx.fillRect(s.x - st.r * u, s.y - st.r * u, 2 * st.r * u, 2 * st.r * u);
     }

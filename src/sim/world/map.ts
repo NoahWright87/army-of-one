@@ -229,6 +229,8 @@ export interface SquadDef {
   team?: 'player';
   /** (PHASE17) AI skill on top of `tuning.ai` (the arena's HUMAN / CPU presets). */
   skill?: Partial<Tuning['ai']>;
+  /** Arena squad uses the player autopilot's tactical policy. */
+  autopilot?: boolean;
   /** (PHASE18) Members never move from their posts: they turn, aim and fire (a gun nest). */
   hold?: true;
   /**

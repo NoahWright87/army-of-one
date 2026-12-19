@@ -25,7 +25,7 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
-import type { AiTactics, Tuning } from '../../content/tuning';
+import { CAMPAIGN_AUTOPILOT, type AiTactics, type Tuning } from '../../content/tuning';
 import { roofAt, weatherSight } from '../world/atmosphere';
 import { roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
@@ -66,6 +66,7 @@ import {
   dangerAt as fieldDanger,
   dangerNear,
   fieldOf,
+  enablePilotField,
   idleSpot,
   investigateSpot,
   noteFoe,
@@ -402,8 +403,11 @@ function perceive(
   s: SoldierState,
   ai: AiState,
   ours: readonly SoldierState[],
+  reportSighting = true,
+  pilot = !reportSighting,
 ): Perception {
   const t = skillOf(world, s);
+  const limits = world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT;
   const tick = world.state.tick;
   const sightRange = sightRangeOf(world, s);
   const { sprintBonus, firingBonus } = world.tuning.concealment;
@@ -461,11 +465,13 @@ function perceive(
       return (
         distance(o, s) *
         (1 - 0.35 * focus.focus * Math.min(2, on)) *
-        (1 - 0.3 * focus.focus * (1 - hp)) *
+        (1 - (pilot ? limits.woundedFocus : 0.3 * focus.focus) * (1 - hp)) *
         (o === cur ? 0.77 : 1)
       );
     };
-    const reachable = pool.filter((o) => distance(o, s) <= distance(nearest, s) * 1.6);
+    const nearestDistance = distance(nearest, s);
+    const reach = pilot ? Math.max(nearestDistance, weaponRange(world, s)) : Infinity;
+    const reachable = pool.filter((o) => distance(o, s) <= Math.min(nearestDistance * 1.6, reach));
     let bestCost = Infinity;
     for (const o of reachable) {
       const c = cost(o);
@@ -485,7 +491,7 @@ function perceive(
     }
     ai.targetId = target.id;
     ai.lastSeen = { x: target.x, y: target.y, tick };
-    shareWithSquad(world, s, ai);
+    if (reportSighting) shareWithSquad(world, s, ai);
   }
   // (PHASE21) Seeing opposition raises heat as well.
   noteSeen(world, ai, visible.length);
@@ -515,7 +521,8 @@ function perceive(
     const ft = sideTuningFor(world, s);
     if (ft.investigate) {
       const spot = investigateSpot(world, s);
-      if (spot && spot.peak <= courageOf(world, s) * ft.investigateCourage) {
+      const courage = courageOf(world, s) * (pilot ? limits.tactics.courageScale : 1);
+      if (spot && spot.peak <= courage * ft.investigateCourage) {
         remembered = { x: spot.at.x, y: spot.at.y, tick };
         ai.looking = spot.at;
       }
@@ -603,11 +610,19 @@ function weaponRange(world: World, s: SoldierState): number {
 
 // ---------- decision ----------
 
-function think(world: World, s: SoldierState, ai: AiState, ours: readonly SoldierState[]): void {
+function think(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  ours: readonly SoldierState[],
+  waypoint?: Vec2,
+): void {
   const t = skillOf(world, s);
   const tick = world.state.tick;
   const prof = profileOf(s.roleId);
-  const p = perceive(world, s, ai, ours);
+  const pilotEnabled =
+    waypoint !== undefined || !!world.map.squads?.find((q) => q.id === ai.origSquad)?.autopilot;
+  const p = perceive(world, s, ai, ours, waypoint === undefined, pilotEnabled);
   const range = weaponRange(world, s);
   const squad = squadOf(world, ai);
   // (PHASE12-d) A patrol's "post" is its whole route, not where it started; (PHASE13) a roaming
@@ -629,9 +644,15 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   const threatD = p.targetPos ? distance(s, p.targetPos) : Infinity;
   // (Prototype) Squad tactics, when on for its side.
   const tac = tacticsOf(world, s);
+  const pilot = pilotEnabled ? (world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT).tactics : undefined;
   const hunker = !!tac?.hunker;
   // Indoors there are no long sight lines to hold: anchors move like everyone else.
   const anchor = hunker && !!prof.anchor && !roofAt(world.map, s);
+  const assault = pilot && !anchor && s.roleId !== 'medic';
+  const shield = assault && s.roleId === 'shield';
+  const preferredRange = shield
+    ? pilot.shieldPreferredRange
+    : prof.preferredRange * (assault ? pilot.preferredRangeScale : 1);
 
   const scores: Record<Behavior, number> = {
     evade: 0,
@@ -674,13 +695,20 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // (2026-12, [D202]) With the field: only nearly dead falls back; half health still fights.
   const fieldCourage = !!tac?.field.enabled;
   if (fieldCourage) retreatHp = Math.min(retreatHp, tac!.field.retreatHp);
+  if (pilot) {
+    retreatHp *= pilot.retreatHpScale;
+    bravery *= pilot.braveryScale;
+  }
   if (p.danger > bravery) ai.shakenUntil = tick + secondsToTicks(SHAKEN_SECONDS);
   const shaken = (ai.shakenUntil ?? -1) > tick;
   // (PHASE13) No yo-yo: after being shaken it stays cautious a while (no advancing), and once
   // badly hurt it's wounded for good: it falls back once, then fights from there.
   const cautious =
     ai.shakenUntil !== undefined && tick < ai.shakenUntil + secondsToTicks(t.cautiousSeconds);
-  if (hpFrac < retreatHp) ai.wounded = true;
+  if (hpFrac < retreatHp) {
+    ai.wounded = true;
+    if (waypoint && !p.targetPos && !underFire) ai.fellBack = true;
+  }
   // (PHASE24) Healed up again (regen, a Medic): back to roaming and fighting.
   else if (
     ai.wounded &&
@@ -800,7 +828,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   }
   if (p.targetPos) {
     const d = distance(s, p.targetPos);
-    if (d > range * prof.preferredRange) scores.approach = 0.35 + prof.aggression * 0.35;
+    if (d > range * preferredRange) scores.approach = 0.35 + prof.aggression * 0.35;
   }
   // (PHASE13) Reacting to being shot: get in range, or get a line of sight, or (badly outranged)
   // charge in or fall back to friends, by type and health.
@@ -848,7 +876,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       theirs = threatNear(world, p.targetPos, t.numbersRadius, ours);
     }
     const ratio = mine / Math.max(tac ? 0.5 : 1, theirs);
-    if (ratio >= t.rushRatio) {
+    if (ratio >= t.rushRatio * (pilot?.rushRatioScale ?? 1)) {
       ai.rushing = true;
       if (threatD > range * 0.6 || !p.targetVisible) {
         scores.approach = Math.max(scores.approach, 1.05);
@@ -862,7 +890,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       if (!ai.wounded) scores.retreat = Math.min(scores.retreat, 0.5);
       // Covering a hurt squadmate comes before joining the rush ([D99]).
       if (scores.protect > 0) scores.protect = Math.max(scores.protect, 1.15);
-    } else if (ratio <= 1 / t.fleeRatio && !covered) {
+    } else if (ratio <= 1 / (t.fleeRatio * (pilot?.fleeRatioScale ?? 1)) && !covered) {
       // (Prototype) Outnumbered in the open: to cover if there's some near; an anchor with a
       // target keeps firing.
       if (anchor && p.targetVisible) scores.engage = Math.max(scores.engage, 1.05);
@@ -896,7 +924,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     tend = tendSpot(world, s, p.targetPos, salt(world));
     if (tend) scores.tend = 1.1;
   }
-  if ((ai.wounded || cautious) && !ai.rushing) scores.approach = 0;
+  if ((ai.wounded || (cautious && !pilot)) && !ai.rushing) scores.approach = 0;
   // (2026-12, [D200]) Attention: a slow gun (a vehicle's turret, a dug-in MG) can only point one
   // way. Whoever it isn't pointed at uses that to close in; the one it watches dodges (execute).
   if (tac && tac.attentionArc > 0 && p.target && !s.drive && !ai.wounded) {
@@ -954,6 +982,15 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   }
   if (squad?.order.kind === 'patrol' && !p.targetPos) scores.patrol = 0.2;
   if ((squad?.rally?.length || lent) && !p.targetPos) scores.roam = 0.25;
+  // Campaign lives can lead the next reinforcement into the fight, especially with a shield.
+  if (assault && !ai.wounded && p.targetPos && threatD > range * preferredRange) {
+    scores.approach = Math.max(
+      scores.approach,
+      shield ? pilot.shieldAdvanceScore : pilot.advanceScore,
+    );
+    ai.rushing = true;
+    if (!p.targetVisible) ai.seekSight = true;
+  }
   // Too far from its post: drop the chase (a rush goes further, [D137]).
   if (!leashOk(s) && !(ai.rushing && posts.some((h) => distance(s, h) <= chaseLeash))) {
     scores.approach = 0;
@@ -963,6 +1000,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   // (Prototype) Anchors change their minds (and positions) less often.
   // (Prototype) A vehicle doesn't park behind sandbags: it's its own cover.
   if (tac && s.drive) scores.cover = 0;
+  if (pilot && !ai.wounded) scores.retreat *= pilot.healthyRetreatScoreScale;
   const commit = t.commitSeconds * (anchor && tac?.coordinate ? 3 : 1);
   if (tick - ai.behaviorSince < secondsToTicks(commit) && scores[ai.behavior] > 0) {
     scores[ai.behavior] += 0.15;
@@ -1087,10 +1125,10 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       const tp = p.targetPos!;
       const d = distance(s, tp);
       // Seeking a line of sight: a step toward the shooter, not all the way.
-      const keep = ai.seekSight ? Math.max(0, d - 150) : range * prof.preferredRange * 0.8;
+      const keep = ai.seekSight ? Math.max(0, d - 150) : range * preferredRange * 0.8;
       const k = d > 0 ? Math.max(0, (d - keep) / d) : 0;
       let goal = { x: s.x + (tp.x - s.x) * k, y: s.y + (tp.y - s.y) * k };
-      if (tac) goal = tacticalApproach(world, s, ai, tp, goal, keep, tac, covered);
+      if (tac && !shield) goal = tacticalApproach(world, s, ai, tp, goal, keep, tac, covered);
       dest = clampToLeash(
         goal,
         ai.home,
@@ -1118,6 +1156,7 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
       // (PHASE13) Shaken lately: hold where it is rather than walk back to its post.
       dest = !cautious && distance(s, ai.home) > arriveRadius(s, 24) ? ai.home : null;
       if (ai.rank) dest = distance(s, ai.rank) > arriveRadius(s, 40) ? ai.rank : null;
+      if (waypoint && !p.targetPos && !ai.rank && !underFire) dest = waypoint;
       break;
   }
   // (2026-12) Out of combat, roaming: hug cover facing the threat and spread out near its waypoint, by
@@ -1165,7 +1204,9 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
   const tf = tac?.field;
   // (2026-12, [D203]) Courage: where it stands is hotter than it can take, it gets out.
   const brave = !!tf?.enabled && fieldOn(world) && !s.drive;
-  const courage = brave ? courageOf(world, s) : Infinity;
+  const courage = brave
+    ? courageOf(world, s) * (pilot?.courageScale ?? 1) * (shield ? pilot.shieldCourageScale : 1)
+    : Infinity;
   ai.courage = brave ? courage : undefined;
   const hotHere = brave ? dangerNear(world, teamOf(s), s) : 0;
   const afraid = brave && hotHere > courage && best !== 'evade';
@@ -1280,7 +1321,83 @@ function think(world: World, s: SoldierState, ai: AiState, ours: readonly Soldie
     } else delete ai.spot;
   } else if (ai.spot) delete ai.spot;
   if (tac?.potShots) dest = potShot(world, s, ai, p, best, dest, covered, range, tac);
-  setDest(world, s, ai, dest);
+  setDest(world, s, ai, dest, waypoint !== undefined && dest === waypoint);
+}
+
+/** Drive the normal live-input stream with the combat brain and private, unrecorded AI memory. */
+export function createWaypointDriver() {
+  let ai: AiState | undefined;
+  let goal: Vec2 | undefined;
+  let wasFallingBack = false;
+  return (
+    world: World,
+    s: SoldierState,
+    waypoint: Vec2,
+    { face, fallBack = false, pace = 1 }: { face?: Vec2; fallBack?: boolean; pace?: number } = {},
+  ): SoldierInput => {
+    const tick = world.state.tick;
+    if (fieldOn(world)) enablePilotField(world);
+    ai ??= {
+      squad: '',
+      home: { x: s.x, y: s.y },
+      homeFacing: s.facing,
+      awake: true,
+      nextThink: tick,
+      behavior: 'hold',
+      behaviorSince: tick,
+      targetId: null,
+      lastSeen: null,
+      reactAt: tick,
+      dest: null,
+      path: null,
+      pathIdx: 0,
+      planTick: -Infinity,
+      patrolIdx: 0,
+      aimErr: 0,
+      lastHp: s.hp,
+      hurtTick: -Infinity,
+    };
+    for (const event of world.state.events) {
+      if (event.kind === 'damaged' && event.target === s.id && event.by) {
+        queueHear(world, s.id, event.by, undefined, ai);
+      } else if (event.kind === 'nearMiss' && event.target === s.id) {
+        queueHear(world, s.id, event.by, { x: event.fromX, y: event.fromY }, ai);
+      }
+    }
+    if (ai.heard && tick >= ai.heard.at) {
+      const heard = ai.heard;
+      ai.heard = undefined;
+      hearHit(world, s.id, heard.by, { x: heard.x, y: heard.y }, heard.guessed, ai);
+    }
+    if (tick >= ai.nextThink || goal !== waypoint || fallBack !== wasFallingBack) {
+      goal = waypoint;
+      wasFallingBack = fallBack;
+      ai.home = { x: s.x, y: s.y };
+      const foes = world.state.soldiers.filter((o) => o.team === 'enemy' && isEligible(o));
+      think(world, s, ai, foes, waypoint);
+      if (fallBack && ai.behavior !== 'evade') {
+        ai.behavior = 'retreat';
+        setDest(world, s, ai, waypoint, true);
+      }
+      ai.nextThink = tick + Math.max(1, secondsToTicks(world.tuning.ai.thinkSeconds));
+    }
+    const input = execute(world, s, ai, true);
+    if (face && ai.behavior !== 'evade') {
+      const idleAim = !ai.targetId && !input.fire;
+      const gunner = s.roleId === 'gunner';
+      return {
+        ...input,
+        ...(idleAim ? { aim: Math.atan2(face.y - s.y, face.x - s.x) } : {}),
+        move: { x: 0, y: 0 },
+        sprint: false,
+        ...(gunner ? { autoStance: false, stance: !s.stance } : {}),
+      };
+    }
+    if (pace < 1 && !s.drive && !fallBack && ai.behavior !== 'evade' && ai.behavior !== 'retreat') {
+      return { ...input, sprint: false, move: { x: input.move.x * pace, y: input.move.y * pace } };
+    }
+    return input;
+  };
 }
 
 /**
@@ -1593,7 +1710,13 @@ function clampToLeash(p: Vec2, home: Vec2, leash: number): Vec2 {
   return { x: home.x + (p.x - home.x) * k, y: home.y + (p.y - home.y) * k };
 }
 
-function setDest(world: World, s: SoldierState, ai: AiState, dest: Vec2 | null): void {
+function setDest(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  dest: Vec2 | null,
+  strategic = false,
+): void {
   const tick = world.state.tick;
   if (!dest) {
     ai.dest = null;
@@ -1630,7 +1753,7 @@ function setDest(world: World, s: SoldierState, ai: AiState, dest: Vec2 | null):
   }
   ai.path =
     findPath(world, s, ai.dest, {
-      maxLength: PATH_MAX_LENGTH,
+      ...(strategic ? {} : { maxLength: PATH_MAX_LENGTH }),
       vehicle: !!s.drive,
       ...pathCost(world, s, ai),
     }) ?? null;
@@ -1821,11 +1944,17 @@ export function retreatSpot(
  * direction rather than a position: the guessed spot is off by up to `nearMissBearingError`
  * radians as seen from the soldier. Overwritten only by something sooner.
  */
-function queueHear(world: World, targetId: string, byId: string, from?: Vec2): void {
+function queueHear(
+  world: World,
+  targetId: string,
+  byId: string,
+  from?: Vec2,
+  privateAi?: AiState,
+): void {
   const idx = soldierIndex(world.state.soldiers);
   const victim = idx.get(targetId);
   const by = idx.get(byId);
-  const ai = victim?.ai;
+  const ai = privateAi ?? victim?.ai;
   if (!victim || !ai || !victim.alive || !by || by.team === victim.team) return;
   const t = world.tuning.ai;
   const tick = world.state.tick;
@@ -1866,11 +1995,18 @@ function shakenLevel(ai: AiState, tick: Tick): number {
  * The reaction itself (see `queueHear`): it now knows where the shot came from (and wakes), its
  * squad hears about it, and squadmates nearby may come to protect it.
  */
-function hearHit(world: World, targetId: string, byId: string, from: Vec2, guessed: boolean): void {
+function hearHit(
+  world: World,
+  targetId: string,
+  byId: string,
+  from: Vec2,
+  guessed: boolean,
+  privateAi?: AiState,
+): void {
   const idx = soldierIndex(world.state.soldiers);
   const victim = idx.get(targetId);
   const by = idx.get(byId);
-  const ai = victim?.ai;
+  const ai = privateAi ?? victim?.ai;
   // (PHASE17) Any shooter of the other side (AI ones too: the arena), not friendly fire.
   if (!victim || !ai || !victim.alive || !by || by.team === victim.team) return;
   const tick = world.state.tick;
@@ -1885,6 +2021,7 @@ function hearHit(world: World, targetId: string, byId: string, from: Vec2, guess
   if (!(guessed && sighted)) ai.lastSeen = { x: from.x, y: from.y, tick };
   if (!ai.awake) ai.awake = true;
   ai.nextThink = Math.min(ai.nextThink, tick + 1);
+  if (privateAi) return;
   shareWithSquad(world, victim, ai);
   const r2 = world.tuning.ai.protectRadius ** 2;
   for (const o of world.state.soldiers) {
@@ -2460,7 +2597,7 @@ function alliesNear(world: World, s: SoldierState, r: number): number {
 
 // ---------- execution ----------
 
-function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
+function execute(world: World, s: SoldierState, ai: AiState, pilot = false): SoldierInput {
   const tick = world.state.tick;
   const target = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
   const candidate = target && isEligible(target) && target.team !== s.team ? target : undefined;
@@ -2532,41 +2669,45 @@ function execute(world: World, s: SoldierState, ai: AiState): SoldierInput {
     }
     // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
-    aim = Math.atan2(at.y - s.y, at.x - s.x) + ai.aimErr * steady;
-    // (2026-12, [D195]) Rattled: wilder for a while.
-    const rattled = shakenLevel(ai, tick);
-    if (rattled > 0) {
-      aim +=
-        (hash01(`${salt(world)}${s.id}@${tick}:shaken`) * 2 - 1) *
-        skillOf(world, s).shake.aimError *
-        rattled;
-    }
-    if (live)
-      aim += concealmentAimError(
-        world.tuning,
-        visibility,
-        `${salt(world)}${s.id}@${tick}:concealment`,
-      );
-    // (07-e) Moving targets are harder to hit ([D50]): jitter that grows with their speed.
-    if (live && live.moveFrac > 0) {
-      const jitter = hash01(`${salt(world)}${s.id}@${tick}:moving`) * 2 - 1;
-      // (PHASE12-a) Much worse with a sniper rifle ([D59]).
-      const extra =
-        gunOf(s, world.tuning) === 'sniper' ? world.tuning.sniper.movingTargetAimError : 0;
-      aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac;
-    }
-    // (PHASE16) Worse at range than the player ([D132]).
-    if (live && skillOf(world, s).distanceAimError > 0) {
-      const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
-      aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady) / 500;
-    }
-    // (PHASE12-a) Rockets are very inaccurate against people ([D62]); (PHASE12-b) shells a bit.
-    const heavy = roleDef(s.roleId).weapon;
-    const vehicleTarget = !!live?.drive;
-    if (live && !vehicleTarget && (heavy === 'rocket' || heavy === 'shell')) {
-      aim +=
-        (hash01(`${salt(world)}${s.id}@${tick}:rocket`) * 2 - 1) *
-        world.tuning[heavy].soldierAimError;
+    aim = Math.atan2(at.y - s.y, at.x - s.x);
+    // The live pilot's tactical heading is clean; player auto-attack supplies the actual aim.
+    if (!pilot) {
+      aim += ai.aimErr * steady;
+      // (2026-12, [D195]) Rattled: wilder for a while.
+      const rattled = shakenLevel(ai, tick);
+      if (rattled > 0) {
+        aim +=
+          (hash01(`${salt(world)}${s.id}@${tick}:shaken`) * 2 - 1) *
+          skillOf(world, s).shake.aimError *
+          rattled;
+      }
+      if (live)
+        aim += concealmentAimError(
+          world.tuning,
+          visibility,
+          `${salt(world)}${s.id}@${tick}:concealment`,
+        );
+      // (07-e) Moving targets are harder to hit ([D50]): jitter that grows with their speed.
+      if (live && live.moveFrac > 0) {
+        const jitter = hash01(`${salt(world)}${s.id}@${tick}:moving`) * 2 - 1;
+        // (PHASE12-a) Much worse with a sniper rifle ([D59]).
+        const extra =
+          gunOf(s, world.tuning) === 'sniper' ? world.tuning.sniper.movingTargetAimError : 0;
+        aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac;
+      }
+      // (PHASE16) Worse at range than the player ([D132]).
+      if (live && skillOf(world, s).distanceAimError > 0) {
+        const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
+        aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady) / 500;
+      }
+      // (PHASE12-a) Rockets are very inaccurate against people ([D62]); (PHASE12-b) shells a bit.
+      const heavy = roleDef(s.roleId).weapon;
+      const vehicleTarget = !!live?.drive;
+      if (live && !vehicleTarget && (heavy === 'rocket' || heavy === 'shell')) {
+        aim +=
+          (hash01(`${salt(world)}${s.id}@${tick}:rocket`) * 2 - 1) *
+          world.tuning[heavy].soldierAimError;
+      }
     }
     aimDistance = distance(s, aimAt);
   } else if (move.x !== 0 || move.y !== 0) {

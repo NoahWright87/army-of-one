@@ -54,6 +54,31 @@ describe('mission save/load', () => {
     expect(store.data.has(keys.inProgress)).toBe(false);
   });
 
+  it('round-trips the primary and its locally controlled companion recordings', async () => {
+    const store = new MemoryStore();
+    const saver = new MissionSaver(store, 'mission-03');
+    await saver.save(syntheticMission(2, 300));
+    const life = {
+      soldierId: 'S3',
+      mode: 'new' as const,
+      roleId: 'gunner' as const,
+      attempt: 3,
+      attemptFromTick: 0,
+      segmentSoFar: { ...syntheticSegment(77, 0, 240), endReason: 'suspended' as const },
+      companions: [
+        {
+          soldierId: 'S4',
+          spawnPointId: 'west',
+          roleId: 'medic' as const,
+          segmentSoFar: { ...syntheticSegment(78, 0, 240), endReason: 'suspended' as const },
+        },
+      ],
+    };
+    await saver.saveInProgress(life);
+    const loaded = await loadMission(store, 'mission-03');
+    expect(loaded.ok && loaded.state.inProgress).toEqual(life);
+  });
+
   it('writes incrementally: only changed soldiers are rewritten', async () => {
     const store = new MemoryStore();
     const saver = new MissionSaver(store, 'mission-03');

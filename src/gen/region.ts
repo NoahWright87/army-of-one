@@ -12,6 +12,7 @@
  *
  * Pure and deterministic.
  */
+import { repairCaptureArrivals } from '../sim/world/spawn-points';
 import { ingressPoints } from './ingress';
 import { generateWeather } from './weather';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
@@ -527,6 +528,7 @@ export function worldLevelMap(
     // (PHASE17) Take every objective, or kill every enemy soldier ([D139]).
     winByKillAll: true,
   };
+  repairCaptureArrivals(map);
   return {
     map,
     spent,

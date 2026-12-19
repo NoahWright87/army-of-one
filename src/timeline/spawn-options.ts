@@ -58,7 +58,7 @@ export function spawnPointOpenTick(
 export function nextEntryTick(
   openTick: Tick,
   spawnPointId: string,
-  soldiers: readonly SoldierRecord[],
+  soldiers: readonly Pick<SoldierRecord, 'spawnPointId' | 'spawnTick'>[],
   rules: SpawnRules,
 ): Tick {
   let n = 0;

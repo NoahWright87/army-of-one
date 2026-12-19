@@ -98,6 +98,8 @@ export interface SoldierView {
    * camera looks further ahead with the rifle up; auto-aim uses its reach.
    */
   gun?: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+  /** Live gun's full-damage reach in its current direction, including stance and cover. */
+  maxDamageRange?: number;
   /** (PHASE12-b) A vehicle's turret angle (its `facing` is the hull) ([D63]). */
   turret?: number;
   /** (07-c) Live Machine Gunner: mount progress 0..1 while braced on cover ([D40]). */

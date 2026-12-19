@@ -365,6 +365,8 @@ export interface AiTactics {
  * unless the name says Ticks, angles in radians.
  */
 export interface Tuning {
+  /** Optional player-pilot policy, carried with the battle settings. */
+  autopilot?: AutopilotTuning;
   /**
    * (PHASE17) Soldiers' gun shots fly as bullets ([D145]) at these speeds (units/s) instead of
    * hitting at once, so they can be dodged. Off: hitscan (the scripted tests' world).
@@ -684,7 +686,7 @@ export interface Tuning {
     arc: { enabled: boolean; degrees: number; mgTurnDegrees: number; proneTurnDegrees: number };
   };
   /** (2026-12, [D196]) The player's auto-aim leads a moving target by this share of its velocity. */
-  aimAssist: { leadShare: number };
+  aimAssist: { leadShare: number; retainDamageShare: number };
   /**
    * (2026-12, [D193]) Blasts (rockets, shells, grenades, mines): damage falls off linearly from the
    * centre to `edgeShare` of it at the edge; cover in the way absorbs its `bullet` share; walls
@@ -1192,6 +1194,13 @@ export interface Tuning {
     occludeByWalls: boolean;
     /** Recordings are sampled every this many ticks (gaps are interpolated). */
     sampleTicks: number;
+    /**
+     * Minimap: an enemy shows (red) only while the live soldier or an ally has it in sight within
+     * this distance (walls and roofs block; concealment applies). World units.
+     */
+    enemySight: number;
+    /** Minimap: seconds an enemy's dot takes to fade after it drops out of sight. */
+    enemyFadeSeconds: number;
   };
   /**
    * (PHASE11) Money on the timeline ([D51]–[D54]). UI and flow only: the sim never reads it.
@@ -1583,6 +1592,7 @@ export const DEFAULT_TUNING: Tuning = {
   },
   aimAssist: {
     leadShare: 0.9, // TUNE [D196]: like Hard
+    retainDamageShare: 0.4, // TUNE: keep firing at the same target until bullet power falls to 40%
   },
   blast: {
     edgeShare: 0.35, // TUNE [D193]
@@ -1970,6 +1980,8 @@ export const DEFAULT_TUNING: Tuning = {
     cellSize: 64, // TUNE
     occludeByWalls: false, // TUNE
     sampleTicks: 30, // TUNE: 0.5 s; the gaps between samples are interpolated
+    enemySight: meters(13.6), // TUNE: ~ai.sightRange
+    enemyFadeSeconds: 3, // TUNE
   },
   economy: {
     enabled: true,
@@ -2276,6 +2288,69 @@ export const PROJECTILE_VISUAL_TUNING = {
   grenadeShadowWidth: 12, // TUNE
   grenadeShadowHeightSpread: 0.1, // TUNE
 } as const;
+
+export const CAMPAIGN_AUTOPILOT = {
+  // TUNE: leave enough time to see each screen and its automatic decision.
+  mapMs: 1800,
+  respawnMs: 1200,
+  resultsMs: 3500,
+  // TUNE: recovery limits in battle time, independent of pause and frame rate.
+  stalledSeconds: 22,
+  lifeSeconds: 150,
+  maxDeployments: 120,
+  progressDistance: meters(0.75),
+  safeEnemyDistance: meters(12),
+  safeProjectileDistance: meters(4),
+  safeDamageLookbackSeconds: 2,
+  rallySpacing: meters(8),
+  firstRallySpacing: meters(2.5),
+  rolePriorLives: 2, // TUNE: smooth the first few role performance samples.
+  roleExplorationWeight: 3,
+  rolePerformanceFloor: 0.35,
+  rolePerformanceCeiling: 4,
+  roleKillCredit: 25,
+  roleInteractionCredit: 25,
+  roleSavingsCostMultiple: 3,
+  rallyArrival: meters(1),
+  gunnerRallyArrival: meters(0.3),
+  rallyCoverSearch: meters(3),
+  rallySeconds: 3,
+  rallyWithCompanySeconds: 1.25,
+  supportSeconds: 7,
+  catchUpDistance: meters(9),
+  formationDistance: meters(2),
+  infantryPace: 0.65,
+  formationLeadPace: 0.4,
+  shieldLeadPace: 0.65,
+  freshLivesBetweenResumes: 2,
+  approachThreatMargin: 1,
+  // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
+  fallbackHp: 0.25,
+  regroupHp: 0.65,
+  tactics: {
+    retreatHpScale: 0.6,
+    braveryScale: 2,
+    courageScale: 2.5,
+    allyOpportunityScale: 3,
+    allyOpportunityBase: 0.25, // TUNE: player teammates attract allies even with zero authored aura.
+    rushRatioScale: 0.65,
+    fleeRatioScale: 2.5,
+    healthyRetreatScoreScale: 0.45,
+    preferredRangeScale: 0.75,
+    shieldPreferredRange: 0.18,
+    advanceScore: 1.05,
+    shieldAdvanceScore: 1.45,
+    shieldCourageScale: 2,
+  },
+  livesPerApproach: 3,
+  stalledResumeCooldown: 4,
+  idleAimDistance: meters(3),
+  firingDistanceShares: [0.5, 0.8],
+  firingSampleCount: 12,
+  woundedFocus: 0.8,
+};
+
+export type AutopilotTuning = typeof CAMPAIGN_AUTOPILOT;
 
 export const CAMPAIGN_CAMERA = {
   minFlightMs: 1700, // TUNE
