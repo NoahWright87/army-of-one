@@ -31,6 +31,8 @@ export interface HqRect {
 export interface HqArea {
   id: HqAreaId;
   nameKey: StringKey;
+  /** The label on the board: one short word. */
+  shortKey: StringKey;
   infoKey: StringKey;
   goKey: StringKey;
   icon: string;
@@ -66,6 +68,7 @@ export const HQ_AREAS: readonly HqArea[] = [
   {
     id: 'training',
     nameKey: 'hq.area.training',
+    shortKey: 'hq.area.training.short',
     infoKey: 'hq.area.training.info',
     goKey: 'hq.area.training.go',
     icon: '🪖',
@@ -76,6 +79,7 @@ export const HQ_AREAS: readonly HqArea[] = [
   {
     id: 'command',
     nameKey: 'hq.area.command',
+    shortKey: 'hq.area.command.short',
     infoKey: 'hq.area.command.info',
     goKey: 'hq.area.command.go',
     icon: '🏛',
@@ -86,6 +90,7 @@ export const HQ_AREAS: readonly HqArea[] = [
   {
     id: 'records',
     nameKey: 'hq.area.records',
+    shortKey: 'hq.area.records.short',
     infoKey: 'hq.area.records.info',
     goKey: 'hq.area.records.go',
     icon: '🎞',
@@ -96,6 +101,7 @@ export const HQ_AREAS: readonly HqArea[] = [
   {
     id: 'lab',
     nameKey: 'hq.area.lab',
+    shortKey: 'hq.area.lab.short',
     infoKey: 'hq.area.lab.info',
     goKey: 'hq.area.lab.go',
     icon: '🧪',
@@ -111,6 +117,7 @@ export const HQ_AREAS: readonly HqArea[] = [
   {
     id: 'range',
     nameKey: 'hq.area.range',
+    shortKey: 'hq.area.range.short',
     infoKey: 'hq.area.range.info',
     goKey: 'hq.area.range.go',
     icon: '🎯',

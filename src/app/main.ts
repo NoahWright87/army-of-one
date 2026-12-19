@@ -232,9 +232,14 @@ if (scenarioMap) registerMap(scenarioMap);
 /** [D211] The HQ's firing range: a mission with a spawn screen, every class free, no echoes. */
 const rangeMap =
   params.get('mission') === HQ_MISSION_ID.range
-    ? scenarioContent(HQ_DOCS.range, HQ_MISSION_ID.range, 'hq.area.range')
+    ? regenTargets(scenarioContent(HQ_DOCS.range, HQ_MISSION_ID.range, 'hq.area.range'))
     : undefined;
 if (rangeMap) registerMap(rangeMap);
+/** The range's practice targets come back after a short rest. */
+function regenTargets(map: MapDef): MapDef {
+  const objectives = map.objectives?.map((o) => (o.target ? { ...o, regen: true as const } : o));
+  return objectives ? { ...map, objectives } : map;
+}
 const onRange = Boolean(rangeMap);
 const MISSION = missionOrDefault(params.get('mission') ?? readStoredMission());
 /** (PHASE18) Basic training ([D155]): its drill sergeant and its progress (unlocks, hints). */

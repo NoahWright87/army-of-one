@@ -18,7 +18,7 @@
 import type { RoleId } from '../contracts/mission';
 import { isImageKey, type ImageKey } from '../content/assets';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
-import { BLOCK_TUNING } from '../content/tuning';
+import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
 import { STATION_IDS, type StationId } from '../content/hq-stations';
 import type { CoverMaterial } from '../sim/world/map';
 
@@ -325,6 +325,9 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
     if (ALWAYS_KINDS.has(it.kind) && it.priority !== 0) {
       out.push({ key: 'editor.problem.alwaysPriority', params: { id: it.id }, itemId: it.id });
     }
+    if (it.kind === 'ladder' && ladderEndBlocked(block, it)) {
+      out.push({ key: 'editor.problem.ladderEnd', params: { id: it.id }, itemId: it.id });
+    }
     if (it.kind === 'lever') {
       const target = block.items.find((t) => t.id === it.target);
       if (!target || target.kind !== 'gate') {
@@ -477,6 +480,30 @@ export function spawnBlocked(block: BlockDef, [x, y]: CellPoint): boolean {
       (it.kind === 'gate' && !it.open);
     const [rx, ry, w, h] = it.rect;
     return solid && x >= rx && x < rx + w && y >= ry && y < ry + h;
+  });
+}
+
+/**
+ * A ladder end where a soldier can't stand: too close to a raised floor's edge (the climb stops
+ * just short), or inside a wall. Ends must sit clear inside or clear outside the raised ground.
+ */
+function ladderEndBlocked(block: BlockDef, it: Extract<BlockItem, { kind: 'ladder' }>): boolean {
+  const cs = block.cellSize ?? BLOCK_TUNING.cellSize;
+  const r = DEFAULT_TUNING.soldier.wallRadius / cs;
+  const [lx, ly, lw, lh] = it.rect;
+  return [it.bottom, it.top].some(([fx, fy]) => {
+    const x = lx + lw * fx;
+    const y = ly + lh * fy;
+    if (spawnBlocked(block, [x, y])) return true;
+    return block.items.some((o) => {
+      if (o.kind !== 'raised') return false;
+      const [rx, ry, w, h] = o.rect;
+      const insideX = x > rx - r && x < rx + w + r;
+      const insideY = y > ry - r && y < ry + h + r;
+      const nearX = Math.min(Math.abs(x - rx), Math.abs(x - rx - w)) < r;
+      const nearY = Math.min(Math.abs(y - ry), Math.abs(y - ry - h)) < r;
+      return (insideY && nearX) || (insideX && nearY);
+    });
   });
 }
 

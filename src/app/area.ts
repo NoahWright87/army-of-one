@@ -2,7 +2,8 @@
  * [D211] An HQ area you walk around (Mission Command, Records, the R&D Lab): its map is an editor
  * scenario (`content/hq/`), you are a basic Rifleman at its spawn, and you get back up where you
  * started. In Mission Command, picking a mission or the campaign opens the door to the truck;
- * climbing in (walking into its bed) boards you.
+ * climbing into its bed starts a countdown (everyone in a party must be in), stepping out resets
+ * it, and when it runs out you're on board.
  *
  * No Phaser here: the battle scene drives it as a SessionDriver, tests drive it headless.
  */
@@ -31,6 +32,22 @@ import { playHqActions, type HqAction } from './multiplayer/hq-playback';
 export const AREA_RESPAWN_S = 1; // TUNE
 /** The truck ride: how far north it drives (world units) and how long that takes. */
 export const TRUCK_DRIVE = { distance: 1400, seconds: 2.2 }; // TUNE
+/** Seconds everyone must be in the truck's bed before it goes. */
+export const TRUCK_BOARD_S = 5; // TUNE
+
+/** A party's side of the truck: tell teammates you're in, and how many of them are. */
+export interface TruckCrew {
+  inBed(on: boolean): void;
+  teammates(): { ready: number; total: number };
+}
+
+/** What the truck shows: who's in, and the seconds left once everyone is. */
+export interface TruckStatus {
+  ready: number;
+  total: number;
+  /** Whole seconds left, counting down; null while someone is missing. */
+  seconds: number | null;
+}
 
 /** HQ areas run without the AI and without money. */
 export function areaTuning(base: Tuning): Tuning {
@@ -52,6 +69,9 @@ export class AreaDriver implements SessionDriver {
   /** How far north the truck has driven (world units). */
   truckOffset = 0;
   private driving: { tick: number; done: () => void } | null = null;
+  /** In the bed (not yet on board), and for how long everyone has been. */
+  inBed = false;
+  private bedTicks = 0;
   doorOpen = false;
   private current: WorldView;
   private readonly home: { position: Vec2; facing: number };
@@ -61,6 +81,7 @@ export class AreaDriver implements SessionDriver {
     base: Tuning,
     private readonly onBoard: () => void,
     private readonly canBoard: () => boolean = () => true,
+    private readonly crew: TruckCrew | null = null,
   ) {
     this.world = createWorld(map, areaTuning(base));
     const sp = map.spawnPoints.find((s) => s.kind === 'initial') ?? map.spawnPoints[0]!;
@@ -121,8 +142,23 @@ export class AreaDriver implements SessionDriver {
         position: { x: bed.x + bed.w / 2, y: bed.y + bed.h * 0.65 - this.truckOffset },
         facing: -Math.PI / 2,
       });
-    } else if (me.alive && this.doorOpen && this.canBoard() && bed) {
-      if (me.x >= bed.x && me.x <= bed.x + bed.w && me.y >= bed.y && me.y <= bed.y + bed.h) {
+    } else {
+      const inside =
+        me.alive &&
+        this.doorOpen &&
+        this.canBoard() &&
+        !!bed &&
+        me.x >= bed.x &&
+        me.x <= bed.x + bed.w &&
+        me.y >= bed.y &&
+        me.y <= bed.y + bed.h;
+      if (inside !== this.inBed) {
+        this.inBed = inside;
+        this.crew?.inBed(inside);
+      }
+      const status = this.truckStatus();
+      this.bedTicks = status && status.ready === status.total ? this.bedTicks + 1 : 0;
+      if (this.bedTicks >= secondsToTicks(TRUCK_BOARD_S)) {
         this.boarded = true;
         this.onBoard();
       }
@@ -133,7 +169,22 @@ export class AreaDriver implements SessionDriver {
 
   /** The truck drives off north with you in it; `done` when it's out of sight. */
   drive(done: () => void): void {
+    this.boarded = true;
     if (!this.driving) this.driving = { tick: this.world.state.tick, done };
+  }
+
+  /** Who's in the truck and the countdown, while you're in its bed; null otherwise. */
+  truckStatus(): TruckStatus | null {
+    if (!this.inBed || this.boarded) return null;
+    const mates = this.crew?.teammates() ?? { ready: 0, total: 0 };
+    const ready = 1 + mates.ready;
+    const total = 1 + mates.total;
+    const left = secondsToTicks(TRUCK_BOARD_S) - this.bedTicks;
+    return {
+      ready,
+      total,
+      seconds: ready === total ? Math.max(1, Math.ceil(left / secondsToTicks(1))) : null,
+    };
   }
 
   view(): WorldView {

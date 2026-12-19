@@ -152,6 +152,11 @@ export interface ObjectiveDef {
    * of winning the mission. Drawn as a target.
    */
   target?: true;
+  /**
+   * (HQ range) A practice target that comes back: after `tuning.objective.regen.waitSeconds`
+   * without damage it refills over `fillSeconds`, then stands at full health again.
+   */
+  regen?: true;
 }
 
 /**

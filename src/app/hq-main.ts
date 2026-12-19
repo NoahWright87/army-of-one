@@ -11,7 +11,7 @@ import { HQ_DOCS, type HqDocId } from '../content/hq';
 import { BASIC_TRAINING } from '../content/maps/basic-training';
 import { scenarioContent } from '../gen/scenario';
 import { str } from '../content/strings';
-import { CAMPAIGN_CAMERA } from '../content/tuning';
+import { CAMPAIGN_CAMERA, HQ_OVERVIEW } from '../content/tuning';
 import type { MapDef } from '../sim/world/map';
 import { el } from '../ui/dom';
 import { drawMapSketch } from '../ui/worldmap/map-draw';
@@ -29,14 +29,19 @@ export function areaMap(area: HqArea): MapDef {
 const CSS = `
 .aoo-hq { position: fixed; inset: 0; background: #0d1014; color: #e7e9ec;
   font: 14px/1.4 system-ui, sans-serif; overflow: hidden; user-select: none; }
-.aoo-hq canvas.board { position: absolute; cursor: pointer; touch-action: manipulation; }
-.aoo-hq .title { position: absolute; left: 0; right: 0; top: 12px; text-align: center; pointer-events: none; }
-.aoo-hq .title h1 { margin: 0; font-size: clamp(28px, 6vw, 52px); color: #ffd34d; letter-spacing: .08em;
-  text-transform: uppercase; text-shadow: 0 3px 0 #0008; }
-.aoo-hq .title p { margin: 0; color: #b9c0c7; }
+.aoo-hq .stage { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.aoo-hq canvas.board { display: block; cursor: pointer; touch-action: pan-x pan-y; }
+.aoo-hq .title { position: absolute; left: 12px; top: max(10px, env(safe-area-inset-top));
+  pointer-events: none; background: #0d1014d8; border-radius: 8px; padding: 4px 10px; }
+.aoo-hq .title h1 { margin: 0; font-size: 20px; color: #ffd34d; letter-spacing: .06em;
+  text-transform: uppercase; }
+.aoo-hq .edge { position: absolute; top: 50%; transform: translateY(-50%); min-height: 44px;
+  padding: 0 12px; border-radius: 8px; border: 1px solid #39414a; background: #0d1014e8;
+  color: #e7e9ec; font: 800 13px system-ui, sans-serif; cursor: pointer; }
+.aoo-hq .edge.left { left: 8px; } .aoo-hq .edge.right { right: 8px; }
 .aoo-hq .info { position: absolute; right: 16px; bottom: 16px; width: min(320px, calc(100% - 32px));
   background: #161a1f; border: 1px solid #39414a; border-radius: 10px; padding: 14px 16px;
-  box-shadow: 0 8px 30px #000a; }
+  box-shadow: 0 8px 30px #000a; box-sizing: border-box; }
 .aoo-hq .info h2 { margin: 0 0 6px; font-size: 20px; color: #ffd34d; }
 .aoo-hq .info p { margin: 0 0 12px; }
 .aoo-hq .info .row { display: flex; gap: 8px; }
@@ -84,9 +89,16 @@ function homeUrl(): string {
   return u.toString();
 }
 
-/** Board scale (CSS px per world unit) that fits the board into `w` × `h`. */
+/**
+ * Board scale (CSS px per world unit) for a `w` × `h` screen: fill it, like the campaign map. The
+ * board may run past one side (the page scrolls), but never more than `HQ_OVERVIEW.maxOverflow`
+ * times the screen, so a phone shows most of the base at once.
+ */
 export function boardScale(w: number, h: number): number {
-  return Math.min(w / HQ_BOARD.w, h / HQ_BOARD.h);
+  const fitW = w / HQ_BOARD.w;
+  const fitH = h / HQ_BOARD.h;
+  const cover = Math.max(fitW, fitH);
+  return Math.min(cover, Math.min(fitW, fitH) * HQ_OVERVIEW.maxOverflow);
 }
 
 /** Where `area`'s map lies on the board picture, for the campaign flight. */
@@ -121,12 +133,14 @@ export function startHqOverview(host: HTMLElement): void {
   const style = el('style');
   style.textContent = CSS;
   const root = el('div', 'aoo-hq');
+  const stage = el('div', 'stage');
   const canvas = el('canvas', 'board');
+  stage.append(canvas);
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', str('hq.tagline'));
   const terrain = el('canvas');
   const title = el('div', 'title');
-  title.append(el('h1', undefined, str('title.name')), el('p', undefined, str('hq.tagline')));
+  title.append(el('h1', undefined, str('title.name')));
   const info = el('div', 'info');
   info.hidden = true;
   // Keyboard and screen readers: one button per area (visually hidden, over the board).
@@ -138,7 +152,14 @@ export function startHqOverview(host: HTMLElement): void {
     b.addEventListener('click', () => pick(area));
     list.append(b);
   }
-  root.append(canvas, title, list, info);
+  // Areas off the side of a phone's screen: a chip at that edge scrolls to them.
+  const edges = (['left', 'right'] as const).map((side) => {
+    const b = el('button', `edge ${side}`);
+    b.type = 'button';
+    b.hidden = true;
+    return b;
+  });
+  root.append(stage, title, ...edges, list, info);
   host.append(style, root);
 
   const maps = new Map(HQ_AREAS.map((a) => [a.id, areaMap(a)]));
@@ -147,16 +168,21 @@ export function startHqOverview(host: HTMLElement): void {
   let hover: HqArea | null = null;
 
   function layout(): void {
-    const top = Math.min(110, innerHeight * 0.16);
-    const side = innerWidth >= 900 ? 360 : 16; // room for the info card beside the board
-    const bottom = innerWidth >= 900 ? 16 : 200;
-    k = boardScale(innerWidth - side - 16, innerHeight - top - bottom);
+    const first = !canvas.style.width;
+    const centre = {
+      x: (stage.scrollLeft + stage.clientWidth / 2) / Math.max(k, 1e-9),
+      y: (stage.scrollTop + stage.clientHeight / 2) / Math.max(k, 1e-9),
+    };
+    k = boardScale(innerWidth, innerHeight);
     const w = HQ_BOARD.w * k;
     const h = HQ_BOARD.h * k;
-    canvas.style.left = `${Math.round((innerWidth - side + 16 - w) / 2)}px`;
-    canvas.style.top = `${Math.round(top + (innerHeight - top - bottom - h) / 2)}px`;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
+    // Centred when it fits; otherwise start on the middle of the base and keep the view on resize.
+    canvas.style.margin = `${Math.max(0, (innerHeight - h) / 2)}px ${Math.max(0, (innerWidth - w) / 2)}px`;
+    const at = first ? { x: HQ_BOARD.w / 2, y: HQ_BOARD.h / 2 } : centre;
+    stage.scrollLeft = at.x * k - stage.clientWidth / 2;
+    stage.scrollTop = at.y * k - stage.clientHeight / 2;
     const dpr = Math.min(2, devicePixelRatio || 1);
     for (const c of [canvas, terrain]) {
       c.width = Math.ceil(w * dpr);
@@ -176,7 +202,39 @@ export function startHqOverview(host: HTMLElement): void {
       t.restore();
     }
     paint();
+    updateEdges();
   }
+
+  /** Show a chip at each edge for the nearest area hidden past it. */
+  function updateEdges(): void {
+    const left = stage.scrollLeft / k;
+    const right = (stage.scrollLeft + stage.clientWidth) / k;
+    const [lb, rb] = edges as [HTMLButtonElement, HTMLButtonElement];
+    const off = (side: 'left' | 'right') =>
+      HQ_AREAS.filter((a) =>
+        side === 'left' ? a.rect.x + a.rect.w / 2 < left : a.rect.x + a.rect.w / 2 > right,
+      ).sort((a, b) => (side === 'left' ? b.rect.x - a.rect.x : a.rect.x - b.rect.x))[0];
+    for (const [b, side] of [
+      [lb, 'left'],
+      [rb, 'right'],
+    ] as const) {
+      const area = off(side);
+      b.hidden = !area;
+      if (!area) continue;
+      b.textContent =
+        side === 'left'
+          ? `◀ ${area.icon} ${str(area.shortKey)}`
+          : `${area.icon} ${str(area.shortKey)} ▶`;
+      b.onclick = () => {
+        stage.scrollTo({
+          left: (area.rect.x + area.rect.w / 2) * k - stage.clientWidth / 2,
+          behavior: 'smooth',
+        });
+        pick(area);
+      };
+    }
+  }
+  stage.addEventListener('scroll', updateEdges, { passive: true });
 
   /** The board: the terrain, each area's outline and name; the picked one glows. */
   function paint(): void {
@@ -200,19 +258,20 @@ export function startHqOverview(host: HTMLElement): void {
       ctx.strokeRect(...box(area.rect));
     }
     ctx.setLineDash([]);
-    const size = Math.max(13, Math.min(22, 520 * k));
+    // Small chips like the campaign's level tags: one short word, the map shows through.
+    const size = 13;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.font = `800 ${size}px system-ui, sans-serif`;
     for (const area of HQ_AREAS) {
       const cx = (area.rect.x + area.rect.w / 2) * k;
       const cy = (area.rect.y + area.rect.h / 2) * k;
-      const label = `${area.icon} ${str(area.nameKey).toUpperCase()}`;
-      ctx.font = `800 ${size}px system-ui, sans-serif`;
-      const w = ctx.measureText(label).width + 16;
-      ctx.fillStyle = area === picked ? '#ffd34d' : 'rgba(13,16,20,0.82)';
-      ctx.fillRect(cx - w / 2, cy - size * 0.8, w, size * 1.6);
-      ctx.fillStyle = area === picked ? '#111' : '#fff';
-      ctx.fillText(label, cx, cy);
+      const label = `${area.icon} ${str(area.shortKey)}`;
+      const w = ctx.measureText(label).width + 14;
+      ctx.fillStyle = area === picked ? '#ffd34d' : '#0d1014e8';
+      ctx.fillRect(cx - w / 2, cy - 12, w, 24);
+      ctx.fillStyle = area === picked ? '#111' : '#e7e9ec';
+      ctx.fillText(label, cx, cy + 1);
     }
   }
 

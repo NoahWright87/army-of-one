@@ -104,9 +104,16 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
     deps.tuning,
     () => leave(),
     () => (picked ? (party?.canArrive(picked.door) ?? true) : false),
+    {
+      inBed: (on) => {
+        if (picked) party?.inBed(picked.door, on);
+      },
+      teammates: () => party?.teammates() ?? { ready: 0, total: 0 },
+    },
   );
   let signs: SignpostLayer | null = null;
   let truck: Phaser.GameObjects.Image | null = null;
+  let truckLabel: Phaser.GameObjects.Text | null = null;
   let truckWaiting = false;
   const drive = (then: () => void) => driver.drive(then);
 
@@ -369,6 +376,19 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
               .image(bed.x + bed.w / 2, bed.y + bed.h / 2, 'hq_truck')
               .setDisplaySize(bed.w, bed.h)
               .setDepth(DEPTH.decals + 1);
+            truckLabel = scene.add
+              .text(bed.x + bed.w / 2, bed.y + bed.h + 12, '', {
+                fontFamily: 'system-ui, sans-serif',
+                fontSize: '22px',
+                fontStyle: 'bold',
+                color: '#ffd34d',
+                align: 'center',
+                backgroundColor: '#0d1014d0',
+                padding: { x: 8, y: 4 },
+              })
+              .setOrigin(0.5, 0)
+              .setDepth(DEPTH.labels)
+              .setVisible(false);
           }
           signs = new SignpostLayer(scene, signDefs, cloneWorldText(), {
             content,
@@ -378,6 +398,20 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
         update: (nowMs, live, input) => {
           const bed = truckRect(map);
           if (truck && bed) truck.y = bed.y + bed.h / 2 - driver.truckOffset;
+          if (truckLabel) {
+            const st = driver.truckStatus();
+            const lines = st
+              ? [
+                  ...(st.total > 1
+                    ? [str('station.truck.ready', { ready: st.ready, total: st.total })]
+                    : []),
+                  ...(st.seconds !== null ? [str('station.truck.leaving', { n: st.seconds })] : []),
+                ]
+              : [];
+            const text = lines.join('\n');
+            if (truckLabel.text !== text) truckLabel.setText(text);
+            truckLabel.setVisible(lines.length > 0);
+          }
           signs?.update(nowMs, live, input.fire);
           const hud = !(signs?.anyOpen() ?? false) && !driver.boarded;
           if (hud !== hudShown) {

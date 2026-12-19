@@ -1251,14 +1251,21 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     projector, records desk, stats desk, lab terminal, build plaque, truck). Walk up to one and it
     opens like a sign.
   - **Mission Command:** picking a mission or the campaign opens the door at the top
-    (`mission-door`). Walk into the truck's bed (with your teammate, in a party) and the truck
-    drives north, then the mission or campaign loads.
+    (`mission-door`). Climb into the truck's bed and a **5 s countdown** runs; stepping out
+    resets it. In a party it only runs while everyone is in, and the truck says "1/2 players
+    ready". Then the truck drives north and the mission or campaign loads.
   - **Records:** replays (projector), your records (desks) and stats ("COMING SOON").
   - **R&D Lab:** the tools.
   - **Firing Range:** a mission (`?mission=hq-range`) with the normal spawn screen. Its spawns are
     the long-gun, indoor and vehicle ranges. Every class is free, there's no money and no echoes:
     **Respawn** (or dying) starts over at the spawn screen. The tower and the wall walk are
-    optional firing positions.
+    optional firing positions. Practice targets **regenerate**: after 2 s without damage (or
+    lying down), a ring fills over 5 s and they're back at full health (`ObjectiveDef.regen`,
+    `tuning.objective.regen`).
+  - **The board** fills the screen like the campaign map: a small title, short one-word labels
+    (TRAINING, MISSIONS, RECORDS, R&D, RANGE), and the info card only when you tap an area. On a
+    phone it scrolls sideways, and a chip at the edge points to the areas off screen.
+  - Ladder ends must sit clear of raised edges; the editor's problem list says so.
   - The PHASE18 walk-around HQ stays reachable at `?scene=hub&old=1`.
 
 ## Platform & process
