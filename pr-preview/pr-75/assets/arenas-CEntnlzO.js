@@ -1,0 +1,1 @@
+import{L as e,M as t,T as n}from"./assemble-CGtnG5Qt.js";var r=[].map(r=>{let i=t(r);if(!i.ok||!n(i.block))throw Error(`official arena map: not one`);let a=e(i.block);if(a.length)throw Error(`official arena ${i.block.id}: ${a.map(e=>e.key).join(`, `)}`);return i.block});export{r as OFFICIAL_ARENAS};
