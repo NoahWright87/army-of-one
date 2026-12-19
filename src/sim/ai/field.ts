@@ -28,7 +28,7 @@
  * plays exactly like the re-simulation. Reading never changes them (the renderer reads too).
  */
 import { roleDef } from '../../content/roles';
-import type { AiTactics, Gradient } from '../../content/tuning';
+import { CAMPAIGN_AUTOPILOT, type AiTactics, type Gradient } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { secondsToTicks, type Tick } from '../core/time';
 import { distance, type Vec2 } from '../core/vec';
@@ -152,6 +152,15 @@ function newLayer(n: number): HeatLayer {
 }
 
 /** The maps, made the first time (teams with AI soldiers get one). */
+const pilotFields = new WeakSet<World>();
+
+/** Live pilots share the player team field without assigning enemy AI to player soldiers. */
+export function enablePilotField(world: World): void {
+  if (pilotFields.has(world) && world.state.heat?.teams.player) return;
+  pilotFields.add(world);
+  mapsOf(world);
+}
+
 function mapsOf(world: World): HeatMaps {
   let h = world.state.heat;
   if (!h) {
@@ -159,6 +168,13 @@ function mapsOf(world: World): HeatMaps {
     const cols = Math.max(1, Math.ceil(world.map.width / cell));
     const rows = Math.max(1, Math.ceil(world.map.height / cell));
     h = world.state.heat = { cell, cols, rows, teams: {} };
+  }
+  if (pilotFields.has(world)) {
+    h.teams.player ??= {
+      world: newLayer(h.cols * h.rows),
+      shared: newLayer(h.cols * h.rows),
+      spotted: {},
+    };
   }
   for (const s of world.state.soldiers) {
     if (!s.ai || !s.alive) continue;
@@ -370,7 +386,15 @@ function friendly(
   const tick = world.state.tick;
   const [kd, ko] = keeps(ft);
   gradient(h, layer, s, a.danger, tick, kd, ko, scale, 0);
-  gradient(h, layer, s, a.opportunity, tick, kd, ko, scale, 1);
+  const pilot =
+    (teamOf(s) === 'player' && pilotFields.has(world)) ||
+    world.map.squads?.some((q) => q.autopilot && (q.team ?? 'enemy') === teamOf(s))
+      ? (world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT).tactics
+      : undefined;
+  const opportunity = pilot
+    ? { ...a.opportunity, inner: a.opportunity.inner + pilot.allyOpportunityBase }
+    : a.opportunity;
+  gradient(h, layer, s, opportunity, tick, kd, ko, scale * (pilot?.allyOpportunityScale ?? 1), 1);
 }
 
 /**
@@ -986,7 +1010,7 @@ function openPoint(world: World, cell: number, cols: number, i: number): Vec2 | 
 }
 
 function squadSkill(world: World, s: SoldierState): Partial<FieldTuning> | undefined {
-  const sq = (world.map.squads ?? []).find((q) => q.id === s.ai!.squad);
+  const sq = (world.map.squads ?? []).find((q) => q.id === s.ai?.squad);
   return sq?.skill?.tactics?.field as Partial<FieldTuning> | undefined;
 }
 

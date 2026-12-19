@@ -48,6 +48,7 @@ import { currentSolids } from './world/blockers';
 import { moveCircle } from './world/collision';
 import { validateMap, type MapDef, type Rect, type SpawnPointId } from './world/map';
 import { createNavGrid } from './world/nav';
+import { legalCaptureArrival } from './world/spawn-points';
 import { separateSoldiers } from './world/separation';
 import { coverArcs, resolveCover, standingCover, type CoverArc } from './world/cover';
 import { dynamicBlockers } from './world/blockers';
@@ -60,6 +61,7 @@ import {
   gunOf,
   mountTicksNeeded,
   stanceBonus,
+  gunRange,
   gunArc,
   swapProgress,
 } from './combat/guns';
@@ -178,6 +180,20 @@ export function spawnSoldier(
     world.tuning,
     opts,
   );
+  // Generated forward posts can put their nominal arrival point on the wrong side of a
+  // shoreline or rock wall. Fresh deployments use a nearby legal position; recorded poses
+  // remain authoritative when an echo is replayed.
+  if (!opts.position && point.kind === 'capture') {
+    const position = legalCaptureArrival(
+      world.map,
+      point,
+      world.tuning,
+      wallRadiusOf(world.tuning, soldier),
+      !!soldier.drive,
+    );
+    soldier.x = position.x;
+    soldier.y = position.y;
+  }
   quantizeSoldier(soldier);
   st.soldiers.push(soldier);
   st.soldiers.sort((a, b) => compareIds(a.id, b.id));
@@ -610,6 +626,7 @@ function aimView(
   braceAim?: number;
   loadout?: LoadoutView;
   gun?: SoldierView['gun'];
+  maxDamageRange?: number;
   arc?: { center: number; half: number };
 } {
   const live =
@@ -625,6 +642,7 @@ function aimView(
   };
   const loadout = loadoutView(world, s, weapon, gun);
   if (loadout) out.loadout = loadout;
+  if (gun) out.maxDamageRange = gunRange(world, gun, s, s.facing, s);
   if (weapon === 'rocket' || weapon === 'shell') {
     // (PHASE18, [D159]) The Bazooka's / tank's reload fills the same ring.
     const r = reloadProgress(world, s);

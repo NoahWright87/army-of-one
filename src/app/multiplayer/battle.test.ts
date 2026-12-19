@@ -10,6 +10,7 @@ import { LiveRun } from '../live-run';
 import { createInlineResolveRunner } from '../resolve-runner';
 import { BattleParty, canJoinRun, type PartyDeployment } from './battle';
 import type { Envelope, Seat } from './room';
+import { autopilotCount } from './autopilot-room';
 
 function pair() {
   const handlers = new Map<Seat, (message: Envelope) => void>();
@@ -173,4 +174,66 @@ it('joins shortly ahead of the active leadIn and branches for past and distant s
   expect(canJoinRun(15 * 60, 20 * 60)).toBe(true);
   expect(canJoinRun(15 * 60, 25 * 60)).toBe(false);
   expect(canJoinRun(15 * 60, 10 * 60)).toBe(false);
+});
+
+it('publishes host-local teammates to a remote guest and records them with the primary life', async () => {
+  expect(autopilotCount(9)).toBe(3);
+  expect(autopilotCount(9, 2)).toBe(2);
+  const [host, guest] = pair();
+  await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
+  host.party.choose(west, 'rifleman');
+  guest.party.choose(east, 'rifleman');
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(1));
+  const h = host.plans[0]!;
+  const g = guest.plans[0]!;
+  const bot = {
+    mode: 'new' as const,
+    soldierId: h.allocateCompanionId!(),
+    spawnPointId: 'west',
+    entryTick: 0,
+    roleId: 'rifleman' as const,
+  };
+  expect(bot.soldierId).not.toBe(h.live.soldierId);
+  expect(bot.soldierId).not.toBe(g.live.soldierId);
+  const remote = attempt(g); // The guest can prepare before the host's companion plan arrives.
+  h.addCompanions!([bot]);
+  await vi.waitFor(() =>
+    expect(g.simulation.companions().map((companion) => companion.live.soldierId)).toContain(
+      bot.soldierId,
+    ),
+  );
+  const move = { ...IDLE_INPUT, move: { x: 1, y: 0 } };
+  const primary = startAttempt({
+    map: BATTLE_MAP,
+    tuning: DEFAULT_TUNING,
+    soldiers: h.history.soldiers,
+    attempt: 1,
+    from: { kind: 'start' },
+    live: h.live,
+    party: h.simulation,
+    localCompanions: {
+      lives: [bot],
+      input(world, id) {
+        h.companionInput!(id, world.state.tick, move);
+        return move;
+      },
+      end(id, tick) {
+        h.companionEnd!(id, tick);
+      },
+    },
+  });
+  primary.step(IDLE_INPUT);
+  await vi.waitFor(() => expect(g.simulation.input(bot.soldierId, 0)).toEqual(move));
+  remote.step(IDLE_INPUT);
+  expect(remote.view().soldiers.some((s) => s.id === bot.soldierId && s.teammate)).toBe(true);
+  const live = primary.liveSoldier()!;
+  damageSoldier(primary.world, live, live.hp + 100, undefined, 'dev');
+  primary.step();
+  const result = primary.finish();
+  expect(result.companionSegments[0]?.segment.endReason).toBe('stepOut');
+  h.finish(primary.tick, result.liveSegment, result.companionSegments);
+  await vi.waitFor(() =>
+    expect(guest.revisions.at(-1)?.soldiers.map((soldier) => soldier.id)).toContain(bot.soldierId),
+  );
+  expect(guest.revisions.at(-1)?.soldiers.map((soldier) => soldier.id)).toContain(h.live.soldierId);
 });

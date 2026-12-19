@@ -32,12 +32,14 @@ export class PauseOverlay {
   onResume: () => void = () => {};
   /** (PHASE24, [D181]) Step out of the live soldier; null hides the button. */
   onStepOut: (() => void) | null = null;
+  onDetails: (() => void) | null = null;
   private readonly btn = el('button', 'aoo-pausebtn', '⏸');
   private readonly card = el('div', 'aoo-pause');
   private readonly title = el('div', 't', str('pause.title'));
   private readonly resumeBtn = el('button', undefined, str('pause.resume'));
   private readonly hint = el('div', 'h', str('pause.hint'));
   private readonly stepOutBtn = el('button', 'so', str('pause.stepOut'));
+  private readonly detailsBtn = el('button', 'so', str('performance.title'));
   private readonly num = el('div', 'n');
   private mode: 'running' | 'paused' | 'resuming' = 'running';
 
@@ -47,7 +49,14 @@ export class PauseOverlay {
     this.btn.hidden = true;
     this.card.hidden = true;
     this.stepOutBtn.title = str('pause.stepOutHint');
-    this.card.append(this.title, this.resumeBtn, this.stepOutBtn, this.hint, this.num);
+    this.card.append(
+      this.title,
+      this.resumeBtn,
+      this.stepOutBtn,
+      this.detailsBtn,
+      this.hint,
+      this.num,
+    );
     parent.append(this.btn, this.card);
     // pointerdown, not click: the game also listens for pointers and a touch must not fire a shot.
     this.btn.addEventListener('pointerdown', (e) => {
@@ -57,6 +66,8 @@ export class PauseOverlay {
     });
     this.resumeBtn.addEventListener('click', () => this.onResume());
     this.stepOutBtn.addEventListener('click', () => this.onStepOut?.());
+    this.detailsBtn.addEventListener('click', () => this.onDetails?.());
+    this.detailsBtn.hidden = true;
   }
 
   /** Whether the on-screen pause button shows (only in a live battle). */
@@ -73,6 +84,7 @@ export class PauseOverlay {
       this.resumeBtn.hidden = state === 'resuming';
       this.hint.hidden = state === 'resuming';
       this.stepOutBtn.hidden = state !== 'paused' || !this.onStepOut;
+      this.detailsBtn.hidden = state !== 'paused' || !this.onDetails;
       this.num.hidden = state !== 'resuming';
       if (state === 'paused') this.resumeBtn.focus({ preventScroll: true });
       else this.resumeBtn.blur();

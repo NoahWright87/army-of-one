@@ -2,6 +2,7 @@ import type { HubExitId } from '../../content/hub';
 import type { WorldView } from '../../sim/view';
 import type { CampaignState } from '../../gen/campaign';
 import { partyRoom } from './room';
+import { autopilotCount, partyAutopilots } from './autopilot-room';
 import { HQ_SAMPLE_TICKS, HqPlayback, hqSample } from './hq-playback';
 
 export interface DoorChoice {
@@ -10,6 +11,7 @@ export interface DoorChoice {
   mission?: string;
   label?: string;
   campaign?: 'continue' | 'new';
+  autopilots?: number;
 }
 
 export function coordinatePartyHq(
@@ -103,7 +105,11 @@ export function coordinatePartyHq(
     },
     pick(door: Omit<DoorChoice, 'id'>) {
       if (room.seat !== 'host' || atDoor) return;
-      choice = { ...door, id: crypto.randomUUID() };
+      choice = {
+        ...door,
+        id: crypto.randomUUID(),
+        autopilots: autopilotCount(partyAutopilots().count, 2),
+      };
       teammateAtDoor = false;
       room.send('hq', 'door', choice);
     },

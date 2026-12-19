@@ -183,9 +183,12 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', onKey);
     this.input.keyboard?.on('keydown-P', onKey);
     const onHidden = () => {
-      if (document.visibilityState === 'hidden') this.requestPause();
+      if (document.visibilityState === 'hidden' && !this.session.backgroundPlay)
+        this.requestPause();
     };
-    const onAway = () => this.requestPause();
+    const onAway = () => {
+      if (!this.session.backgroundPlay) this.requestPause();
+    };
     document.addEventListener('visibilitychange', onHidden);
     window.addEventListener('pagehide', onAway);
     window.addEventListener('blur', onAway);
@@ -223,6 +226,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Pauses the live battle (not in the respawn view or after the run ended). */
+  get manuallyPaused(): boolean {
+    return this.pauseModel.holding;
+  }
+
   private requestPause(): void {
     if (
       this.session.sharedClock ||
@@ -338,7 +345,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     // The party's timer drives the attempt while a same-device teammate has focus.
-    if (this.session.sharedClock && document.hidden) return;
+    if ((this.session.sharedClock || this.session.backgroundPlay) && document.hidden) return;
     // Paused (or counting back in): no time passes, the last frame stays drawn.
     const wasHolding = this.pauseModel.holding;
     this.pauseModel.tick(deltaMs);
@@ -347,7 +354,8 @@ export class BattleScene extends Phaser.Scene {
       if (!this.pauseModel.holding) this.stepper.accumulatorMs = 0; // resumed: no burst
     }
     this.services.pauseUi?.render(this.pauseModel.state, this.pauseModel.countdownLabel);
-    const speed = this.session.sharedClock ? 1 : Number(display.timeScale) || 1;
+    const speed =
+      this.session.sharedClock || this.session.partyClock ? 1 : Number(display.timeScale) || 1;
     const { steps, alpha } = advance(
       this.stepper,
       deltaMs,
@@ -369,6 +377,7 @@ export class BattleScene extends Phaser.Scene {
       const t0 = performance.now();
       if (driver) {
         if (!driver.step(stepInput)) continue; // frozen pre-battle hold: the world doesn't advance
+        this.lastInput = driver.drivenInput ?? input;
         this.prevView = this.view;
         this.view = driver.view();
       } else {
@@ -412,7 +421,7 @@ export class BattleScene extends Phaser.Scene {
       // (07-b) Auto-aim jumps between targets: ease the look-ahead toward the aim instead of
       // snapping the view ([D43]). Mouse aim follows the hand, so it stays direct.
       const aim = counting ? facing : this.lastInput.aim;
-      if (this.source.aimTarget) {
+      if (this.source.aimTarget || driver?.drivenInput) {
         const k = 1 - Math.exp(-deltaMs / LOOK_AIM_EASE_MS);
         this.lookAim = this.lookAim === null ? aim : lerpAngle(this.lookAim, aim, k);
       } else {
@@ -446,11 +455,13 @@ export class BattleScene extends Phaser.Scene {
       );
     }
     const r0 = performance.now();
+    const pilot = driver?.drivenInput;
+    const pointer = pilot ? (driver?.drivenPointer ?? null) : this.source.pointerWorld();
     this.worldRenderer.render({
       alpha: frozen ? 1 : alpha,
       nowMs: time,
       liveId: this.liveId,
-      pointer: frozen ? null : this.source.pointerWorld(),
+      pointer: frozen ? null : pointer,
       scarTick: this.view.tick,
     });
     this.session.overlay?.update(
