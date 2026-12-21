@@ -18,6 +18,8 @@ import { lerpAngle, smoothFollow } from '../interp';
 import type { BattleSession, SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { LoadoutControls } from '../input/loadout-controls';
+import { scopeCone, scopeDimQuads } from '../input/twin-aim';
+import { SCOPE_RADIUS } from '../../content/touch';
 import { WorldRenderer } from './world-renderer';
 import { ArrivalSprites } from './arrival-sprites';
 import { arrivalPose, spawnAt, ticketPose } from '../run-in';
@@ -70,6 +72,8 @@ export class BattleScene extends Phaser.Scene {
   private lastInput: SoldierInput = IDLE_INPUT;
   /** (PHASE20) Stance and weapon buttons, and whether they're left to auto ([D160]). */
   private readonly loadout = new LoadoutControls(safeLocalStorage());
+  /** (#79) The scope's dimming (everything but the cone it leaves clear). */
+  private scopeShape: Phaser.GameObjects.Graphics | null = null;
   /** (07-b) The aim the camera looks ahead along (eased under auto-aim). */
   private lookAim: number | null = null;
   private ghost!: Phaser.GameObjects.Graphics;
@@ -212,6 +216,7 @@ export class BattleScene extends Phaser.Scene {
       }
       this.services.partyUi?.setAvailable(false);
       this.source.destroy();
+      this.scopeShape = null;
       this.sounds.destroy();
       this.services.countdown.update(null);
       this.services.leadInHint?.set(false);
@@ -367,7 +372,15 @@ export class BattleScene extends Phaser.Scene {
       const live = this.view.soldiers.find((s) => s.id === this.liveId);
       // Read every tick, also during the lead-in (previewed; applied from GO on, [D5]).
       // (PHASE20) Stance and weapon buttons ride along with the move/aim/fire input ([D160]).
-      const input = { ...this.source.read(live ?? this.cam), ...this.loadout.read() };
+      // (#79) The touch scope button presses them too (go prone / swap to the rifle).
+      const own = this.source.read(live ?? this.cam);
+      const lo = this.loadout.read();
+      const input = {
+        ...own,
+        ...lo,
+        stance: !!lo.stance || !!own.stance,
+        swap: !!lo.swap || !!own.swap,
+      };
       const emote = this.pendingEmote;
       this.pendingEmote = undefined;
       const stepInput = emote ? { ...input, emote } : input;
@@ -426,11 +439,21 @@ export class BattleScene extends Phaser.Scene {
         this.lookAim = aim;
       }
       // Pan toward the cursor in proportion to how far out it is (none in a countdown).
-      const goal = this.lookAhead(
+      let goal = this.lookAhead(
         target,
         this.lookAim,
         counting ? undefined : this.lastInput.aimDistance,
       );
+      // (#79) Dragging a throw: centre on the soldier and zoom out to show the throw's range.
+      const hint = counting ? null : (this.source.cameraHint?.() ?? null);
+      if (hint) {
+        goal = { x: target.x, y: target.y };
+        this.zoomGoal = Math.min(
+          this.zoomGoal,
+          cam.width / (2 * hint.fitRange),
+          cam.height / (2 * hint.fitRange),
+        );
+      }
       this.cam = smoothFollow(this.cam, goal, display.cameraSmoothing, deltaMs);
     } else {
       this.zoomGoal = this.baseZoom;
@@ -462,6 +485,7 @@ export class BattleScene extends Phaser.Scene {
       pointer: frozen ? null : pointer,
       scarTick: this.view.tick,
     });
+    this.drawScope(frozen ? null : pointer);
     this.session.overlay?.update(
       time,
       this.worldRenderer.soldierRenderPos(this.liveId, alpha),
@@ -767,6 +791,34 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** (06-a) Camera goal for a soldier at `pos` aiming at `aim`: look-ahead, capped on screen. */
+  /**
+   * (#79) The sniper's scope: dim everything outside a cone from the soldier to a circle (fixed
+   * world radius per scope, `SCOPE_RADIUS`) round the reticle. Farther out, a narrower cone.
+   */
+  private drawScope(pointer: { x: number; y: number } | null): void {
+    const live = this.view.soldiers.find((s) => s.id === this.liveId);
+    const radius = live?.roleId ? SCOPE_RADIUS[live.roleId] : undefined;
+    const me = this.worldRenderer.soldierRenderPos(this.liveId, 1);
+    const on = !!this.source.scope && !!radius && !!pointer && !!me && !!live?.alive;
+    if (!on) {
+      this.scopeShape?.setVisible(false);
+      return;
+    }
+    if (!this.scopeShape) this.scopeShape = this.add.graphics().setDepth(9000);
+    const v = this.cameras.main.worldView;
+    const pad = 50;
+    const g = this.scopeShape.setVisible(true);
+    g.clear();
+    g.fillStyle(0x000000, 0.72);
+    const far = Math.hypot(v.width, v.height) + Math.hypot(v.centerX - me!.x, v.centerY - me!.y);
+    for (const q of scopeDimQuads(scopeCone(me!, pointer!, radius!), far + pad)) {
+      g.fillPoints(
+        q.map((p) => new Phaser.Math.Vector2(p.x, p.y)),
+        true,
+      );
+    }
+  }
+
   private lookAhead(
     pos: { x: number; y: number },
     aim: number,

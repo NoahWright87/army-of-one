@@ -410,6 +410,14 @@ export class AutoAimInput implements InputSource {
     return this.target;
   }
 
+  cameraHint() {
+    return this.base.cameraHint?.() ?? null;
+  }
+
+  get scope(): boolean {
+    return !!this.base.scope;
+  }
+
   destroy(): void {
     this.base.destroy();
   }

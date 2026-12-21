@@ -1262,6 +1262,30 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D215] No enemy reinforcements** (owner, 2026-12). Arrival rules are for the player's side;
   battles don't respawn enemies (the HQ drill is a demo that will go).
 
+## Twin-stick touch aiming (owner, 2026-12, issue #79)
+
+- **[D216] Twin sticks are the default touch scheme** (owner, 2026-12). An option (F2 →
+  Controls → Touch aiming: **Twin sticks**, the default; tap mode ([D158]) and the old aim stick
+  stay as choices). The move stick floats on the left; the aim stick floats to a touch near the
+  bottom-right corner. Inner ring: aim (the camera follows) without firing; outer ring: fire;
+  a quick tap: one shot at the auto-aim target; letting go hands back to auto-aim. Auto-aim no
+  longer fires by itself by default (`input.autoFire` defaults to "while you hold fire").
+  Sprint and fire: whichever you started last wins (input-side, so [D49]'s "no firing while
+  sprinting" still holds in the sim).
+- **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12):
+  "assume that'll change. We're laying the foundations." One button per throwable
+  (`THROWABLES` in `src/content/touch.ts`) above the aim stick: drag to aim (the camera centres
+  on you and zooms out to the throw range; the target is clamped to it), release to throw; a
+  tap throws at the auto-aim target, else along the last throw. Unlimited, with a cooldown
+  (the weapon's reload, [D159]) shown as a dial on the button.
+- **[D218] The scope (👁️) is its own button, by the weapon icon** (owner, 2026-12). Sniper and
+  Mortar (the Mortar keeps its pistol off the scope). Pressing it settles the soldier (prone,
+  or set up; next to cover a Sniper braces, also still) and takes the rifle; the sticks go;
+  dragging the field moves the reticle (relative drag) and a tap fires at it. Pressing it again
+  stands up and brings the sticks back. Through a Sniper's scope everything outside a cone from
+  the soldier to a circle round the reticle is dimmed; the circle is a fixed world size per scope
+  (`SCOPE_RADIUS`), so the cone narrows the farther you aim.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1322,6 +1346,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
+
+- **[Q74] Tap-to-throw with nothing to aim at (#79).** A throw button tapped with no auto-aim
+  target in range and no earlier throw does nothing for now. Throw straight ahead instead?
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and

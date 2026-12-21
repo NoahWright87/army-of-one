@@ -526,9 +526,13 @@ function makeControls(
   const sc = scheme();
   // (PHASE12-d) Touch aiming: tap-to-aim (touch the field; also overrides auto-aim while held),
   // or the old aim stick when auto-aim is off.
-  const tap = settings.getString(INPUT_SETTING_IDS.touchAim) !== 'stick';
+  // (#79) Twin sticks, the default: a floating aim stick bottom right, throw buttons, a scope.
+  const aimMode = settings.getString(INPUT_SETTING_IDS.touchAim);
+  const twin = aimMode !== 'stick' && aimMode !== 'tap';
+  const tap = aimMode === 'tap';
   touchControls.setTapAim(tap);
-  touchControls.setAimStick(!tap && !sc.autoAim);
+  touchControls.setTwin(twin);
+  touchControls.setAimStick(!tap && !twin && !sc.autoAim);
   touchControls.setVisible(sc.touch);
   const toWorld = (cx: number, cy: number) => {
     const canvas = scene.game.canvas;
@@ -540,12 +544,19 @@ function makeControls(
     );
     return { x: p.x, y: p.y };
   };
+  let auto: InputSource | null = null;
   const base: InputSource = sc.touch
-    ? new TouchInput(touchControls, { tuning, toWorld })
+    ? new TouchInput(touchControls, {
+        tuning,
+        toWorld,
+        twin,
+        autoTarget: () => auto?.aimTarget?.() ?? null,
+      })
     : new KeyboardMouseInput(scene);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source =
     !sc.autoAim || opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
+  if (source !== base) auto = source;
   // (PHASE18) Tap mode grabs the reticle where it's drawn ([D158]).
   touchControls.reticle = () => {
     const w = source.pointerWorld();

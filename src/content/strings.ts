@@ -372,6 +372,7 @@ export const STRINGS = {
   'settings.input.touchAim': 'Touch aiming (no auto-aim)',
   'settings.input.touchAim.tap': 'Drag the reticle to aim, tap to fire',
   'settings.input.touchAim.stick': 'Aim stick',
+  'settings.input.touchAim.twin': 'Twin sticks (aim stick bottom right)',
   'settings.input.autoAimRole': 'Auto-aim: {role}',
   // (07-a) Results screen + replay ([D42])
   'results.deaths': 'Deaths',
@@ -438,6 +439,8 @@ export const STRINGS = {
   'loadout.autoOff': 'Manual (right-click or hold for auto)',
   'touch.interact': 'USE',
   'touch.sprint': 'RUN',
+  'touch.scope': 'Scope',
+  'touch.throw.grenade': 'Throw a grenade',
   'touch.settings': 'Settings',
   'touch.redeploy': 'Tap to redeploy',
   'touch.redeployAt': 'Tap to redeploy at {spawn} ({time})',
