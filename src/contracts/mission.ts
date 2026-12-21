@@ -27,6 +27,10 @@ export type RoleId =
   | 'shield'
   | 'shotgun'
   | 'bazooka'
+  /** (PHASE26, [D219]) Throws bottles that set the ground on fire. */
+  | 'molotov'
+  /** (PHASE26, [D219]) Sprays fire in a short cone. */
+  | 'flamethrower'
   /** (PHASE12-b) Vehicles: one unit you drive ([D55], [D63]). */
   | 'truck'
   | 'tank'
@@ -39,7 +43,7 @@ export type VehicleRoleId = Extract<RoleId, 'truck' | 'tank' | 'sidecar'>;
  * recordings). Needed because a Sniper fires a pistol or a rifle depending on its set-up.
  */
 export type ShotWeapon =
-  'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+  'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell' | 'flame';
 
 /**
  * (PHASE20) A stance a soldier has settled into ([D160]); standing is the absence of one.
@@ -79,6 +83,8 @@ export type RecordedAction =
       distance: number;
       /** (PHASE24, [D184]) A Mortar's shell, not a grenade. */
       mortar?: true;
+      /** (PHASE26) A Molotov, not a grenade. */
+      molotov?: true;
     }
   /**
    * (PHASE20) The soldier settled into a stance, or (absent) stood up ([D160]). Echoes need it

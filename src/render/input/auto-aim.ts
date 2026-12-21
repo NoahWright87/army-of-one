@@ -27,6 +27,7 @@ import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierView, WorldView } from '../../sim/view';
 import { rayRect } from '../../sim/world/collision';
 import type { MapDef, Rect } from '../../sim/world/map';
+import { fireScape } from '../../sim/world/fire-view';
 import type { InputSource } from './input-source';
 
 export interface AimTarget {
@@ -48,6 +49,10 @@ export function autoAimRange(
       return tuning.mg.range;
     case 'grenade':
       return tuning.grenade.maxRange;
+    case 'molotov':
+      return tuning.molotov.maxRange;
+    case 'flame':
+      return tuning.flame.range;
     case 'pistol':
       return tuning.pistol.range;
     case 'sniper':
@@ -160,6 +165,7 @@ export function rankTargets(
       {
         map,
         tick: view.tick,
+        fire: fireScape(view.fire),
       },
     );
     if (sight <= 0 || d > reach * sight || !clearLine(me, t, blockers)) return;
@@ -283,7 +289,9 @@ export class AutoAimInput implements InputSource {
     const rockets = me.gun === 'rocket' || me.gun === 'shell';
     const kind = mortar
       ? 'mortar'
-      : (me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle'));
+      : me.gun === 'flame' || me.roleId === 'molotov'
+        ? 'fire'
+        : (me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle'));
     const wantsFire = this.opts.fireMode() === 'auto' || input.fire;
     const retained =
       wantsFire && this.firingAt && this.firingAt.gun === me.gun
@@ -351,7 +359,7 @@ export class AutoAimInput implements InputSource {
       this.opts.map.concealment,
       view.smoke,
       view.sight,
-      { map: this.opts.map, tick: view.tick },
+      { map: this.opts.map, tick: view.tick, fire: fireScape(view.fire) },
     );
     const concealmentError = concealmentAimError(
       tuning,
@@ -371,7 +379,9 @@ export class AutoAimInput implements InputSource {
           ? tuning.shell.blastRadius
           : weapon === 'grenade'
             ? tuning.grenade.blastRadius * 1.5
-            : 0;
+            : weapon === 'molotov'
+              ? tuning.molotov.poolRadius
+              : 0;
     if (fire && blast > 0 && friendlyInBlast(view, aimAt, blast + tuning.soldier.hitboxRadius)) {
       fire = false;
     }

@@ -157,6 +157,13 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         break;
       }
       case 'damaged': {
+        // (PHASE26) Burning: a flash and a dull glow of pain, several times a second.
+        if (e.burn) {
+          if (e.amount <= 0) break;
+          out.push({ type: 'hitFlash', targetId: e.target });
+          if (e.target === ctx.liveId) out.push({ type: 'liveDamaged', amount: e.amount });
+          break;
+        }
         // (PHASE12-b) Armor ate the hit: a ricochet spark instead of a flash ([D70]).
         if (e.armored) {
           const p = ctx.positionOf(e.target);
@@ -231,6 +238,20 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         explosion(e, 'large', e.x, e.y, e.radius * 1.4);
         sound('sfx_explosion', e, 1);
         if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.012, durationMs: 300 });
+        break;
+      }
+      // (PHASE26) Fire: glass and a whoosh, the jet's roar (every third burst), a drum going up.
+      case 'molotovBroke':
+        sound('sfx_molotov', e, 0.9);
+        break;
+      case 'flameSprayed':
+        if (e.tick % 18 < 6)
+          sound('sfx_flame', { x: e.fromX, y: e.fromY }, e.by === ctx.liveId ? 0.7 : 0.45);
+        break;
+      case 'drumExploded': {
+        explosion(e, 'large', e.x, e.y, e.radius * 1.4);
+        sound('sfx_explosion', e, 1);
+        if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.014, durationMs: 350 });
         break;
       }
       // (PHASE12-b) Cover breaking ([Q40]).

@@ -45,6 +45,8 @@ export const ROLE_RANKS: Record<RoleId, readonly RankId[]> = {
   shield: ['sgt', 'ssg'],
   shotgun: ['pvt', 'cpl'],
   bazooka: ['spc', 'cpl'],
+  molotov: ['pvt', 'spc'],
+  flamethrower: ['cpl', 'sgt'],
   sidecar: ['pvt', 'cpl'],
   truck: ['cpl', 'sgt'],
   tank: ['sgt', 'lt', 'cpt'],

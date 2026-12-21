@@ -67,6 +67,8 @@ import type { VehicleView, WorldView } from '../../sim/view';
 import { isExplosiveDeath } from '../../sim/entities/soldier';
 import type { DisplaySettings } from '../../ui/settings/display-settings';
 import { DEPTH } from '../depth';
+import { fireScape } from '../../sim/world/fire-view';
+import { FireLayer } from './fire-layer';
 import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../event-cues';
 import { rectViewCenter } from '../geometry';
 import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
@@ -173,6 +175,8 @@ export class WorldRenderer {
   private readonly coverPieces = new Map<string, { sprite: Tile; shadow: Tile }>();
   private rubbleKey = '';
   private grenadeGfx!: Phaser.GameObjects.Graphics;
+  /** (PHASE26) */
+  private readonly fire: FireLayer;
   private readonly smokeGfx: Phaser.GameObjects.Graphics;
   private readonly projectileTrails = new ProjectileTrails();
   private readonly projectileTrailGfx: Phaser.GameObjects.Graphics;
@@ -341,6 +345,7 @@ export class WorldRenderer {
     );
     this.overlayGfx = scene.add.graphics().setDepth(DEPTH.overlays);
     this.coverGfx = scene.add.graphics().setDepth(DEPTH.icons);
+    this.fire = new FireLayer(scene);
     this.smokeGfx = scene.add.graphics().setDepth(DEPTH.overlays - 1);
     if (isRaining(map.weather) || map.weather?.kind === 'snow')
       this.rainGfx = scene.add.graphics().setDepth(DEPTH.overlays - 0.5);
@@ -515,6 +520,7 @@ export class WorldRenderer {
     this.prev = prev;
     if (quiet) this.clearBlood();
     this.groundScars.record(cur.events);
+    this.fire.record(cur.events);
     this.projectileTrails.record(cur.tick, projectilePositions(cur));
     for (const t of cur.turrets) if (t.state !== 'windup') this.windupTargets.delete(t.id);
     // State changes that have no event of their own.
@@ -614,6 +620,7 @@ export class WorldRenderer {
     this.drawFog(a);
     this.drawRain(a);
     this.drawSmoke(a);
+    this.fire.render(this.cur, f.nowMs, (id) => this.soldierRenderPos(id, a) ?? null);
     this.drawSoldiers(a, f);
     this.drawCoverAndThrows(f);
     this.drawRubble();
@@ -1422,7 +1429,7 @@ export class WorldRenderer {
               this.map.concealment,
               this.cur.smoke,
               this.cur.sight,
-              { map: this.map, tick: this.cur.tick },
+              { map: this.map, tick: this.cur.tick, fire: fireScape(this.cur.fire) },
             ),
           )
         : 1;
@@ -1959,6 +1966,10 @@ export class WorldRenderer {
     }
     if (isRaining(this.map.weather))
       this.sounds.setLoop('sfx_rain', this.weatherListenerSheltered ? 0 : 0.62);
+    let nearFire = Infinity;
+    const fires = fireScape(this.cur.fire)?.lights ?? [];
+    for (const l of fires) nearFire = Math.min(nearFire, Math.hypot(l.x - cx, l.y - cy));
+    this.sounds.setLoop('sfx_fire', 0.55 * this.sounds.loopGainFor(nearFire));
     this.sounds.setLoop('sfx_vehicle_loop', 0.5 * this.sounds.loopGainFor(nearVehicle));
     this.sounds.setLoop('sfx_static_hum', 0.35 * this.sounds.loopGainFor(nearStatic));
   }

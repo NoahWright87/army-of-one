@@ -86,6 +86,15 @@ export class Recorder {
           angle: e.angle,
           ...(gun ? { gun } : {}),
         });
+      } else if (e.kind === 'flameSprayed' && e.by === this.soldierId) {
+        this.actions.push({
+          kind: 'shot',
+          t: e.tick,
+          x: e.fromX,
+          y: e.fromY,
+          angle: e.angle,
+          gun: 'flame',
+        });
       } else if (e.kind === 'rocketLaunched' && e.by === this.soldierId) {
         this.actions.push({
           kind: 'shot',
@@ -104,6 +113,7 @@ export class Recorder {
           angle: e.angle,
           distance: e.distance,
           ...(e.mortar ? { mortar: true as const } : {}),
+          ...(e.molotov ? { molotov: true as const } : {}),
         });
       } else if (e.kind === 'coverBuilt' && e.by === this.soldierId) {
         this.actions.push({ kind: 'build', t: e.tick, x: e.fromX, y: e.fromY, angle: e.angle });

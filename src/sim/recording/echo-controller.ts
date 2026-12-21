@@ -30,6 +30,7 @@ import { fireGun, gunCooldownTicks, gunOf, type GunKind } from '../combat/guns';
 import { throwGrenade } from '../entities/grenade';
 import { buildSandbags } from '../entities/sandbags';
 import { launchRocket } from '../entities/rocket';
+import { sprayFlame } from '../combat/flame';
 import { compareIds } from '../core/ids';
 import { DT, secondsToTicks, type Tick } from '../core/time';
 import { distance, type Vec2 } from '../core/vec';
@@ -539,11 +540,15 @@ export class EchoController {
         launchRocket(world, s.id, s, a.angle, 'player', a.gun);
         const cd = a.gun === 'shell' ? this.tuning.shell : this.tuning.rocket;
         s.nextFireTick = t + Math.max(1, secondsToTicks(cd.cooldownSeconds));
+      } else if (a.kind === 'shot' && a.gun === 'flame') {
+        // (PHASE26) The same burst of flame from where the echo is now.
+        sprayFlame(world, s, a.angle);
+        s.nextFireTick = t + Math.max(1, secondsToTicks(this.tuning.flame.cooldownSeconds));
       } else if (a.kind === 'shot') {
         // (07-c) The echo's own gun (rifle or MG), at the recorded (already spread) angle.
         // (PHASE12-a) Or the recorded weapon: a Sniper's pistol or rifle, a shotgun pellet.
         const gun: GunKind =
-          (a.gun !== 'rocket' && a.gun !== 'shell' ? a.gun : undefined) ??
+          (a.gun !== 'rocket' && a.gun !== 'shell' && a.gun !== 'flame' ? a.gun : undefined) ??
           gunOf(s, this.tuning) ??
           'rifle';
         fireGun(
@@ -563,8 +568,9 @@ export class EchoController {
           emit(world, { kind: 'echoDivergence', tick: t, id: s.id, action: a.kind, distance: d });
       } else if (a.kind === 'throw') {
         // (07-c) Same throw from where the echo is now ([D37]).
-        throwGrenade(world, s.id, s, a.angle, a.distance, !!a.mortar);
-        const cd = a.mortar ? this.tuning.mortar : this.tuning.grenade;
+        const kind = a.mortar ? 'mortar' : a.molotov ? 'molotov' : 'grenade';
+        throwGrenade(world, s.id, s, a.angle, a.distance, kind);
+        const cd = this.tuning[kind];
         s.nextFireTick = t + Math.max(1, secondsToTicks(cd.cooldownSeconds));
       } else if (
         this.tuning.echo.replayInteract === 'restoreState' &&

@@ -17,6 +17,7 @@ export const SCENARIO_MAX_CELLS = 256;
 export const SCENARIO_MATERIALS = [
   'sandbags',
   'crate',
+  'drum',
   'halfWall',
   'fence',
   'window',

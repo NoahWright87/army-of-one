@@ -248,6 +248,11 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
   (greyed out on the respawn screen). Try it: `?mission=arrivals&go=1` (one spawn of each kind, no enemies, shoot the bunker to win), or Play the river mouth block (beach). Hand-built maps
   without `arrival` are unchanged.
+- Fire (PHASE26, [D219]–[D223], `todos/PHASE26-fire.md`): Molotov and Flamethrower; heat on a
+  32-unit grid (`src/sim/world/fire.ts`, state in `fire-state.ts`, what the view and sight rules
+  read in `fire-view.ts`), numbers in `tuning.fire` / `molotov` / `flame`. Oil drums are the
+  `drum` cover material (`src/sim/entities/drum.ts`). Drawn by `src/render/phaser/fire-layer.ts`.
+  Try it: `?mission=fire-range&go=1` (`&enemies=0` to just burn things).
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances

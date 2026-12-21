@@ -36,7 +36,7 @@ export const GALLERY_MAP: MapDef = {
   water: [{ x: 20, y: ROW[3] - 50, w: col(4) + 80, h: 100 }],
   // (07-c) One piece of each cover material ([D32]), right of the water.
   cover: [
-    ...(['fence', 'sandbags', 'halfWall', 'window', 'bunkerWindow', 'crate'] as const).map(
+    ...(['fence', 'sandbags', 'halfWall', 'window', 'bunkerWindow', 'crate', 'drum'] as const).map(
       (material, i) => ({
         id: `cv-${material}`,
         rect: { x: col(5) - 60 + i * 64, y: ROW[3] + 28, w: 44, h: 18 },
@@ -46,7 +46,7 @@ export const GALLERY_MAP: MapDef = {
     // (PHASE12-b) A destroyed piece: rubble ([Q40]).
     {
       id: 'cv-broken',
-      rect: { x: col(5) - 60 + 6 * 64, y: ROW[3] + 28, w: 44, h: 18 },
+      rect: { x: col(5) - 60 + 7 * 64, y: ROW[3] + 28, w: 44, h: 18 },
       material: 'sandbags' as const,
     },
   ],

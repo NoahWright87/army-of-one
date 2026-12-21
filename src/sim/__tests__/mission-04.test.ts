@@ -17,9 +17,10 @@ describe('mission-04 Compound', () => {
     expect(() => createWorld(MISSION_04, T)).not.toThrow();
   });
 
-  it('uses every cover material', () => {
+  it('uses every cover material (but oil drums, [D223])', () => {
     const mats = new Set((MISSION_04.cover ?? []).map((c) => c.material));
-    for (const m of Object.keys(T.cover.materials)) expect(mats.has(m as never), m).toBe(true);
+    for (const m of Object.keys(T.cover.materials).filter((x) => x !== 'drum'))
+      expect(mats.has(m as never), m).toBe(true);
   });
 
   it('every spawn can walk to the objective (front door, back door, bunker door)', () => {

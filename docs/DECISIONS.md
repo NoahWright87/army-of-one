@@ -1296,6 +1296,23 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   `SCOPE_LOOK.blurMinFps` while scoped. It's one extra filter pass over the camera's picture
   (blurred copy, masked to outside the cone), not a second draw of the world.
 
+## Fire (owner, 2026-12, PHASE26)
+
+- **[D219] Two fire classes, mainly to bring fire into the game** (owner). The **Molotov**
+  throws a bottle that breaks into a pool of fire; the **Flamethrower** sprays a short cone while
+  fire is held. Both make a LOT of fire.
+- **[D220] How fire behaves** (owner). It lights the ground and adds up from several sources, to a
+  maximum. It dies down by itself; road, concrete and sand hardly burn, grass and dry ground do.
+  Flammable objects (bushes, crates; sandbags a little) feed it, can make it grow, and take
+  damage; rock and concrete don't. Every so often it spreads at random to a neighbour: the better
+  that burns the likelier, and what moves over is taken from where it came from. Soldiers catch
+  fire: sprinting through a small one is fairly safe, standing in a blaze is deadly. Tanks stamp
+  out what they roll over. Rain and snow put it out fast.
+- **[D221] Existing explosions leave small bits of fire** (owner): grenades, mortars, rockets,
+  shells, mines.
+- **[D222] Fire gives light** (owner): it cancels some of the fog, rain and snow around it.
+- **[D223] Oil drums explode if they take too much fire damage** (owner: "we could add").
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1356,6 +1373,17 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
+
+- **[Q75] Fire details for the owner (PHASE26).** Built as first guesses, all in `tuning.fire`,
+  `tuning.molotov`, `tuning.flame`: (1) Sandbags smoulder: they feed fire a little and slowly
+  lose HP. Or not at all? (2) Bullets and blasts set off oil drums too, not just fire. (3) The
+  Flamethrower never runs out of fuel. (4) Fire hurts everyone, your own soldiers, echoes and
+  yourself included. (5) A burnt bush stays burnt for the rest of the attempt and hides nobody.
+  (6) Drums are in the editor, the arena and the fire range only; which missions and blocks get
+  them? (7) Prices ($30 / $45) and tech (2 / 3); Elite levels now give 2 tech points instead of
+  1, so a campaign can still unlock every role. (8) The game has no trees, so only bushes burn;
+  ammo buckets aren't built. (9) In random and campaign levels, enemies' squads don't include the
+  two classes unless a block's roster names them.
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and

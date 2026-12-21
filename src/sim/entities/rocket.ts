@@ -22,6 +22,7 @@ import {
   detonateMine,
 } from '../combat/damage';
 import { emit, type World } from '../state';
+import { blastFire } from '../world/fire';
 import { addSmoke, markFired } from '../world/concealment';
 import { circleOverlapsRect } from '../world/collision';
 import { blastCover } from '../world/cover';
@@ -161,6 +162,7 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
       damageObjective(world, i, rt.hazardDamage, r.by);
     }
   });
+  blastFire(world, cause, r.id, c, rt.blastRadius, r.by);
   // Turrets, mines and bridge charges are the enemy's: only our rockets damage them.
   if (r.team !== 'player') return;
   (map.turrets ?? []).forEach((def, i) => {

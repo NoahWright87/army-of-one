@@ -42,7 +42,10 @@ const ENTITY_LISTS = Object.keys({
   coverDestroyed: 1,
   builtCover: 1,
   coverArcs: 1,
-} satisfies Record<Exclude<keyof WorldView, 'tick' | 'events' | 'missionComplete' | 'sight'>, 1>);
+} satisfies Record<
+  Exclude<keyof WorldView, 'tick' | 'events' | 'missionComplete' | 'sight' | 'fire'>,
+  1
+>);
 
 describe('gallery fixture', () => {
   const v = galleryView(30);

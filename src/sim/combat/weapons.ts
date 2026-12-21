@@ -22,6 +22,7 @@ import { launchRocket } from '../entities/rocket';
 import { throwGrenade } from '../entities/grenade';
 import { stepBuilder } from '../entities/sandbags';
 import type { World } from '../state';
+import { sprayFlame } from './flame';
 import { movingAimOffset } from './shots';
 import {
   arcAim,
@@ -35,8 +36,12 @@ import {
 } from './guns';
 
 /** Aimed throw distance, clamped to the grenade's range (default: a mid-range throw). */
-export function aimedThrowDistance(world: World, input: SoldierInput): number {
-  const gt = world.tuning.grenade;
+export function aimedThrowDistance(
+  world: World,
+  input: SoldierInput,
+  thrown: 'grenade' | 'molotov' = 'grenade',
+): number {
+  const gt = world.tuning[thrown];
   const d = input.aimDistance ?? (gt.minRange + gt.maxRange) / 2;
   return Math.max(gt.minRange, Math.min(gt.maxRange, d));
 }
@@ -47,7 +52,7 @@ export function aimedThrowDistance(world: World, input: SoldierInput): number {
  */
 export function reloadProgress(world: World, s: SoldierState): number | null {
   const w = roleDef(s.roleId).weapon;
-  if (w !== 'grenade' && w !== 'rocket' && w !== 'shell') return null;
+  if (w !== 'grenade' && w !== 'molotov' && w !== 'rocket' && w !== 'shell') return null;
   const left = s.nextFireTick - world.state.tick;
   if (left <= 0) return null;
   const total = Math.max(1, secondsToTicks(world.tuning[w].cooldownSeconds));
@@ -83,7 +88,8 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
     return;
   }
   // (07-e) Sprinting: no firing ([D49]); (PHASE24, [D180]) except a Grenadier's throw.
-  const throwsOnTheRun = weapon === 'grenade' && world.tuning.grenade.throwWhileSprinting;
+  const thrown = weapon === 'molotov' ? 'molotov' : 'grenade';
+  const throwsOnTheRun = weapon === thrown && world.tuning[thrown].throwWhileSprinting;
   if (s.sprinting && !throwsOnTheRun) input = { ...input, fire: false };
   // (PHASE24, [D184], [D190]) A Mortar set up lobs a shell to the aimed distance.
   if (s.roleId === 'mortar' && s.settled === 'deployed') {
@@ -101,18 +107,26 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
     return;
   }
   if (!isEligible(s)) return;
-  const aimDist = aimedThrowDistance(world, input);
+  // (PHASE26) The Flamethrower sprays for as long as fire is held.
+  if (weapon === 'flame') {
+    if (!input.fire || world.state.tick < s.nextFireTick) return;
+    sprayFlame(world, s, input.aim);
+    s.nextFireTick =
+      world.state.tick + Math.max(1, secondsToTicks(world.tuning.flame.cooldownSeconds));
+    return;
+  }
+  const aimDist = aimedThrowDistance(world, input, thrown);
   s.windupAim = aimDist;
   if (!input.fire || world.state.tick < s.nextFireTick) return;
   // (PHASE18, [D159]) Throw now; the reload comes after.
-  const gt = world.tuning.grenade;
+  const gt = world.tuning[thrown];
   const angle = input.aim + movingAimOffset(world, s, 'throw', gt.movingSpread);
   const distScatter =
     (hash01(`${s.id}@${world.state.tick}:throwDist`) * 2 - 1) *
     gt.movingDistanceSpread *
     s.moveFrac;
   const distance = Math.max(0, aimDist * (1 + distScatter));
-  throwGrenade(world, s.id, s, angle, distance);
+  throwGrenade(world, s.id, s, angle, distance, thrown);
   s.nextFireTick = world.state.tick + Math.max(1, secondsToTicks(gt.cooldownSeconds));
 }
 
@@ -157,7 +171,7 @@ function stepMortar(world: World, s: SoldierState, input: SoldierInput): void {
   if (!input.fire || tick < s.nextFireTick) return;
   const angle = input.aim + (hash01(`${s.id}@${tick}:mortarA`) * 2 - 1) * mt.spread;
   const distance = aimDist * (1 + (hash01(`${s.id}@${tick}:mortarD`) * 2 - 1) * mt.distanceSpread);
-  throwGrenade(world, s.id, s, angle, distance, true);
+  throwGrenade(world, s.id, s, angle, distance, 'mortar');
   s.nextFireTick = tick + Math.max(1, secondsToTicks(mt.cooldownSeconds));
 }
 

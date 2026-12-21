@@ -20,6 +20,8 @@ import type { MapDef, Rect } from './world/map';
 import type { NavGrid } from './world/nav';
 import type { CoverPiece } from './world/cover';
 import type { SmokeCloud } from './world/concealment';
+import type { FireState } from './world/fire-state';
+import type { LitDrum } from './entities/drum';
 
 /**
  * Everything that changes during a battle, as plain structured-clone-safe data. Snapshots are
@@ -57,6 +59,10 @@ export interface WorldState {
   /** (PHASE17) Bullets in flight ([D145]), in firing order (ids rise). Optional. */
   bullets?: BulletEntity[];
   smoke?: SmokeCloud[];
+  /** (PHASE26) What's on fire, and the bush already burnt away. Optional. */
+  fire?: FireState;
+  /** (PHASE26, [D223]) Oil drums about to go up, in the order they were set off. Optional. */
+  drums?: LitDrum[];
   /** (05-a) Parallel to `map.capturePoints`. */
   capturePoints: CapturePointEntity[];
   /** (PHASE18) Ids of map triggers that have fired, sorted. Optional for older snapshots. */

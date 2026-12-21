@@ -49,6 +49,8 @@ describe('respawn money (PHASE11)', () => {
       ['shield', '$35', true],
       ['shotgun', '$30', true],
       ['bazooka', '$60', false],
+      ['molotov', '$30', true],
+      ['flamethrower', '$45', false],
       ['truck', '$120', false],
       ['tank', '$250', false],
       ['sidecar', '$65', false],

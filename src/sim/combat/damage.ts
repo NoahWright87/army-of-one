@@ -18,6 +18,7 @@ import {
 import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
 import { circleOverlapsRect } from '../world/collision';
+import { blastFire } from '../world/fire';
 import { armorFrom, pierceOf, roleArmor, throughArmor } from './armor';
 import { blastSoldiers } from './blast';
 
@@ -72,9 +73,10 @@ export function damageSoldier(
       tick,
       target: s.id,
       amount: applied,
-      ...(infantry && applied > 0 && through >= 0.3
+      ...(infantry && applied > 0 && through >= 0.3 && cause !== 'fire'
         ? { wound: { x: s.x, y: s.y, angle, force: amount, blast } }
         : {}),
+      ...(cause === 'fire' ? { burn: true as const } : {}),
       ...(by ? { by } : {}),
       // (PHASE12-b) Armor ate most of it: the renderer shows a ricochet.
       ...(through < 0.3 ? { armored: true as const } : {}),
@@ -282,10 +284,49 @@ export function detonateMine(world: World, index: number, by: string): void {
     });
   }
 
+  blastFire(world, 'mine', `${m.id}@${st.tick}`, c, mt.blastRadius, by);
+
   const r2 = mt.blastRadius * mt.blastRadius;
   const chain = secondsToTicks(mt.chainFuseSeconds);
   (map.mines ?? []).forEach((def, i) => {
     if (i !== index && distanceSq(def.position, c) <= r2) armMine(st.mines[i]!, chain);
+  });
+}
+
+/**
+ * Turrets, traffic, objectives, bridge charges and mines within `radius` of a grenade's or an oil
+ * drum's blast.
+ */
+export function damageHazards(
+  world: World,
+  c: Vec2,
+  radius: number,
+  amount: number,
+  by: string,
+): void {
+  const { map, state: st, tuning } = world;
+  const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (radius + extra) ** 2;
+  (map.turrets ?? []).forEach((def, i) => {
+    if (within(def.position, tuning.turret.radius)) damageTurret(world, i, amount, by);
+  });
+  const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
+  st.vehicles.forEach((v, i) => {
+    if (circleOverlapsRect(c, radius, vehicleRect(v, lanes[v.lane]!))) {
+      damageVehicle(world, i, amount, by);
+    }
+  });
+  (map.objectives ?? []).forEach((def, i) => {
+    if (within(def.position, objectiveRadius(def, tuning))) {
+      damageObjective(world, i, amount, by);
+    }
+  });
+  (map.bridges ?? []).forEach((def, i) => {
+    if (def.charge && within(def.charge, tuning.bridge.chargeRadius)) {
+      damageCharge(world, i, amount, by);
+    }
+  });
+  (map.mines ?? []).forEach((def, i) => {
+    if (within(def.position, tuning.mine.radius)) detonateMine(world, i, by);
   });
 }
 

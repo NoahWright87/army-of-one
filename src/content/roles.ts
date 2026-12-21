@@ -18,7 +18,19 @@ export interface RoleDef {
    * What the fire button does. (PHASE12-a) 'sniper': a pistol, or the rifle once set up
    * ([D59]); 'pistol': the Shield's sidearm ([D60]); 'shotgun' ([D61]); 'rocket' ([D62]).
    */
-  weapon: 'rifle' | 'smg' | 'grenade' | 'mg' | 'sniper' | 'pistol' | 'shotgun' | 'rocket' | 'shell';
+  weapon:
+    | 'rifle'
+    | 'smg'
+    | 'grenade'
+    | 'mg'
+    | 'sniper'
+    | 'pistol'
+    | 'shotgun'
+    | 'rocket'
+    | 'shell'
+    /** (PHASE26) 'molotov': throws fire; 'flame': sprays it ([D219]). */
+    | 'molotov'
+    | 'flame';
   /** (PHASE12-b) A vehicle you drive ([D55], [D63]): its driving numbers are `tuning.drive.*`. */
   vehicle?: VehicleRoleId;
   /** (07-d) How an AI soldier of this role behaves ([D46]). */
@@ -498,6 +510,71 @@ export const ROLES: readonly RoleDef[] = [
       outranged: 'fallback', // TUNE
       protect: 0.1, // TUNE
       flank: 0.2, // TUNE (prototype tactics)
+    },
+  },
+  // (PHASE26, [D219]) The fire classes. Costs are first guesses.
+  {
+    id: 'molotov',
+    nameKey: 'role.molotov',
+    blurbKey: 'role.molotov.blurb',
+    cost: 30, // TUNE
+    weapon: 'molotov',
+    ai: {
+      coverPreference: 0.6, // TUNE
+      preferredRange: 0.8, // TUNE
+      aggression: 0.5, // TUNE
+      bravery: 2, // TUNE
+      retreatHp: 0.4, // TUNE
+      leash: 550, // TUNE
+      burstTolerance: 1, // TUNE
+      threat: 1.1, // TUNE
+      roam: {
+        loiter: [4, 9],
+        travel: 0.2,
+        stay: 0.2,
+        danger: -0.2,
+        assist: 0.6,
+        crowd: 0.4,
+        cover: 0.4,
+        rear: 0.1,
+        jitter: 0.5,
+        walk: 0.55,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0.1, // TUNE
+      flank: 0.5, // TUNE
+    },
+  },
+  {
+    id: 'flamethrower',
+    nameKey: 'role.flamethrower',
+    blurbKey: 'role.flamethrower.blurb',
+    cost: 45, // TUNE
+    weapon: 'flame',
+    ai: {
+      coverPreference: 0.3, // TUNE
+      preferredRange: 0.7, // TUNE: closes in
+      aggression: 0.8, // TUNE
+      bravery: 3, // TUNE
+      retreatHp: 0.25, // TUNE
+      leash: 650, // TUNE
+      burstTolerance: 4, // TUNE: it sprays
+      threat: 1.4, // TUNE
+      roam: {
+        loiter: [3, 7],
+        travel: 0.4,
+        stay: 0,
+        danger: 0.1,
+        assist: 0.9,
+        crowd: 0.6,
+        cover: 0.2,
+        rear: -0.1,
+        jitter: 0.6,
+        walk: 0.55,
+      }, // TUNE
+      outranged: 'charge', // TUNE
+      protect: 0.3, // TUNE
+      flank: 1, // TUNE
     },
   },
   // (PHASE12-b) Vehicles ([D63]): very expensive, very powerful.

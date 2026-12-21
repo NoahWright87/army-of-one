@@ -342,6 +342,13 @@ export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> =
     r.shape(circle(16, 16, 10), '#3d4436', OUT, 2.5);
     return r.paint(circle(16, 16, 5), '#ff3030');
   },
+  oil_drum: (r) => {
+    r.shape(circle(32, 32, 28), '#a8402c', OUT, 3);
+    r.paint(ring(32, 32, 23, 2.5), '#6d2418');
+    r.paint(circle(32, 32, 12), '#f0b429');
+    r.paint(circle(32, 34, 6), '#a8402c');
+    return r.paint(circle(46, 20, 3.5), '#2a1a14');
+  },
   mine_scorch: (r) =>
     r.shade((x, y) => {
       const d = Math.hypot(x + 0.5 - 32, y + 0.5 - 32) / 28;

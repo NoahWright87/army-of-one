@@ -15,15 +15,7 @@ import { compareIds, allocateId } from '../core/ids';
 import { hash01 } from '../core/hash';
 import { DT, secondsToTicks } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
-import {
-  scatterCorpses,
-  damageCharge,
-  damageObjective,
-  damageSoldier,
-  damageTurret,
-  damageVehicle,
-  detonateMine,
-} from '../combat/damage';
+import { scatterCorpses, damageHazards, damageSoldier } from '../combat/damage';
 import { fireShot } from '../combat/shots';
 import { blastSoldiers } from '../combat/blast';
 import { emit, type World } from '../state';
@@ -31,10 +23,9 @@ import { addSmoke, markFired } from '../world/concealment';
 import { dynamicBlockers } from '../world/blockers';
 import { circleOverlapsRect } from '../world/collision';
 import { blastCover, canFireOver, coverStops, standingCover } from '../world/cover';
+import { blastFire, pourFire } from '../world/fire';
 import type { Rect } from '../world/map';
-import { objectiveRadius } from './objective';
 import type { BlastEvent } from '../events';
-import { laneInfo, vehicleRect } from './traffic';
 
 export interface GrenadeEntity {
   id: string;
@@ -65,7 +56,12 @@ export interface GrenadeEntity {
    * lands, with `tuning.mortar`'s blast.
    */
   mortar?: true;
+  /** (PHASE26) A Molotov: breaks where it lands, or on whatever stops it, and spills fire. */
+  molotov?: true;
 }
+
+/** (PHASE26) What's being thrown (default: a frag grenade). */
+export type ThrownKind = 'grenade' | 'mortar' | 'molotov';
 
 /** Grenades in flight (`state.grenades`), sorted by id. */
 export function liveGrenades(world: World): GrenadeEntity[] {
@@ -82,13 +78,19 @@ export function throwGrenade(
   from: Vec2,
   angle: number,
   distance: number,
-  mortar = false,
+  kind: ThrownKind = 'grenade',
 ): GrenadeEntity {
+  const mortar = kind === 'mortar';
+  const molotov = kind === 'molotov';
   const gt = world.tuning.grenade;
   const st = world.state;
   const id = allocateId(st.ids, 'G');
   const d = Math.max(0, distance);
-  const speed = mortar ? world.tuning.mortar.shellSpeed : gt.throwSpeed;
+  const speed = mortar
+    ? world.tuning.mortar.shellSpeed
+    : molotov
+      ? world.tuning.molotov.throwSpeed
+      : gt.throwSpeed;
   const flight = d / speed;
   const g: GrenadeEntity = {
     id,
@@ -108,6 +110,7 @@ export function throwGrenade(
     passing: [],
     contacts: 0,
     ...(mortar ? { mortar: true as const } : { cornerFrom: { x: from.x, y: from.y } }),
+    ...(molotov ? { molotov: true as const } : {}),
   };
   const list = liveGrenades(world);
   list.push(g);
@@ -123,6 +126,7 @@ export function throwGrenade(
     angle,
     distance: d,
     ...(mortar ? { mortar: true as const } : {}),
+    ...(molotov ? { molotov: true as const } : {}),
   });
   return g;
 }
@@ -217,6 +221,12 @@ function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): 
     if (g.z <= 0) {
       g.z = 0;
       g.firstFlight = false;
+      if (g.molotov) {
+        g.x += g.vx * DT;
+        g.y += g.vy * DT;
+        g.fuseTicks = 1; // it breaks as it lands
+        return;
+      }
       if (-g.vz > gt.minBounceSpeed) {
         g.vz = -g.vz * gt.groundRestitution;
         g.vx *= gt.groundFriction;
@@ -276,6 +286,10 @@ function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): 
     const t = Math.max(0, best.t - 1e-3);
     g.x += v.x * t;
     g.y += v.y * t;
+    if (g.molotov) {
+      g.fuseTicks = 1; // it breaks on what stopped it
+      return;
+    }
     remaining *= 1 - t;
     if (best.axis === 'x') {
       g.vx = -g.vx * gt.wallRestitution;
@@ -288,9 +302,25 @@ function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): 
   }
 }
 
+/** (PHASE26, [D219]) A Molotov breaks: no blast, a pool of burning fuel. */
+function shatter(world: World, g: GrenadeEntity): void {
+  const mt = world.tuning.molotov;
+  const c = { x: g.x, y: g.y };
+  emit(world, {
+    kind: 'molotovBroke',
+    tick: world.state.tick,
+    id: g.id,
+    by: g.by,
+    x: c.x,
+    y: c.y,
+    radius: mt.poolRadius,
+  });
+  pourFire(world, c, { radius: mt.poolRadius, heat: mt.poolHeat, edgeShare: mt.edgeShare }, g.by);
+}
+
 /** Blast + fragments at the grenade's position. */
 function explode(world: World, g: GrenadeEntity): void {
-  const { map, state: st, tuning } = world;
+  const { state: st, tuning } = world;
   const gt = g.mortar ? tuning.mortar : tuning.grenade;
   const c = { x: g.x, y: g.y };
 
@@ -338,29 +368,8 @@ function explode(world: World, g: GrenadeEntity): void {
   if (scatterCorpses(world, c, gt.blastRadius, gt.blastDamage)) blast.crater = true;
   // (PHASE12-b) The blast damages breakable cover ([Q40]); the fragments hit it as shots.
   blastCover(world, c, gt.blastRadius, gt.blastDamage, 'grenade', g.by);
-  const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (gt.blastRadius + extra) ** 2;
-  (map.turrets ?? []).forEach((def, i) => {
-    if (within(def.position, tuning.turret.radius)) damageTurret(world, i, gt.hazardDamage, g.by);
-  });
-  const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
-  st.vehicles.forEach((v, i) => {
-    if (circleOverlapsRect(c, gt.blastRadius, vehicleRect(v, lanes[v.lane]!))) {
-      damageVehicle(world, i, gt.hazardDamage, g.by);
-    }
-  });
-  (map.objectives ?? []).forEach((def, i) => {
-    if (within(def.position, objectiveRadius(def, tuning))) {
-      damageObjective(world, i, gt.hazardDamage, g.by);
-    }
-  });
-  (map.bridges ?? []).forEach((def, i) => {
-    if (def.charge && within(def.charge, tuning.bridge.chargeRadius)) {
-      damageCharge(world, i, gt.hazardDamage, g.by);
-    }
-  });
-  (map.mines ?? []).forEach((def, i) => {
-    if (within(def.position, tuning.mine.radius)) detonateMine(world, i, g.by);
-  });
+  damageHazards(world, c, gt.blastRadius, gt.hazardDamage, g.by);
+  blastFire(world, g.mortar ? 'mortar' : 'grenade', g.id, c, gt.blastRadius, g.by);
 }
 
 /** One tick for every grenade in flight (id order): move, then explode those whose fuse ran out. */
@@ -376,5 +385,8 @@ export function stepGrenades(world: World): void {
   }
   if (done.length === 0) return;
   world.state.grenades = list.filter((g) => g.fuseTicks > 0);
-  for (const g of done) explode(world, g);
+  for (const g of done) {
+    if (g.molotov) shatter(world, g);
+    else explode(world, g);
+  }
 }

@@ -8,6 +8,7 @@
  */
 import { str } from '../../content/strings';
 import { canSeeUnderRoof, roofAt } from '../../sim/world/atmosphere';
+import { fireScape } from '../../sim/world/fire-view';
 import { sideVisibility, viewScouts } from '../../sim/world/concealment';
 import type { MapDef } from '../../sim/world/map';
 import type { WorldView } from '../../sim/view';
@@ -269,7 +270,7 @@ export class Minimap {
       ctx.fillRect(t.x - 2.5 * u, t.y - 2.5 * u, 5 * u, 5 * u);
     }
     const scouts = viewScouts(view.soldiers); // (PHASE24, [D182])
-    const atmo = { map: src.map, tick: view.tick };
+    const atmo = { map: src.map, tick: view.tick, fire: fireScape(view.fire) };
     // Eyes: you and every living ally. Enemies show only while one of them sees it, then fade.
     const eyes = view.soldiers.filter((s) => s.alive && s.role !== 'enemy');
     const range = src.enemySight?.range ?? Infinity;

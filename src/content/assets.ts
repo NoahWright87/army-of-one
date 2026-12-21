@@ -456,6 +456,13 @@ export const IMAGE_ASSETS = {
     'A triggered landmine counting down its fuse.',
     `${TOPDOWN}. Same mine with a bright red glowing light, 32×32. Blinks in game.`,
   ),
+  oil_drum: img(
+    'oil_drum',
+    64,
+    64,
+    'An oil drum: cover that explodes when it is shot up or burnt.',
+    `${TOPDOWN}. The lid of a red steel oil drum, rolled rim, bung hole, a flame hazard mark, 64×64.`,
+  ),
   mine_scorch: img(
     'mine_scorch',
     64,
@@ -814,6 +821,19 @@ export const SOUND_ASSETS = {
     'An explosion.',
     'Boomy explosion with rumble tail, under 1 s.',
   ),
+  sfx_molotov: snd(
+    'sfx_molotov',
+    700,
+    'A Molotov breaks and its fuel catches.',
+    'Bottle smash, then a soft whoomph of fuel igniting.',
+  ),
+  sfx_flame: snd(
+    'sfx_flame',
+    450,
+    'A burst from a flamethrower.',
+    'Rushing roar of pressurised flame; overlaps with itself while held.',
+  ),
+  sfx_fire: snd('sfx_fire', 2000, 'Fire burning nearby.', 'Seamless crackling fire loop.', true),
   sfx_lever: snd('sfx_lever', 120, 'A lever is pulled.', 'Metal lever clunk-click.'),
   sfx_gate: snd(
     'sfx_gate',

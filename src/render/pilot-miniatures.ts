@@ -18,6 +18,9 @@ const INFANTRY: Partial<Record<RoleId, readonly [ally: ImageKey, enemy: ImageKey
   medic: ['mini_figure_medic_ally', 'mini_figure_medic_enemy'],
   engineer: ['mini_figure_engineer_ally', 'mini_figure_engineer_enemy'],
   scout: ['mini_figure_scout_ally', 'mini_figure_scout_enemy'],
+  // (PHASE26) Placeholders: stand-ins until their own figures are drawn (`FIGURE_BRIEF`).
+  molotov: ['mini_figure_grenadier_ally', 'mini_figure_grenadier_enemy'],
+  flamethrower: ['mini_figure_bazooka_ally', 'mini_figure_bazooka_enemy'],
 };
 
 /** Cached layer choices: no allocations in the render loop. */
