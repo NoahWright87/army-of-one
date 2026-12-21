@@ -1,0 +1,1 @@
+function e(e){return{seed:e>>>0}}function t(e){e.seed=e.seed+0x6d2b79f5>>>0;let t=e.seed;return t=Math.imul(t^t>>>15,t|1),(((t^=t+Math.imul(t^t>>>7,t|61))^t>>>14)>>>0)/4294967296}function n(e,n,r){return n+Math.floor(t(e)*(r-n+1))}var r=1/256,i=1/4096,a=e=>Math.round(e/r)*r+0,o=e=>Math.round(e/i)*i+0;export{e as a,a as i,r as n,t as o,o as r,n as s,i as t};
