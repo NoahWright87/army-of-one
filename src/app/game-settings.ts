@@ -84,7 +84,8 @@ export function inputSettingDefs(): SettingDef[] {
       group: G,
       label: str('settings.input.autoFire'),
       type: 'choice',
-      default: 'auto',
+      // (#79) Auto-aim no longer fires by itself unless you ask it to.
+      default: 'hold',
       options: [
         { value: 'auto', label: str('settings.input.autoFire.auto') },
         { value: 'hold', label: str('settings.input.autoFire.hold') },
@@ -95,8 +96,10 @@ export function inputSettingDefs(): SettingDef[] {
       group: G,
       label: str('settings.input.touchAim'),
       type: 'choice',
-      default: 'tap',
+      // (#79) Twin sticks are the default; tap (drag the reticle, [D158]) stays an option.
+      default: 'twin',
       options: [
+        { value: 'twin', label: str('settings.input.touchAim.twin') },
         { value: 'tap', label: str('settings.input.touchAim.tap') },
         { value: 'stick', label: str('settings.input.touchAim.stick') },
       ],

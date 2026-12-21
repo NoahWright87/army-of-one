@@ -206,6 +206,11 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `tuning.economy`, role `cost` in `roles.ts`). The respawn screen shows a money strip and what
   each spawn can spend; the HUD shows the balance. F2 → Sim tuning → `economy.enabled` turns it
   off.
+- Twin-stick touch aiming (issue #79, [D216]–[D218]), the default touch scheme: aim stick bottom
+  right (inner ring aims, outer fires, tap fires at the auto-aim target), throw buttons
+  (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in
+  `src/content/touch.ts`, rules in `src/render/input/twin-aim.ts`, wiring in `touch-input.ts` /
+  `src/ui/touch/touch-controls.ts`. Nothing new is recorded: it all becomes aim/fire/stance/swap.
 - Controls (PHASE07-b): touch devices get on-screen controls + auto-aim by default; F2 → Controls
   switches scheme/auto-aim/auto-fire, touch aiming (tap-to-aim or stick, PHASE12-d) and
   auto-aim per role. Emulate a phone in Playwright with `devices['iPhone 13']`. PHASE18 [D158]:

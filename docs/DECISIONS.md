@@ -1262,6 +1262,40 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D215] No enemy reinforcements** (owner, 2026-12). Arrival rules are for the player's side;
   battles don't respawn enemies (the HQ drill is a demo that will go).
 
+## Twin-stick touch aiming (owner, 2026-12, issue #79)
+
+- **[D216] Twin sticks are the default touch scheme** (owner, 2026-12). An option (F2 →
+  Controls → Touch aiming: **Twin sticks**, the default; tap mode ([D158]) and the old aim stick
+  stay as choices). The move stick floats on the left; the aim stick floats to a touch near the
+  bottom-right corner. Inner ring: aim (the camera follows) without firing; outer ring: fire;
+  a quick tap: one shot at the auto-aim target; letting go hands back to auto-aim. Auto-aim no
+  longer fires by itself by default (`input.autoFire` defaults to "while you hold fire").
+  Sprint and fire: whichever you started last wins (input-side, so [D49]'s "no firing while
+  sprinting" still holds in the sim).
+  A tap with an automatic gun fires a **burst** (owner: "so that quickly tapping lets you shoot
+  quickly without needing one tap per shot"): 3 shots for the SMG, 5 for MGs (Machine Gunner,
+  Gun truck, sidecar), `TAP_BURST` in `src/content/touch.ts`; a tap mid-burst adds another.
+- **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12):
+  "assume that'll change. We're laying the foundations." One button per throwable
+  (`THROWABLES` in `src/content/touch.ts`) above the aim stick: drag to aim (the camera centres
+  on you and zooms out to the throw range; the target is clamped to it), release to throw; a
+  tap throws at the auto-aim target, else along the last throw, else straight ahead (half the
+  range out, the way the soldier faces; owner, was [Q74]). Unlimited, with a cooldown
+  (the weapon's reload, [D159]) shown as a dial on the button.
+- **[D218] The scope (👁️) is its own button, by the weapon icon** (owner, 2026-12). Sniper and
+  Mortar (the Mortar keeps its pistol off the scope). Pressing it settles the soldier (prone,
+  or set up; next to cover a Sniper braces, also still) and takes the rifle; the sticks go;
+  dragging the field moves the reticle (relative drag) and a tap fires at it. Pressing it again
+  stands up and brings the sticks back. Through a Sniper's scope everything outside a cone from
+  the soldier is dimmed; the cone is as wide as a circle round the reticle (a fixed world size
+  per scope, `SCOPE_RADIUS`, so it narrows the farther you aim) and runs on past it to the edge of
+  the view (owner: through the magnification you see down the line, not round it).
+  Outside the cone is also **blurred** (owner: "an option that can be disabled on poorly
+  performing devices"): F2 → Display → "Blur outside the sniper scope", on by default, WebGL
+  only. It turns itself off for the session if the frame rate stays under
+  `SCOPE_LOOK.blurMinFps` while scoped. It's one extra filter pass over the camera's picture
+  (blurred copy, masked to outside the cone), not a second draw of the world.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
