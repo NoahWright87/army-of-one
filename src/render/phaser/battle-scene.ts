@@ -799,7 +799,9 @@ export class BattleScene extends Phaser.Scene {
     const live = this.view.soldiers.find((s) => s.id === this.liveId);
     const radius = live?.roleId ? SCOPE_RADIUS[live.roleId] : undefined;
     const me = this.worldRenderer.soldierRenderPos(this.liveId, 1);
-    const on = !!this.source.scope && !!radius && !!pointer && !!me && !!live?.alive;
+    // Touch scope mode, or (any controls) the Sniper's rifle up and settled.
+    const rifleUp = live?.gun === 'sniper' && !!live.steady;
+    const on = (!!this.source.scope || rifleUp) && !!radius && !!pointer && !!me && !!live?.alive;
     if (!on) {
       this.scopeShape?.setVisible(false);
       return;
@@ -842,7 +844,11 @@ export class BattleScene extends Phaser.Scene {
       const move = this.lastInput.move;
       const v = lookView({
         range,
-        look: CLASS_LOOK[live.roleId ?? 'rifleman'],
+        // A Sniper's pistol has no scope: no zoom.
+        look:
+          live.gun === 'pistol'
+            ? { ...CLASS_LOOK[live.roleId ?? 'rifleman'], maxZoom: 1 }
+            : CLASS_LOOK[live.roleId ?? 'rifleman'],
         still: move.x === 0 && move.y === 0,
         // (PHASE20) Any settled stance looks further and zooms its scope ([D160]).
         braced: !!live.steady,

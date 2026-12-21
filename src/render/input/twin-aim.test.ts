@@ -127,7 +127,10 @@ function fakeControls() {
     setAimOnly: () => {},
     setThrowables: () => {},
     setThrowCooldown: () => {},
-    setScopeAvailable: () => {},
+    scopeAvailable: false,
+    setScopeAvailable(on: boolean) {
+      this.scopeAvailable = on;
+    },
     resetGestures: () => {},
   };
 }
@@ -184,6 +187,11 @@ describe('TouchInput, twin sticks (#79)', () => {
     const c = fakeControls();
     const t = twin(c);
     t.observe(viewOf('rifleman'));
+    // The thumb down for the tap (dead centre) doesn't take the aim from auto-aim.
+    c.aim = { x: 0.05, y: 0 };
+    t.read(me);
+    expect(t.manualAim()).toBe(false);
+    c.aim = null;
     c.aimTapLatch.press();
     expect(t.read(me).fire).toBe(true);
     expect(t.manualAim()).toBe(false);
@@ -255,14 +263,16 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(r.aimDistance).toBeCloseTo(200);
   });
 
-  it('scope: enter settles the soldier and takes the rifle; no walking; drag moves, tap fires; exit stands', () => {
+  it('scope (rifle only): enter settles the soldier; no walking; drag moves, tap fires; exit stands', () => {
     const c = fakeControls();
     const t = twin(c);
     t.observe(viewOf('sniper', { weapon: 'pistol', canSwap: true }));
+    expect(c.scopeAvailable).toBe(false); // the pistol has no scope
+    t.observe(viewOf('sniper', { weapon: 'sniper', canSwap: true }));
+    expect(c.scopeAvailable).toBe(true);
     c.scopeLatch.press();
     let r = t.read(me);
     expect(r.stance).toBe(true);
-    expect(r.swap).toBe(true);
     expect(t.scope).toBe(true);
     expect(c.scopeMode).toBe(true);
     t.observe(viewOf('sniper', { weapon: 'sniper', stance: 'prone' }));

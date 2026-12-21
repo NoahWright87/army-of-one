@@ -71,7 +71,8 @@ body.aoo-touch-mode .aoo-minimap { bottom: auto; top: 64px; transform: scale(0.5
 .aoo-touch .aimhome { position: absolute; width: ${STICK.radius * 2}px; height: ${STICK.radius * 2}px;
   margin: -${STICK.radius}px 0 0 -${STICK.radius}px; border-radius: 50%; pointer-events: none;
   border: 2px dashed rgba(255,211,77,0.35); }
-.aoo-touch:not(.twin) .aimhome, .aoo-touch.scoped .aimhome { display: none; }
+/* Hidden like the move stick: the stick only shows while a thumb is on it. */
+.aoo-touch .aimhome { display: none; }
 .aoo-touch .stick.aim .firering { position: absolute; left: 50%; top: 50%;
   width: ${Math.round(STICK.radius * 2 * TWIN.fireRing)}px; height: ${Math.round(STICK.radius * 2 * TWIN.fireRing)}px;
   margin: -${Math.round(STICK.radius * TWIN.fireRing)}px 0 0 -${Math.round(STICK.radius * TWIN.fireRing)}px;

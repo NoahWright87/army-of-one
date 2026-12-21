@@ -130,15 +130,13 @@ export class TouchInput implements InputSource {
     const live = this.liveSoldier();
     const tuning = this.opts.tuning;
     let stance = false;
-    let swap = false;
-    // The scope toggle: settle (prone / set up) and take the rifle on the way in; stand on the
+    // The scope toggle: settle (prone / set up) on the way in; stand on the
     // way out so the normal controls work again.
     if (c.scopeLatch.consume() && live) {
       const lo = live.loadout;
       this.scoped = !this.scoped;
       if (this.scoped) {
         if (lo?.stance === 'standing' || lo?.stance === 'sprinting') stance = true;
-        if (lo?.weapon === 'pistol' && lo.canSwap) swap = true;
         this.reticle = this.pointerWorld() ?? { x: me.x, y: me.y - 220 };
       } else if (
         lo &&
@@ -176,7 +174,8 @@ export class TouchInput implements InputSource {
         this.aim = Math.atan2(c.move.y, c.move.x);
         this.aimDistance = DEFAULT_AIM_DISTANCE;
       }
-      if (a) this.manual = true;
+      // Only a push past the dead centre aims by hand: a tap keeps auto-aim's target.
+      if (a && ring !== 'none') this.manual = true;
       fire = ring === 'outer';
       c.setAimFiring(fire);
       // A tap on the aim stick: one shot, auto-aim picks the target.
@@ -206,7 +205,6 @@ export class TouchInput implements InputSource {
       interact: c.interactLatch.consume(),
       ...(sf.sprint ? { sprint: true } : {}),
       ...(stance ? { stance: true } : {}),
-      ...(swap ? { swap: true } : {}),
     };
   }
 
@@ -293,7 +291,11 @@ export class TouchInput implements InputSource {
       const lo = live?.loadout;
       c.setThrowCooldown(t.id, lo?.weapon === t.weapon ? throwCooldown(lo.cooldown) : 0);
     }
-    const precise = !!role && PRECISION_ROLES.includes(role);
+    // The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob.
+    const precise =
+      !!role &&
+      PRECISION_ROLES.includes(role) &&
+      (role !== 'sniper' || live?.loadout?.weapon === 'sniper');
     c.setScopeAvailable(precise);
     if (!precise && this.scoped) {
       this.scoped = false;

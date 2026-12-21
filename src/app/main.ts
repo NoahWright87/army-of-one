@@ -574,12 +574,20 @@ function makeControls(
   return source;
 }
 
+/** (#79) Touch controls in the twin-stick scheme. */
+function twinSticks(): boolean {
+  const m = settings.getString(INPUT_SETTING_IDS.touchAim);
+  return scheme().touch && m !== 'stick' && m !== 'tap';
+}
+
 function autoAimed(base: InputSource, map: MapDef, tuning: Tuning, liveId: string): InputSource {
   return new AutoAimInput(base, {
     map,
     tuning,
     liveId,
-    fireMode: () => settings.getString(INPUT_SETTING_IDS.autoFire) as AutoFireMode,
+    // (#79) Twin sticks: auto-aim aims, and only fires when you tap or push the aim stick.
+    fireMode: () =>
+      twinSticks() ? 'hold' : (settings.getString(INPUT_SETTING_IDS.autoFire) as AutoFireMode),
     // (PHASE12-d) Auto-aim per role.
     enabledFor: (r) => settings.getBool(autoAimRoleSetting(r ?? 'rifleman')),
   });
