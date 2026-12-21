@@ -31,13 +31,14 @@ import { roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
 import { compareIds } from '../core/ids';
-import { secondsToTicks, type Tick } from '../core/time';
+import { DT, secondsToTicks, type Tick } from '../core/time';
 import { distance, distanceSq, leadPoint, wrapAngle, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
 import { attackKind, currentSpread, gunOf } from '../combat/guns';
 import { damageShare, WORTH_SHOOTING } from '../combat/armor';
 import {
   aimWithinVehicleArc,
+  IDLE_INPUT,
   driveOf,
   isEligible,
   isOurEligible,
@@ -204,6 +205,11 @@ export interface AiState {
   heat?: HeatState;
   /** ([D220]) It lost sight of its target: it only knows where it last saw it. */
   lost?: true;
+  /**
+   * ([D221]) Where it's turning to look: `look` without its aim's wobble, `faced` as it ended up
+   * facing. Only while it's on foot and not behind a mounted gun.
+   */
+  turn?: { look: number; faced: number };
 }
 
 const BEHAVIOR_ARRIVE = 10;
@@ -294,8 +300,8 @@ interface Perception {
 }
 
 /**
- * One tick of AI for every awake enemy soldier, in id order. Returns their inputs (dormant ones
- * get none: they stand still at their post).
+ * One tick of AI for every enemy soldier, in id order. Returns their inputs (dormant ones stand
+ * still at their post).
  */
 export function stepAi(
   world: World,
@@ -336,7 +342,11 @@ export function stepAi(
     if (!ai.awake) {
       // (PHASE13) Asleep but on rally points: keep wandering, cheaply (no perception).
       const squad = squadOf(world, ai);
-      if (!squad?.rally?.length) continue;
+      if (!squad?.rally?.length) {
+        // It stands at its post, looking the way it was put.
+        out.set(s.id, { ...IDLE_INPUT, aim: lookAngle(s) });
+        continue;
+      }
       const every = Math.max(1, world.tuning.ai.sleepRoamTicks);
       if ((st.tick + stagger(salt(world) + s.id, every)) % every === 0) {
         ai.behavior = 'roam';
@@ -2622,6 +2632,38 @@ function alliesNear(world: World, s: SoldierState, r: number): number {
 
 // ---------- execution ----------
 
+/** Facing within this of where it means to look counts as being round (radians). */
+const ROUND = 0.02;
+
+/**
+ * ([D221]) One tick of an AI soldier on foot turning to look along `want`: at most
+ * `ai.turnDegreesPerSecond`. `wobble` (its aim's error) comes on top. Vehicles and mounted guns
+ * have turn speeds of their own.
+ */
+function turnBody(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  want: number,
+  wobble: number,
+): { aim: number; round: boolean } {
+  const rate = (world.tuning.ai.turnDegreesPerSecond * Math.PI) / 180;
+  if (rate <= 0 || s.drive || s.arcCenter !== undefined) {
+    delete ai.turn;
+    return { aim: want + wobble, round: true };
+  }
+  // Something else turned it (a mount it just left): go on from there.
+  const last = ai.turn;
+  const from = last && Math.abs(wrapAngle(s.facing - last.faced)) < ROUND ? last.look : s.facing;
+  const off = wrapAngle(want - from);
+  const step = rate * DT;
+  const round = Math.abs(off) <= step + ROUND;
+  const look = round ? want : wrapAngle(from + Math.sign(off) * step);
+  const aim = look + wobble;
+  ai.turn = { look, faced: aim };
+  return { aim, round };
+}
+
 function execute(world: World, s: SoldierState, ai: AiState, pilot = false): SoldierInput {
   const tick = world.state.tick;
   const target = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
@@ -2659,7 +2701,9 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       move = { x: dx * k, y: dy * k };
     }
   }
-  let aim = s.facing;
+  let aim: number;
+  /** Where it means to look: `aim` without its errors. */
+  let clean: number;
   let aimDistance: number | undefined;
   // (Prototype) Its target's recent velocity, per tick (smoothed), for leading shots.
   if (live) {
@@ -2699,6 +2743,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
     aim = Math.atan2(at.y - s.y, at.x - s.x);
+    clean = aim;
     // The live pilot's tactical heading is clean; player auto-attack supplies the actual aim.
     if (!pilot) {
       aim += ai.aimErr * steady;
@@ -2740,9 +2785,11 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     }
     aimDistance = distance(s, aimAt);
   } else if (move.x !== 0 || move.y !== 0) {
-    aim = Math.atan2(move.y, move.x);
+    aim = clean = Math.atan2(move.y, move.x);
   } else if (ai.behavior === 'hold' || ai.behavior === 'roam') {
-    aim = ai.homeFacing;
+    aim = clean = ai.homeFacing;
+  } else {
+    aim = clean = ai.turn?.look ?? s.facing;
   }
   // (PHASE18) A squad that holds its post never moves (a gun nest in basic training).
   if (holdsPost(world, ai)) move = { x: 0, y: 0 };
@@ -2794,7 +2841,8 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       hasLineOfSight(world, s, spot, 'enemy', s.id)
     ) {
       const jitter = hash01(`${salt(world)}${s.id}@${tick}:support`) * 2 - 1;
-      aim = Math.atan2(spot.y - s.y, spot.x - s.x) + jitter * t17.suppressAimError;
+      clean = Math.atan2(spot.y - s.y, spot.x - s.x);
+      aim = clean + jitter * t17.suppressAimError;
       const on = secondsToTicks(t17.burstSeconds);
       const off = secondsToTicks(Math.max(t17.burstPauseSeconds, 0.6));
       const phase =
@@ -3072,6 +3120,12 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     const my = move.y / ml + (move.x / ml) * k;
     const l = Math.hypot(mx, my) || 1;
     move = { x: (mx / l) * ml, y: (my / l) * ml };
+  }
+  // ([D221]) On foot it turns at a set speed, and holds fire until it's round.
+  if (!pilot) {
+    const turned = turnBody(world, s, ai, clean, wrapAngle(aim - clean));
+    aim = turned.aim;
+    fire &&= turned.round;
   }
   return {
     move,

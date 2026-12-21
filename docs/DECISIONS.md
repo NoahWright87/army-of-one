@@ -1320,6 +1320,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   able to sneak up from the west and surprise him"). Same cones, same walls. Something at the
   dim edge takes them twice as long to react to, they lose you once you're behind a wall, and
   only noise ([D161]), a hit, a near miss or coming within 1.5 m gives you away from behind.
+- **[D221] Enemy infantry turn fast, not instantly** (owner, 2026-12: "right now an enemy facing
+  due east can suddenly face west"). 360° a second (`ai.turnDegreesPerSecond`), so half a second
+  to turn right round; they don't shoot until they're round, and their sight turns with them.
+  The same for AI soldiers on our side in the arena. Vehicles and set-up machine guns and
+  snipers keep their own turn speeds. A sleeping guard looks the way the map put it (it used to
+  face east). Your own soldier still turns at once: aiming follows the mouse or stick.
 
 ## Platform & process
 

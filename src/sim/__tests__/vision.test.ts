@@ -105,6 +105,36 @@ describe('enemies look along a cone too ([D220])', () => {
     expect(ai.targetId === null || ai.lost === true).toBe(true);
   });
 
+  it('looks the way it was put while it sleeps', () => {
+    const at = { position: { x: 700, y: 500 }, facing: 2 };
+    const w = world(arena({ squads: [{ id: 'sq', members: [at], order: { kind: 'guard' } }] }));
+    run(w, 60);
+    expect(getSoldier(w, 'E1')!.facing).toBeCloseTo(2, 2);
+  });
+
+  it('turns round fast, but not at once, and only shoots once it is round ([D221])', () => {
+    const { w, me } = approach(0);
+    const foe = () => getSoldier(w, 'E1')!;
+    const s = getSoldier(w, me)!;
+    s.x = 670; // close enough to be noticed from behind
+    let was = foe().facing;
+    let ticks = 0;
+    let fastest = 0;
+    let early = 0;
+    while (Math.abs(foe().facing) < Math.PI - 0.3 && ticks < 200) {
+      const shots = run(w, 1, { [me]: idle() }).filter((e) => e.kind === 'shotFired');
+      const d = foe().facing - was;
+      fastest = Math.max(fastest, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))));
+      was = foe().facing;
+      if (Math.abs(was) < Math.PI / 2) early += shots.length;
+      ticks++;
+    }
+    expect(ticks).toBeGreaterThan(25);
+    expect(ticks).toBeLessThan(200);
+    expect(fastest).toBeLessThan(0.25); // 360° a second is 0.105 a tick, plus its aim's error
+    expect(early).toBe(0);
+  });
+
   it('is deterministic', () => {
     expect(hashState(approach(Math.PI).w.state)).toBe(hashState(approach(Math.PI).w.state));
   });

@@ -848,6 +848,8 @@ export interface Tuning {
     thinkSeconds: number;
     /** Max distance it can spot one of ours (cover cuts it further, [D33]). */
     sightRange: number;
+    /** ([D221]) How fast a soldier on foot turns, degrees per second (0: at once). */
+    turnDegreesPerSecond: number;
     /** Remembers a target's last seen position this long. */
     memorySeconds: number;
     /** Clearance (world units) at which an AI vehicle starts easing off for one of ours ahead. */
@@ -1709,6 +1711,7 @@ export const DEFAULT_TUNING: Tuning = {
     sleepRadius: 1300, // TUNE
     thinkSeconds: 0.25, // TUNE
     sightRange: 600, // TUNE [D137]: past the rifle's 520 again
+    turnDegreesPerSecond: 360, // TUNE [D221]: right round in half a second
     memorySeconds: 4, // TUNE
     vehicleGiveWay: meters(2.5), // TUNE
     reactionSeconds: 0.35, // TUNE: [D47] beatable on purpose; [D137] quicker again
