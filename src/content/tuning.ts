@@ -763,6 +763,26 @@ export interface Tuning {
     fragmentDamage: number;
   };
   /**
+   * ([D219], [D220]) What a soldier sees: a cone the way it looks, clear in the middle and dim at
+   * the edges. The same rules for enemy soldiers and for the player's fog of war.
+   */
+  vision: {
+    /** Off: everyone sees all round, and there is no fog of war. */
+    enabled: boolean;
+    /** Full width of the clear cone, degrees. */
+    coneDegrees: number;
+    /** Full width of the dim cone (the corner of the eye), degrees. */
+    edgeConeDegrees: number;
+    /** The dim cone (and the far end of the clear one) reaches this × the sight range. */
+    edgeReach: number;
+    /** All round, whichever way it looks, a soldier notices things this close (world units). */
+    nearRadius: number;
+    /** An enemy that spots you only at the edge of its sight reacts this × slower. */
+    edgeReactScale: number;
+    /** Our soldiers' sight range (× the class's `sight`; never less than its weapon's reach). */
+    range: number;
+  };
+  /**
    * (PHASE21, step 2) Enemy hearing and heat ([D161], [Q71]; `src/sim/ai/senses.ts`). Distances
    * here are metres (`src/content/units.ts`). Every sound has an audible range and a heat; a
    * soldier within range gains heat × (1 − distance / range). Heat fades; it wakes sleepers,
@@ -1636,6 +1656,15 @@ export const DEFAULT_TUNING: Tuning = {
     fragments: 20, // TUNE [D71]: many …
     fragmentRange: 240, // TUNE [D71]: … reaching a lot further …
     fragmentDamage: 18, // TUNE [D71]: … a little damage each, 0 % pierce
+  },
+  vision: {
+    enabled: true,
+    coneDegrees: 50, // TUNE [D219]
+    edgeConeDegrees: 90, // TUNE [D219]
+    edgeReach: 1.2, // TUNE [D219]
+    nearRadius: meters(1.5), // TUNE: about an arm's length and a step
+    edgeReactScale: 2, // TUNE [D220]
+    range: 600, // TUNE: like `ai.sightRange` on Normal
   },
   senses: {
     enabled: true,

@@ -221,8 +221,10 @@ export class SpeechLayer {
       if (p) {
         l.x = p.x;
         l.y = p.y;
+      } else {
+        // Gone, or out of sight ([D219]): the words go too.
+        l.endMs = Math.min(l.endMs, nowMs);
       }
-      if (Number.isNaN(l.x)) l.endMs = Math.min(l.endMs, nowMs);
     }
     this.unstack(zoom);
     for (const l of this.lines) {

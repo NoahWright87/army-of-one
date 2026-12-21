@@ -37,6 +37,8 @@ export interface MinimapSource {
   onLook?: (x: number, y: number) => void;
   /** (PHASE19) Bigger (the respawn view, where the map matters most). */
   big?: boolean;
+  /** ([D219]) The fog of war's word on an enemy (null: none now, judge by `enemySight`). */
+  inSight?: (id: string) => boolean | null;
   /** Enemies show only in sight of you or an ally, within `range`, fading over `fadeTicks`. */
   enemySight?: { range: number; fadeTicks: number };
 }
@@ -281,22 +283,25 @@ export class Minimap {
       if (kind === 'live') continue;
       let alpha = 1;
       if (kind === 'enemy') {
-        const seen = eyes.some(
-          (e) =>
-            (e.x - s.x) ** 2 + (e.y - s.y) ** 2 <= range * range &&
-            canSeeUnderRoof(src.map, e, s) &&
-            clearSight(e, s, src.map.walls) &&
-            sideVisibility(
-              e,
-              scouts,
-              s,
-              s.visibility,
-              src.map.concealment,
-              view.smoke,
-              view.sight,
-              atmo,
-            ) >= 0.5,
-        );
+        const known = src.inSight?.(s.id) ?? null;
+        const seen =
+          known ??
+          eyes.some(
+            (e) =>
+              (e.x - s.x) ** 2 + (e.y - s.y) ** 2 <= range * range &&
+              canSeeUnderRoof(src.map, e, s) &&
+              clearSight(e, s, src.map.walls) &&
+              sideVisibility(
+                e,
+                scouts,
+                s,
+                s.visibility,
+                src.map.concealment,
+                view.smoke,
+                view.sight,
+                atmo,
+              ) >= 0.5,
+          );
         if (seen) sightings?.see(s.id, view.tick);
         alpha = sightings ? sightings.alpha(s.id, view.tick) : seen ? 1 : 0;
         if (alpha <= 0) continue;

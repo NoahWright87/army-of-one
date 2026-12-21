@@ -1296,6 +1296,28 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   `SCOPE_LOOK.blurMinFps` while scoped. It's one extra filter pass over the camera's picture
   (blurred copy, masked to outside the cone), not a second draw of the world.
 
+## Fog of war (owner, 2026-12)
+
+- **[D219] You only see what your soldiers see** (owner, 2026-12: "right now you can see through
+  walls and around corners"). While you play:
+  - A 50° cone in front of you, out to your sight range, is **clear**. A 90° cone reaching 20%
+    further is **dim** (40% dark): the corner of your eye, and the distance.
+  - What an **ally** sees is dim too, and so is the ground within 1.5 m of any of our soldiers.
+  - Ground seen before but not now is **80% dark**: terrain, buildings, turrets, bodies and mines
+    show; living enemies and moving vehicles don't. Ground never seen is **black**.
+  - Walls, closed gates, raised bridges and wrecks block sight; partial cover cuts it ([D33]);
+    bushes, smoke, mist, fog, rain and snow shorten it. The sight range is the class's sight, and
+    never less than its weapon's range.
+  - The minimap's enemies and touch auto-aim follow the same rule. What earlier lives saw stays
+    known. Basic training's painted instructions, chevrons and signs stay lit.
+  - The respawn view, replays, the arena and the HQ have no fog (picking a spawn: [Q64]).
+  - Numbers: `tuning.vision` (what is seen), `src/content/fog.ts` (how it looks). F2 → Display →
+    "Fog of war" turns the display off; it doesn't change what enemies see.
+- **[D220] Enemies see the same way** (owner, 2026-12: "if a soldier is facing east, I should be
+  able to sneak up from the west and surprise him"). Same cones, same walls. Something at the
+  dim edge takes them twice as long to react to, they lose you once you're behind a wall, and
+  only noise ([D161]), a hit, a near miss or coming within 1.5 m gives you away from behind.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1356,6 +1378,13 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
+
+- **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) Should there be fog
+  while picking a spawn? Off, as [Q64] deferred it. (2) Everyone notices what is within 1.5 m,
+  even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)
+  Turrets still watch all round. (4) The Engineer still spots mines all round. (5) The minimap's
+  terrain still fills in by distance, not by line of sight. (6) Muzzle flashes and bullets in the
+  dark are drawn, 80% darkened, and can hint at an unseen shooter.
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and

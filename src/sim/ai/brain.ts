@@ -55,6 +55,7 @@ import {
   trenchAt,
 } from '../world/concealment';
 import type { SquadDef } from '../world/map';
+import { lookAngle, sightZone } from '../world/vision';
 import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
@@ -201,6 +202,8 @@ export interface AiState {
   heard?: { at: Tick; by: string; x: number; y: number; guessed: boolean };
   /** (PHASE21) Suspicion from what it heard and saw; fades. See `senses.ts`. */
   heat?: HeatState;
+  /** ([D220]) It lost sight of its target: it only knows where it last saw it. */
+  lost?: true;
 }
 
 const BEHAVIOR_ARRIVE = 10;
@@ -398,6 +401,12 @@ function sightRangeOf(world: World, s: SoldierState): number {
   return skillOf(world, s).sightRange * (profileOf(s.roleId).sight ?? 1) * heightBonus;
 }
 
+/** How far past its sight range a soldier still notices things ([D219]). */
+function edgeReach(world: World): number {
+  const v = world.tuning.vision;
+  return v.enabled ? Math.max(1, v.edgeReach) : 1;
+}
+
 function perceive(
   world: World,
   s: SoldierState,
@@ -418,20 +427,24 @@ function perceive(
   const maxSight2 =
     (sightRange *
       (maxVisibility + sprintBonus + firingBonus) *
-      weatherSight(world.map.weather, tick)) **
+      weatherSight(world.map.weather, tick) *
+      edgeReach(world)) **
     2;
+  const look = lookAngle(s);
   // Concealed targets out of sight range don't use up a candidate slot.
   const cands = ours
     .map((o) => ({ o, d2: distanceSq(o, s) }))
     .filter(({ d2 }) => d2 <= maxSight2)
     .map(({ o, d2 }) => ({ o, d2, reach: sightRange * perceivedVisibility(world, s, o) }))
-    .filter(({ d2, reach }) => reach > 0 && d2 <= reach * reach)
+    .map((c) => ({ ...c, zone: sightZone(world.tuning.vision, s, look, c.o, c.reach) }))
+    .filter(({ zone }) => zone !== null)
     .sort((a, b) => a.d2 - b.d2 || compareIds(a.o.id, b.o.id))
     .slice(0, Math.max(1, t.maxCandidates));
   const visible: SoldierState[] = [];
   const noting = fieldOn(world);
-  for (const { o, reach } of cands) {
-    if (!seesThroughCover(standingCover(world), s, o, reach, world.tuning)) continue;
+  for (const { o, reach, zone } of cands) {
+    const far = zone === 'edge' ? reach * edgeReach(world) : reach;
+    if (!seesThroughCover(standingCover(world), s, o, far, world.tuning)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     visible.push(o);
     if (noting) noteFoe(world, s, o);
@@ -487,12 +500,19 @@ function perceive(
       // swings onto the new one at once, but shaken.
       const inFight = !!ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(t.contactSeconds);
       if (inFight) shake(ai, tick, t.shake.switchSeconds, t);
-      else ai.reactAt = tick + secondsToTicks(t.reactionSeconds);
+      else {
+        // ([D220]) Only out of the corner of its eye, or far off: it takes longer to register.
+        const edge = cands.find((c) => c.o === target)?.zone === 'edge';
+        const slow = edge ? world.tuning.vision.edgeReactScale : 1;
+        ai.reactAt = tick + secondsToTicks(t.reactionSeconds * slow);
+      }
     }
     ai.targetId = target.id;
     ai.lastSeen = { x: target.x, y: target.y, tick };
     if (reportSighting) shareWithSquad(world, s, ai);
   }
+  if (target || !world.tuning.vision.enabled) delete ai.lost;
+  else ai.lost = true;
   // (PHASE21) Seeing opposition raises heat as well.
   noteSeen(world, ai, visible.length);
   // (2026-12, [D199]) Stronger (rushing) with tactics: it follows the trail longer.
@@ -911,7 +931,12 @@ function think(
     if (p.targetVisible && threatD <= reach * 0.95 && (covered || !nearCover)) {
       scores.engage = Math.max(scores.engage, 1.15);
       scores.retreat = Math.min(scores.retreat, 0.5);
-    } else if (tac.coordinate && p.targetPos && threatD <= range * 1.1) {
+    } else if (
+      tac.coordinate &&
+      p.targetPos &&
+      // ([D220]) A target it only sees dimly, past its clear sight: it creeps closer instead.
+      threatD <= Math.min(range * 1.1, p.targetVisible ? sightRangeOf(world, s) : Infinity)
+    ) {
       scores.approach = 0;
       scores.protect = 0;
       scores.hold = Math.max(scores.hold, 0.6);
@@ -2610,8 +2635,12 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     s.stance !== 'braced' &&
     (s.lastFiredTick ?? -1) < ai.behaviorSince &&
     tick - ai.behaviorSince < secondsToTicks(world.tuning.ai.setupShotSeconds);
+  // ([D220]) Out of its sight (behind a wall, behind its back) it doesn't follow the target.
+  const reach = sightRangeOf(world, s) * edgeReach(world);
   const live =
-    candidate && distance(s, candidate) <= sightRangeOf(world, s) * (setupShot ? 1 : visibility)
+    candidate &&
+    (setupShot || !ai.lost) &&
+    distance(s, candidate) <= reach * (setupShot ? 1 : visibility)
       ? candidate
       : undefined;
   const aimAt: Vec2 | null = live ? live : ai.lastSeen;
@@ -3107,9 +3136,10 @@ function knownFoes(
   foes: readonly SoldierState[],
 ): Vec2[] {
   const sight = sightRangeOf(world, s);
+  const look = lookAngle(s);
   const out: Vec2[] = [];
   for (const o of foes) {
-    if (!isEligible(o) || distance(o, s) > sight) continue;
+    if (!isEligible(o) || !sightZone(world.tuning.vision, s, look, o, sight)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     out.push({ x: o.x, y: o.y });
   }
