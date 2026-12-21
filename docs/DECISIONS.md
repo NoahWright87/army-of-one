@@ -1286,6 +1286,11 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   the soldier is dimmed; the cone is as wide as a circle round the reticle (a fixed world size
   per scope, `SCOPE_RADIUS`, so it narrows the farther you aim) and runs on past it to the edge of
   the view (owner: through the magnification you see down the line, not round it).
+  Outside the cone is also **blurred** (owner: "an option that can be disabled on poorly
+  performing devices"): F2 → Display → "Blur outside the sniper scope", on by default, WebGL
+  only. It turns itself off for the session if the frame rate stays under
+  `SCOPE_LOOK.blurMinFps` while scoped. It's one extra filter pass over the camera's picture
+  (blurred copy, masked to outside the cone), not a second draw of the world.
 
 ## Platform & process
 

@@ -45,6 +45,8 @@ export interface DisplaySettings {
   maxCatchUpSteps: number;
   /** (06-c) WebGL antialiasing (MSAA). Off saves GPU work on weak laptops. Applies on reload. */
   antialias: boolean;
+  /** (#79) Blur (not just dim) what's outside the Sniper's scope cone. Off on slow devices. */
+  scopeBlur: boolean;
   /** (06-a) Camera look-ahead: off / up / aim / upAim (see render/camera-look-ahead.ts). */
   cameraLookAhead: string;
   /** (06-a) How far ahead the camera looks, in world units. */
@@ -78,6 +80,7 @@ export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
   renderScale: 'display.renderScale',
   maxCatchUpSteps: 'debug.maxCatchUpSteps',
   antialias: 'display.antialias',
+  scopeBlur: 'display.scopeBlur',
   cameraLookAhead: 'display.cameraLookAhead',
   cameraLookAheadDistance: 'display.cameraLookAheadDistance',
 };
@@ -298,6 +301,13 @@ export function displaySettingDefs(): SettingDef[] {
       id: id.antialias,
       group: D,
       label: str('settings.antialias'),
+      type: 'boolean',
+      default: true,
+    },
+    {
+      id: id.scopeBlur,
+      group: D,
+      label: str('settings.scopeBlur'),
       type: 'boolean',
       default: true,
     },

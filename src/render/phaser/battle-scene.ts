@@ -19,7 +19,7 @@ import type { BattleSession, SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { LoadoutControls } from '../input/loadout-controls';
 import { scopeCone, scopeDimQuads } from '../input/twin-aim';
-import { SCOPE_RADIUS } from '../../content/touch';
+import { SCOPE_LOOK, SCOPE_RADIUS } from '../../content/touch';
 import { WorldRenderer } from './world-renderer';
 import { ArrivalSprites } from './arrival-sprites';
 import { arrivalPose, spawnAt, ticketPose } from '../run-in';
@@ -73,6 +73,11 @@ export class BattleScene extends Phaser.Scene {
   /** (PHASE20) Stance and weapon buttons, and whether they're left to auto ([D160]). */
   private readonly loadout = new LoadoutControls(safeLocalStorage());
   /** (#79) The scope's dimming (everything but the cone it leaves clear). */
+  private scopeBlur: Phaser.Filters.ParallelFilters | null = null;
+  /** The blur dragged the frame rate down: dimming only, until the page reloads. */
+  private scopeBlurTooSlow = false;
+  private scopeSlowFrames = 0;
+  private scopeMask: Phaser.GameObjects.Graphics | null = null;
   private scopeShape: Phaser.GameObjects.Graphics | null = null;
   /** (07-b) The aim the camera looks ahead along (eased under auto-aim). */
   private lookAim: number | null = null;
@@ -217,6 +222,8 @@ export class BattleScene extends Phaser.Scene {
       this.services.partyUi?.setAvailable(false);
       this.source.destroy();
       this.scopeShape = null;
+      this.scopeBlur = null; // the scene's camera filters and objects go with it
+      this.scopeMask = null;
       this.sounds.destroy();
       this.services.countdown.update(null);
       this.services.leadInHint?.set(false);
@@ -802,23 +809,55 @@ export class BattleScene extends Phaser.Scene {
     // Touch scope mode, or (any controls) the Sniper's rifle up and settled.
     const rifleUp = live?.gun === 'sniper' && !!live.steady;
     const on = (!!this.source.scope || rifleUp) && !!radius && !!pointer && !!me && !!live?.alive;
+    // (#79) Blur too (a blurred copy of the picture, masked to outside the cone): WebGL only.
+    const blur =
+      on &&
+      this.services.display.scopeBlur &&
+      !this.scopeBlurTooSlow &&
+      this.renderer.type === Phaser.WEBGL;
+    // Too slow on this device: back to dimming alone for the rest of the session.
+    if (blur && this.game.loop.actualFps < SCOPE_LOOK.blurMinFps) {
+      this.scopeSlowFrames++;
+      if (this.scopeSlowFrames > SCOPE_LOOK.blurSlowFrames) this.scopeBlurTooSlow = true;
+    } else this.scopeSlowFrames = 0;
+    if (this.scopeBlur) this.scopeBlur.active = blur;
     if (!on) {
       this.scopeShape?.setVisible(false);
       return;
     }
     if (!this.scopeShape) this.scopeShape = this.add.graphics().setDepth(9000);
-    const v = this.cameras.main.worldView;
+    const main = this.cameras.main;
+    const v = main.worldView;
     const pad = 50;
+    const far = Math.hypot(v.width, v.height) + Math.hypot(v.centerX - me!.x, v.centerY - me!.y);
+    const quads = scopeDimQuads(scopeCone(me!, pointer!, radius!, far + pad), 2 * (far + pad)).map(
+      (q) => q.map((p) => new Phaser.Math.Vector2(p.x, p.y)),
+    );
     const g = this.scopeShape.setVisible(true);
     g.clear();
-    g.fillStyle(0x000000, 0.72);
-    const far = Math.hypot(v.width, v.height) + Math.hypot(v.centerX - me!.x, v.centerY - me!.y);
-    for (const q of scopeDimQuads(scopeCone(me!, pointer!, radius!, far + pad), 2 * (far + pad))) {
-      g.fillPoints(
-        q.map((p) => new Phaser.Math.Vector2(p.x, p.y)),
-        true,
+    g.fillStyle(0x000000, blur ? SCOPE_LOOK.dimWithBlur : SCOPE_LOOK.dim);
+    for (const q of quads) g.fillPoints(q, true);
+    if (!blur) return;
+    // One pass over the camera's picture: the top branch blurs it and keeps only what's outside
+    // the cone (the mask), then lays it over the untouched picture. No second draw of the world.
+    if (!this.scopeBlur) {
+      this.scopeMask = this.make.graphics({}, false);
+      const pf = main.filters.internal.addParallelFilters();
+      pf.top.addBlur(
+        SCOPE_LOOK.blurQuality,
+        SCOPE_LOOK.blurStrength,
+        SCOPE_LOOK.blurStrength,
+        1,
+        0xffffff,
+        SCOPE_LOOK.blurSteps,
       );
+      pf.top.addMask(this.scopeMask, false, main);
+      this.scopeBlur = pf;
     }
+    const m = this.scopeMask!;
+    m.clear();
+    m.fillStyle(0xffffff, 1);
+    for (const q of quads) m.fillPoints(q, true);
   }
 
   private lookAhead(

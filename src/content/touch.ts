@@ -54,3 +54,18 @@ export interface ThrowableDef {
 export const THROWABLES: Partial<Record<RoleId, readonly ThrowableDef[]>> = {
   grenadier: [{ id: 'grenade', icon: '💣', labelKey: 'touch.throw.grenade', weapon: 'grenade' }],
 };
+
+/** (#79) How the scope hides what's outside its cone: dimmed, and (Display option) blurred. */
+export const SCOPE_LOOK = {
+  /** Dimming alone. */
+  dim: 0.72, // TUNE
+  /** Dimming on top of the blur (the blur does most of the hiding). */
+  dimWithBlur: 0.35, // TUNE
+  /** Phaser blur: quality 0 (low) … 2 (high), offset (px) and passes. */
+  blurQuality: 0, // TUNE
+  blurStrength: 3, // TUNE
+  blurSteps: 2, // TUNE
+  /** Below this frame rate for this many frames in a row with the blur on, it turns itself off. */
+  blurMinFps: 45, // TUNE
+  blurSlowFrames: 90, // TUNE
+} as const;
