@@ -22,10 +22,11 @@ import type { WorldView } from '../../sim/view';
 import type { TouchControls } from '../../ui/touch/touch-controls';
 import type { CameraHint, InputSource } from './input-source';
 import { str } from '../../content/strings';
-import { PRECISION_ROLES, THROWABLES, TWIN } from '../../content/touch';
+import { PRECISION_ROLES, TAP_BURST, THROWABLES, TWIN } from '../../content/touch';
 import { autoAimRange } from './auto-aim';
 import {
   aimRing,
+  burstTicks,
   dragReticle,
   SprintFireOrder,
   tapThrowOffset,
@@ -55,6 +56,8 @@ export class TouchInput implements InputSource {
   /** Throw drag in progress: where it would land (offset from the soldier), for the camera. */
   private throwAim: Vec2 | null = null;
   private scoped = false;
+  /** Ticks of trigger left from tapping the aim stick (a burst). */
+  private burstLeft = 0;
   private reticle: Vec2 | null = null;
 
   constructor(
@@ -178,10 +181,15 @@ export class TouchInput implements InputSource {
       if (a && ring !== 'none') this.manual = true;
       fire = ring === 'outer';
       c.setAimFiring(fire);
-      // A tap on the aim stick: one shot, auto-aim picks the target.
-      if (c.aimTapLatch.consume()) {
-        fire = true;
-        this.manual = false;
+      // A tap on the aim stick: one shot (automatic guns: a burst), auto-aim picks the target.
+      // Another tap mid-burst adds a burst, so quick taps keep the gun going.
+      if (c.aimTapLatch.consume()) this.burstLeft += this.tapBurstTicks(live?.gun);
+      if (this.burstLeft > 0) {
+        this.burstLeft--;
+        if (!a || ring === 'none') {
+          fire = true;
+          this.manual = false;
+        }
       }
       const thrown = this.throwing(me);
       if (thrown) {
@@ -233,6 +241,13 @@ export class TouchInput implements InputSource {
     }
     this.throwAim = null;
     return null;
+  }
+
+  /** How long one tap holds the trigger for the gun in hand. */
+  private tapBurstTicks(gun: string | undefined): number {
+    const shots = (gun && TAP_BURST[gun as keyof typeof TAP_BURST]) || 1;
+    const t = this.opts.tuning as unknown as Record<string, { cooldownSeconds?: number }>;
+    return burstTicks(shots, (gun && t[gun]?.cooldownSeconds) || 0);
   }
 
   /** World units per client px at the camera's current zoom. */

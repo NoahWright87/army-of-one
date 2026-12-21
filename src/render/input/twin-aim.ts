@@ -185,3 +185,12 @@ export function scopeDimQuads(cone: Vec2[], far: number): Vec2[][] {
   }
   return quads;
 }
+
+/**
+ * Ticks to hold the trigger so a tap fires `shots` shots (one now, then one per cooldown):
+ * 1 for a single shot.
+ */
+export function burstTicks(shots: number, cooldownSeconds: number, ticksPerSecond = 60): number {
+  if (shots <= 1) return 1;
+  return Math.ceil((shots - 1) * cooldownSeconds * ticksPerSecond) + 1;
+}

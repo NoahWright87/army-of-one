@@ -7,6 +7,7 @@ import type { WorldView } from '../../sim/view';
 import { TouchInput } from './touch-input';
 import {
   aimRing,
+  burstTicks,
   aimStickOrigin,
   dragReticle,
   isTap,
@@ -35,6 +36,12 @@ describe('twin-stick rules (#79)', () => {
     const home = { x: 1000, y: 600 };
     expect(aimStickOrigin({ x: 960, y: 640 }, home)).toEqual({ x: 960, y: 640 });
     expect(aimStickOrigin({ x: 700, y: 200 }, home)).toBeNull();
+  });
+
+  it('a burst holds the trigger for one shot now and one per cooldown', () => {
+    expect(burstTicks(1, 0.1)).toBe(1);
+    expect(burstTicks(3, 0.1)).toBe(13);
+    expect(burstTicks(5, 0.07)).toBe(Math.ceil(4 * 0.07 * 60) + 1);
   });
 
   it('sprint and fire: the most recent wins, in both orders', () => {
@@ -195,6 +202,33 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(t.read(me).fire).toBe(true);
     expect(t.manualAim()).toBe(false);
     expect(t.read(me).fire).toBe(false);
+  });
+
+  it('a tap with an automatic gun fires a burst (SMG 3, MG 5); quick taps add up', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    const v = viewOf('smg');
+    (v.soldiers[0] as { gun?: string }).gun = 'smg';
+    t.observe(v);
+    const held = () => {
+      let n = 0;
+      for (let i = 0; i < 300; i++) if (t.read(me).fire) n++;
+      return n;
+    };
+    c.aimTapLatch.press();
+    const one = held();
+    expect(one).toBe(burstTicks(3, DEFAULT_TUNING.smg.cooldownSeconds));
+    expect(t.manualAim()).toBe(false);
+    c.aimTapLatch.press();
+    t.read(me);
+    c.aimTapLatch.press(); // a second tap mid-burst
+    expect(held() + 1).toBe(2 * one);
+    // A rifle: one tick, one shot.
+    const r = twin(c);
+    r.observe(viewOf('rifleman'));
+    c.aimTapLatch.press();
+    expect(r.read(me).fire).toBe(true);
+    expect(r.read(me).fire).toBe(false);
   });
 
   it('moving while firing from the outer ring: the newer of sprint and fire wins', () => {

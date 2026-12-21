@@ -1272,6 +1272,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   longer fires by itself by default (`input.autoFire` defaults to "while you hold fire").
   Sprint and fire: whichever you started last wins (input-side, so [D49]'s "no firing while
   sprinting" still holds in the sim).
+  A tap with an automatic gun fires a **burst** (owner: "so that quickly tapping lets you shoot
+  quickly without needing one tap per shot"): 3 shots for the SMG, 5 for MGs (Machine Gunner,
+  Gun truck, sidecar), `TAP_BURST` in `src/content/touch.ts`; a tap mid-burst adds another.
 - **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12):
   "assume that'll change. We're laying the foundations." One button per throwable
   (`THROWABLES` in `src/content/touch.ts`) above the aim stick: drag to aim (the camera centres

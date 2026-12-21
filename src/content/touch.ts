@@ -69,3 +69,13 @@ export const SCOPE_LOOK = {
   blurMinFps: 45, // TUNE
   blurSlowFrames: 90, // TUNE
 } as const;
+
+/**
+ * (#79) A tap on the aim stick fires a burst with automatic guns (so quick taps keep the gun
+ * going); everything else fires once. Shots per tap, by the gun in hand (the Gun truck's gun is
+ * an `mg` too).
+ */
+export const TAP_BURST: Partial<Record<'smg' | 'mg' | 'rifle', number>> = {
+  smg: 3, // TUNE
+  mg: 5, // TUNE
+};
