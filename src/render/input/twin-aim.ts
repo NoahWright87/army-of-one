@@ -86,20 +86,25 @@ export function clampToRange(v: Vec2, max: number): Vec2 {
 
 /**
  * Tap on a throw button: at the auto-aim target in range, else again along the last throw (so a
- * target that moved away or hid still gets one), else nowhere (null: the throw is skipped;
- * a first tap with no target and no history is unspecified in #79, see [Q] in DECISIONS.md).
+ * target that moved away or hid still gets one), else the way the soldier faces, `facingShare`
+ * of the range out (owner, [Q74]). Null only without a facing.
  */
 export function tapThrowOffset(
   me: Vec2,
   target: Vec2 | null,
   last: Vec2 | null,
   maxRange: number,
+  facing?: number,
+  facingShare = 0.5,
 ): Vec2 | null {
   if (target) {
     const off = { x: target.x - me.x, y: target.y - me.y };
     if (Math.hypot(off.x, off.y) <= maxRange) return off;
   }
-  return last ? clampToRange(last, maxRange) : null;
+  if (last) return clampToRange(last, maxRange);
+  if (facing === undefined) return null;
+  const d = maxRange * facingShare;
+  return { x: Math.cos(facing) * d, y: Math.sin(facing) * d };
 }
 
 /** Ready-to-draw cooldown (0..1, 1 = just used) for a throw button; 0 when ready. */

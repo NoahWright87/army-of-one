@@ -230,7 +230,14 @@ export class TouchInput implements InputSource {
       const off =
         next.drag !== null
           ? throwOffset(next.drag, k, max)
-          : tapThrowOffset(me, this.opts.autoTarget?.() ?? null, this.lastThrow, max);
+          : tapThrowOffset(
+              me,
+              this.opts.autoTarget?.() ?? null,
+              this.lastThrow,
+              max,
+              this.liveSoldier()?.facing,
+              TWIN.throwFacingShare,
+            );
       if (!off) return null; // no target and nothing thrown before: nowhere to throw
       this.lastThrow = off;
       return { offset: off, fire: true };

@@ -1279,7 +1279,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   "assume that'll change. We're laying the foundations." One button per throwable
   (`THROWABLES` in `src/content/touch.ts`) above the aim stick: drag to aim (the camera centres
   on you and zooms out to the throw range; the target is clamped to it), release to throw; a
-  tap throws at the auto-aim target, else along the last throw. Unlimited, with a cooldown
+  tap throws at the auto-aim target, else along the last throw, else straight ahead (half the
+  range out, the way the soldier faces; owner, was [Q74]). Unlimited, with a cooldown
   (the weapon's reload, [D159]) shown as a dial on the button.
 - **[D218] The scope (👁️) is its own button, by the weapon icon** (owner, 2026-12). Sniper and
   Mortar (the Mortar keeps its pistol off the scope). Pressing it settles the soldier (prone,
@@ -1355,9 +1356,6 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
-
-- **[Q74] Tap-to-throw with nothing to aim at (#79).** A throw button tapped with no auto-aim
-  target in range and no earlier throw does nothing for now. Throw straight ahead instead?
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and

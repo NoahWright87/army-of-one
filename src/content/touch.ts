@@ -23,6 +23,8 @@ export const TWIN = {
   aimReachShare: 1, // TUNE
   /** While dragging a throw, the camera fits this × the throw range round the soldier. */
   throwViewShare: 1.15, // TUNE
+  /** A tap-throw with no target and no earlier throw lands ahead, this share of the range out. */
+  throwFacingShare: 0.5, // TUNE
   /** Scope mode: one screen px of drag moves the reticle this × the px's world size. */
   scopeDragGain: 1, // TUNE
 } as const;

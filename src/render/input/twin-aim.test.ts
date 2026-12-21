@@ -70,6 +70,10 @@ describe('twin-stick rules (#79)', () => {
     });
     expect(tapThrowOffset(me, null, { x: 0, y: -200 }, 300)).toEqual({ x: 0, y: -200 });
     expect(tapThrowOffset(me, null, null, 300)).toBeNull();
+    // Nothing at all: ahead, the way the soldier faces.
+    const ahead = tapThrowOffset(me, null, null, 300, Math.PI / 2, 0.5)!;
+    expect(ahead.x).toBeCloseTo(0);
+    expect(ahead.y).toBeCloseTo(150);
   });
 
   it('scope drag moves the reticle and stays in range', () => {
@@ -151,6 +155,7 @@ function viewOf(roleId: string, loadout: Record<string, unknown> = {}): WorldVie
         alive: true,
         x: 0,
         y: 0,
+        facing: -Math.PI / 2,
         loadout: { stance: 'standing', weapon: 'rifle', canSwap: false, ...loadout },
       },
     ],
@@ -272,7 +277,7 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(t.cameraHint()).toBeNull();
   });
 
-  it('tap-to-throw: at the target, then along the last throw once it is gone; nothing at first', () => {
+  it('tap-to-throw: ahead at first, then at the target, then along the last throw once it is gone', () => {
     const c = fakeControls();
     let target: { x: number; y: number } | null = null;
     const t = new TouchInput(c as unknown as TouchControls, {
@@ -283,7 +288,9 @@ describe('TouchInput, twin sticks (#79)', () => {
     });
     t.observe(viewOf('grenadier', { weapon: 'grenade' }));
     c.throws.push({ id: 'grenade', drag: null });
-    expect(t.read(me).fire).toBe(false); // no target, nothing thrown yet
+    const first = t.read(me); // no target, nothing thrown yet: straight ahead
+    expect(first.fire).toBe(true);
+    expect(first.aim).toBeCloseTo(-Math.PI / 2);
     target = { x: 200, y: 0 };
     c.throws.push({ id: 'grenade', drag: null });
     let r = t.read(me);
