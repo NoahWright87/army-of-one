@@ -1,0 +1,1 @@
+import{D as e,P as t,z as n}from"./assemble-CuvpEFvu.js";var r=[].map(r=>{let i=t(r);if(!i.ok||!e(i.block))throw Error(`official arena map: not one`);let a=n(i.block);if(a.length)throw Error(`official arena ${i.block.id}: ${a.map(e=>e.key).join(`, `)}`);return i.block});export{r as OFFICIAL_ARENAS};
