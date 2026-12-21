@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D219]) The Flamethrower. While fire is held it sprays a burst every
+ * (PHASE26, [D222]) The Flamethrower. While fire is held it sprays a burst every
  * `flame.cooldownSeconds`: everyone in the cone is burned and set alight (friends too), and heat
  * goes into the ground and into whatever stops the jet. Walls and closed gates stop it; cover takes
  * its share. The shooter's own boots stay clear, but walking into what it lit is its own problem.

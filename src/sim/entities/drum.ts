@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D223]) Oil drums: cover that explodes when it's destroyed, whatever destroyed it
+ * (PHASE26, [D226]) Oil drums: cover that explodes when it's destroyed, whatever destroyed it
  * (fire, bullets, a blast). A short fuse, so drums standing together go up one after another.
  */
 import type { Tick } from '../core/time';

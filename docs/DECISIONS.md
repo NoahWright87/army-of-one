@@ -1296,22 +1296,53 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   `SCOPE_LOOK.blurMinFps` while scoped. It's one extra filter pass over the camera's picture
   (blurred copy, masked to outside the cone), not a second draw of the world.
 
+## Fog of war (owner, 2026-12)
+
+- **[D219] You only see what your soldiers see** (owner, 2026-12: "right now you can see through
+  walls and around corners"). While you play:
+  - A 50° cone in front of you, out to your sight range, is **clear**. A 90° cone reaching 20%
+    further is **dim** (40% dark): the corner of your eye, and the distance.
+  - What an **ally** sees is dim too, and so is the ground within 1.5 m of any of our soldiers.
+  - Ground seen before but not now is **80% dark**: terrain, buildings, turrets, bodies and mines
+    show; living enemies and moving vehicles don't. Ground never seen is **black**.
+  - Walls, closed gates, raised bridges and wrecks block sight; partial cover cuts it ([D33]);
+    bushes, smoke, mist, fog, rain and snow shorten it. The sight range is the class's sight, and
+    never less than its weapon's range.
+  - The minimap's enemies and touch auto-aim follow the same rule. What earlier lives saw stays
+    known. Basic training's painted instructions, chevrons and signs stay lit.
+  - **Picking a spawn has fog too** (owner, 2026-12: "as is you can see *everything* before
+    spawning"). It shows what our recorded soldiers see at the moment on the timeline (dim), what
+    they ever saw (80% dark), and a small lit patch at each starting spawn; the rest is black.
+  - Replays, the arena and the HQ have no fog.
+  - Numbers: `tuning.vision` (what is seen), `src/content/fog.ts` (how it looks). F2 → Display →
+    "Fog of war" turns the display off; it doesn't change what enemies see.
+- **[D220] Enemies see the same way** (owner, 2026-12: "if a soldier is facing east, I should be
+  able to sneak up from the west and surprise him"). Same cones, same walls. Something at the
+  dim edge takes them twice as long to react to, they lose you once you're behind a wall, and
+  only noise ([D161]), a hit, a near miss or coming within 1.5 m gives you away from behind.
+- **[D221] Enemy infantry turn fast, not instantly** (owner, 2026-12: "right now an enemy facing
+  due east can suddenly face west"). 360° a second (`ai.turnDegreesPerSecond`), so half a second
+  to turn right round; they don't shoot until they're round, and their sight turns with them.
+  The same for AI soldiers on our side in the arena. Vehicles and set-up machine guns and
+  snipers keep their own turn speeds. A sleeping guard looks the way the map put it (it used to
+  face east). Your own soldier still turns at once: aiming follows the mouse or stick.
+
 ## Fire (owner, 2026-12, PHASE26)
 
-- **[D219] Two fire classes, mainly to bring fire into the game** (owner). The **Molotov**
+- **[D222] Two fire classes, mainly to bring fire into the game** (owner). The **Molotov**
   throws a bottle that breaks into a pool of fire; the **Flamethrower** sprays a short cone while
   fire is held. Both make a LOT of fire.
-- **[D220] How fire behaves** (owner). It lights the ground and adds up from several sources, to a
+- **[D223] How fire behaves** (owner). It lights the ground and adds up from several sources, to a
   maximum. It dies down by itself; road, concrete and sand hardly burn, grass and dry ground do.
   Flammable objects (bushes, crates; sandbags a little) feed it, can make it grow, and take
   damage; rock and concrete don't. Every so often it spreads at random to a neighbour: the better
   that burns the likelier, and what moves over is taken from where it came from. Soldiers catch
   fire: sprinting through a small one is fairly safe, standing in a blaze is deadly. Tanks stamp
   out what they roll over. Rain and snow put it out fast.
-- **[D221] Existing explosions leave small bits of fire** (owner): grenades, mortars, rockets,
+- **[D224] Existing explosions leave small bits of fire** (owner): grenades, mortars, rockets,
   shells, mines.
-- **[D222] Fire gives light** (owner): it cancels some of the fog, rain and snow around it.
-- **[D223] Oil drums explode if they take too much fire damage** (owner: "we could add").
+- **[D225] Fire gives light** (owner): it cancels some of the fog, rain and snow around it.
+- **[D226] Oil drums explode if they take too much fire damage** (owner: "we could add").
 
 ## Platform & process
 
@@ -1374,7 +1405,13 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
-- **[Q75] Fire details for the owner (PHASE26).** Built as first guesses, all in `tuning.fire`,
+- **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:
+  picking a spawn has fog, [D219].) (2) Everyone notices what is within 1.5 m,
+  even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)
+  Turrets still watch all round. (4) The Engineer still spots mines all round. (5) The minimap's
+  terrain still fills in by distance, not by line of sight. (6) Muzzle flashes and bullets in the
+  dark are drawn, 80% darkened, and can hint at an unseen shooter.
+- **[Q76] Fire details for the owner (PHASE26).** Built as first guesses, all in `tuning.fire`,
   `tuning.molotov`, `tuning.flame`: (1) Sandbags smoulder: they feed fire a little and slowly
   lose HP. Or not at all? (2) Bullets and blasts set off oil drums too, not just fire. (3) The
   Flamethrower never runs out of fuel. (4) Fire hurts everyone, your own soldiers, echoes and
@@ -1383,7 +1420,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   them? (7) Prices ($30 / $45) and tech (2 / 3); Elite levels now give 2 tech points instead of
   1, so a campaign can still unlock every role. (8) The game has no trees, so only bushes burn;
   ammo buckets aren't built. (9) In random and campaign levels, enemies' squads don't include the
-  two classes unless a block's roster names them.
+  two classes unless a block's roster names them. (10) Firelight sees through weather, bounded by
+  the fog of war ([D219]): a fire beyond your sight range doesn't light up its surroundings for you.
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and
@@ -1702,7 +1740,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the timeline, lettered A/B/C (Alpha, Bravo, Charlie), stacked at the same time, the last used
   highlighted; no big redeploy button; R / Space slide to the last spawn. Deploying glides back
   into the lead-in. The death slow motion stops at what's recorded. Fog of war while picking:
-  deferred. Built behind `flow.inWorldRespawn` (on).
+  built, [D219]. Built behind `flow.inWorldRespawn` (on).
 - **[Q65] The battle tape is truth (PHASE19, owner 2026-11-21, to promote).** What played is
   recorded (every unit, human and AI) and is what replays and rewinding show; the past before
   the player takes control can't change; the lead-in is a replay for everyone and the sim takes

@@ -1,6 +1,6 @@
 # PHASE26 — Fire
 
-Two fire classes and the fire they bring ([D219]–[D223]).
+Two fire classes and the fire they bring ([D222]–[D226]).
 
 ## Tasks
 

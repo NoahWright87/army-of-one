@@ -17,7 +17,7 @@ describe('mission-04 Compound', () => {
     expect(() => createWorld(MISSION_04, T)).not.toThrow();
   });
 
-  it('uses every cover material (but oil drums, [D223])', () => {
+  it('uses every cover material (but oil drums, [D226])', () => {
     const mats = new Set((MISSION_04.cover ?? []).map((c) => c.material));
     for (const m of Object.keys(T.cover.materials).filter((x) => x !== 'drum'))
       expect(mats.has(m as never), m).toBe(true);

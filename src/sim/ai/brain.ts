@@ -31,13 +31,14 @@ import { roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
 import { compareIds } from '../core/ids';
-import { secondsToTicks, type Tick } from '../core/time';
+import { DT, secondsToTicks, type Tick } from '../core/time';
 import { distance, distanceSq, leadPoint, wrapAngle, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
 import { attackKind, currentSpread, gunOf } from '../combat/guns';
 import { damageShare, WORTH_SHOOTING } from '../combat/armor';
 import {
   aimWithinVehicleArc,
+  IDLE_INPUT,
   driveOf,
   isEligible,
   isOurEligible,
@@ -56,6 +57,7 @@ import {
   trenchAt,
 } from '../world/concealment';
 import type { SquadDef } from '../world/map';
+import { lookAngle, sightZone } from '../world/vision';
 import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
@@ -202,6 +204,13 @@ export interface AiState {
   heard?: { at: Tick; by: string; x: number; y: number; guessed: boolean };
   /** (PHASE21) Suspicion from what it heard and saw; fades. See `senses.ts`. */
   heat?: HeatState;
+  /** ([D220]) It lost sight of its target: it only knows where it last saw it. */
+  lost?: true;
+  /**
+   * ([D221]) Where it's turning to look: `look` without its aim's wobble, `faced` as it ended up
+   * facing. Only while it's on foot and not behind a mounted gun.
+   */
+  turn?: { look: number; faced: number };
 }
 
 const BEHAVIOR_ARRIVE = 10;
@@ -292,8 +301,8 @@ interface Perception {
 }
 
 /**
- * One tick of AI for every awake enemy soldier, in id order. Returns their inputs (dormant ones
- * get none: they stand still at their post).
+ * One tick of AI for every enemy soldier, in id order. Returns their inputs (dormant ones stand
+ * still at their post).
  */
 export function stepAi(
   world: World,
@@ -334,7 +343,11 @@ export function stepAi(
     if (!ai.awake) {
       // (PHASE13) Asleep but on rally points: keep wandering, cheaply (no perception).
       const squad = squadOf(world, ai);
-      if (!squad?.rally?.length) continue;
+      if (!squad?.rally?.length) {
+        // It stands at its post, looking the way it was put.
+        out.set(s.id, { ...IDLE_INPUT, aim: lookAngle(s) });
+        continue;
+      }
       const every = Math.max(1, world.tuning.ai.sleepRoamTicks);
       if ((st.tick + stagger(salt(world) + s.id, every)) % every === 0) {
         ai.behavior = 'roam';
@@ -399,6 +412,12 @@ function sightRangeOf(world: World, s: SoldierState): number {
   return skillOf(world, s).sightRange * (profileOf(s.roleId).sight ?? 1) * heightBonus;
 }
 
+/** How far past its sight range a soldier still notices things ([D219]). */
+function edgeReach(world: World): number {
+  const v = world.tuning.vision;
+  return v.enabled ? Math.max(1, v.edgeReach) : 1;
+}
+
 function perceive(
   world: World,
   s: SoldierState,
@@ -419,20 +438,24 @@ function perceive(
   const maxSight2 =
     (sightRange *
       (maxVisibility + sprintBonus + firingBonus) *
-      weatherSight(world.map.weather, tick)) **
+      weatherSight(world.map.weather, tick) *
+      edgeReach(world)) **
     2;
+  const look = lookAngle(s);
   // Concealed targets out of sight range don't use up a candidate slot.
   const cands = ours
     .map((o) => ({ o, d2: distanceSq(o, s) }))
     .filter(({ d2 }) => d2 <= maxSight2)
     .map(({ o, d2 }) => ({ o, d2, reach: sightRange * perceivedVisibility(world, s, o) }))
-    .filter(({ d2, reach }) => reach > 0 && d2 <= reach * reach)
+    .map((c) => ({ ...c, zone: sightZone(world.tuning.vision, s, look, c.o, c.reach) }))
+    .filter(({ zone }) => zone !== null)
     .sort((a, b) => a.d2 - b.d2 || compareIds(a.o.id, b.o.id))
     .slice(0, Math.max(1, t.maxCandidates));
   const visible: SoldierState[] = [];
   const noting = fieldOn(world);
-  for (const { o, reach } of cands) {
-    if (!seesThroughCover(standingCover(world), s, o, reach, world.tuning)) continue;
+  for (const { o, reach, zone } of cands) {
+    const far = zone === 'edge' ? reach * edgeReach(world) : reach;
+    if (!seesThroughCover(standingCover(world), s, o, far, world.tuning)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     visible.push(o);
     if (noting) noteFoe(world, s, o);
@@ -488,12 +511,19 @@ function perceive(
       // swings onto the new one at once, but shaken.
       const inFight = !!ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(t.contactSeconds);
       if (inFight) shake(ai, tick, t.shake.switchSeconds, t);
-      else ai.reactAt = tick + secondsToTicks(t.reactionSeconds);
+      else {
+        // ([D220]) Only out of the corner of its eye, or far off: it takes longer to register.
+        const edge = cands.find((c) => c.o === target)?.zone === 'edge';
+        const slow = edge ? world.tuning.vision.edgeReactScale : 1;
+        ai.reactAt = tick + secondsToTicks(t.reactionSeconds * slow);
+      }
     }
     ai.targetId = target.id;
     ai.lastSeen = { x: target.x, y: target.y, tick };
     if (reportSighting) shareWithSquad(world, s, ai);
   }
+  if (target || !world.tuning.vision.enabled) delete ai.lost;
+  else ai.lost = true;
   // (PHASE21) Seeing opposition raises heat as well.
   noteSeen(world, ai, visible.length);
   // (2026-12, [D199]) Stronger (rushing) with tactics: it follows the trail longer.
@@ -916,7 +946,12 @@ function think(
     if (p.targetVisible && threatD <= reach * 0.95 && (covered || !nearCover)) {
       scores.engage = Math.max(scores.engage, 1.15);
       scores.retreat = Math.min(scores.retreat, 0.5);
-    } else if (tac.coordinate && p.targetPos && threatD <= range * 1.1) {
+    } else if (
+      tac.coordinate &&
+      p.targetPos &&
+      // ([D220]) A target it only sees dimly, past its clear sight: it creeps closer instead.
+      threatD <= Math.min(range * 1.1, p.targetVisible ? sightRangeOf(world, s) : Infinity)
+    ) {
       scores.approach = 0;
       scores.protect = 0;
       scores.hold = Math.max(scores.hold, 0.6);
@@ -2651,6 +2686,38 @@ function alliesNear(world: World, s: SoldierState, r: number): number {
 
 // ---------- execution ----------
 
+/** Facing within this of where it means to look counts as being round (radians). */
+const ROUND = 0.02;
+
+/**
+ * ([D221]) One tick of an AI soldier on foot turning to look along `want`: at most
+ * `ai.turnDegreesPerSecond`. `wobble` (its aim's error) comes on top. Vehicles and mounted guns
+ * have turn speeds of their own.
+ */
+function turnBody(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  want: number,
+  wobble: number,
+): { aim: number; round: boolean } {
+  const rate = (world.tuning.ai.turnDegreesPerSecond * Math.PI) / 180;
+  if (rate <= 0 || s.drive || s.arcCenter !== undefined) {
+    delete ai.turn;
+    return { aim: want + wobble, round: true };
+  }
+  // Something else turned it (a mount it just left): go on from there.
+  const last = ai.turn;
+  const from = last && Math.abs(wrapAngle(s.facing - last.faced)) < ROUND ? last.look : s.facing;
+  const off = wrapAngle(want - from);
+  const step = rate * DT;
+  const round = Math.abs(off) <= step + ROUND;
+  const look = round ? want : wrapAngle(from + Math.sign(off) * step);
+  const aim = look + wobble;
+  ai.turn = { look, faced: aim };
+  return { aim, round };
+}
+
 function execute(world: World, s: SoldierState, ai: AiState, pilot = false): SoldierInput {
   const tick = world.state.tick;
   const target = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
@@ -2664,8 +2731,12 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     s.stance !== 'braced' &&
     (s.lastFiredTick ?? -1) < ai.behaviorSince &&
     tick - ai.behaviorSince < secondsToTicks(world.tuning.ai.setupShotSeconds);
+  // ([D220]) Out of its sight (behind a wall, behind its back) it doesn't follow the target.
+  const reach = sightRangeOf(world, s) * edgeReach(world);
   const live =
-    candidate && distance(s, candidate) <= sightRangeOf(world, s) * (setupShot ? 1 : visibility)
+    candidate &&
+    (setupShot || !ai.lost) &&
+    distance(s, candidate) <= reach * (setupShot ? 1 : visibility)
       ? candidate
       : undefined;
   const aimAt: Vec2 | null = live ? live : ai.lastSeen;
@@ -2684,7 +2755,9 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       move = { x: dx * k, y: dy * k };
     }
   }
-  let aim = s.facing;
+  let aim: number;
+  /** Where it means to look: `aim` without its errors. */
+  let clean: number;
   let aimDistance: number | undefined;
   // (Prototype) Its target's recent velocity, per tick (smoothed), for leading shots.
   if (live) {
@@ -2724,6 +2797,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
     aim = Math.atan2(at.y - s.y, at.x - s.x);
+    clean = aim;
     // The live pilot's tactical heading is clean; player auto-attack supplies the actual aim.
     if (!pilot) {
       aim += ai.aimErr * steady;
@@ -2765,9 +2839,11 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     }
     aimDistance = distance(s, aimAt);
   } else if (move.x !== 0 || move.y !== 0) {
-    aim = Math.atan2(move.y, move.x);
+    aim = clean = Math.atan2(move.y, move.x);
   } else if (ai.behavior === 'hold' || ai.behavior === 'roam') {
-    aim = ai.homeFacing;
+    aim = clean = ai.homeFacing;
+  } else {
+    aim = clean = ai.turn?.look ?? s.facing;
   }
   // (PHASE18) A squad that holds its post never moves (a gun nest in basic training).
   if (holdsPost(world, ai)) move = { x: 0, y: 0 };
@@ -2819,7 +2895,8 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       hasLineOfSight(world, s, spot, 'enemy', s.id)
     ) {
       const jitter = hash01(`${salt(world)}${s.id}@${tick}:support`) * 2 - 1;
-      aim = Math.atan2(spot.y - s.y, spot.x - s.x) + jitter * t17.suppressAimError;
+      clean = Math.atan2(spot.y - s.y, spot.x - s.x);
+      aim = clean + jitter * t17.suppressAimError;
       const on = secondsToTicks(t17.burstSeconds);
       const off = secondsToTicks(Math.max(t17.burstPauseSeconds, 0.6));
       const phase =
@@ -3112,6 +3189,12 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       }
     }
   }
+  // ([D221]) On foot it turns at a set speed, and holds fire until it's round.
+  if (!pilot) {
+    const turned = turnBody(world, s, ai, clean, wrapAngle(aim - clean));
+    aim = turned.aim;
+    fire &&= turned.round;
+  }
   return {
     move,
     aim,
@@ -3175,9 +3258,10 @@ function knownFoes(
   foes: readonly SoldierState[],
 ): Vec2[] {
   const sight = sightRangeOf(world, s);
+  const look = lookAngle(s);
   const out: Vec2[] = [];
   for (const o of foes) {
-    if (!isEligible(o) || distance(o, s) > sight) continue;
+    if (!isEligible(o) || !sightZone(world.tuning.vision, s, look, o, sight)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     out.push({ x: o.x, y: o.y });
   }

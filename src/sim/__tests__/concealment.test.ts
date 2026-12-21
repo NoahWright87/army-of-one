@@ -193,10 +193,14 @@ describe('visibility', () => {
     const w = world(
       arena({
         squads: [
-          { id: 'squad', members: [{ position: { x: 800, y: 500 } }], order: { kind: 'guard' } },
+          {
+            id: 'squad',
+            members: [{ position: { x: 800, y: 500 }, facing: Math.PI }],
+            order: { kind: 'guard' },
+          },
         ],
       }),
-      { ai: { sightRange: 600 } },
+      { ai: { sightRange: 500 } }, // 600 at the edge of its sight ([D219])
     );
     const id = soldierAt(w, { x: 120, y: 500 });
     const ai = getSoldier(w, 'E1')!.ai!;

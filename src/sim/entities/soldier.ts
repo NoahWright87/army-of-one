@@ -275,7 +275,7 @@ export function wallRadiusOf(tuning: Tuning, s: SoldierState): number {
 }
 
 /** (PHASE12-b) Hit circle radius (a vehicle's body, else the soldier hitbox). */
-export function hitRadiusOf(tuning: Tuning, s: SoldierState): number {
+export function hitRadiusOf(tuning: Tuning, s: Pick<SoldierState, 'roleId'>): number {
   return driveOf(tuning, s.roleId)?.bodyRadius ?? tuning.soldier.hitboxRadius;
 }
 

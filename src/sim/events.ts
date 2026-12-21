@@ -108,7 +108,7 @@ export type SimEvent =
       /** How far the middle of the jet got. */
       reach: number;
     }
-  /** (PHASE26, [D223]) An oil drum went up. */
+  /** (PHASE26, [D226]) An oil drum went up. */
   | {
       kind: 'drumExploded';
       tick: Tick;

@@ -92,8 +92,8 @@ export class FireLayer {
     }
     for (const s of view.soldiers) {
       if (!s.burning || !s.alive) continue;
-      const p = soldierAt(s.id) ?? s;
-      if (inView(p.x, p.y, 60)) this.licks(s.id, p.x, p.y, 16, 0.35 + 0.65 * s.burning, nowMs);
+      const p = soldierAt(s.id);
+      if (p && inView(p.x, p.y, 60)) this.licks(s.id, p.x, p.y, 16, 0.35 + 0.65 * s.burning, nowMs);
     }
     for (const [by, j] of this.jets) {
       const age = view.tick - j.tick;

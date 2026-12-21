@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D219]–[D223]) Fire as the renderer and the sight rules see it: the burning cells, the
+ * (PHASE26, [D222]–[D226]) Fire as the renderer and the sight rules see it: the burning cells, the
  * burnt-out bush, and the light it all gives. Plain data and lookups shared by the sim, the
  * renderer, auto-aim and the minimap, so they agree on what the fire lights up.
  */

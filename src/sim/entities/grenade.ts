@@ -302,7 +302,7 @@ function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): 
   }
 }
 
-/** (PHASE26, [D219]) A Molotov breaks: no blast, a pool of burning fuel. */
+/** (PHASE26, [D222]) A Molotov breaks: no blast, a pool of burning fuel. */
 function shatter(world: World, g: GrenadeEntity): void {
   const mt = world.tuning.molotov;
   const c = { x: g.x, y: g.y };

@@ -388,7 +388,7 @@ export function step(
   stepBullets(world); // (PHASE17) [D145]
   stepTraffic(world);
   stepBridges(world);
-  stepFire(world); // (PHASE26) [D220]
+  stepFire(world); // (PHASE26) [D223]
   stepDrums(world);
 
   // Anything that became solid this tick (gate closed, wreck, bridge rising) pushes soldiers out.

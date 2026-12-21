@@ -244,6 +244,26 @@ export function visibilityFrom(
   return Math.max(sight.minVisibility, pierced((base ?? 1) * across, pierce));
 }
 
+/**
+ * ([D219]) The share of sight left at a point of the ground: what bushes, outcrops, smoke, mist,
+ * fog, rain and snow between it and `from` let through (never below the minimum). Weather that
+ * makes everything brighter (lightning) and roofs are the caller's business.
+ */
+export function groundVisibility(
+  from: Vec2,
+  to: Vec2,
+  areas: readonly ConcealmentArea[] | undefined,
+  smoke: readonly SmokeView[] | undefined,
+  sight: SightSettings,
+  atmosphere: Atmosphere | undefined,
+  pierce = 0,
+): number {
+  const across =
+    transmissionBetween(from, to, areas, sight, smoke, false, atmosphere?.fire) *
+    atmosphericTransmission(from, to, atmosphere, sight.mistAttenuation, sight.fogAttenuation);
+  return Math.max(sight.minVisibility, pierced(across, pierce));
+}
+
 /** (PHASE24, [D188]) Sees through `pierce` of what concealment hides: 1 − (1 − v) × (1 − pierce). */
 export function pierced(visibility: number, pierce: number): number {
   return pierce > 0 && visibility < 1 ? 1 - (1 - visibility) * (1 - pierce) : visibility;

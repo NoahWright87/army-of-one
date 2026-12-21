@@ -1,7 +1,7 @@
 import { borderWalls, type MapDef } from '../../sim/world/map';
 
 /**
- * "Fire range" (PHASE26, [D219]-[D223]): a test mission to play with fire. Hidden:
+ * "Fire range" (PHASE26, [D222]-[D226]): a test mission to play with fire. Hidden:
  * `?mission=fire-range&go=1`. Lanes of different ground side by side (watch how far a Molotov's
  * fire creeps in each), a hedge with two foes in it (their backs turned), crates, sandbags, a halfWall and a row of oil
  * drums beside a gun nest. Burn or shoot the bunker at the top to win.

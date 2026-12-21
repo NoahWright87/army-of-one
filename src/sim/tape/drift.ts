@@ -18,6 +18,8 @@ export function compareViews(
   posTolerance = 0.5,
   /** Don't compare HP (soldiers' and objectives'): "who is alive / destroyed" still is. */
   ignoreHp = false,
+  /** Extra tolerance for an enemy one of ours is shoving (see `shoved`). */
+  shove?: { reach: number; px: number },
 ): string | null {
   for (const s of tape.soldiers) {
     const r = sim.soldiers.find((x) => x.id === s.id);
@@ -25,7 +27,8 @@ export function compareViews(
     if (r.alive !== s.alive)
       return `${s.id} (${s.role}) tape alive=${s.alive}, sim alive=${r.alive}`;
     const d = Math.hypot(r.x - s.x, r.y - s.y);
-    if (s.alive && d > posTolerance) return `${s.id} (${s.role}) is ${d.toFixed(1)} px off`;
+    if (s.alive && d > posTolerance && !(shove && d <= shove.px && shoved(tape, s, shove.reach)))
+      return `${s.id} (${s.role}) is ${d.toFixed(1)} px off`;
     if (!ignoreHp && s.alive && Math.abs(r.hp - s.hp) > 1e-6) {
       return `${s.id} (${s.role}) tape hp ${s.hp.toFixed(1)}, sim hp ${r.hp.toFixed(1)}`;
     }
@@ -45,6 +48,19 @@ export function compareViews(
     if (!r || r.stage !== c.stage) return `flag ${c.id} tape ${c.stage}, sim ${r?.stage}`;
   }
   return null;
+}
+
+/**
+ * Is one of ours up against this enemy? A live soldier and an enemy shove each other half and
+ * half; replayed, ours is pinned to its path and the enemy takes the whole shove (see `align.ts`).
+ */
+function shoved(view: WorldView, e: WorldView['soldiers'][number], reach: number): boolean {
+  return (
+    e.role === 'enemy' &&
+    view.soldiers.some(
+      (o) => o.alive && o.role !== 'enemy' && Math.hypot(o.x - e.x, o.y - e.y) <= reach,
+    )
+  );
 }
 
 /**
@@ -107,10 +123,19 @@ function walkTape(
     live: null,
     kind: 'resolve',
   });
+  const push = tuning.separation.maxPushPerTick;
   for (const f of tape.all()) {
+    const ticks = Math.max(1, f.tick - sim.tick);
     while (sim.tick < f.tick && !sim.isOver()) sim.step();
     if (sim.tick !== f.tick) return null;
-    const what = compareViews(f.view, sim.view(), 0.5, glued);
+    const what = compareViews(
+      f.view,
+      sim.view(),
+      0.5,
+      glued,
+      // Bodies touching, or just pushed apart.
+      glued ? { reach: 2 * (tuning.soldier.blockerRadius + push), px: push * ticks } : undefined,
+    );
     if (what) return { tick: f.tick, what };
     if (glued) alignToFrame(sim.world, f.view);
   }

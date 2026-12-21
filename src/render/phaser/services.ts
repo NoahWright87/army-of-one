@@ -6,6 +6,7 @@ import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierId, World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
 import type { GroundEvent } from '../../sim/events';
+import type { Beacon } from '../fog/fog-layer';
 import type { CountdownOverlay } from '../../ui/hud/countdown-overlay';
 import type { EmoteOverlay } from '../../ui/hud/emote-overlay';
 import type { PauseOverlay } from '../../ui/hud/pause-overlay';
@@ -32,6 +33,8 @@ export interface BattleSession {
   driver?: SessionDriver;
   /** Scars in the recorded past and during pre-deployment fast-forward. */
   groundHistory?: { events: readonly GroundEvent[]; liveFrom: number };
+  /** ([D219]) Moments of earlier lives on this battlefield: what was seen then stays known. */
+  seenBefore?: () => Iterable<WorldView>;
   /** A shared battle clock keeps running while either player is away. */
   sharedClock?: boolean;
   /** Local party participants must also run at the same battle speed. */
@@ -44,6 +47,8 @@ export interface BattleSession {
   partyMenu?: boolean;
   /** (PHASE18) Extra things drawn over the world (the HQ's signs and labels). */
   overlay?: SessionOverlay;
+  /** ([D219]) Painted instructions and signs: lit even where nobody looks. */
+  beacons?: readonly Beacon[];
   /** (PHASE18) While true the look-ahead holds still (an HQ sign is open: its buttons mustn't slide). */
   holdLookAhead?: () => boolean;
   cameraFrame?: () => { x: number; y: number; width: number; height: number } | null;

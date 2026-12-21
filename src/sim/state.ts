@@ -61,7 +61,7 @@ export interface WorldState {
   smoke?: SmokeCloud[];
   /** (PHASE26) What's on fire, and the bush already burnt away. Optional. */
   fire?: FireState;
-  /** (PHASE26, [D223]) Oil drums about to go up, in the order they were set off. Optional. */
+  /** (PHASE26, [D226]) Oil drums about to go up, in the order they were set off. Optional. */
   drums?: LitDrum[];
   /** (05-a) Parallel to `map.capturePoints`. */
   capturePoints: CapturePointEntity[];

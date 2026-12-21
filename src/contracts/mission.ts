@@ -27,9 +27,9 @@ export type RoleId =
   | 'shield'
   | 'shotgun'
   | 'bazooka'
-  /** (PHASE26, [D219]) Throws bottles that set the ground on fire. */
+  /** (PHASE26, [D222]) Throws bottles that set the ground on fire. */
   | 'molotov'
-  /** (PHASE26, [D219]) Sprays fire in a short cone. */
+  /** (PHASE26, [D222]) Sprays fire in a short cone. */
   | 'flamethrower'
   /** (PHASE12-b) Vehicles: one unit you drive ([D55], [D63]). */
   | 'truck'

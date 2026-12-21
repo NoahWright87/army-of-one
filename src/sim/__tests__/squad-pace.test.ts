@@ -18,9 +18,9 @@ function squadWorld(knobs: Knobs, hurt: number[], hp = 0.45): World {
   const squad: SquadDef = {
     id: 'red',
     members: [
-      { position: { x: 400, y: 850 } },
-      { position: { x: 500, y: 850 } },
-      { position: { x: 600, y: 850 } },
+      { position: { x: 400, y: 850 }, facing: -Math.PI / 2 },
+      { position: { x: 500, y: 850 }, facing: -Math.PI / 2 },
+      { position: { x: 600, y: 850 }, facing: -Math.PI / 2 },
     ],
     order: { kind: 'guard' },
   };

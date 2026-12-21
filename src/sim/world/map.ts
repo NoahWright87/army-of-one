@@ -199,7 +199,7 @@ export type CoverMaterial =
   | 'window'
   | 'bunkerWindow'
   | 'crate'
-  /** (PHASE26, [D223]) Oil drums: cover until something sets them off. */
+  /** (PHASE26, [D226]) Oil drums: cover until something sets them off. */
   | 'drum';
 
 export interface ConcealmentArea {

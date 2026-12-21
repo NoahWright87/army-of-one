@@ -449,6 +449,10 @@ describe('basic training (PHASE18): on rails', () => {
       expect(d).toBeGreaterThan(w.tuning.mg.range); // auto-aim's reach for the MG
       expect(d).toBeGreaterThan(w.tuning.ai.sightRange);
     }
+    run(w, 120, { [me]: idle(0) });
+    expect(enemiesOf(w, 'bt-r5', 'bt-r5g').map((f) => f.ai!.targetId)).toEqual(
+      foes.map(() => null),
+    );
   });
 
   it('R5: a rifleman who goes at them dies', () => {

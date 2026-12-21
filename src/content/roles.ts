@@ -28,7 +28,7 @@ export interface RoleDef {
     | 'shotgun'
     | 'rocket'
     | 'shell'
-    /** (PHASE26) 'molotov': throws fire; 'flame': sprays it ([D219]). */
+    /** (PHASE26) 'molotov': throws fire; 'flame': sprays it ([D222]). */
     | 'molotov'
     | 'flame';
   /** (PHASE12-b) A vehicle you drive ([D55], [D63]): its driving numbers are `tuning.drive.*`. */
@@ -512,7 +512,7 @@ export const ROLES: readonly RoleDef[] = [
       flank: 0.2, // TUNE (prototype tactics)
     },
   },
-  // (PHASE26, [D219]) The fire classes. Costs are first guesses.
+  // (PHASE26, [D222]) The fire classes. Costs are first guesses.
   {
     id: 'molotov',
     nameKey: 'role.molotov',

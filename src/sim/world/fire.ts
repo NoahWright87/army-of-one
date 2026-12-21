@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D219]–[D223]) Fire. Heat (0..`fire.maxHeat`) on a sparse grid of small cells:
+ * (PHASE26, [D222]–[D226]) Fire. Heat (0..`fire.maxHeat`) on a sparse grid of small cells:
  *
  * - It adds up: every source pours heat in, up to the maximum.
  * - It dies down, slowly on what burns well (dry ground, grass), fast on what doesn't (road,
@@ -235,7 +235,7 @@ export function pourFire(
   }
 }
 
-/** Ordinary explosions leave a few small flames, mostly where something burns ([D221]). */
+/** Ordinary explosions leave a few small flames, mostly where something burns ([D224]). */
 export function blastFire(
   world: World,
   kind: keyof World['tuning']['fire']['blast'],
@@ -286,7 +286,7 @@ export function stepFire(world: World): void {
   if (st.tick % every === 0) hurt(world, every / 60);
 }
 
-/** (PHASE26, [D220]) Tanks put out the fire they roll over. */
+/** (PHASE26, [D223]) Tanks put out the fire they roll over. */
 function stampOut(world: World): void {
   const fire = world.state.fire;
   if (!fire) return;

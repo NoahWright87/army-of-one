@@ -22,6 +22,8 @@ import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings'
 import { meters } from '../content/units';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BattleScene } from '../render/phaser/battle-scene';
+import { tapeMoments } from '../render/fog/fog-model';
+import { FOG_LOOK } from '../content/fog';
 import { GalleryScene } from '../render/phaser/gallery-scene';
 import { ArenaScene } from '../render/phaser/arena-scene';
 import { TextLabScene } from '../render/phaser/textlab-scene';
@@ -34,7 +36,7 @@ import {
   BT_SENT_KEY,
   type BtHint,
 } from './basic-training';
-import { basicTrainingOverlay } from './basic-training-overlay';
+import { basicTrainingOverlay, BT_BEACONS } from './basic-training-overlay';
 import { BASIC_TRAINING, BASIC_TRAINING_ID } from '../content/maps/basic-training';
 import { applyGateDelays, applyStation, btStation } from '../content/maps/basic-training-stations';
 import { loadScript } from './sarge-script-store';
@@ -590,6 +592,7 @@ function autoAimed(base: InputSource, map: MapDef, tuning: Tuning, liveId: strin
       twinSticks() ? 'hold' : (settings.getString(INPUT_SETTING_IDS.autoFire) as AutoFireMode),
     // (PHASE12-d) Auto-aim per role.
     enabledFor: (r) => settings.getBool(autoAimRoleSetting(r ?? 'rifleman')),
+    inSight: (id) => (game.scene.getScene('battle') as BattleScene).enemyInSight(id) !== false,
   });
 }
 // (06-b) In-game minimap ([D29]).
@@ -1302,13 +1305,16 @@ async function startGame(): Promise<void> {
       destroy: () => {},
     }),
     // (PHASE18) Basic training's Sarge is there from the first screen (he says what to do).
-    ...(training ? { overlay: basicTrainingOverlay(training) } : {}),
+    ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
   });
 
   const respawnLook = (on: boolean) => {
     const c = game.canvas;
     c.style.transition = 'filter .5s ease';
-    c.style.filter = on ? 'saturate(.45) brightness(.92)' : '';
+    // ([D219]) The fog already darkens the field: lift it here, so known ground stays readable.
+    const fog = settings.getBool(SETTING_IDS.fogOfWar) && controller.tuning.vision.enabled;
+    const look = fog ? FOG_LOOK.pickingFilter : 'saturate(.45) brightness(.92)';
+    c.style.filter = on ? look : '';
   };
 
   const showInWorldRespawn = (
@@ -1421,6 +1427,7 @@ async function startGame(): Promise<void> {
       },
       view: () => c.currentView,
       liveId: '',
+      inSight: (id) => battleScene().enemyInSight(id),
       camera: () => c.viewport(),
       onLook: (x, y) => c.focus(x, y),
       enemySight: {
@@ -1595,6 +1602,7 @@ async function startGame(): Promise<void> {
           ...run.attempt.preparedGroundEvents.filter((event) => event.tick >= liveFrom),
         ],
       },
+      ...(tape ? { seenBefore: () => tapeMoments(tape) } : {}),
       sharedClock: shared,
       partyClock: !!party || !!localSquad,
       backgroundPlay: !!campaignPilot || !!party || !!localSquad,
@@ -1603,7 +1611,7 @@ async function startGame(): Promise<void> {
         autopilot.inputFor(run) ??
         makeControls(scene, run.attempt.world.map, run.attempt.world.tuning, run.liveId),
       // (PHASE18) Basic training's drill sergeant and signs.
-      ...(training ? { overlay: basicTrainingOverlay(training) } : {}),
+      ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
     };
     // (PHASE19) Already on the battlefield (respawn mode): the run carries on in the same scene.
     const scene = battleScene();
@@ -1656,6 +1664,7 @@ async function startGame(): Promise<void> {
       known: () => knownThings(MISSION, grid, soldiers, lanes, captures),
       view: () => run.view(),
       liveId: run.liveId,
+      inSight: (id) => battleScene().enemyInSight(id),
       enemySight: {
         range: controller.tuning.reveal.enemySight,
         fadeTicks: secondsToTicks(controller.tuning.reveal.enemyFadeSeconds),

@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D219]–[D223]) Fire: it adds up, dies down, spreads to what burns, feeds on objects,
+ * (PHASE26, [D222]–[D226]) Fire: it adds up, dies down, spreads to what burns, feeds on objects,
  * hurts whoever stays in it, and is put out by rain, snow and tanks. Plus the Molotov, the
  * Flamethrower, blast embers, oil drums and firelight.
  */
@@ -16,6 +16,7 @@ import { sideVisibility } from '../world/concealment';
 import { addHeat, blastFire, cellAt, flammabilityAt, heatAt, pourFire } from '../world/fire';
 import { fireScape } from '../world/fire-view';
 import type { MapDef } from '../world/map';
+import { castSight, seesGround, sightScene } from '../world/vision';
 import { arena, idle, ofKind, run, soldierAt, walk, world } from './helpers';
 
 const T = DEFAULT_TUNING;
@@ -291,6 +292,21 @@ describe('weapons', () => {
     throwGrenade(thrown, 'S9', { x: 300, y: 500 }, 0, 200);
     run(thrown, seconds(T.grenade.fuseSeconds) + 1);
     expect(total(thrown)).toBeGreaterThan(0);
+  });
+});
+
+describe('fog of war ([D219])', () => {
+  it('sees past a bush once it has burnt away', () => {
+    const bush = { id: 'b', kind: 'bush' as const, rect: { x: 416, y: 448, w: 96, h: 96 } };
+    const w = world(arena({ concealment: [bush] }));
+    const eye = { x: 300, y: 496, look: 0, range: 500 };
+    const sees = () =>
+      seesGround(castSight(sightScene(w.map, T, getView(w)), eye, 1), { x: 660, y: 496 });
+    expect(sees()).toBe(false);
+    pourFire(w, { x: 464, y: 496 }, pool);
+    run(w, seconds(40));
+    expect(cells(w)).toBe(0);
+    expect(sees()).toBe(true);
   });
 });
 

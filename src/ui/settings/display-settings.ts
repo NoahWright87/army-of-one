@@ -47,6 +47,8 @@ export interface DisplaySettings {
   antialias: boolean;
   /** (#79) Blur (not just dim) what's outside the Sniper's scope cone. Off on slow devices. */
   scopeBlur: boolean;
+  /** ([D219]) Darken what our soldiers don't see, and hide the enemies there. */
+  fogOfWar: boolean;
   /** (06-a) Camera look-ahead: off / up / aim / upAim (see render/camera-look-ahead.ts). */
   cameraLookAhead: string;
   /** (06-a) How far ahead the camera looks, in world units. */
@@ -81,6 +83,7 @@ export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
   maxCatchUpSteps: 'debug.maxCatchUpSteps',
   antialias: 'display.antialias',
   scopeBlur: 'display.scopeBlur',
+  fogOfWar: 'display.fogOfWar',
   cameraLookAhead: 'display.cameraLookAhead',
   cameraLookAheadDistance: 'display.cameraLookAheadDistance',
 };
@@ -301,6 +304,13 @@ export function displaySettingDefs(): SettingDef[] {
       id: id.antialias,
       group: D,
       label: str('settings.antialias'),
+      type: 'boolean',
+      default: true,
+    },
+    {
+      id: id.fogOfWar,
+      group: D,
+      label: str('settings.fogOfWar'),
       type: 'boolean',
       default: true,
     },

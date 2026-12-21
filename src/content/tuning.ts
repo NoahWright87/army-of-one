@@ -366,7 +366,7 @@ export interface AiTactics {
  * unless the name says Ticks, angles in radians.
  */
 /**
- * (PHASE26, [D220]–[D222]) Fire is heat (0..`maxHeat`) on a grid of small cells. It adds up, dies
+ * (PHASE26, [D223]–[D225]) Fire is heat (0..`maxHeat`) on a grid of small cells. It adds up, dies
  * down (slower on what burns well), is fed by burnable objects while they last, and hops to a
  * neighbouring cell now and then. Flammability is 0 (never catches) to 1 (tinder).
  */
@@ -434,7 +434,7 @@ export interface FireTuning {
   };
   /** Ordinary explosions leave a few small flames: how many, and how hot on tinder. */
   blast: Record<'grenade' | 'mortar' | 'rocket' | 'shell' | 'mine', { bits: number; heat: number }>;
-  /** An oil drum going up ([D223]). */
+  /** An oil drum going up ([D226]). */
   drum: {
     fuseSeconds: number;
     blastRadius: number;
@@ -704,7 +704,7 @@ export interface Tuning {
    */
   /** (PHASE24, [D184], [D190]) The Mortar, set up: lobbed shells that clear cover. */
   /**
-   * (PHASE26, [D219]) The Molotov: thrown like a grenade, but the bottle breaks where it lands
+   * (PHASE26, [D222]) The Molotov: thrown like a grenade, but the bottle breaks where it lands
    * (or on whatever stops it) and spills burning fuel.
    */
   molotov: {
@@ -720,7 +720,7 @@ export interface Tuning {
     poolHeat: number;
     edgeShare: number;
   };
-  /** (PHASE26, [D219]) The Flamethrower: sprays every `cooldownSeconds` while fire is held. */
+  /** (PHASE26, [D222]) The Flamethrower: sprays every `cooldownSeconds` while fire is held. */
   flame: {
     range: number;
     /** Half the cone's width, radians. */
@@ -736,7 +736,7 @@ export interface Tuning {
     /** Rays across the cone that find what it reaches. */
     rays: number;
   };
-  /** (PHASE26, [D220]–[D222]) How fire behaves (`src/sim/world/fire.ts`). */
+  /** (PHASE26, [D223]–[D225]) How fire behaves (`src/sim/world/fire.ts`). */
   fire: FireTuning;
   mortar: {
     /** Seconds to set up (deploy) and pack up. */
@@ -881,6 +881,26 @@ export interface Tuning {
     fragmentDamage: number;
   };
   /**
+   * ([D219], [D220]) What a soldier sees: a cone the way it looks, clear in the middle and dim at
+   * the edges. The same rules for enemy soldiers and for the player's fog of war.
+   */
+  vision: {
+    /** Off: everyone sees all round, and there is no fog of war. */
+    enabled: boolean;
+    /** Full width of the clear cone, degrees. */
+    coneDegrees: number;
+    /** Full width of the dim cone (the corner of the eye), degrees. */
+    edgeConeDegrees: number;
+    /** The dim cone (and the far end of the clear one) reaches this × the sight range. */
+    edgeReach: number;
+    /** All round, whichever way it looks, a soldier notices things this close (world units). */
+    nearRadius: number;
+    /** An enemy that spots you only at the edge of its sight reacts this × slower. */
+    edgeReactScale: number;
+    /** Our soldiers' sight range (× the class's `sight`; never less than its weapon's reach). */
+    range: number;
+  };
+  /**
    * (PHASE21, step 2) Enemy hearing and heat ([D161], [Q71]; `src/sim/ai/senses.ts`). Distances
    * here are metres (`src/content/units.ts`). Every sound has an audible range and a heat; a
    * soldier within range gains heat × (1 − distance / range). Heat fades; it wakes sleepers,
@@ -947,6 +967,8 @@ export interface Tuning {
     thinkSeconds: number;
     /** Max distance it can spot one of ours (cover cuts it further, [D33]). */
     sightRange: number;
+    /** ([D221]) How fast a soldier on foot turns, degrees per second (0: at once). */
+    turnDegreesPerSecond: number;
     /** Remembers a target's last seen position this long. */
     memorySeconds: number;
     /** Clearance (world units) at which an AI vehicle starts easing off for one of ours ahead. */
@@ -1736,7 +1758,7 @@ export const DEFAULT_TUNING: Tuning = {
     bushFuelSeconds: 7, // TUNE
     cover: {
       crate: { flammability: 0.8, damagePerSecond: 32 }, // TUNE: wood, ~8 s in a blaze
-      sandbags: { flammability: 0.25, damagePerSecond: 20 }, // TUNE [Q75]: they smoulder
+      sandbags: { flammability: 0.25, damagePerSecond: 20 }, // TUNE [Q76]: they smoulder
       drum: { flammability: 0.3, damagePerSecond: 60 }, // TUNE: over a second in a blaze
       fence: { flammability: 0, damagePerSecond: 0 }, // chain link
       halfWall: { flammability: 0, damagePerSecond: 0 },
@@ -1826,7 +1848,7 @@ export const DEFAULT_TUNING: Tuning = {
       window: { bullet: 0.3, lobbed: 0.4, hp: 0, armor: 1 }, // TUNE: an opening in a wall (frame + sill)
       bunkerWindow: { bullet: 0.9, lobbed: 0.7, hp: 0, armor: 1 }, // TUNE: a narrow armored slit
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
-      drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D223]: three rifle hits set it off
+      drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D226]: three rifle hits set it off
     },
     fireOverDistance: 30, // TUNE: about a soldier's width from the edge
     corner: { reach: 18, standReach: 34, bullet: 0.8 }, // TUNE [D194]: 80 % cover at a corner
@@ -1857,6 +1879,15 @@ export const DEFAULT_TUNING: Tuning = {
     fragments: 20, // TUNE [D71]: many …
     fragmentRange: 240, // TUNE [D71]: … reaching a lot further …
     fragmentDamage: 18, // TUNE [D71]: … a little damage each, 0 % pierce
+  },
+  vision: {
+    enabled: true,
+    coneDegrees: 50, // TUNE [D219]
+    edgeConeDegrees: 90, // TUNE [D219]
+    edgeReach: 1.2, // TUNE [D219]
+    nearRadius: meters(1.5), // TUNE: about an arm's length and a step
+    edgeReactScale: 2, // TUNE [D220]
+    range: 600, // TUNE: like `ai.sightRange` on Normal
   },
   senses: {
     enabled: true,
@@ -1902,6 +1933,7 @@ export const DEFAULT_TUNING: Tuning = {
     sleepRadius: 1300, // TUNE
     thinkSeconds: 0.25, // TUNE
     sightRange: 600, // TUNE [D137]: past the rifle's 520 again
+    turnDegreesPerSecond: 360, // TUNE [D221]: right round in half a second
     memorySeconds: 4, // TUNE
     vehicleGiveWay: meters(2.5), // TUNE
     reactionSeconds: 0.35, // TUNE: [D47] beatable on purpose; [D137] quicker again
