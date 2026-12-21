@@ -525,6 +525,7 @@ export const STRINGS = {
   'settings.renderScale.auto': 'Auto',
   'settings.renderScale.x': '{x}×',
   'settings.maxCatchUpSteps': 'Max sim catch-up steps per frame',
+  'settings.fogOfWar': 'Fog of war (only see what your soldiers see)',
   'settings.scopeBlur': 'Blur outside the sniper scope (off for slow devices)',
   'settings.antialias': 'Antialiasing (applies on reload)',
   'debug.frame': 'frame ms',

@@ -18,7 +18,8 @@ import type { SessionOverlay } from '../render/phaser/services';
 import { SignpostLayer } from '../render/worldtext/signpost-layer';
 import { SpeechLayer } from '../render/worldtext/speech-layer';
 import type { BasicTraining, BtSay } from './basic-training';
-import { drawGroundPaint } from './ground-paint';
+import type { Beacon } from '../render/fog/fog-layer';
+import { BT_PAINT, drawGroundPaint } from './ground-paint';
 
 const SARGE = 'sarge';
 /** How big he's drawn, and how see-through. */
@@ -189,7 +190,7 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
         .setScale(SARGE_SIZE / fitPx('npc_sarge'))
         .setAlpha(GHOST_ALPHA)
         .setTint(GHOST_TINT)
-        .setDepth(DEPTH.labels - 1);
+        .setDepth(DEPTH.fog + 0.1);
       tag = scene.add
         .text(sarge.x, sarge.y + 28, str('bt.sarge.name'), {
           fontFamily: 'system-ui, sans-serif',
@@ -201,7 +202,7 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
         })
         .setOrigin(0.5)
         .setAlpha(GHOST_ALPHA + 0.2)
-        .setDepth(DEPTH.labels)
+        .setDepth(DEPTH.fog + 0.2)
         .setResolution(2);
       scene.events.once('shutdown', () => speech.destroy());
     },
@@ -272,6 +273,13 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
     },
   };
 }
+
+/** ([D219]) What the fog of war leaves lit: the way to go, the painted instructions, the signs. */
+export const BT_BEACONS: readonly Beacon[] = [
+  ...BT_CHEVRONS.map((c) => ({ from: c.from, to: c.to, width: c.sprint ? 110 : 80 })),
+  ...BT_PAINT.map((p) => ({ from: { x: p.x, y: p.y + 25 }, width: 250 })),
+  ...BT_SIGNS.map((s) => ({ from: { x: s.x, y: s.y }, width: 90 })),
+];
 
 /** Spacing and size of the floor chevrons (world units). */
 const CHEVRON_GAP = 46;

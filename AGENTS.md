@@ -211,6 +211,14 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in
   `src/content/touch.ts`, rules in `src/render/input/twin-aim.ts`, wiring in `touch-input.ts` /
   `src/ui/touch/touch-controls.ts`. Nothing new is recorded: it all becomes aim/fire/stance/swap.
+- Fog of war and sight cones ([D219], [D220]): `src/sim/world/vision.ts` is what a soldier sees
+  (50° clear, 90° dim and 20% further, `tuning.vision`; walls, cover, smoke and weather count), for
+  the AI (`perceive` in `brain.ts`) and the player's fog alike. `src/render/fog/` keeps who sees what
+  (`fog-model.ts`) and draws the dark (`fog-layer.ts`, look in `src/content/fog.ts`); only the battle
+  scene uses it (the respawn view included), not replays, the arena or the HQ. F2 → Display → "Fog of war" turns the
+  drawing off. A map's enemies need a sensible `facing`: they no longer see behind them, and turn
+  at `ai.turnDegreesPerSecond` ([D221]). Words the
+  player must read on the floor go in the session's `beacons`.
 - Controls (PHASE07-b): touch devices get on-screen controls + auto-aim by default; F2 → Controls
   switches scheme/auto-aim/auto-fire, touch aiming (tap-to-aim or stick, PHASE12-d) and
   auto-aim per role. Emulate a phone in Playwright with `devices['iPhone 13']`. PHASE18 [D158]:

@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { getView, type World } from '../../sim/sim';
+import { arena, soldierAt, world } from '../../sim/__tests__/helpers';
+import { eyeOf, FogModel } from './fog-model';
+
+const EAST = 0;
+const WEST = Math.PI;
+
+function see(w: World, model: FogModel, liveId: string) {
+  const view = getView(w);
+  const live = view.soldiers.find((s) => s.id === liveId);
+  model.update(view, live ? eyeOf(w.tuning, live) : null, liveId);
+  return (id: string) => model.seen.get(id) ?? null;
+}
+
+describe('the fog of war ([D219])', () => {
+  it('shows enemies in front, dimly at the side, and none behind you or a wall', () => {
+    const walls = [{ x: 600, y: 380, w: 20, h: 60 }];
+    const w = world(arena({ walls }));
+    const me = soldierAt(w, { x: 400, y: 500 }, { facing: EAST });
+    const foe = (x: number, y: number) => soldierAt(w, { x, y }, { team: 'enemy' });
+    const front = foe(600, 500);
+    const side = foe(550, 620);
+    const back = foe(200, 500);
+    const walled = foe(740, 370);
+    const seen = see(w, new FogModel(w.map, w.tuning), me);
+    expect([front, side, back, walled].map(seen)).toEqual(['clear', 'dim', null, null]);
+  });
+
+  it('shows what an ally sees, dimly', () => {
+    const w = world(arena());
+    const me = soldierAt(w, { x: 500, y: 500 }, { facing: EAST });
+    const foe = soldierAt(w, { x: 200, y: 500 }, { team: 'enemy' });
+    const model = new FogModel(w.map, w.tuning);
+    expect(see(w, model, me)(foe)).toBeNull();
+    expect(model.inSight({ x: 200, y: 500 })).toBe(false);
+    soldierAt(w, { x: 450, y: 500 }, { controllable: false, facing: WEST });
+    expect(see(w, model, me)(foe)).toBe('dim');
+    expect(model.inSight({ x: 200, y: 500 })).toBe(true);
+  });
+
+  it('remembers a building once seen', () => {
+    const w = world(arena({ roofs: [{ id: 'r', x: 600, y: 440, w: 100, h: 120 }] as never }));
+    const me = soldierAt(w, { x: 400, y: 500 }, { facing: WEST });
+    const model = new FogModel(w.map, w.tuning);
+    see(w, model, me);
+    expect(model.roofs).toEqual(['unseen']);
+    const s = w.state.soldiers.find((x) => x.id === me)!;
+    s.facing = EAST;
+    see(w, model, me);
+    expect(model.roofs).toEqual(['clear']);
+    s.facing = WEST;
+    see(w, model, me);
+    expect(model.roofs).toEqual(['remembered']);
+    model.forget(); // the mission starts over
+    see(w, model, me);
+    expect(model.roofs).toEqual(['unseen']);
+  });
+
+  it('gives every ally a turn, a few per frame', () => {
+    const w = world(arena());
+    const me = soldierAt(w, { x: 500, y: 500 });
+    for (let i = 0; i < 30; i++) soldierAt(w, { x: 100 + i * 25, y: 200 }, { controllable: false });
+    const model = new FogModel(w.map, w.tuning);
+    for (let i = 0; i < 3; i++) see(w, model, me);
+    expect(model.allyFans()).toHaveLength(30);
+  });
+});

@@ -12,6 +12,7 @@ import {
   ENTRANCE,
   GROUND_MIST_VISUAL_TUNING,
   PROJECTILE_VISUAL_TUNING,
+  type Tuning,
 } from '../../content/tuning';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { ProjectileTrails, projectileStyle } from '../projectile-trails';
@@ -79,6 +80,9 @@ import { flagHeights } from '../../sim/entities/capture-point';
 import { FreeList, KeyedPool } from './pool';
 import { GroundScarLayer } from './ground-scar-layer';
 import type { SoundBank } from './sound-bank';
+import { FogLayer, type Beacon } from '../fog/fog-layer';
+import { eyeOf } from '../fog/fog-model';
+import { visionRange, type Eye } from '../../sim/world/vision';
 
 /** Role icon textures rasterised from the shared tactical SVGs in content/role-icons. */
 const ROLE_ICON_PX = 64;
@@ -101,6 +105,10 @@ export interface RendererOptions {
   roofAlpha?: number;
   /** Draw mines the player's side hasn't spotted (the dev arena shows the whole field). */
   showHiddenMines?: boolean;
+  /** ([D219]) Draw the fog of war, by this battle's tuning. Absent: everything is in view. */
+  fog?: Tuning;
+  /** Lit through the fog. */
+  beacons?: readonly Beacon[];
 }
 
 export interface RenderFrame {
@@ -112,6 +120,10 @@ export interface RenderFrame {
   pointer: Vec2 | null;
   /** The displayed tape tick while scrubbing between two sampled views. */
   scarTick?: number;
+  /** ([D219]) Picking a spawn: nobody's eyes but our recorded soldiers', and the spawns lit. */
+  picking?: boolean;
+  /** The player's soldier while still on its way in: it looks round from there. */
+  arriving?: { x: number; y: number; look: number; roleId?: RoleId } | null;
 }
 
 interface Effect {
@@ -242,6 +254,10 @@ export class WorldRenderer {
   readonly speech: WorldSpeech;
   readonly groundScars: GroundScarLayer;
   private lastPointer: Vec2 | null = null;
+  private readonly fog: FogLayer | null;
+  private recalled = false;
+  /** Where the player last looked from (kept through the death beat). */
+  private eye: Eye | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -359,6 +375,67 @@ export class WorldRenderer {
     this.createAtmosphere();
     this.createWinterGround();
     this.createRoofs();
+    this.fog = opts.fog?.vision.enabled ? new FogLayer(scene, map, opts.fog, opts.beacons) : null;
+  }
+
+  /** ([D219]) The mission starts over: nothing has been seen yet. */
+  forgetSights(): void {
+    this.fog?.forget();
+  }
+
+  /** ([D219]) Remembers what our soldiers saw in these earlier moments. */
+  recallSights(views: Iterable<WorldView>): void {
+    if (this.recalled) return; // from here on it watches for itself
+    this.recalled = true;
+    this.fog?.recall(views);
+  }
+
+  /** ([D219]) Is this enemy in sight of the player's side? Null: no fog of war right now. */
+  enemyInSight(id: string): boolean | null {
+    const fog = this.fog;
+    return fog && this.settings.fogOfWar && fog.strength > 0.5 ? fog.model.seen.has(id) : null;
+  }
+
+  private renderFog(f: RenderFrame, a: number): void {
+    const { fog, opts } = this;
+    if (!fog || !opts.fog) return;
+    const on = this.settings.fogOfWar;
+    if (!on || f.picking) this.eye = null;
+    const i = this.cur.soldiers.findIndex((s) => s.id === f.liveId);
+    const live = this.cur.soldiers[i];
+    if (live?.alive) {
+      const prev = nearById(this.prev.soldiers, i, live.id);
+      const look = live.turret ?? live.facing;
+      this.eye = eyeOf(
+        opts.fog,
+        live,
+        interpPos(prev, live, a),
+        prev ? lerpAngle(prev.turret ?? prev.facing, look, a) : look,
+      );
+    } else if (f.arriving) {
+      this.eye = { ...f.arriving, range: visionRange(opts.fog, f.arriving.roleId) };
+    }
+    const liveId = f.liveId;
+    fog.render({
+      view: this.cur,
+      eye: this.eye,
+      picking: !!f.picking,
+      liveId,
+      nowMs: f.nowMs,
+      on,
+      window: this.cameraView(60),
+    });
+  }
+
+  private isHidden(id: string): boolean {
+    const s = this.cur.soldiers.find((x) => x.id === id);
+    return s?.role === 'enemy' && s.alive && this.fog!.enemyAlpha(id) < 0.5;
+  }
+
+  /** Something of theirs at `p`, a body of `slack`: in sight (or no fog)? */
+  private inSight(p: Vec2, slack: number): boolean {
+    const fog = this.fog;
+    return !fog || fog.strength < 0.5 || fog.model.inSight(p, slack);
   }
 
   /** Ground, water, walls, spawn markers: drawn once. */
@@ -599,6 +676,7 @@ export class WorldRenderer {
     this.hpGfx.clear();
     this.livePos = null;
 
+    this.renderFog(f, a);
     this.drawBridges(a);
     this.drawGates();
     this.drawLevers(f);
@@ -624,7 +702,10 @@ export class WorldRenderer {
     this.drawReticle(f.pointer, f.liveId);
     this.updateLoops();
     this.lastPointer = f.pointer;
-    this.speech.render(f.nowMs, (id) => this.soldierRenderPos(id, a));
+    // Words don't give away an enemy nobody sees.
+    this.speech.render(f.nowMs, (id) =>
+      this.fog && this.isHidden(id) ? null : this.soldierRenderPos(id, a),
+    );
   }
 
   private addCoverPiece(c: CoverDef): void {
@@ -1381,6 +1462,9 @@ export class WorldRenderer {
         culled++;
         continue;
       }
+      // ([D219]) Enemies none of us sees aren't drawn at all.
+      const shown = this.fog && s.role === 'enemy' && s.alive ? this.fog.enemyAlpha(s.id) : 1;
+      if (shown <= 0.01) continue;
       if (s.climb !== undefined) {
         const y = py - r * 1.7;
         this.hpGfx.fillStyle(0x202024, 0.9).fillRect(px - r, y, 2 * r, 4);
@@ -1426,7 +1510,7 @@ export class WorldRenderer {
             ),
           )
         : 1;
-      const opacity = (mini && !s.alive ? Math.max(v.alpha, 0.55) : v.alpha) * visibility;
+      const opacity = (mini && !s.alive ? Math.max(v.alpha, 0.55) : v.alpha) * visibility * shown;
       const figureX = pose?.x ?? px;
       const figureY = (pose?.y ?? py) - (pose?.height ?? 0);
       const figureFacing = pose?.facing ?? facing;
@@ -1544,7 +1628,9 @@ export class WorldRenderer {
       if (v.label !== null) {
         const t = this.labels.get(s.id);
         if (t.text !== v.label) t.setText(v.label);
-        t.setPosition(px + r * 0.95, py + r * 0.95).setAlpha(Math.max(0.6, v.alpha) * visibility);
+        t.setPosition(px + r * 0.95, py + r * 0.95).setAlpha(
+          Math.max(0.6, v.alpha) * visibility * shown,
+        );
       }
       if (s.alive) {
         const isLive = s.role === 'live';
@@ -1556,7 +1642,7 @@ export class WorldRenderer {
             s.hp,
             s.maxHp,
             isLive,
-            isLive ? 1 : visibility,
+            isLive ? 1 : visibility * shown,
           );
         }
       }
@@ -1652,7 +1738,7 @@ export class WorldRenderer {
       } else if (!this.applyHitFlash(gun, t.id, f.nowMs)) {
         this.clearTint(gun);
       }
-      this.hpBar(t.x, t.y - 36, 40, t.hp, t.maxHp);
+      if (this.inSight(t, 32)) this.hpBar(t.x, t.y - 36, 40, t.hp, t.maxHp);
     }
   }
 
@@ -1696,6 +1782,11 @@ export class WorldRenderer {
       const heading = prev ? lerpAngle(prev.heading, v.heading, a) : v.heading;
       const spr = this.vehicles.get(v.id);
       const wreck = v.state === 'wreck';
+      if (!wreck && !this.inSight(p, Math.max(v.w, v.h) / 2)) {
+        spr.setVisible(false);
+        continue;
+      }
+      spr.setVisible(true);
       spr
         .setTexture(wreck ? 'vehicle_wreck' : 'vehicle')
         .setPosition(p.x, p.y)

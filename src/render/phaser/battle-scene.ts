@@ -20,7 +20,8 @@ import { SoundBank } from './sound-bank';
 import { LoadoutControls } from '../input/loadout-controls';
 import { scopeCone, scopeDimQuads } from '../input/twin-aim';
 import { SCOPE_LOOK, SCOPE_RADIUS } from '../../content/touch';
-import { WorldRenderer } from './world-renderer';
+import { tapeMoments } from '../fog/fog-model';
+import { WorldRenderer, type RenderFrame } from './world-renderer';
 import { ArrivalSprites } from './arrival-sprites';
 import { arrivalPose, spawnAt, ticketPose } from '../run-in';
 import { arrivalSpot } from '../../sim/world/arrivals';
@@ -131,7 +132,11 @@ export class BattleScene extends Phaser.Scene {
     this.sounds = new SoundBank(this, display);
     this.worldRenderer = new WorldRenderer(this, this.world.map, this.view, display, this.sounds, {
       spriteRadius: this.world.tuning.soldier.spriteRadius,
+      // ([D219]) Not in the HQ: nothing there to hide.
+      ...(this.session.noPause ? {} : { fog: this.world.tuning }),
+      ...(this.session.beacons ? { beacons: this.session.beacons } : {}),
     });
+    if (this.session.seenBefore) this.worldRenderer.recallSights(this.session.seenBefore());
     this.worldRenderer.onCue = (c) => this.onCue(c);
     this.cameras.main.setBounds(0, 0, this.world.map.width, this.world.map.height);
     this.ghost = this.add.graphics().setDepth(1000);
@@ -491,6 +496,7 @@ export class BattleScene extends Phaser.Scene {
       liveId: this.liveId,
       pointer: frozen ? null : pointer,
       scarTick: this.view.tick,
+      arriving: this.arrivingEye(driver),
     });
     this.drawScope(frozen ? null : pointer);
     this.session.overlay?.update(
@@ -584,6 +590,10 @@ export class BattleScene extends Phaser.Scene {
     snapCamera?: boolean;
   }): TimeControls {
     const tape = o.tape;
+    // Here the tape is whole: deploying cuts it at the new soldier's start.
+    // An empty one is a mission (re)started.
+    if (tape.end === null) this.worldRenderer.forgetSights();
+    this.worldRenderer.recallSights(tapeMoments(tape));
     this.rs = {
       tape,
       clock: new TimeClock({ min: () => tape.start ?? 0, frontier: o.frontier }, o.start, o.rate),
@@ -655,6 +665,19 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
+  /** ([D219]) Is this enemy in sight of the player's side? Null: no fog of war right now. */
+  enemyInSight(id: string): boolean | null {
+    return this.worldRenderer?.enemyInSight(id) ?? null;
+  }
+
+  /** Where the player's soldier looks from before it's on the field. */
+  private arrivingEye(driver: BattleSession['driver']): RenderFrame['arriving'] {
+    const at = this.runnerPos ?? driver?.cameraHome;
+    if (!at) return null;
+    const roleId = driver?.previewRoleId;
+    return { x: at.x, y: at.y, look: this.homeFacing, ...(roleId ? { roleId } : {}) };
+  }
+
   /** True while the scene is in respawn mode. */
   get inRespawn(): boolean {
     return this.rs !== null;
@@ -669,6 +692,7 @@ export class BattleScene extends Phaser.Scene {
     // The last run's extras (basic training's sergeant, his words, the signs) go with it.
     this.session.overlay?.destroy?.();
     this.session = session;
+    if (session.seenBefore) this.worldRenderer.recallSights(session.seenBefore());
     this.rs = null;
     this.cameras.main.setBounds(0, 0, session.world.map.width, session.world.map.height);
     this.bindSession(true);
@@ -781,6 +805,7 @@ export class BattleScene extends Phaser.Scene {
       liveId: null,
       pointer: null,
       scarTick: t,
+      picking: true,
     });
     this.session.overlay?.respawnUpdate?.(time, cam.worldView);
   }

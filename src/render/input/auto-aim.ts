@@ -137,6 +137,8 @@ export function rankTargets(
   share: (roleId: SoldierView['roleId']) => number = () => 1,
   canAimAt?: (target: AimTarget) => boolean,
   retained?: RetainedTarget,
+  /** ([D219]) Enemy soldiers in sight (absent: judged by range, walls and concealment only). */
+  inSight?: (id: string) => boolean,
 ): Candidate[] {
   const blockers = solidBlockers(map, view);
   const out: Candidate[] = [];
@@ -177,7 +179,7 @@ export function rankTargets(
   // (PHASE12-b) Units the weapon can barely hurt (a tank vs a rifle) come last, and (PHASE12-a)
   // a Bazooka goes for enemy vehicles first.
   for (const s of view.soldiers) {
-    if (!s.alive || s.role !== 'enemy') continue;
+    if (!s.alive || s.role !== 'enemy' || inSight?.(s.id) === false) continue;
     const armored = share(s.roleId) < WORTH_SHOOTING;
     const vehicle = isVehicleRole(s.roleId);
     consider(s, preferVehicles && vehicle ? -1 : armored ? 4 : 2, s.visibility);
@@ -198,8 +200,19 @@ export function pickTarget(
   share?: (roleId: SoldierView['roleId']) => number,
   canAimAt?: (target: AimTarget) => boolean,
   retained?: RetainedTarget,
+  inSight?: (id: string) => boolean,
 ): AimTarget | null {
-  const ranked = rankTargets(view, map, me, range, preferVehicles, share, canAimAt, retained);
+  const ranked = rankTargets(
+    view,
+    map,
+    me,
+    range,
+    preferVehicles,
+    share,
+    canAimAt,
+    retained,
+    inSight,
+  );
   if (ranked.length === 0) return null;
   const best = ranked[0]!;
   const current = currentId ? ranked.find((c) => c.id === currentId) : undefined;
@@ -233,6 +246,8 @@ export interface AutoAimOptions {
   fireMode(): AutoFireMode;
   /** (PHASE12-d) Auto-aim on for this role? (settings per role; default every role.) */
   enabledFor?(roleId: SoldierView['roleId']): boolean;
+  /** ([D219]) Can the player see this enemy? Auto-aim doesn't point out the others. */
+  inSight?(id: string): boolean;
 }
 
 /**
@@ -309,6 +324,7 @@ export class AutoAimInput implements InputSource {
               )
           : undefined,
       retained,
+      this.opts.inSight,
     );
     this.firingAt = null;
     if (!this.target) return input;
