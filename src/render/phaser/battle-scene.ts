@@ -591,6 +591,8 @@ export class BattleScene extends Phaser.Scene {
   }): TimeControls {
     const tape = o.tape;
     // Here the tape is whole: deploying cuts it at the new soldier's start.
+    // An empty one is a mission (re)started.
+    if (tape.end === null) this.worldRenderer.forgetSights();
     this.worldRenderer.recallSights(tapeMoments(tape));
     this.rs = {
       tape,

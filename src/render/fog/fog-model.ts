@@ -88,6 +88,15 @@ export class FogModel {
     this.updateRoofs();
   }
 
+  /** A new start: nothing has been seen. */
+  forget(): void {
+    this.live = null;
+    this.fresh = [];
+    this.seen.clear();
+    this.allies.clear();
+    this.roofs.fill('unseen');
+  }
+
   /** A quick look round for every one of our soldiers in an old view (remembering, not seeing). */
   recall(view: WorldView, once: Set<string>): SightFan[] {
     const scene = (this.scene = sightScene(this.map, this.tuning, view, this.scene));

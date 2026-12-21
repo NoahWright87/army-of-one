@@ -378,6 +378,11 @@ export class WorldRenderer {
     this.fog = opts.fog?.vision.enabled ? new FogLayer(scene, map, opts.fog, opts.beacons) : null;
   }
 
+  /** ([D219]) The mission starts over: nothing has been seen yet. */
+  forgetSights(): void {
+    this.fog?.forget();
+  }
+
   /** ([D219]) Remembers what our soldiers saw in these earlier moments. */
   recallSights(views: Iterable<WorldView>): void {
     if (this.recalled) return; // from here on it watches for itself

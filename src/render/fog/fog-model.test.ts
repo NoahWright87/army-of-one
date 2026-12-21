@@ -52,6 +52,9 @@ describe('the fog of war ([D219])', () => {
     s.facing = WEST;
     see(w, model, me);
     expect(model.roofs).toEqual(['remembered']);
+    model.forget(); // the mission starts over
+    see(w, model, me);
+    expect(model.roofs).toEqual(['unseen']);
   });
 
   it('gives every ally a turn, a few per frame', () => {

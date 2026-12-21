@@ -86,6 +86,15 @@ export class FogLayer {
     for (const v of views) this.remember(this.model.recall(v, once));
   }
 
+  /** The mission starts over: everything is dark again. */
+  forget(): void {
+    this.model.forget();
+    this.alphas.clear();
+    const { canvas: c } = this.memory;
+    this.memory.setTransform(1, 0, 0, 1, 0, 0);
+    this.memory.clearRect(0, 0, c.width, c.height);
+  }
+
   /** How visible an enemy is: 1 in sight … 0 hidden, easing between the two. */
   enemyAlpha(id: string): number {
     return 1 - this.strength * (1 - (this.alphas.get(id) ?? 0));
