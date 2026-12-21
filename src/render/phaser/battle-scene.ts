@@ -813,7 +813,7 @@ export class BattleScene extends Phaser.Scene {
     g.clear();
     g.fillStyle(0x000000, 0.72);
     const far = Math.hypot(v.width, v.height) + Math.hypot(v.centerX - me!.x, v.centerY - me!.y);
-    for (const q of scopeDimQuads(scopeCone(me!, pointer!, radius!), far + pad)) {
+    for (const q of scopeDimQuads(scopeCone(me!, pointer!, radius!, far + pad), 2 * (far + pad))) {
       g.fillPoints(
         q.map((p) => new Phaser.Math.Vector2(p.x, p.y)),
         true,

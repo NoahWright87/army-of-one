@@ -72,25 +72,24 @@ describe('twin-stick rules (#79)', () => {
     expect(Math.hypot(far.x, far.y)).toBeCloseTo(500);
   });
 
-  it('the scope cone narrows with distance; the circle is a fixed world size', () => {
+  it('the scope cone narrows with distance and runs on past the circle', () => {
     const r = 120;
     expect(scopeConeAngle(1000, r)).toBeLessThan(scopeConeAngle(300, r));
     const me = { x: 0, y: 0 };
     for (const d of [300, 1000]) {
-      const aim = { x: d, y: 0 };
-      const pts = scopeCone(me, aim, r);
+      const pts = scopeCone(me, { x: d, y: 0 }, r, 3000);
       expect(pts[0]).toEqual(me);
-      // Every arc point is on the circle round the aim point.
-      for (const p of pts.slice(1)) expect(Math.hypot(p.x - aim.x, p.y - aim.y)).toBeCloseTo(r);
-      // The far edge reaches d + r.
-      expect(Math.max(...pts.map((p) => p.x))).toBeCloseTo(d + r, 0);
+      // The far edge is past the circle, out to the reach, and as wide as the circle allows.
+      expect(Math.max(...pts.map((p) => p.x))).toBeGreaterThan(d + r);
+      const half = Math.max(...pts.map((p) => Math.abs(Math.atan2(p.y, p.x))));
+      expect(half).toBeCloseTo(Math.asin(r / d));
     }
     // A wider scope sees more.
     expect(scopeConeAngle(600, 200)).toBeGreaterThan(scopeConeAngle(600, 100));
   });
 
   it('the dim layer: one quad per cone edge, reaching far out', () => {
-    const cone = scopeCone({ x: 0, y: 0 }, { x: 300, y: 0 }, 50);
+    const cone = scopeCone({ x: 0, y: 0 }, { x: 300, y: 0 }, 50, 1000);
     const quads = scopeDimQuads(cone, 5000);
     expect(quads.length).toBe(cone.length);
     for (const q of quads) expect(Math.hypot(q[2]!.x, q[2]!.y)).toBeGreaterThan(4000);

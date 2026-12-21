@@ -1283,8 +1283,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   or set up; next to cover a Sniper braces, also still) and takes the rifle; the sticks go;
   dragging the field moves the reticle (relative drag) and a tap fires at it. Pressing it again
   stands up and brings the sticks back. Through a Sniper's scope everything outside a cone from
-  the soldier to a circle round the reticle is dimmed; the circle is a fixed world size per scope
-  (`SCOPE_RADIUS`), so the cone narrows the farther you aim.
+  the soldier is dimmed; the cone is as wide as a circle round the reticle (a fixed world size
+  per scope, `SCOPE_RADIUS`, so it narrows the farther you aim) and runs on past it to the edge of
+  the view (owner: through the magnification you see down the line, not round it).
 
 ## Platform & process
 

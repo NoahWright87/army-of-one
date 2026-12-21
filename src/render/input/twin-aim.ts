@@ -120,12 +120,19 @@ export function dragReticle(reticle: Vec2, me: Vec2, dragWorld: Vec2, maxRange: 
 }
 
 /**
- * The sniper scope's view: a cone from the soldier to a circle of `radius` (world units) round the
- * aim point. Returns the outline as a polygon (world points): the two tangent lines and the far
- * arc. Farther aim → narrower cone (the circle is a fixed world size). With the aim point
- * inside the circle, the whole circle round the soldier.
+ * The sniper scope's view: a cone from the soldier, as wide as a circle of `radius` (world units)
+ * round the aim point, running on past it out to `reach`: through the magnification you see down
+ * the line, not round it. Returned as a polygon (world points). The circle is a fixed world size,
+ * so the farther the aim, the narrower the cone. With the aim point inside the circle, the cone
+ * is a circle round the soldier as far as `reach` (everything near is visible).
  */
-export function scopeCone(me: Vec2, aim: Vec2, radius: number, arcSteps = 24): Vec2[] {
+export function scopeCone(
+  me: Vec2,
+  aim: Vec2,
+  radius: number,
+  reach = 4000,
+  arcSteps = 24,
+): Vec2[] {
   const dx = aim.x - me.x;
   const dy = aim.y - me.y;
   const d = Math.hypot(dx, dy);
@@ -133,20 +140,17 @@ export function scopeCone(me: Vec2, aim: Vec2, radius: number, arcSteps = 24): V
   if (d <= radius) {
     for (let i = 0; i < arcSteps * 2; i++) {
       const a = (i / (arcSteps * 2)) * Math.PI * 2;
-      out.push({ x: aim.x + Math.cos(a) * radius, y: aim.y + Math.sin(a) * radius });
+      out.push({ x: me.x + Math.cos(a) * reach, y: me.y + Math.sin(a) * reach });
     }
     return out;
   }
   const dir = Math.atan2(dy, dx);
-  const half = Math.asin(radius / d); // the cone's half angle
-  // Tangent points sit at angle (π/2 − half) either side of the line back to the soldier.
-  const back = dir + Math.PI;
-  const spread = Math.PI / 2 - half;
+  const half = Math.asin(radius / d);
+  const r = Math.max(reach, d + radius);
   out.push({ x: me.x, y: me.y });
   for (let i = 0; i <= arcSteps; i++) {
-    // From one tangent point round the far side of the circle to the other.
-    const a = back + spread + (i / arcSteps) * (2 * Math.PI - 2 * spread);
-    out.push({ x: aim.x + Math.cos(a) * radius, y: aim.y + Math.sin(a) * radius });
+    const a = dir - half + (i / arcSteps) * 2 * half;
+    out.push({ x: me.x + Math.cos(a) * r, y: me.y + Math.sin(a) * r });
   }
   return out;
 }
