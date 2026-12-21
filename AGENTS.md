@@ -215,7 +215,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   (50° clear, 90° dim and 20% further, `tuning.vision`; walls, cover, smoke and weather count), for
   the AI (`perceive` in `brain.ts`) and the player's fog alike. `src/render/fog/` keeps who sees what
   (`fog-model.ts`) and draws the dark (`fog-layer.ts`, look in `src/content/fog.ts`); only the battle
-  scene uses it, not the respawn view, replays, arena or HQ. F2 → Display → "Fog of war" turns the
+  scene uses it (the respawn view included), not replays, the arena or the HQ. F2 → Display → "Fog of war" turns the
   drawing off. A map's enemies need a sensible `facing`: they no longer see behind them. Words the
   player must read on the floor go in the session's `beacons`.
 - Controls (PHASE07-b): touch devices get on-screen controls + auto-aim by default; F2 → Controls

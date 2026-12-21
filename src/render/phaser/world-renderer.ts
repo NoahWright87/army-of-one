@@ -120,8 +120,8 @@ export interface RenderFrame {
   pointer: Vec2 | null;
   /** The displayed tape tick while scrubbing between two sampled views. */
   scarTick?: number;
-  /** ([D219]) False: the fog of war lifts (the respawn view). */
-  fog?: boolean;
+  /** ([D219]) Picking a spawn: nobody's eyes but our recorded soldiers', and the spawns lit. */
+  picking?: boolean;
   /** The player's soldier while still on its way in: it looks round from there. */
   arriving?: { x: number; y: number; look: number; roleId?: RoleId } | null;
 }
@@ -394,8 +394,8 @@ export class WorldRenderer {
   private renderFog(f: RenderFrame, a: number): void {
     const { fog, opts } = this;
     if (!fog || !opts.fog) return;
-    const on = this.settings.fogOfWar && f.fog !== false;
-    if (!on) this.eye = null;
+    const on = this.settings.fogOfWar;
+    if (!on || f.picking) this.eye = null;
     const i = this.cur.soldiers.findIndex((s) => s.id === f.liveId);
     const live = this.cur.soldiers[i];
     if (live?.alive) {
@@ -414,6 +414,7 @@ export class WorldRenderer {
     fog.render({
       view: this.cur,
       eye: this.eye,
+      picking: !!f.picking,
       liveId,
       nowMs: f.nowMs,
       on,

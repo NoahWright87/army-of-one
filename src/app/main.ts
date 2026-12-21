@@ -23,6 +23,7 @@ import { meters } from '../content/units';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BattleScene } from '../render/phaser/battle-scene';
 import { tapeMoments } from '../render/fog/fog-model';
+import { FOG_LOOK } from '../content/fog';
 import { GalleryScene } from '../render/phaser/gallery-scene';
 import { ArenaScene } from '../render/phaser/arena-scene';
 import { TextLabScene } from '../render/phaser/textlab-scene';
@@ -1310,7 +1311,10 @@ async function startGame(): Promise<void> {
   const respawnLook = (on: boolean) => {
     const c = game.canvas;
     c.style.transition = 'filter .5s ease';
-    c.style.filter = on ? 'saturate(.45) brightness(.92)' : '';
+    // ([D219]) The fog already darkens the field: lift it here, so known ground stays readable.
+    const fog = settings.getBool(SETTING_IDS.fogOfWar) && controller.tuning.vision.enabled;
+    const look = fog ? FOG_LOOK.pickingFilter : 'saturate(.45) brightness(.92)';
+    c.style.filter = on ? look : '';
   };
 
   const showInWorldRespawn = (
@@ -1423,6 +1427,7 @@ async function startGame(): Promise<void> {
       },
       view: () => c.currentView,
       liveId: '',
+      inSight: (id) => battleScene().enemyInSight(id),
       camera: () => c.viewport(),
       onLook: (x, y) => c.focus(x, y),
       enemySight: {

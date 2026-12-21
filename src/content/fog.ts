@@ -22,8 +22,10 @@ export const FOG_LOOK = {
   /** Seconds an enemy takes to appear, and to fade once out of sight. */
   appearSeconds: 0.08, // TUNE
   vanishSeconds: 0.3, // TUNE
-  /** Seconds the whole fog takes to lift (the respawn view) and settle. */
+  /** Seconds the whole fog takes to lift (the setting) and settle. */
   liftSeconds: 0.45, // TUNE
+  /** The respawn view's wash over the fogged field (CSS filter). */
+  pickingFilter: 'saturate(.6) brightness(1.7)', // TUNE
   /** The picture: texels along the screen's longer side (it's stretched, which softens edges). */
   texels: 360,
   /** The map remembered: world units per texel. */

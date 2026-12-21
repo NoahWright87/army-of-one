@@ -803,7 +803,7 @@ export class BattleScene extends Phaser.Scene {
       liveId: null,
       pointer: null,
       scarTick: t,
-      fog: false,
+      picking: true,
     });
     this.session.overlay?.respawnUpdate?.(time, cam.worldView);
   }

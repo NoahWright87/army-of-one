@@ -27,7 +27,9 @@ export interface FogFrame {
   eye: Eye | null;
   liveId: string | null;
   nowMs: number;
-  /** False: the fog lifts (the respawn view, the setting turned off). */
+  /** Picking a spawn: the ground round the starting spawns is lit. */
+  picking?: boolean;
+  /** False: the fog lifts (the setting turned off). */
   on: boolean;
   /** What the camera shows. */
   window: { x0: number; y0: number; x1: number; y1: number };
@@ -45,6 +47,8 @@ export class FogLayer {
   /** Everything ever seen, map-wide; and this frame's dim areas (drawn once, so they don't add up). */
   private readonly memory: CanvasRenderingContext2D;
   private readonly dim: CanvasRenderingContext2D;
+  /** Round each starting spawn: what a soldier there would notice close by. */
+  private readonly spawnLights: readonly Beacon[];
   private readonly roofShades: { shade: Phaser.GameObjects.Graphics; dark: number }[] = [];
 
   constructor(
@@ -54,6 +58,9 @@ export class FogLayer {
     private readonly beacons: readonly Beacon[] = [],
   ) {
     this.model = new FogModel(map, tuning);
+    this.spawnLights = map.spawnPoints
+      .filter((s) => s.kind === 'initial')
+      .map((s) => ({ from: s.position, width: 2 * tuning.vision.nearRadius }));
     const cell = FOG_LOOK.memoryCell;
     this.memory = canvas(Math.ceil(map.width / cell), Math.ceil(map.height / cell));
     this.dim = canvas(1, 1);
@@ -163,7 +170,7 @@ export class FogLayer {
       if (x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1) fillSight(dim, fan);
     }
     if (live) fillSight(dim, live);
-    for (const b of this.beacons) {
+    for (const b of f.picking ? [...this.beacons, ...this.spawnLights] : this.beacons) {
       dim.lineCap = 'round';
       dim.strokeStyle = '#fff';
       dim.lineWidth = b.width;

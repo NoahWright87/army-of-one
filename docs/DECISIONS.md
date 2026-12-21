@@ -1310,7 +1310,10 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     never less than its weapon's range.
   - The minimap's enemies and touch auto-aim follow the same rule. What earlier lives saw stays
     known. Basic training's painted instructions, chevrons and signs stay lit.
-  - The respawn view, replays, the arena and the HQ have no fog (picking a spawn: [Q64]).
+  - **Picking a spawn has fog too** (owner, 2026-12: "as is you can see *everything* before
+    spawning"). It shows what our recorded soldiers see at the moment on the timeline (dim), what
+    they ever saw (80% dark), and a small lit patch at each starting spawn; the rest is black.
+  - Replays, the arena and the HQ have no fog.
   - Numbers: `tuning.vision` (what is seen), `src/content/fog.ts` (how it looks). F2 → Display →
     "Fog of war" turns the display off; it doesn't change what enemies see.
 - **[D220] Enemies see the same way** (owner, 2026-12: "if a soldier is facing east, I should be
@@ -1379,8 +1382,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
-- **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) Should there be fog
-  while picking a spawn? Off, as [Q64] deferred it. (2) Everyone notices what is within 1.5 m,
+- **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:
+  picking a spawn has fog, [D219].) (2) Everyone notices what is within 1.5 m,
   even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)
   Turrets still watch all round. (4) The Engineer still spots mines all round. (5) The minimap's
   terrain still fills in by distance, not by line of sight. (6) Muzzle flashes and bullets in the
@@ -1703,7 +1706,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the timeline, lettered A/B/C (Alpha, Bravo, Charlie), stacked at the same time, the last used
   highlighted; no big redeploy button; R / Space slide to the last spawn. Deploying glides back
   into the lead-in. The death slow motion stops at what's recorded. Fog of war while picking:
-  deferred. Built behind `flow.inWorldRespawn` (on).
+  built, [D219]. Built behind `flow.inWorldRespawn` (on).
 - **[Q65] The battle tape is truth (PHASE19, owner 2026-11-21, to promote).** What played is
   recorded (every unit, human and AI) and is what replays and rewinding show; the past before
   the player takes control can't change; the lead-in is a replay for everyone and the sim takes
