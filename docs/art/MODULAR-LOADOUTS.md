@@ -37,7 +37,7 @@ use the modular layers, and medkits add a visible pack. The SMG uses the availab
 sprite. Weapons without modular art keep their original full figure. Recorded soldiers
 derive art from their recorded kit ID. Soldier views may provide an explicit
 `loadoutArt` override for review fixtures. Unknown IDs and missing required layers use
-the role sprite. A missing accessory layer is skipped. The renderer caches assembled textures by armor, weapon, faction
+the role sprite. A missing accessory layer is skipped. The renderer caches assembled textures by armor, weapon, palette
 and visible accessory. Shared texture pages draw the assembled figures in the same batch.
 
 For grid tiles, resolve the PNG with `optionalAssetUrl(loadoutIconKey(id))`. Unknown IDs use the
@@ -47,8 +47,8 @@ image is unavailable, the label still identifies the tile.
 ## Adding art
 
 1. Author the full transparent canvas. Name the PNG with the matching pattern
-   (`armor_<id>_<faction>.png`, `weapon_<id>.png`, `hands_<id>.png` or `icon_<id>.png`).
-   Provide both palettes for clothing. Weapon variants can share artwork IDs.
+   (`armor_<id>_ally.png`, `weapon_<id>.png`, `hands_<id>.png` or `icon_<id>.png`).
+   Use one painted source for both teams. Weapon variants can share artwork IDs.
 2. Register the ID and its layer names in `src/content/loadout-art.ts`. The asset manifest
    automatically picks them up. Register a weapon in the hands list only when it has a hands layer.
 3. Check the result at `/?scene=gallery&loadout=1` and at phone width. The gallery exercises
@@ -62,3 +62,18 @@ image is unavailable, the label still identifies the tile.
 The assembled figures can be reused by all six classes. Class-specific body shapes, additional accessories,
 held sidearms and the remaining catalog icons are follow-up artwork. The preview reflects equipment at deployment. Gear with no visible layer
 keeps its existing tile and description.
+
+## Soldier colors
+
+The loadout screen saves primary and secondary preset choices per class on this device.
+Olive green retains the hand-painted original palette. Navy blue and crimson red recolor
+only the selected material. The same portrait and battlefield code uses the current local
+class preference, including when drawing echoes. Palette choices are cosmetic and do not
+change kit IDs, campaign saves or network messages.
+
+A paintable 128×128 PNG has one matching RGB mask. Red weights the primary color, green
+weights the secondary color, and blue is reserved. Black keeps the original pixels.
+Paint the mask over fabric, helmet or armor surfaces and leave weapons, skin, and trim
+clear. Register a new mask alongside the layer or legacy figure it belongs to. Missing
+masks retain the original paint. Modular enemies use the same source layers with fixed
+charcoal and slate-gray colors. Legacy enemy figures keep their existing art.

@@ -1,3 +1,4 @@
+import type { ClassId } from '../contracts/mission';
 import type { Loadout, WeaponId } from './loadouts';
 
 /** Provisional art IDs. The loadout catalog can reference these independently of item IDs. */
@@ -29,7 +30,10 @@ const ACCESSORY_ART = ['medkit'] as const;
 type HandsArt = (typeof HANDS_ART)[number];
 type AccessoryArt = (typeof ACCESSORY_ART)[number];
 type GearArt = (typeof LOADOUT_GEAR_ART)[number];
-type Faction = 'ally' | 'enemy';
+export const SOLDIER_COLORS = ['olive', 'navy', 'crimson'] as const;
+export type SoldierColor = (typeof SOLDIER_COLORS)[number];
+export type SoldierPalette = readonly [SoldierColor, SoldierColor];
+export const DEFAULT_SOLDIER_PALETTE: SoldierPalette = ['olive', 'olive'];
 
 export const LOADOUT_CANVAS = 128;
 export const LOADOUT_FIT_PX = 100;
@@ -37,9 +41,9 @@ export const LOADOUT_ICON_CANVAS = 64;
 
 export type LoadoutLayerName =
   | `accessory_${AccessoryArt}`
-  | `body_${Faction}`
-  | `helmet_${Faction}`
-  | `armor_${ArmorArt}_${Faction}`
+  | 'body_ally'
+  | 'helmet_ally'
+  | `armor_${ArmorArt}_ally`
   | `weapon_${WeaponArt}`
   | `hands_${HandsArt}`;
 export type LoadoutLayerKey = `loadout_layer_${LoadoutLayerName}`;
@@ -48,13 +52,49 @@ export type LoadoutIconKey = `ui_loadout_${ArmorArt | WeaponArt | GearArt}`;
 export const LOADOUT_LAYER_NAMES: readonly LoadoutLayerName[] = [
   ...ACCESSORY_ART.map((accessory) => `accessory_${accessory}` as const),
   'body_ally',
-  'body_enemy',
   'helmet_ally',
-  'helmet_enemy',
-  ...LOADOUT_ARMOR_ART.flatMap((armor) => [`armor_${armor}_ally`, `armor_${armor}_enemy`] as const),
+  ...LOADOUT_ARMOR_ART.map((armor) => `armor_${armor}_ally` as const),
   ...LOADOUT_WEAPON_ART.map((weapon) => `weapon_${weapon}` as const),
   ...HANDS_ART.map((weapon) => `hands_${weapon}` as const),
 ];
+
+export const PAINTABLE_LAYERS = [
+  'body_ally',
+  'helmet_ally',
+  'accessory_medkit',
+  ...LOADOUT_ARMOR_ART.map((armor) => `armor_${armor}_ally` as const),
+] as const;
+export type PaintMaskKey = `loadout_layer_mask_${(typeof PAINTABLE_LAYERS)[number]}`;
+const paintMasks = new Map<LoadoutLayerKey, PaintMaskKey>(
+  PAINTABLE_LAYERS.map((name) => [`loadout_layer_${name}`, `loadout_layer_mask_${name}`]),
+);
+export const paintMaskKey = (layer: LoadoutLayerKey): PaintMaskKey | undefined =>
+  paintMasks.get(layer);
+
+export const LEGACY_PAINT_ROLES = [
+  'bazooka',
+  'engineer',
+  'grenadier',
+  'gunner',
+  'medic',
+  'mortar',
+  'rifleman',
+  'scout',
+  'shield',
+  'shotgun',
+  'smg',
+  'sniper',
+] as const;
+export type LegacyPaintMaskKey =
+  `loadout_layer_mask_figure_${(typeof LEGACY_PAINT_ROLES)[number]}_ally`;
+const legacyMasks = new Map<string, LegacyPaintMaskKey>(
+  LEGACY_PAINT_ROLES.map((role) => [
+    `mini_figure_${role}_ally`,
+    `loadout_layer_mask_figure_${role}_ally`,
+  ]),
+);
+export const legacyPaintMaskKey = (key: string): LegacyPaintMaskKey | undefined =>
+  legacyMasks.get(key);
 
 export const LOADOUT_ICON_IDS = [...LOADOUT_ARMOR_ART, ...LOADOUT_WEAPON_ART, ...LOADOUT_GEAR_ART];
 
@@ -63,6 +103,7 @@ export interface SoldierLoadoutArt {
   armor: string;
   weapon: string;
   accessory?: string;
+  classId?: ClassId;
 }
 
 export function loadoutIconKey(id: string): LoadoutIconKey {
@@ -75,22 +116,19 @@ export function loadoutAccessoryKey(id?: string): LoadoutLayerKey | undefined {
   return art && `loadout_layer_accessory_${art}`;
 }
 
-export function loadoutLayerKeys(
-  art: SoldierLoadoutArt,
-  faction: Faction,
-): readonly LoadoutLayerKey[] | undefined {
+export function loadoutLayerKeys(art: SoldierLoadoutArt): readonly LoadoutLayerKey[] | undefined {
   const armor = LOADOUT_ARMOR_ART.find((entry) => entry === art.armor);
   const weapon = LOADOUT_WEAPON_ART.find((entry) => entry === art.weapon);
   if (!armor || !weapon) return undefined;
   const layers: LoadoutLayerKey[] = [];
   if (armor !== 'ghillie') {
-    layers.push(`loadout_layer_body_${faction}`, `loadout_layer_armor_light_${faction}`);
+    layers.push('loadout_layer_body_ally', 'loadout_layer_armor_light_ally');
   }
-  if (armor !== 'light') layers.push(`loadout_layer_armor_${armor}_${faction}`);
+  if (armor !== 'light') layers.push(`loadout_layer_armor_${armor}_ally`);
   layers.push(`loadout_layer_weapon_${weapon}`);
   const hands = HANDS_ART.find((entry) => entry === weapon);
   if (hands) layers.push(`loadout_layer_hands_${hands}`);
-  if (armor !== 'ghillie') layers.push(`loadout_layer_helmet_${faction}`);
+  if (armor !== 'ghillie') layers.push('loadout_layer_helmet_ally');
   return layers;
 }
 
@@ -108,6 +146,7 @@ export function artForLoadout(loadout: Loadout): SoldierLoadoutArt | undefined {
   const weapon = WEAPON_ART_BY_LOADOUT[loadout.weapon];
   if (!weapon) return undefined;
   return {
+    classId: loadout.classId,
     armor: loadout.armor,
     weapon,
     accessory: loadout.gear.includes('medkit') ? 'medkit' : undefined,

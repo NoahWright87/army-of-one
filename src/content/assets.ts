@@ -20,6 +20,10 @@ import {
   LOADOUT_ICON_CANVAS,
   LOADOUT_ICON_IDS,
   LOADOUT_LAYER_NAMES,
+  PAINTABLE_LAYERS,
+  LEGACY_PAINT_ROLES,
+  type LegacyPaintMaskKey,
+  type PaintMaskKey,
   type LoadoutIconKey,
   type LoadoutLayerKey,
 } from './loadout-art';
@@ -217,6 +221,24 @@ const loadoutLayers = Object.fromEntries(
   ]),
 ) as Record<LoadoutLayerKey, DeliveredImage>;
 
+const loadoutMasks = Object.fromEntries(
+  PAINTABLE_LAYERS.map((name) => [
+    `loadout_layer_mask_${name}`,
+    loadoutImage(`mask_${name}`, LOADOUT_CANVAS, `Primary and secondary paint mask: ${name}.`),
+  ]),
+) as Record<PaintMaskKey, DeliveredImage>;
+
+const legacyPaintMasks = Object.fromEntries(
+  LEGACY_PAINT_ROLES.map((role) => [
+    `loadout_layer_mask_figure_${role}_ally`,
+    loadoutImage(
+      `mask_figure_${role}_ally`,
+      LOADOUT_CANVAS,
+      `Legacy infantry paint mask: ${role}.`,
+    ),
+  ]),
+) as Record<LegacyPaintMaskKey, DeliveredImage>;
+
 const loadoutIcons = Object.fromEntries(
   LOADOUT_ICON_IDS.map((id) => [
     `ui_loadout_${id}`,
@@ -226,6 +248,8 @@ const loadoutIcons = Object.fromEntries(
 
 export const IMAGE_ASSETS = {
   ...loadoutLayers,
+  ...loadoutMasks,
+  ...legacyPaintMasks,
   ...loadoutIcons,
   ui_title_background: img(
     'ui_title_background',

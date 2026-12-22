@@ -203,6 +203,11 @@ export const STRINGS = {
   // (PHASE27) Classes and loadouts
   'kit.title': 'Loadouts',
   'kit.preview': 'Soldier preview',
+  'kit.primaryColor': 'Primary color',
+  'kit.secondaryColor': 'Secondary color',
+  'kit.color.olive': 'Olive green',
+  'kit.color.navy': 'Navy blue',
+  'kit.color.crimson': 'Crimson red',
   'kit.done': 'Done',
   'kit.locked': '🔒 Locked in for this campaign.',
   'kit.reset': 'Reset this class',

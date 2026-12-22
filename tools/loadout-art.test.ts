@@ -3,9 +3,10 @@ import { PNG } from 'pngjs';
 import { expect, it } from 'vitest';
 import { IMAGE_ASSETS } from '../src/content/assets';
 import { LOADOUT_CANVAS, loadoutLayerKeys } from '../src/content/loadout-art';
+import { paintColors, recolorPixels } from '../src/render/soldier-paint';
 
 it('reassembles the original light rifleman from the runtime layers', () => {
-  const layers = loadoutLayerKeys({ armor: 'light', weapon: 'semi_auto_rifle' }, 'ally')!;
+  const layers = loadoutLayerKeys({ armor: 'light', weapon: 'semi_auto_rifle' })!;
   const original = PNG.sync.read(readFileSync('assets/miniatures/figure_rifleman_ally.png'));
   const assembled = new PNG({ width: LOADOUT_CANVAS, height: LOADOUT_CANVAS });
   for (const key of layers) {
@@ -24,12 +25,31 @@ it('reassembles the original light rifleman from the runtime layers', () => {
 });
 
 it('draws helmets over visible grips and uses the ghillie hood as separate headgear', () => {
-  expect(loadoutLayerKeys({ armor: 'heavy', weapon: 'shield' }, 'ally')?.at(-1)).toBe(
+  expect(loadoutLayerKeys({ armor: 'heavy', weapon: 'shield' })?.at(-1)).toBe(
     'loadout_layer_helmet_ally',
   );
-  expect(loadoutLayerKeys({ armor: 'ghillie', weapon: 'semi_auto_rifle' }, 'enemy')).toEqual([
-    'loadout_layer_armor_ghillie_enemy',
+  expect(loadoutLayerKeys({ armor: 'ghillie', weapon: 'semi_auto_rifle' })).toEqual([
+    'loadout_layer_armor_ghillie_ally',
     'loadout_layer_weapon_semi_auto_rifle',
     'loadout_layer_hands_semi_auto_rifle',
   ]);
+});
+
+it('applies the two palette channels independently, leaving unmasked pixels and alpha alone', () => {
+  const pixels = new Uint8ClampedArray([100, 100, 100, 255, 100, 100, 100, 140, 125, 84, 51, 255]);
+  const mask = new Uint8ClampedArray([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]);
+  recolorPixels(pixels, mask, paintColors(['navy', 'crimson']));
+  expect([...pixels]).toEqual([65, 100, 153, 255, 166, 57, 69, 140, 125, 84, 51, 255]);
+});
+
+it('keeps the original olive art and applies a fixed neutral palette to modular enemies', () => {
+  const original = [112, 126, 75, 255];
+  const pixels = new Uint8ClampedArray(original);
+  const mask = new Uint8ClampedArray([255, 0, 0, 255]);
+  recolorPixels(pixels, mask, paintColors(['olive', 'olive']));
+  expect([...pixels]).toEqual(original);
+  const enemy = new Uint8ClampedArray(original);
+  recolorPixels(pixels, mask, paintColors(['navy', 'crimson'], true));
+  recolorPixels(enemy, mask, paintColors(['olive', 'olive'], true));
+  expect(pixels).toEqual(enemy);
 });

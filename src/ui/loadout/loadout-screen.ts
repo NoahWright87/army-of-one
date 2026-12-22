@@ -10,9 +10,9 @@ import {
   type Loadout,
   type LoadoutSet,
 } from '../../content/loadouts';
-import { artForLoadout, loadoutAccessoryKey, loadoutLayerKeys } from '../../content/loadout-art';
-import { optionalAssetUrl } from '../../render/assets/asset-urls';
-import { pilotMiniature } from '../../render/pilot-miniatures';
+import { setSoldierPalette, soldierPalette } from '../../app/soldier-palette-storage';
+import { SOLDIER_COLORS, type SoldierColor } from '../../content/loadout-art';
+import { renderPortrait } from './soldier-portrait';
 import { roleIconSvg } from '../../content/role-icons';
 import { roleDef } from '../../content/roles';
 import { str } from '../../content/strings';
@@ -50,10 +50,14 @@ const CSS = `
 .aoo-kit .classes button.on { border-color: #ffd34d; color: #ffd34d; }
 .aoo-kit .equipment { display: grid; grid-template-columns: minmax(0, 1fr) clamp(100px, 35%, 184px);
   align-items: start; gap: 10px; }
-.aoo-kit .portrait { position: sticky; top: 62px; margin-top: 12px; aspect-ratio: 1;
+.aoo-kit .appearance { position: sticky; top: 62px; margin-top: 12px; }
+.aoo-kit .paint label { display: grid; gap: 3px; margin-top: 8px; font-size: 11px; }
+.aoo-kit .paint select { width: 100%; min-height: 33px; border: 1px solid #343c46;
+  border-radius: 6px; background: #1a2026; color: inherit; font: inherit; }
+.aoo-kit .portrait { position: relative; aspect-ratio: 1;
   border: 1px solid #343c46; border-radius: 12px;
   background: radial-gradient(ellipse, #3d4231, #23291f 62%, #192018); }
-.aoo-kit .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.aoo-kit .portrait :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .aoo-kit .row { margin-top: 12px; }
 .aoo-kit .row .h { display: flex; gap: 8px; align-items: baseline; margin-bottom: 5px; min-height: 19px; }
 .aoo-kit .row .h b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #9aa6b2; }
@@ -84,39 +88,6 @@ function iconOf(t: Tile): string {
   return t.icon.emoji;
 }
 
-function renderPortrait(portrait: HTMLElement, loadout: Loadout): void {
-  const legacy = pilotMiniature(kitId(loadout));
-  const fallback = legacy ? optionalAssetUrl(legacy) : undefined;
-  const art = artForLoadout(loadout);
-  const layers = art && loadoutLayerKeys(art, 'ally');
-  const accessory = loadoutAccessoryKey(art?.accessory);
-  const urls = layers?.map(optionalAssetUrl);
-  const pack = accessory && optionalAssetUrl(accessory);
-  const sources = urls?.every((url): url is string => !!url)
-    ? [...(pack ? [pack] : []), ...urls]
-    : fallback
-      ? [fallback]
-      : [];
-  const images = sources.map((source) => {
-    const image = el('img');
-    image.alt = '';
-    image.onerror = () => {
-      if (image.parentElement !== portrait || source === fallback) return;
-      if (source === pack) {
-        image.remove();
-        return;
-      }
-      const replacement = el('img');
-      replacement.alt = '';
-      if (fallback) replacement.src = fallback;
-      portrait.replaceChildren(...(fallback ? [replacement] : []));
-    };
-    image.src = source;
-    return image;
-  });
-  portrait.replaceChildren(...images);
-}
-
 /** Opens the screen over `host`. Returns a function that closes it. */
 export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () => void {
   injectStyle('aoo-kit-css', CSS);
@@ -143,7 +114,10 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   portrait.setAttribute('role', 'img');
   portrait.setAttribute('aria-label', str('kit.preview'));
   const equipment = el('div', 'equipment');
-  equipment.append(rows, portrait);
+  const appearance = el('div', 'appearance');
+  const paint = el('div', 'paint');
+  appearance.append(portrait, paint);
+  equipment.append(rows, appearance);
   const reset = el('button', 'reset', str('kit.reset'));
   reset.type = 'button';
   reset.hidden = locked;
@@ -184,7 +158,26 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     const id = kitId(current());
     const cost = roleDef(id).cost;
     card.show(DEFAULT_TUNING, id, cost > 0 ? str('money.cost', { n: cost }) : str('money.free'));
-    renderPortrait(portrait, current());
+    const loadout = current();
+    void renderPortrait(portrait, loadout);
+    const palette = soldierPalette(at);
+    paint.replaceChildren(
+      ...([0, 1] as const).map((slot) => {
+        const label = el('label', '', str(slot === 0 ? 'kit.primaryColor' : 'kit.secondaryColor'));
+        const select = el('select');
+        for (const color of SOLDIER_COLORS)
+          select.add(new Option(str(`kit.color.${color}`), color));
+        select.value = palette[slot];
+        select.onchange = () => {
+          const next = select.value as SoldierColor;
+          const previous = soldierPalette(at);
+          setSoldierPalette(at, slot === 0 ? [next, previous[1]] : [previous[0], next]);
+          void renderPortrait(portrait, current());
+        };
+        label.append(select);
+        return label;
+      }),
+    );
     rows.replaceChildren(
       ...rowsOf(drafts[at]).map((r) => {
         const row = el('section', 'row');
