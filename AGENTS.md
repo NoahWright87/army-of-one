@@ -206,7 +206,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `tuning.economy`, role `cost` in `roles.ts`). The respawn screen shows a money strip and what
   each spawn can spend; the HUD shows the balance. F2 → Sim tuning → `economy.enabled` turns it
   off.
-- Classes and loadouts (PHASE27, [D227]–[D236], `todos/PHASE27-loadouts.md`): the player deploys
+- Classes and loadouts (PHASE27, [D227]–[D237], `todos/PHASE27-loadouts.md`): the player deploys
   six classes with a loadout. **A loadout is a role id** (`kit:recon/sniper/pistol/ghillie/boots`),
   so use `baseRole` / `lookRole` / `hasGear` / `roleDef` (`src/content/roles.ts`) instead of comparing
   `roleId` to a role name. Data and rules: `src/content/loadouts.ts` (`PLANNED_EQUIPMENT`: not built

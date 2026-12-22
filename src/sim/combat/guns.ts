@@ -534,7 +534,7 @@ export function fireGun(
     cause: gun,
     weapon: gun,
     damageKind: gunDamageKind(t, gun, shooter?.roleId),
-    ...(v?.loudness !== undefined ? { loudness: v.loudness } : {}),
+    ...(v?.silencer ? { silencer: v.silencer } : {}),
     ...(v?.coverShare !== undefined ? { coverShare: v.coverShare } : {}),
     ...(gun === 'shotgun' ? { falloffTo: world.tuning.shotgun.falloffTo } : {}),
     // (PHASE17) Bullets fly ([D145]).

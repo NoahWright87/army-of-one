@@ -1,6 +1,6 @@
 # PHASE27 — Classes and loadouts
 
-Issue #83, rulings [D227]–[D236]. The spawn picker's pile of specialists becomes six classes, each
+Issue #83, rulings [D227]–[D237]. The spawn picker's pile of specialists becomes six classes, each
 with a loadout picked before the campaign: weapon, sidearm (if the weapon needs one), armor, gear.
 
 ## Tasks

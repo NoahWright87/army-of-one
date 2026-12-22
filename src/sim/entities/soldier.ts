@@ -149,6 +149,8 @@ export interface SoldierState {
   sprinting?: boolean;
   /** Actual shots, throws and launches reveal both controlled soldiers and echoes. */
   lastFiredTick?: Tick;
+  /** ([D237]) The last of those with a muzzle flash (a silencer has none): what gives you away. */
+  lastFlashTick?: Tick;
   trenchClimb?: TrenchClimb;
   ladderClimb?: LadderClimb;
   /** (PHASE16) Last tick this soldier took damage ([D133]: regeneration waits after it). */

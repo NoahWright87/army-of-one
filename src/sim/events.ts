@@ -29,7 +29,7 @@ export type SimEvent =
        * the bullet is drawn from the view and hits when it gets there.
        */
       flying?: true;
-      /** ([D233]) A silencer: heard from this share of the usual distance. */
+      /** ([D237]) Silenced: no muzzle flash, heard from this share of the usual distance. */
       loudness?: number;
       /** Hit a damageable target immediately (for hitscan accuracy). */
       accuracyHit?: boolean;
@@ -45,6 +45,8 @@ export type SimEvent =
       y: number;
       landed?: true;
       metal?: true;
+      /** ([D237]) From a silenced gun: the impact alarms this much less. */
+      loudness?: number;
       /** Present on new tapes: whether a non-fragment projectile hit a damageable target. */
       accuracyHit?: boolean;
     }

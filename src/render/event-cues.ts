@@ -138,14 +138,16 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
             style,
           });
         }
-        out.push({
-          type: 'muzzle',
-          x: e.fromX,
-          y: e.fromY,
-          angle: e.angle,
-          hostile: !friendly,
-          byId: e.by,
-        });
+        // ([D237]) A silencer hides the flash.
+        if (e.loudness === undefined)
+          out.push({
+            type: 'muzzle',
+            x: e.fromX,
+            y: e.fromY,
+            angle: e.angle,
+            hostile: !friendly,
+            byId: e.by,
+          });
         // A flying bullet's hitX/hitY is just where its range runs out: its puff comes from
         // `bulletStopped`, where (and when) it really stops.
         if (!e.flying)

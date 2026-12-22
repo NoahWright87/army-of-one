@@ -455,8 +455,11 @@ export interface GunVariant extends GunSpread {
   cooldownSeconds: number;
   rounds: number;
   reloadSeconds: number;
-  /** Heard from this share of the basic gun's distance (a silencer). Default 1. */
-  loudness?: number;
+  /**
+   * ([D237]) A silencer: no muzzle flash, the shot is heard from `loudness` of the basic gun's
+   * distance, and its bullets (in flight and landing) put `danger` × as much on the AI's heat map.
+   */
+  silencer?: { loudness: number; danger: number };
   /** Partial cover stops this share of what it stops of other bullets. Default 1. */
   coverShare?: number;
 }
@@ -1595,7 +1598,7 @@ export const DEFAULT_TUNING: Tuning = {
         recoveryPerSecond: 0.08, // TUNE
         rounds: 5, // TUNE
         reloadSeconds: 2.4, // TUNE
-        loudness: 0.25, // TUNE
+        silencer: { loudness: 0.25, danger: 0.3 }, // TUNE
       },
       // Through armor (`armor.pierce`) and most cover, but very slow.
       antiTankRifle: {
@@ -1634,7 +1637,7 @@ export const DEFAULT_TUNING: Tuning = {
         recoveryPerSecond: 0.3, // TUNE
         rounds: 10, // TUNE
         reloadSeconds: 1.2, // TUNE
-        loudness: 0.2, // TUNE: heard from 4 m, not 20
+        silencer: { loudness: 0.2, danger: 0.3 }, // TUNE: heard from 4 m, not 20
       },
     },
     weaponSpeed: {

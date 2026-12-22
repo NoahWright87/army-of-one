@@ -67,9 +67,11 @@ export function trenchExitDistance(
   return exit;
 }
 
-export function markFired(world: World, by: string): void {
+export function markFired(world: World, by: string, flash = true): void {
   const soldier = soldierIndex(world.state.soldiers).get(by);
-  if (soldier) soldier.lastFiredTick = world.state.tick;
+  if (!soldier) return;
+  soldier.lastFiredTick = world.state.tick;
+  if (flash) soldier.lastFlashTick = world.state.tick;
 }
 
 export function addSmoke(world: World, id: string, at: Vec2, blastRadius: number): void {
@@ -154,7 +156,7 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   if (s.drive)
     visibility *= s.roleId === 'tank' ? t.vehicleVisibility.tank : t.vehicleVisibility.truck;
   visibility = hiddenAt(world, s, !s.drive, visibility);
-  const age = world.state.tick - (s.lastFiredTick ?? -Infinity);
+  const age = world.state.tick - (s.lastFlashTick ?? -Infinity);
   const revealTicks = secondsToTicks(t.firingSeconds);
   if (age < revealTicks) visibility += t.firingBonus * (1 - age / revealTicks);
   if (s.sprinting) visibility += t.sprintBonus;

@@ -1375,6 +1375,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   own soldier nearly always, the others now and then, within the chatter's usual spacing.
 - **[D236] The HQ's skirmish and campaign signs have a Loadouts button** too. For a campaign that
   has started it shows the locked loadouts.
+- **[D237] Silencers hide the muzzle flash,** and silenced bullets generate less danger for the AI,
+  in flight and where they land (`silencer` in `tuning.loadout.variants`).
 
 ## Platform & process
 
@@ -1447,8 +1449,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (7) in co-op campaigns the host's loadouts count for both players;
   (8) the new guns' numbers (`tuning.loadout.variants`), who gets them, and +$15 for the
   anti-tank rifle; the silenced pistol is Recon's only;
-  (9) a silencer makes the shot itself quieter to enemies. The bullet's impact, a near miss and the
-  muzzle flash still give you away: should they?
+  (9) (Resolved: [D237].) A silenced bullet whizzing right past an enemy still alerts them;
   (10) Infantry, Heavy, Engineer and Demolitions can take Molotovs; one throw every 14 s;
   (11) echoes shout that they're reloading but, as before, never stop to do it.
 - **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:

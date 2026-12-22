@@ -147,6 +147,7 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
           by: e.by,
           team: teamOfShooter(e.by),
           ...(shooter ? { source: { x: shooter.x, y: shooter.y } } : {}),
+          ...(e.loudness !== undefined ? { loud: e.loudness } : {}),
         });
         break;
       }

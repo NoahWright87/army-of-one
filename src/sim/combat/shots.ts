@@ -292,8 +292,8 @@ export interface ShotParams {
   weapon?: ShotWeapon;
   /** (PHASE12-b) Damage kind for armor pierce (default `cause`). */
   damageKind?: string;
-  /** ([D233]) A silencer: heard from this share of the usual distance. */
-  loudness?: number;
+  /** ([D237]) A silenced shot: no flash, quieter, its bullets less alarming (`GunVariant`). */
+  silencer?: { loudness: number; danger: number };
   /** ([D233]) Partial cover stops this share of what it usually would. */
   coverShare?: number;
   /** (PHASE12-a) Damage falls off linearly to this share at full range (the shotgun, [D61]). */
@@ -345,7 +345,7 @@ function metalImpact(world: World, target: RayTarget | null): boolean {
 
 /** Resolves one hitscan shot: ray cast, `shotFired` event, then damage to an opposing target. */
 export function fireShot(world: World, p: ShotParams): ShotResult {
-  if (!p.silent) markFired(world, p.by);
+  if (!p.silent) markFired(world, p.by, !p.silencer);
   // (PHASE17) A flying bullet ([D145]): announced now, resolved when it hits.
   if (p.speed && p.speed > 0) {
     const st = world.state;
@@ -361,7 +361,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
         hitX: p.from.x + end.x,
         hitY: p.from.y + end.y,
         flying: true,
-        ...(p.loudness !== undefined ? { loudness: p.loudness } : {}),
+        ...(p.silencer ? { loudness: p.silencer.loudness } : {}),
         ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
       });
     const list = (st.bullets ??= []);
@@ -402,7 +402,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
       accuracyHit: !!tgt && 'id' in tgt && tgt.kind !== 'cover',
       ...(hitId !== undefined ? { hitId } : {}),
       ...(metalImpact(world, tgt) ? { metal: true as const } : {}),
-      ...(p.loudness !== undefined ? { loudness: p.loudness } : {}),
+      ...(p.silencer ? { loudness: p.silencer.loudness } : {}),
       ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
     });
   if (tgt) applyShotHit(world, p, tgt, hit.distance);
@@ -539,6 +539,7 @@ export function stepBullets(world: World): void {
         by: p.by,
         x: b.x,
         y: b.y,
+        ...(p.silencer ? { loudness: p.silencer.danger } : {}),
         ...(!p.silent ? { accuracyHit: 'id' in tgt && tgt.kind !== 'cover' } : {}),
         ...(metal ? { metal: true as const } : {}),
       });
@@ -555,6 +556,7 @@ export function stepBullets(world: World): void {
           by: p.by,
           x: b.x,
           y: b.y,
+          ...(p.silencer ? { loudness: p.silencer.danger } : {}),
           landed: true,
           ...(!p.silent ? { accuracyHit: false } : {}),
         });
@@ -569,6 +571,7 @@ export function stepBullets(world: World): void {
         by: p.by,
         x: b.x,
         y: b.y,
+        ...(p.silencer ? { loudness: p.silencer.danger } : {}),
         landed: true,
         ...(!p.silent ? { accuracyHit: false } : {}),
       });

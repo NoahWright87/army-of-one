@@ -12,7 +12,10 @@ import { gunStats } from '../../content/gun-stats';
 import { roleDef } from '../../content/roles';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import type { ClassId, KitId } from '../../contracts/mission';
+import { cellIndex, dangerAt, fieldOf, stepField } from '../ai/field';
 import { soundsOf } from '../ai/senses';
+import type { SquadDef } from '../world/map';
+import { soldierVisibility } from '../world/concealment';
 import { damageShare } from '../combat/armor';
 import { attackKind, fireGun } from '../combat/guns';
 import { Attempt } from '../attempt/attempt';
@@ -31,6 +34,11 @@ const fire = (extra: Partial<SoldierInput> = {}): SoldierInput => ({
   ...extra,
 });
 const V = T.loadout.variants;
+const squad: SquadDef = {
+  id: 'red',
+  members: [{ position: { x: 900, y: 900 } }],
+  order: { kind: 'guard' },
+};
 
 describe('gun variants ([D233])', () => {
   it('each has numbers, a basic gun behind it, and one place in the catalog', () => {
@@ -121,7 +129,46 @@ describe('gun variants ([D233])', () => {
       return soundsOf(w, ev).find((s) => s.kind === 'pistol')!.loud ?? 1;
     };
     expect(heard('pistol')).toBe(1);
-    expect(heard('silencedPistol')).toBe(V.silencedPistol.loudness);
+    expect(heard('silencedPistol')).toBe(V.silencedPistol.silencer!.loudness);
+  });
+
+  it('and have no flash to give the shooter away, and less alarming bullets ([D237])', () => {
+    const shoot = (weapon: Loadout['weapon']) => {
+      const w = world(arena({ squads: [squad] }), {
+        ai: { tactics: { enabled: true } },
+        bullets: { enabled: true },
+      });
+      const id = soldierAt(w, { x: 200, y: 500 }, { roleId: kit('recon', { weapon }) });
+      const s = getSoldier(w, id)!;
+      const hidden = soldierVisibility(w, s);
+      const res = fireGun(w, id, s, 0, 'sniper', 'player', undefined, s);
+      expect(res).toBeTruthy();
+      expect(s.lastFiredTick).toBe(w.state.tick); // it did fire, as far as its own AI knows
+      const b = w.state.bullets![0]!;
+      // The bullet alone, the same damage for both, flown a bit from its shooter.
+      b.shot.damage = 50;
+      b.x += 100;
+      b.travelled = 100;
+      const seen = soldierVisibility(w, s) - hidden;
+      w.state.soldiers = w.state.soldiers.filter((x) => x.id !== id);
+      stepField(w, []);
+      const f = fieldOf(w, 'enemy')!;
+      const danger = dangerAt(f, cellIndex(f, { x: b.x, y: b.y }));
+      const stopped = ofKind(run(w, 300), 'bulletStopped');
+      return {
+        seen,
+        danger,
+        impact: soundsOf(w, stopped).find((x) => x.kind === 'impact')!.loud ?? 1,
+      };
+    };
+    const at = shoot('silencedSniper');
+    const plain = shoot('sniper');
+    const share = V.silencedSniper.silencer!.danger;
+    expect(plain.seen).toBeGreaterThan(0);
+    expect(at.seen).toBe(0);
+    expect(plain.danger).toBeGreaterThan(0);
+    expect(at.danger).toBeCloseTo(plain.danger * share);
+    expect([plain.impact, at.impact]).toEqual([1, share]);
   });
 });
 

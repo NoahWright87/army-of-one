@@ -261,7 +261,8 @@ export function stepField(world: World, events: readonly SimEvent[]): void {
     const p = b.shot;
     const full = p.speed ?? 0;
     const v = b.v ?? full;
-    const dmg = p.damage * (full > 0 ? v / full : 1);
+    // ([D237]) A silenced bullet worries them less.
+    const dmg = p.damage * (full > 0 ? v / full : 1) * (p.silencer?.danger ?? 1);
     if (dmg <= 0) continue;
     const step = Math.min(b.travelled, v / 60);
     const ux = Math.cos(p.angle);
@@ -1086,7 +1087,7 @@ export function bestSpot(
     const w = roleDef(o.roleId).weapon;
     return (
       (w === 'sniper' || w === 'mg' || w === 'rocket' || w === 'shell') &&
-      tick - (o.lastFiredTick ?? -1e9) <= revealedFor
+      tick - (o.lastFlashTick ?? -1e9) <= revealedFor
     );
   });
   const shields = allies.filter((o) => baseRole(o.roleId) === 'shield');
