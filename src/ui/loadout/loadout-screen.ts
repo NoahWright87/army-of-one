@@ -10,6 +10,9 @@ import {
   type Loadout,
   type LoadoutSet,
 } from '../../content/loadouts';
+import { artForLoadout, loadoutAccessoryKey, loadoutLayerKeys } from '../../content/loadout-art';
+import { optionalAssetUrl } from '../../render/assets/asset-urls';
+import { pilotMiniature } from '../../render/pilot-miniatures';
 import { roleIconSvg } from '../../content/role-icons';
 import { roleDef } from '../../content/roles';
 import { str } from '../../content/strings';
@@ -45,6 +48,12 @@ const CSS = `
   border-radius: 8px; background: #1a2026; display: flex; flex-direction: column; align-items: center;
   justify-content: space-between; font-size: 10px; overflow: hidden; }
 .aoo-kit .classes button.on { border-color: #ffd34d; color: #ffd34d; }
+.aoo-kit .equipment { display: grid; grid-template-columns: minmax(0, 1fr) clamp(100px, 35%, 184px);
+  align-items: start; gap: 10px; }
+.aoo-kit .portrait { position: sticky; top: 62px; margin-top: 12px; aspect-ratio: 1;
+  border: 1px solid #343c46; border-radius: 12px;
+  background: radial-gradient(ellipse, #3d4231, #23291f 62%, #192018); }
+.aoo-kit .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .aoo-kit .row { margin-top: 12px; }
 .aoo-kit .row .h { display: flex; gap: 8px; align-items: baseline; margin-bottom: 5px; min-height: 19px; }
 .aoo-kit .row .h b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #9aa6b2; }
@@ -75,6 +84,39 @@ function iconOf(t: Tile): string {
   return t.icon.emoji;
 }
 
+function renderPortrait(portrait: HTMLElement, loadout: Loadout): void {
+  const legacy = pilotMiniature(kitId(loadout));
+  const fallback = legacy ? optionalAssetUrl(legacy) : undefined;
+  const art = artForLoadout(loadout);
+  const layers = art && loadoutLayerKeys(art, 'ally');
+  const accessory = loadoutAccessoryKey(art?.accessory);
+  const urls = layers?.map(optionalAssetUrl);
+  const pack = accessory && optionalAssetUrl(accessory);
+  const sources = urls?.every((url): url is string => !!url)
+    ? [...(pack ? [pack] : []), ...urls]
+    : fallback
+      ? [fallback]
+      : [];
+  const images = sources.map((source) => {
+    const image = el('img');
+    image.alt = '';
+    image.onerror = () => {
+      if (image.parentElement !== portrait || source === fallback) return;
+      if (source === pack) {
+        image.remove();
+        return;
+      }
+      const replacement = el('img');
+      replacement.alt = '';
+      if (fallback) replacement.src = fallback;
+      portrait.replaceChildren(...(fallback ? [replacement] : []));
+    };
+    image.src = source;
+    return image;
+  });
+  portrait.replaceChildren(...images);
+}
+
 /** Opens the screen over `host`. Returns a function that closes it. */
 export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () => void {
   injectStyle('aoo-kit-css', CSS);
@@ -97,12 +139,17 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   const classes = el('div', 'classes');
   const card = createRoleCard();
   const rows = el('div');
+  const portrait = el('div', 'portrait');
+  portrait.setAttribute('role', 'img');
+  portrait.setAttribute('aria-label', str('kit.preview'));
+  const equipment = el('div', 'equipment');
+  equipment.append(rows, portrait);
   const reset = el('button', 'reset', str('kit.reset'));
   reset.type = 'button';
   reset.hidden = locked;
   inner.append(header);
   if (locked) inner.append(el('p', 'lock', str('kit.locked')));
-  inner.append(classes, card.root, rows, reset);
+  inner.append(classes, card.root, equipment, reset);
   root.append(inner);
 
   const current = (): Loadout => drafts[at].loadout;
@@ -137,6 +184,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     const id = kitId(current());
     const cost = roleDef(id).cost;
     card.show(DEFAULT_TUNING, id, cost > 0 ? str('money.cost', { n: cost }) : str('money.free'));
+    renderPortrait(portrait, current());
     rows.replaceChildren(
       ...rowsOf(drafts[at]).map((r) => {
         const row = el('section', 'row');

@@ -1,3 +1,5 @@
+import type { Loadout, WeaponId } from './loadouts';
+
 /** Provisional art IDs. The loadout catalog can reference these independently of item IDs. */
 export const LOADOUT_ARMOR_ART = ['light', 'medium', 'heavy', 'ghillie'] as const;
 export const LOADOUT_WEAPON_ART = [
@@ -88,4 +90,21 @@ export function loadoutLayerKeys(
   if (hands) layers.push(`loadout_layer_hands_${hands}`);
   if (armor !== 'ghillie') layers.push(`loadout_layer_helmet_${faction}`);
   return layers;
+}
+
+const WEAPON_ART_BY_LOADOUT: Partial<Record<WeaponId, WeaponArt>> = {
+  rifle: 'semi_auto_rifle',
+  smg: 'drum_smg',
+  shield: 'shield',
+};
+
+/** Unsupported weapons keep their original full-figure sprite. */
+export function artForLoadout(loadout: Loadout): SoldierLoadoutArt | undefined {
+  const weapon = WEAPON_ART_BY_LOADOUT[loadout.weapon];
+  if (!weapon) return undefined;
+  return {
+    armor: loadout.armor,
+    weapon,
+    accessory: loadout.gear.includes('medkit') ? 'medkit' : undefined,
+  };
 }

@@ -202,6 +202,7 @@ export const STRINGS = {
   'role.sidecar.blurb': 'Fast, lightly armored motorcycle with a forward-firing machine gun.',
   // (PHASE27) Classes and loadouts
   'kit.title': 'Loadouts',
+  'kit.preview': 'Soldier preview',
   'kit.done': 'Done',
   'kit.locked': '🔒 Locked in for this campaign.',
   'kit.reset': 'Reset this class',

@@ -32,13 +32,13 @@ that the catalog can store independently of class and item IDs.
 | Visible accessory | `medkit` |
 | Equipment icon | `medkit`, `frag_grenade`, `binoculars`, `gear_placeholder` |
 
-Populate `SoldierView.loadoutArt` from the soldier's effective deployed loadout. Resolve it
-independently for each live soldier, teammate or echo, using recorded values when replaying.
-When a soldier swaps to a sidearm, resolve the artwork for the item currently in hand.
-Existing views can omit `loadoutArt`. An unknown ID or unavailable layer uses the existing role
-sprite. A missing accessory layer is skipped. The renderer caches assembled textures by armor,
-weapon, faction and visible accessory. Shared texture pages let the renderer draw the assembled
-figures in the same batch.
+The loadout menu and battlefield share `artForLoadout`. Rifle, SMG and shield loadouts
+use the modular layers, and medkits add a visible pack. The SMG uses the available drum
+sprite. Weapons without modular art keep their original full figure. Recorded soldiers
+derive art from their recorded kit ID. Soldier views may provide an explicit
+`loadoutArt` override for review fixtures. Unknown IDs and missing required layers use
+the role sprite. A missing accessory layer is skipped. The renderer caches assembled textures by armor, weapon, faction
+and visible accessory. Shared texture pages draw the assembled figures in the same batch.
 
 For grid tiles, resolve the PNG with `optionalAssetUrl(loadoutIconKey(id))`. Unknown IDs use the
 generic supply-crate illustration. Keep the item's own text label visible. If the placeholder
@@ -54,11 +54,11 @@ image is unavailable, the label still identifies the tile.
 3. Check the result at `/?scene=gallery&loadout=1` and at phone width. The gallery exercises
    all nine pilot armor/weapon pairings, a rotating soldier that cycles weapons,
    ally/echo/enemy styling, a shield, ghillie clothing and the legacy fallback.
-   Its header shows the grid icons at 32 px.
+   Its header shows the grid icons at 32 px. Open Loadouts from `/?scene=campaign` to check
+   the interactive preview as equipment changes.
 4. Edit the layered PNGs in place. Use the original sprites in `assets/miniatures` as the reference
    for scale, paint, silhouette and grip position.
 
-
 The assembled figures can be reused by all six classes. Class-specific body shapes, additional accessories,
-held sidearms and the remaining catalog icons are follow-up artwork. The arena, campaign,
-recording and multiplayer wiring depend on the effective loadout data in #83.
+held sidearms and the remaining catalog icons are follow-up artwork. The preview reflects equipment at deployment. Gear with no visible layer
+keeps its existing tile and description.

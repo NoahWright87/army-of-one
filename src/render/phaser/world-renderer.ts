@@ -1,4 +1,4 @@
-import { LOADOUT_FIT_PX } from '../../content/loadout-art';
+import { artForLoadout, LOADOUT_FIT_PX, type SoldierLoadoutArt } from '../../content/loadout-art';
 import { loadoutFrame } from './loadout-texture';
 import type { SoldierView } from '../../sim/view';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
@@ -39,6 +39,7 @@ import {
 } from '../../content/explosions';
 import { ICON_ROLES, roleIconDocument } from '../../content/role-icons';
 import type { BaseRoleId, RoleId } from '../../contracts/mission';
+import { parseKit, type Loadout } from '../../content/loadouts';
 import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { str, strDynamic } from '../../content/strings';
@@ -88,6 +89,18 @@ import type { SoundBank } from './sound-bank';
 import { FogLayer, type Beacon } from '../fog/fog-layer';
 import { eyeOf } from '../fog/fog-model';
 import { visionRange, type Eye } from '../../sim/world/vision';
+
+// The kit decoder already shares and bounds its cache. Entries can be collected with decoded kits.
+const kitArt = new WeakMap<Loadout, SoldierLoadoutArt | null>();
+function artForRole(id: RoleId | undefined): SoldierLoadoutArt | undefined {
+  const kit = parseKit(id);
+  if (!kit) return undefined;
+  const cached = kitArt.get(kit);
+  if (cached !== undefined) return cached ?? undefined;
+  const art = artForLoadout(kit);
+  kitArt.set(kit, art ?? null);
+  return art;
+}
 
 /** Role icon textures rasterised from the shared tactical SVGs in content/role-icons. */
 const ROLE_ICON_PX = 64;
@@ -1501,10 +1514,11 @@ export class WorldRenderer {
         (pose?.severity ?? 0) >= 2 ||
         (!!pose && s.deathTick === undefined && isExplosiveDeath(s.deathCause));
       const vBody = driveOf(DEFAULT_TUNING, s.roleId)?.bodyRadius ?? 0;
-      const modular =
-        s.alive && vBody === 0 && !vehicle && s.loadoutArt
-          ? loadoutFrame(this.scene.textures, s.loadoutArt, s.role === 'enemy' ? 'enemy' : 'ally')
-          : undefined;
+      const art =
+        s.alive && vBody === 0 && !vehicle ? (s.loadoutArt ?? artForRole(s.roleId)) : undefined;
+      const modular = art
+        ? loadoutFrame(this.scene.textures, art, s.role === 'enemy' ? 'enemy' : 'ally')
+        : undefined;
       const figureFit = modular ? LOADOUT_FIT_PX : mini ? fitPx(mini) : 0;
       const texture = scattered
         ? 'fx_blast_remains'
