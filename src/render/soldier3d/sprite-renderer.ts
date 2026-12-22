@@ -34,6 +34,12 @@ const LAYER_PARTS: Record<SoldierLayer, readonly RigPart[]> = {
 };
 const PARTS: readonly RigPart[] = ['body', 'arms', 'vest', 'gun', 'helmet'];
 
+/** What part of the ground a sprite shows. */
+export type SpriteFrame = Pick<SoldierPose, 'canvas' | 'pivot'> & {
+  /** Height of the lowest thing to draw, if it is below the ground. */
+  low?: number;
+};
+
 export interface SpriteLayer {
   color: ImageData;
   mask: ImageData;
@@ -68,42 +74,39 @@ export class SoldierSpriteRenderer {
   }
 
   /**
-   * One layer on its own. The body hides what is behind it, because every combination has one
-   * (helmets always go on top); other kit is left out so any piece can be swapped without re-rendering the rest.
+   * One layer on its own. The body hides what is behind it, because every combination has one;
+   * other kit is left out so any piece can be swapped without re-rendering the rest. The arms are
+   * in the weapon layer, and stay when the soldier is not `armed`.
    */
-  layer(pose: SoldierPose, layer: SoldierLayer): SpriteLayer {
-    return this.render(
-      pose,
-      LAYER_PARTS[layer],
-      layer === 'body' || layer === 'helmet' ? [] : ['body'],
-    );
+  layer(frame: SpriteFrame, layer: SoldierLayer, armed = true): SpriteLayer {
+    return this.render(frame, partsOf(layer, armed), layer === 'body' ? [] : ['body']);
   }
 
-  /** The whole soldier in one go: what the stacked layers should look like. */
-  whole(pose: SoldierPose, layers: readonly SoldierLayer[]): SpriteLayer {
+  /** The soldier drawn in one go, wearing `layers`. */
+  whole(frame: SpriteFrame, layers: readonly SoldierLayer[], armed = true): SpriteLayer {
     return this.render(
-      pose,
-      layers.flatMap((l) => LAYER_PARTS[l]),
+      frame,
+      layers.flatMap((l) => partsOf(l, armed)),
       [],
     );
   }
 
   private render(
-    pose: SoldierPose,
+    frame: SpriteFrame,
     drawn: readonly RigPart[],
     hiding: readonly RigPart[],
   ): SpriteLayer {
     const home = this.rig.root.parent;
     const visible = PARTS.map((part) => this.rig.parts[part].map((o) => o.visible));
     this.scene.add(this.rig.root);
-    const size = pose.canvas * OVERSAMPLE;
+    const size = frame.canvas * OVERSAMPLE;
     this.gl.setSize(size, size, false);
     this.copy.canvas.width = this.copy.canvas.height = size;
-    const half = pose.canvas / 2 / SPRITE_PX_PER_METER;
+    const half = frame.canvas / 2 / SPRITE_PX_PER_METER;
     Object.assign(this.camera, { left: -half, right: half, top: half, bottom: -half });
-    this.camera.position.set(pose.pivot[0], DEPTH_METERS - 0.1, pose.pivot[1]);
+    this.camera.position.set(frame.pivot[0], DEPTH_METERS - 0.1 + (frame.low ?? 0), frame.pivot[1]);
     this.camera.up.set(0, 0, -1);
-    this.camera.lookAt(pose.pivot[0], 0, pose.pivot[1]);
+    this.camera.lookAt(frame.pivot[0], -10, frame.pivot[1]);
     this.camera.updateProjectionMatrix();
     for (const part of PARTS) this.rig.show(part, drawn.includes(part) || hiding.includes(part));
 
@@ -147,6 +150,10 @@ export class SoldierSpriteRenderer {
     this.copy.drawImage(this.gl.domElement, 0, 0);
     return this.copy.getImageData(0, 0, width, height);
   }
+}
+
+function partsOf(layer: SoldierLayer, armed: boolean): readonly RigPart[] {
+  return LAYER_PARTS[layer].filter((part) => armed || part !== 'gun');
 }
 
 function toImage(p: Pixels): ImageData {

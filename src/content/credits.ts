@@ -13,11 +13,11 @@ export interface Credit {
 
 export const CREDITS: readonly Credit[] = [
   {
-    work: 'Universal Animation Library (mannequin)',
+    work: 'Universal Animation Library',
     by: 'Quaternius',
     license: 'CC0 1.0',
     url: 'https://quaternius.com/packs/universalanimationlibrary.html',
-    use: 'The 3D body that soldier sprites are rendered from',
+    use: 'The 3D body and movements that soldier sprites are rendered from',
   },
   {
     work: 'three.js',

@@ -7,12 +7,21 @@ import {
   Quaternion,
   SkinnedMesh,
   Vector3,
+  type AnimationClip,
   type BufferGeometry,
+  type Interpolant,
   type Object3D,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import animationsUrl from '../../../assets/models/quaternius/animations.glb?url';
 import mannequinUrl from '../../../assets/models/quaternius/mannequin.glb?url';
-import type { Facing, LegPose, SoldierPose } from '../../content/soldier-poses';
+import { SOLDIER_CLIPS, type SoldierClipId } from '../../content/soldier-clips';
+import {
+  SOLDIER_POSES,
+  type Facing,
+  type LegPose,
+  type SoldierPose,
+} from '../../content/soldier-poses';
 import {
   PAINT,
   buildHelmet,
@@ -34,7 +43,16 @@ const BACK = new Vector3(-1, 0, 0);
 interface Rest {
   at: Vector3;
   turn: Quaternion;
+  local: { position: Vector3; quaternion: Quaternion };
 }
+
+interface Clip {
+  seconds: number;
+  tracks: { bone: Bone; part: 'position' | 'quaternion'; at: Interpolant }[];
+}
+
+/** Room past the outermost joint for hands, boots, helmet and gear, in metres. */
+const BULK = 0.24;
 
 export class SoldierRig {
   readonly root = new Group();
@@ -51,12 +69,20 @@ export class SoldierRig {
   private readonly helmet = buildHelmet();
   private readonly vestKit = buildVestKit();
 
+  private readonly clips = new Map<string, Clip>();
+  /** Where the rifle sits relative to the chest joint when standing. */
+  private readonly carry = new Vector3();
+
   static async load(): Promise<SoldierRig> {
-    const gltf = await new GLTFLoader().loadAsync(mannequinUrl);
-    return new SoldierRig(gltf.scene);
+    const loader = new GLTFLoader();
+    const [body, moves] = await Promise.all([
+      loader.loadAsync(mannequinUrl),
+      loader.loadAsync(animationsUrl),
+    ]);
+    return new SoldierRig(body.scene, moves.animations);
   }
 
-  private constructor(model: Group) {
+  private constructor(model: Group, animations: readonly AnimationClip[]) {
     // The model faces +z; soldiers face +x.
     const facing = new Group();
     facing.rotation.y = Math.PI / 2;
@@ -72,6 +98,7 @@ export class SoldierRig {
         this.rest.set(o.name, {
           at: o.getWorldPosition(new Vector3()),
           turn: o.getWorldQuaternion(new Quaternion()),
+          local: { position: o.position.clone(), quaternion: o.quaternion.clone() },
         });
       }
     });
@@ -81,6 +108,19 @@ export class SoldierRig {
     this.parts.gun.push(this.gun.object);
     this.parts.helmet.push(this.helmet);
     this.parts.vest.push(this.vestKit);
+
+    for (const { name, duration, tracks } of animations)
+      this.clips.set(name, {
+        seconds: duration,
+        tracks: tracks.map((track) => {
+          const [bone, part] = track.name.split('.') as [string, 'position' | 'quaternion'];
+          // Added by three.js at run time, but missing from its types.
+          const { createInterpolant } = track as unknown as { createInterpolant(): Interpolant };
+          return { bone: this.bone(bone), part, at: createInterpolant.call(track) };
+        }),
+      });
+    this.apply(SOLDIER_POSES.standing);
+    this.carry.copy(vec(SOLDIER_POSES.standing.gun.at)).sub(this.at('spine_03'));
   }
 
   /**
@@ -141,26 +181,79 @@ export class SoldierRig {
     for (const o of this.parts[part]) o.visible = visible;
   }
 
+  /** Every bone back to the T-pose, so nothing is left over from the last pose. */
+  private reset(): void {
+    for (const [name, bone] of this.bones) {
+      const { position, quaternion } = this.restOf(name).local;
+      bone.position.copy(position);
+      bone.quaternion.copy(quaternion);
+    }
+    this.root.updateMatrixWorld(true);
+  }
+
+  clipSeconds(id: SoldierClipId): number {
+    return this.clip(id).seconds;
+  }
+
+  /** Strike the pose a clip has at `seconds`, with both hands on the rifle if `armed`. */
+  applyClip(id: SoldierClipId, seconds: number, armed: boolean): void {
+    this.reset();
+    const clip = this.clip(id);
+    const time = Math.min(Math.max(seconds, 0), clip.seconds);
+    for (const { bone, part, at } of clip.tracks) {
+      bone[part].fromArray(at.evaluate(time) as unknown as number[]);
+      if (part === 'quaternion') bone.quaternion.normalize();
+    }
+    this.root.updateMatrixWorld(true);
+    if (armed) this.holdRifle(SOLDIER_CLIPS[id].rifle === 'aim');
+    this.wearHeadAndVest(this.turnOf('Head'), this.turnOf('spine_03'));
+    this.root.updateMatrixWorld(true);
+  }
+
+  private holdRifle(aim: boolean): void {
+    const standing = SOLDIER_POSES.standing;
+    const ready = facingTurn(standing.chest);
+    if (aim) this.setTorso(this.turnOf('pelvis'), ready, facingTurn(standing.head));
+    // How far the chest has turned from the standing pose; the gun turns with it.
+    const swing = this.turnOf('spine_03').multiply(ready.invert());
+    const gun = this.gun.object;
+    gun.position.copy(this.carry).applyQuaternion(swing).add(this.at('spine_03'));
+    gun.quaternion.copy(swing).multiply(basis(vec(standing.gun.forward), UP));
+    this.arm('r', this.gun.trigger, vec(standing.elbows.right).applyQuaternion(swing));
+    this.arm('l', this.gun.support, vec(standing.elbows.left).applyQuaternion(swing));
+  }
+
+  /**
+   * The room a clip needs, in metres: how far it gets from the origin along the ground, and its
+   * lowest point (swimmers hang below the ground).
+   */
+  clipRoom(id: SoldierClipId, armed: boolean): { reach: number; low: number } {
+    let reach = 0;
+    let low = 0;
+    const steps = Math.ceil(this.clipSeconds(id) * 12);
+    for (let i = 0; i <= steps; i++) {
+      this.applyClip(id, (i / steps) * this.clipSeconds(id), armed);
+      for (const name of this.bones.keys()) {
+        const { x, y, z } = this.at(name);
+        low = Math.min(low, y - BULK / 2);
+        reach = Math.max(reach, Math.abs(x) + BULK, Math.abs(z) + BULK);
+      }
+      if (!armed) continue;
+      const muzzle = new Vector3(0.48, 0, 0).applyMatrix4(this.gun.object.matrixWorld);
+      reach = Math.max(reach, Math.abs(muzzle.x), Math.abs(muzzle.z));
+    }
+    return { reach, low };
+  }
+
   apply(pose: SoldierPose): void {
+    this.reset();
     const chest = facingTurn(pose.chest);
     const pelvis = facingTurn(pose.pelvis);
     const head = facingTurn(pose.head);
     this.place('pelvis', vec(pose.pelvis.at));
     this.setTurn('pelvis', pelvis);
-    this.setTurn('spine_01', pelvis.clone().slerp(chest, 1 / 3));
-    this.setTurn('spine_02', pelvis.clone().slerp(chest, 2 / 3));
-    this.setTurn('spine_03', chest);
-    this.setTurn('neck_01', chest.clone().slerp(head, 0.5));
-    this.setTurn('Head', head);
-    this.setTurn('clavicle_l', chest);
-    this.setTurn('clavicle_r', chest);
-
-    this.helmet.quaternion.copy(head);
-    this.helmet.position
-      .copy(this.at('Head'))
-      .add(new Vector3(0.015, 0.125, 0).applyQuaternion(head));
-    this.vestKit.quaternion.copy(chest);
-    this.vestKit.position.copy(this.at('spine_03'));
+    this.setTorso(pelvis, chest, head);
+    this.wearHeadAndVest(head, chest);
 
     this.leg('l', pose.legs.left);
     this.leg('r', pose.legs.right);
@@ -171,6 +264,25 @@ export class SoldierRig {
     this.arm('r', this.gun.trigger, vec(pose.elbows.right));
     this.arm('l', this.gun.support, vec(pose.elbows.left));
     this.root.updateMatrixWorld(true);
+  }
+
+  private setTorso(pelvis: Quaternion, chest: Quaternion, head: Quaternion): void {
+    this.setTurn('spine_01', pelvis.clone().slerp(chest, 1 / 3));
+    this.setTurn('spine_02', pelvis.clone().slerp(chest, 2 / 3));
+    this.setTurn('spine_03', chest);
+    this.setTurn('neck_01', chest.clone().slerp(head, 0.5));
+    this.setTurn('Head', head);
+    this.setTurn('clavicle_l', chest);
+    this.setTurn('clavicle_r', chest);
+  }
+
+  private wearHeadAndVest(head: Quaternion, chest: Quaternion): void {
+    this.helmet.quaternion.copy(head);
+    this.helmet.position
+      .copy(this.at('Head'))
+      .add(new Vector3(0.015, 0.125, 0).applyQuaternion(head));
+    this.vestKit.quaternion.copy(chest);
+    this.vestKit.position.copy(this.at('spine_03'));
   }
 
   /** World position of a joint, for checks and (later) pose handles. */
@@ -239,6 +351,18 @@ export class SoldierRig {
     const parent = bone.parent!.getWorldQuaternion(new Quaternion()).invert();
     bone.quaternion.copy(parent.multiply(worldTurn.clone().multiply(this.restOf(name).turn)));
     bone.updateMatrixWorld(true);
+  }
+
+  /** How far a bone has turned from its rest pose, in world axes. */
+  private turnOf(name: string): Quaternion {
+    const now = this.bone(name).getWorldQuaternion(new Quaternion());
+    return now.multiply(this.restOf(name).turn.clone().invert());
+  }
+
+  private clip(id: SoldierClipId): Clip {
+    const clip = this.clips.get(id);
+    if (!clip) throw new Error(`The animation file has no clip "${id}"`);
+    return clip;
   }
 
   /** Bend a finger joint from where its hand has carried it. */

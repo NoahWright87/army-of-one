@@ -1,5 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { SOLDIER_CLIP_IDS, frameTimes, sheetFrameSize } from '../../content/soldier-clips';
 import { SOLDIER_LAYERS, SOLDIER_POSES } from '../../content/soldier-poses';
 import { inkOutline, shrink, snapMask, type Pixels } from './ink';
 import { bendLimb, turn } from './pose-math';
@@ -64,4 +66,26 @@ describe('sprite ink', () => {
 it('every pose stacks every layer once', () => {
   for (const pose of Object.values(SOLDIER_POSES))
     expect([...pose.layers].sort()).toEqual([...SOLDIER_LAYERS].sort());
+});
+
+describe('animations', () => {
+  it('lists exactly the clips in the animation file', () => {
+    const file = readFileSync('assets/models/quaternius/animations.glb');
+    const header = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as {
+      animations: { name: string }[];
+    };
+    expect(header.animations.map((a) => a.name).sort()).toEqual([...SOLDIER_CLIP_IDS].sort());
+  });
+
+  it('samples loops without repeating the first frame, and others to the end', () => {
+    expect(frameTimes(1, 4, true)).toEqual([0, 0.25, 0.5, 0.75]);
+    expect(frameTimes(1, 5, false)).toEqual([0, 0.25, 0.5, 0.75, 1]);
+    expect(frameTimes(0.05, 8, false)).toEqual([0, 0.05]);
+  });
+
+  it('picks the smallest frame that fits', () => {
+    expect(sheetFrameSize(60)).toBe(128);
+    expect(sheetFrameSize(65)).toBe(192);
+    expect(sheetFrameSize(999)).toBe(384);
+  });
 });

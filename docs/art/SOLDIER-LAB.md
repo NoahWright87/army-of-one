@@ -30,8 +30,32 @@ soldier fits the usual 128×128 canvas with the helmet on the center. **A prone 
 prone layers can be used. The sprites face +x, and masks use the red / green channels as primary /
 secondary, like the modular loadout art.
 
+## Animations and sprite sheets
+
+The lab plays the 42 animations in `src/content/soldier-clips.ts` and turns them into sprite sheets
+at 8, 12 or 16 frames a second. **Save sheet** gives the soldier drawn whole in the gear he has on,
+the paint mask, and a JSON file with the frame size, count and speed (the numbers Phaser's
+spritesheet loader needs). **Save each layer** makes one sheet per layer, for swapping gear. In bulk:
+
+```
+npm run render:soldiers -- --clips Walk_Loop,Roll   # or --clips all (several minutes)
+```
+
+Frames are 128, 192, 256 or 384 px square, whichever is the smallest that fits the whole animation,
+always at the same 100 px per metre with the soldier's feet around the center.
+
+The pack has no rifle animations. With the rifle on, the rig keeps both hands on it and takes the
+rest of the body from the clip; the `rifle` field says whether the gun stays pointed ahead (`aim`)
+or moves with the chest (`carry`). Pistol, sword and similar clips play with empty hands.
+
+Layers are stacked in a fixed order, which suits an upright soldier. In clips that turn him over
+(Roll, Death01, swimming), use the whole-soldier sheet.
+
 ## The body
 
-`assets/models/quaternius/mannequin.glb` is the mannequin from Quaternius's Universal Animation
-Library (CC0, license beside it) with the animations removed. The copy came from a GitHub mirror of
-the pack (`tilakpatell/tilakverse-assets`).
+`assets/models/quaternius/` holds the mannequin and animations from the **free (Standard) edition** of
+Quaternius's Universal Animation Library (CC0, license beside them), split into two files and slimmed
+down: `mannequin.glb` without animations, `animations.glb` without the body, finger tips or scaling.
+The official site couldn't be reached when they were added, so they came from a copy at
+`github.com/Code430Packs/Art-Sources` (release `ual1-standard-v1`). The paid edition has 120+ clips
+on the same skeleton, including crawling and strafing in every direction.
