@@ -243,14 +243,27 @@ describe('putting it out', () => {
 });
 
 describe('weapons', () => {
-  it('a Molotov bursts into a pool of fire where it lands', () => {
+  it('a Molotov lights a small spot, and its fire flies outward from there', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 200, y: 500 }, { roleId: 'molotov' });
-    const evs = run(w, seconds(1.5), { [id]: { ...idle(), fire: true, aimDistance: 300 } });
+    const throwing = { [id]: { ...idle(), fire: true, aimDistance: 300 } };
+    const evs = [];
+    while (!ofKind(evs, 'molotovBroke').length && w.state.tick < 120) {
+      evs.push(...run(w, 1, throwing));
+    }
+    const spot = cells(w);
+    expect(spot).toBeLessThan(8);
+    expect(w.state.fireGlobs).toHaveLength(T.molotov.globs);
+    const quarters = new Set(w.state.fireGlobs!.map((g) => Math.floor((g.angle * 2) / Math.PI)));
+    expect(quarters.size).toBeGreaterThan(2);
+    // Nothing lights up on the way: the first ones have yet to land.
+    run(w, 6);
+    expect(cells(w)).toBeLessThanOrEqual(spot);
+    run(w, seconds(T.molotov.globSeconds));
+    expect(w.state.fireGlobs).toHaveLength(0);
     expect(ofKind(evs, 'molotovBroke')).toHaveLength(1);
     expect(ofKind(evs, 'grenadeExploded')).toHaveLength(0);
-    expect(heatAt(w, C)).toBeGreaterThan(50);
-    expect(cells(w)).toBeGreaterThan(15);
+    expect(cells(w)).toBeGreaterThan(spot + 4);
   });
 
   it('a flamethrower burns whoever it reaches and leaves the ground alight', () => {
@@ -259,12 +272,34 @@ describe('weapons', () => {
     const near = soldierAt(w, { x: 350, y: 500 });
     const fuelled = getSoldier(w, id).hp;
     const far = soldierAt(w, { x: 700, y: 500 });
-    run(w, seconds(1), { [id]: { ...idle(), fire: true } });
+    run(w, seconds(1.5), { [id]: { ...idle(), fire: true } });
     expect(getSoldier(w, near).hp).toBeLessThan(HP * 0.6);
     expect(getSoldier(w, near).burning).toBeGreaterThan(0.5);
     expect(getSoldier(w, far).hp).toBe(HP);
     expect(heatAt(w, { x: 350, y: 500 })).toBeGreaterThan(40);
     expect(getSoldier(w, id).hp).toBe(fuelled);
+  });
+
+  it('its fuel lands here and there along a thin line, and burns only where it lands', () => {
+    const w = world(arena(paint('C')));
+    const id = soldierAt(w, { x: 200, y: 500 }, { roleId: 'flamethrower' });
+    const spray = { [id]: { ...idle(), fire: true } };
+    const { range, shortestShare, halfAngle, flightSeconds } = T.flame;
+    run(w, seconds(flightSeconds) - 2, spray);
+    expect(w.state.fireGlobs!.length).toBeGreaterThan(4);
+    expect(cells(w)).toBe(0); // still in the air
+    run(w, seconds(1.5), spray);
+    const cols = Math.ceil(1000 / F.cell);
+    const at = Object.keys(w.state.fire!.cells).map((k) => ({
+      x: ((Number(k) % cols) + 0.5) * F.cell - 200,
+      y: (Math.floor(Number(k) / cols) + 0.5) * F.cell - 500,
+    }));
+    for (const p of at) {
+      expect(p.x).toBeGreaterThan(range * shortestShare - F.cell);
+      expect(p.x).toBeLessThan(range + F.cell);
+      expect(Math.abs(p.y)).toBeLessThan(range * Math.sin(halfAngle) + F.cell * 1.5);
+    }
+    expect(Math.max(...at.map((p) => p.x)) - Math.min(...at.map((p) => p.x))).toBeGreaterThan(120);
   });
 
   it('its jet stops at a wall', () => {
@@ -274,6 +309,7 @@ describe('weapons', () => {
     run(w, seconds(1), { [id]: { ...idle(), fire: true } });
     expect(getSoldier(w, behind).hp).toBe(HP);
     expect(heatAt(w, { x: 330, y: 500 })).toBe(0);
+    expect(heatAt(w, { x: 280, y: 500 })).toBeGreaterThan(0); // at the foot of it
   });
 
   it('ordinary blasts leave a little fire, the fire weapons a lot', () => {
@@ -281,12 +317,9 @@ describe('weapons', () => {
     blastFire(blast, 'grenade', 'k', C, T.grenade.blastRadius);
     expect(total(blast)).toBeGreaterThan(0);
     const molotov = world(arena());
-    pourFire(molotov, C, {
-      radius: T.molotov.poolRadius,
-      heat: T.molotov.poolHeat,
-      edgeShare: T.molotov.edgeShare,
-    });
-    expect(total(molotov)).toBeGreaterThan(total(blast) * 10);
+    const id = soldierAt(molotov, { x: 200, y: 500 }, { roleId: 'molotov' });
+    run(molotov, seconds(1.6), { [id]: { ...idle(), fire: true, aimDistance: 300 } });
+    expect(total(molotov)).toBeGreaterThan(total(blast) * 6);
 
     const thrown = world(arena());
     throwGrenade(thrown, 'S9', { x: 300, y: 500 }, 0, 200);

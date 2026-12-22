@@ -9,6 +9,7 @@ import type { Vec2 } from './core/vec';
 import { soldierAttack } from './combat/weapons';
 import { stepGrenades } from './entities/grenade';
 import { stepRockets } from './entities/rocket';
+import { stepFireGlobs } from './entities/fire-glob';
 import { stepDrums } from './entities/drum';
 import { stepRunOver } from './entities/run-over';
 import { spawnSquads, stepAi } from './ai/brain';
@@ -386,6 +387,7 @@ export function step(
   stepGrenades(world);
   stepRockets(world);
   stepBullets(world); // (PHASE17) [D145]
+  stepFireGlobs(world); // (PHASE26)
   stepTraffic(world);
   stepBridges(world);
   stepFire(world); // (PHASE26) [D223]
@@ -488,6 +490,17 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       by: b.shot.by,
       weapon: b.shot.weapon,
     })),
+    ...(st.fireGlobs?.length
+      ? {
+          fireGlobs: st.fireGlobs.map((g) => ({
+            id: g.id,
+            x: g.x,
+            y: g.y,
+            flown: g.travelled / g.distance,
+            ...(g.ignoreId === undefined ? { splash: true as const } : {}),
+          })),
+        }
+      : {}),
     rockets: (st.rockets ?? []).map((r) => ({
       kind: 'rocket' as const,
       id: r.id,

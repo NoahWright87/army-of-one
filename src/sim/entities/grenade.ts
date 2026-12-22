@@ -25,6 +25,7 @@ import { circleOverlapsRect } from '../world/collision';
 import { blastCover, canFireOver, coverStops, standingCover } from '../world/cover';
 import { blastFire, pourFire } from '../world/fire';
 import type { Rect } from '../world/map';
+import { launchGlob, rollBetween } from './fire-glob';
 import type { BlastEvent } from '../events';
 
 export interface GrenadeEntity {
@@ -313,9 +314,27 @@ function shatter(world: World, g: GrenadeEntity): void {
     by: g.by,
     x: c.x,
     y: c.y,
-    radius: mt.poolRadius,
+    radius: mt.globTo,
   });
-  pourFire(world, c, { radius: mt.poolRadius, heat: mt.poolHeat, edgeShare: mt.edgeShare }, g.by);
+  const { centerRadius: radius, centerHeat: heat, edgeShare } = mt;
+  pourFire(world, c, { radius, heat, edgeShare }, g.by);
+  // The rest flies outward, every glob its own way ([D222]).
+  for (let k = 0; k < mt.globs; k++) {
+    const key = `${g.id}:splash${k}`;
+    launchGlob(
+      world,
+      {
+        by: g.by,
+        from: c,
+        angle: hash01(`${key}:a`) * 2 * Math.PI,
+        distance: rollBetween(`${key}:d`, mt.globFrom, mt.globTo),
+        heat: mt.globHeat,
+        damage: 0,
+        catch: mt.globCatch,
+      },
+      mt.globSeconds,
+    );
+  }
 }
 
 /** Blast + fragments at the grenade's position. */

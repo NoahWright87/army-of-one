@@ -66,6 +66,12 @@ const BRIDGE_X: [number, number] = [CX - 60, CX + 60];
 const BUNKER_GAP: [number, number] = [CX - 170, CX + 170];
 const CHANNEL_X: [number, number] = [400, 1200];
 
+const drum = (id: string, cx: number, cy: number): CoverDef => ({
+  id,
+  rect: { x: cx - 15, y: cy - 15, w: 30, h: 30 },
+  material: 'drum',
+});
+
 /** A sandbag line: blocks movement, half cover against shots ([D32]). */
 const bags = (id: string, cx: number, y: number, w: number): CoverDef => ({
   id,
@@ -98,7 +104,7 @@ function truckPatrol(id: string, from: number): SquadDef {
 
 export const MISSION_03: MapDef = {
   id: 'mission-03',
-  rev: 1,
+  rev: 2, // (PHASE26) oil drums
   nameKey: 'map.mission03.name',
   width: M3_W,
   height: M3_H,
@@ -139,6 +145,11 @@ export const MISSION_03: MapDef = {
     // First turret line: sandbags inside range (duck behind them, fire over them).
     bags('m3-bags-line-w', CX - 180, M3.lineCoverY, 160),
     bags('m3-bags-line-e', CX + 180, M3.lineCoverY, 160),
+    // (PHASE26, [D226]) Oil drums by the enemy's posts: at the first line, and inside the gate.
+    drum('m3-drum-line-1', 574, M3.turretLineY - 118),
+    drum('m3-drum-line-2', 612, M3.turretLineY - 104),
+    drum('m3-drum-gate-1', 632, M3.gateWallY - 150),
+    drum('m3-drum-gate-2', 968, M3.gateWallY - 150),
   ],
   water: [
     // Canal below the nest; the drawbridge spans the gap.

@@ -396,7 +396,7 @@ export class AutoAimInput implements InputSource {
           : weapon === 'grenade'
             ? tuning.grenade.blastRadius * 1.5
             : weapon === 'molotov'
-              ? tuning.molotov.poolRadius
+              ? tuning.molotov.globTo
               : 0;
     if (fire && blast > 0 && friendlyInBlast(view, aimAt, blast + tuning.soldier.hitboxRadius)) {
       fire = false;

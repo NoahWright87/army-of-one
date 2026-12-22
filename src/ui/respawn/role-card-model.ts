@@ -190,24 +190,27 @@ function rawLethality(t: Tuning, roleId: RoleId): Raw {
     // (PHASE26) Fire: what standing in the flames costs, a second at a time.
     case 'molotov': {
       const m = t.molotov;
-      const full = (t.fire.soldier.damagePerSecond * m.poolHeat) / t.fire.maxHeat;
+      const inHeat = (heat: number) => (t.fire.soldier.damagePerSecond * heat) / t.fire.maxHeat;
+      const full = inHeat(m.centerHeat);
+      const low = inHeat(m.globHeat);
       return {
-        dps: { min: full * m.edgeShare, max: full },
+        dps: { min: low, max: full },
         range: { min: m.minRange, max: m.maxRange },
         spread: m.movingSpread / 2,
         explosive: true,
-        detail: { low: full * m.edgeShare, high: full, every: 1, kind: 'blast' },
+        detail: { low, high: full, every: 1, kind: 'blast' },
       };
     }
     case 'flame': {
       const f = t.flame;
-      const low = f.damagePerSecond / 2;
+      const full = (f.globs * f.globDamage) / f.cooldownSeconds;
+      const low = full / 2;
       return {
-        dps: { min: low, max: f.damagePerSecond },
+        dps: { min: low, max: full },
         range: { min: 0, max: f.range },
         spread: f.halfAngle / 2,
         explosive: false,
-        detail: { low, high: f.damagePerSecond, every: 1, kind: 'falloff' },
+        detail: { low, high: full, every: 1, kind: 'falloff' },
       };
     }
     case 'rocket': {

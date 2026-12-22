@@ -87,7 +87,7 @@ export type SimEvent =
       /** (PHASE26) A Molotov. */
       molotov?: true;
     }
-  /** (PHASE26) A Molotov broke and spilt its fire. */
+  /** (PHASE26) A Molotov broke; its fire flies up to `radius` out. */
   | {
       kind: 'molotovBroke';
       tick: Tick;
@@ -105,8 +105,6 @@ export type SimEvent =
       fromX: number;
       fromY: number;
       angle: number;
-      /** How far the middle of the jet got. */
-      reach: number;
     }
   /** (PHASE26, [D226]) An oil drum went up. */
   | {

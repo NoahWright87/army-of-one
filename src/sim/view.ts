@@ -318,6 +318,11 @@ export interface WorldView {
     by?: string;
     weapon?: string;
   }[];
+  /**
+   * (PHASE26) Burning fuel in the air: `flown` is how far along its flight it is (0..1); `splash`
+   * is a broken Molotov's (it arcs), the rest a Flamethrower's stream. Absent: none.
+   */
+  fireGlobs?: { id: string; x: number; y: number; flown: number; splash?: true }[];
   /** (PHASE12-b) Ids of destroyed cover pieces ([Q40]). */
   coverDestroyed?: string[];
   /**

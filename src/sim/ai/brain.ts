@@ -1668,7 +1668,7 @@ function friendInBlast(world: World, s: SoldierState, at: Vec2): boolean {
       : w === 'rocket' || w === 'shell'
         ? t[w].blastRadius
         : w === 'molotov'
-          ? t.molotov.poolRadius
+          ? t.molotov.globTo
           : t.grenade.blastRadius;
   const r = tac ? blast * tac.friendlyBlastShare : 110;
   return world.state.soldiers.some(
@@ -2962,7 +2962,8 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       if (fire && tac?.potShots && !s.drive && !clearLane(world, s, live, weapon)) fire = false;
     } else if (weapon === 'flame') {
       // (PHASE26) Only when it reaches, and not over a squadmate.
-      fire = d <= world.tuning.flame.range && !friendInFlame(world, s, aim, d);
+      const ft = world.tuning.flame;
+      fire = d <= ft.range * ft.aiRangeShare && !friendInFlame(world, s, aim, d);
     } else {
       // Grenadier: don't throw onto its own squad. Fire throws (PHASE18, [D159]).
       const allyNear = friendInBlast(world, s, live);

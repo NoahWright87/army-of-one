@@ -124,7 +124,7 @@ function patrol(id: string, loop: readonly { x: number; y: number }[], from: num
 
 export const MISSION_05: MapDef = {
   id: 'mission-05',
-  rev: 3,
+  rev: 4, // (PHASE26) oil drums
   nameKey: 'map.mission05.name',
   width: M5_W,
   height: M5_H,
@@ -186,6 +186,25 @@ export const MISSION_05: MapDef = {
     cover('m5-fuel-e', 'sandbags', M5_W - 480, M5.fuelY + 40, 180),
     cover('m5-fuel-c1', 'crate', CX - 300, M5.fuelY - 160, 60, 60),
     cover('m5-fuel-c2', 'crate', CX + 300, M5.fuelY - 160, 60, 60),
+    // (PHASE26, [D226]) What the fuel farm keeps: two stacks of oil drums among the guards.
+    ...[-1, 1].flatMap((side) =>
+      [
+        [176, -190],
+        [212, -190],
+        [194, -154],
+      ].map(([x, y], i) =>
+        cover(
+          `m5-drum-fuel-${side < 0 ? 'w' : 'e'}${i + 1}`,
+          'drum',
+          CX + side * x!,
+          M5.fuelY + y!,
+          30,
+          30,
+        ),
+      ),
+    ),
+    cover('m5-drum-cp-w', 'drum', 476, M5.checkpointY - 72, 30, 30),
+    cover('m5-drum-cp-e', 'drum', M5_W - 476, M5.checkpointY - 72, 30, 30),
     // Checkpoint crates.
     cover('m5-cp-c1', 'crate', 420, M5.checkpointY - 60, 60, 60),
     cover('m5-cp-c2', 'crate', 540, M5.checkpointY + 40, 60, 60),

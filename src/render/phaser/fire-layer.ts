@@ -13,7 +13,7 @@ import { DEPTH } from '../depth';
 const FLAME = 'aoo-flame';
 const EMBER = 'aoo-embers';
 const GLOW = 'aoo-fire-glow';
-/** A jet keeps showing this many ticks after its last burst. */
+/** The flame at a nozzle keeps showing this many ticks after its last burst. */
 const JET_TICKS = 9;
 const { ADD, NORMAL } = Phaser.BlendModes;
 
@@ -24,7 +24,6 @@ interface Jet {
   x: number;
   y: number;
   angle: number;
-  reach: number;
 }
 
 export class FireLayer {
@@ -58,8 +57,8 @@ export class FireLayer {
   record(events: readonly SimEvent[]): void {
     for (const e of events) {
       if (e.kind !== 'flameSprayed') continue;
-      const { tick, fromX: x, fromY: y, angle, reach } = e;
-      this.jets.set(e.by, { tick, x, y, angle, reach });
+      const { tick, fromX: x, fromY: y, angle } = e;
+      this.jets.set(e.by, { tick, x, y, angle });
     }
   }
 
@@ -95,10 +94,11 @@ export class FireLayer {
       const p = soldierAt(s.id);
       if (p && inView(p.x, p.y, 60)) this.licks(s.id, p.x, p.y, 16, 0.35 + 0.65 * s.burning, nowMs);
     }
+    for (const g of view.fireGlobs ?? []) if (inView(g.x, g.y, 60)) this.glob(g, nowMs);
     for (const [by, j] of this.jets) {
       const age = view.tick - j.tick;
       if (age < 0 || age > JET_TICKS) this.jets.delete(by);
-      else if (inView(j.x, j.y, j.reach + 60)) this.jet(by, j, nowMs);
+      else if (inView(j.x, j.y, 120)) this.nozzle(by, j, nowMs);
     }
     for (let i = this.used; i < this.pool.length; i++) this.pool[i]!.setVisible(false);
   }
@@ -150,15 +150,29 @@ export class FireLayer {
     }
   }
 
-  private jet(by: string, j: Jet, now: number): void {
-    const n = 11;
-    for (let k = 0; k < n; k++) {
-      const t = (k / n + now / 260) % 1;
-      const d = 16 + (j.reach - 16) * t;
-      const side = (hash01(`${by}:${k}`) - 0.5) * 2 * 0.17 * d;
+  /** Fuel in the air: a stream swells as it goes; a Molotov's splash arcs up and over. */
+  private glob(g: NonNullable<WorldView['fireGlobs']>[number], now: number): void {
+    const flicker = 0.85 + 0.3 * hash01(`${g.id}:${Math.floor(now / 50)}`);
+    if (g.splash) {
+      const hop = 34 * Math.sin(Math.PI * Math.min(1, g.flown));
+      this.put(EMBER, g.x, g.y - hop, 30 * flicker, DEPTH.effects - 1.6, NORMAL).setAlpha(0.9);
+      this.put(FLAME, g.x, g.y - hop, 20 * flicker, DEPTH.effects - 1.5, NORMAL).setAlpha(1);
+      return;
+    }
+    const size = (12 + 22 * g.flown) * flicker;
+    this.put(EMBER, g.x, g.y, size * 1.5, DEPTH.effects - 1.6, NORMAL).setAlpha(0.8);
+    this.put(FLAME, g.x, g.y, size, DEPTH.effects - 1.5, NORMAL).setAlpha(1);
+  }
+
+  /** The lit end of the hose. */
+  private nozzle(by: string, j: Jet, now: number): void {
+    for (let k = 0; k < 4; k++) {
+      const t = (k / 4 + now / 160) % 1;
+      const d = 16 + 34 * t;
+      const side = (hash01(`${by}:${k}`) - 0.5) * 6;
       const x = j.x + Math.cos(j.angle) * d - Math.sin(j.angle) * side;
       const y = j.y + Math.sin(j.angle) * d + Math.cos(j.angle) * side;
-      this.put(FLAME, x, y, 12 + 46 * t, DEPTH.effects - 1.5, NORMAL).setAlpha(0.9 - 0.6 * t);
+      this.put(FLAME, x, y, 9 + 9 * t, DEPTH.effects - 1.5, NORMAL).setAlpha(0.9 - 0.4 * t);
     }
   }
 

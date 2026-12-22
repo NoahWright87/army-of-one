@@ -715,26 +715,38 @@ export interface Tuning {
     throwSpeed: number;
     movingSpread: number;
     movingDistanceSpread: number;
-    /** The pool of fire: its radius, the heat at its centre, and the share of that at its edge. */
-    poolRadius: number;
-    poolHeat: number;
+    /** The spot it breaks on: radius, the heat at its centre, the share of that at its edge. */
+    centerRadius: number;
+    centerHeat: number;
     edgeShare: number;
+    /**
+     * Burning globs thrown outward, each in its own direction: how many, how far (from, to), how
+     * long they fly, the heat each lands with, and how much it sets a soldier alight (0..1).
+     */
+    globs: number;
+    globFrom: number;
+    globTo: number;
+    globSeconds: number;
+    globHeat: number;
+    globCatch: number;
   };
-  /** (PHASE26, [D222]) The Flamethrower: sprays every `cooldownSeconds` while fire is held. */
+  /** (PHASE26, [D222]) The Flamethrower: a burst every `cooldownSeconds` while fire is held. */
   flame: {
     range: number;
-    /** Half the cone's width, radians. */
+    /** Half the stream's spread, radians. */
     halfAngle: number;
     cooldownSeconds: number;
-    /** Damage per second to soldiers in the cone (less behind cover, half at full reach). */
-    damagePerSecond: number;
-    /** How fast it sets those soldiers alight (burning level 0..1, per second). */
-    catchPerSecond: number;
-    /** Heat per second into the ground and whatever it hits, from `groundFrom` out. */
-    heatPerSecond: number;
-    groundFrom: number;
-    /** Rays across the cone that find what it reaches. */
-    rays: number;
+    /** Globs of burning fuel per burst, and how long each flies (the far ones are faster). */
+    globs: number;
+    flightSeconds: number;
+    /** The slowest land at this share of the range. */
+    shortestShare: number;
+    /** Per glob: damage and setting alight (0..1) if it hits a soldier; heat where it lands. */
+    globDamage: number;
+    globCatch: number;
+    globHeat: number;
+    /** The AI opens fire within this share of the range: past it, few globs arrive. */
+    aiRangeShare: number;
   };
   /** (PHASE26, [D223]–[D225]) How fire behaves (`src/sim/world/fire.ts`). */
   fire: FireTuning;
@@ -1711,19 +1723,27 @@ export const DEFAULT_TUNING: Tuning = {
     throwSpeed: 520, // TUNE: a lazier arc than a grenade
     movingSpread: 0.08, // TUNE
     movingDistanceSpread: 0.1, // TUNE
-    poolRadius: meters(2), // TUNE
-    poolHeat: 90, // TUNE
-    edgeShare: 0.45, // TUNE
+    centerRadius: meters(0.8), // TUNE
+    centerHeat: 75, // TUNE
+    edgeShare: 0.6, // TUNE
+    globs: 12, // TUNE
+    globFrom: meters(0.8), // TUNE
+    globTo: meters(2.8), // TUNE
+    globSeconds: 0.4, // TUNE
+    globHeat: 45, // TUNE
+    globCatch: 0.25, // TUNE
   },
   flame: {
-    range: meters(5.5), // TUNE
-    halfAngle: 0.2, // TUNE: about ±11°
-    cooldownSeconds: 0.1, // TUNE
-    damagePerSecond: 80, // TUNE
-    catchPerSecond: 2, // TUNE
-    heatPerSecond: 90, // TUNE
-    groundFrom: meters(1.4), // TUNE: not onto its own boots
-    rays: 5, // TUNE
+    range: meters(7.15), // TUNE [D222]: was 5.5 (owner: +30%)
+    halfAngle: 0.1, // TUNE [D222]: was 0.2 (owner: half)
+    cooldownSeconds: 8 / 60, // TUNE [D222]: 7.5 bursts a second, was 10 (owner: -25%)
+    globs: 2, // TUNE
+    flightSeconds: 0.5, // TUNE
+    shortestShare: 0.4, // TUNE
+    globDamage: 4, // TUNE: a burst that all hits does what one did before
+    globCatch: 0.12, // TUNE
+    globHeat: 40, // TUNE
+    aiRangeShare: 0.8, // TUNE
   },
   fire: {
     enabled: true,

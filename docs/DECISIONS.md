@@ -1331,7 +1331,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 - **[D222] Two fire classes, mainly to bring fire into the game** (owner). The **Molotov**
   throws a bottle that breaks into a pool of fire; the **Flamethrower** sprays a short cone while
-  fire is held. Both make a LOT of fire.
+  fire is held. Both make a LOT of fire. After playing it (owner, 2026-12):
+  - The Flamethrower's stream is thinner and longer: half the angle, 30% more range, 25% fewer
+    bursts. Its fuel flies at different speeds, so some lands close and some far, and it lights the
+    ground only where it lands or hits something.
+  - A Molotov makes less fire: a small spot where it breaks, and burning fuel thrown outward in
+    random directions. It must look like fire blowing out from the impact, not a sudden circle.
 - **[D223] How fire behaves** (owner). It lights the ground and adds up from several sources, to a
   maximum. It dies down by itself; road, concrete and sand hardly burn, grass and dry ground do.
   Flammable objects (bushes, crates; sandbags a little) feed it, can make it grow, and take
@@ -1343,6 +1348,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   shells, mines.
 - **[D225] Fire gives light** (owner): it cancels some of the fog, rain and snow around it.
 - **[D226] Oil drums explode if they take too much fire damage** (owner: "we could add").
+  Some missions have them (owner): Breach, Compound and Armored Push.
 
 ## Platform & process
 
@@ -1416,8 +1422,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   lose HP. Or not at all? (2) Bullets and blasts set off oil drums too, not just fire. (3) The
   Flamethrower never runs out of fuel. (4) Fire hurts everyone, your own soldiers, echoes and
   yourself included. (5) A burnt bush stays burnt for the rest of the attempt and hides nobody.
-  (6) Drums are in the editor, the arena and the fire range only; which missions and blocks get
-  them? (7) Prices ($30 / $45) and tech (2 / 3); Elite levels now give 2 tech points instead of
+  (6) Drums are in the three missions, not in the campaign's blocks yet: which blocks
+  get them? (7) Prices ($30 / $45) and tech (2 / 3); Elite levels now give 2 tech points instead of
   1, so a campaign can still unlock every role. (8) The game has no trees, so only bushes burn;
   ammo buckets aren't built. (9) In random and campaign levels, enemies' squads don't include the
   two classes unless a block's roster names them. (10) Firelight sees through weather, bounded by

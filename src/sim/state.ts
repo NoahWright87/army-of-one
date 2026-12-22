@@ -21,6 +21,7 @@ import type { NavGrid } from './world/nav';
 import type { CoverPiece } from './world/cover';
 import type { SmokeCloud } from './world/concealment';
 import type { FireState } from './world/fire-state';
+import type { FireGlob } from './entities/fire-glob';
 import type { LitDrum } from './entities/drum';
 
 /**
@@ -61,6 +62,8 @@ export interface WorldState {
   smoke?: SmokeCloud[];
   /** (PHASE26) What's on fire, and the bush already burnt away. Optional. */
   fire?: FireState;
+  /** (PHASE26) Burning fuel in the air, in the order it was thrown. Optional. */
+  fireGlobs?: FireGlob[];
   /** (PHASE26, [D226]) Oil drums about to go up, in the order they were set off. Optional. */
   drums?: LitDrum[];
   /** (05-a) Parallel to `map.capturePoints`. */

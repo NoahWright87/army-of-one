@@ -258,7 +258,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   without `arrival` are unchanged.
 - Fire (PHASE26, [D222]–[D226], `todos/PHASE26-fire.md`): Molotov and Flamethrower; heat on a
   32-unit grid (`src/sim/world/fire.ts`, state in `fire-state.ts`, what the view and sight rules
-  read in `fire-view.ts`), numbers in `tuning.fire` / `molotov` / `flame`. Oil drums are the
+  read in `fire-view.ts`), burning fuel in flight in `src/sim/entities/fire-glob.ts`, numbers in
+  `tuning.fire` / `molotov` / `flame`. Oil drums are the
   `drum` cover material (`src/sim/entities/drum.ts`). Drawn by `src/render/phaser/fire-layer.ts`.
   Try it: `?mission=fire-range&go=1` (`&enemies=0` to just burn things).
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
