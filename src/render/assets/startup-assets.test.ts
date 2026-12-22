@@ -21,6 +21,11 @@ describe('visual startup requirements', () => {
     expect(missingStartupImages((key) => !key.startsWith('rubble_'))).toEqual([]);
   });
 
+  it('keeps the legacy soldier available when modular artwork fails to load', () => {
+    expect(STARTUP_IMAGES.some((asset) => asset.key === 'loadout_layer_body_ally')).toBe(true);
+    expect(missingStartupImages((key) => !key.startsWith('loadout_layer_'))).toEqual([]);
+  });
+
   it('reports missing decoded textures even if there was no network error', () => {
     expect(missingStartupImages((key) => key !== 'mini_atlas' && key !== 'terrain_grass')).toEqual(
       expect.arrayContaining(['mini_atlas', 'terrain_grass']),

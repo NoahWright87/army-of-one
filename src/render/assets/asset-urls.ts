@@ -16,6 +16,10 @@ if (resolved.missing.length) {
   console.warn(`Assets missing from bundle: ${resolved.missing.join(', ')}`);
 }
 
+export function optionalAssetUrl(key: AssetKey): string | undefined {
+  return resolved.urls.get(key);
+}
+
 export function assetUrl(key: AssetKey): string {
   const u = resolved.urls.get(key);
   if (!u) throw new Error(`No URL for asset ${key}`);

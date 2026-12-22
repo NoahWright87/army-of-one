@@ -240,6 +240,7 @@ type PlaceholderImageKey = Exclude<
   ImageKey,
   | `mini_${string}`
   | `sidecar_${string}`
+  | `loadout_layer_${string}`
   | `fx_${string}`
   | `projectile_${string}`
   | `parachute_${string}`

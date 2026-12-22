@@ -1,5 +1,12 @@
 import Phaser from 'phaser';
 import { advance, createFixedStepper, type FixedStepper } from '../../app/fixed-step';
+import { LOADOUT_ICON_IDS, loadoutIconKey } from '../../content/loadout-art';
+import { optionalAssetUrl } from '../assets/asset-urls';
+import {
+  LOADOUT_CAPTIONS,
+  LOADOUT_GALLERY_MAP,
+  loadoutGalleryView,
+} from './__fixtures__/loadout-fixture';
 import { str } from '../../content/strings';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { hashState } from '../../sim/core/hash';
@@ -91,6 +98,7 @@ export class GalleryScene extends Phaser.Scene {
     const trails = params.has('trails');
     const props = params.has('props');
     const finished = params.has('finished');
+    const loadout = params.has('loadout');
     this.galleryMap = transitions
       ? TRANSITION_GALLERY_MAP
       : vehicles
@@ -135,6 +143,10 @@ export class GalleryScene extends Phaser.Scene {
         ? transitionPairGallery(page)
         : null;
     if (pairs) this.galleryMap = pairs.map;
+    if (loadout) {
+      this.galleryMap = LOADOUT_GALLERY_MAP;
+      this.makeView = loadoutGalleryView;
+    }
     this.view = this.makeView(0);
     const sounds = new SoundBank(this, display);
     this.worldRenderer = new WorldRenderer(this, this.galleryMap, this.view, display, sounds, {
@@ -175,7 +187,7 @@ export class GalleryScene extends Phaser.Scene {
                     : infantry
                       ? INFANTRY_CAPTIONS
                       : GALLERY_CAPTIONS;
-    for (const c of casualties ? CASUALTY_CAPTIONS : captions) {
+    for (const c of loadout ? LOADOUT_CAPTIONS : casualties ? CASUALTY_CAPTIONS : captions) {
       this.add
         .text(c.x, c.y, c.text, {
           fontFamily: 'ui-monospace, monospace',
@@ -190,7 +202,11 @@ export class GalleryScene extends Phaser.Scene {
         .setDepth(DEPTH.prompts)
         .setResolution(2);
     }
-    const navigation = pairs ? this.transitionNavigation(page) : null;
+    const navigation = loadout
+      ? this.loadoutIcons()
+      : pairs
+        ? this.transitionNavigation(page)
+        : null;
     const fit = () => this.fit(navigation?.offsetHeight ?? 0);
     fit();
     this.scale.on(Phaser.Scale.Events.RESIZE, fit);
@@ -199,6 +215,28 @@ export class GalleryScene extends Phaser.Scene {
       navigation?.remove();
       sounds.destroy();
     });
+  }
+
+  private loadoutIcons(): HTMLElement {
+    const icons = document.createElement('div');
+    icons.style.cssText =
+      'position:fixed;z-index:20;inset:0 0 auto;display:flex;flex-wrap:wrap;justify-content:center;' +
+      'gap:4px;padding:8px;background:#151818;';
+    for (const id of LOADOUT_ICON_IDS) {
+      const src = optionalAssetUrl(loadoutIconKey(id));
+      if (!src) continue;
+      const icon = document.createElement('img');
+      icon.src = src;
+      icon.alt = id.replaceAll('_', ' ');
+      icon.title = icon.alt;
+      icon.width = 32;
+      icon.height = 32;
+      icon.style.cssText =
+        'padding:4px;border:1px solid #666457;background:#32372f;border-radius:4px';
+      icons.append(icon);
+    }
+    document.body.append(icons);
+    return icons;
   }
 
   private transitionNavigation(page: number): HTMLElement {

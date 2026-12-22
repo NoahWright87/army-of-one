@@ -134,3 +134,6 @@ Cover, material debris and fixed turrets are now painted and integrated too:
 The [final image delivery](FINAL-IMAGE-PASS.md) covers mines, structures, capture/status art, title,
 panels and campaign presentation. All 120 image keys are final with zero missing files or image
 placeholders. Audio is still outside this image pass.
+
+The [modular loadout artwork contract](MODULAR-LOADOUTS.md) covers interchangeable infantry layers,
+equipment icons and the gallery proof of concept for issues #83 and #84.

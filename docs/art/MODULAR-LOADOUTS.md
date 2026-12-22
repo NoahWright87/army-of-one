@@ -1,0 +1,65 @@
+# Modular infantry artwork
+
+Issue #84 pilots one infantry body, three armor weights and three interchangeable weapons.
+The source layers and 64×64 icons live in [assets/loadout](../../assets/loadout/).
+They follow the existing baseless infantry renderer and overhead miniature art direction.
+
+## Layer contract
+
+| Property | Value |
+| --- | --- |
+| Figure layer | 128×128 RGBA PNG, including empty space |
+| Pivot and facing | (64, 64) in canvas coordinates, with +x forward |
+| Attachment | Body and helmet on the center pivot. Weapon grips follow the right flank near y=78. The weapon defines the off-hand grip, so author its hands alongside it. |
+| Draw order | Existing scene shadow, optional medkit pack, body, armor/clothing, helmet, weapon or shield, weapon-specific hands, existing combat overlays |
+| Figure scale | 100 art px per logical soldier diameter, with the existing 1.6× figure multiplier |
+| Animation | Still layers. The renderer rotates the assembled figure as one image and applies the existing movement interpolation, echo opacity, fog and hit flash. Fallen soldiers use the existing casualty art. |
+| Palette | Olive and khaki for allies, slate for enemies. Weapon geometry and hands are shared. |
+| Transparency | Leave at least 2 px clear around the canvas. Keep cast shadows and background out of each layer. |
+| Grid icon | 64×64 RGBA PNG, centered silhouette inside approximately 53×53 px. Review at 32×32 CSS px on a dark tile. |
+
+The shield uses the weapon layer and supplies its own forward silhouette. The ghillie suit uses
+the clothing layer on the shared body. The medkit pack attaches behind the body. These are pilot treatments.
+
+## Issue #83 handoff
+
+The art IDs in [loadout-art.ts](../../src/content/loadout-art.ts) are provisional references
+that the catalog can store independently of class and item IDs.
+
+| Catalog field | Pilot artwork IDs |
+| --- | --- |
+| Armor | `light`, `medium`, `heavy`, `ghillie` |
+| Held weapon | `semi_auto_rifle`, `drum_smg`, `assault_rifle`, `shield` |
+| Visible accessory | `medkit` |
+| Equipment icon | `medkit`, `frag_grenade`, `binoculars`, `gear_placeholder` |
+
+Populate `SoldierView.loadoutArt` from the soldier's effective deployed loadout. Resolve it
+independently for each live soldier, teammate or echo, using recorded values when replaying.
+When a soldier swaps to a sidearm, resolve the artwork for the item currently in hand.
+Existing views can omit `loadoutArt`. An unknown ID or unavailable layer uses the existing role
+sprite. A missing accessory layer is skipped. The renderer caches assembled textures by armor,
+weapon, faction and visible accessory. Shared texture pages let the renderer draw the assembled
+figures in the same batch.
+
+For grid tiles, resolve the PNG with `optionalAssetUrl(loadoutIconKey(id))`. Unknown IDs use the
+generic supply-crate illustration. Keep the item's own text label visible. If the placeholder
+image is unavailable, the label still identifies the tile.
+
+## Adding art
+
+1. Author the full transparent canvas. Name the PNG with the matching pattern
+   (`armor_<id>_<faction>.png`, `weapon_<id>.png`, `hands_<id>.png` or `icon_<id>.png`).
+   Provide both palettes for clothing. Weapon variants can share artwork IDs.
+2. Register the ID and its layer names in `src/content/loadout-art.ts`. The asset manifest
+   automatically picks them up. Register a weapon in the hands list only when it has a hands layer.
+3. Check the result at `/?scene=gallery&loadout=1` and at phone width. The gallery exercises
+   all nine pilot armor/weapon pairings, a rotating soldier that cycles weapons,
+   ally/echo/enemy styling, a shield, ghillie clothing and the legacy fallback.
+   Its header shows the grid icons at 32 px.
+4. The pilot PNGs can be regenerated with `python tools/gen-loadout-art.py` (Python 3 and
+   Pillow). Update the generator when changing those generated assets, or move the
+   relevant output out of the generator when replacing it with commissioned artwork.
+
+The assembled figures can be reused by all six classes. Class-specific body shapes, additional accessories,
+held sidearms and the remaining catalog icons are follow-up artwork. The arena, campaign,
+recording and multiplayer wiring depend on the effective loadout data in #83.

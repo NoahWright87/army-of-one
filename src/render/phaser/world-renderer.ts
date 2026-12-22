@@ -1,3 +1,5 @@
+import { LOADOUT_FIT_PX } from '../../content/loadout-art';
+import { loadoutFrame } from './loadout-texture';
 import type { SoldierView } from '../../sim/view';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
 /**
@@ -1499,6 +1501,11 @@ export class WorldRenderer {
         (pose?.severity ?? 0) >= 2 ||
         (!!pose && s.deathTick === undefined && isExplosiveDeath(s.deathCause));
       const vBody = driveOf(DEFAULT_TUNING, s.roleId)?.bodyRadius ?? 0;
+      const modular =
+        s.alive && vBody === 0 && !vehicle && s.loadoutArt
+          ? loadoutFrame(this.scene.textures, s.loadoutArt, s.role === 'enemy' ? 'enemy' : 'ally')
+          : undefined;
+      const figureFit = modular ? LOADOUT_FIT_PX : mini ? fitPx(mini) : 0;
       const texture = scattered
         ? 'fx_blast_remains'
         : (vehicle?.hull ??
@@ -1559,9 +1566,9 @@ export class WorldRenderer {
           if (!this.applyHitFlash(turret, s.id, now)) this.clearTint(turret);
         }
       }
-      if (mini) {
+      if (figureFit) {
         v.label = null; // Numbers stay on the timeline, not the miniature.
-        const scale = (r * 2) / fitPx(mini);
+        const scale = (r * 2) / figureFit;
         if (!scattered) {
           this.miniatureShadows
             .get(s.id)
@@ -1576,17 +1583,20 @@ export class WorldRenderer {
       const spr = this.soldiers.get(s.id);
       // (06-c) Only touch what changed: most soldiers in a crowd (corpses, statics, waiting
       // echoes) are still, and each setter call stores fresh numbers on the sprite.
-      spr.setTexture(texture).setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
+      spr
+        .setTexture(modular?.texture.key ?? texture, modular?.name)
+        .setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
       if (spr.x !== figureX || spr.y !== figureY) spr.setPosition(figureX, figureY);
       if (spr.rotation !== figureFacing) spr.setRotation(figureFacing);
       const scale = vehicle
         ? vehicleScale
-        : ((r * 2) / fitPx(texture)) * (mini ? INFANTRY_FIGURE_SCALE : 1);
+        : ((r * 2) / (modular ? LOADOUT_FIT_PX : fitPx(texture))) *
+          (figureFit ? INFANTRY_FIGURE_SCALE : 1);
       const scaleY = scale * (pose?.scaleY ?? 1);
       if (spr.scaleX !== scale || spr.scaleY !== scaleY) spr.setScale(scale, scaleY);
       if (spr.alpha !== opacity) spr.setAlpha(opacity);
       // (PHASE12-d) The role icon on the circle, upright so it reads at a glance.
-      if (vBody === 0 && s.alive && !mini) {
+      if (vBody === 0 && s.alive && !figureFit) {
         const key = roleIconKey(lookRole(s.roleId));
         if (this.scene.textures.exists(key)) {
           const ic = this.roleIcons.get(s.id);
@@ -1606,7 +1616,7 @@ export class WorldRenderer {
         this.livePosBuf.y = py;
         this.livePos = this.livePosBuf;
       }
-      if (v.liveMarker && !mini && !vehicle) {
+      if (v.liveMarker && !figureFit && !vehicle) {
         const m = this.liveMarkers.get(s.id);
         const pulse = 1 + 0.06 * Math.sin(now / 160);
         m.setTexture('soldier_live_marker')

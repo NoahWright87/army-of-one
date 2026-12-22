@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { ASSET_MANIFEST } from '../../content/assets';
 import { STARTUP_IMAGES, missingStartupImages } from '../assets/startup-assets';
 import { runtimePhase, watchForStall } from '../../app/runtime-errors';
-import { assetUrl } from '../assets/asset-urls';
+import { assetUrl, optionalAssetUrl } from '../assets/asset-urls';
 import { MINIATURE_ATLAS } from '../../content/miniature-atlas';
 import { IMPACT_SHEET, impactAnimationKey, impactFrames } from '../../content/combat-art';
 import {
@@ -49,8 +49,10 @@ export class PreloadScene extends Phaser.Scene {
     this.onProgress?.(0, STARTUP_IMAGES.length);
     for (const a of STARTUP_IMAGES) {
       if (a.kind === 'image') {
-        if (a.sheet) this.load.spritesheet(a.key, assetUrl(a.key), a.sheet);
-        else this.load.image(a.key, assetUrl(a.key));
+        const url = a.key.startsWith('loadout_layer_') ? optionalAssetUrl(a.key) : assetUrl(a.key);
+        if (!url) continue;
+        if (a.sheet) this.load.spritesheet(a.key, url, a.sheet);
+        else this.load.image(a.key, url);
       }
     }
   }

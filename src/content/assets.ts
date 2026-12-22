@@ -15,6 +15,14 @@ import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
 import { MINIATURE_ATLAS } from './miniature-atlas';
 import { BATTLEFIELD_FILES, type BattlefieldArtKey } from './battlefield-art';
 import { FINISHED_ART } from './finished-art';
+import {
+  LOADOUT_CANVAS,
+  LOADOUT_ICON_CANVAS,
+  LOADOUT_ICON_IDS,
+  LOADOUT_LAYER_NAMES,
+  type LoadoutIconKey,
+  type LoadoutLayerKey,
+} from './loadout-art';
 
 export type AssetStatus = 'placeholder' | 'final';
 
@@ -188,7 +196,37 @@ function battlefieldImage(key: BattlefieldArtKey): ImageAssetDef {
   };
 }
 
+type DeliveredImage = ImageAssetDef & { status: 'final' };
+
+function loadoutImage(file: string, size: number, represents: string): DeliveredImage {
+  return {
+    kind: 'image',
+    file: `loadout/${file}.png`,
+    size: { w: size, h: size },
+    represents,
+    replacementBrief:
+      'Transparent painted overhead miniature art. Preserve the loadout art contract.',
+    status: 'final',
+  };
+}
+
+const loadoutLayers = Object.fromEntries(
+  LOADOUT_LAYER_NAMES.map((name) => [
+    `loadout_layer_${name}`,
+    loadoutImage(name, LOADOUT_CANVAS, `Modular infantry layer: ${name}.`),
+  ]),
+) as Record<LoadoutLayerKey, DeliveredImage>;
+
+const loadoutIcons = Object.fromEntries(
+  LOADOUT_ICON_IDS.map((id) => [
+    `ui_loadout_${id}`,
+    loadoutImage(`icon_${id}`, LOADOUT_ICON_CANVAS, `Loadout grid icon: ${id}.`),
+  ]),
+) as Record<LoadoutIconKey, DeliveredImage>;
+
 export const IMAGE_ASSETS = {
+  ...loadoutLayers,
+  ...loadoutIcons,
   ui_title_background: img(
     'ui_title_background',
     1536,

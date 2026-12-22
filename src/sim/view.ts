@@ -6,6 +6,7 @@
  * them while PHASE02-a implements them. Changes should be additive.
  */
 import type { VariantId } from '../content/loadouts';
+import type { SoldierLoadoutArt } from '../content/loadout-art';
 import type { Tick } from './core/time';
 import type { BridgeState, SimEvent } from './events';
 import type { CaptureStage, Rect } from './world/map';
@@ -94,6 +95,8 @@ export interface SoldierView {
   blastRemains?: { tick: Tick; direction: number; force?: number; severity?: 1 | 2 | 3 };
   /** (07-c) Role ([D36]); absent = 'rifleman'. */
   roleId?: RoleId;
+  /** Optional presentation IDs for the effective armor and currently held weapon. */
+  loadoutArt?: SoldierLoadoutArt;
   /**
    * (PHASE21) AI soldiers only: how worked up it is, 1 uneasy / 2 contact / 3 alarm; absent when
    * calm ([D161]). Drives the "?" / "!" and the chatter.
