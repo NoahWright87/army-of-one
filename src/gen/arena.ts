@@ -17,7 +17,7 @@ import {
   type DeepPartial,
   type Tuning,
 } from '../content/tuning';
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, RoleId } from '../contracts/mission';
 import { createRng, nextFloat } from '../sim/core/rng';
 import { secondsToTicks, type Tick } from '../sim/core/time';
 import type { Vec2 } from '../sim/core/vec';
@@ -53,7 +53,7 @@ export const ARENA_PRESETS: readonly ArenaPreset[] = [
 
 export interface ArenaSide {
   preset: ArenaPreset;
-  units: Partial<Record<RoleId, number>>;
+  units: Partial<Record<BaseRoleId, number>>;
   /**
    * Squad tactics (`tuning.ai.tactics`, at the preset's difficulty). Default on ([D201]); false:
    * the old AI, to compare against.

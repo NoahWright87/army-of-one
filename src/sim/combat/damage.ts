@@ -1,3 +1,4 @@
+import { hasGear } from '../../content/roles';
 import { BLAST_CASUALTY } from '../../content/tuning';
 import { addSmoke } from '../world/concealment';
 import { CORPSE_OFFSET_RADII } from '../../content/miniatures';
@@ -301,7 +302,7 @@ export function stepRegen(world: World): void {
   const wait = secondsToTicks(r.delaySeconds);
   // (PHASE24, [D185], [D191]) Medics: faster, sooner regen around them, themselves included.
   const md = world.tuning.medic;
-  const medics = world.state.soldiers.filter((s) => s.roleId === 'medic' && isEligible(s));
+  const medics = world.state.soldiers.filter((s) => hasGear(s.roleId, 'medkit') && isEligible(s));
   const aura2 = md.auraRadius * md.auraRadius;
   for (const s of world.state.soldiers) {
     if (!isEligible(s) || s.drive || (s.team === 'enemy' && !r.enemies)) continue;
@@ -311,7 +312,7 @@ export function stepRegen(world: World): void {
     if (s.hurtTick !== undefined && tick - s.hurtTick < delay) continue;
     const rate = healed
       ? r.perSecond * md.regenMultiplier
-      : s.roleId === 'medic'
+      : hasGear(s.roleId, 'medkit')
         ? r.perSecond * md.ownRegenMultiplier
         : r.perSecond;
     const max = soldierMaxHp(world.tuning, s.roleId, s.team);

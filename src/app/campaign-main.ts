@@ -2,9 +2,10 @@
  * (PHASE13-d, PHASE14) `?scene=campaign`: the campaign map ([D106], [D122]). No Phaser. Starts a
  * campaign if there's none (a random seed); Attack makes a level the active one and opens its
  * battle (`from=campaign`); while it's active, Resume is the only way in. Winning it brings you
- * back here with the level taken and its money, survivors and unlocks carried over (app/main.ts).
+ * back here with the level taken and its money and survivors carried over (app/main.ts).
  */
 import { CAMPAIGN_CAMERA, DEFAULT_TUNING } from '../content/tuning';
+import { rosterOf } from '../content/roles';
 import { str } from '../content/strings';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { openAutopilotTuning } from '../ui/autopilot-tuning';
@@ -21,11 +22,9 @@ import {
   hqLevel,
   levelTags,
   levelGraph,
-  openRoles,
   withDifficulty,
-  buyRole,
-  lockedRoles,
-  roleTechCost,
+  campaignLoadouts,
+  loadoutsOpen,
   type CampaignState,
 } from '../gen/campaign';
 import { parseWorldMissionId, worldMissionId } from '../gen/mission-id';
@@ -48,9 +47,10 @@ import {
 import { partyCode, partyRoom } from './multiplayer/room';
 import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
 import { el, setText } from '../ui/dom';
+import { openLoadouts } from '../ui/loadout/loadout-screen';
+import { readLoadouts, writeLoadouts } from './loadout-storage';
 import { animate, CampaignFlight } from './campaign-flight';
 import type { CampaignBattleFrame } from './campaign-frame';
-import { AUTOPILOT_ROLES } from './campaign-autopilot';
 
 /** The settings blob (same key as the game's, app/main.ts; not imported: that pulls in Phaser). */
 const SETTINGS_STORAGE_KEY = 'army-of-one.settings.v1';
@@ -130,11 +130,20 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       show();
     },
     menu: openMainMenu,
-    buyRole: (r) => {
-      if (party?.seat === 'guest') return;
-      state = buyRole(state, r);
-      writeCampaign(state);
-      show();
+    openLoadouts: () => {
+      const locked = !loadoutsOpen(state);
+      if (!locked && party?.seat === 'guest') return; // the host's loadouts are the campaign's
+      clearTimeout(nextAttack);
+      openLoadouts(host, {
+        set: locked ? campaignLoadouts(state) : readLoadouts(),
+        locked,
+        onChange: writeLoadouts,
+        onClose: () => {
+          show(true);
+          if (autopilot && !frame && state.taken.length > 0)
+            nextAttack = setTimeout(advance, readAutopilotTuning().mapMs);
+        },
+      });
     },
     setDifficulty: (d) => {
       if (party?.seat === 'guest') return;
@@ -182,11 +191,6 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       show(true);
       return;
     }
-    if (!state.active) {
-      for (const role of AUTOPILOT_ROLES) state = buyRole(state, role);
-      writeCampaign(state);
-      show(true);
-    }
     attack(index);
   }
 
@@ -216,11 +220,10 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
           money: state.money,
           income: DEFAULT_TUNING.economy.baseIncomePerSecond + state.incomeBonus,
           reserves: state.reserves,
-          roles: openRoles(state),
+          roles: rosterOf(loadoutsOpen(state) ? readLoadouts() : campaignLoadouts(state)),
         },
         tags: levelTags(world),
-        tech: state.tech,
-        roleCosts: Object.fromEntries(lockedRoles().map((r) => [r, roleTechCost(r)])),
+        loadoutsShut: party?.seat === 'guest' && loadoutsOpen(state),
         difficulty: state.difficulty,
         difficultyOpen: difficultyOpen(state),
         blocks: {

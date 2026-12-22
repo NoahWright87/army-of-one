@@ -17,6 +17,7 @@ export const CLASSIC_TUNING: Tuning = withTuning(DEFAULT_TUNING, {
   ai: { enabled: false },
   spawn: { leadInSeconds: 5 },
   capture: { stageSeconds: 4 },
+  magazine: { enabled: false }, // (PHASE26) scripts count shots, not reloads
   bullets: { enabled: false }, // (PHASE17) hitscan, as the scripted scenarios were timed
 });
 

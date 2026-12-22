@@ -1,0 +1,174 @@
+/**
+ * (PHASE26, [D222]–[D224], [D227]) What the loadout screen shows and what a tap does. Pure: the
+ * DOM is `loadout-screen.ts`. Every tap ends in `legalLoadout`, so there's never an illegal pick.
+ */
+import {
+  ARMORS,
+  armorSlots,
+  classDef,
+  GEAR,
+  gearFor,
+  legalLoadout,
+  parseKit,
+  SIDEARMS,
+  weaponDef,
+  type ArmorId,
+  type GearId,
+  type Loadout,
+  type SidearmId,
+  type WeaponId,
+} from '../../content/loadouts';
+import { str, type StringKey } from '../../content/strings';
+import type { RoleId } from '../../contracts/mission';
+
+/**
+ * A class being edited. `slots` keeps which row each piece of gear is in, and remembers gear
+ * from rows a heavier armor hides, so switching armor back brings it back.
+ */
+export interface LoadoutDraft {
+  loadout: Loadout;
+  slots: (GearId | null)[];
+}
+
+export type RowId = 'weapon' | 'sidearm' | 'armor' | `gear${number}`;
+
+export interface Tile {
+  id: string;
+  nameKey: StringKey;
+  /** A role icon to draw, or an emoji. */
+  icon: { role: ReturnType<typeof weaponDef>['icon'] } | { emoji: string } | { pistol: true };
+  on: boolean;
+  /** Gear already in another row: picking it here swaps the two. */
+  taken: boolean;
+}
+
+export interface Row {
+  id: RowId;
+  labelKey: StringKey;
+  /** The picked tile's one line, or null when the row is empty. */
+  blurbKey: StringKey | null;
+  tiles: Tile[];
+}
+
+const MAX_SLOTS = Math.max(...ARMORS.map((a) => a.slots));
+
+export function draftOf(l: Loadout): LoadoutDraft {
+  const loadout = legalLoadout(l);
+  return {
+    loadout,
+    slots: Array.from({ length: MAX_SLOTS }, (_, i) => loadout.gear[i] ?? null),
+  };
+}
+
+function settle(loadout: Loadout, slots: (GearId | null)[]): LoadoutDraft {
+  const shown = slots.slice(0, armorSlots(loadout.armor)).filter((g): g is GearId => g !== null);
+  return { loadout: legalLoadout({ ...loadout, gear: shown }), slots };
+}
+
+/** A tap on a tile. The picked gear tile again empties its row. */
+export function pick(d: LoadoutDraft, row: RowId, id: string): LoadoutDraft {
+  const l = d.loadout;
+  if (row === 'weapon') {
+    const next = legalLoadout({ ...l, weapon: id as WeaponId });
+    const allowed = new Set(gearFor(l.classId, next.weapon).map((g) => g.id));
+    return settle(
+      next,
+      d.slots.map((g) => (g && allowed.has(g) ? g : null)),
+    );
+  }
+  if (row === 'sidearm') return settle({ ...l, sidearm: id as SidearmId }, d.slots);
+  if (row === 'armor') {
+    if (!classDef(l.classId).armor.includes(id as ArmorId)) return d;
+    return settle({ ...l, armor: id as ArmorId }, d.slots);
+  }
+  const at = Number(row.slice(4));
+  const gear = id as GearId;
+  if (at >= armorSlots(l.armor) || !gearFor(l.classId, l.weapon).some((g) => g.id === gear))
+    return d;
+  const slots = [...d.slots];
+  const from = slots.indexOf(gear);
+  if (from === at) slots[at] = null;
+  else {
+    if (from >= 0) slots[from] = slots[at]!;
+    slots[at] = gear;
+  }
+  return settle(l, slots);
+}
+
+export function rowsOf(d: LoadoutDraft): Row[] {
+  const l = d.loadout;
+  const c = classDef(l.classId);
+  const w = weaponDef(l.weapon);
+  const rows: Row[] = [
+    {
+      id: 'weapon',
+      labelKey: 'kit.row.weapon',
+      blurbKey: w.blurbKey,
+      tiles: c.weapons.map((id) => {
+        const def = weaponDef(id);
+        return {
+          id,
+          nameKey: def.nameKey,
+          icon: { role: def.icon },
+          on: id === l.weapon,
+          taken: false,
+        };
+      }),
+    },
+  ];
+  if (w.sidearm) {
+    rows.push({
+      id: 'sidearm',
+      labelKey: 'kit.row.sidearm',
+      blurbKey: SIDEARMS.find((s) => s.id === l.sidearm)?.blurbKey ?? null,
+      tiles: SIDEARMS.map((s) => ({
+        id: s.id,
+        nameKey: s.nameKey,
+        icon: { pistol: true },
+        on: s.id === l.sidearm,
+        taken: false,
+      })),
+    });
+  }
+  rows.push({
+    id: 'armor',
+    labelKey: 'kit.row.armor',
+    blurbKey: ARMORS.find((a) => a.id === l.armor)!.blurbKey,
+    tiles: ARMORS.filter((a) => c.armor.includes(a.id)).map((a) => ({
+      id: a.id,
+      nameKey: a.nameKey,
+      icon: { emoji: a.icon },
+      on: a.id === l.armor,
+      taken: false,
+    })),
+  });
+  const n = armorSlots(l.armor);
+  for (let i = 0; i < n; i++) {
+    const at = d.slots[i];
+    rows.push({
+      id: `gear${i}`,
+      labelKey: 'kit.row.gear',
+      blurbKey: GEAR.find((g) => g.id === at)?.blurbKey ?? null,
+      tiles: gearFor(l.classId, l.weapon).map((g) => ({
+        id: g.id,
+        nameKey: g.nameKey,
+        icon: { emoji: g.icon },
+        on: g.id === at,
+        taken: g.id !== at && d.slots.slice(0, n).includes(g.id),
+      })),
+    });
+  }
+  return rows;
+}
+
+/** "Shotgun · Medium · 🧱 📡": what a kit carries, in one line; null for anything else. */
+export function kitLine(roleId: RoleId | undefined): string | null {
+  const l = parseKit(roleId);
+  if (!l) return null;
+  const gear = GEAR.filter((g) => l.gear.includes(g.id)).map((g) => g.icon);
+  return [
+    str(weaponDef(l.weapon).nameKey),
+    str(ARMORS.find((a) => a.id === l.armor)!.nameKey),
+    ...(gear.length ? [gear.join(' ')] : []),
+  ].join(' · ');
+}

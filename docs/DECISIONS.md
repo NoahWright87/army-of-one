@@ -563,7 +563,7 @@ strength and surviving soldiers carry over, and the world map tells the story be
   Each level's enemy budget moves from its own starting budget toward its full budget as it
   grows, so late levels are full. Replaces `budgetGrowthPerLevel` (per level taken). Quick wins
   mean weaker enemies later.
-- **[D120] Starting roster: Rifleman, Grenadier, Machine Gunner and Shield.** The other roles
+- **[D120] (Superseded by [D222].) Starting roster: Rifleman, Grenadier, Machine Gunner and Shield.** The other roles
   (Sniper, Shotgunner, Bazooka, Gun truck, Tank) are unlocked by taking levels that offer them.
   Every role must be unlockable in every world.
 - **[D121] Level tags stay simple.** Enemies are all budget based, so the only threat tag is
@@ -658,7 +658,7 @@ buy. The echo loop only matters when one soldier can't win alone.
 - **[D140] The objective HUD is icons.** A row of flags that turn green when taken, and a 🪖×N
   counter of enemies left that becomes single helmets once ~10 are left. Glanceable while
   fighting; less text everywhere.
-- **[D141] Tech points buy roles.** A secondary currency, a reward for taking a level (more for
+- **[D141] (Role buying superseded by [D225].) Tech points buy roles.** A secondary currency, a reward for taking a level (more for
   dead ends and harder levels). On the world map, the roles you don't have are greyed icons you
   buy with tech points. Replaces level unlocks ([D120]'s unlocks, [D121]'s "Unlocks:" tag).
   Money carries over in full; it must be worth spending (every soldier worth its cost; the free
@@ -1327,6 +1327,22 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   snipers keep their own turn speeds. A sleeping guard looks the way the map put it (it used to
   face east). Your own soldier still turns at once: aiming follows the mouse or stick.
 
+## Classes and loadouts (owner, 2026-12, issue #83, PHASE26)
+
+- **[D222] Six classes replace the specialists** in the spawn picker: Infantry, Heavy, Support,
+  Engineer, Demolitions, Recon, plus the vehicles. Each carries a loadout: weapon, sidearm (only
+  for weapons that need one), armor, gear. Existing guns only, no new ones yet. Basic training and
+  the enemies keep the old roles. (Supersedes [D120]'s starting roster.)
+- **[D223] A soldier's loadout is part of who they are.** Recordings keep it, so an echo or a
+  resumed soldier always has what it had.
+- **[D224] Armor decides the gear slots:** light 3, medium 2, heavy fewer (1 for now). Recon wears
+  a ghillie suit instead of heavy armor.
+- **[D225] Flat cost per class;** some weapons or gear may add to it for balance (now: Shield +$5,
+  Bazooka +$15). Infantry is free whatever it carries. Tech points buy nothing for now: upgrades
+  to get during a campaign come later. (Supersedes [D141]'s role buying.)
+- **[D226] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too.
+- **[D227] Loadouts are locked per campaign:** picked before the first attack, then fixed.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures
@@ -1388,6 +1404,14 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
+- **[Q76] Loadout details for the owner (PHASE26).** Built as first guesses:
+  (1) who may carry which weapon and gear (`src/content/loadouts.ts`);
+  (2) all class, armor and gear numbers (`tuning.loadout`) and magazine sizes (`tuning.magazine`);
+  (3) vehicles are open from the start of a campaign, since tech points no longer buy them;
+  (4) tech points are hidden but still counted, for the upgrades to come;
+  (5) magazines also fill up by themselves after 2 s without firing, and vehicles have none;
+  (6) skirmishes use the same loadouts, changeable any time at the HQ's gun rack;
+  (7) in co-op campaigns the host's loadouts count for both players.
 - **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:
   picking a spawn has fog, [D219].) (2) Everyone notices what is within 1.5 m,
   even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)

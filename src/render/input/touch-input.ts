@@ -22,7 +22,8 @@ import type { WorldView } from '../../sim/view';
 import type { TouchControls } from '../../ui/touch/touch-controls';
 import type { CameraHint, InputSource } from './input-source';
 import { str } from '../../content/strings';
-import { PRECISION_ROLES, TAP_BURST, THROWABLES, TWIN } from '../../content/touch';
+import { baseRole, hasGear } from '../../content/roles';
+import { PRECISION_ROLES, TAP_BURST, throwablesOf, TWIN } from '../../content/touch';
 import { autoAimRange } from './auto-aim';
 import {
   aimRing,
@@ -150,6 +151,7 @@ export class TouchInput implements InputSource {
       c.setScopeMode(this.scoped);
     }
     let fire: boolean;
+    let frag = false;
     let move = { x: c.move.x, y: c.move.y };
     let sprint = c.sprintHeld;
     this.manual = false;
@@ -193,7 +195,8 @@ export class TouchInput implements InputSource {
       }
       const thrown = this.throwing(me);
       if (thrown) {
-        fire = fire || thrown.fire;
+        if (hasGear(live?.roleId, 'frag')) frag = thrown.fire;
+        else fire = fire || thrown.fire;
         if (thrown.offset) {
           this.manual = true;
           this.aim = Math.atan2(thrown.offset.y, thrown.offset.x);
@@ -213,6 +216,7 @@ export class TouchInput implements InputSource {
       interact: c.interactLatch.consume(),
       ...(sf.sprint ? { sprint: true } : {}),
       ...(stance ? { stance: true } : {}),
+      ...(frag ? { frag: true } : {}),
     };
   }
 
@@ -268,7 +272,7 @@ export class TouchInput implements InputSource {
   private scopeRange(): number {
     const live = this.liveSoldier();
     const t = this.opts.tuning;
-    if (live?.roleId === 'mortar') return t.mortar.maxRange;
+    if (baseRole(live?.roleId) === 'mortar') return t.mortar.maxRange;
     return live ? autoAimRange(t, live.roleId, live.gun) * 1.2 : 600;
   }
 
@@ -306,18 +310,19 @@ export class TouchInput implements InputSource {
   private observeTwin(live: ReturnType<TouchInput['liveSoldier']>): void {
     const c = this.controls;
     c.setAimOnly(false);
-    const role = live?.alive ? live.roleId : undefined;
-    const throwables = (role && THROWABLES[role]) || [];
+    const role = live?.alive ? (live.roleId ?? 'rifleman') : undefined;
+    const throwables = role ? throwablesOf(role) : [];
     c.setThrowables(throwables.map((t) => ({ id: t.id, icon: t.icon, label: str(t.labelKey) })));
     for (const t of throwables) {
       const lo = live?.loadout;
-      c.setThrowCooldown(t.id, lo?.weapon === t.weapon ? throwCooldown(lo.cooldown) : 0);
+      const left = t.gear ? lo?.frag : lo?.weapon === t.weapon ? lo.cooldown : undefined;
+      c.setThrowCooldown(t.id, left ? throwCooldown(left) : 0);
     }
     // The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob.
     const precise =
       !!role &&
-      PRECISION_ROLES.includes(role) &&
-      (role !== 'sniper' || live?.loadout?.weapon === 'sniper');
+      PRECISION_ROLES.includes(baseRole(role)) &&
+      (baseRole(role) !== 'sniper' || live?.loadout?.weapon === 'sniper');
     c.setScopeAvailable(precise);
     if (!precise && this.scoped) {
       this.scoped = false;

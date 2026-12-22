@@ -33,7 +33,7 @@ import {
   type BarrierSides,
 } from '../src/gen/arena';
 import { ARENA_SCENARIOS, judgeScenario, type ArenaScenario } from '../src/gen/arena-scenarios';
-import type { RoleId } from '../src/contracts/mission';
+import type { BaseRoleId } from '../src/contracts/mission';
 import { ROLES } from '../src/content/roles';
 import { DEFAULT_TUNING } from '../src/content/tuning';
 
@@ -53,12 +53,12 @@ const runs = Number(arg('runs') ?? 20);
 const firstSeed = Number(arg('seed') ?? 1);
 const showStats = flag('stats');
 
-function units(spec: string): Partial<Record<RoleId, number>> {
-  const out: Partial<Record<RoleId, number>> = {};
+function units(spec: string): Partial<Record<BaseRoleId, number>> {
+  const out: Partial<Record<BaseRoleId, number>> = {};
   for (const part of spec.split(',')) {
     const [role, n] = part.split(':');
     if (!ROLES.some((r) => r.id === role)) throw new Error(`unknown role ${role}`);
-    out[role as RoleId] = Number(n ?? 1);
+    out[role as BaseRoleId] = Number(n ?? 1);
   }
   return out;
 }
@@ -197,7 +197,7 @@ const t0 = Date.now();
 if (flag('ab')) {
   // The tactics AI against the current one: the same squad on both sides, each AI on each side
   // half the time (no side bias), on every ground.
-  const squads: Record<string, Partial<Record<RoleId, number>>> = {
+  const squads: Record<string, Partial<Record<BaseRoleId, number>>> = {
     rifles: { rifleman: 6 },
     rifles10: { rifleman: 10 },
     mg: { gunner: 1, rifleman: 3 },

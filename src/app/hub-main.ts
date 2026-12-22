@@ -18,7 +18,10 @@ import {
   type HubSignId,
 } from '../content/hub';
 import { MISSIONS } from '../content/maps';
-import { ROLES } from '../content/roles';
+import { rosterKey } from '../content/loadouts';
+import { isRoleId, roleDef, rosterOf } from '../content/roles';
+import { openLoadouts } from '../ui/loadout/loadout-screen';
+import { readLoadouts, writeLoadouts } from './loadout-storage';
 import type { SignDef } from '../content/sign-styles';
 import { str, strDynamic } from '../content/strings';
 import type { Tuning } from '../content/tuning';
@@ -80,7 +83,12 @@ export function startHub(deps: HubDeps): void {
   let skirmish: { id: string; label: string } | null = null;
   let campaign: 'continue' | 'new' | null = null;
   const savedRole = storage()?.getItem(ROLE_KEY);
-  const role = ROLES.find((r) => r.id === savedRole)?.id ?? 'rifleman';
+  /** (PHASE26) The class (or vehicle) you were, with the loadout it has now. */
+  const asNow = (id: unknown) => {
+    const key = rosterKey(isRoleId(id) ? id : undefined);
+    return rosterOf(readLoadouts()).find((r) => rosterKey(r) === key)!;
+  };
+  const role = asNow(savedRole);
 
   const leave = (id: HubExitId) => {
     if (party?.arrive(id)) return;
@@ -237,20 +245,34 @@ export function startHub(deps: HubDeps): void {
       case 'guns':
         return {
           text: `${str('hub.sign.guns')}\n[small][gold]${strDynamic(
-            ROLES.find((r) => r.id === driver.roleId)?.nameKey ?? 'role.rifleman',
+            roleDef(driver.roleId).nameKey,
           )}[/][/]`,
-          buttons: ROLES.map((r) => ({
-            label: strDynamic(r.nameKey),
-            run: () => {
-              driver.setRole(r.id);
-              try {
-                storage()?.setItem(ROLE_KEY, r.id);
-              } catch {
-                // just this visit
-              }
-              setTimeout(() => signs?.rebuild(), 50);
+          buttons: [
+            {
+              label: str('hub.btn.loadouts'),
+              run: () =>
+                openLoadouts(deps.uiRoot, {
+                  set: readLoadouts(),
+                  onChange: writeLoadouts,
+                  onClose: () => {
+                    driver.setRole(asNow(driver.roleId));
+                    setTimeout(() => signs?.rebuild(), 50);
+                  },
+                }),
             },
-          })),
+            ...rosterOf(readLoadouts()).map((id) => ({
+              label: strDynamic(roleDef(id).nameKey),
+              run: () => {
+                driver.setRole(id);
+                try {
+                  storage()?.setItem(ROLE_KEY, id);
+                } catch {
+                  // just this visit
+                }
+                setTimeout(() => signs?.rebuild(), 50);
+              },
+            })),
+          ],
         };
       case 'arrivals':
         return {

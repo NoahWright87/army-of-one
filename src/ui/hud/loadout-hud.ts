@@ -37,6 +37,14 @@ const CSS = `
 @keyframes aoo-pulse { from { opacity: .75; } to { opacity: 1; } }
 .aoo-loadout .weapon { right: 14px; width: 48px; height: 88px; border-color: transparent; background: none; }
 .aoo-loadout .weapon.fixed { pointer-events: none; }
+/* (PHASE26) Rounds left, and the frag grenade's button (twin-stick touch has its own). */
+.aoo-loadout .rounds { position: absolute; right: 0; bottom: 100%; font: 800 17px/1 system-ui, sans-serif;
+  color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; pointer-events: none; }
+.aoo-loadout .rounds.low { color: #ff9f0a; }
+.aoo-loadout .rounds.reloading { color: #8fb4d8; animation: aoo-pulse .3s ease-in-out infinite alternate; }
+.aoo-loadout .frag { right: 74px; width: 48px; height: 48px; font-size: 24px; overflow: hidden; }
+.aoo-loadout .frag .cool { position: absolute; inset: 0; background: rgba(0,0,0,.72); transform-origin: bottom; }
+body:has(.aoo-touch.twin):not(:has(.aoo-touch[hidden])) .aoo-loadout .frag { display: none; }
 .aoo-loadout .weapon .wp { position: absolute; inset: 6px 8px; }
 .aoo-loadout .weapon .wp > div { position: absolute; inset: 0; }
 .aoo-loadout .weapon .wp svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -73,9 +81,14 @@ export class LoadoutHud {
   private readonly stanceBadge = el('span', 'badge', str('loadout.auto'));
   private readonly weaponBtn = el('button', 'weapon');
   private readonly weaponBadge = el('span', 'badge', str('loadout.auto'));
+  private readonly weaponKey = el('span', 'key', 'Q');
   private readonly wp = el('div', 'wp');
   private readonly base = el('div');
   private readonly fill = el('div', 'fill');
+  private readonly rounds = el('span', 'rounds');
+  private readonly fragBtn = el('button', 'frag', '💣');
+  private readonly fragCool = el('span', 'cool');
+  private canSwap = false;
   private controls: LoadoutControls | null = null;
   private key = '';
   private weaponKind = '';
@@ -99,10 +112,19 @@ export class LoadoutHud {
     this.stanceBadge.textContent = 'A';
     this.weaponBadge.textContent = 'A';
     this.wp.append(this.base, this.fill);
-    this.weaponBtn.append(this.wp, this.weaponBadge, el('span', 'key', 'Q'));
+    this.weaponBtn.append(this.wp, this.weaponBadge, this.weaponKey, this.rounds);
+    this.fragBtn.append(this.fragCool, el('span', 'key', 'G'));
+    this.fragBtn.type = 'button';
+    this.fragBtn.title = str('loadout.frag');
+    this.fragBtn.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.controls?.pressFrag();
+    });
     this.stanceBtn.type = 'button';
     this.weaponBtn.type = 'button';
-    this.root.append(this.stanceBtn, this.weaponBtn);
+    this.root.append(this.stanceBtn, this.weaponBtn, this.fragBtn);
     this.root.hidden = true;
     this.bindButton(this.stanceBtn, 'stance');
     this.bindButton(this.weaponBtn, 'weapon');
@@ -125,6 +147,7 @@ export class LoadoutHud {
       cancel();
       timer = setTimeout(() => {
         long = true;
+        if (which === 'weapon' && !this.canSwap) return;
         this.controls?.toggleAuto(which);
       }, LONG_PRESS_MS);
     });
@@ -134,13 +157,15 @@ export class LoadoutHud {
       cancel();
       if (long) return;
       if (which === 'stance') this.controls?.pressStance();
-      else this.controls?.pressSwap();
+      else if (this.canSwap) this.controls?.pressSwap();
+      else this.controls?.pressReload();
     });
     btn.addEventListener('pointercancel', cancel);
     btn.addEventListener('pointerleave', cancel);
     btn.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       cancel();
+      if (which === 'weapon' && !this.canSwap) return;
       this.controls?.toggleAuto(which);
     });
   }
@@ -179,6 +204,9 @@ export class LoadoutHud {
       v.cooldown !== undefined ? Math.round(v.cooldown * 50) : '',
       v.swapping !== undefined ? 's' : '',
       v.canSwap,
+      v.rounds?.left ?? '',
+      v.reloading !== undefined ? Math.round(v.reloading * 50) : '',
+      v.frag !== undefined ? Math.round(v.frag * 50) : '',
       v.bonus,
       c.autoStance,
       c.autoWeapon,
@@ -231,17 +259,27 @@ export class LoadoutHud {
       this.fill.innerHTML = weaponSvg(v.weapon, FIRED);
     }
     this.base.style.color = v.swapping !== undefined ? SWAP : v.canSwap ? READY : DIM;
-    if (v.cooldown === undefined) {
+    // (PHASE26) A reload wipes the same way, from top to bottom; it outlasts the gun's cooldown.
+    const busy = v.reloading !== undefined ? 1 - v.reloading : v.cooldown;
+    if (busy === undefined) {
       this.fill.style.visibility = 'hidden';
     } else {
       this.fill.style.visibility = 'visible';
-      this.fill.style.clipPath = `inset(${Math.round((1 - v.cooldown) * 100)}% 0 0 0)`;
+      this.fill.style.clipPath = `inset(${Math.round((1 - busy) * 100)}% 0 0 0)`;
     }
-    this.weaponBtn.className = `weapon${v.swapping !== undefined ? ' swapping' : ''}${v.canSwap ? '' : ' fixed'}`;
+    this.weaponBtn.className = `weapon${v.swapping !== undefined ? ' swapping' : ''}${v.canSwap || v.rounds ? '' : ' fixed'}`;
+    this.canSwap = v.canSwap;
+    this.weaponKey.textContent = v.canSwap ? 'Q' : v.rounds ? 'R' : '';
+    this.rounds.textContent = v.rounds ? String(v.rounds.left) : '';
+    this.rounds.className = `rounds${v.reloading !== undefined ? ' reloading' : v.rounds && v.rounds.left <= v.rounds.size * 0.25 ? ' low' : ''}`;
+    this.fragBtn.hidden = v.frag === undefined;
+    this.fragBtn.disabled = !!v.frag;
+    this.fragCool.style.transform = `scaleY(${v.frag ?? 0})`;
     this.weaponBtn.title = v.canSwap
       ? `${str(`loadout.weapon.${v.weapon}`)} · ${str('loadout.weapon.swapKey')} · ` +
         str(c.autoWeapon ? 'loadout.autoOn' : 'loadout.autoOff')
-      : str(`loadout.weapon.${v.weapon}`);
+      : str(`loadout.weapon.${v.weapon}`) +
+        (v.rounds ? ` · ${str('loadout.weapon.reloadKey')}` : '');
     this.weaponBadge.hidden = !(v.canSwap && c.autoWeapon);
   }
 }

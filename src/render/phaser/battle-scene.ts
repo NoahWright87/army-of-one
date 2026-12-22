@@ -10,8 +10,8 @@ import { isGroundEvent } from '../../sim/events';
 import { entityCounts, ema } from '../../ui/hud/debug-model';
 import { buildHudModel } from '../../ui/hud/hud-model';
 import { capLookAhead, lookAheadOffset, lookView, phoneFitZoom } from '../camera-look-ahead';
-import { CAMERA, CLASS_LOOK } from '../../content/camera';
-import { roleDef } from '../../content/roles';
+import { CAMERA, classLook } from '../../content/camera';
+import { baseRole, roleDef } from '../../content/roles';
 import type { Cue } from '../event-cues';
 import type { InputSource } from '../input/input-source';
 import { lerpAngle, smoothFollow } from '../interp';
@@ -160,6 +160,15 @@ export class BattleScene extends Phaser.Scene {
     };
     this.input.keyboard?.on('keydown-Z', onStance);
     this.input.keyboard?.on('keydown-Q', onSwap);
+    // (PHASE26) R: reload. G: frag grenade.
+    const onReload = (e: KeyboardEvent) => {
+      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressReload();
+    };
+    const onFrag = (e: KeyboardEvent) => {
+      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressFrag();
+    };
+    this.input.keyboard?.on('keydown-R', onReload);
+    this.input.keyboard?.on('keydown-G', onFrag);
     this.services.countdown.onCue = (cue) =>
       this.sounds.play(
         cue === 'go' ? 'sfx_resume_go' : 'sfx_countdown_tick',
@@ -211,6 +220,8 @@ export class BattleScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-P', onKey);
       this.input.keyboard?.off('keydown-Z', onStance);
       this.input.keyboard?.off('keydown-Q', onSwap);
+      this.input.keyboard?.off('keydown-R', onReload);
+      this.input.keyboard?.off('keydown-G', onFrag);
       this.input.keyboard?.off('keydown-X', onStepOutKey);
       this.pauseModel.reset();
       if (pauseUi) {
@@ -829,7 +840,7 @@ export class BattleScene extends Phaser.Scene {
    */
   private drawScope(pointer: { x: number; y: number } | null): void {
     const live = this.view.soldiers.find((s) => s.id === this.liveId);
-    const radius = live?.roleId ? SCOPE_RADIUS[live.roleId] : undefined;
+    const radius = live?.roleId ? SCOPE_RADIUS[baseRole(live.roleId)] : undefined;
     const me = this.worldRenderer.soldierRenderPos(this.liveId, 1);
     // Touch scope mode, or (any controls) the Sniper's rifle up and settled.
     const rifleUp = live?.gun === 'sniper' && !!live.steady;
@@ -911,8 +922,8 @@ export class BattleScene extends Phaser.Scene {
         // A Sniper's pistol has no scope: no zoom.
         look:
           live.gun === 'pistol'
-            ? { ...CLASS_LOOK[live.roleId ?? 'rifleman'], maxZoom: 1 }
-            : CLASS_LOOK[live.roleId ?? 'rifleman'],
+            ? { ...classLook(live.roleId), maxZoom: 1 }
+            : classLook(live.roleId),
         still: move.x === 0 && move.y === 0,
         // (PHASE20) Any settled stance looks further and zooms its scope ([D160]).
         braced: !!live.steady,

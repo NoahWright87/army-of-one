@@ -39,6 +39,7 @@ import type { WorldView } from '../view';
 import type { MapDef } from '../world/map';
 import { arrivalPlacement, isSpawnPointOpen } from '../world/spawn-points';
 import { EchoController, applyFlags } from '../recording/echo-controller';
+import { resetMagazine } from '../combat/guns';
 import { Recorder } from '../recording/recorder';
 import { ordinalOf, recordedTo } from '../recording/records';
 import { ObservationBuilder } from './observation';
@@ -649,6 +650,7 @@ export class Attempt {
     s.interactHeld = false;
     s.stanceHeld = false;
     s.swapHeld = false;
+    resetMagazine(s);
     return true;
   }
 }

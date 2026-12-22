@@ -1,0 +1,545 @@
+/**
+ * (PHASE26, [D222]–[D227]) The six classes and what they can carry: weapons, sidearms, armor and
+ * gear, who may take what, and what a class costs. Plain data plus the pure rules that read it.
+ * What each piece does in a fight is `tuning.loadout` (and the weapons' own tuning).
+ *
+ * A finished loadout is a `KitId` string, which is a `RoleId`: see `contracts/mission.ts`.
+ *
+ * `status: 'planned'` entries are placeholders for follow-ups: they document the catalog of issue
+ * #83 and are never offered, never valid in a kit, and do nothing.
+ *
+ * WHO MAY TAKE WHAT (`classes`, `not`) IS PROVISIONAL: a first guess for the owner ([Q76]).
+ */
+import type { BaseRoleId, ClassId, KitId, RoleId, RosterKey } from '../contracts/mission';
+import type { StringKey } from './strings';
+
+export type WeaponId =
+  'rifle' | 'smg' | 'mg' | 'shield' | 'shotgun' | 'bazooka' | 'mortar' | 'sniper';
+export type SidearmId = 'pistol';
+export type ArmorId = 'light' | 'medium' | 'heavy' | 'ghillie';
+export type GearId =
+  'frag' | 'sandbags' | 'medkit' | 'mineDetector' | 'binoculars' | 'bandolier' | 'boots';
+
+export interface Loadout {
+  classId: ClassId;
+  weapon: WeaponId;
+  sidearm: SidearmId | null;
+  armor: ArmorId;
+  /** In catalog order, no doubles, at most the armor's slots. */
+  gear: GearId[];
+}
+
+export interface ClassDef {
+  id: ClassId;
+  nameKey: StringKey;
+  blurbKey: StringKey;
+  /** Spawn cost, whatever it carries ([D225]), plus any `extraCost` below. */
+  cost: number;
+  weapons: readonly WeaponId[];
+  armor: readonly ArmorId[];
+  /** What a player who never opens the loadout screen gets. */
+  start: Omit<Loadout, 'classId'>;
+}
+
+export interface WeaponDef {
+  id: WeaponId;
+  nameKey: StringKey;
+  blurbKey: StringKey;
+  icon: BaseRoleId;
+  /** The built-in role whose weapon code, AI profile and camera this weapon uses. */
+  role: BaseRoleId;
+  /** Shows the sidearm row. */
+  sidearm?: true;
+  /** Added to the class's price, for balance ([D225]). */
+  extraCost?: number;
+}
+
+export interface GearDef {
+  id: GearId;
+  nameKey: StringKey;
+  blurbKey: StringKey;
+  icon: string;
+  /** `passive`: always on; `aura`: helps others nearby; `active`: a button and a cooldown. */
+  kind: 'passive' | 'aura' | 'active';
+  classes: readonly ClassId[];
+  /** Weapons it can't go with. */
+  not?: readonly WeaponId[];
+}
+
+const ALL: readonly ClassId[] = [
+  'infantry',
+  'heavy',
+  'support',
+  'engineer',
+  'demolitions',
+  'recon',
+];
+
+const BODY: readonly ArmorId[] = ['light', 'medium', 'heavy'];
+
+export const CLASSES: readonly ClassDef[] = [
+  {
+    id: 'infantry',
+    nameKey: 'class.infantry',
+    blurbKey: 'class.infantry.blurb',
+    // Always free, whatever it carries: you can always throw another soldier in ([D18]).
+    cost: 0,
+    weapons: ['rifle', 'smg'],
+    armor: BODY,
+    start: { weapon: 'rifle', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
+  },
+  {
+    id: 'heavy',
+    nameKey: 'class.heavy',
+    blurbKey: 'class.heavy.blurb',
+    cost: 50, // TUNE (was the Machine Gunner's)
+    weapons: ['mg'],
+    armor: BODY,
+    start: { weapon: 'mg', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
+  },
+  {
+    id: 'support',
+    nameKey: 'class.support',
+    blurbKey: 'class.support.blurb',
+    cost: 30, // TUNE (was the Medic's)
+    weapons: ['smg', 'shield'],
+    armor: BODY,
+    start: { weapon: 'shield', sidearm: 'pistol', armor: 'medium', gear: ['medkit', 'bandolier'] },
+  },
+  {
+    id: 'engineer',
+    nameKey: 'class.engineer',
+    blurbKey: 'class.engineer.blurb',
+    cost: 25, // TUNE (was the Engineer's)
+    weapons: ['smg', 'shotgun'],
+    armor: BODY,
+    start: {
+      weapon: 'shotgun',
+      sidearm: null,
+      armor: 'medium',
+      gear: ['sandbags', 'mineDetector'],
+    },
+  },
+  {
+    id: 'demolitions',
+    nameKey: 'class.demolitions',
+    blurbKey: 'class.demolitions.blurb',
+    cost: 45, // TUNE (was the Mortar's)
+    weapons: ['bazooka', 'mortar'],
+    armor: BODY,
+    start: { weapon: 'bazooka', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
+  },
+  {
+    id: 'recon',
+    nameKey: 'class.recon',
+    blurbKey: 'class.recon.blurb',
+    cost: 40, // TUNE (was the Sniper's)
+    weapons: ['sniper'],
+    armor: ['light', 'medium', 'ghillie'],
+    start: { weapon: 'sniper', sidearm: 'pistol', armor: 'ghillie', gear: ['binoculars', 'boots'] },
+  },
+];
+
+export const WEAPONS: readonly WeaponDef[] = [
+  {
+    id: 'rifle',
+    nameKey: 'weapon.rifle',
+    blurbKey: 'weapon.rifle.blurb',
+    icon: 'rifleman',
+    role: 'rifleman',
+  },
+  { id: 'smg', nameKey: 'weapon.smg', blurbKey: 'weapon.smg.blurb', icon: 'smg', role: 'smg' },
+  { id: 'mg', nameKey: 'weapon.mg', blurbKey: 'weapon.mg.blurb', icon: 'gunner', role: 'gunner' },
+  {
+    id: 'shield',
+    nameKey: 'weapon.shield',
+    blurbKey: 'weapon.shield.blurb',
+    icon: 'shield',
+    role: 'shield',
+    sidearm: true,
+    extraCost: 5, // TUNE: a Shield was $35
+  },
+  {
+    id: 'shotgun',
+    nameKey: 'weapon.shotgun',
+    blurbKey: 'weapon.shotgun.blurb',
+    icon: 'shotgun',
+    role: 'shotgun',
+  },
+  {
+    id: 'bazooka',
+    nameKey: 'weapon.bazooka',
+    blurbKey: 'weapon.bazooka.blurb',
+    icon: 'bazooka',
+    role: 'bazooka',
+    extraCost: 15, // TUNE: a Bazooka was $60
+  },
+  {
+    id: 'mortar',
+    nameKey: 'weapon.mortar',
+    blurbKey: 'weapon.mortar.blurb',
+    icon: 'mortar',
+    role: 'mortar',
+    sidearm: true,
+  },
+  {
+    id: 'sniper',
+    nameKey: 'weapon.sniper',
+    blurbKey: 'weapon.sniper.blurb',
+    icon: 'sniper',
+    role: 'sniper',
+    sidearm: true,
+  },
+];
+
+export const SIDEARMS: readonly { id: SidearmId; nameKey: StringKey; blurbKey: StringKey }[] = [
+  { id: 'pistol', nameKey: 'sidearm.pistol', blurbKey: 'sidearm.pistol.blurb' },
+];
+
+/** Gear slots per armor ([D224]); what the armor does is `tuning.loadout.armor`. */
+export const ARMORS: readonly {
+  id: ArmorId;
+  nameKey: StringKey;
+  blurbKey: StringKey;
+  icon: string;
+  slots: number;
+}[] = [
+  { id: 'light', nameKey: 'armor.light', blurbKey: 'armor.light.blurb', icon: '👕', slots: 3 },
+  { id: 'medium', nameKey: 'armor.medium', blurbKey: 'armor.medium.blurb', icon: '🦺', slots: 2 },
+  { id: 'heavy', nameKey: 'armor.heavy', blurbKey: 'armor.heavy.blurb', icon: '🛡️', slots: 1 }, // TUNE
+  {
+    id: 'ghillie',
+    nameKey: 'armor.ghillie',
+    blurbKey: 'armor.ghillie.blurb',
+    icon: '🌿',
+    slots: 2,
+  }, // TUNE
+];
+
+export const GEAR: readonly GearDef[] = [
+  {
+    id: 'frag',
+    nameKey: 'gear.frag',
+    blurbKey: 'gear.frag.blurb',
+    icon: '💣',
+    kind: 'active',
+    classes: ['infantry', 'heavy', 'engineer', 'demolitions'],
+  },
+  {
+    id: 'sandbags',
+    nameKey: 'gear.sandbags',
+    blurbKey: 'gear.sandbags.blurb',
+    icon: '🧱',
+    kind: 'active',
+    classes: ['engineer'],
+  },
+  {
+    id: 'medkit',
+    nameKey: 'gear.medkit',
+    blurbKey: 'gear.medkit.blurb',
+    icon: '➕',
+    kind: 'aura',
+    classes: ['support'],
+  },
+  {
+    id: 'mineDetector',
+    nameKey: 'gear.mineDetector',
+    blurbKey: 'gear.mineDetector.blurb',
+    icon: '📡',
+    kind: 'passive',
+    classes: ['engineer'],
+  },
+  {
+    id: 'binoculars',
+    nameKey: 'gear.binoculars',
+    blurbKey: 'gear.binoculars.blurb',
+    icon: '🔭',
+    kind: 'passive',
+    classes: ['support', 'demolitions', 'recon'],
+  },
+  {
+    id: 'bandolier',
+    nameKey: 'gear.bandolier',
+    blurbKey: 'gear.bandolier.blurb',
+    icon: '🎒',
+    kind: 'passive',
+    classes: ALL,
+  },
+  {
+    id: 'boots',
+    nameKey: 'gear.boots',
+    blurbKey: 'gear.boots.blurb',
+    icon: '🥾',
+    kind: 'passive',
+    classes: ALL,
+  },
+];
+
+/**
+ * The rest of issue #83's catalog, for follow-ups. Not offered, not valid in a kit, no effect:
+ * give an entry a definition above (and its mechanic) to make it real.
+ */
+export const PLANNED_EQUIPMENT: readonly {
+  id: string;
+  row: 'weapon' | 'sidearm' | 'gear';
+  status: 'planned';
+  classes: readonly ClassId[];
+  /** What it's meant to be. */
+  brief: string;
+}[] = [
+  {
+    id: 'assaultRifle',
+    row: 'weapon',
+    status: 'planned',
+    classes: ['infantry'],
+    brief: 'Early assault rifle.',
+  },
+  {
+    id: 'lmg',
+    row: 'weapon',
+    status: 'planned',
+    classes: ['heavy'],
+    brief: 'Fires on the move, armor-piercing, smaller magazine and slower than the MG.',
+  },
+  {
+    id: 'flamethrower',
+    row: 'weapon',
+    status: 'planned',
+    classes: ['heavy', 'demolitions'],
+    brief: 'Close-range area denial.',
+  },
+  {
+    id: 'carbine',
+    row: 'weapon',
+    status: 'planned',
+    classes: ['support', 'engineer'],
+    brief: 'Rifle-like damage, shorter range.',
+  },
+  {
+    id: 'scopedRifle',
+    row: 'weapon',
+    status: 'planned',
+    classes: ['recon'],
+    brief: 'Scoped semi-automatic rifle.',
+  },
+  {
+    id: 'suppressedSniper',
+    row: 'weapon',
+    status: 'planned',
+    classes: ['recon'],
+    brief: 'Quieter; less damage, slower fire.',
+  },
+  {
+    id: 'suppressedRifle',
+    row: 'weapon',
+    status: 'planned',
+    classes: ['recon'],
+    brief: 'Quieter; less damage, slower fire.',
+  },
+  {
+    id: 'antiMateriel',
+    row: 'weapon',
+    status: 'planned',
+    classes: ['recon'],
+    brief: 'Goes through armor and cover, very slow, no suppressor.',
+  },
+  {
+    id: 'revolver',
+    row: 'sidearm',
+    status: 'planned',
+    classes: ['support', 'demolitions', 'recon'],
+    brief: 'High-caliber revolver.',
+  },
+  {
+    id: 'suppressedPistol',
+    row: 'sidearm',
+    status: 'planned',
+    classes: ['recon'],
+    brief: 'Quiet pistol.',
+  },
+  { id: 'stickyBomb', row: 'gear', status: 'planned', classes: ALL, brief: 'Sticks to vehicles.' },
+  { id: 'molotov', row: 'gear', status: 'planned', classes: ALL, brief: 'Burning ground.' },
+  { id: 'smokeGrenade', row: 'gear', status: 'planned', classes: ALL, brief: 'A smoke screen.' },
+  { id: 'mines', row: 'gear', status: 'planned', classes: ['engineer'], brief: 'Lays mines.' },
+  {
+    id: 'repairKit',
+    row: 'gear',
+    status: 'planned',
+    classes: ['engineer'],
+    brief: 'Vehicle repair aura; auras should stack with diminishing returns.',
+  },
+  {
+    id: 'entrenchingTool',
+    row: 'gear',
+    status: 'planned',
+    classes: ['engineer'],
+    brief: 'Digs in.',
+  },
+  {
+    id: 'bayonet',
+    row: 'gear',
+    status: 'planned',
+    classes: ALL,
+    brief: 'Automatic point-blank melee.',
+  },
+  {
+    id: 'satchelCharge',
+    row: 'gear',
+    status: 'planned',
+    classes: ['demolitions'],
+    brief: 'A big placed charge.',
+  },
+  { id: 'apRounds', row: 'gear', status: 'planned', classes: ALL, brief: 'Armor-piercing rounds.' },
+];
+
+// ---------- Rules ----------
+
+const byId = <T extends { id: string }>(list: readonly T[], id: string): T | undefined =>
+  list.find((x) => x.id === id);
+
+export const classDef = (id: ClassId): ClassDef => byId(CLASSES, id)!;
+export const weaponDef = (id: WeaponId): WeaponDef => byId(WEAPONS, id)!;
+export const armorSlots = (id: ArmorId): number => byId(ARMORS, id)!.slots;
+
+export function gearAllowed(g: GearDef, classId: ClassId, weapon: WeaponId): boolean {
+  return g.classes.includes(classId) && !g.not?.includes(weapon);
+}
+
+/** The gear a class can choose from with this weapon, in catalog order. */
+export function gearFor(classId: ClassId, weapon: WeaponId): GearDef[] {
+  return GEAR.filter((g) => gearAllowed(g, classId, weapon));
+}
+
+/** The class as it comes. */
+export function startLoadout(classId: ClassId): Loadout {
+  const s = classDef(classId).start;
+  return { classId, ...s, gear: [...s.gear] };
+}
+
+/**
+ * The nearest legal loadout: what isn't allowed is replaced by the class's default, the sidearm
+ * follows the weapon, and gear past the armor's slots is dropped from the end. Every change a
+ * player makes goes through this, so nothing illegal can be saved or deployed.
+ */
+export function legalLoadout(l: Loadout): Loadout {
+  const c = classDef(l.classId);
+  const weapon = c.weapons.includes(l.weapon) ? l.weapon : c.start.weapon;
+  const armor = c.armor.includes(l.armor) ? l.armor : c.start.armor;
+  const allowed = gearFor(c.id, weapon).map((g) => g.id);
+  const picked = [...new Set(l.gear)]
+    .filter((g) => allowed.includes(g))
+    .slice(0, armorSlots(armor));
+  return {
+    classId: c.id,
+    weapon,
+    sidearm: weaponDef(weapon).sidearm ? (l.sidearm ?? SIDEARMS[0]!.id) : null,
+    armor,
+    gear: GEAR.map((g) => g.id).filter((g) => picked.includes(g)),
+  };
+}
+
+/** The loadout as a role id. */
+export function kitId(l: Loadout): KitId {
+  const gear = GEAR.map((g) => g.id).filter((g) => l.gear.includes(g));
+  return `kit:${l.classId}/${l.weapon}/${l.sidearm ?? '-'}/${l.armor}/${gear.join('+') || '-'}`;
+}
+
+const parsed = new Map<string, Loadout | null>();
+/** Ids come from saves and from other players: don't let junk fill the cache. */
+const CACHE_LIMIT = 2000;
+
+/**
+ * Reads a kit id; null if it isn't one written by `kitId` from known pieces. It may still be one
+ * the current rules wouldn't let you pick (a recording from before a rule change plays as it was
+ * recorded): `isLegalKit` tells.
+ */
+export function parseKit(id: unknown): Loadout | null {
+  if (typeof id !== 'string' || !id.startsWith('kit:') || id.length > 200) return null;
+  const hit = parsed.get(id);
+  if (hit !== undefined) return hit;
+  const [classId, weapon, sidearm, armor, gear, ...rest] = id.slice(4).split('/');
+  let out: Loadout | null = null;
+  if (rest.length === 0 && classId && weapon && sidearm && armor && gear) {
+    const l = {
+      classId,
+      weapon,
+      sidearm: sidearm === '-' ? null : sidearm,
+      armor,
+      gear: gear === '-' ? [] : gear.split('+'),
+    } as Loadout;
+    const known =
+      byId(CLASSES, classId) &&
+      byId(WEAPONS, weapon) &&
+      byId(ARMORS, armor) &&
+      (l.sidearm === null || byId(SIDEARMS, l.sidearm)) &&
+      l.gear.every((g) => byId(GEAR, g));
+    if (known && kitId(l) === id) out = l;
+  }
+  if (parsed.size >= CACHE_LIMIT) parsed.clear();
+  parsed.set(id, out);
+  return out;
+}
+
+/** A kit a player may deploy under the current rules. */
+export function isLegalKit(id: unknown): id is KitId {
+  const l = parseKit(id);
+  return l !== null && kitId(legalLoadout(l)) === id;
+}
+
+export function kitCost(l: Loadout): number {
+  return classDef(l.classId).cost + (weaponDef(l.weapon).extraCost ?? 0);
+}
+
+// ---------- A player's (or campaign's) six loadouts ----------
+
+export type LoadoutSet = Record<ClassId, Loadout>;
+
+export function defaultLoadouts(): LoadoutSet {
+  return Object.fromEntries(CLASSES.map((c) => [c.id, startLoadout(c.id)])) as LoadoutSet;
+}
+
+/** The six loadouts as kit ids, in class order (how they're stored). */
+export function kitsOf(set: LoadoutSet): KitId[] {
+  return CLASSES.map((c) => kitId(set[c.id]));
+}
+
+/** Reads stored kit ids: anything missing or no longer legal becomes the nearest legal choice. */
+export function parseLoadouts(raw: unknown): LoadoutSet {
+  const out = defaultLoadouts();
+  if (!Array.isArray(raw)) return out;
+  for (const id of raw) {
+    const l = parseKit(id);
+    if (l) out[l.classId] = legalLoadout(l);
+  }
+  return out;
+}
+
+const LEGACY_CLASS: Record<BaseRoleId, RosterKey> = {
+  rifleman: 'infantry',
+  smg: 'infantry',
+  grenadier: 'infantry',
+  gunner: 'heavy',
+  medic: 'support',
+  shield: 'support',
+  engineer: 'engineer',
+  shotgun: 'engineer',
+  bazooka: 'demolitions',
+  mortar: 'demolitions',
+  sniper: 'recon',
+  scout: 'recon',
+  truck: 'truck',
+  tank: 'tank',
+  sidecar: 'sidecar',
+};
+
+/** What reserves of this role are counted under ([D117]); old roles go to their nearest class. */
+export function rosterKey(roleId: RoleId | undefined): RosterKey {
+  const l = parseKit(roleId);
+  return l ? l.classId : (LEGACY_CLASS[(roleId ?? 'rifleman') as BaseRoleId] ?? 'infantry');
+}
+
+export const ROSTER_KEYS: readonly RosterKey[] = [...ALL, 'sidecar', 'truck', 'tank'];
+
+export function isRosterKey(k: string): k is RosterKey {
+  return (ROSTER_KEYS as readonly string[]).includes(k);
+}

@@ -13,7 +13,7 @@
  * Pure and deterministic (hash rolls, id order), like the rest of the brain.
  */
 import type { AiTactics } from '../../content/tuning';
-import { roleDef } from '../../content/roles';
+import { baseRole, roleDef } from '../../content/roles';
 import { hash01 } from '../core/hash';
 import { distance, distanceSq, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
@@ -218,11 +218,11 @@ export function fanOut(
 
 /** A friendly Shield screening near it: a spot in its lee (behind it from the threat). */
 export function shieldLee(world: World, s: SoldierState, threat: Vec2, salt: string): Vec2 | null {
-  if (s.roleId === 'shield' || s.drive) return null;
+  if (baseRole(s.roleId) === 'shield' || s.drive) return null;
   let best: SoldierState | null = null;
   let bestD = 380;
   for (const a of mates(world, s, s, 380)) {
-    if (a.roleId !== 'shield' || a.ai?.behavior !== 'screen') continue;
+    if (baseRole(a.roleId) !== 'shield' || a.ai?.behavior !== 'screen') continue;
     const d = distance(a, s);
     if (d < bestD) {
       bestD = d;
@@ -301,7 +301,7 @@ export function spacingPush(
   let y = 0;
   for (const a of mates(world, s, s, R)) {
     const d = distance(a, s);
-    if (threat && a.roleId === 'shield' && behind(s, a, threat)) continue;
+    if (threat && baseRole(a.roleId) === 'shield' && behind(s, a, threat)) continue;
     const k = (R - d) / R;
     if (d < 0.5) {
       const ang = hash01(`${s.id}/${a.id}:apart`) * Math.PI * 2;

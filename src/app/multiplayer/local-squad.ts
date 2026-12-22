@@ -110,6 +110,7 @@ export class LocalAutopilotSquad {
           autopilotPerformance(controller),
           balanceAt(controller.ledger(pending), entryTick),
           controller.tuning.autopilot,
+          this.map.roles,
         );
         live = {
           mode: 'new',
@@ -247,6 +248,7 @@ export class LocalAutopilotSquad {
             autopilotPerformance(controller),
             balanceAt(ledger, spawn.entryTick),
             world.tuning.autopilot,
+            this.map.roles,
           );
           live = {
             mode: 'new',

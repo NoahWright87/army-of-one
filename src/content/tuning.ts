@@ -1,4 +1,5 @@
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, ClassId } from '../contracts/mission';
+import type { ArmorId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
 import { meters } from './units';
 
@@ -227,7 +228,7 @@ export interface AiTactics {
      * role: danger (a crowd is a target) and opportunity ("it's got my back": a Sniper's wide
      * ring, a Shield's tight one). See `Aura`.
      */
-    auras: Record<RoleId, Aura>;
+    auras: Record<BaseRoleId, Aura>;
     /** Near a Shield, this share of the danger is gone. */
     shieldShare: number;
     /** Near an ally who just fired a loud weapon (Sniper, MG, rocket, shell): more danger. */
@@ -420,6 +421,42 @@ export interface Tuning {
      */
     sprintMultiplier: number;
   };
+  /**
+   * (PHASE26, [D226]) Magazines: every gun on foot, ours and theirs, fires `rounds` and then
+   * reloads for `reloadSeconds`. Ammunition itself is unlimited. Rockets, shells and grenades
+   * already reload after each shot; vehicles' belts don't run out.
+   */
+  magazine: {
+    enabled: boolean;
+    guns: Record<
+      'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun',
+      { rounds: number; reloadSeconds: number }
+    >;
+    /** The Infantry's SMG takes a drum. */
+    drumRounds: number;
+    /** A part-used magazine is topped up by itself after this long without firing. 0: never. */
+    idleReloadSeconds: number;
+  };
+  /**
+   * (PHASE26, [D222]–[D224]) What the pieces of a loadout do (`content/loadouts.ts` says who may
+   * take what). HP and speed multiply; armor shares combine like layers (0.3 over 0.1 lets
+   * 0.7 × 0.9 through).
+   */
+  loadout: {
+    classes: Record<ClassId, { hp: number; speed: number; armor: number }>;
+    /** Heavy weapons slow you down. */
+    weaponSpeed: Partial<Record<WeaponId, number>>;
+    /** `visibility`: how visible you are × this (the ghillie suit). */
+    armor: Record<ArmorId, { armor: number; speed: number; visibility: number }>;
+    gear: {
+      frag: { cooldownSeconds: number };
+      /** Every reload × this: magazines, rockets, mortar shells. */
+      bandolier: { reloadMultiplier: number };
+      boots: { speed: number };
+      /** See this much further, and through this share of concealment; reveals for the team. */
+      binoculars: { sight: number; pierce: number };
+    };
+  };
   /** The soldier's hitscan rifle. (07-c) Spread and recoil: see `GunSpread` ([D39]). */
   rifle: {
     damage: number;
@@ -523,7 +560,7 @@ export interface Tuning {
    */
   armor: {
     roles: Record<
-      RoleId,
+      BaseRoleId,
       { front: number; side: number; rear: number; frontArc: number; rearArc: number }
     >;
     pierce: Record<string, number>;
@@ -566,7 +603,7 @@ export interface Tuning {
     sidecar: VehicleDrive;
   };
   /** (PHASE12-a) Per-role HP and walking-speed multipliers (sprint multiplies on top). */
-  roleStats: Record<RoleId, { hp: number; speed: number }>;
+  roleStats: Record<BaseRoleId, { hp: number; speed: number }>;
   ladder: {
     reach: number;
     visibility: number;
@@ -578,7 +615,7 @@ export interface Tuning {
      * trenches, smoke, mist and fog would hide that this role still sees through. A bush that
      * hides XX from everyone hides (1 − pierce) × XX from this role.
      */
-    pierce: Partial<Record<RoleId, number>>;
+    pierce: Partial<Record<BaseRoleId, number>>;
     /** (PHASE24, [D182]) What a Scout sees, its whole team sees, out to `ai.sightRange` × this. */
     scoutRevealRange: number;
     minVisibility: number;
@@ -608,7 +645,7 @@ export interface Tuning {
   brace: {
     seconds: number;
     /** (PHASE20) Per-class override of `seconds` ([D160]). */
-    secondsByRole: Partial<Record<RoleId, number>>;
+    secondsByRole: Partial<Record<BaseRoleId, number>>;
     /** Base spread and kick × this. */
     spreadMultiplier: number;
     /** Fire counts as "across the cover" if the aim ray enters the piece this close. */
@@ -1320,6 +1357,42 @@ export const DEFAULT_TUNING: Tuning = {
     blockerRadius: 4, // TUNE
     wallRadius: 10, // TUNE
     sprintMultiplier: 1.9, // TUNE [D144]: worth it (was 1.6)
+  },
+  magazine: {
+    enabled: true,
+    guns: {
+      rifle: { rounds: 30, reloadSeconds: 1.4 }, // TUNE: about 4 s of fire; with 10 or 20 the pacing bots lost levels they used to win
+      smg: { rounds: 40, reloadSeconds: 1.6 }, // TUNE
+      mg: { rounds: 100, reloadSeconds: 3.5 }, // TUNE: a belt
+      pistol: { rounds: 12, reloadSeconds: 1.2 }, // TUNE
+      sniper: { rounds: 5, reloadSeconds: 2.2 }, // TUNE
+      shotgun: { rounds: 6, reloadSeconds: 2 }, // TUNE
+    },
+    drumRounds: 60, // TUNE
+    idleReloadSeconds: 2, // TUNE: nobody should have to learn a reload key
+  },
+  loadout: {
+    classes: {
+      infantry: { hp: 1, speed: 1, armor: 0 }, // TUNE
+      heavy: { hp: 1.25, speed: 0.88, armor: 0.1 }, // TUNE: tougher, slower
+      support: { hp: 1.05, speed: 1, armor: 0 }, // TUNE
+      engineer: { hp: 1.1, speed: 1, armor: 0 }, // TUNE
+      demolitions: { hp: 1, speed: 1, armor: 0 }, // TUNE
+      recon: { hp: 0.9, speed: 1.05, armor: 0 }, // TUNE
+    },
+    weaponSpeed: { shield: 0.9, bazooka: 0.85, mortar: 0.88 }, // TUNE
+    armor: {
+      light: { armor: 0, speed: 1.08, visibility: 1 }, // TUNE
+      medium: { armor: 0.12, speed: 1, visibility: 1 }, // TUNE
+      heavy: { armor: 0.35, speed: 0.86, visibility: 1 }, // TUNE
+      ghillie: { armor: 0, speed: 1, visibility: 0.6 }, // TUNE
+    },
+    gear: {
+      frag: { cooldownSeconds: 12 }, // TUNE: the old Grenadier threw all the time
+      bandolier: { reloadMultiplier: 0.65 }, // TUNE
+      boots: { speed: 1.1 }, // TUNE
+      binoculars: { sight: 1.6, pierce: 0.4 }, // TUNE: what the Scout had
+    },
   },
   rifle: {
     damage: 25, // TUNE
@@ -2144,8 +2217,6 @@ export const BLOCK_TUNING = {
     minutesToFull: 30, // TUNE
     /** "Elite enemies" levels ([D121]): budget × this (capped at full). */
     eliteBudget: 1.5, // TUNE
-    /** Roles you start with ([D120]); the rest are unlocked by levels. */
-    starterRoles: ['rifleman', 'grenadier', 'gunner', 'shield'] as const,
     /** Levels tagged Income+ ([D121], [Q59]) per world. */
     incomeLevels: 3, // TUNE
     /** Base income per second each Income+ level taken adds for the rest of the campaign. */
@@ -2153,25 +2224,11 @@ export const BLOCK_TUNING = {
     /** Extra levels marked Elite at random (besides those holding big rewards), as a share. */
     eliteShare: 0.1, // TUNE
     /** (PHASE17) Tech points for taking a level ([D141]): base, + dead end, + elite. */
-    /** Tech points a new campaign starts with (enough to buy the SMG, or save). */
+    /** Tech points a new campaign starts with. They buy nothing for now ([D225]). */
     techStart: 1, // TUNE
     techBase: 1, // TUNE
     techDeadEnd: 1, // TUNE
     techElite: 1, // TUNE
-    /** (PHASE17) Tech points each locked role costs ([D141]). */
-    roleTech: {
-      smg: 1,
-      shotgun: 2,
-      scout: 2,
-      engineer: 2,
-      medic: 2,
-      sniper: 3,
-      bazooka: 3,
-      mortar: 3,
-      sidecar: 1, // TUNE
-      truck: 4,
-      tank: 6,
-    }, // TUNE (PHASE24: smg 1, starting tech 1)
   },
   /** (PHASE13-d) Carving the world into levels by its terrain ([D107]–[D110], `gen/carve.ts`). */
   carve: {

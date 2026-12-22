@@ -1,3 +1,4 @@
+import { hasGear } from '../../content/roles';
 import { secondsToTicks } from '../core/time';
 import { distanceSq } from '../core/vec';
 import { detonateMine } from '../combat/damage';
@@ -79,7 +80,9 @@ export function stepMines(world: World): void {
 export function spotMines(world: World): void {
   const { tuning, state } = world;
   if (!tuning.mine.hidden) return;
-  const engineers = state.soldiers.filter((s) => s.roleId === 'engineer' && isOurEligible(s));
+  const engineers = state.soldiers.filter(
+    (s) => hasGear(s.roleId, 'mineDetector') && isOurEligible(s),
+  );
   if (engineers.length === 0) return;
   const defs = world.map.mines ?? [];
   const reach = tuning.ai.sightRange * tuning.engineer.mineSightRange;

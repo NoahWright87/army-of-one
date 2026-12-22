@@ -13,7 +13,8 @@ import {
 } from '../world/map';
 import { roofAt, snowDepth } from '../world/atmosphere';
 import type { EmoteId, RoleId, StanceId, VehicleRoleId } from '../../contracts/mission';
-import { roleDef } from '../../content/roles';
+import { baseRole, roleDef } from '../../content/roles';
+import { parseKit } from '../../content/loadouts';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
@@ -45,6 +46,10 @@ export interface SoldierInput {
   stance?: boolean;
   /** (PHASE20) The weapon button is held (edge-triggered): a Sniper swaps pistol and rifle. */
   swap?: boolean;
+  /** (PHASE26, [D226]) The reload button is held (edge-triggered): tops up a part-used magazine. */
+  reload?: boolean;
+  /** (PHASE26) Throw a frag grenade (the gear) at the aim point; held, again each time it's ready. */
+  frag?: boolean;
   /**
    * (PHASE20) Stance and weapon choice done for you, the way it always was: stand still by cover
    * (or, a Sniper, anywhere) and you settle in; move and you let go. Absent = auto: the AI and
@@ -122,6 +127,15 @@ export interface SoldierState {
   swapHeld?: boolean;
   /** Earliest tick the rifle may fire again. */
   nextFireTick: Tick;
+  /** (PHASE26, [D226]) Rounds left in a gun's magazine; absent: full. */
+  rounds?: Partial<Record<'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun', number>>;
+  /** (PHASE26) Reloading `gun` until this tick; no shots meanwhile. */
+  reload?: { gun: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun'; until: Tick };
+  /** (PHASE26) The last tick this soldier's own gun fired (a pause tops up the magazine). */
+  shotTick?: Tick;
+  reloadHeld?: boolean;
+  /** (PHASE26) Earliest tick the next frag grenade (the gear) can be thrown. */
+  nextFragTick?: Tick;
   /**
    * (07-c) How far the soldier moved last movement step, as a fraction of a full-speed step
    * (0..1). Live shots spread more the higher it is ([D35]).
@@ -280,14 +294,36 @@ export function soldierMaxHp(
   team?: SoldierTeam,
 ): number {
   const scale = team === 'enemy' ? tuning.ai.enemyHpScale : 1;
-  return Math.round(
-    tuning.soldier.maxHp * (tuning.roleStats?.[roleId ?? 'rifleman']?.hp ?? 1) * scale,
-  );
+  return Math.round(tuning.soldier.maxHp * roleStat(tuning, roleId).hp * scale);
 }
 
 /** (PHASE12-a) Walking speed by role ([D62]: the Bazooka is slower). */
 export function soldierSpeed(tuning: Tuning, roleId: RoleId | undefined): number {
-  return tuning.soldier.speed * (tuning.roleStats?.[roleId ?? 'rifleman']?.speed ?? 1);
+  return tuning.soldier.speed * roleStat(tuning, roleId).speed;
+}
+
+/** (PHASE26, [D222]) A role's HP and speed multipliers; a kit's come from its pieces. */
+function roleStat(t: Tuning, roleId: RoleId | undefined): { hp: number; speed: number } {
+  const kit = parseKit(roleId);
+  if (!kit) return t.roleStats?.[baseRole(roleId)] ?? { hp: 1, speed: 1 };
+  const l = t.loadout;
+  const c = l.classes[kit.classId];
+  return {
+    hp: c.hp,
+    speed:
+      c.speed *
+      (l.weaponSpeed[kit.weapon] ?? 1) *
+      l.armor[kit.armor].speed *
+      (kit.gear.includes('boots') ? l.gear.boots.speed : 1),
+  };
+}
+
+/** (PHASE26) How far this soldier sees, × the usual range: its role's eyes, or its binoculars. */
+export function sightShare(t: Tuning, roleId: RoleId | undefined): number {
+  const own = roleDef(roleId).ai.sight ?? 1;
+  return parseKit(roleId)?.gear.includes('binoculars')
+    ? Math.max(own, t.loadout.gear.binoculars.sight)
+    : own;
 }
 
 /** Static geometry that blocks soldier movement. */

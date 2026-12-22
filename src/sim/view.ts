@@ -39,6 +39,12 @@ export interface LoadoutView {
     | 'mortar';
   /** Time left until it can fire again, 0..1 (1 = just fired); absent when ready. */
   cooldown?: number;
+  /** (PHASE26) Rounds in the magazine and its size; absent: this weapon has none. */
+  rounds?: { left: number; size: number };
+  /** (PHASE26) Reloading the magazine: 0..1; absent otherwise. */
+  reloading?: number;
+  /** (PHASE26) Carries frag grenades: 0 ready … 1 just thrown. */
+  frag?: number;
   /** Swapping weapons: 0..1; absent otherwise. */
   swapping?: number;
   /** The weapon button swaps guns (a Sniper's), or an Engineer's gun and sandbags. */

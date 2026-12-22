@@ -10,6 +10,8 @@
  * Soldiers and vehicles use separate scales so the bars compare within a group.
  */
 import { ROLES, roleDef } from '../../content/roles';
+import { roleArmor } from '../../sim/combat/armor';
+import { soldierMaxHp, soldierSpeed } from '../../sim/entities/soldier';
 import type { Tuning } from '../../content/tuning';
 import type { RoleId } from '../../contracts/mission';
 
@@ -275,14 +277,13 @@ interface Base {
 }
 
 function baseOf(t: Tuning, roleId: RoleId): Base {
-  const a = t.armor.roles[roleId];
-  const armor = a ? Math.max(a.front, a.side, a.rear) : 0;
-  const rs = t.roleStats[roleId];
+  const a = roleArmor(t, roleId);
+  const armor = Math.max(a.front, a.side, a.rear);
   const driveRole = roleDef(roleId).vehicle;
   const vehicle = driveRole !== undefined;
-  const walk = vehicle ? t.drive[driveRole].maxSpeed : t.soldier.speed * rs.speed;
+  const walk = vehicle ? t.drive[driveRole].maxSpeed : soldierSpeed(t, roleId);
   return {
-    hp: t.soldier.maxHp * rs.hp,
+    hp: soldierMaxHp(t, roleId),
     armor,
     raw: rawLethality(t, roleId),
     walk,
@@ -297,6 +298,7 @@ export function roleCard(t: Tuning, roleId: RoleId): RoleCard {
   const vehicle = driveRole !== undefined;
   const group = ROLES.filter((r) => isVehicle(r.id) === vehicle).map((r) => baseOf(t, r.id));
   const b = baseOf(t, roleId);
+  group.push(b); // a kit can be tougher or faster than any built-in role
   const hpMax = max(group.map((g) => g.hp));
   const dpsMax = max(group.map((g) => g.raw.dps.max));
   const rangeMax = max(group.map((g) => g.raw.range.max));

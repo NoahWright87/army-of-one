@@ -1,4 +1,4 @@
-import { DEFAULT_ROLE, roleDef } from '../content/roles';
+import { baseRole, freeRole, pickerRoster, roleDef, ROLES } from '../content/roles';
 import { str } from '../content/strings';
 import { CAMPAIGN_AUTOPILOT as defaults, type AutopilotTuning } from '../content/tuning';
 import type { LaneTruth, RoleId, SoldierId, SpawnOption } from '../contracts/mission';
@@ -62,8 +62,11 @@ export function chooseAutopilotRole(
   rows: readonly SoldierPerformance[] = [],
   balance = 0,
   limits = defaults,
+  /** (PHASE26) The map's roster: the classes as configured. */
+  roles?: readonly RoleId[],
 ): RoleId {
-  const choices = AUTOPILOT_ROLES.filter(affordable);
+  const roster = pickerRoster(roles);
+  const choices = (roster.length < ROLES.length ? roster : AUTOPILOT_ROLES).filter(affordable);
   const allies = rows.filter((row) => row.team === 'player');
   const impact = (row: SoldierPerformance) =>
     row.damageDone +
@@ -93,7 +96,7 @@ export function chooseAutopilotRole(
     pick -= choice.weight;
     if (pick < 0) return choice.role;
   }
-  return weighted.at(-1)?.role ?? DEFAULT_ROLE;
+  return weighted.at(-1)?.role ?? freeRole(roles);
 }
 
 export function autopilotPerformance(controller: GameController): SoldierPerformance[] {
@@ -229,7 +232,9 @@ function shootMine(world: World, soldier: SoldierState, input: SoldierInput): So
       aimDistance: gap,
       fire: true,
       move: { x: 0, y: 0 },
-      ...(soldier.roleId === 'gunner' ? { autoStance: false, stance: !soldier.stance } : {}),
+      ...(baseRole(soldier.roleId) === 'gunner'
+        ? { autoStance: false, stance: !soldier.stance }
+        : {}),
     };
   }
   return input;
@@ -450,7 +455,7 @@ export class CampaignAutopilot {
           path && !soldier.drive
             ? rallyPoints(
                 path,
-                soldier.roleId === 'gunner'
+                baseRole(soldier.roleId) === 'gunner'
                   ? limits.rallySpacing
                   : Math.min(limits.firstRallySpacing, limits.rallySpacing),
                 limits,
@@ -474,7 +479,7 @@ export class CampaignAutopilot {
       }
       previousHp = hp;
       const post = posts[postIndex];
-      const gunner = soldier.roleId === 'gunner';
+      const gunner = baseRole(soldier.roleId) === 'gunner';
       const arrival = gunner ? limits.gunnerRallyArrival : limits.rallyArrival;
       const atPost = !!post && distance(soldier, post) <= arrival;
       const allies = world.state.soldiers.filter(
@@ -569,7 +574,7 @@ export class CampaignAutopilot {
       const pace = catchingUp
         ? 1
         : trailing
-          ? soldier.roleId === 'shield'
+          ? baseRole(soldier.roleId) === 'shield'
             ? limits.shieldLeadPace
             : limits.formationLeadPace
           : limits.infantryPace;

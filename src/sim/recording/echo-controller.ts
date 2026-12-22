@@ -26,7 +26,9 @@ import type {
   Waypoint,
   RoleId,
 } from '../../contracts/mission';
-import { fireGun, gunCooldownTicks, gunOf, type GunKind } from '../combat/guns';
+import { fireGun, gunCooldownTicks, gunOf, reloadScale, type GunKind } from '../combat/guns';
+import { fragCooldownTicks } from '../combat/weapons';
+import { roleDef } from '../../content/roles';
 import { throwGrenade } from '../entities/grenade';
 import { buildSandbags } from '../entities/sandbags';
 import { launchRocket } from '../entities/rocket';
@@ -538,7 +540,8 @@ export class EchoController {
         // (PHASE12-a) The same rocket launch ([D62]); (PHASE12-b) or tank shell.
         launchRocket(world, s.id, s, a.angle, 'player', a.gun);
         const cd = a.gun === 'shell' ? this.tuning.shell : this.tuning.rocket;
-        s.nextFireTick = t + Math.max(1, secondsToTicks(cd.cooldownSeconds));
+        s.nextFireTick =
+          t + Math.max(1, secondsToTicks(cd.cooldownSeconds * reloadScale(this.tuning, s.roleId)));
       } else if (a.kind === 'shot') {
         // (07-c) The echo's own gun (rifle or MG), at the recorded (already spread) angle.
         // (PHASE12-a) Or the recorded weapon: a Sniper's pistol or rifle, a shotgun pellet.
@@ -564,8 +567,15 @@ export class EchoController {
       } else if (a.kind === 'throw') {
         // (07-c) Same throw from where the echo is now ([D37]).
         throwGrenade(world, s.id, s, a.angle, a.distance, !!a.mortar);
-        const cd = a.mortar ? this.tuning.mortar : this.tuning.grenade;
-        s.nextFireTick = t + Math.max(1, secondsToTicks(cd.cooldownSeconds));
+        if (!a.mortar && roleDef(s.roleId).weapon !== 'grenade') {
+          // (PHASE26) Frag gear has its own cooldown; the gun stays ready.
+          s.nextFragTick = t + fragCooldownTicks(this.tuning);
+        } else {
+          const cd = a.mortar ? this.tuning.mortar : this.tuning.grenade;
+          s.nextFireTick =
+            t +
+            Math.max(1, secondsToTicks(cd.cooldownSeconds * reloadScale(this.tuning, s.roleId)));
+        }
       } else if (
         this.tuning.echo.replayInteract === 'restoreState' &&
         a.on !== undefined &&

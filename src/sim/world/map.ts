@@ -1,6 +1,6 @@
 import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
-import type { RoleId } from '../../contracts/mission';
+import type { RoleId, RosterKey } from '../../contracts/mission';
 import type { ImageKey } from '../../content/assets';
 import type { Tuning } from '../../content/tuning';
 
@@ -314,7 +314,7 @@ export interface MapDef {
      * (PHASE14) Campaign reserves ([D117]): free spawns per role. The first ones of a role to
      * spawn (by tick) cost nothing.
      */
-    reserves?: Partial<Record<RoleId, number>>;
+    reserves?: Partial<Record<RosterKey, number>>;
   };
   /** (PHASE17) The mission is also won by killing every enemy soldier ([D139]). */
   winByKillAll?: boolean;

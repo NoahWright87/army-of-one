@@ -8,9 +8,10 @@
  * the throw (angle and distance), like it spreads rifle shots ([D35]).
  * The recording stores the throw's final angle and distance, so echoes replay the same throw.
  */
+import type { Tuning } from '../../content/tuning';
 import { hash01 } from '../core/hash';
 import { secondsToTicks } from '../core/time';
-import { roleDef } from '../../content/roles';
+import { baseRole, hasGear, roleDef } from '../../content/roles';
 import {
   aimWithinVehicleArc,
   isEligible,
@@ -26,11 +27,13 @@ import { movingAimOffset } from './shots';
 import {
   arcAim,
   gunOf,
+  reloadScale,
   isSettling,
   rocketSteadiness,
   spreadOf,
   spreadOffset,
   stepGunner,
+  stepMagazine,
   stepStance,
 } from './guns';
 
@@ -50,7 +53,10 @@ export function reloadProgress(world: World, s: SoldierState): number | null {
   if (w !== 'grenade' && w !== 'rocket' && w !== 'shell') return null;
   const left = s.nextFireTick - world.state.tick;
   if (left <= 0) return null;
-  const total = Math.max(1, secondsToTicks(world.tuning[w].cooldownSeconds));
+  const total = Math.max(
+    1,
+    secondsToTicks(world.tuning[w].cooldownSeconds * reloadScale(world.tuning, s.roleId)),
+  );
   return Math.max(0, Math.min(1, 1 - left / total));
 }
 
@@ -64,11 +70,13 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
       aim: s.drive.turret,
     };
   }
-  if (s.ladderClimb) input = { ...input, fire: false };
+  if (s.ladderClimb) input = { ...input, fire: false, frag: false };
   // (PHASE20, [D160]) Every soldier can steady itself; nobody fires while settling or swapping.
   if (!s.drive) {
     stepStance(world, s, input);
-    if (isSettling(world, s)) input = { ...input, fire: false };
+    stepMagazine(world, s, input);
+    if (isSettling(world, s)) input = { ...input, fire: false, frag: false };
+    if (input.frag) throwFrag(world, s, input);
     // (2026-12, [D198]) A set-up MG or prone Sniper fires within its arc; past it, the mount turns.
     const aim = arcAim(world, s, input.aim);
     if (aim !== input.aim) {
@@ -86,7 +94,7 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
   const throwsOnTheRun = weapon === 'grenade' && world.tuning.grenade.throwWhileSprinting;
   if (s.sprinting && !throwsOnTheRun) input = { ...input, fire: false };
   // (PHASE24, [D184], [D190]) A Mortar set up lobs a shell to the aimed distance.
-  if (s.roleId === 'mortar' && s.settled === 'deployed') {
+  if (baseRole(s.roleId) === 'mortar' && s.settled === 'deployed') {
     if (isEligible(s)) stepMortar(world, s, input);
     return;
   }
@@ -105,15 +113,38 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
   s.windupAim = aimDist;
   if (!input.fire || world.state.tick < s.nextFireTick) return;
   // (PHASE18, [D159]) Throw now; the reload comes after.
+  throwAt(world, s, input.aim, aimDist);
+  s.nextFireTick =
+    world.state.tick +
+    Math.max(
+      1,
+      secondsToTicks(world.tuning.grenade.cooldownSeconds * reloadScale(world.tuning, s.roleId)),
+    );
+}
+
+/** (PHASE26) The frag grenade gear: a button of its own and a long cooldown, whatever's in hand. */
+function throwFrag(world: World, s: SoldierState, input: SoldierInput): void {
+  if (!hasGear(s.roleId, 'frag') || !isEligible(s)) return;
+  if (world.state.tick < (s.nextFragTick ?? 0)) return;
+  if (s.sprinting && !world.tuning.grenade.throwWhileSprinting) return;
+  throwAt(world, s, input.aim, aimedThrowDistance(world, input));
+  s.nextFragTick = world.state.tick + fragCooldownTicks(world.tuning);
+}
+
+export function fragCooldownTicks(t: Tuning): number {
+  return Math.max(1, secondsToTicks(t.loadout.gear.frag.cooldownSeconds));
+}
+
+/** Throws a grenade; moving scatters it. */
+function throwAt(world: World, s: SoldierState, aim: number, aimDist: number): void {
   const gt = world.tuning.grenade;
-  const angle = input.aim + movingAimOffset(world, s, 'throw', gt.movingSpread);
+  const angle = aim + movingAimOffset(world, s, 'throw', gt.movingSpread);
   const distScatter =
     (hash01(`${s.id}@${world.state.tick}:throwDist`) * 2 - 1) *
     gt.movingDistanceSpread *
     s.moveFrac;
   const distance = Math.max(0, aimDist * (1 + distScatter));
   throwGrenade(world, s.id, s, angle, distance);
-  s.nextFireTick = world.state.tick + Math.max(1, secondsToTicks(gt.cooldownSeconds));
 }
 
 /**
@@ -138,7 +169,8 @@ function stepBazooka(
       spreadOf(rt, s.moveFrac, 0) * rocketSteadiness(world, s, input.aim),
     );
   launchRocket(world, s.id, s, angle, teamOf(s) === 'enemy' ? 'enemy' : 'player', weapon);
-  s.nextFireTick = tick + Math.max(1, secondsToTicks(rt.cooldownSeconds));
+  s.nextFireTick =
+    tick + Math.max(1, secondsToTicks(rt.cooldownSeconds * reloadScale(world.tuning, s.roleId)));
 }
 
 /** (PHASE24, [D184], [D190]) The aimed shell distance, clamped to the Mortar's band. */
@@ -158,13 +190,17 @@ function stepMortar(world: World, s: SoldierState, input: SoldierInput): void {
   const angle = input.aim + (hash01(`${s.id}@${tick}:mortarA`) * 2 - 1) * mt.spread;
   const distance = aimDist * (1 + (hash01(`${s.id}@${tick}:mortarD`) * 2 - 1) * mt.distanceSpread);
   throwGrenade(world, s.id, s, angle, distance, true);
-  s.nextFireTick = tick + Math.max(1, secondsToTicks(mt.cooldownSeconds));
+  s.nextFireTick =
+    tick + Math.max(1, secondsToTicks(mt.cooldownSeconds * reloadScale(world.tuning, s.roleId)));
 }
 
 /** (PHASE24) A set-up Mortar's reload, 0..1 (1 = ready). */
 export function mortarReload(world: World, s: SoldierState): number {
   const left = s.nextFireTick - world.state.tick;
   if (left <= 0) return 1;
-  const total = Math.max(1, secondsToTicks(world.tuning.mortar.cooldownSeconds));
+  const total = Math.max(
+    1,
+    secondsToTicks(world.tuning.mortar.cooldownSeconds * reloadScale(world.tuning, s.roleId)),
+  );
   return Math.max(0, Math.min(1, 1 - left / total));
 }

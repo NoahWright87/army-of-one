@@ -7,7 +7,7 @@
  * wiring lives in main.ts / adapters.ts.
  */
 import type { Tuning } from '../content/tuning';
-import { DEFAULT_ROLE } from '../content/roles';
+import { DEFAULT_ROLE, freeRole } from '../content/roles';
 import type {
   RoleId,
   AttemptObservation,
@@ -260,12 +260,13 @@ export class GameController {
    * (07-c) Role for the next new soldier ([D36]): picked on the respawn screen, and reused by
    * quick redeploy (the last role picked). A resumed soldier keeps their own role.
    */
-  roleId: RoleId = DEFAULT_ROLE;
+  roleId: RoleId;
   /** (06-c) Measured fast-forward cost, ms per battle tick (EMA), for the spinner rule. */
   private ffMsPerTick: number | null = null;
 
   constructor(private readonly a: GameAdapters) {
     this.mission = emptyMission(a.map.id, a.map.rev);
+    this.roleId = freeRole(a.map.roles);
     this.tuning = a.tuning();
     this.saver = new MissionSaver(a.store, a.map.id);
     this.policy = createAutosavePolicy(secondsToTicks(this.tuning.autosaveIntervalSeconds));
@@ -414,20 +415,25 @@ export class GameController {
     });
   }
 
+  /** (PHASE26) Who you get when you can't have what you picked: always free ([D18]). */
+  get freeRole(): RoleId {
+    return freeRole(this.a.map.roles);
+  }
+
   /**
    * (PHASE11) The role a new soldier at `entryTick` deploys as: the picked role if the money
-   * available then covers it ([Q30]), else a free Rifleman ([D18]; quick redeploy relies on it).
+   * available then covers it ([Q30]), else the free class ([D18]; quick redeploy relies on it).
    */
   affordableRole(
     entryTick: Tick,
     roleId: RoleId = this.roleId,
     pending?: LedgerInput['pending'],
   ): RoleId {
-    const open = this.a.map.roles; // (PHASE14) roles locked in this campaign ([D120])
-    if (open && !open.includes(roleId)) return DEFAULT_ROLE;
+    const open = this.a.map.roles; // (PHASE26) the classes as configured, and the vehicles
+    if (open && !open.includes(roleId)) return this.freeRole;
     const l = this.ledger(pending);
     if (reservesLeft(l, roleId) > 0) return roleId; // (PHASE14) a free reserve ([D117])
-    return canAfford(l, entryTick, roleCost(roleId, this.tuning)) ? roleId : DEFAULT_ROLE;
+    return canAfford(l, entryTick, roleCost(roleId, this.tuning)) ? roleId : this.freeRole;
   }
 
   /**
@@ -446,7 +452,7 @@ export class GameController {
         this.mission.captureTruth ?? [],
       );
     const role = this.affordableRole(option.entryTick, roleId);
-    return plan(role) ?? plan(DEFAULT_ROLE) ?? option;
+    return plan(role) ?? plan(this.freeRole) ?? option;
   }
 
   /** Deploys a spawn option from the respawn screen. */
@@ -532,7 +538,7 @@ export class GameController {
         ? this.a.map.spawnPoints.find((p) => p.id === option.spawnPointId)
         : undefined;
     const affordable = option.kind === 'new' ? this.affordableRole(option.entryTick) : DEFAULT_ROLE;
-    const role = !sp || canArriveAs(sp, affordable) ? affordable : DEFAULT_ROLE;
+    const role = !sp || canArriveAs(sp, affordable) ? affordable : this.freeRole;
     const live: LiveSpec =
       deployment?.live ??
       (option.kind === 'new'

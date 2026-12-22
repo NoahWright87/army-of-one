@@ -3,11 +3,12 @@
  * text slot is always in the same place, and `show()` only changes values, so tapping from role
  * to role slides the bars to their new values (CSS transition). Text comes from strings.ts.
  */
-import { roleDef } from '../../content/roles';
+import { baseRole, roleDef } from '../../content/roles';
 import { str, type StringKey } from '../../content/strings';
 import type { Tuning } from '../../content/tuning';
 import type { RoleId } from '../../contracts/mission';
 import { el } from '../dom';
+import { kitLine } from '../loadout/loadout-model';
 import { roleCard, type RoleCard } from './role-card-model';
 
 const pct = (n: number): string => `${(Math.max(0, Math.min(1, n)) * 100).toFixed(1)}%`;
@@ -61,7 +62,7 @@ function details(c: RoleCard): Record<Stat, string> {
   const l = c.lethality;
   const d = l.detail;
   const key = `role.card.leth.${d.kind === 'antiVehicle' ? 'anti' : d.kind}` as StringKey;
-  const shield = roleDef(c.roleId).weapon === 'pistol' ? ` ${str('role.card.surv.shield')}` : '';
+  const shield = baseRole(c.roleId) === 'shield' ? ` ${str('role.card.surv.shield')}` : '';
   return {
     surv:
       str('role.card.surv.detail', {
@@ -97,6 +98,8 @@ export function createRoleCard(): RoleCardEl {
   const price = el('span', 'p');
   head.append(name, price);
   const blurb = el('div', 'blurb');
+  // (PHASE26) What a class carries.
+  const kit = el('div', 'kit');
   // The five bars (and what each means) are tucked away until asked for: the card stays short.
   const toggle = el('button', 'rs-more', str('role.card.stats'));
   toggle.type = 'button';
@@ -107,7 +110,7 @@ export function createRoleCard(): RoleCardEl {
     body.hidden = !body.hidden;
     toggle.setAttribute('aria-expanded', String(!body.hidden));
   });
-  root.append(head, blurb, toggle, body);
+  root.append(head, kit, blurb, toggle, body);
 
   const slots = {} as Record<Stat, Slots>;
   for (const r of ROWS) {
@@ -148,6 +151,8 @@ export function createRoleCard(): RoleCardEl {
     name.textContent = str(def.nameKey);
     price.textContent = cost ?? '';
     blurb.textContent = str(def.blurbKey);
+    kit.textContent = kitLine(roleId) ?? '';
+    root.classList.toggle('haskit', kit.textContent !== '');
 
     const sv = c.survivability;
     setSpan(slots.surv.a, 0, sv.hpShare);
@@ -182,6 +187,9 @@ export const ROLE_CARD_CSS = `
 .rs-card .h { display: flex; justify-content: space-between; font-size: 14px; color: #ffe07a; min-height: 18px; }
 .rs-card .h .p { color: #9ee59a; font-weight: 600; }
 .rs-card .blurb { color: #c9d3dc; margin: 2px 0 6px; min-height: 2.6em; }
+.rs-card .kit { color: #ffd34d; }
+.rs-card .kit:empty { display: none; }
+.rs-card.haskit .blurb { min-height: 0; }
 .rs-stat { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; background: none; border: 0; color: #c9d3dc; cursor: pointer; font: inherit; text-align: left; }
 .rs-stat .l { flex: 0 0 96px; font-size: 11px; white-space: nowrap; }
 .rs-stat.open .l { color: #ffe07a; }

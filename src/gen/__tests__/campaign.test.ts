@@ -1,3 +1,5 @@
+import { defaultLoadouts, kitsOf } from '../../content/loadouts';
+import { rosterOf } from '../../content/roles';
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_BLOCKS } from '../../content/blocks';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../../content/tuning';
@@ -11,15 +13,14 @@ import {
   levelGraph,
   levelSettings,
   levelTags,
-  lockedRoles,
   newCampaign,
   openRoles,
   parseCampaign,
   settingsFor,
   startLevel,
   takeLevel,
-  buyRole,
-  roleTechCost,
+  loadoutsOpen,
+  withLoadouts,
   difficultyOpen,
   withDifficulty,
   withBlockSet,
@@ -45,7 +46,7 @@ function result(level: number, over: Partial<LevelResult> = {}): LevelResult {
     spawned: 6,
     lost: 3,
     reservesUsed: {},
-    survivors: { rifleman: 2, gunner: 1 },
+    survivors: { infantry: 2, heavy: 1 },
     ...over,
   };
 }
@@ -134,7 +135,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     c = start(c, a);
     c = finishLevel(world, c, result(a));
     expect(c.money).toBe(240);
-    expect(c.reserves).toEqual({ rifleman: 2, gunner: 1 });
+    expect(c.reserves).toEqual({ infantry: 2, heavy: 1 });
     expect(c.battleTicks).toBe(2 * MIN);
     expect(c.results).toHaveLength(1);
     expect(c.results[0]!.settings?.level).toBe(a);
@@ -143,36 +144,56 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     const b = attackable(world, c)[0]!;
     c = start(c, b);
     expect(c.active!.startMoney).toBe(240);
-    expect(c.active!.reserves).toEqual({ rifleman: 2, gunner: 1 });
+    expect(c.active!.reserves).toEqual({ infantry: 2, heavy: 1 });
     c = finishLevel(
       world,
       c,
-      result(b, { endMoney: -30, reservesUsed: { gunner: 1 }, survivors: { tank: 1 } }),
+      result(b, { endMoney: -30, reservesUsed: { heavy: 1 }, survivors: { tank: 1 } }),
     );
     expect(c.money).toBe(0); // debt doesn't carry
-    expect(c.reserves).toEqual({ rifleman: 2, tank: 1 });
+    expect(c.reserves).toEqual({ infantry: 2, tank: 1 });
   });
 
-  it('starts with the starter roles; taking levels earns tech points to buy the rest', () => {
+  it('every class and vehicle is open; tech points add up but buy nothing ([D225])', () => {
     let c = newCampaign(11);
-    expect(openRoles(c)).toEqual(['rifleman', 'grenadier', 'gunner', 'shield']);
-    expect(c.tech).toBe(BLOCK_TUNING.campaign.techStart); // one point to start: the SMG
-    expect(openRoles(buyRole(c, 'smg'))).toContain('smg');
-    expect(buyRole(c, 'shotgun')).toBe(c); // not enough yet
-    const tags = levelTags(world);
+    expect(openRoles(c)).toEqual(rosterOf(defaultLoadouts()));
     const lv = attackable(world, c)[0]!;
     c = takeLevel(world, c, lv);
-    const earned = tags[lv]!.reduce((n, t) => n + (t.kind === 'tech' ? t.n : 0), 0);
+    const earned = levelTags(world)[lv]!.reduce((n, t) => n + (t.kind === 'tech' ? t.n : 0), 0);
     expect(earned).toBeGreaterThanOrEqual(1);
     expect(c.tech).toBe(BLOCK_TUNING.campaign.techStart + earned);
-    c = { ...c, tech: 10 };
-    const bought = buyRole(c, 'shotgun');
-    expect(openRoles(bought)).toContain('shotgun');
-    expect(bought.tech).toBe(10 - roleTechCost('shotgun'));
-    expect(buyRole(bought, 'shotgun')).toBe(bought); // already open
-    expect(buyRole(c, 'rifleman')).toBe(c); // a starter
-    for (const r of lockedRoles()) expect(roleTechCost(r)).toBeGreaterThan(0); // all buyable
-    expect(c.active).toBeNull();
+    expect(openRoles(c)).toEqual(rosterOf(defaultLoadouts()));
+  });
+
+  it('loadouts are fixed once, and every level is played with them ([D227])', () => {
+    const mine = defaultLoadouts();
+    mine.infantry = { ...mine.infantry, weapon: 'smg', armor: 'heavy', gear: ['boots'] };
+    let c = newCampaign(11);
+    expect(loadoutsOpen(c)).toBe(true);
+    c = withLoadouts(c, mine);
+    expect(loadoutsOpen(c)).toBe(false);
+    expect(withLoadouts(c, defaultLoadouts())).toBe(c);
+    c = start(c, attackable(world, c)[0]!);
+    expect(c.active!.roles).toEqual(rosterOf(mine));
+    const back = parseCampaign(JSON.parse(JSON.stringify(c)))!;
+    expect(back.active!.roles).toEqual(rosterOf(mine));
+    expect(back.loadouts).toEqual(kitsOf(mine));
+  });
+
+  it('a campaign saved before loadouts carries on: roles become classes ([D222])', () => {
+    const c = start(newCampaign(11), attackable(world, newCampaign(11))[0]!);
+    const old = JSON.parse(JSON.stringify(c)) as Record<string, unknown>;
+    const reserves = { rifleman: 1, grenadier: 2, gunner: 1, engineer: 1, shotgun: 1, tank: 1 };
+    const active = { ...(old.active as object), roles: ['rifleman', 'gunner'], reserves };
+    const back = parseCampaign({ ...old, unlocked: ['smg'], reserves, active })!;
+    const now = { infantry: 3, heavy: 1, engineer: 2, tank: 1 };
+    expect(back.reserves).toEqual(now);
+    expect(back.active!.reserves).toEqual(now);
+    expect(back.active!.roles).toEqual(rosterOf(defaultLoadouts()));
+    expect(loadoutsOpen(back)).toBe(false);
+    // Between levels, there's still a choice to make before the next attack.
+    const idle = parseCampaign({ ...old, unlocked: ['smg'], reserves, active: null })!;
+    expect(loadoutsOpen(idle)).toBe(true);
   });
 
   it('Income+ levels raise the income for the rest of the campaign', () => {
@@ -213,17 +234,6 @@ describe('level tags ([D121])', () => {
       BLOCK_TUNING.campaign.incomeLevels,
     );
   });
-
-  it('a whole world has enough tech for every role', () => {
-    for (const seed of [3, 7]) {
-      const w = generateWorld(OFFICIAL_BLOCKS, { seed });
-      const total = levelTags(w)
-        .flat()
-        .reduce((n, x) => n + (x.kind === 'tech' ? x.n : 0), 0);
-      const need = lockedRoles().reduce((n, r) => n + roleTechCost(r), 0);
-      expect(total + BLOCK_TUNING.campaign.techStart).toBeGreaterThanOrEqual(need);
-    }
-  });
 });
 
 describe('enemy funds ([D119])', () => {
@@ -258,7 +268,7 @@ describe('enemy funds ([D119])', () => {
 
 describe('saving', () => {
   it('round-trips through JSON and rejects junk and older versions', () => {
-    let c = newCampaign(11, [OFFICIAL_BLOCKS[0]!]);
+    let c = withLoadouts(newCampaign(11, [OFFICIAL_BLOCKS[0]!]), defaultLoadouts());
     const a = attackable(world, c)[0]!;
     c = finishLevel(world, start(c, a), result(a));
     c = start(c, attackable(world, c)[0]!);

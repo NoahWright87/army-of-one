@@ -2,9 +2,10 @@
  * Tactical role silhouettes on a shared 16 × 16 grid in `currentColor`.
  * Kept as native vectors for crisp campaign, deployment and in-world UI at every scale.
  */
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, RoleId } from '../contracts/mission';
+import { lookRole } from './roles';
 
-const ICONS: Record<RoleId, string> = {
+const ICONS: Record<BaseRoleId, string> = {
   // A single rifle bullet, pointing up.
   rifleman:
     '<path d="M8 1c1.7 1.6 2.4 3.4 2.4 5.4V12H5.6V6.4C5.6 4.4 6.3 2.6 8 1z"/><path d="M5 12.8h6v2H5z" opacity=".55"/>',
@@ -51,7 +52,7 @@ const ICONS: Record<RoleId, string> = {
 export function roleIconSvg(roleId: RoleId | undefined, size = 16, cls = 'rs-ricon'): string {
   return (
     `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">` +
-    ICONS[roleId ?? 'rifleman'] +
+    ICONS[lookRole(roleId)] +
     `</svg>`
   );
 }
@@ -59,7 +60,7 @@ export function roleIconSvg(roleId: RoleId | undefined, size = 16, cls = 'rs-ric
 /** The same icon as a <g> inside an existing SVG, scaled to `size` px at (x, y). */
 export function roleIconG(roleId: RoleId | undefined, x: number, y: number, size: number): string {
   const s = size / 16;
-  return `<g class="rs-ricon" transform="translate(${x} ${y}) scale(${s})">${ICONS[roleId ?? 'rifleman']}</g>`;
+  return `<g class="rs-ricon" transform="translate(${x} ${y}) scale(${s})">${ICONS[lookRole(roleId)]}</g>`;
 }
 
 /**
@@ -70,10 +71,10 @@ export function roleIconDocument(roleId: RoleId, px: number, color: string): str
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="-1 -1 18 18" ` +
     `fill="${color}" color="${color}" stroke="#101418" stroke-width="0.9" paint-order="stroke">` +
-    ICONS[roleId] +
+    ICONS[lookRole(roleId)] +
     `</svg>`
   );
 }
 
 /** Every role that has an icon. */
-export const ICON_ROLES = Object.keys(ICONS) as RoleId[];
+export const ICON_ROLES = Object.keys(ICONS) as BaseRoleId[];

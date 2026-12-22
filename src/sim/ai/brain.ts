@@ -27,7 +27,7 @@
  */
 import { CAMPAIGN_AUTOPILOT, type AiTactics, type Tuning } from '../../content/tuning';
 import { roofAt, weatherSight } from '../world/atmosphere';
-import { roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
+import { baseRole, hasGear, roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
 import { compareIds } from '../core/ids';
@@ -46,6 +46,7 @@ import {
   teamOf,
   type SoldierInput,
   type SoldierState,
+  sightShare,
 } from '../entities/soldier';
 import type { World } from '../state';
 import { coverCrossings, seesThroughCover, standingCover } from '../world/cover';
@@ -408,7 +409,7 @@ function updateDormancy(
 
 function sightRangeOf(world: World, s: SoldierState): number {
   const heightBonus = onRaisedGround(world, s) ? world.tuning.ladder.sight : 1;
-  return skillOf(world, s).sightRange * (profileOf(s.roleId).sight ?? 1) * heightBonus;
+  return skillOf(world, s).sightRange * sightShare(world.tuning, s.roleId) * heightBonus;
 }
 
 /** How far past its sight range a soldier still notices things ([D219]). */
@@ -616,7 +617,7 @@ function weaponRange(world: World, s: SoldierState): number {
   const w = roleDef(s.roleId).weapon;
   const t = world.tuning;
   // (Prototype tactics) A Mortar fights at its tube's reach, not its pistol's.
-  if (s.roleId === 'mortar' && tacticsOf(world, s)) return t.mortar.maxRange;
+  if (baseRole(s.roleId) === 'mortar' && tacticsOf(world, s)) return t.mortar.maxRange;
   switch (w) {
     case 'smg':
       return t.smg.range;
@@ -678,8 +679,8 @@ function think(
   const hunker = !!tac?.hunker;
   // Indoors there are no long sight lines to hold: anchors move like everyone else.
   const anchor = hunker && !!prof.anchor && !roofAt(world.map, s);
-  const assault = pilot && !anchor && s.roleId !== 'medic';
-  const shield = assault && s.roleId === 'shield';
+  const assault = pilot && !anchor && !hasGear(s.roleId, 'medkit');
+  const shield = assault && baseRole(s.roleId) === 'shield';
   const preferredRange = shield
     ? pilot.shieldPreferredRange
     : prof.preferredRange * (assault ? pilot.preferredRangeScale : 1);
@@ -935,9 +936,10 @@ function think(
     const nearCover =
       coverSpot &&
       distance(s, coverSpot) <=
-        (s.roleId === 'gunner' ? meters(tac.nestReach) : t.coverSprintRadius);
+        (baseRole(s.roleId) === 'gunner' ? meters(tac.nestReach) : t.coverSprintRadius);
     // A Machine Gunner set up reaches further (across cover, [D158]).
-    const reach = s.roleId === 'gunner' ? range * world.tuning.mg.coverRangeMultiplier : range;
+    const reach =
+      baseRole(s.roleId) === 'gunner' ? range * world.tuning.mg.coverRangeMultiplier : range;
     if (p.targetVisible && threatD <= reach * 0.95 && (covered || !nearCover)) {
       scores.engage = Math.max(scores.engage, 1.15);
       scores.retreat = Math.min(scores.retreat, 0.5);
@@ -955,7 +957,7 @@ function think(
   // (Prototype) Medics stay just behind the hurt (inside the aura), on the far side from the
   // threat.
   let tend: Vec2 | null = null;
-  if (tac?.coordinate && s.roleId === 'medic' && p.targetPos && !ai.wounded) {
+  if (tac?.coordinate && hasGear(s.roleId, 'medkit') && p.targetPos && !ai.wounded) {
     tend = tendSpot(world, s, p.targetPos, salt(world));
     if (tend) scores.tend = 1.1;
   }
@@ -1419,7 +1421,7 @@ export function createWaypointDriver() {
     const input = execute(world, s, ai, true);
     if (face && ai.behavior !== 'evade') {
       const idleAim = !ai.targetId && !input.fire;
-      const gunner = s.roleId === 'gunner';
+      const gunner = baseRole(s.roleId) === 'gunner';
       return {
         ...input,
         ...(idleAim ? { aim: Math.atan2(face.y - s.y, face.x - s.x) } : {}),
@@ -1489,6 +1491,7 @@ function potShot(
     tick - seen.tick > secondsToTicks(skillOf(world, s).memorySeconds) ||
     tick < (ai.peekNext ?? 0) ||
     s.nextFireTick > tick + secondsToTicks(0.5) ||
+    (s.reload?.until ?? 0) > tick + secondsToTicks(0.5) ||
     distance(s, seen) > range ||
     !(best === 'hold' || best === 'cover' || best === 'engage')
   )
@@ -1656,7 +1659,7 @@ function friendInBlast(world: World, s: SoldierState, at: Vec2): boolean {
   const t = world.tuning;
   const w = roleDef(s.roleId).weapon;
   const blast =
-    s.roleId === 'mortar'
+    baseRole(s.roleId) === 'mortar'
       ? t.mortar.blastRadius
       : w === 'rocket' || w === 'shell'
         ? t[w].blastRadius
@@ -1888,7 +1891,7 @@ function screenSpot(world: World, s: SoldierState, threat: Vec2): Vec2 | null {
       a.alive &&
       a.ai &&
       a.team === s.team &&
-      (a.roleId ?? 'rifleman') !== 'shield' &&
+      baseRole(a.roleId) !== 'shield' &&
       distanceSq(a, s) <= r2,
   );
   if (friends.length === 0) return null;
@@ -2851,7 +2854,8 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     }
   }
   // (Prototype) Grenadiers and Mortars lob at where a foe was last seen, over cover.
-  const lobber = roleDef(s.roleId).weapon === 'grenade' || (s.roleId === 'mortar' && !gunOf(s));
+  const lobber =
+    roleDef(s.roleId).weapon === 'grenade' || (baseRole(s.roleId) === 'mortar' && !gunOf(s));
   if (
     tac?.lobUnseen &&
     lobber &&
@@ -2862,7 +2866,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     ai.behavior !== 'retreat'
   ) {
     const d = distance(s, ai.lastSeen);
-    const mortar = s.roleId === 'mortar';
+    const mortar = baseRole(s.roleId) === 'mortar';
     const max = mortar ? world.tuning.mortar.maxRange : world.tuning.grenade.maxRange;
     const min = mortar ? world.tuning.mortar.minRange : 0;
     const allyNear = friendInBlast(world, s, ai.lastSeen);
@@ -2910,7 +2914,9 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       const allyNear = friendInBlast(world, s, live);
       // (Prototype) A set-up Mortar reaches as far as its tube does.
       const reach =
-        tac && s.roleId === 'mortar' ? world.tuning.mortar.maxRange : world.tuning.grenade.maxRange;
+        tac && baseRole(s.roleId) === 'mortar'
+          ? world.tuning.mortar.maxRange
+          : world.tuning.grenade.maxRange;
       fire = !allyNear && d <= reach;
     }
   }

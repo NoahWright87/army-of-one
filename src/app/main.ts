@@ -43,6 +43,7 @@ import { loadScript } from './sarge-script-store';
 import { Coach, firstVisible, type CoachStep } from '../ui/coach/coach';
 import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
+import { withRoster } from './loadout-storage';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
 import { AudioPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
@@ -234,7 +235,15 @@ if (params.get('mission') === EDITOR_PREVIEW_ID) {
 const scenarioMap =
   params.get('mission') === SCENARIO_PREVIEW_ID ? loadScenarioPreview() : undefined;
 if (scenarioMap) registerMap(scenarioMap);
-const MISSION = missionOrDefault(params.get('mission') ?? readStoredMission());
+const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
+/**
+ * (PHASE26) You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
+ * training's). Scripted dev lives keep the plain built-in roles they were written for.
+ */
+const MISSION =
+  PICKED.id === BASIC_TRAINING_ID || params.has('autoplay') || params.has('stress')
+    ? PICKED
+    : withRoster(PICKED);
 /** (PHASE18) Basic training ([D155]): its drill sergeant and its progress (unlocks, hints). */
 const loadedScript = MISSION.id === BASIC_TRAINING_ID ? loadScript(safeLocalStorage()) : null;
 const training = loadedScript ? new BasicTraining(safeLocalStorage(), loadedScript.script) : null;

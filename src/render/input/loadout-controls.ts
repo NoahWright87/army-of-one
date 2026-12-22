@@ -1,5 +1,5 @@
 /**
- * (PHASE20, [D160]) The stance and weapon buttons' state: presses (from keys Z / Q or the icons)
+ * (PHASE20, [D160]) The stance and weapon buttons' state: presses (from keys Z / Q / R / G or the icons)
  * and whether each is left to the game (auto). Presses are latched, so one shorter than a tick
  * still counts once. `read()` is merged into the soldier's input every tick. Manual by default
  * (the stance button does what it says); auto is the old behaviour, a choice that's remembered.
@@ -20,6 +20,8 @@ export class LoadoutControls {
   autoWeapon = false;
   private readonly stanceLatch = new PressLatch();
   private readonly swapLatch = new PressLatch();
+  private readonly reloadLatch = new PressLatch();
+  private readonly fragLatch = new PressLatch();
 
   constructor(private readonly store?: LoadoutStore) {
     try {
@@ -38,6 +40,16 @@ export class LoadoutControls {
     this.swapLatch.press();
   }
 
+  /** (PHASE26) R, or a tap on the weapon icon when there's nothing to swap. */
+  pressReload(): void {
+    this.reloadLatch.press();
+  }
+
+  /** (PHASE26) G: throw a frag grenade at the cursor. */
+  pressFrag(): void {
+    this.fragLatch.press();
+  }
+
   /** Right-click or long-press on an icon. */
   toggleAuto(which: 'stance' | 'weapon'): void {
     if (which === 'stance') this.autoStance = !this.autoStance;
@@ -51,8 +63,12 @@ export class LoadoutControls {
   }
 
   /** This tick's share of the soldier's input. */
-  read(): Pick<SoldierInput, 'stance' | 'swap' | 'autoStance' | 'autoWeapon'> {
+  read(): Pick<SoldierInput, 'stance' | 'swap' | 'autoStance' | 'autoWeapon' | 'reload' | 'frag'> {
+    const frag = this.fragLatch.consume();
+    const reload = this.reloadLatch.consume();
     return {
+      ...(reload ? { reload } : {}),
+      ...(frag ? { frag } : {}),
       stance: this.stanceLatch.consume(),
       swap: this.swapLatch.consume(),
       autoStance: this.autoStance,

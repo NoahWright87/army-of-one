@@ -9,11 +9,13 @@ import { orientedSlot } from '../../gen/grow';
 import type { orientBlock } from '../../gen/transform';
 import { BLOCK_SETS, type BlockSet, type LevelTag, type RoleCounts } from '../../gen/campaign';
 import type { GeneratedWorld, WorldLevel } from '../../gen/world';
-import { ROLES } from '../../content/roles';
+import { parseKit, rosterKey } from '../../content/loadouts';
+import { roleDef } from '../../content/roles';
 import { roleIconSvg } from '../../content/role-icons';
 import { DIFFICULTIES, DIFFICULTY, type Difficulty } from '../../content/difficulty';
 import type { RoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
+import { kitLine } from '../loadout/loadout-model';
 import {
   drawBoardGround,
   displayOwner,
@@ -42,13 +44,12 @@ export interface CampaignViewModel {
   strength: number;
   /** (PHASE14) The level being fought ([D122]), or null. */
   active: number | null;
+  /** (PHASE26) Co-op guest before the first attack: the loadouts are the host's to pick. */
+  loadoutsShut: boolean;
   /** (PHASE14) What carries into the next level ([D117], [D118], [D120]). */
   carry: { money: number; income: number; reserves: RoleCounts; roles: readonly RoleId[] };
   /** (PHASE14) Each level's tags ([D121]). */
   tags: readonly (readonly LevelTag[])[];
-  /** (PHASE17) Tech points, and what each locked role costs ([D141]). */
-  tech: number;
-  roleCosts: Partial<Record<RoleId, number>>;
   /** (PHASE16) The campaign's difficulty, and whether it can still change ([D134]). */
   difficulty: Difficulty;
   difficultyOpen: boolean;
@@ -71,8 +72,8 @@ export interface CampaignViewActions {
   setDifficulty(d: Difficulty): void;
   /** (PHASE23) Before the first attack only ([D177]): a new world from the same seed. */
   setBlockSet(set: BlockSet): void;
-  /** (PHASE17) Buy a locked role with tech points ([D141]). */
-  buyRole(role: RoleId): void;
+  /** (PHASE26, [D227]) Pick the classes' loadouts; only a look once the campaign has started. */
+  openLoadouts(): void;
 }
 
 const css = `
@@ -112,9 +113,7 @@ const css = `
   font-weight: 700; font-size: 14px; white-space: nowrap; }
 .aoo-cp .rolebar { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 10px; }
 .aoo-cp .rolebar button.role { display: flex; width: auto; margin: 0; padding: 4px 6px; gap: 3px;
-  align-items: center; opacity: .35; filter: grayscale(1); font-size: 12px; }
-.aoo-cp .rolebar button.role.open { opacity: 1; filter: none; }
-.aoo-cp .rolebar button.role.buy { opacity: .85; filter: none; border-color: #ffd34d; }
+  align-items: center; font-size: 12px; color: inherit; }
 .aoo-cp .rolebar .n { font-size: 11px; }
 .aoo-cp p { margin: 6px 0; color: #b4c0cc; }
 .aoo-cp .won { color: #8be28b; font-weight: 700; }
@@ -360,6 +359,7 @@ export class CampaignView {
     markers.push({ icon: WEATHER_ICONS[weather], label: str(`campaign.${weather}`) });
     if (conditions?.ice) markers.push({ icon: '🧊', label: str('campaign.ice') });
     for (const tag of m.tags[lv.index] ?? []) {
+      if (tag.kind === 'tech') continue; // ([D225]) they buy nothing yet: don't promise anything
       markers.push({ icon: tagIcon(tag), label: tagText(tag) });
     }
     return markers;
@@ -400,6 +400,11 @@ export class CampaignView {
       this.toolbar.querySelector('button')?.focus({ preventScroll: true });
     };
     this.toolbar.append(settings);
+    const kits = el('button', '', str('campaign.loadouts'));
+    kits.dataset['action'] = 'loadouts';
+    kits.disabled = m.loadoutsShut;
+    kits.onclick = () => this.actions.openLoadouts();
+    this.toolbar.append(kits);
     if (this.actions.tuneAutopilot) {
       const tune = el('button', '', str('autopilot.tune.title'));
       tune.onclick = () => this.actions.tuneAutopilot?.();
@@ -501,27 +506,18 @@ export class CampaignView {
     chip('🏴', String(m.taken.length), str('campaign.taken'));
     chip('💰', `$${m.carry.money}`, str('campaign.money'));
     chip('📈', `$${m.carry.income}/s`, str('campaign.income'));
-    chip('🔬', String(m.tech), str('campaign.tech'));
     chip('⚔️', `${Math.round(m.strength * 100)}%`, str('campaign.strength'));
     box.append(strip);
 
-    // Roles: open ones bright, the rest greyed with their tech price; tap to buy ([D141]).
+    // (PHASE26) Who you can deploy, and how many wait in reserve. Tap for the loadouts.
     const roles = el('div', 'rolebar');
-    for (const r of ROLES) {
-      const open = m.carry.roles.includes(r.id);
-      const cost = m.roleCosts[r.id] ?? 0;
-      const can = !open && cost > 0 && m.tech >= cost;
-      const b = el('button', `role${open ? ' open' : can ? ' buy' : ''}`);
-      b.innerHTML =
-        roleIconSvg(r.id, 26) +
-        (open
-          ? m.carry.reserves[r.id]
-            ? `<span class="n">×${m.carry.reserves[r.id]}</span>`
-            : ''
-          : `<span class="n">🔬${cost}</span>`);
-      b.title = open ? str(r.nameKey) : str('campaign.buyRole', { role: str(r.nameKey), n: cost });
-      b.disabled = !can;
-      b.onclick = () => this.actions.buyRole(r.id);
+    for (const id of m.carry.roles) {
+      const n = m.carry.reserves[rosterKey(id)];
+      const b = el('button', 'role');
+      b.innerHTML = roleIconSvg(id, 26) + (n ? `<span class="n">×${n}</span>` : '');
+      b.title = [str(roleDef(id).nameKey), kitLine(id)].filter(Boolean).join(' · ');
+      b.disabled = m.loadoutsShut || !parseKit(id);
+      b.onclick = () => this.actions.openLoadouts();
       roles.append(b);
     }
     box.append(roles);
@@ -577,13 +573,14 @@ export class CampaignView {
   }
 }
 
+type ShownTag = Exclude<LevelTag, { kind: 'tech' }>;
+
 /** A level tag's words (tooltips) ([D121]). */
-function tagText(t: LevelTag): string {
-  if (t.kind === 'tech') return str('campaign.tag.tech', { n: t.n });
+function tagText(t: ShownTag): string {
   return str(t.kind === 'elite' ? 'campaign.tag.elite' : 'campaign.tag.income');
 }
 
 /** (PHASE17) A level tag as an icon ([D140]). */
-function tagIcon(t: LevelTag): string {
-  return t.kind === 'elite' ? '💀' : t.kind === 'income' ? '💰' : `🔬${t.n}`;
+function tagIcon(t: ShownTag): string {
+  return t.kind === 'elite' ? '💀' : '💰';
 }

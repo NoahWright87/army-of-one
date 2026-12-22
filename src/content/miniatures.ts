@@ -13,7 +13,7 @@
  *  - Facing / forward is +x (to the right). The canvas CENTER is the pivot.
  *  - PNG, 8-bit RGBA, transparent background, no text/numbers/watermarks.
  */
-import type { RoleId, VehicleRoleId } from '../contracts/mission';
+import type { BaseRoleId, VehicleRoleId } from '../contracts/mission';
 
 /** Base footprint classes. Chosen per role by `BASE_SHAPE_BY_ROLE`. */
 export type BaseShape = 'round' | 'octagon' | 'square' | 'truck' | 'tank';
@@ -130,7 +130,7 @@ export const BASES: Record<BaseShape, BaseSpec> = {
  * heavy weapons square; vehicles their own long plinths. Confirmed in [A122]: change a role's
  * shape here and the art needs no changes (every infantry shape is drawn in every finish).
  */
-export const BASE_SHAPE_BY_ROLE: Record<Exclude<RoleId, 'sidecar'>, BaseShape> = {
+export const BASE_SHAPE_BY_ROLE: Record<Exclude<BaseRoleId, 'sidecar'>, BaseShape> = {
   rifleman: 'round',
   smg: 'round',
   scout: 'round',
@@ -147,7 +147,7 @@ export const BASE_SHAPE_BY_ROLE: Record<Exclude<RoleId, 'sidecar'>, BaseShape> =
   tank: 'tank',
 };
 
-export const INFANTRY_ROLES: readonly Exclude<RoleId, VehicleRoleId>[] = [
+export const INFANTRY_ROLES: readonly Exclude<BaseRoleId, VehicleRoleId>[] = [
   'rifleman',
   'smg',
   'grenadier',
@@ -191,7 +191,7 @@ export function miniKey(stem: string): string {
 const PILOT_ROLES: readonly (typeof INFANTRY_ROLES)[number][] = ['rifleman', 'shield', 'sniper'];
 const PILOT_SHAPES: readonly BaseShape[] = ['round', 'octagon'];
 
-const FIGURE_BRIEF: Record<Exclude<RoleId, 'sidecar'>, string> = {
+const FIGURE_BRIEF: Record<Exclude<BaseRoleId, 'sidecar'>, string> = {
   mortar:
     'Mortar crew: helmet, a short mortar tube and baseplate carried on the back, pistol drawn, ammo satchel.',
   medic:

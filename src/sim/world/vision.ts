@@ -9,17 +9,17 @@
  * fog, rain and snow shorten it.
  */
 import type { Tuning } from '../../content/tuning';
-import { roleDef } from '../../content/roles';
+import { baseRole, roleDef } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
 import { wrapAngle, type Vec2 } from '../core/vec';
 import type { WorldView } from '../view';
-import { driveOf } from '../entities/soldier';
+import { driveOf, sightShare } from '../entities/soldier';
 import { roofAt, weatherSight, type Atmosphere } from './atmosphere';
 import { cornerClip } from './collision';
 import {
   groundVisibility,
   pierceFor,
-  sightSettings,
+  worldSight,
   visibilityFrom,
   type SightSettings,
   type SmokeView,
@@ -72,8 +72,9 @@ export function visionRange(t: Tuning, roleId: RoleId | undefined, tubeUp = fals
     grenade: t.grenade.maxRange,
     rifle: t.rifle.range,
   };
-  const gun = roleId === 'mortar' ? (tubeUp ? t.mortar.maxRange : 0) : (reach[def.weapon] ?? 0);
-  return Math.max(t.vision.range * (def.ai.sight ?? 1), gun);
+  const gun =
+    baseRole(roleId) === 'mortar' ? (tubeUp ? t.mortar.maxRange : 0) : (reach[def.weapon] ?? 0);
+  return Math.max(t.vision.range * sightShare(t, roleId), gun);
 }
 
 /** Everything in the world that shapes sight at one moment, worked out from a view. */
@@ -138,7 +139,7 @@ export function sightScene(
     solids,
     cover,
     smoke: view.smoke,
-    sight: view.sight ?? sightSettings(tuning.concealment, tuning.ai.sightRange),
+    sight: view.sight ?? worldSight(tuning),
     tick: view.tick,
     key,
   };

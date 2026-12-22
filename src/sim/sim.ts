@@ -6,7 +6,7 @@ import { POSITION_QUANTUM, quantizeFacing, quantizePosition } from '../contracts
 import { compareIds, allocateId } from './core/ids';
 import { secondsToTicks } from './core/time';
 import type { Vec2 } from './core/vec';
-import { soldierAttack } from './combat/weapons';
+import { fragCooldownTicks, soldierAttack } from './combat/weapons';
 import { stepGrenades } from './entities/grenade';
 import { stepRockets } from './entities/rocket';
 import { stepRunOver } from './entities/run-over';
@@ -58,6 +58,10 @@ import {
   braceCover,
   currentSpread,
   gunCooldownTicks,
+  magazineOf,
+  magazineReload,
+  roundsLeft,
+  reloadScale,
   gunOf,
   mountTicksNeeded,
   stanceBonus,
@@ -67,8 +71,8 @@ import {
 } from './combat/guns';
 import { simPerf } from './perf';
 import type { LoadoutView, SoldierView, WorldView } from './view';
-import { roleDef } from '../content/roles';
-import { sightSettings, smokeView, soldierVisibility, trenchAt } from './world/concealment';
+import { baseRole, hasGear, roleDef } from '../content/roles';
+import { worldSight, smokeView, soldierVisibility, trenchAt } from './world/concealment';
 
 export type { World, WorldState } from './state';
 
@@ -416,7 +420,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   return {
     tick: st.tick,
     smoke: smokeView(world),
-    sight: sightSettings(tuning.concealment, tuning.ai.sightRange),
+    sight: worldSight(tuning),
     soldiers: st.soldiers.map((s) => ({
       kind: 'soldier',
       id: s.id,
@@ -459,7 +463,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
         ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
         : {}),
       // (PHASE24, [D184]) A set-up Mortar: the ring shows where the shell lands, filling as it reloads.
-      ...(s.roleId === 'mortar' && s.settled === 'deployed' && s.alive
+      ...(baseRole(s.roleId) === 'mortar' && s.settled === 'deployed' && s.alive
         ? { windup: mortarReload(world, s), windupAim: s.windupAim }
         : {}),
       ...aimView(world, s),
@@ -675,7 +679,7 @@ function loadoutView(
   gun: SoldierView['gun'] | null,
 ): LoadoutView | undefined {
   const t = world.tuning;
-  const lobs = s.roleId === 'mortar' && s.settled === 'deployed';
+  const lobs = baseRole(s.roleId) === 'mortar' && s.settled === 'deployed';
   const kind: LoadoutView['weapon'] = s.building
     ? 'sandbags'
     : lobs
@@ -686,9 +690,9 @@ function loadoutView(
           ? 'rocket'
           : (gun ?? (weapon === 'grenade' ? 'grenade' : 'rifle'));
   const total = lobs
-    ? secondsToTicks(t.mortar.cooldownSeconds)
+    ? secondsToTicks(t.mortar.cooldownSeconds * reloadScale(t, s.roleId))
     : weapon === 'grenade' || weapon === 'rocket' || weapon === 'shell'
-      ? secondsToTicks(t[weapon].cooldownSeconds)
+      ? secondsToTicks(t[weapon].cooldownSeconds * reloadScale(t, s.roleId))
       : gun && gun !== 'rocket' && gun !== 'shell'
         ? gunCooldownTicks(t, gun)
         : 1;
@@ -702,7 +706,13 @@ function loadoutView(
       ? Math.min(1, left / Math.max(1, total))
       : undefined;
   const swapping = swapProgress(world, s);
-  const own = weapon === 'mg' || weapon === 'sniper' || s.roleId === 'mortar';
+  const inHand = !s.building && gun && gun !== 'rocket' && gun !== 'shell' ? gun : null;
+  const mag = inHand && magazineOf(t, s, inHand);
+  const reloading = magazineReload(world, s);
+  const frag = hasGear(s.roleId, 'frag')
+    ? Math.max(0, ((s.nextFragTick ?? 0) - world.state.tick) / fragCooldownTicks(t))
+    : null;
+  const own = weapon === 'mg' || weapon === 'sniper' || baseRole(s.roleId) === 'mortar';
   const stance: LoadoutView['stance'] =
     s.trenchClimb || s.ladderClimb
       ? 'climbing'
@@ -729,8 +739,11 @@ function loadoutView(
     stanceEnabled: !driving && !s.trenchClimb && !s.ladderClimb,
     weapon: kind,
     ...(cooldown !== undefined ? { cooldown } : {}),
+    ...(inHand && mag ? { rounds: { left: roundsLeft(t, s, inHand)!, size: mag.size } } : {}),
+    ...(reloading !== null ? { reloading } : {}),
+    ...(frag !== null ? { frag: Math.min(1, frag) } : {}),
     ...(swapping !== null ? { swapping } : {}),
-    canSwap: weapon === 'sniper' || s.roleId === 'engineer',
+    canSwap: weapon === 'sniper' || hasGear(s.roleId, 'sandbags'),
     bonus: stanceBonus(world, s, s.facing) > 0,
   };
 }

@@ -36,7 +36,8 @@ import {
   explosionDurationMs,
 } from '../../content/explosions';
 import { ICON_ROLES, roleIconDocument } from '../../content/role-icons';
-import type { RoleId } from '../../contracts/mission';
+import type { BaseRoleId, RoleId } from '../../contracts/mission';
+import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { str, strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
@@ -86,7 +87,7 @@ import { visionRange, type Eye } from '../../sim/world/vision';
 
 /** Role icon textures rasterised from the shared tactical SVGs in content/role-icons. */
 const ROLE_ICON_PX = 64;
-const roleIconKey = (roleId: RoleId) => `role_icon_${roleId}`;
+const roleIconKey = (roleId: BaseRoleId) => `role_icon_${roleId}`;
 function ensureRoleIconTextures(scene: Phaser.Scene): void {
   for (const roleId of ICON_ROLES) {
     const key = roleIconKey(roleId);
@@ -1576,7 +1577,7 @@ export class WorldRenderer {
       if (spr.alpha !== opacity) spr.setAlpha(opacity);
       // (PHASE12-d) The role icon on the circle, upright so it reads at a glance.
       if (vBody === 0 && s.alive && !mini) {
-        const key = roleIconKey(s.roleId ?? 'rifleman');
+        const key = roleIconKey(lookRole(s.roleId));
         if (this.scene.textures.exists(key)) {
           const ic = this.roleIcons.get(s.id);
           if (ic.texture.key !== key) ic.setTexture(key);
