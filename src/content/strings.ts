@@ -1394,6 +1394,10 @@ export const STRINGS = {
   'soldierLab.layer.weapon': 'Arms + rifle',
   'soldierLab.layer.helmet': 'Helmet',
   'soldierLab.export': 'Save layers',
+  'soldierLab.loading': 'Loading soldier…',
+  'soldierLab.generate': 'Generate sprites',
+  'soldierLab.generating': 'Generating…',
+  'soldierLab.stale': 'These sprites are from before your last change.',
   'soldierLab.credits': 'Made with',
 
   // Text lab (?scene=textlab)

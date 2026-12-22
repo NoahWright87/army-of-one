@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { PNG } from 'pngjs';
-import { chromium, devices } from 'playwright-core';
+import { chromium, devices, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import { SOLDIER_POSE_IDS } from '../src/content/soldier-poses';
 
@@ -38,6 +38,11 @@ try {
     await page.waitForFunction(() => window.__soldierLab, undefined, { timeout: 90_000 });
     return page;
   };
+  // Sprites are only made on request; wait until the button has nothing left to do.
+  const generate = async (page: Page) => {
+    await page.getByRole('button', { name: 'Generate sprites' }).click();
+    await page.locator('.generate[aria-busy="false"]').waitFor();
+  };
   const page = await open({ viewport: { width: 1100, height: 760 } });
   const files = await page.evaluate(() => window.__soldierLab!.exportAll());
   mkdirSync(values.out, { recursive: true });
@@ -61,11 +66,15 @@ try {
     console.log(`${pose}: ${gaps} of ${solid} px missing from the stacked layers`);
     if (gaps > solid * 0.005) process.exitCode = 1;
   }
-  if (values.page) await page.screenshot({ path: values.page });
+  if (values.page) {
+    await generate(page);
+    await page.screenshot({ path: values.page });
+  }
   if (values.phone) {
     const phone = await open(devices['iPhone 13']);
     await phone.getByRole('button', { name: 'Prone' }).tap();
     await phone.getByRole('button', { name: 'From above' }).tap();
+    await generate(phone);
     await phone.screenshot({ path: values.phone });
   }
 } finally {
