@@ -96,9 +96,11 @@ export function loadoutLayerKeys(
 
 const WEAPON_ART_BY_LOADOUT: Partial<Record<WeaponId, WeaponArt>> = {
   rifle: 'semi_auto_rifle',
+  assaultRifle: 'assault_rifle',
   smg: 'drum_smg',
   shield: 'shield',
   sniper: 'scoped_rifle',
+  scopedRifle: 'scoped_rifle',
 };
 
 /** Unsupported weapons keep their original full-figure sprite. */
