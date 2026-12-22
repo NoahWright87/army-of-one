@@ -50,6 +50,8 @@ export interface SoldierInput {
   reload?: boolean;
   /** (PHASE27) Throw a frag grenade (the gear) at the aim point; held, again each time it's ready. */
   frag?: boolean;
+  /** ([D234]) The same for a Molotov. */
+  molotov?: boolean;
   /**
    * (PHASE20) Stance and weapon choice done for you, the way it always was: stand still by cover
    * (or, a Sniper, anywhere) and you settle in; move and you let go. Absent = auto: the AI and
@@ -136,6 +138,8 @@ export interface SoldierState {
   reloadHeld?: boolean;
   /** (PHASE27) Earliest tick the next frag grenade (the gear) can be thrown. */
   nextFragTick?: Tick;
+  /** ([D234]) …and the next Molotov. */
+  nextMolotovTick?: Tick;
   /**
    * (07-c) How far the soldier moved last movement step, as a fraction of a full-speed step
    * (0..1). Live shots spread more the higher it is ([D35]).

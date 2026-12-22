@@ -26,6 +26,7 @@ import type { SignDef } from '../content/sign-styles';
 import { str, strDynamic } from '../content/strings';
 import type { Tuning } from '../content/tuning';
 import { cloneWorldText } from '../content/world-text';
+import { campaignLoadouts, loadoutsOpen, type CampaignState } from '../gen/campaign';
 import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
 import { formatBattleTime } from '../sim/core/time';
 import type { SoldierView, WorldView } from '../sim/view';
@@ -154,6 +155,24 @@ export function startHub(deps: HubDeps): void {
       ];
     });
 
+  /** ([D236]) The loadout screen: your own six, or a look at a started campaign's locked ones. */
+  const loadoutsButton = (campaignState: CampaignState | null = null): SignButton => {
+    const locked = campaignState !== null && !loadoutsOpen(campaignState);
+    return {
+      label: str('hub.btn.loadouts'),
+      run: () =>
+        openLoadouts(deps.uiRoot, {
+          set: locked ? campaignLoadouts(campaignState) : readLoadouts(),
+          locked,
+          onChange: writeLoadouts,
+          onClose: () => {
+            if (locked) return;
+            driver.setRole(asNow(driver.roleId));
+            setTimeout(() => signs?.rebuild(), 50);
+          },
+        }),
+    };
+  };
   const content = (def: SignDef): SignContent | null => {
     const id = def.id as HubSignId;
     const library = readLibrary(storage());
@@ -178,6 +197,7 @@ export function startHub(deps: HubDeps): void {
                       str('hub.btn.random'),
                     ),
                 },
+                loadoutsButton(),
               ],
         };
       case 'skirmishTv':
@@ -197,6 +217,9 @@ export function startHub(deps: HubDeps): void {
             text: str('hub.sign.campaignPicked', {
               what: str(campaign === 'new' ? 'hub.btn.new' : 'hub.btn.continue'),
             }),
+            ...(party?.guest
+              ? {}
+              : { buttons: [loadoutsButton(campaign === 'new' ? null : readCampaign())] }),
           };
         }
         return {
@@ -214,6 +237,7 @@ export function startHub(deps: HubDeps): void {
                     pickCampaign('new');
                   },
                 },
+                loadoutsButton(readCampaign()),
                 {
                   label: str('autopilot.tune.title'),
                   run: () =>
@@ -248,18 +272,7 @@ export function startHub(deps: HubDeps): void {
             roleDef(driver.roleId).nameKey,
           )}[/][/]`,
           buttons: [
-            {
-              label: str('hub.btn.loadouts'),
-              run: () =>
-                openLoadouts(deps.uiRoot, {
-                  set: readLoadouts(),
-                  onChange: writeLoadouts,
-                  onClose: () => {
-                    driver.setRole(asNow(driver.roleId));
-                    setTimeout(() => signs?.rebuild(), 50);
-                  },
-                }),
-            },
+            loadoutsButton(),
             ...rosterOf(readLoadouts()).map((id) => ({
               label: strDynamic(roleDef(id).nameKey),
               run: () => {

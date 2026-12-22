@@ -8,6 +8,7 @@
  * gates and wrecks block sight; partial cover cuts what's left of it ([D33]); bushes, smoke, mist,
  * fog, rain and snow shorten it.
  */
+import { gunStats, isGun } from '../../content/gun-stats';
 import type { Tuning } from '../../content/tuning';
 import { baseRole, roleDef } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
@@ -63,18 +64,18 @@ function halfAngle(degrees: number): number {
 export function visionRange(t: Tuning, roleId: RoleId | undefined, tubeUp = false): number {
   const def = roleDef(roleId);
   const reach: Record<string, number> = {
-    smg: t.smg.range,
-    mg: t.mg.range,
-    pistol: t.pistol.range,
-    sniper: t.sniper.range,
-    shotgun: t.shotgun.range,
     rocket: t.rocket.range,
     shell: t.shell.range,
     grenade: t.grenade.maxRange,
-    rifle: t.rifle.range,
   };
   const gun =
-    baseRole(roleId) === 'mortar' ? (tubeUp ? t.mortar.maxRange : 0) : (reach[def.weapon] ?? 0);
+    baseRole(roleId) === 'mortar'
+      ? tubeUp
+        ? t.mortar.maxRange
+        : 0
+      : isGun(def.weapon)
+        ? gunStats(t, def.weapon, roleId).range
+        : (reach[def.weapon] ?? 0);
   return Math.max(t.vision.range * sightShare(t, roleId), gun);
 }
 

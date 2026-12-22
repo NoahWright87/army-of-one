@@ -206,13 +206,16 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `tuning.economy`, role `cost` in `roles.ts`). The respawn screen shows a money strip and what
   each spawn can spend; the HUD shows the balance. F2 → Sim tuning → `economy.enabled` turns it
   off.
-- Classes and loadouts (PHASE27, [D227]–[D232], `todos/PHASE27-loadouts.md`): the player deploys
+- Classes and loadouts (PHASE27, [D227]–[D236], `todos/PHASE27-loadouts.md`): the player deploys
   six classes with a loadout. **A loadout is a role id** (`kit:recon/sniper/pistol/ghillie/boots`),
   so use `baseRole` / `lookRole` / `hasGear` / `roleDef` (`src/content/roles.ts`) instead of comparing
   `roleId` to a role name. Data and rules: `src/content/loadouts.ts` (`PLANNED_EQUIPMENT`: not built
   yet); numbers: `tuning.loadout`, `tuning.magazine`. The screen (`src/ui/loadout/`) opens from the
-  campaign map (locked after the first attack) and the HQ's gun rack; picks are in localStorage
-  `army-of-one.loadouts.v1`. **R** reloads (or tap the weapon icon), **G** throws a frag grenade.
+  campaign map (locked after the first attack) and the HQ's gun rack, skirmish and campaign signs; picks are in localStorage
+  `army-of-one.loadouts.v1`. **R** reloads (or tap the weapon icon), **G** throws a frag grenade,
+  **T** a Molotov. An LMG, a revolver, a silenced pistol… is a **variant** of a basic gun
+  (`tuning.loadout.variants`): the sim and recordings still say `mg` or `pistol`, so get a gun's
+  numbers with `gunStats(tuning, gun, roleId)` (`src/content/gun-stats.ts`), never `tuning.mg`.
   Enemies, the editor, the arena, basic training, `?autoplay=` and `?stress=` use the old roles.
 - Twin-stick touch aiming (issue #79, [D216]–[D218]), the default touch scheme: aim stick bottom
   right (inner ring aims, outer fires, tap fires at the auto-aim target), throw buttons

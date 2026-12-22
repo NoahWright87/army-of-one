@@ -115,7 +115,14 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
         const w = e.weapon ?? (by ? roleDef(by.roleId).weapon : 'rifle');
         const kind: SoundKind = w === 'grenade' || w === 'molotov' ? 'rifle' : w;
         if (kind === 'rocket' || kind === 'shell') break; // the launch has its own event
-        out.push({ kind, x: e.fromX, y: e.fromY, by: e.by, team: teamOfShooter(e.by) });
+        out.push({
+          kind,
+          x: e.fromX,
+          y: e.fromY,
+          by: e.by,
+          team: teamOfShooter(e.by),
+          ...(e.loudness !== undefined ? { loud: e.loudness } : {}),
+        });
         break;
       }
       case 'rocketLaunched':

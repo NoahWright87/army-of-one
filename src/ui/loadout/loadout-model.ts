@@ -11,6 +11,7 @@ import {
   legalLoadout,
   parseKit,
   SIDEARMS,
+  sidearmsFor,
   weaponDef,
   type ArmorId,
   type GearId,
@@ -121,7 +122,7 @@ export function rowsOf(d: LoadoutDraft): Row[] {
       id: 'sidearm',
       labelKey: 'kit.row.sidearm',
       blurbKey: SIDEARMS.find((s) => s.id === l.sidearm)?.blurbKey ?? null,
-      tiles: SIDEARMS.map((s) => ({
+      tiles: sidearmsFor(l.classId).map((s) => ({
         id: s.id,
         nameKey: s.nameKey,
         icon: { pistol: true },

@@ -5,6 +5,7 @@
  * PHASE01 implements soldiers. The other entity views are defined now so PHASE02-b can render
  * them while PHASE02-a implements them. Changes should be additive.
  */
+import type { VariantId } from '../content/loadouts';
 import type { Tick } from './core/time';
 import type { BridgeState, SimEvent } from './events';
 import type { CaptureStage, Rect } from './world/map';
@@ -48,6 +49,10 @@ export interface LoadoutView {
   reloading?: number;
   /** (PHASE27) Carries frag grenades: 0 ready … 1 just thrown. */
   frag?: number;
+  /** ([D234]) Carries Molotovs: the same. */
+  molotov?: number;
+  /** ([D233]) The gun in hand is this variant (its name). */
+  variant?: VariantId;
   /** Swapping weapons: 0..1; absent otherwise. */
   swapping?: number;
   /** The weapon button swaps guns (a Sniper's), or an Engineer's gun and sandbags. */

@@ -25,6 +25,7 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
+import { gunStats, isGun } from '../../content/gun-stats';
 import { CAMPAIGN_AUTOPILOT, type AiTactics, type Tuning } from '../../content/tuning';
 import { roofAt, weatherSight } from '../world/atmosphere';
 import { baseRole, hasGear, roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
@@ -619,24 +620,14 @@ function weaponRange(world: World, s: SoldierState): number {
   const t = world.tuning;
   // (Prototype tactics) A Mortar fights at its tube's reach, not its pistol's.
   if (baseRole(s.roleId) === 'mortar' && tacticsOf(world, s)) return t.mortar.maxRange;
+  if (isGun(w)) return gunStats(t, w, s.roleId).range;
   switch (w) {
-    case 'smg':
-      return t.smg.range;
-    case 'mg':
-      return t.mg.range;
     case 'grenade':
       return t.grenade.maxRange;
     case 'molotov':
       return t.molotov.maxRange;
     case 'flame':
       return t.flame.range;
-    // (PHASE12-a) A Sniper fights at rifle range (it stands to set up when engaging, [D59]).
-    case 'sniper':
-      return t.sniper.range;
-    case 'pistol':
-      return t.pistol.range;
-    case 'shotgun':
-      return t.shotgun.range;
     case 'rocket':
       return t.rocket.range;
     default:
@@ -2955,7 +2946,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       }
       // (PHASE12-a) Only within the gun in hand's reach (a Sniper still on its pistol waits).
       if (gun === 'pistol' || gun === 'shotgun') {
-        fire &&= d <= (gun === 'pistol' ? world.tuning.pistol.range : world.tuning.shotgun.range);
+        fire &&= d <= gunStats(world.tuning, gun, s.roleId).range;
       }
     } else if (weapon === 'rocket' || weapon === 'shell') {
       // (PHASE12-a) Bazooka: hold to aim, unless our own squad is near the target ([D62]).

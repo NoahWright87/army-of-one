@@ -1354,7 +1354,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 - **[D227] Six classes replace the specialists** in the spawn picker: Infantry, Heavy, Support,
   Engineer, Demolitions, Recon, plus the vehicles. Each carries a loadout: weapon, sidearm (only
-  for weapons that need one), armor, gear. Existing guns only, no new ones yet. Basic training and
+  for weapons that need one), armor, gear. (Existing guns only at first; new ones
+  since [D233].) Basic training and
   the enemies keep the old roles. (Supersedes [D120]'s starting roster.)
 - **[D228] A soldier's loadout is part of who they are.** Recordings keep it, so an echo or a
   resumed soldier always has what it had.
@@ -1365,6 +1366,15 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   to get during a campaign come later. (Supersedes [D141]'s role buying.)
 - **[D231] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too.
 - **[D232] Loadouts are locked per campaign:** picked before the first attack, then fixed.
+- **[D233] New guns that work like the old ones with other stats:** LMG, anti-tank rifle, revolver
+  and silenced pistol (owner's examples), and in the same way the assault rifle, carbine, scoped
+  rifle and silenced sniper from issue #83. Placeholder art; the owner is having visuals made.
+- **[D234] The Flamethrower and Molotovs are in the loadouts:** the first a weapon (Heavy,
+  Demolitions), the second gear with its own button and cooldown, like frags.
+- **[D235] Soldiers say so when they reload** ("I'm out!", "Reloading...", "Changing mags"): your
+  own soldier nearly always, the others now and then, within the chatter's usual spacing.
+- **[D236] The HQ's skirmish and campaign signs have a Loadouts button** too. For a campaign that
+  has started it shows the locked loadouts.
 
 ## Platform & process
 
@@ -1434,7 +1444,13 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (4) tech points are hidden but still counted, for the upgrades to come;
   (5) magazines also fill up by themselves after 2 s without firing, and vehicles have none;
   (6) skirmishes use the same loadouts, changeable any time at the HQ's gun rack;
-  (7) in co-op campaigns the host's loadouts count for both players.
+  (7) in co-op campaigns the host's loadouts count for both players;
+  (8) the new guns' numbers (`tuning.loadout.variants`), who gets them, and +$15 for the
+  anti-tank rifle; the silenced pistol is Recon's only;
+  (9) a silencer makes the shot itself quieter to enemies. The bullet's impact, a near miss and the
+  muzzle flash still give you away: should they?
+  (10) Infantry, Heavy, Engineer and Demolitions can take Molotovs; one throw every 14 s;
+  (11) echoes shout that they're reloading but, as before, never stop to do it.
 - **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:
   picking a spawn has fog, [D219].) (2) Everyone notices what is within 1.5 m,
   even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)

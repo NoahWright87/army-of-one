@@ -130,6 +130,21 @@ describe('legalLoadout', () => {
   });
 });
 
+describe('sidearms ([D233])', () => {
+  it('the silenced pistol is Recon’s alone; an illegal pick becomes the pistol', () => {
+    const recon = { ...startLoadout('recon'), sidearm: 'silencedPistol' as const };
+    expect(legalLoadout(recon).sidearm).toBe('silencedPistol');
+    const support = { ...startLoadout('support'), sidearm: 'silencedPistol' as const };
+    expect(legalLoadout(support).sidearm).toBe('pistol');
+    expect(legalLoadout({ ...support, sidearm: 'revolver' }).sidearm).toBe('revolver');
+  });
+
+  it('a flamethrower leaves the bandolier behind', () => {
+    const l = legalLoadout({ ...startLoadout('heavy'), weapon: 'flamethrower' });
+    expect(l.gear).toEqual(['frag']);
+  });
+});
+
 describe('kit ids', () => {
   it('round-trip, whatever order the gear was picked in', () => {
     for (const l of everyLoadout()) {

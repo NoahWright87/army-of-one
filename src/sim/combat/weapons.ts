@@ -10,7 +10,7 @@
  */
 import type { Tuning } from '../../content/tuning';
 import { hash01 } from '../core/hash';
-import { secondsToTicks } from '../core/time';
+import { secondsToTicks, type Tick } from '../core/time';
 import { baseRole, hasGear, roleDef } from '../../content/roles';
 import {
   aimWithinVehicleArc,
@@ -75,13 +75,13 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
       aim: s.drive.turret,
     };
   }
-  if (s.ladderClimb) input = { ...input, fire: false, frag: false };
+  if (s.ladderClimb) input = { ...input, fire: false, frag: false, molotov: false };
   // (PHASE20, [D160]) Every soldier can steady itself; nobody fires while settling or swapping.
   if (!s.drive) {
     stepStance(world, s, input);
     stepMagazine(world, s, input);
-    if (isSettling(world, s)) input = { ...input, fire: false, frag: false };
-    if (input.frag) throwFrag(world, s, input);
+    if (isSettling(world, s)) input = { ...input, fire: false, frag: false, molotov: false };
+    for (const gear of THROWN_GEAR) if (input[gear]) throwGear(world, s, input, gear);
     // (2026-12, [D198]) A set-up MG or prone Sniper fires within its arc; past it, the mount turns.
     const aim = arcAim(world, s, input.aim);
     if (aim !== input.aim) {
@@ -136,17 +136,34 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
     );
 }
 
-/** (PHASE27) The frag grenade gear: a button of its own and a long cooldown, whatever's in hand. */
-function throwFrag(world: World, s: SoldierState, input: SoldierInput): void {
-  if (!hasGear(s.roleId, 'frag') || !isEligible(s)) return;
-  if (world.state.tick < (s.nextFragTick ?? 0)) return;
-  if (s.sprinting && !world.tuning.grenade.throwWhileSprinting) return;
-  throwAt(world, s, input.aim, aimedThrowDistance(world, input), 'grenade');
-  s.nextFragTick = world.state.tick + fragCooldownTicks(world.tuning);
+/** (PHASE27, [D234]) Gear you throw: each has its own button and long cooldown. */
+export type ThrownGear = 'frag' | 'molotov';
+export const THROWN_GEAR: readonly ThrownGear[] = ['frag', 'molotov'];
+
+/** Throws gear at the aim, whatever's in hand. */
+function throwGear(world: World, s: SoldierState, input: SoldierInput, gear: ThrownGear): void {
+  if (!hasGear(s.roleId, gear) || !isEligible(s)) return;
+  if (gearCooldown(world, s, gear) > 0) return;
+  const thrown = gear === 'frag' ? 'grenade' : 'molotov';
+  if (s.sprinting && !world.tuning[thrown].throwWhileSprinting) return;
+  throwAt(world, s, input.aim, aimedThrowDistance(world, input, thrown), thrown);
+  startGearCooldown(world, s, gear);
 }
 
-export function fragCooldownTicks(t: Tuning): number {
-  return Math.max(1, secondsToTicks(t.loadout.gear.frag.cooldownSeconds));
+const gearCooldownTicks = (t: Tuning, gear: ThrownGear): Tick =>
+  Math.max(1, secondsToTicks(t.loadout.gear[gear].cooldownSeconds));
+
+/** 0 ready … 1 just thrown. */
+export function gearCooldown(world: World, s: SoldierState, gear: ThrownGear): number {
+  const next = (gear === 'frag' ? s.nextFragTick : s.nextMolotovTick) ?? 0;
+  const left = (next - world.state.tick) / gearCooldownTicks(world.tuning, gear);
+  return Math.max(0, Math.min(1, left));
+}
+
+export function startGearCooldown(world: World, s: SoldierState, gear: ThrownGear): void {
+  const next = world.state.tick + gearCooldownTicks(world.tuning, gear);
+  if (gear === 'frag') s.nextFragTick = next;
+  else s.nextMolotovTick = next;
 }
 
 /** Throws a grenade; moving scatters it. */

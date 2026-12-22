@@ -26,8 +26,15 @@ import type {
   Waypoint,
   RoleId,
 } from '../../contracts/mission';
-import { fireGun, gunCooldownTicks, gunOf, reloadScale, type GunKind } from '../combat/guns';
-import { fragCooldownTicks } from '../combat/weapons';
+import {
+  fireGun,
+  countEchoRound,
+  gunCooldownTicks,
+  gunOf,
+  reloadScale,
+  type GunKind,
+} from '../combat/guns';
+import { startGearCooldown } from '../combat/weapons';
 import { roleDef } from '../../content/roles';
 import { throwGrenade } from '../entities/grenade';
 import { buildSandbags } from '../entities/sandbags';
@@ -564,7 +571,8 @@ export class EchoController {
           gun === 'shotgun' ? pellet++ : undefined,
           s,
         );
-        s.nextFireTick = t + gunCooldownTicks(this.tuning, gun);
+        countEchoRound(world, s, gun);
+        s.nextFireTick = t + gunCooldownTicks(this.tuning, gun, s.roleId);
       } else if (a.kind === 'build') {
         // (PHASE24, [D183]) The same wall from where the echo is now; blocked = diverged.
         if (!buildSandbags(world, s, a.angle))
@@ -575,7 +583,7 @@ export class EchoController {
         throwGrenade(world, s.id, s, a.angle, a.distance, kind);
         if (!a.mortar && roleDef(s.roleId).weapon !== kind) {
           // (PHASE26) Thrown gear has its own cooldown; the gun stays ready.
-          s.nextFragTick = t + fragCooldownTicks(this.tuning);
+          startGearCooldown(world, s, kind === 'molotov' ? 'molotov' : 'frag');
         } else {
           const cd = this.tuning[kind];
           s.nextFireTick =

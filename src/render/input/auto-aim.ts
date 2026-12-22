@@ -1,3 +1,4 @@
+import { gunDamageKind, gunStats, isGun } from '../../content/gun-stats';
 import { aimWithinVehicleArc, isVehicleRole } from '../../sim/entities/soldier';
 /**
  * (07-b) Auto-aim ([D41]): picks a target for the live soldier from the read-only view, and an
@@ -42,23 +43,15 @@ export function autoAimRange(
   roleId: SoldierView['roleId'],
   gun?: SoldierView['gun'],
 ): number {
-  switch (gun ?? roleDef(roleId).weapon) {
-    case 'smg':
-      return tuning.smg.range;
-    case 'mg':
-      return tuning.mg.range;
+  const w = gun ?? roleDef(roleId).weapon;
+  if (isGun(w)) return gunStats(tuning, w, roleId).range;
+  switch (w) {
     case 'grenade':
       return tuning.grenade.maxRange;
     case 'molotov':
       return tuning.molotov.maxRange;
     case 'flame':
       return tuning.flame.range;
-    case 'pistol':
-      return tuning.pistol.range;
-    case 'sniper':
-      return tuning.sniper.range;
-    case 'shotgun':
-      return tuning.shotgun.range;
     case 'rocket':
       return tuning.rocket.range;
     case 'shell':
@@ -306,7 +299,9 @@ export class AutoAimInput implements InputSource {
       ? 'mortar'
       : me.gun === 'flame' || me.roleId === 'molotov'
         ? 'fire'
-        : (me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle'));
+        : isGun(me.gun)
+          ? gunDamageKind(tuning, me.gun, me.roleId)
+          : (me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle'));
     const wantsFire = this.opts.fireMode() === 'auto' || input.fire;
     const retained =
       wantsFire && this.firingAt && this.firingAt.gun === me.gun

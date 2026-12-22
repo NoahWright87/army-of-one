@@ -153,7 +153,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         const from = { x: e.fromX, y: e.fromY };
         if (shooterKind === 'turret')
           sound('sfx_turret_shot', from, style === 'incoming' ? 1 : 0.8);
-        else sound('sfx_rifle_shot', from, byLive ? 0.7 : 0.35);
+        else sound('sfx_rifle_shot', from, (byLive ? 0.7 : 0.35) * (e.loudness ?? 1));
         break;
       }
       case 'damaged': {

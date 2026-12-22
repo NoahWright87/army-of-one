@@ -52,8 +52,8 @@ export interface ThrowableDef {
   icon: string;
   labelKey: StringKey;
   weapon: 'grenade' | 'molotov';
-  /** (PHASE27) Gear with its own button (`SoldierInput.frag`), not the weapon in hand. */
-  gear?: true;
+  /** (PHASE27) Gear with its own button (`SoldierInput`'s of the same name), not the weapon. */
+  gear?: 'frag' | 'molotov';
 }
 
 export const THROWABLES: Partial<Record<BaseRoleId, readonly ThrowableDef[]>> = {
@@ -61,13 +61,15 @@ export const THROWABLES: Partial<Record<BaseRoleId, readonly ThrowableDef[]>> = 
   molotov: [{ id: 'molotov', icon: '🔥', labelKey: 'touch.throw.molotov', weapon: 'molotov' }],
 };
 
-const FRAG: readonly ThrowableDef[] = [
-  { id: 'frag', icon: '💣', labelKey: 'gear.frag', weapon: 'grenade', gear: true },
+const THROWN_GEAR: readonly ThrowableDef[] = [
+  { id: 'frag', icon: '💣', labelKey: 'gear.frag', weapon: 'grenade', gear: 'frag' },
+  { id: 'molotov', icon: '🔥', labelKey: 'gear.molotov', weapon: 'molotov', gear: 'molotov' },
 ];
 
-/** The throw buttons this soldier gets: its class's weapon, or its frag grenades. */
+/** The throw buttons this soldier gets: its class's weapon, or the gear it throws. */
 export function throwablesOf(roleId: RoleId | undefined): readonly ThrowableDef[] {
-  return hasGear(roleId, 'frag') ? FRAG : (THROWABLES[baseRole(roleId)] ?? []);
+  const gear = THROWN_GEAR.filter((t) => hasGear(roleId, t.gear!));
+  return gear.length ? gear : (THROWABLES[baseRole(roleId)] ?? []);
 }
 
 /** (#79) How the scope hides what's outside its cone: dimmed, and (Display option) blurred. */

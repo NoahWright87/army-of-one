@@ -29,9 +29,13 @@ export type SimEvent =
        * the bullet is drawn from the view and hits when it gets there.
        */
       flying?: true;
+      /** ([D233]) A silencer: heard from this share of the usual distance. */
+      loudness?: number;
       /** Hit a damageable target immediately (for hitscan accuracy). */
       accuracyHit?: boolean;
     }
+  /** ([D235]) A soldier started changing magazines (`empty`: it ran dry); for the chatter. */
+  | { kind: 'reloading'; tick: Tick; by: SoldierId; empty?: true }
   /** (PHASE17) A flying bullet stopped: hit something, or `landed` spent ([D146]). */
   | {
       kind: 'bulletStopped';

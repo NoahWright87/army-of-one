@@ -14,11 +14,42 @@ import type { BaseRoleId, ClassId, KitId, RoleId, RosterKey } from '../contracts
 import type { StringKey } from './strings';
 
 export type WeaponId =
-  'rifle' | 'smg' | 'mg' | 'shield' | 'shotgun' | 'bazooka' | 'mortar' | 'sniper';
-export type SidearmId = 'pistol';
+  | 'rifle'
+  | 'assaultRifle'
+  | 'carbine'
+  | 'smg'
+  | 'mg'
+  | 'lmg'
+  | 'flamethrower'
+  | 'shield'
+  | 'shotgun'
+  | 'bazooka'
+  | 'mortar'
+  | 'sniper'
+  | 'scopedRifle'
+  | 'silencedSniper'
+  | 'antiTankRifle';
+export type SidearmId = 'pistol' | 'revolver' | 'silencedPistol';
+/** ([D233]) Weapons that are a basic gun with other numbers (`tuning.loadout.variants`). */
+export type VariantId =
+  | 'assaultRifle'
+  | 'carbine'
+  | 'lmg'
+  | 'scopedRifle'
+  | 'silencedSniper'
+  | 'antiTankRifle'
+  | 'revolver'
+  | 'silencedPistol';
 export type ArmorId = 'light' | 'medium' | 'heavy' | 'ghillie';
 export type GearId =
-  'frag' | 'sandbags' | 'medkit' | 'mineDetector' | 'binoculars' | 'bandolier' | 'boots';
+  | 'frag'
+  | 'molotov'
+  | 'sandbags'
+  | 'medkit'
+  | 'mineDetector'
+  | 'binoculars'
+  | 'bandolier'
+  | 'boots';
 
 export interface Loadout {
   classId: ClassId;
@@ -48,10 +79,21 @@ export interface WeaponDef {
   icon: BaseRoleId;
   /** The built-in role whose weapon code, AI profile and camera this weapon uses. */
   role: BaseRoleId;
+  /** The basic gun (`role`'s) with its own numbers ([D233]). */
+  variant?: VariantId;
   /** Shows the sidearm row. */
   sidearm?: true;
   /** Added to the class's price, for balance ([D230]). */
   extraCost?: number;
+}
+
+export interface SidearmDef {
+  id: SidearmId;
+  nameKey: StringKey;
+  blurbKey: StringKey;
+  /** The pistol with its own numbers ([D233]). */
+  variant?: VariantId;
+  classes: readonly ClassId[];
 }
 
 export interface GearDef {
@@ -84,7 +126,7 @@ export const CLASSES: readonly ClassDef[] = [
     blurbKey: 'class.infantry.blurb',
     // Always free, whatever it carries: you can always throw another soldier in ([D18]).
     cost: 0,
-    weapons: ['rifle', 'smg'],
+    weapons: ['rifle', 'assaultRifle', 'smg'],
     armor: BODY,
     start: { weapon: 'rifle', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
   },
@@ -93,7 +135,7 @@ export const CLASSES: readonly ClassDef[] = [
     nameKey: 'class.heavy',
     blurbKey: 'class.heavy.blurb',
     cost: 50, // TUNE (was the Machine Gunner's)
-    weapons: ['mg'],
+    weapons: ['mg', 'lmg', 'flamethrower'],
     armor: BODY,
     start: { weapon: 'mg', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
   },
@@ -102,7 +144,7 @@ export const CLASSES: readonly ClassDef[] = [
     nameKey: 'class.support',
     blurbKey: 'class.support.blurb',
     cost: 30, // TUNE (was the Medic's)
-    weapons: ['smg', 'shield'],
+    weapons: ['carbine', 'smg', 'shield'],
     armor: BODY,
     start: { weapon: 'shield', sidearm: 'pistol', armor: 'medium', gear: ['medkit', 'bandolier'] },
   },
@@ -111,7 +153,7 @@ export const CLASSES: readonly ClassDef[] = [
     nameKey: 'class.engineer',
     blurbKey: 'class.engineer.blurb',
     cost: 25, // TUNE (was the Engineer's)
-    weapons: ['smg', 'shotgun'],
+    weapons: ['carbine', 'smg', 'shotgun'],
     armor: BODY,
     start: {
       weapon: 'shotgun',
@@ -125,7 +167,7 @@ export const CLASSES: readonly ClassDef[] = [
     nameKey: 'class.demolitions',
     blurbKey: 'class.demolitions.blurb',
     cost: 45, // TUNE (was the Mortar's)
-    weapons: ['bazooka', 'mortar'],
+    weapons: ['bazooka', 'mortar', 'flamethrower'],
     armor: BODY,
     start: { weapon: 'bazooka', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
   },
@@ -134,7 +176,7 @@ export const CLASSES: readonly ClassDef[] = [
     nameKey: 'class.recon',
     blurbKey: 'class.recon.blurb',
     cost: 40, // TUNE (was the Sniper's)
-    weapons: ['sniper'],
+    weapons: ['sniper', 'scopedRifle', 'silencedSniper', 'antiTankRifle'],
     armor: ['light', 'medium', 'ghillie'],
     start: { weapon: 'sniper', sidearm: 'pistol', armor: 'ghillie', gear: ['binoculars', 'boots'] },
   },
@@ -148,8 +190,39 @@ export const WEAPONS: readonly WeaponDef[] = [
     icon: 'rifleman',
     role: 'rifleman',
   },
+  {
+    id: 'assaultRifle',
+    nameKey: 'weapon.assaultRifle',
+    blurbKey: 'weapon.assaultRifle.blurb',
+    icon: 'rifleman',
+    role: 'rifleman',
+    variant: 'assaultRifle',
+  },
+  {
+    id: 'carbine',
+    nameKey: 'weapon.carbine',
+    blurbKey: 'weapon.carbine.blurb',
+    icon: 'rifleman',
+    role: 'rifleman',
+    variant: 'carbine',
+  },
   { id: 'smg', nameKey: 'weapon.smg', blurbKey: 'weapon.smg.blurb', icon: 'smg', role: 'smg' },
   { id: 'mg', nameKey: 'weapon.mg', blurbKey: 'weapon.mg.blurb', icon: 'gunner', role: 'gunner' },
+  {
+    id: 'lmg',
+    nameKey: 'weapon.lmg',
+    blurbKey: 'weapon.lmg.blurb',
+    icon: 'gunner',
+    role: 'gunner',
+    variant: 'lmg',
+  },
+  {
+    id: 'flamethrower',
+    nameKey: 'weapon.flamethrower',
+    blurbKey: 'weapon.flamethrower.blurb',
+    icon: 'flamethrower',
+    role: 'flamethrower',
+  },
   {
     id: 'shield',
     nameKey: 'weapon.shield',
@@ -190,10 +263,53 @@ export const WEAPONS: readonly WeaponDef[] = [
     role: 'sniper',
     sidearm: true,
   },
+  {
+    id: 'scopedRifle',
+    nameKey: 'weapon.scopedRifle',
+    blurbKey: 'weapon.scopedRifle.blurb',
+    icon: 'sniper',
+    role: 'sniper',
+    variant: 'scopedRifle',
+    sidearm: true,
+  },
+  {
+    id: 'silencedSniper',
+    nameKey: 'weapon.silencedSniper',
+    blurbKey: 'weapon.silencedSniper.blurb',
+    icon: 'sniper',
+    role: 'sniper',
+    variant: 'silencedSniper',
+    sidearm: true,
+  },
+  {
+    id: 'antiTankRifle',
+    nameKey: 'weapon.antiTankRifle',
+    blurbKey: 'weapon.antiTankRifle.blurb',
+    icon: 'sniper',
+    role: 'sniper',
+    variant: 'antiTankRifle',
+    sidearm: true,
+    extraCost: 15, // TUNE: like the Bazooka's
+  },
 ];
 
-export const SIDEARMS: readonly { id: SidearmId; nameKey: StringKey; blurbKey: StringKey }[] = [
-  { id: 'pistol', nameKey: 'sidearm.pistol', blurbKey: 'sidearm.pistol.blurb' },
+/** The first is what a class gets when its pick isn't allowed. */
+export const SIDEARMS: readonly SidearmDef[] = [
+  { id: 'pistol', nameKey: 'sidearm.pistol', blurbKey: 'sidearm.pistol.blurb', classes: ALL },
+  {
+    id: 'revolver',
+    nameKey: 'sidearm.revolver',
+    blurbKey: 'sidearm.revolver.blurb',
+    variant: 'revolver',
+    classes: ALL,
+  },
+  {
+    id: 'silencedPistol',
+    nameKey: 'sidearm.silencedPistol',
+    blurbKey: 'sidearm.silencedPistol.blurb',
+    variant: 'silencedPistol',
+    classes: ['recon'],
+  },
 ];
 
 /** Gear slots per armor ([D229]); what the armor does is `tuning.loadout.armor`. */
@@ -222,6 +338,14 @@ export const GEAR: readonly GearDef[] = [
     nameKey: 'gear.frag',
     blurbKey: 'gear.frag.blurb',
     icon: '💣',
+    kind: 'active',
+    classes: ['infantry', 'heavy', 'engineer', 'demolitions'],
+  },
+  {
+    id: 'molotov',
+    nameKey: 'gear.molotov',
+    blurbKey: 'gear.molotov.blurb',
+    icon: '🔥',
     kind: 'active',
     classes: ['infantry', 'heavy', 'engineer', 'demolitions'],
   },
@@ -264,6 +388,8 @@ export const GEAR: readonly GearDef[] = [
     icon: '🎒',
     kind: 'passive',
     classes: ALL,
+    // It has no magazine to change.
+    not: ['flamethrower'],
   },
   {
     id: 'boots',
@@ -288,77 +414,13 @@ export const PLANNED_EQUIPMENT: readonly {
   brief: string;
 }[] = [
   {
-    id: 'assaultRifle',
-    row: 'weapon',
-    status: 'planned',
-    classes: ['infantry'],
-    brief: 'Early assault rifle.',
-  },
-  {
-    id: 'lmg',
-    row: 'weapon',
-    status: 'planned',
-    classes: ['heavy'],
-    brief: 'Fires on the move, armor-piercing, smaller magazine and slower than the MG.',
-  },
-  {
-    id: 'flamethrower',
-    row: 'weapon',
-    status: 'planned',
-    classes: ['heavy', 'demolitions'],
-    brief: 'Close-range area denial.',
-  },
-  {
-    id: 'carbine',
-    row: 'weapon',
-    status: 'planned',
-    classes: ['support', 'engineer'],
-    brief: 'Rifle-like damage, shorter range.',
-  },
-  {
-    id: 'scopedRifle',
-    row: 'weapon',
-    status: 'planned',
-    classes: ['recon'],
-    brief: 'Scoped semi-automatic rifle.',
-  },
-  {
-    id: 'suppressedSniper',
-    row: 'weapon',
-    status: 'planned',
-    classes: ['recon'],
-    brief: 'Quieter; less damage, slower fire.',
-  },
-  {
     id: 'suppressedRifle',
     row: 'weapon',
     status: 'planned',
     classes: ['recon'],
     brief: 'Quieter; less damage, slower fire.',
   },
-  {
-    id: 'antiMateriel',
-    row: 'weapon',
-    status: 'planned',
-    classes: ['recon'],
-    brief: 'Goes through armor and cover, very slow, no suppressor.',
-  },
-  {
-    id: 'revolver',
-    row: 'sidearm',
-    status: 'planned',
-    classes: ['support', 'demolitions', 'recon'],
-    brief: 'High-caliber revolver.',
-  },
-  {
-    id: 'suppressedPistol',
-    row: 'sidearm',
-    status: 'planned',
-    classes: ['recon'],
-    brief: 'Quiet pistol.',
-  },
   { id: 'stickyBomb', row: 'gear', status: 'planned', classes: ALL, brief: 'Sticks to vehicles.' },
-  { id: 'molotov', row: 'gear', status: 'planned', classes: ALL, brief: 'Burning ground.' },
   { id: 'smokeGrenade', row: 'gear', status: 'planned', classes: ALL, brief: 'A smoke screen.' },
   { id: 'mines', row: 'gear', status: 'planned', classes: ['engineer'], brief: 'Lays mines.' },
   {
@@ -399,6 +461,10 @@ const byId = <T extends { id: string }>(list: readonly T[], id: string): T | und
 
 export const classDef = (id: ClassId): ClassDef => byId(CLASSES, id)!;
 export const weaponDef = (id: WeaponId): WeaponDef => byId(WEAPONS, id)!;
+export const sidearmDef = (id: SidearmId): SidearmDef => byId(SIDEARMS, id)!;
+/** The string key of a variant's name, whichever row it's in. */
+export const variantNameKey = (id: VariantId): StringKey =>
+  (WEAPONS.find((w) => w.variant === id) ?? SIDEARMS.find((s) => s.variant === id))!.nameKey;
 export const armorSlots = (id: ArmorId): number => byId(ARMORS, id)!.slots;
 
 export function gearAllowed(g: GearDef, classId: ClassId, weapon: WeaponId): boolean {
@@ -408,6 +474,11 @@ export function gearAllowed(g: GearDef, classId: ClassId, weapon: WeaponId): boo
 /** The gear a class can choose from with this weapon, in catalog order. */
 export function gearFor(classId: ClassId, weapon: WeaponId): GearDef[] {
   return GEAR.filter((g) => gearAllowed(g, classId, weapon));
+}
+
+/** The sidearms a class can choose from. */
+export function sidearmsFor(classId: ClassId): SidearmDef[] {
+  return SIDEARMS.filter((s) => s.classes.includes(classId));
 }
 
 /** The class as it comes. */
@@ -425,6 +496,7 @@ export function legalLoadout(l: Loadout): Loadout {
   const c = classDef(l.classId);
   const weapon = c.weapons.includes(l.weapon) ? l.weapon : c.start.weapon;
   const armor = c.armor.includes(l.armor) ? l.armor : c.start.armor;
+  const sidearms = sidearmsFor(c.id);
   const allowed = gearFor(c.id, weapon).map((g) => g.id);
   const picked = [...new Set(l.gear)]
     .filter((g) => allowed.includes(g))
@@ -432,7 +504,9 @@ export function legalLoadout(l: Loadout): Loadout {
   return {
     classId: c.id,
     weapon,
-    sidearm: weaponDef(weapon).sidearm ? (l.sidearm ?? SIDEARMS[0]!.id) : null,
+    sidearm: weaponDef(weapon).sidearm
+      ? (sidearms.find((s) => s.id === l.sidearm) ?? sidearms[0]!).id
+      : null,
     armor,
     gear: GEAR.map((g) => g.id).filter((g) => picked.includes(g)),
   };

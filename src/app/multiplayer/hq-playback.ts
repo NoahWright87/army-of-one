@@ -212,6 +212,7 @@ export function playHqActions(world: World, actions: readonly HqAction[]): void 
         action.weapon,
         'player',
         action.weapon === 'shotgun' ? pellet++ : undefined,
+        world.state.soldiers.find((s) => s.id === HQ_TEAMMATE_ID),
       );
     }
   }

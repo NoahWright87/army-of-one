@@ -1,6 +1,6 @@
 # PHASE27 — Classes and loadouts
 
-Issue #83, rulings [D227]–[D232]. The spawn picker's pile of specialists becomes six classes, each
+Issue #83, rulings [D227]–[D236]. The spawn picker's pile of specialists becomes six classes, each
 with a loadout picked before the campaign: weapon, sidearm (if the weapon needs one), armor, gear.
 
 ## Tasks
@@ -14,6 +14,8 @@ with a loadout picked before the campaign: weapon, sidearm (if the weapon needs 
 - [x] Loadouts fixed at the campaign's first attack; old campaigns convert.
 - [x] Spawn picker, reserves and HQ rack: six classes and the vehicles.
 - [x] Tech points no longer buy anything (hidden, still counted).
+- [x] Flamethrower and Molotovs ([D234]); eight guns that are a basic gun with other numbers
+      ([D233]); reload lines ([D235]); Loadouts buttons on the HQ's signs ([D236]).
 - [ ] Follow-ups: everything in `PLANNED_EQUIPMENT`, campaign upgrades ([D230]), the owner's gear
       matrix ([Q77]), balance.
 
@@ -32,8 +34,15 @@ with a loadout picked before the campaign: weapon, sidearm (if the weapon needs 
 - **Reserves are counted by class** (`rosterKey`), so an old save's Riflemen and Grenadiers become
   Infantry.
 - **Magazines** fill up by themselves after a pause, so nobody has to learn the reload key. Echoes
-  replay recorded shots and don't count rounds; a resumed soldier starts with a full magazine.
+  replay recorded shots and never stop to reload; a resumed soldier starts with a full magazine.
   `CLASSIC_TUNING` in the sim tests has them off.
+- **New guns are variants** (`tuning.loadout.variants`, read through `src/content/gun-stats.ts`).
+  The gun kind in the sim, recordings and drawing stays the basic one; the kit says which variant
+  it is, so echoes fire the same bullets. To add one: an entry in `WEAPONS` or `SIDEARMS` with
+  `variant`, its numbers, its strings, and a row in `armor.pierce` if it pierces. They use the
+  basic gun's icon and figure until there's art.
+- **`reloading` events** are for the chatter. Echoes count their recorded shots (`countEchoRound`)
+  only to know when to say it. The Bazooka, Mortar and Flamethrower have no magazine and say nothing.
 - **Pistol: 12 rounds.** With 10, basic training's Shield station (R4) took three lives, not two.
 - **Rifle: 30 rounds.** It fires ~7 a second; the pacing bots (8 seed/difficulty pairs, first
   level, 30 lives) won 3 before magazines, 1 with 10 rounds. With 30 they win the same 3.

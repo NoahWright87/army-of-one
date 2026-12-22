@@ -68,6 +68,8 @@ export interface RayOptions {
    * (sight past cover is `seesThroughCover`'s job).
    */
   coverKey?: string;
+  /** ([D233]) Each piece of partial cover stops it this share as often (default 1). */
+  coverShare?: number;
   /** Original launch position, even when casting one segment of a flying bullet. */
   bulletOrigin?: Vec2;
   /** (07-c) Default true: ignore cover the origin can fire over. Fragments pass false. */
@@ -133,7 +135,7 @@ export function castRay(
       opts.fireOverFrom,
     )) {
       if (c.distance >= best) break;
-      if (coverStops(opts.coverKey, c.piece.id, c.piece.bullet)) {
+      if (coverStops(opts.coverKey, c.piece.id, c.piece.bullet * (opts.coverShare ?? 1))) {
         consider(c.distance, {
           kind: 'cover',
           id: c.piece.id,
@@ -290,6 +292,10 @@ export interface ShotParams {
   weapon?: ShotWeapon;
   /** (PHASE12-b) Damage kind for armor pierce (default `cause`). */
   damageKind?: string;
+  /** ([D233]) A silencer: heard from this share of the usual distance. */
+  loudness?: number;
+  /** ([D233]) Partial cover stops this share of what it usually would. */
+  coverShare?: number;
   /** (PHASE12-a) Damage falls off linearly to this share at full range (the shotgun, [D61]). */
   falloffTo?: number;
   /**
@@ -355,6 +361,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
         hitX: p.from.x + end.x,
         hitY: p.from.y + end.y,
         flying: true,
+        ...(p.loudness !== undefined ? { loudness: p.loudness } : {}),
         ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
       });
     const list = (st.bullets ??= []);
@@ -374,6 +381,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
   const hit = castRay(world, p.from, p.angle, p.range, p.team, {
     ignoreId: p.ignoreId ?? p.by,
     coverKey: p.coverKey ?? `${p.by}@${world.state.tick}`,
+    ...(p.coverShare !== undefined ? { coverShare: p.coverShare } : {}),
     ...(p.damageKind !== 'fragment' ? { bulletOrigin: p.from } : {}),
     ...(p.fireOver === false ? { fireOver: false } : {}),
   });
@@ -394,6 +402,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
       accuracyHit: !!tgt && 'id' in tgt && tgt.kind !== 'cover',
       ...(hitId !== undefined ? { hitId } : {}),
       ...(metalImpact(world, tgt) ? { metal: true as const } : {}),
+      ...(p.loudness !== undefined ? { loudness: p.loudness } : {}),
       ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
     });
   if (tgt) applyShotHit(world, p, tgt, hit.distance);
@@ -510,6 +519,7 @@ export function stepBullets(world: World): void {
     const hit = castRay(world, b, p.angle, stepLen, p.team, {
       ignoreId: p.ignoreId ?? p.by,
       coverKey: p.coverKey!,
+      ...(p.coverShare !== undefined ? { coverShare: p.coverShare } : {}),
       ...(p.damageKind !== 'fragment' ? { bulletOrigin: p.from } : {}),
       ...(p.fireOver === false ? { fireOver: false } : { fireOverFrom: p.from }),
     });

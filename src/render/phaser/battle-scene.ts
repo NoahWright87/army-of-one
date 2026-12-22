@@ -11,6 +11,7 @@ import { entityCounts, ema } from '../../ui/hud/debug-model';
 import { buildHudModel } from '../../ui/hud/hud-model';
 import { capLookAhead, lookAheadOffset, lookView, phoneFitZoom } from '../camera-look-ahead';
 import { CAMERA, classLook } from '../../content/camera';
+import { gunStats, isGun } from '../../content/gun-stats';
 import { baseRole, roleDef } from '../../content/roles';
 import type { Cue } from '../event-cues';
 import type { InputSource } from '../input/input-source';
@@ -160,15 +161,19 @@ export class BattleScene extends Phaser.Scene {
     };
     this.input.keyboard?.on('keydown-Z', onStance);
     this.input.keyboard?.on('keydown-Q', onSwap);
-    // (PHASE27) R: reload. G: frag grenade.
+    // (PHASE27) R: reload. G: frag grenade. T: Molotov.
     const onReload = (e: KeyboardEvent) => {
       if (!e.repeat && !this.pauseModel.holding) this.loadout.pressReload();
     };
     const onFrag = (e: KeyboardEvent) => {
-      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressFrag();
+      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressGear('frag');
+    };
+    const onMolotov = (e: KeyboardEvent) => {
+      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressGear('molotov');
     };
     this.input.keyboard?.on('keydown-R', onReload);
     this.input.keyboard?.on('keydown-G', onFrag);
+    this.input.keyboard?.on('keydown-T', onMolotov);
     this.services.countdown.onCue = (cue) =>
       this.sounds.play(
         cue === 'go' ? 'sfx_resume_go' : 'sfx_countdown_tick',
@@ -222,6 +227,7 @@ export class BattleScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-Q', onSwap);
       this.input.keyboard?.off('keydown-R', onReload);
       this.input.keyboard?.off('keydown-G', onFrag);
+      this.input.keyboard?.off('keydown-T', onMolotov);
       this.input.keyboard?.off('keydown-X', onStepOutKey);
       this.pauseModel.reset();
       if (pauseUi) {
@@ -914,7 +920,11 @@ export class BattleScene extends Phaser.Scene {
       const t = this.world.tuning as unknown as Record<string, { range?: number } | undefined>;
       const weapon = roleDef(live.roleId).weapon;
       const range =
-        (live.gun ? t[live.gun]?.range : undefined) ??
+        (isGun(live.gun)
+          ? gunStats(this.world.tuning, live.gun, live.roleId).range
+          : live.gun
+            ? t[live.gun]?.range
+            : undefined) ??
         (weapon === 'grenade' || weapon === 'molotov'
           ? this.world.tuning[weapon].maxRange
           : CAMERA.minReach);

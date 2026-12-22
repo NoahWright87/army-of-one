@@ -1,5 +1,5 @@
 import type { BaseRoleId, ClassId } from '../contracts/mission';
-import type { ArmorId, WeaponId } from './loadouts';
+import type { ArmorId, VariantId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
 import type { GroundKind } from './ground';
 import { meters } from './units';
@@ -448,6 +448,19 @@ export interface FireTuning {
   aiAvoidHeat: number;
 }
 
+/** ([D233]) A basic gun's numbers, replaced: `tuning.loadout.variants`. */
+export interface GunVariant extends GunSpread {
+  damage: number;
+  range: number;
+  cooldownSeconds: number;
+  rounds: number;
+  reloadSeconds: number;
+  /** Heard from this share of the basic gun's distance (a silencer). Default 1. */
+  loudness?: number;
+  /** Partial cover stops this share of what it stops of other bullets. Default 1. */
+  coverShare?: number;
+}
+
 export interface Tuning {
   /** Optional player-pilot policy, carried with the battle settings. */
   autopilot?: AutopilotTuning;
@@ -527,12 +540,15 @@ export interface Tuning {
    */
   loadout: {
     classes: Record<ClassId, { hp: number; speed: number; armor: number }>;
+    /** ([D233]) Guns that are a basic gun with other numbers. */
+    variants: Record<VariantId, GunVariant>;
     /** Heavy weapons slow you down. */
     weaponSpeed: Partial<Record<WeaponId, number>>;
     /** `visibility`: how visible you are × this (the ghillie suit). */
     armor: Record<ArmorId, { armor: number; speed: number; visibility: number }>;
     gear: {
       frag: { cooldownSeconds: number };
+      molotov: { cooldownSeconds: number };
       /** Every reload × this: magazines, rockets, mortar shells. */
       bandolier: { reloadMultiplier: number };
       boots: { speed: number };
@@ -1513,7 +1529,121 @@ export const DEFAULT_TUNING: Tuning = {
       demolitions: { hp: 1, speed: 1, armor: 0 }, // TUNE
       recon: { hp: 0.9, speed: 1.05, armor: 0 }, // TUNE
     },
-    weaponSpeed: { shield: 0.9, bazooka: 0.85, mortar: 0.88 }, // TUNE
+    // Damage, range and spread are in the basic guns' units: compare with `rifle`, `mg`, `pistol`
+    // and `sniper` below. What pierces armor also has a row in `armor.pierce`.
+    variants: {
+      // Between the rifle and the SMG.
+      assaultRifle: {
+        damage: 19, // TUNE
+        range: 420, // TUNE
+        cooldownSeconds: 0.13, // TUNE
+        baseSpread: 0.015, // TUNE
+        movingSpread: 0.11, // TUNE
+        kick: 0.035, // TUNE
+        maxRecoil: 0.16, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 30, // TUNE
+        reloadSeconds: 1.6, // TUNE
+      },
+      // Hits like a rifle, shorter reach, easy on the move.
+      carbine: {
+        damage: 23, // TUNE
+        range: 400, // TUNE
+        cooldownSeconds: 0.24, // TUNE
+        baseSpread: 0.005, // TUNE
+        movingSpread: 0.06, // TUNE
+        kick: 0.035, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.2, // TUNE
+        rounds: 20, // TUNE
+        reloadSeconds: 1.2, // TUNE
+      },
+      // Fires on the move and through some armor; slower and smaller than the MG.
+      lmg: {
+        damage: 16, // TUNE
+        range: 500, // TUNE
+        cooldownSeconds: 0.1, // TUNE
+        baseSpread: 0.03, // TUNE
+        movingSpread: 0.08, // TUNE: the MG's is 0.25
+        kick: 0.04, // TUNE
+        maxRecoil: 0.2, // TUNE
+        recoveryPerSecond: 0.45, // TUNE
+        rounds: 60, // TUNE
+        reloadSeconds: 2.6, // TUNE
+      },
+      // Quick follow-up shots, half a sniper rifle's punch.
+      scopedRifle: {
+        damage: 42, // TUNE
+        range: 760, // TUNE
+        cooldownSeconds: 0.5, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.15, // TUNE
+        kick: 0.04, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.12, // TUNE
+        rounds: 10, // TUNE
+        reloadSeconds: 2, // TUNE
+      },
+      silencedSniper: {
+        damage: 60, // TUNE
+        range: 760, // TUNE
+        cooldownSeconds: 1.5, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.15, // TUNE
+        kick: 0.06, // TUNE
+        maxRecoil: 0.06, // TUNE
+        recoveryPerSecond: 0.08, // TUNE
+        rounds: 5, // TUNE
+        reloadSeconds: 2.4, // TUNE
+        loudness: 0.25, // TUNE
+      },
+      // Through armor (`armor.pierce`) and most cover, but very slow.
+      antiTankRifle: {
+        damage: 130, // TUNE
+        range: 900, // TUNE
+        cooldownSeconds: 2.6, // TUNE
+        baseSpread: 0.025, // TUNE
+        movingSpread: 0.25, // TUNE
+        kick: 0.1, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.08, // TUNE
+        rounds: 3, // TUNE
+        reloadSeconds: 3.2, // TUNE
+        coverShare: 0.35, // TUNE
+      },
+      revolver: {
+        damage: 38, // TUNE
+        range: 360, // TUNE
+        cooldownSeconds: 0.6, // TUNE
+        baseSpread: 0.015, // TUNE
+        movingSpread: 0.12, // TUNE
+        kick: 0.1, // TUNE
+        maxRecoil: 0.2, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 6, // TUNE
+        reloadSeconds: 2.2, // TUNE
+      },
+      silencedPistol: {
+        damage: 13, // TUNE
+        range: 300, // TUNE
+        cooldownSeconds: 0.35, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.12, // TUNE
+        kick: 0.05, // TUNE
+        maxRecoil: 0.15, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 10, // TUNE
+        reloadSeconds: 1.2, // TUNE
+        loudness: 0.2, // TUNE: heard from 4 m, not 20
+      },
+    },
+    weaponSpeed: {
+      shield: 0.9, // TUNE
+      bazooka: 0.85, // TUNE
+      mortar: 0.88, // TUNE
+      flamethrower: 0.95, // TUNE: heavy tanks; it still has to get close
+      antiTankRifle: 0.88, // TUNE
+    },
     armor: {
       light: { armor: 0, speed: 1.08, visibility: 1 }, // TUNE
       medium: { armor: 0.12, speed: 1, visibility: 1 }, // TUNE
@@ -1522,6 +1652,7 @@ export const DEFAULT_TUNING: Tuning = {
     },
     gear: {
       frag: { cooldownSeconds: 12 }, // TUNE: the old Grenadier threw all the time
+      molotov: { cooldownSeconds: 14 }, // TUNE
       bandolier: { reloadMultiplier: 0.65 }, // TUNE
       boots: { speed: 1.1 }, // TUNE
       binoculars: { sight: 1.6, pierce: 0.4 }, // TUNE: what the Scout had
@@ -1645,6 +1776,8 @@ export const DEFAULT_TUNING: Tuning = {
     },
     pierce: {
       sniper: 0.05, // TUNE [D70]
+      lmg: 0.15, // TUNE [D233]
+      antiTankRifle: 0.6, // TUNE [D233]
       grenade: 0.5, // TUNE [D71]: the blast itself
       fragment: 0, // TUNE [D71]: shrapnel
       rocket: 0.5, // TUNE [D70]

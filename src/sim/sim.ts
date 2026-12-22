@@ -1,3 +1,4 @@
+import { variantId } from '../content/gun-stats';
 import { recordGroundTracks, terrainSpeed } from './world/ground';
 import type { Tuning } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
@@ -6,7 +7,7 @@ import { POSITION_QUANTUM, quantizeFacing, quantizePosition } from '../contracts
 import { compareIds, allocateId } from './core/ids';
 import { secondsToTicks } from './core/time';
 import type { Vec2 } from './core/vec';
-import { fragCooldownTicks, soldierAttack } from './combat/weapons';
+import { gearCooldown, soldierAttack } from './combat/weapons';
 import { stepGrenades } from './entities/grenade';
 import { stepRockets } from './entities/rocket';
 import { stepFireGlobs } from './entities/fire-glob';
@@ -728,7 +729,7 @@ function loadoutView(
         weapon === 'shell'
       ? secondsToTicks(t[weapon].cooldownSeconds * reloadScale(t, s.roleId))
       : gun && gun !== 'rocket' && gun !== 'shell' && gun !== 'flame'
-        ? gunCooldownTicks(t, gun)
+        ? gunCooldownTicks(t, gun, s.roleId)
         : 1;
   const left = s.nextFireTick - world.state.tick;
   const recharge = s.building ? buildRecharge(world, s) : null;
@@ -744,9 +745,7 @@ function loadoutView(
     !s.building && gun && gun !== 'rocket' && gun !== 'shell' && gun !== 'flame' ? gun : null;
   const mag = inHand && magazineOf(t, s, inHand);
   const reloading = magazineReload(world, s);
-  const frag = hasGear(s.roleId, 'frag')
-    ? Math.max(0, ((s.nextFragTick ?? 0) - world.state.tick) / fragCooldownTicks(t))
-    : null;
+  const variant = inHand && variantId(s.roleId, inHand);
   const own = weapon === 'mg' || weapon === 'sniper' || baseRole(s.roleId) === 'mortar';
   const stance: LoadoutView['stance'] =
     s.trenchClimb || s.ladderClimb
@@ -776,7 +775,9 @@ function loadoutView(
     ...(cooldown !== undefined ? { cooldown } : {}),
     ...(inHand && mag ? { rounds: { left: roundsLeft(t, s, inHand)!, size: mag.size } } : {}),
     ...(reloading !== null ? { reloading } : {}),
-    ...(frag !== null ? { frag: Math.min(1, frag) } : {}),
+    ...(hasGear(s.roleId, 'frag') ? { frag: gearCooldown(world, s, 'frag') } : {}),
+    ...(hasGear(s.roleId, 'molotov') ? { molotov: gearCooldown(world, s, 'molotov') } : {}),
+    ...(variant ? { variant } : {}),
     ...(swapping !== null ? { swapping } : {}),
     canSwap: weapon === 'sniper' || hasGear(s.roleId, 'sandbags'),
     bonus: stanceBonus(world, s, s.facing) > 0,

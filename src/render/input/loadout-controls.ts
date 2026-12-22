@@ -1,5 +1,5 @@
 /**
- * (PHASE20, [D160]) The stance and weapon buttons' state: presses (from keys Z / Q / R / G or the icons)
+ * (PHASE20, [D160]) The stance and weapon buttons' state: presses (from keys Z / Q / R / G / T or the icons)
  * and whether each is left to the game (auto). Presses are latched, so one shorter than a tick
  * still counts once. `read()` is merged into the soldier's input every tick. Manual by default
  * (the stance button does what it says); auto is the old behaviour, a choice that's remembered.
@@ -21,7 +21,7 @@ export class LoadoutControls {
   private readonly stanceLatch = new PressLatch();
   private readonly swapLatch = new PressLatch();
   private readonly reloadLatch = new PressLatch();
-  private readonly fragLatch = new PressLatch();
+  private readonly gearLatch = { frag: new PressLatch(), molotov: new PressLatch() };
 
   constructor(private readonly store?: LoadoutStore) {
     try {
@@ -45,9 +45,9 @@ export class LoadoutControls {
     this.reloadLatch.press();
   }
 
-  /** (PHASE27) G: throw a frag grenade at the cursor. */
-  pressFrag(): void {
-    this.fragLatch.press();
+  /** (PHASE27) G / T: throw a frag grenade / a Molotov at the cursor. */
+  pressGear(gear: 'frag' | 'molotov'): void {
+    this.gearLatch[gear].press();
   }
 
   /** Right-click or long-press on an icon. */
@@ -63,12 +63,17 @@ export class LoadoutControls {
   }
 
   /** This tick's share of the soldier's input. */
-  read(): Pick<SoldierInput, 'stance' | 'swap' | 'autoStance' | 'autoWeapon' | 'reload' | 'frag'> {
-    const frag = this.fragLatch.consume();
+  read(): Pick<
+    SoldierInput,
+    'stance' | 'swap' | 'autoStance' | 'autoWeapon' | 'reload' | 'frag' | 'molotov'
+  > {
+    const frag = this.gearLatch.frag.consume();
+    const molotov = this.gearLatch.molotov.consume();
     const reload = this.reloadLatch.consume();
     return {
       ...(reload ? { reload } : {}),
       ...(frag ? { frag } : {}),
+      ...(molotov ? { molotov } : {}),
       stance: this.stanceLatch.consume(),
       swap: this.swapLatch.consume(),
       autoStance: this.autoStance,

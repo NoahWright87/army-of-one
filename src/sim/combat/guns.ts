@@ -15,6 +15,7 @@
  * The range bonus follows the shooter's stance, which recordings carry, so echoes replay it.
  * Shotgun ([D61]): each pellet is its own shot, at its own hashed angle, and is recorded as one.
  */
+import { gunDamageKind, gunStats, variantOf, type GunKind } from '../../content/gun-stats';
 import type { GunSpread, Tuning } from '../../content/tuning';
 import type { StanceId } from '../../contracts/mission';
 import { parseKit } from '../../content/loadouts';
@@ -29,7 +30,7 @@ import {
   type SoldierState,
   type SoldierTeam,
 } from '../entities/soldier';
-import type { World } from '../state';
+import { emit, type World } from '../state';
 import { moveCircle, rayRect } from '../world/collision';
 import { currentSolids } from '../world/blockers';
 import { canFireOver, distanceToRect, standingCover } from '../world/cover';
@@ -37,7 +38,7 @@ import { trenchAt, trenchExitDistance } from '../world/concealment';
 import type { Rect } from '../world/map';
 import { fireShot, type ShotResult } from './shots';
 
-export type GunKind = 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
+export type { GunKind } from '../../content/gun-stats';
 
 /**
  * The gun a soldier fires right now, or null (the Grenadier throws, the Bazooka launches). A
@@ -49,29 +50,6 @@ export function gunOf(s: SoldierState, _tuning?: Tuning): GunKind | null {
   // (PHASE24, [D184]) A Mortar set up lobs shells instead (`weapons.ts`).
   if (baseRole(s.roleId) === 'mortar' && s.settled === 'deployed') return null;
   return w === 'rifle' || w === 'smg' || w === 'mg' || w === 'pistol' || w === 'shotgun' ? w : null;
-}
-
-interface GunStats extends GunSpread {
-  damage: number;
-  range: number;
-  cooldownSeconds: number;
-}
-
-function gunTuning(t: Tuning, gun: GunKind): GunStats {
-  switch (gun) {
-    case 'smg':
-      return t.smg;
-    case 'mg':
-      return t.mg;
-    case 'pistol':
-      return t.pistol;
-    case 'sniper':
-      return t.sniper;
-    case 'shotgun':
-      return { ...t.shotgun, damage: t.shotgun.pelletDamage };
-    default:
-      return t.rifle;
-  }
 }
 
 /** Recoil recovers every tick, firing or not. */
@@ -465,7 +443,7 @@ export function effectiveSpread(
   gun: GunKind,
   aim: number,
 ): GunSpread {
-  const g = gunTuning(world.tuning, gun);
+  const g: GunSpread = gunStats(world.tuning, gun, s.roleId);
   const share = stanceBonus(world, s, aim);
   if (share <= 0) return g;
   if (gun === 'mg') {
@@ -519,7 +497,7 @@ export function gunRange(
   shooter?: SoldierState,
 ): number {
   const t = world.tuning;
-  const base = gunTuning(t, gun).range;
+  const base = gunStats(t, gun, shooter?.roleId).range;
   if (!shooter || (gun !== 'sniper' && gun !== 'mg')) return base;
   const bonus = (gun === 'sniper' ? t.sniper : t.mg).coverRangeMultiplier - 1;
   return base * (1 + bonus * stanceBonus(world, { ...shooter, x: from.x, y: from.y }, angle));
@@ -543,7 +521,9 @@ export function fireGun(
   /** (PHASE20) The shooter, for its stance's range bonus ([D160]). */
   shooter?: SoldierState,
 ): ShotResult {
-  const g = gunTuning(world.tuning, gun);
+  const t = world.tuning;
+  const v = variantOf(t, shooter?.roleId, gun);
+  const g = gunStats(t, gun, shooter?.roleId);
   return fireShot(world, {
     by: shooterId,
     team,
@@ -553,6 +533,9 @@ export function fireGun(
     damage: g.damage,
     cause: gun,
     weapon: gun,
+    damageKind: gunDamageKind(t, gun, shooter?.roleId),
+    ...(v?.loudness !== undefined ? { loudness: v.loudness } : {}),
+    ...(v?.coverShare !== undefined ? { coverShare: v.coverShare } : {}),
     ...(gun === 'shotgun' ? { falloffTo: world.tuning.shotgun.falloffTo } : {}),
     // (PHASE17) Bullets fly ([D145]).
     ...(world.tuning.bullets.enabled
@@ -568,8 +551,8 @@ export function fireGun(
 }
 
 /** Gun cooldown in ticks. */
-export function gunCooldownTicks(t: Tuning, gun: GunKind): number {
-  return Math.max(1, secondsToTicks(gunTuning(t, gun).cooldownSeconds));
+export function gunCooldownTicks(t: Tuning, gun: GunKind, roleId?: SoldierState['roleId']): number {
+  return Math.max(1, secondsToTicks(gunStats(t, gun, roleId).cooldownSeconds));
 }
 
 // ---------- magazines (PHASE27, [D231]) ----------
@@ -586,7 +569,7 @@ export function magazineOf(
   gun: GunKind,
 ): { size: number; reloadTicks: Tick } | null {
   if (!t.magazine.enabled || s.drive) return null;
-  const m = t.magazine.guns[gun];
+  const m = variantOf(t, s.roleId, gun) ?? t.magazine.guns[gun];
   const drum = gun === 'smg' && parseKit(s.roleId)?.classId === 'infantry';
   return {
     size: drum ? t.magazine.drumRounds : m.rounds,
@@ -625,7 +608,39 @@ export function stepMagazine(world: World, s: SoldierState, input: SoldierInput)
   if (left >= mag.size) return;
   const idle = t.magazine.idleReloadSeconds;
   const quiet = idle > 0 && !input.fire && tick - (s.shotTick ?? -Infinity) >= secondsToTicks(idle);
-  if (left <= 0 || pressed || quiet) s.reload = { gun, until: tick + mag.reloadTicks };
+  if (left <= 0 || pressed || quiet) startReload(world, s, gun, mag.reloadTicks, left <= 0);
+}
+
+function startReload(
+  world: World,
+  s: SoldierState,
+  gun: GunKind,
+  ticks: Tick,
+  empty: boolean,
+): void {
+  const tick = world.state.tick;
+  s.reload = { gun, until: tick + ticks };
+  emit(world, { kind: 'reloading', tick, by: s.id, ...(empty ? { empty: true as const } : {}) });
+}
+
+/**
+ * An echo fires what was recorded and never has to stop, but it counts its rounds the same way, so
+ * it says it's reloading about when its live self was (`reloading` events; the chatter uses them).
+ */
+export function countEchoRound(world: World, s: SoldierState, gun: GunKind): void {
+  const mag = magazineOf(world.tuning, s, gun);
+  const tick = world.state.tick;
+  if (!mag || s.shotTick === tick) return; // a shotgun's pellets are one round
+  const idle = secondsToTicks(world.tuning.magazine.idleReloadSeconds);
+  if (idle > 0 && tick - (s.shotTick ?? tick) >= idle) delete s.rounds?.[gun];
+  s.shotTick = tick;
+  const left = roundsLeft(world.tuning, s, gun)! - 1;
+  if (left > 0) {
+    s.rounds = { ...s.rounds, [gun]: left };
+    return;
+  }
+  delete s.rounds?.[gun];
+  emit(world, { kind: 'reloading', tick, by: s.id, empty: true });
 }
 
 /** Takes a round out of the magazine; false if there's none (or it's being reloaded). */
@@ -636,7 +651,7 @@ function takeRound(world: World, s: SoldierState, gun: GunKind): boolean {
   if (s.reload || left <= 0) return false;
   s.rounds = { ...s.rounds, [gun]: left - 1 };
   s.shotTick = world.state.tick;
-  if (left === 1) s.reload = { gun, until: world.state.tick + mag.reloadTicks };
+  if (left === 1) startReload(world, s, gun, mag.reloadTicks, true);
   return true;
 }
 
@@ -666,7 +681,7 @@ export function trySoldierFire(world: World, s: SoldierState, aim: number): Shot
   const stats = effectiveSpread(world, s, gun, aim);
   const spread = spreadOf(stats, s.moveFrac, s.recoil);
   const angle = aim + spreadOffset(`${spreadSalt(world)}${s.id}@${world.state.tick}:aim`, spread);
-  s.nextFireTick = world.state.tick + gunCooldownTicks(world.tuning, gun);
+  s.nextFireTick = world.state.tick + gunCooldownTicks(world.tuning, gun, s.roleId);
   s.recoil = Math.min(stats.maxRecoil, s.recoil + stats.kick);
   if (gun !== 'shotgun') {
     return fireGun(world, s.id, s, angle, gun, teamOf(s), undefined, s);
@@ -685,7 +700,7 @@ export function trySoldierFire(world: World, s: SoldierState, aim: number): Shot
 
 /** One live tick of a gun-carrying soldier: recoil recovery, then fire if held. */
 export function stepGunner(world: World, s: SoldierState, input: SoldierInput, gun: GunKind): void {
-  s.recoil = recoverRecoil(s.recoil, gunTuning(world.tuning, gun));
+  s.recoil = recoverRecoil(s.recoil, gunStats(world.tuning, gun, s.roleId));
   if (input.fire) trySoldierFire(world, s, input.aim);
 }
 
@@ -694,5 +709,5 @@ export function attackKind(s: SoldierState, tuning: Tuning): string {
   const w = roleDef(s.roleId).weapon;
   if (w === 'grenade' || w === 'rocket' || w === 'shell') return w;
   if (w === 'molotov' || w === 'flame') return 'fire';
-  return gunOf(s, tuning) ?? 'rifle';
+  return gunDamageKind(tuning, gunOf(s, tuning) ?? 'rifle', s.roleId);
 }
