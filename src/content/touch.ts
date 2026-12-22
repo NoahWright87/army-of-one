@@ -50,11 +50,12 @@ export interface ThrowableDef {
   id: string;
   icon: string;
   labelKey: StringKey;
-  weapon: 'grenade';
+  weapon: 'grenade' | 'molotov';
 }
 
 export const THROWABLES: Partial<Record<RoleId, readonly ThrowableDef[]>> = {
   grenadier: [{ id: 'grenade', icon: '💣', labelKey: 'touch.throw.grenade', weapon: 'grenade' }],
+  molotov: [{ id: 'molotov', icon: '🔥', labelKey: 'touch.throw.molotov', weapon: 'molotov' }],
 };
 
 /** (#79) How the scope hides what's outside its cone: dimmed, and (Display option) blurred. */

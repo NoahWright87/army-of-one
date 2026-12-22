@@ -125,7 +125,7 @@ export class FogModel {
     const ours = view.soldiers.filter((s) => s.id !== liveId && isAlly(s));
     const ids = new Set(ours.map((s) => s.id));
     for (const id of this.allies.keys()) if (!ids.has(id)) this.allies.delete(id);
-    const drifting = !!view.smoke?.length || !!this.map.weather;
+    const drifting = !!view.smoke?.length || !!view.fire || !!this.map.weather;
     let left = FOG_LOOK.alliesPerFrame;
     const n = ours.length;
     if (n === 0) return;

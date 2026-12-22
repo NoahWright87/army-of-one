@@ -190,7 +190,8 @@ describe('Bazooka ([D62])', () => {
     arena({ turrets: [{ id: 't1', position: { x: 600, y: 500 }, facing: Math.PI }], ...extra });
 
   it('launches the moment fire is pressed, then reloads ([D159])', () => {
-    const w = world(rocketMap(), { turret: { range: 1 } });
+    // No embers (PHASE26): just what the rocket itself does.
+    const w = world(rocketMap(), { turret: { range: 1 }, fire: { enabled: false } });
     const id = soldierAt(w, { x: 100, y: 500 }, { roleId: 'bazooka' });
     expect(ofKind(run(w, 1, { [id]: fire() }), 'rocketLaunched')).toHaveLength(1);
     const ev = run(w, 120, { [id]: fire() });

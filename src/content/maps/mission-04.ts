@@ -96,7 +96,7 @@ export const MISSION_04: MapDef = {
   nameKey: 'map.mission04.name',
   width: M4_W,
   height: M4_H,
-  rev: 2,
+  rev: 3, // (PHASE26) oil drums
   roofs: [
     { x: T, y: M4.backWallY + T, w: M4_W - 2 * T, h: M4.frontWallY - M4.backWallY - T },
     {
@@ -159,6 +159,10 @@ export const MISSION_04: MapDef = {
     cover('m4-crate-court-w', 'crate', 250, M4.courtyardY, 64, 64),
     cover('m4-crate-court-e', 'crate', M4_W - 250 - 64, M4.courtyardY, 64, 64),
     cover('m4-bags-court', 'sandbags', CX - 90, M4.courtyardY + 120, 180, 26),
+    // (PHASE26, [D226]) Oil drums beside the crates.
+    cover('m4-drum-yard-1', 'drum', 314, M4.cratesY + 2, 30, 30),
+    cover('m4-drum-yard-2', 'drum', 330, M4.cratesY + 38, 30, 30),
+    cover('m4-drum-court', 'drum', M4_W - 250 - 64 - 40, M4.courtyardY + 16, 30, 30),
     // Bunker: the armored slit.
     cover('m4-slit', 'bunkerWindow', SLIT[0], M4.bunkerFrontY, SLIT[1] - SLIT[0], T),
   ],

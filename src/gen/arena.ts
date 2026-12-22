@@ -86,6 +86,7 @@ export const BARRIER_KINDS: readonly ArenaPiece['kind'][] = [
   'fence',
   'halfWall',
   'rock',
+  'drum',
 ];
 
 export const ARENA_WEATHER = [
@@ -165,6 +166,10 @@ export const BARRIER_SPOTS: Readonly<Record<ArenaPiece['kind'], readonly ArenaPi
   rock: [
     { kind: 'rock', x: 700, y: 320 },
     { kind: 'rock', x: 700, y: 680 },
+  ],
+  drum: [
+    { kind: 'drum', x: 520, y: 310 },
+    { kind: 'drum', x: 520, y: 690 },
   ],
   window: [],
   bunkerWindow: [],
@@ -367,6 +372,7 @@ export function arenaTuning(base: Tuning = DEFAULT_TUNING): Tuning {
 export const PIECE_SIZE: Readonly<Record<ArenaPiece['kind'], { w: number; h: number }>> = {
   sandbags: { w: 90, h: 22 },
   crate: { w: 44, h: 44 },
+  drum: { w: 30, h: 30 },
   fence: { w: 120, h: 10 },
   halfWall: { w: 120, h: 18 },
   window: { w: 60, h: 18 },

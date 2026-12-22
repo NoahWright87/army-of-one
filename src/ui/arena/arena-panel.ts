@@ -65,6 +65,7 @@ const BARRIERS: readonly {
   { kind: 'fence', icon: '🚧', key: 'arena.tool.fence' },
   { kind: 'halfWall', icon: '🧱', key: 'arena.tool.halfWall' },
   { kind: 'rock', icon: '🪨', key: 'arena.tool.rock' },
+  { kind: 'drum', icon: '🛢️', key: 'arena.tool.drum' },
 ];
 
 /** What each side setting looks like on its button. */

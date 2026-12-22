@@ -192,7 +192,15 @@ export interface CoverDef {
   fireOverFrom?: Rect;
 }
 
-export type CoverMaterial = 'fence' | 'sandbags' | 'halfWall' | 'window' | 'bunkerWindow' | 'crate';
+export type CoverMaterial =
+  | 'fence'
+  | 'sandbags'
+  | 'halfWall'
+  | 'window'
+  | 'bunkerWindow'
+  | 'crate'
+  /** (PHASE26, [D226]) Oil drums: cover until something sets them off. */
+  | 'drum';
 
 export interface ConcealmentArea {
   id: string;

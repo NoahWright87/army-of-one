@@ -32,6 +32,7 @@ export type SoundKind =
   | 'shotgun'
   | 'rocket'
   | 'shell'
+  | 'flame'
   | 'explosion'
   | 'impact'
   | 'shout'
@@ -47,6 +48,7 @@ export const SOUND_KINDS: readonly SoundKind[] = [
   'shotgun',
   'rocket',
   'shell',
+  'flame',
   'explosion',
   'impact',
   'shout',
@@ -111,7 +113,7 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
         const by = soldier(e.by);
         // The weapon it was actually fired with (a Sniper's pistol is quieter than its rifle).
         const w = e.weapon ?? (by ? roleDef(by.roleId).weapon : 'rifle');
-        const kind: SoundKind = w === 'grenade' ? 'rifle' : w;
+        const kind: SoundKind = w === 'grenade' || w === 'molotov' ? 'rifle' : w;
         if (kind === 'rocket' || kind === 'shell') break; // the launch has its own event
         out.push({ kind, x: e.fromX, y: e.fromY, by: e.by, team: teamOfShooter(e.by) });
         break;
@@ -124,6 +126,9 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
           by: e.by,
           team: teamOfShooter(e.by),
         });
+        break;
+      case 'flameSprayed':
+        out.push({ kind: 'flame', x: e.fromX, y: e.fromY, by: e.by, team: teamOfShooter(e.by) });
         break;
       case 'bulletStopped': {
         // The crack and the thud give the line it came along: the shooter, not the wall it hit.
@@ -140,6 +145,7 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
       }
       case 'grenadeExploded':
       case 'rocketExploded':
+      case 'drumExploded':
         out.push({ kind: 'explosion', x: e.x, y: e.y, by: e.by, team: teamOfShooter(e.by) });
         break;
       case 'mineDetonated':

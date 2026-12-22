@@ -49,6 +49,7 @@ import {
 } from '../entities/soldier';
 import type { World } from '../state';
 import { coverCrossings, seesThroughCover, standingCover } from '../world/cover';
+import { fireNear, heatAt } from '../world/fire';
 import {
   concealmentAimError,
   onRaisedGround,
@@ -624,6 +625,10 @@ function weaponRange(world: World, s: SoldierState): number {
       return t.mg.range;
     case 'grenade':
       return t.grenade.maxRange;
+    case 'molotov':
+      return t.molotov.maxRange;
+    case 'flame':
+      return t.flame.range;
     // (PHASE12-a) A Sniper fights at rifle range (it stands to set up when engaging, [D59]).
     case 'sniper':
       return t.sniper.range;
@@ -1460,7 +1465,9 @@ function potShot(
   if (pk) {
     if (s.lastFiredTick !== undefined && s.lastFiredTick >= pk.start && pk.shot === undefined)
       pk.shot = s.lastFiredTick;
-    const single = ['rocket', 'shell', 'grenade', 'sniper'].includes(roleDef(s.roleId).weapon);
+    const single = ['rocket', 'shell', 'grenade', 'molotov', 'sniper'].includes(
+      roleDef(s.roleId).weapon,
+    );
     const done =
       pk.shot !== undefined && (single || tick - pk.shot >= secondsToTicks(tac.peekBurstSeconds));
     if (done || tick - pk.start >= secondsToTicks(tac.peekMaxSeconds)) pk.returning = true;
@@ -1660,11 +1667,58 @@ function friendInBlast(world: World, s: SoldierState, at: Vec2): boolean {
       ? t.mortar.blastRadius
       : w === 'rocket' || w === 'shell'
         ? t[w].blastRadius
-        : t.grenade.blastRadius;
+        : w === 'molotov'
+          ? t.molotov.globTo
+          : t.grenade.blastRadius;
   const r = tac ? blast * tac.friendlyBlastShare : 110;
   return world.state.soldiers.some(
     (a) => a.ai && a !== s && a.team === s.team && isEligible(a) && distanceSq(a, at) <= r * r,
   );
+}
+
+/** (PHASE26) A squadmate stands in the jet this side of the target (or just past it). */
+function friendInFlame(world: World, s: SoldierState, aim: number, d: number): boolean {
+  const { range, halfAngle } = world.tuning.flame;
+  const r = world.tuning.soldier.hitboxRadius;
+  return world.state.soldiers.some((a) => {
+    if (a === s || a.team !== s.team || !isEligible(a)) return false;
+    const away = distance(a, s);
+    if (away > Math.min(range, d + 40) + r || away < 1) return false;
+    const off = Math.abs(wrapAngle(Math.atan2(a.y - s.y, a.x - s.x) - aim));
+    return off < halfAngle + Math.asin(Math.min(1, r / away));
+  });
+}
+
+/** (PHASE26) Where to go instead when there's fire underfoot (run) or in the way; else null. */
+function steerClearOfFire(
+  world: World,
+  s: SoldierState,
+  move: Vec2,
+): { move: Vec2; run: boolean } | null {
+  const reach = world.tuning.fire.cell * 1.5;
+  const near = fireNear(world, s, reach);
+  if (!near) return null;
+  if (near.inIt) {
+    const lost = near.away.x === 0 && near.away.y === 0;
+    const side = hash01(`${s.id}:fireSide`) * 2 * Math.PI;
+    return { move: lost ? { x: Math.cos(side), y: Math.sin(side) } : near.away, run: true };
+  }
+  const pace = Math.hypot(move.x, move.y);
+  if (pace === 0) return null;
+  const heading = Math.atan2(move.y, move.x);
+  const hot = (a: number) =>
+    [reach / 2, reach].some(
+      (d) =>
+        heatAt(world, { x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d }) >=
+        world.tuning.fire.aiAvoidHeat,
+    );
+  if (!hot(heading)) return null;
+  const first = hash01(`${s.id}:fireSide`) < 0.5 ? 1 : -1;
+  for (const turn of [0.8, -0.8, 1.6, -1.6]) {
+    const a = heading + turn * first;
+    if (!hot(a)) return { move: { x: Math.cos(a) * pace, y: Math.sin(a) * pace }, run: false };
+  }
+  return { move: { x: 0, y: 0 }, run: false };
 }
 
 function clearLane(world: World, from: Vec2, to: Vec2, weapon: 'rocket' | 'shell'): boolean {
@@ -2851,7 +2905,8 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     }
   }
   // (Prototype) Grenadiers and Mortars lob at where a foe was last seen, over cover.
-  const lobber = roleDef(s.roleId).weapon === 'grenade' || (s.roleId === 'mortar' && !gunOf(s));
+  const thrown = roleDef(s.roleId).weapon === 'molotov' ? 'molotov' : 'grenade';
+  const lobber = roleDef(s.roleId).weapon === thrown || (s.roleId === 'mortar' && !gunOf(s));
   if (
     tac?.lobUnseen &&
     lobber &&
@@ -2863,7 +2918,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   ) {
     const d = distance(s, ai.lastSeen);
     const mortar = s.roleId === 'mortar';
-    const max = mortar ? world.tuning.mortar.maxRange : world.tuning.grenade.maxRange;
+    const max = world.tuning[mortar ? 'mortar' : thrown].maxRange;
     const min = mortar ? world.tuning.mortar.minRange : 0;
     const allyNear = friendInBlast(world, s, ai.lastSeen);
     // A grenade bounces off walls (a shell flies over them).
@@ -2905,12 +2960,15 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       fire = !allyNear && d <= world.tuning[weapon].range;
       // (Prototype) Not into a barrier in the way: it peeks for a clear lane instead.
       if (fire && tac?.potShots && !s.drive && !clearLane(world, s, live, weapon)) fire = false;
+    } else if (weapon === 'flame') {
+      // (PHASE26) Only when it reaches, and not over a squadmate.
+      const ft = world.tuning.flame;
+      fire = d <= ft.range * ft.aiRangeShare && !friendInFlame(world, s, aim, d);
     } else {
       // Grenadier: don't throw onto its own squad. Fire throws (PHASE18, [D159]).
       const allyNear = friendInBlast(world, s, live);
       // (Prototype) A set-up Mortar reaches as far as its tube does.
-      const reach =
-        tac && s.roleId === 'mortar' ? world.tuning.mortar.maxRange : world.tuning.grenade.maxRange;
+      const reach = world.tuning[tac && s.roleId === 'mortar' ? 'mortar' : thrown].maxRange;
       fire = !allyNear && d <= reach;
     }
   }
@@ -3027,12 +3085,12 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   // ([D179]).
   const throwsOnRun =
     !!tac?.lobUnseen &&
-    roleDef(s.roleId).weapon === 'grenade' &&
-    world.tuning.grenade.throwWhileSprinting;
+    roleDef(s.roleId).weapon === thrown &&
+    world.tuning[thrown].throwWhileSprinting;
   if (sprint && !throwsOnRun && !(tac && fire && roleDef(s.roleId).weapon === 'shotgun')) {
     fire = false;
   }
-  const sprinting = sprint && !(tac && fire && roleDef(s.roleId).weapon === 'shotgun');
+  let sprinting = sprint && !(tac && fire && roleDef(s.roleId).weapon === 'shotgun');
   // (2026-12) Walking and shooting: with a target in sight and in reach it keeps moving, slower,
   // so its cone stays tight enough to keep firing (flanking, closing in, changing spots).
   if (
@@ -3120,6 +3178,17 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     const my = move.y / ml + (move.x / ml) * k;
     const l = Math.hypot(mx, my) || 1;
     move = { x: (mx / l) * ml, y: (my / l) * ml };
+  }
+  // (PHASE26) Out of a fire at a run, and never walking into one. A tank just rolls over it.
+  if (s.roleId !== 'tank' && !holdsPost(world, ai)) {
+    const clear = steerClearOfFire(world, s, move);
+    if (clear) {
+      move = clear.move;
+      if (clear.run) {
+        sprinting = world.tuning.ai.sprints;
+        fire = false;
+      }
+    }
   }
   // ([D221]) On foot it turns at a set speed, and holds fire until it's round.
   if (!pilot) {

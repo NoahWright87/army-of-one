@@ -53,6 +53,8 @@ export const AUTOPILOT_ROLES: readonly RoleId[] = [
   'engineer',
   'shield',
   'mortar',
+  'molotov',
+  'flamethrower',
   'sidecar',
 ];
 

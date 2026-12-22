@@ -43,6 +43,7 @@ const T = {
 const SIZES: Readonly<Record<CoverMaterial | 'rock', { w: number; h: number }>> = {
   sandbags: { w: 90, h: 22 },
   crate: { w: 44, h: 44 },
+  drum: { w: 30, h: 30 },
   fence: { w: 120, h: 10 },
   halfWall: { w: 120, h: 18 },
   window: { w: 60, h: 18 },

@@ -9,6 +9,8 @@ import type { Vec2 } from './core/vec';
 import { soldierAttack } from './combat/weapons';
 import { stepGrenades } from './entities/grenade';
 import { stepRockets } from './entities/rocket';
+import { stepFireGlobs } from './entities/fire-glob';
+import { stepDrums } from './entities/drum';
 import { stepRunOver } from './entities/run-over';
 import { spawnSquads, stepAi } from './ai/brain';
 import { alertOf } from './ai/senses';
@@ -52,6 +54,9 @@ import { legalCaptureArrival } from './world/spawn-points';
 import { separateSoldiers } from './world/separation';
 import { coverArcs, resolveCover, standingCover, type CoverArc } from './world/cover';
 import { dynamicBlockers } from './world/blockers';
+import { stepFire } from './world/fire';
+import { fireScapeOf, fireView } from './world/fire-state';
+import { isBurnt } from './world/fire-view';
 import { mortarReload, reloadProgress } from './combat/weapons';
 import {
   braceAim,
@@ -324,6 +329,7 @@ export function step(
     prevX[i] = st.soldiers[i]!.x;
     prevY[i] = st.soldiers[i]!.y;
   }
+  const burning = fireScapeOf(world);
   for (const s of st.soldiers) {
     if (!s.alive || !s.controllable) continue;
     stepSoldierMovement(
@@ -331,7 +337,10 @@ export function step(
       inputs.get(s.id) ?? IDLE_INPUT,
       s.drive ? vehicleSolids : solids,
       t,
-      world.map.concealment,
+      // (PHASE26) Burnt-away bush doesn't slow anyone.
+      isBurnt(burning, s)
+        ? world.map.concealment?.filter((a) => a.kind !== 'bush')
+        : world.map.concealment,
       world.map.ladders,
       world.map,
       st.tick,
@@ -378,8 +387,11 @@ export function step(
   stepGrenades(world);
   stepRockets(world);
   stepBullets(world); // (PHASE17) [D145]
+  stepFireGlobs(world); // (PHASE26)
   stepTraffic(world);
   stepBridges(world);
+  stepFire(world); // (PHASE26) [D223]
+  stepDrums(world);
 
   // Anything that became solid this tick (gate closed, wreck, bridge rising) pushes soldiers out.
   solids = currentSolids(world);
@@ -412,10 +424,12 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   const { map, state: st, tuning } = world;
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
   const windupTotal = Math.max(1, secondsToTicks(tuning.turret.windupSeconds));
+  const fire = fireView(world);
   const grenadeFuseTotal = Math.max(1, secondsToTicks(tuning.grenade.fuseSeconds));
   return {
     tick: st.tick,
     smoke: smokeView(world),
+    ...(fire ? { fire } : {}),
     sight: sightSettings(tuning.concealment, tuning.ai.sightRange),
     soldiers: st.soldiers.map((s) => ({
       kind: 'soldier',
@@ -454,8 +468,10 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       ...(s.alive && s.healTick !== undefined && world.state.tick - s.healTick <= 1
         ? { healing: true }
         : {}),
+      ...(s.alive && s.burning ? { burning: s.burning } : {}),
       // (PHASE18, [D159]) The Grenadier's reload fills the ring where it's aiming.
-      ...(roleDef(s.roleId).weapon === 'grenade' && reloadProgress(world, s) !== null
+      ...((roleDef(s.roleId).weapon === 'grenade' || s.roleId === 'molotov') &&
+      reloadProgress(world, s) !== null
         ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
         : {}),
       // (PHASE24, [D184]) A set-up Mortar: the ring shows where the shell lands, filling as it reloads.
@@ -474,6 +490,17 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       by: b.shot.by,
       weapon: b.shot.weapon,
     })),
+    ...(st.fireGlobs?.length
+      ? {
+          fireGlobs: st.fireGlobs.map((g) => ({
+            id: g.id,
+            x: g.x,
+            y: g.y,
+            flown: g.travelled / g.distance,
+            ...(g.ignoreId === undefined ? { splash: true as const } : {}),
+          })),
+        }
+      : {}),
     rockets: (st.rockets ?? []).map((r) => ({
       kind: 'rocket' as const,
       id: r.id,
@@ -491,6 +518,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       y: g.y,
       z: g.z,
       fuse: 1 - g.fuseTicks / grenadeFuseTotal,
+      ...(g.molotov ? { molotov: true as const } : {}),
     })),
     coverArcs: liveCoverArcs(world, coverSoldierId),
     ...(st.coverDestroyed?.length ? { coverDestroyed: [...st.coverDestroyed] } : {}),
@@ -638,7 +666,7 @@ function aimView(
   const gun = gunOf(s, world.tuning);
   const out: ReturnType<typeof aimView> = {
     aimSpread: currentSpread(world, s, s.facing),
-    ...(gun ? { gun } : weapon === 'rocket' ? { gun: 'rocket' as const } : {}),
+    ...(gun ? { gun } : weapon === 'rocket' || weapon === 'flame' ? { gun: weapon } : {}),
   };
   const loadout = loadoutView(world, s, weapon, gun);
   if (loadout) out.loadout = loadout;
@@ -684,12 +712,18 @@ function loadoutView(
         ? 'cannon'
         : gun === 'rocket' || weapon === 'rocket'
           ? 'rocket'
-          : (gun ?? (weapon === 'grenade' ? 'grenade' : 'rifle'));
+          : weapon === 'grenade' || weapon === 'molotov' || weapon === 'flame'
+            ? weapon
+            : (gun ?? 'rifle');
   const total = lobs
     ? secondsToTicks(t.mortar.cooldownSeconds)
-    : weapon === 'grenade' || weapon === 'rocket' || weapon === 'shell'
+    : weapon === 'grenade' ||
+        weapon === 'molotov' ||
+        weapon === 'flame' ||
+        weapon === 'rocket' ||
+        weapon === 'shell'
       ? secondsToTicks(t[weapon].cooldownSeconds)
-      : gun && gun !== 'rocket' && gun !== 'shell'
+      : gun && gun !== 'rocket' && gun !== 'shell' && gun !== 'flame'
         ? gunCooldownTicks(t, gun)
         : 1;
   const left = s.nextFireTick - world.state.tick;

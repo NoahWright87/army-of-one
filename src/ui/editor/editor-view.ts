@@ -272,6 +272,7 @@ function itemLayer(kind: ItemKind): Layer {
 const MATERIALS: readonly CoverMaterial[] = [
   'sandbags',
   'crate',
+  'drum',
   'halfWall',
   'fence',
   'window',

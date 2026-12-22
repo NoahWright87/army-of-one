@@ -608,5 +608,6 @@ export function stepGunner(world: World, s: SoldierState, input: SoldierInput, g
 export function attackKind(s: SoldierState, tuning: Tuning): string {
   const w = roleDef(s.roleId).weapon;
   if (w === 'grenade' || w === 'rocket' || w === 'shell') return w;
+  if (w === 'molotov' || w === 'flame') return 'fire';
   return gunOf(s, tuning) ?? 'rifle';
 }

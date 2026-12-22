@@ -137,6 +137,9 @@ export interface SoldierState {
   hurtTick?: Tick;
   /** (PHASE24, [D185]) Last tick a Medic's aura healed this soldier (drawn, not used by rules). */
   healTick?: Tick;
+  /** (PHASE26) How much it's on fire (0..1; absent: not), and who did that. */
+  burning?: number;
+  burnedBy?: string;
   /**
    * (PHASE12-b) A vehicle's driving state ([D63], [D64]); absent for soldiers. For a vehicle,
    * `facing` is the hull's heading (what's recorded); the turret aims separately.
@@ -237,7 +240,13 @@ export function isEligible(s: SoldierState): boolean {
 }
 
 export function isExplosiveDeath(cause: string | null | undefined): boolean {
-  return cause === 'mine' || cause === 'grenade' || cause === 'rocket' || cause === 'shell';
+  return (
+    cause === 'mine' ||
+    cause === 'grenade' ||
+    cause === 'rocket' ||
+    cause === 'shell' ||
+    cause === 'drum'
+  );
 }
 
 /** (PHASE12-b) Is this role a vehicle ([D63])? */

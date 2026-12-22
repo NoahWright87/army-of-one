@@ -10,6 +10,7 @@ import type { BridgeState, SimEvent } from './events';
 import type { CaptureStage, Rect } from './world/map';
 import type { CoverArc } from './world/cover';
 import type { SightSettings, SmokeView } from './world/concealment';
+import type { FireView } from './world/fire-view';
 import type { RoleId } from '../contracts/mission';
 
 /** (PHASE20) What the live soldier's stance and weapon icons show ([D160]). */
@@ -36,7 +37,9 @@ export interface LoadoutView {
     | 'rocket'
     | 'cannon'
     | 'sandbags'
-    | 'mortar';
+    | 'mortar'
+    | 'molotov'
+    | 'flame';
   /** Time left until it can fire again, 0..1 (1 = just fired); absent when ready. */
   cooldown?: number;
   /** Swapping weapons: 0..1; absent otherwise. */
@@ -87,6 +90,8 @@ export interface SoldierView {
   alert?: 1 | 2 | 3;
   /** (PHASE24, [D185]) A Medic's aura is healing it right now (a faint ring and pluses). */
   healing?: boolean;
+  /** (PHASE26) On fire, 0..1; absent: not. */
+  burning?: number;
   /** (07-c) Grenadier winding up a throw: 0..1 of the ring ([D37]). */
   windup?: number;
   /** (07-c) While winding up: the aimed throw distance (where the ring's throw would land). */
@@ -97,7 +102,7 @@ export interface SoldierView {
    * (PHASE12-a) Live soldier: the weapon in hand now (a Sniper's pistol or rifle, [D59]). The
    * camera looks further ahead with the rifle up; auto-aim uses its reach.
    */
-  gun?: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+  gun?: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell' | 'flame';
   /** Live gun's full-damage reach in its current direction, including stance and cover. */
   maxDamageRange?: number;
   /** (PHASE12-b) A vehicle's turret angle (its `facing` is the hull) ([D63]). */
@@ -145,6 +150,8 @@ export interface GrenadeView {
   z: number;
   /** 0 at the throw … 1 when it explodes. */
   fuse: number;
+  /** (PHASE26) A Molotov, its rag alight. */
+  molotov?: true;
 }
 
 export type TurretState = 'idle' | 'tracking' | 'windup' | 'destroyed';
@@ -281,6 +288,8 @@ export interface WorldView {
   tick: Tick;
   soldiers: SoldierView[];
   smoke?: SmokeView[];
+  /** (PHASE26) What's burning, and what has burnt away. Absent: nothing ever did. */
+  fire?: FireView;
   /** Same sight settings used by the simulation, for views without access to tuning. */
   sight?: SightSettings;
   turrets: TurretView[];
@@ -309,6 +318,11 @@ export interface WorldView {
     by?: string;
     weapon?: string;
   }[];
+  /**
+   * (PHASE26) Burning fuel in the air: `flown` is how far along its flight it is (0..1); `splash`
+   * is a broken Molotov's (it arcs), the rest a Flamethrower's stream. Absent: none.
+   */
+  fireGlobs?: { id: string; x: number; y: number; flown: number; splash?: true }[];
   /** (PHASE12-b) Ids of destroyed cover pieces ([Q40]). */
   coverDestroyed?: string[];
   /**

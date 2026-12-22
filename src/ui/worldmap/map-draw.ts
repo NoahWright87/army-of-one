@@ -19,6 +19,8 @@ const ROLE_COLOR: Record<string, string> = {
   shield: '#8d99ae',
   shotgun: '#ff7043',
   bazooka: '#ffb300',
+  molotov: '#ff8a50',
+  flamethrower: '#ff5722',
   sidecar: '#ffd54f',
   truck: '#ffd54f',
   tank: '#fff176',
