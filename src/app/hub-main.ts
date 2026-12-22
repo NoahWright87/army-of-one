@@ -83,7 +83,7 @@ export function startHub(deps: HubDeps): void {
   let skirmish: { id: string; label: string } | null = null;
   let campaign: 'continue' | 'new' | null = null;
   const savedRole = storage()?.getItem(ROLE_KEY);
-  /** (PHASE26) The class (or vehicle) you were, with the loadout it has now. */
+  /** (PHASE27) The class (or vehicle) you were, with the loadout it has now. */
   const asNow = (id: unknown) => {
     const key = rosterKey(isRoleId(id) ? id : undefined);
     return rosterOf(readLoadouts()).find((r) => rosterKey(r) === key)!;

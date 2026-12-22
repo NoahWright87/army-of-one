@@ -160,7 +160,7 @@ export class BattleScene extends Phaser.Scene {
     };
     this.input.keyboard?.on('keydown-Z', onStance);
     this.input.keyboard?.on('keydown-Q', onSwap);
-    // (PHASE26) R: reload. G: frag grenade.
+    // (PHASE27) R: reload. G: frag grenade.
     const onReload = (e: KeyboardEvent) => {
       if (!e.repeat && !this.pauseModel.holding) this.loadout.pressReload();
     };
@@ -915,7 +915,9 @@ export class BattleScene extends Phaser.Scene {
       const weapon = roleDef(live.roleId).weapon;
       const range =
         (live.gun ? t[live.gun]?.range : undefined) ??
-        (weapon === 'grenade' ? this.world.tuning.grenade.maxRange : CAMERA.minReach);
+        (weapon === 'grenade' || weapon === 'molotov'
+          ? this.world.tuning[weapon].maxRange
+          : CAMERA.minReach);
       const move = this.lastInput.move;
       const v = lookView({
         range,

@@ -37,7 +37,7 @@ const CSS = `
 @keyframes aoo-pulse { from { opacity: .75; } to { opacity: 1; } }
 .aoo-loadout .weapon { right: 14px; width: 48px; height: 88px; border-color: transparent; background: none; }
 .aoo-loadout .weapon.fixed { pointer-events: none; }
-/* (PHASE26) Rounds left, and the frag grenade's button (twin-stick touch has its own). */
+/* (PHASE27) Rounds left, and the frag grenade's button (twin-stick touch has its own). */
 .aoo-loadout .rounds { position: absolute; right: 0; bottom: 100%; font: 800 17px/1 system-ui, sans-serif;
   color: #fff; text-shadow: 0 1px 3px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; pointer-events: none; }
 .aoo-loadout .rounds.low { color: #ff9f0a; }
@@ -259,7 +259,7 @@ export class LoadoutHud {
       this.fill.innerHTML = weaponSvg(v.weapon, FIRED);
     }
     this.base.style.color = v.swapping !== undefined ? SWAP : v.canSwap ? READY : DIM;
-    // (PHASE26) A reload wipes the same way, from top to bottom; it outlasts the gun's cooldown.
+    // (PHASE27) A reload wipes the same way, from top to bottom; it outlasts the gun's cooldown.
     const busy = v.reloading !== undefined ? 1 - v.reloading : v.cooldown;
     if (busy === undefined) {
       this.fill.style.visibility = 'hidden';

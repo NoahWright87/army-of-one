@@ -237,7 +237,7 @@ const scenarioMap =
 if (scenarioMap) registerMap(scenarioMap);
 const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
 /**
- * (PHASE26) You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
+ * (PHASE27) You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
  * training's). Scripted dev lives keep the plain built-in roles they were written for.
  */
 const MISSION =

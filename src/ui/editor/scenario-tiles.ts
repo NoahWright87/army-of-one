@@ -279,6 +279,20 @@ export const coverTiles: Record<CoverMaterial, Tile> = {
       '........',
     ],
   },
+  drum: {
+    background: '#5a2118',
+    ink: '#ff9a5c',
+    marks: [
+      '........',
+      '..####..',
+      '.#....#.',
+      '.#.##.#.',
+      '.#.##.#.',
+      '.#....#.',
+      '..####..',
+      '........',
+    ],
+  },
   fence: {
     background: '#243b38',
     ink: '#9de0cb',

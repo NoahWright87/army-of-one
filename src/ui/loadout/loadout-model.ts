@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D222]–[D224], [D227]) What the loadout screen shows and what a tap does. Pure: the
+ * (PHASE27, [D227]–[D229], [D232]) What the loadout screen shows and what a tap does. Pure: the
  * DOM is `loadout-screen.ts`. Every tap ends in `legalLoadout`, so there's never an illegal pick.
  */
 import {

@@ -415,7 +415,7 @@ export class GameController {
     });
   }
 
-  /** (PHASE26) Who you get when you can't have what you picked: always free ([D18]). */
+  /** (PHASE27) Who you get when you can't have what you picked: always free ([D18]). */
   get freeRole(): RoleId {
     return freeRole(this.a.map.roles);
   }
@@ -429,7 +429,7 @@ export class GameController {
     roleId: RoleId = this.roleId,
     pending?: LedgerInput['pending'],
   ): RoleId {
-    const open = this.a.map.roles; // (PHASE26) the classes as configured, and the vehicles
+    const open = this.a.map.roles; // (PHASE27) the classes as configured, and the vehicles
     if (open && !open.includes(roleId)) return this.freeRole;
     const l = this.ledger(pending);
     if (reservesLeft(l, roleId) > 0) return roleId; // (PHASE14) a free reserve ([D117])

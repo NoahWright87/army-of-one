@@ -9,7 +9,7 @@
  *   the reserves (free spawns); its rewards add income; its battle time makes
  *   the enemy richer ([D119]).
  * - Level tags ([D121]) are deterministic from the world: Elite enemies, Income+.
- * - Loadouts ([D227]): picked before the first attack, then the same for the whole campaign.
+ * - Loadouts ([D232]): picked before the first attack, then the same for the whole campaign.
  * - The campaign keeps copies of your blocks it was made from ([D126]).
  *
  * Pure: storage and page links live in `src/app/campaign-storage.ts`.
@@ -112,11 +112,11 @@ export interface CampaignState {
   /** Base income per second added by Income+ levels taken ([D118]). */
   incomeBonus: number;
   /**
-   * (PHASE26, [D227]) The six classes' loadouts, fixed at the first attack; absent until then
+   * (PHASE27, [D232]) The six classes' loadouts, fixed at the first attack; absent until then
    * (and in campaigns from before loadouts, until their next attack).
    */
   loadouts?: KitId[];
-  /** (PHASE17) Tech points. They still add up, but buy nothing for now ([D225]). */
+  /** (PHASE17) Tech points. They still add up, but buy nothing for now ([D230]). */
   tech: number;
   /** Free spawns waiting, by class ([D117]). */
   reserves: RoleCounts;
@@ -208,7 +208,7 @@ function parseCounts(v: unknown): RoleCounts | null {
   if (!isObj(v)) return null;
   const out: RoleCounts = {};
   for (const [k, n] of Object.entries(v)) {
-    // Saved before PHASE26: counts per role. They move to the role's class.
+    // Saved before PHASE27: counts per role. They move to the role's class.
     const key = isRosterKey(k) ? k : isRoleId(k) ? rosterKey(k) : null;
     if (!key || !isIndex(n)) return null;
     if (n > 0) out[key] = (out[key] ?? 0) + n;
@@ -294,7 +294,7 @@ export function parseCampaign(raw: unknown): CampaignState | null {
   if (!reserves || (o.active !== null && !active)) return null;
   let loadouts = Array.isArray(o.loadouts) ? kitsOf(parseLoadouts(o.loadouts)) : undefined;
   if (active) {
-    // Started before PHASE26 with the old roles: carry on with the classes as they come.
+    // Started before PHASE27 with the old roles: carry on with the classes as they come.
     loadouts ??= kitsOf(defaultLoadouts());
     if (!active.roles.some((id) => parseKit(id))) active.roles = rosterOf(parseLoadouts(loadouts));
   }
@@ -358,22 +358,22 @@ export function campaignWon(world: GeneratedWorld, state: CampaignState): boolea
   return state.taken.includes(hqLevel(world));
 }
 
-/** (PHASE26) What you can deploy: the six classes as configured, and every vehicle ([D225]). */
+/** (PHASE27) What you can deploy: the six classes as configured, and every vehicle ([D230]). */
 export function openRoles(state: CampaignState): RoleId[] {
   return rosterOf(campaignLoadouts(state));
 }
 
-/** (PHASE26) The campaign's six loadouts (the classes as they come, until they're fixed). */
+/** (PHASE27) The campaign's six loadouts (the classes as they come, until they're fixed). */
 export function campaignLoadouts(state: CampaignState): LoadoutSet {
   return parseLoadouts(state.loadouts);
 }
 
-/** (PHASE26, [D227]) Whether the loadouts can still be changed: until the first attack. */
+/** (PHASE27, [D232]) Whether the loadouts can still be changed: until the first attack. */
 export function loadoutsOpen(state: CampaignState): boolean {
   return !state.active && !state.loadouts;
 }
 
-/** (PHASE26, [D227]) The campaign with its loadouts fixed; unchanged if they already are. */
+/** (PHASE27, [D232]) The campaign with its loadouts fixed; unchanged if they already are. */
 export function withLoadouts(state: CampaignState, set: LoadoutSet): CampaignState {
   return loadoutsOpen(state) ? { ...state, loadouts: kitsOf(set) } : state;
 }

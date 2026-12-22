@@ -136,7 +136,7 @@ export function openCampaignMap(): void {
 export function prepareCampaignBattle(c: CampaignState, level: number): URL | null {
   let state = c;
   if (!state.active) {
-    // (PHASE26, [D227]) The first attack fixes the loadouts for the campaign.
+    // (PHASE27, [D232]) The first attack fixes the loadouts for the campaign.
     state = withLoadouts(state, readLoadouts());
     const world = campaignWorld(state);
     const budget = levelSettings(world, state, level, '').budget;

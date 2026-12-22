@@ -82,6 +82,38 @@ export const SOUND_RECIPES: Record<ProceduralSoundKey, SoundRecipe> = {
       { wave: 'noise', dur: 0.1, gain: 0.5, decay: 40, lowpass: 0.7, seed: 5 },
     ],
   },
+  sfx_molotov: {
+    durationMs: 700,
+    voices: [
+      { wave: 'noise', dur: 0.12, gain: 0.5, decay: 35, lowpass: 0.9, seed: 71 },
+      { wave: 'sine', f0: 2600, f1: 1900, dur: 0.09, gain: 0.2, decay: 40 },
+      {
+        wave: 'noise',
+        start: 0.06,
+        dur: 0.64,
+        gain: 0.7,
+        attack: 0.05,
+        decay: 6,
+        lowpass: 0.14,
+        seed: 72,
+      },
+    ],
+  },
+  sfx_flame: {
+    durationMs: 450,
+    voices: [
+      { wave: 'noise', dur: 0.45, gain: 0.5, attack: 0.08, decay: 5, lowpass: 0.2, seed: 73 },
+      { wave: 'noise', dur: 0.45, gain: 0.2, attack: 0.08, decay: 6, lowpass: 0.55, seed: 74 },
+    ],
+  },
+  sfx_fire: {
+    durationMs: 2000,
+    loop: true,
+    voices: [
+      { wave: 'noise', dur: 2, gain: 0.3, lowpass: 0.1, tremolo: 5, seed: 75 },
+      { wave: 'noise', dur: 2, gain: 0.12, lowpass: 0.7, tremolo: 13, seed: 76 },
+    ],
+  },
   sfx_lever: {
     durationMs: 120,
     voices: [

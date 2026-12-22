@@ -47,6 +47,7 @@ import { obscuredShare, placeVisibility, trenchAt } from '../world/concealment';
 import { canFireOver, coverCrossings, standingCover } from '../world/cover';
 import { isWalkable } from '../world/nav';
 import { atmosphericTransmission, weatherSight } from '../world/atmosphere';
+import { fireScapeOf } from '../world/fire-state';
 import { engines, footsteps, soundsOf } from './senses';
 
 export type FieldTuning = AiTactics['field'];
@@ -108,6 +109,10 @@ export function reachOf(world: World, s: SoldierState): number {
       return t.mg.range;
     case 'grenade':
       return t.grenade.maxRange;
+    case 'molotov':
+      return t.molotov.maxRange;
+    case 'flame':
+      return t.flame.range;
     case 'sniper':
       return t.sniper.range;
     case 'pistol':
@@ -126,7 +131,7 @@ export function reachOf(world: World, s: SoldierState): number {
 /** The reach class a soldier fights at. */
 export function reachClass(s: SoldierState): ReachClass {
   const w = roleDef(s.roleId).weapon;
-  if (w === 'shotgun' || w === 'smg' || w === 'pistol') return 0;
+  if (w === 'shotgun' || w === 'smg' || w === 'pistol' || w === 'flame') return 0;
   if (w === 'sniper' || baseRole(s.roleId) === 'mortar') return 2;
   return 1;
 }
@@ -701,7 +706,7 @@ function concealAt(f: View, i: number, p: Vec2): number {
     const ft = teamTuning(world, f.side);
     const len = meters(ft.concealMeters);
     const t = world.tuning.concealment;
-    const atm = { map, tick: world.state.tick };
+    const atm = { map, tick: world.state.tick, fire: fireScapeOf(world) };
     if (f.threat === undefined) f.threat = teamThreat(world, f.side);
     const th = f.threat;
     const d = th ? distance(p, th) : 0;

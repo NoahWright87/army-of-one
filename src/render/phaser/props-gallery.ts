@@ -10,8 +10,9 @@ const materials: CoverDef['material'][] = [
   'halfWall',
   'window',
   'bunkerWindow',
+  'drum',
 ];
-const thickness = [26, 44, 10, 18, 18, 24];
+const thickness = [26, 44, 10, 18, 18, 24, 30];
 const cover: CoverDef[] = materials.flatMap((material, i) => {
   const y = 95 + i * 100,
     h = thickness[i]!;

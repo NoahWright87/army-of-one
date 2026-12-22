@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D227]) The loadout screen: pick a class, tap square tiles. Weapon, sidearm (only if
+ * (PHASE27, [D232]) The loadout screen: pick a class, tap square tiles. Weapon, sidearm (only if
  * the weapon needs one), armor, and one gear row per slot the armor leaves. Every tap is saved.
  * Plain DOM over whatever page opened it (the campaign map, the HQ).
  */
@@ -22,7 +22,7 @@ import { draftOf, pick, rowsOf, type LoadoutDraft, type RowId, type Tile } from 
 
 export interface LoadoutScreenOptions {
   set: LoadoutSet;
-  /** Look only: a campaign under way ([D227]). */
+  /** Look only: a campaign under way ([D232]). */
   locked?: boolean;
   onChange?(set: LoadoutSet): void;
   onClose?(): void;

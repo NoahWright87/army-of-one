@@ -19,7 +19,9 @@ export type WeaponIcon =
   | 'rocket'
   | 'cannon'
   | 'sandbags'
-  | 'mortar';
+  | 'mortar'
+  | 'molotov'
+  | 'flame';
 
 const WEAPON_PATHS: Record<WeaponIcon, string> = {
   rifle: 'M11 1h2v30h-2zM9 28h6v18H9zM15 34h4v9h-4zM8 44h8v6l-2 12H9l-1-12zM13 28h4v4h-4z',
@@ -35,6 +37,10 @@ const WEAPON_PATHS: Record<WeaponIcon, string> = {
     'M3 38h18a3 3 0 010 6H3a3 3 0 010-6zM3 46h18a3 3 0 010 6H3a3 3 0 010-6zM3 54h18a3 3 0 010 6H3a3 3 0 010-6z',
   // (PHASE24) A mortar tube on its baseplate.
   mortar: 'M9 6h6v36H9zM7 4h10v4H7zM11 42h2v8h-2zM3 50h18v6H3z',
+  molotov:
+    'M10 24h4v8l4 6v20a3 3 0 01-3 3H9a3 3 0 01-3-3V38l4-6zM12 6c4 5 5 8 5 11a5 5 0 01-10 0c0-3 1-6 5-11z',
+  flame:
+    'M12 0c3 5 4 7 4 10a4 4 0 01-8 0c0-3 1-5 4-10zM11 14h2v24h-2zM8 36h8v5H8zM5 42h6v20H5zM13 42h6v20h-6z',
   cannon: 'M10 0h4v8h-4zM11 8h2v22h-2zM3 28h18v6l2 4v18l-2 4H3l-2-4V38l2-4z',
 };
 

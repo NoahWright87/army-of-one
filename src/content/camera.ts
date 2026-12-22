@@ -72,6 +72,8 @@ export const CLASS_LOOK: Record<BaseRoleId, ClassLook> = {
   shield: plain,
   shotgun: plain,
   bazooka: { ...plain, maxZoom: 1.1 },
+  molotov: plain,
+  flamethrower: { ...plain, reach: 1.4 }, // sees well past its flames
   gunner: { reach: 1.05, setUp: 1.2, maxZoom: 1.25, maxPan: 1.1, keepInView: true }, // a small zoom
   sniper: { reach: 1, setUp: 1.15, maxZoom: 2.4, maxPan: 3, keepInView: false }, // a scope: zooms a lot
   sidecar: plain,
@@ -79,7 +81,7 @@ export const CLASS_LOOK: Record<BaseRoleId, ClassLook> = {
   tank: { ...plain, maxZoom: 1.1 },
 };
 
-/** (PHASE26) How far this soldier's camera looks: its weapon's, and binoculars look like a Scout. */
+/** (PHASE27) How far this soldier's camera looks: its weapon's, and binoculars look like a Scout. */
 export function classLook(roleId: RoleId | undefined): ClassLook {
   const own = CLASS_LOOK[baseRole(roleId)];
   if (!hasGear(roleId, 'binoculars')) return own;

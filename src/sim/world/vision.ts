@@ -15,6 +15,7 @@ import { wrapAngle, type Vec2 } from '../core/vec';
 import type { WorldView } from '../view';
 import { driveOf, sightShare } from '../entities/soldier';
 import { roofAt, weatherSight, type Atmosphere } from './atmosphere';
+import { fireScape, type FireScape } from './fire-view';
 import { cornerClip } from './collision';
 import {
   groundVisibility,
@@ -87,6 +88,8 @@ export interface SightScene {
   smoke: readonly SmokeView[] | undefined;
   sight: SightSettings;
   tick: number;
+  /** (PHASE26) What burns: it lights fog and rain, and burnt bush blocks nothing. */
+  fire: FireScape | undefined;
   /** Changes when `solids` or `cover` do. */
   key: string;
 }
@@ -141,6 +144,7 @@ export function sightScene(
     smoke: view.smoke,
     sight: view.sight ?? worldSight(tuning),
     tick: view.tick,
+    fire: fireScape(view.fire),
     key,
   };
 }
@@ -205,7 +209,9 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
   );
   const clouds = smoke?.filter((c) => Math.hypot(c.x - eye.x, c.y - eye.y) < far + c.radius) ?? [];
   const air: Atmosphere | undefined =
-    map.mist?.some(near) || map.weather ? { map, tick: scene.tick } : undefined;
+    map.mist?.some(near) || map.weather || scene.fire
+      ? { map, tick: scene.tick, fire: scene.fire }
+      : undefined;
   const hazy = areas.length > 0 || clouds.length > 0 || !!air;
   const pierce = pierceFor(sight, eye.roleId);
 
@@ -376,7 +382,7 @@ export function seesBody(
     scene.map.concealment,
     scene.smoke,
     scene.sight,
-    { map: scene.map, tick: scene.tick },
+    { map: scene.map, tick: scene.tick, fire: scene.fire },
     pierceFor(scene.sight, eye.roleId),
   );
   if (share <= 0) return null; // under a roof we're not under

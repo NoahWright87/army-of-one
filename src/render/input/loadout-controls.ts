@@ -40,12 +40,12 @@ export class LoadoutControls {
     this.swapLatch.press();
   }
 
-  /** (PHASE26) R, or a tap on the weapon icon when there's nothing to swap. */
+  /** (PHASE27) R, or a tap on the weapon icon when there's nothing to swap. */
   pressReload(): void {
     this.reloadLatch.press();
   }
 
-  /** (PHASE26) G: throw a frag grenade at the cursor. */
+  /** (PHASE27) G: throw a frag grenade at the cursor. */
   pressFrag(): void {
     this.fragLatch.press();
   }

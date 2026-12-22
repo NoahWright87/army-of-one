@@ -239,7 +239,7 @@ it('publishes host-local teammates to a remote guest and records them with the p
   expect(guest.revisions.at(-1)?.soldiers.map((soldier) => soldier.id)).toContain(h.live.soldierId);
 });
 
-it('(PHASE26) both sides simulate each soldier with its owner’s loadout; an illegal one deploys as the free class', async () => {
+it('(PHASE27) both sides simulate each soldier with its owner’s loadout; an illegal one deploys as the free class', async () => {
   const mine = kitId({ ...startLoadout('recon'), armor: 'light', gear: ['boots'] });
   const cheat = 'kit:infantry/rifle/-/heavy/frag+bandolier+boots' as const;
   const [host, guest] = pair();

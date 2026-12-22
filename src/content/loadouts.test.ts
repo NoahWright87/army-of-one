@@ -1,4 +1,4 @@
-/** (PHASE26) The loadout rules ([D222]–[D225], [D227]). */
+/** (PHASE27) The loadout rules ([D227]–[D230], [D232]). */
 import { describe, expect, it } from 'vitest';
 import {
   ARMORS,

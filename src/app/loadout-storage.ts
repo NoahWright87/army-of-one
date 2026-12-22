@@ -1,6 +1,6 @@
 /**
- * (PHASE26) The player's six loadouts, in localStorage: what the loadout screen edits, skirmishes
- * use, and a campaign copies at its first attack ([D227]).
+ * (PHASE27) The player's six loadouts, in localStorage: what the loadout screen edits, skirmishes
+ * use, and a campaign copies at its first attack ([D232]).
  */
 import { defaultLoadouts, kitsOf, parseLoadouts, type LoadoutSet } from '../content/loadouts';
 import { rosterOf } from '../content/roles';

@@ -1,4 +1,4 @@
-/** (PHASE26) What loadouts do in a fight: stats, magazines ([D226]), gear, echoes. */
+/** (PHASE27) What loadouts do in a fight: stats, magazines ([D231]), gear, echoes. */
 import { describe, expect, it } from 'vitest';
 import {
   kitId,
@@ -71,7 +71,7 @@ describe('stats', () => {
   });
 });
 
-describe('magazines ([D226])', () => {
+describe('magazines ([D231])', () => {
   const rifle = T.magazine.guns.rifle;
   const emptyIn = rifle.rounds * secondsToTicks(T.rifle.cooldownSeconds) + 5;
 
@@ -194,7 +194,7 @@ describe('gear', () => {
   });
 });
 
-describe('echoes ([D223])', () => {
+describe('echoes ([D228])', () => {
   /** One life of moving, shooting through a reload, and throwing. */
   function live(role: KitId, soldiers: ReturnType<typeof addSegment> = []) {
     const a = new Attempt({

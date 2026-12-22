@@ -27,6 +27,10 @@ export type BaseRoleId =
   | 'shield'
   | 'shotgun'
   | 'bazooka'
+  /** (PHASE26, [D222]) Throws bottles that set the ground on fire. */
+  | 'molotov'
+  /** (PHASE26, [D222]) Sprays fire in a short cone. */
+  | 'flamethrower'
   /** (PHASE12-b) Vehicles: one unit you drive ([D55], [D63]). */
   | 'truck'
   | 'tank'
@@ -34,11 +38,11 @@ export type BaseRoleId =
 
 export type VehicleRoleId = Extract<BaseRoleId, 'truck' | 'tank' | 'sidecar'>;
 
-/** (PHASE26, [D222]) The six classes a player configures. */
+/** (PHASE27, [D227]) The six classes a player configures. */
 export type ClassId = 'infantry' | 'heavy' | 'support' | 'engineer' | 'demolitions' | 'recon';
 
 /**
- * (PHASE26, [D223]) A class with its loadout, spelled out:
+ * (PHASE27, [D228]) A class with its loadout, spelled out:
  * `kit:<class>/<weapon>/<sidearm or ->/<armor>/<gear+gear or ->` (`content/loadouts.ts` reads and
  * writes it). The id *is* the loadout, so whatever carries a role (recordings, saves, the party
  * wire, the money ledger, the tape) carries the exact loadout too.
@@ -51,7 +55,7 @@ export type KitId = `kit:${string}`;
  */
 export type RoleId = BaseRoleId | KitId;
 
-/** (PHASE26) What campaign reserves are counted by: a class, or a vehicle. */
+/** (PHASE27) What campaign reserves are counted by: a class, or a vehicle. */
 export type RosterKey = ClassId | VehicleRoleId;
 
 /**
@@ -59,7 +63,7 @@ export type RosterKey = ClassId | VehicleRoleId;
  * recordings). Needed because a Sniper fires a pistol or a rifle depending on its set-up.
  */
 export type ShotWeapon =
-  'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+  'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell' | 'flame';
 
 /**
  * (PHASE20) A stance a soldier has settled into ([D160]); standing is the absence of one.
@@ -99,6 +103,8 @@ export type RecordedAction =
       distance: number;
       /** (PHASE24, [D184]) A Mortar's shell, not a grenade. */
       mortar?: true;
+      /** (PHASE26) A Molotov, not a grenade. */
+      molotov?: true;
     }
   /**
    * (PHASE20) The soldier settled into a stance, or (absent) stood up ([D160]). Echoes need it

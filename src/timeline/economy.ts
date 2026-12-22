@@ -132,7 +132,7 @@ export function buildLedger(input: LedgerInput): Ledger {
   const purchases: Purchase[] = [];
   for (const sp of spawns) {
     const ids = sp.soldierId !== undefined ? { soldierId: sp.soldierId } : {};
-    // (PHASE26) Reserves are counted by class, whatever the soldier carries.
+    // (PHASE27) Reserves are counted by class, whatever the soldier carries.
     const key = rosterKey(sp.roleId);
     if ((left[key] ?? 0) > 0) {
       left[key] = left[key]! - 1;

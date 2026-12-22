@@ -563,7 +563,7 @@ strength and surviving soldiers carry over, and the world map tells the story be
   Each level's enemy budget moves from its own starting budget toward its full budget as it
   grows, so late levels are full. Replaces `budgetGrowthPerLevel` (per level taken). Quick wins
   mean weaker enemies later.
-- **[D120] (Superseded by [D222].) Starting roster: Rifleman, Grenadier, Machine Gunner and Shield.** The other roles
+- **[D120] (Superseded by [D227].) Starting roster: Rifleman, Grenadier, Machine Gunner and Shield.** The other roles
   (Sniper, Shotgunner, Bazooka, Gun truck, Tank) are unlocked by taking levels that offer them.
   Every role must be unlockable in every world.
 - **[D121] Level tags stay simple.** Enemies are all budget based, so the only threat tag is
@@ -658,7 +658,7 @@ buy. The echo loop only matters when one soldier can't win alone.
 - **[D140] The objective HUD is icons.** A row of flags that turn green when taken, and a 🪖×N
   counter of enemies left that becomes single helmets once ~10 are left. Glanceable while
   fighting; less text everywhere.
-- **[D141] (Role buying superseded by [D225].) Tech points buy roles.** A secondary currency, a reward for taking a level (more for
+- **[D141] (Role buying superseded by [D230].) Tech points buy roles.** A secondary currency, a reward for taking a level (more for
   dead ends and harder levels). On the world map, the roles you don't have are greyed icons you
   buy with tech points. Replaces level unlocks ([D120]'s unlocks, [D121]'s "Unlocks:" tag).
   Money carries over in full; it must be worth spending (every soldier worth its cost; the free
@@ -1327,21 +1327,44 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   snipers keep their own turn speeds. A sleeping guard looks the way the map put it (it used to
   face east). Your own soldier still turns at once: aiming follows the mouse or stick.
 
-## Classes and loadouts (owner, 2026-12, issue #83, PHASE26)
+## Fire (owner, 2026-12, PHASE26)
 
-- **[D222] Six classes replace the specialists** in the spawn picker: Infantry, Heavy, Support,
+- **[D222] Two fire classes, mainly to bring fire into the game** (owner). The **Molotov**
+  throws a bottle that breaks into a pool of fire; the **Flamethrower** sprays a short cone while
+  fire is held. Both make a LOT of fire. After playing it (owner, 2026-12):
+  - The Flamethrower's stream is thinner and longer: half the angle, 30% more range, 25% fewer
+    bursts. Its fuel flies at different speeds, so some lands close and some far, and it lights the
+    ground only where it lands or hits something.
+  - A Molotov makes less fire: a small spot where it breaks, and burning fuel thrown outward in
+    random directions. It must look like fire blowing out from the impact, not a sudden circle.
+- **[D223] How fire behaves** (owner). It lights the ground and adds up from several sources, to a
+  maximum. It dies down by itself; road, concrete and sand hardly burn, grass and dry ground do.
+  Flammable objects (bushes, crates; sandbags a little) feed it, can make it grow, and take
+  damage; rock and concrete don't. Every so often it spreads at random to a neighbour: the better
+  that burns the likelier, and what moves over is taken from where it came from. Soldiers catch
+  fire: sprinting through a small one is fairly safe, standing in a blaze is deadly. Tanks stamp
+  out what they roll over. Rain and snow put it out fast.
+- **[D224] Existing explosions leave small bits of fire** (owner): grenades, mortars, rockets,
+  shells, mines.
+- **[D225] Fire gives light** (owner): it cancels some of the fog, rain and snow around it.
+- **[D226] Oil drums explode if they take too much fire damage** (owner: "we could add").
+  Some missions have them (owner): Breach, Compound and Armored Push.
+
+## Classes and loadouts (owner, 2026-12, issue #83, PHASE27)
+
+- **[D227] Six classes replace the specialists** in the spawn picker: Infantry, Heavy, Support,
   Engineer, Demolitions, Recon, plus the vehicles. Each carries a loadout: weapon, sidearm (only
   for weapons that need one), armor, gear. Existing guns only, no new ones yet. Basic training and
   the enemies keep the old roles. (Supersedes [D120]'s starting roster.)
-- **[D223] A soldier's loadout is part of who they are.** Recordings keep it, so an echo or a
+- **[D228] A soldier's loadout is part of who they are.** Recordings keep it, so an echo or a
   resumed soldier always has what it had.
-- **[D224] Armor decides the gear slots:** light 3, medium 2, heavy fewer (1 for now). Recon wears
+- **[D229] Armor decides the gear slots:** light 3, medium 2, heavy fewer (1 for now). Recon wears
   a ghillie suit instead of heavy armor.
-- **[D225] Flat cost per class;** some weapons or gear may add to it for balance (now: Shield +$5,
+- **[D230] Flat cost per class;** some weapons or gear may add to it for balance (now: Shield +$5,
   Bazooka +$15). Infantry is free whatever it carries. Tech points buy nothing for now: upgrades
   to get during a campaign come later. (Supersedes [D141]'s role buying.)
-- **[D226] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too.
-- **[D227] Loadouts are locked per campaign:** picked before the first attack, then fixed.
+- **[D231] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too.
+- **[D232] Loadouts are locked per campaign:** picked before the first attack, then fixed.
 
 ## Platform & process
 
@@ -1404,7 +1427,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
-- **[Q76] Loadout details for the owner (PHASE26).** Built as first guesses:
+- **[Q77] Loadout details for the owner (PHASE27).** Built as first guesses:
   (1) who may carry which weapon and gear (`src/content/loadouts.ts`);
   (2) all class, armor and gear numbers (`tuning.loadout`) and magazine sizes (`tuning.magazine`);
   (3) vehicles are open from the start of a campaign, since tech points no longer buy them;
@@ -1418,6 +1441,17 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   Turrets still watch all round. (4) The Engineer still spots mines all round. (5) The minimap's
   terrain still fills in by distance, not by line of sight. (6) Muzzle flashes and bullets in the
   dark are drawn, 80% darkened, and can hint at an unseen shooter.
+- **[Q76] Fire details for the owner (PHASE26).** Built as first guesses, all in `tuning.fire`,
+  `tuning.molotov`, `tuning.flame`: (1) Sandbags smoulder: they feed fire a little and slowly
+  lose HP. Or not at all? (2) Bullets and blasts set off oil drums too, not just fire. (3) The
+  Flamethrower never runs out of fuel. (4) Fire hurts everyone, your own soldiers, echoes and
+  yourself included. (5) A burnt bush stays burnt for the rest of the attempt and hides nobody.
+  (6) Drums are in the three missions, not in the campaign's blocks yet: which blocks
+  get them? (7) Prices ($30 / $45) and tech (2 / 3); Elite levels now give 2 tech points instead of
+  1, so a campaign can still unlock every role. (8) The game has no trees, so only bushes burn;
+  ammo buckets aren't built. (9) In random and campaign levels, enemies' squads don't include the
+  two classes unless a block's roster names them. (10) Firelight sees through weather, bounded by
+  the fog of war ([D219]): a fire beyond your sight range doesn't light up its surroundings for you.
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and

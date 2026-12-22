@@ -13,6 +13,8 @@ import { dynamicBlockers, type Blocker } from '../world/blockers';
 import { cornerClip, rayCircle, rayRect, rayRectSpan } from '../world/collision';
 import { coverCrossings, coverStops, damageCover, standingCover } from '../world/cover';
 import { markFired, trenchAt, trenchExitDistance } from '../world/concealment';
+import { fireScapeOf } from '../world/fire-state';
+import { bushLeftBetween } from '../world/fire-view';
 import { rectContains } from '../world/map';
 import { hash01 } from '../core/hash';
 import { allocateId } from '../core/ids';
@@ -149,6 +151,11 @@ export function castRay(
       if (
         entry !== null &&
         entry < best &&
+        (kind !== 'bush' ||
+          bushLeftBetween(fireScapeOf(world), rect, from, {
+            x: from.x + dir.x * best,
+            y: from.y + dir.y * best,
+          })) &&
         coverStops(opts.coverKey, id, tuning.concealment[kind].bullet)
       ) {
         consider(entry, { kind: 'cover', id });

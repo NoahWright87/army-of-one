@@ -1,6 +1,6 @@
-# PHASE26 — Classes and loadouts
+# PHASE27 — Classes and loadouts
 
-Issue #83, rulings [D222]–[D227]. The spawn picker's pile of specialists becomes six classes, each
+Issue #83, rulings [D227]–[D232]. The spawn picker's pile of specialists becomes six classes, each
 with a loadout picked before the campaign: weapon, sidearm (if the weapon needs one), armor, gear.
 
 ## Tasks
@@ -14,8 +14,8 @@ with a loadout picked before the campaign: weapon, sidearm (if the weapon needs 
 - [x] Loadouts fixed at the campaign's first attack; old campaigns convert.
 - [x] Spawn picker, reserves and HQ rack: six classes and the vehicles.
 - [x] Tech points no longer buy anything (hidden, still counted).
-- [ ] Follow-ups: everything in `PLANNED_EQUIPMENT`, campaign upgrades ([D225]), the owner's gear
-      matrix ([Q76]), balance.
+- [ ] Follow-ups: everything in `PLANNED_EQUIPMENT`, campaign upgrades ([D230]), the owner's gear
+      matrix ([Q77]), balance.
 
 ## Notes from implementation
 

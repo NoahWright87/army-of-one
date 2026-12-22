@@ -37,7 +37,7 @@ export function uniformArmor(a: number): ArmorProfile {
 export function roleArmor(tuning: Tuning, roleId: RoleId | undefined): ArmorProfile {
   const kit = parseKit(roleId);
   if (!kit) return tuning.armor.roles[baseRole(roleId)] ?? NO_ARMOR;
-  // (PHASE26, [D224]) What the class and its body armor stop, behind the shield if it has one.
+  // (PHASE27, [D229]) What the class and its body armor stop, behind the shield if it has one.
   const l = tuning.loadout;
   const body = layered(l.classes[kit.classId].armor, l.armor[kit.armor].armor);
   if (kit.weapon !== 'shield') return uniformArmor(body);

@@ -154,7 +154,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     expect(c.reserves).toEqual({ infantry: 2, tank: 1 });
   });
 
-  it('every class and vehicle is open; tech points add up but buy nothing ([D225])', () => {
+  it('every class and vehicle is open; tech points add up but buy nothing ([D230])', () => {
     let c = newCampaign(11);
     expect(openRoles(c)).toEqual(rosterOf(defaultLoadouts()));
     const lv = attackable(world, c)[0]!;
@@ -165,7 +165,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     expect(openRoles(c)).toEqual(rosterOf(defaultLoadouts()));
   });
 
-  it('loadouts are fixed once, and every level is played with them ([D227])', () => {
+  it('loadouts are fixed once, and every level is played with them ([D232])', () => {
     const mine = defaultLoadouts();
     mine.infantry = { ...mine.infantry, weapon: 'smg', armor: 'heavy', gear: ['boots'] };
     let c = newCampaign(11);
@@ -180,7 +180,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     expect(back.loadouts).toEqual(kitsOf(mine));
   });
 
-  it('a campaign saved before loadouts carries on: roles become classes ([D222])', () => {
+  it('a campaign saved before loadouts carries on: roles become classes ([D227])', () => {
     const c = start(newCampaign(11), attackable(world, newCampaign(11))[0]!);
     const old = JSON.parse(JSON.stringify(c)) as Record<string, unknown>;
     const reserves = { rifleman: 1, grenadier: 2, gunner: 1, engineer: 1, shotgun: 1, tank: 1 };

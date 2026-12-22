@@ -29,7 +29,19 @@ export interface RoleDef {
    * What the fire button does. (PHASE12-a) 'sniper': a pistol, or the rifle once set up
    * ([D59]); 'pistol': the Shield's sidearm ([D60]); 'shotgun' ([D61]); 'rocket' ([D62]).
    */
-  weapon: 'rifle' | 'smg' | 'grenade' | 'mg' | 'sniper' | 'pistol' | 'shotgun' | 'rocket' | 'shell';
+  weapon:
+    | 'rifle'
+    | 'smg'
+    | 'grenade'
+    | 'mg'
+    | 'sniper'
+    | 'pistol'
+    | 'shotgun'
+    | 'rocket'
+    | 'shell'
+    /** (PHASE26) 'molotov': throws fire; 'flame': sprays it ([D222]). */
+    | 'molotov'
+    | 'flame';
   /** (PHASE12-b) A vehicle you drive ([D55], [D63]): its driving numbers are `tuning.drive.*`. */
   vehicle?: VehicleRoleId;
   /** (07-d) How an AI soldier of this role behaves ([D46]). */
@@ -512,6 +524,71 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       flank: 0.2, // TUNE (prototype tactics)
     },
   },
+  // (PHASE26, [D222]) The fire classes. Costs are first guesses.
+  {
+    id: 'molotov',
+    nameKey: 'role.molotov',
+    blurbKey: 'role.molotov.blurb',
+    cost: 30, // TUNE
+    weapon: 'molotov',
+    ai: {
+      coverPreference: 0.6, // TUNE
+      preferredRange: 0.8, // TUNE
+      aggression: 0.5, // TUNE
+      bravery: 2, // TUNE
+      retreatHp: 0.4, // TUNE
+      leash: 550, // TUNE
+      burstTolerance: 1, // TUNE
+      threat: 1.1, // TUNE
+      roam: {
+        loiter: [4, 9],
+        travel: 0.2,
+        stay: 0.2,
+        danger: -0.2,
+        assist: 0.6,
+        crowd: 0.4,
+        cover: 0.4,
+        rear: 0.1,
+        jitter: 0.5,
+        walk: 0.55,
+      }, // TUNE
+      outranged: 'fallback', // TUNE
+      protect: 0.1, // TUNE
+      flank: 0.5, // TUNE
+    },
+  },
+  {
+    id: 'flamethrower',
+    nameKey: 'role.flamethrower',
+    blurbKey: 'role.flamethrower.blurb',
+    cost: 45, // TUNE
+    weapon: 'flame',
+    ai: {
+      coverPreference: 0.3, // TUNE
+      preferredRange: 0.7, // TUNE: closes in
+      aggression: 0.8, // TUNE
+      bravery: 3, // TUNE
+      retreatHp: 0.25, // TUNE
+      leash: 650, // TUNE
+      burstTolerance: 4, // TUNE: it sprays
+      threat: 1.4, // TUNE
+      roam: {
+        loiter: [3, 7],
+        travel: 0.4,
+        stay: 0,
+        danger: 0.1,
+        assist: 0.9,
+        crowd: 0.6,
+        cover: 0.2,
+        rear: -0.1,
+        jitter: 0.6,
+        walk: 0.55,
+      }, // TUNE
+      outranged: 'charge', // TUNE
+      protect: 0.3, // TUNE
+      flank: 1, // TUNE
+    },
+  },
   // (PHASE12-b) Vehicles ([D63]): very expensive, very powerful.
   {
     id: 'truck',
@@ -634,25 +711,25 @@ export function isRoleId(v: unknown): v is RoleId {
   return ROLES.some((r) => r.id === v) || parseKit(v) !== null;
 }
 
-/** (PHASE26) A role someone may deploy as: a built-in one, or a kit the current rules allow. */
+/** (PHASE27) A role someone may deploy as: a built-in one, or a kit the current rules allow. */
 export function isDeployable(v: unknown): v is RoleId {
   return ROLES.some((r) => r.id === v) || isLegalKit(v);
 }
 
-/** (PHASE26) The built-in role behind an id: itself, or the one a kit's weapon works like. */
+/** (PHASE27) The built-in role behind an id: itself, or the one a kit's weapon works like. */
 export function baseRole(id: RoleId | undefined): BaseRoleId {
   const kit = parseKit(id);
   return kit ? weaponDef(kit.weapon).role : ((id as BaseRoleId | undefined) ?? 'rifleman');
 }
 
-/** (PHASE26) Gear the old specialists have built in. */
+/** (PHASE27) Gear the old specialists have built in. */
 const BUILT_IN: Partial<Record<BaseRoleId, readonly GearId[]>> = {
   medic: ['medkit'],
   engineer: ['sandbags', 'mineDetector'],
   scout: ['binoculars'],
 };
 
-/** (PHASE26) Does this soldier have that gear's ability: a kit's gear, or an old specialist's own? */
+/** (PHASE27) Does this soldier have that gear's ability: a kit's gear, or an old specialist's own? */
 export function hasGear(id: RoleId | undefined, gear: GearId): boolean {
   const kit = parseKit(id);
   return kit
@@ -660,7 +737,7 @@ export function hasGear(id: RoleId | undefined, gear: GearId): boolean {
     : !!BUILT_IN[(id ?? 'rifleman') as BaseRoleId]?.includes(gear);
 }
 
-/** (PHASE26) The built-in role whose figure and icon a soldier wears. */
+/** (PHASE27) The built-in role whose figure and icon a soldier wears. */
 export function lookRole(id: RoleId | undefined): BaseRoleId {
   const kit = parseKit(id);
   if (!kit) return (id as BaseRoleId | undefined) ?? 'rifleman';
@@ -669,18 +746,18 @@ export function lookRole(id: RoleId | undefined): BaseRoleId {
   return weaponDef(kit.weapon).role;
 }
 
-/** (PHASE26) What the spawn picker offers: the six classes as configured, then the vehicles. */
+/** (PHASE27) What the spawn picker offers: the six classes as configured, then the vehicles. */
 export function rosterOf(set: LoadoutSet): RoleId[] {
   return [...kitsOf(set), ...ROLES.filter((r) => r.vehicle).map((r) => r.id)];
 }
 
-/** (PHASE26) The free soldier to fall back on: the roster's Infantry, else the Rifleman ([D18]). */
+/** (PHASE27) The free soldier to fall back on: the roster's Infantry, else the Rifleman ([D18]). */
 export function freeRole(roster: readonly RoleId[] | undefined): RoleId {
   const free = CLASSES[0]!.id;
   return roster?.find((r) => parseKit(r)?.classId === free) ?? DEFAULT_ROLE;
 }
 
-/** (PHASE26) What the picker lists for a map: its roster of kits, else every built-in role. */
+/** (PHASE27) What the picker lists for a map: its roster of kits, else every built-in role. */
 export function pickerRoster(roles: readonly RoleId[] | undefined): readonly RoleId[] {
   return roles?.some((id) => parseKit(id)) ? roles : ROLES.map((r) => r.id);
 }

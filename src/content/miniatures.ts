@@ -141,6 +141,8 @@ export const BASE_SHAPE_BY_ROLE: Record<Exclude<BaseRoleId, 'sidecar'>, BaseShap
   sniper: 'round',
   gunner: 'square',
   bazooka: 'square',
+  molotov: 'round',
+  flamethrower: 'square',
   shield: 'octagon',
   shotgun: 'octagon',
   truck: 'truck',
@@ -215,6 +217,10 @@ const FIGURE_BRIEF: Record<Exclude<BaseRoleId, 'sidecar'>, string> = {
     'Shotgunner: bulkier padded shoulders, helmet, short heavy pump shotgun forward, shell bandolier across the chest.',
   bazooka:
     'Bazooka gunner: helmet, long rocket tube resting on the shoulder, sticking out BOTH in front of and behind the body (the only figure with a symmetrical front/back silhouette).',
+  molotov:
+    'Molotov thrower: bare head and rolled sleeves, one arm cocked back with a lit bottle, rag trailing flame, satchel of spare bottles at the hip.',
+  flamethrower:
+    'Flamethrower: heavy apron and masked helmet, two fat fuel tanks side by side on the back, long hose-fed wand held forward with a pilot flame at the tip.',
   truck:
     'Gun truck hull: military cargo truck seen from straight above, cab toward +x, open bed behind with a ring mount hole (the gun is a separate layer), tires just visible at the edges.',
   tank: 'Tank hull seen from straight above: wide tracks either side, engine deck at the back, turret ring (empty circle) in the middle (the turret is a separate layer), front glacis toward +x.',

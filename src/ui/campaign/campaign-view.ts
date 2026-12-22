@@ -44,7 +44,7 @@ export interface CampaignViewModel {
   strength: number;
   /** (PHASE14) The level being fought ([D122]), or null. */
   active: number | null;
-  /** (PHASE26) Co-op guest before the first attack: the loadouts are the host's to pick. */
+  /** (PHASE27) Co-op guest before the first attack: the loadouts are the host's to pick. */
   loadoutsShut: boolean;
   /** (PHASE14) What carries into the next level ([D117], [D118], [D120]). */
   carry: { money: number; income: number; reserves: RoleCounts; roles: readonly RoleId[] };
@@ -72,7 +72,7 @@ export interface CampaignViewActions {
   setDifficulty(d: Difficulty): void;
   /** (PHASE23) Before the first attack only ([D177]): a new world from the same seed. */
   setBlockSet(set: BlockSet): void;
-  /** (PHASE26, [D227]) Pick the classes' loadouts; only a look once the campaign has started. */
+  /** (PHASE27, [D232]) Pick the classes' loadouts; only a look once the campaign has started. */
   openLoadouts(): void;
 }
 
@@ -359,7 +359,7 @@ export class CampaignView {
     markers.push({ icon: WEATHER_ICONS[weather], label: str(`campaign.${weather}`) });
     if (conditions?.ice) markers.push({ icon: '🧊', label: str('campaign.ice') });
     for (const tag of m.tags[lv.index] ?? []) {
-      if (tag.kind === 'tech') continue; // ([D225]) they buy nothing yet: don't promise anything
+      if (tag.kind === 'tech') continue; // ([D230]) they buy nothing yet: don't promise anything
       markers.push({ icon: tagIcon(tag), label: tagText(tag) });
     }
     return markers;
@@ -509,7 +509,7 @@ export class CampaignView {
     chip('⚔️', `${Math.round(m.strength * 100)}%`, str('campaign.strength'));
     box.append(strip);
 
-    // (PHASE26) Who you can deploy, and how many wait in reserve. Tap for the loadouts.
+    // (PHASE27) Who you can deploy, and how many wait in reserve. Tap for the loadouts.
     const roles = el('div', 'rolebar');
     for (const id of m.carry.roles) {
       const n = m.carry.reserves[rosterKey(id)];

@@ -53,6 +53,8 @@ export const AUTOPILOT_ROLES: readonly RoleId[] = [
   'engineer',
   'shield',
   'mortar',
+  'molotov',
+  'flamethrower',
   'sidecar',
 ];
 
@@ -62,7 +64,7 @@ export function chooseAutopilotRole(
   rows: readonly SoldierPerformance[] = [],
   balance = 0,
   limits = defaults,
-  /** (PHASE26) The map's roster: the classes as configured. */
+  /** (PHASE27) The map's roster: the classes as configured. */
   roles?: readonly RoleId[],
 ): RoleId {
   const roster = pickerRoster(roles);

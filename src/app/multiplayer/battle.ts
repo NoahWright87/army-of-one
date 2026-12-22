@@ -324,7 +324,7 @@ export class BattleParty {
 
   private select(seat: BattleSeat, pick: SpawnPick): void {
     if (this.active.has(seat) || !pick?.option) return;
-    // (PHASE26) Each soldier carries its owner's loadout in its role id, so every peer simulates
+    // (PHASE27) Each soldier carries its owner's loadout in its role id, so every peer simulates
     // the same soldier. One the rules don't allow deploys as the free class instead.
     const role = isDeployable(pick.role) ? pick.role : freeRole(this.map.roles);
     this.picks.set(seat, { ...pick, role });

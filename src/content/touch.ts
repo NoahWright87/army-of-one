@@ -51,13 +51,14 @@ export interface ThrowableDef {
   id: string;
   icon: string;
   labelKey: StringKey;
-  weapon: 'grenade';
-  /** (PHASE26) Gear with its own button (`SoldierInput.frag`), not the weapon in hand. */
+  weapon: 'grenade' | 'molotov';
+  /** (PHASE27) Gear with its own button (`SoldierInput.frag`), not the weapon in hand. */
   gear?: true;
 }
 
 export const THROWABLES: Partial<Record<BaseRoleId, readonly ThrowableDef[]>> = {
   grenadier: [{ id: 'grenade', icon: '💣', labelKey: 'touch.throw.grenade', weapon: 'grenade' }],
+  molotov: [{ id: 'molotov', icon: '🔥', labelKey: 'touch.throw.molotov', weapon: 'molotov' }],
 };
 
 const FRAG: readonly ThrowableDef[] = [

@@ -323,6 +323,8 @@ export function blendViews(
   const out: WorldView = { ...a, soldiers };
   const bullets = moving(a.bullets, b.bullets);
   if (bullets) out.bullets = bullets;
+  const globs = moving(a.fireGlobs, b.fireGlobs);
+  if (globs) out.fireGlobs = globs;
   const rockets = moving(a.rockets, b.rockets);
   if (rockets) out.rockets = rockets;
   const grenades = moving(a.grenades, b.grenades);

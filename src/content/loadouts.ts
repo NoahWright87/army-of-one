@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D222]–[D227]) The six classes and what they can carry: weapons, sidearms, armor and
+ * (PHASE27, [D227]–[D232]) The six classes and what they can carry: weapons, sidearms, armor and
  * gear, who may take what, and what a class costs. Plain data plus the pure rules that read it.
  * What each piece does in a fight is `tuning.loadout` (and the weapons' own tuning).
  *
@@ -8,7 +8,7 @@
  * `status: 'planned'` entries are placeholders for follow-ups: they document the catalog of issue
  * #83 and are never offered, never valid in a kit, and do nothing.
  *
- * WHO MAY TAKE WHAT (`classes`, `not`) IS PROVISIONAL: a first guess for the owner ([Q76]).
+ * WHO MAY TAKE WHAT (`classes`, `not`) IS PROVISIONAL: a first guess for the owner ([Q77]).
  */
 import type { BaseRoleId, ClassId, KitId, RoleId, RosterKey } from '../contracts/mission';
 import type { StringKey } from './strings';
@@ -33,7 +33,7 @@ export interface ClassDef {
   id: ClassId;
   nameKey: StringKey;
   blurbKey: StringKey;
-  /** Spawn cost, whatever it carries ([D225]), plus any `extraCost` below. */
+  /** Spawn cost, whatever it carries ([D230]), plus any `extraCost` below. */
   cost: number;
   weapons: readonly WeaponId[];
   armor: readonly ArmorId[];
@@ -50,7 +50,7 @@ export interface WeaponDef {
   role: BaseRoleId;
   /** Shows the sidearm row. */
   sidearm?: true;
-  /** Added to the class's price, for balance ([D225]). */
+  /** Added to the class's price, for balance ([D230]). */
   extraCost?: number;
 }
 
@@ -196,7 +196,7 @@ export const SIDEARMS: readonly { id: SidearmId; nameKey: StringKey; blurbKey: S
   { id: 'pistol', nameKey: 'sidearm.pistol', blurbKey: 'sidearm.pistol.blurb' },
 ];
 
-/** Gear slots per armor ([D224]); what the armor does is `tuning.loadout.armor`. */
+/** Gear slots per armor ([D229]); what the armor does is `tuning.loadout.armor`. */
 export const ARMORS: readonly {
   id: ArmorId;
   nameKey: StringKey;
@@ -518,7 +518,9 @@ const LEGACY_CLASS: Record<BaseRoleId, RosterKey> = {
   rifleman: 'infantry',
   smg: 'infantry',
   grenadier: 'infantry',
+  molotov: 'infantry',
   gunner: 'heavy',
+  flamethrower: 'heavy',
   medic: 'support',
   shield: 'support',
   engineer: 'engineer',

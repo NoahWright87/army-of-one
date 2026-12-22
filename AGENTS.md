@@ -188,7 +188,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `stepStance` in `src/sim/combat/guns.ts`, tuning `tuning.stance`/`brace`, the recorded `stance`
   action; UI: `src/ui/hud/loadout-hud.ts`, `src/render/input/loadout-controls.ts`.
 - Cover and roles (PHASE07-c): partial cover is `map.cover` (materials in `tuning.cover`);
-  roles are picked on the respawn screen (keys 1–9, then 0; since PHASE26 as six classes, below; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
+  roles are picked on the respawn screen (keys 1–9, then 0; since PHASE27 as six classes, below; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
   Shotgunner and Bazooka; PHASE12-b the Gun truck and Tank). The Grenadier throws at the cursor;
   grenades, rockets and shells fire at once, then reload ([D159]). Guns have spread + recoil (`src/sim/combat/guns.ts`); the
   reticle grows with the current cone. The Machine Gunner deploys by choice ([D160]; auto mode mounts by standing still at cover).
@@ -206,7 +206,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `tuning.economy`, role `cost` in `roles.ts`). The respawn screen shows a money strip and what
   each spawn can spend; the HUD shows the balance. F2 → Sim tuning → `economy.enabled` turns it
   off.
-- Classes and loadouts (PHASE26, [D222]–[D227], `todos/PHASE26-loadouts.md`): the player deploys
+- Classes and loadouts (PHASE27, [D227]–[D232], `todos/PHASE27-loadouts.md`): the player deploys
   six classes with a loadout. **A loadout is a role id** (`kit:recon/sniper/pistol/ghillie/boots`),
   so use `baseRole` / `lookRole` / `hasGear` / `roleDef` (`src/content/roles.ts`) instead of comparing
   `roleId` to a role name. Data and rules: `src/content/loadouts.ts` (`PLANNED_EQUIPMENT`: not built
@@ -264,6 +264,12 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
   (greyed out on the respawn screen). Try it: `?mission=arrivals&go=1` (one spawn of each kind, no enemies, shoot the bunker to win), or Play the river mouth block (beach). Hand-built maps
   without `arrival` are unchanged.
+- Fire (PHASE26, [D222]–[D226], `todos/PHASE26-fire.md`): Molotov and Flamethrower; heat on a
+  32-unit grid (`src/sim/world/fire.ts`, state in `fire-state.ts`, what the view and sight rules
+  read in `fire-view.ts`), burning fuel in flight in `src/sim/entities/fire-glob.ts`, numbers in
+  `tuning.fire` / `molotov` / `flame`. Oil drums are the
+  `drum` cover material (`src/sim/entities/drum.ts`). Drawn by `src/render/phaser/fire-layer.ts`.
+  Try it: `?mission=fire-range&go=1` (`&enemies=0` to just burn things).
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances
@@ -305,7 +311,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   heal and regroup (`tuning.ai`); a level is won by every exit + a key position (entries you
   hold start green) or by killing every enemy (`map.winByKillAll`); flag/helmet icons on the
   HUD; walled bases are breached into play (`breachPockets`); tech points (hidden, buy
-  nothing since [D225]); soldiers' bullets fly (`tuning.bullets`, `stepBullets`), slow
+  nothing since [D230]); soldiers' bullets fly (`tuning.bullets`, `stepBullets`), slow
   and weaken past their range and land ([D146]); near misses alert the AI, who lay down covering
   fire (`ai.suppress*`).
   PHASE21 ([D161], `todos/PHASE21-senses.md`): enemies react to hits and near misses after a
