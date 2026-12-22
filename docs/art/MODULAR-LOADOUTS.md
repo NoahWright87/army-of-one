@@ -18,7 +18,7 @@ pixel-for-pixel in its default colors.
 Keep the sleeve roots attached at the shoulders and let the helmet occlude arms where
 they overlap. Future reload poses can replace the whole weapon layer while keeping the
 uniform and armor registered. The loadout menu cycles primary, equipped sidearm, and
-Recon's prone pose. Prone uses a dedicated horizontal body and a slightly bent leg. Light trousers, reinforced medium trousers and leaf-covered ghillie trousers each have separate artwork. Its three rifle silhouettes share the prone arm stance. These are still poses for review. The battlefield continues to use
+Recon's prone pose. The prone torso lies flat. One leg extends straight back. The other thigh angles outward and its boot tucks inward, following the overhead pose reference. Light trousers, reinforced medium trousers and leaf-covered ghillie trousers each have separate artwork. Its three rifle silhouettes share the prone arm stance. These are still poses for review. The battlefield continues to use
 the existing standing appearance selection from the recorded kit ID. Gear choices stay
 in the loadout data and UI and have no layer on the figure.
 
