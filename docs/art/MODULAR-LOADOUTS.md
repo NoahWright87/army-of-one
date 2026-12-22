@@ -11,15 +11,14 @@ They follow the existing baseless infantry renderer and overhead miniature art d
 | Figure layer | 128×128 RGBA PNG, including empty space |
 | Pivot and facing | (64, 64) in canvas coordinates, with +x forward |
 | Attachment | Body and helmet on the center pivot. Weapon grips follow the right flank near y=78. The weapon defines the off-hand grip, so author its hands alongside it. |
-| Draw order | Existing scene shadow, optional medkit pack, body, armor/clothing, helmet, weapon or shield, weapon-specific hands, existing combat overlays |
+| Draw order | Existing scene shadow, optional medkit pack, body and webbing, armor, weapon or shield, hands, helmet, existing combat overlays. The helmet occludes the arms wherever their silhouettes meet. The ghillie cape and hood substitute for body, webbing and helmet. |
 | Figure scale | 100 art px per logical soldier diameter, with the existing 1.6× figure multiplier |
 | Animation | Still layers. The renderer rotates the assembled figure as one image and applies the existing movement interpolation, echo opacity, fog and hit flash. Fallen soldiers use the existing casualty art. |
 | Palette | Olive and khaki for allies, slate for enemies. Weapon geometry and hands are shared. |
 | Transparency | Leave at least 2 px clear around the canvas. Keep cast shadows and background out of each layer. |
 | Grid icon | 64×64 RGBA PNG, centered silhouette inside approximately 53×53 px. Review at 32×32 CSS px on a dark tile. |
 
-The shield uses the weapon layer and supplies its own forward silhouette. The ghillie suit uses
-the clothing layer on the shared body. The medkit pack attaches behind the body. These are pilot treatments.
+The light kit uses the original rifleman’s uniform, webbing, helmet and grip pixels. Medium and heavy armor add plates to that silhouette. The ghillie layer retains the original sniper’s ragged strips and hood, with the original gun removed so a held weapon can be composited separately. The shield reuses the original shield arc and forward grip silhouette. The medkit pack attaches behind the body.
 
 ## Issue #83 handoff
 
@@ -56,9 +55,9 @@ image is unavailable, the label still identifies the tile.
    all nine pilot armor/weapon pairings, a rotating soldier that cycles weapons,
    ally/echo/enemy styling, a shield, ghillie clothing and the legacy fallback.
    Its header shows the grid icons at 32 px.
-4. The pilot PNGs can be regenerated with `python tools/gen-loadout-art.py` (Python 3 and
-   Pillow). Update the generator when changing those generated assets, or move the
-   relevant output out of the generator when replacing it with commissioned artwork.
+4. Edit the layered PNGs in place. Use the original sprites in `assets/miniatures` as the reference
+   for scale, paint, silhouette and grip position.
+
 
 The assembled figures can be reused by all six classes. Class-specific body shapes, additional accessories,
 held sidearms and the remaining catalog icons are follow-up artwork. The arena, campaign,

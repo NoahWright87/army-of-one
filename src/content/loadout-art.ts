@@ -78,13 +78,14 @@ export function loadoutLayerKeys(
   const armor = LOADOUT_ARMOR_ART.find((entry) => entry === art.armor);
   const weapon = LOADOUT_WEAPON_ART.find((entry) => entry === art.weapon);
   if (!armor || !weapon) return undefined;
-  const layers: LoadoutLayerKey[] = [
-    `loadout_layer_body_${faction}`,
-    `loadout_layer_armor_${armor}_${faction}`,
-    `loadout_layer_helmet_${faction}`,
-    `loadout_layer_weapon_${weapon}`,
-  ];
+  const layers: LoadoutLayerKey[] = [];
+  if (armor !== 'ghillie') {
+    layers.push(`loadout_layer_body_${faction}`, `loadout_layer_armor_light_${faction}`);
+  }
+  if (armor !== 'light') layers.push(`loadout_layer_armor_${armor}_${faction}`);
+  layers.push(`loadout_layer_weapon_${weapon}`);
   const hands = HANDS_ART.find((entry) => entry === weapon);
   if (hands) layers.push(`loadout_layer_hands_${hands}`);
+  if (armor !== 'ghillie') layers.push(`loadout_layer_helmet_${faction}`);
   return layers;
 }
