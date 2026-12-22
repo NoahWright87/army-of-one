@@ -17,7 +17,9 @@ import { str, strDynamic } from '../content/strings';
 import type { SoldierRecord, SpawnOption } from '../contracts/mission';
 import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
-import { DEFAULT_TUNING, withTuning } from '../content/tuning';
+import { DEFAULT_TUNING, mergeDeep, withTuning } from '../content/tuning';
+import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weapon-lab-model';
+import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { meters } from '../content/units';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
@@ -186,6 +188,7 @@ const sceneParam = params.get('scene') === 'multiplayer' ? 'hub' : params.get('s
  */
 const wantsHub =
   sceneParam === 'hub' ||
+  sceneParam === 'weapons' || // ([D238]) the HQ with the weapon lab open
   (sceneParam === null &&
     !params.has('mission') &&
     !params.has('autoplay') &&
@@ -388,7 +391,10 @@ function gameTuning() {
   const base = campaignBattle
     ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
     : DEFAULT_TUNING;
-  const t = { ...effectiveTuning(settings, base), autopilot: readAutopilotTuning() };
+  const t = {
+    ...withStats(effectiveTuning(settings, base), readWeaponStats()),
+    autopilot: readAutopilotTuning(),
+  };
   const flag = params.get('enemies');
   const off = flag === '0' || (params.has('autoplay') && flag !== '1');
   return off ? withTuning(t, { ai: { enabled: false } }) : t;
@@ -723,14 +729,26 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
   u.searchParams.set('go', '1');
   window.location.replace(u.toString());
 } else if (mode === 'hub') {
+  const controlsTuning = gameTuning();
   startHub({
     game,
     tuning: gameTuning(),
+    // ([D238]) What F2 changed and the lab didn't keep goes back to the official number.
+    tuneWeapons: (changes) => {
+      const f2 = changedStats(effectiveTuning(settings, DEFAULT_TUNING));
+      const official = Object.fromEntries(
+        Object.keys(f2).map((p) => [p, readPath(DEFAULT_TUNING, p)!]),
+      );
+      writeWeaponStats({ ...official, ...changes });
+      // In place: the controls read the same numbers as the world.
+      return Object.assign(controlsTuning, gameTuning());
+    },
+    openLab: sceneParam === 'weapons',
     uiRoot,
     partyMenu: partyUi,
     assetsReady,
     makeInput: (scene, liveId) =>
-      makeControls(scene, HUB_MAP, gameTuning(), liveId, { autoAim: false }),
+      makeControls(scene, HUB_MAP, controlsTuning, liveId, { autoAim: false }),
     setHudVisible: (on) => hud.setVisible(on),
     missionNameKey: libraryNameKey,
   });
@@ -1457,7 +1475,7 @@ async function startGame(): Promise<void> {
   // ---------- (PHASE12-e) Shareable replays and the replay library ([D79]) ----------
 
   const currentOverrides = () => ({
-    ...tuningOverrides(settings, DEFAULT_TUNING),
+    ...mergeDeep(tuningOverrides(settings, DEFAULT_TUNING), nested(readWeaponStats())),
     autopilot: readAutopilotTuning(),
   });
 

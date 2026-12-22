@@ -545,8 +545,8 @@ export interface Tuning {
     classes: Record<ClassId, { hp: number; speed: number; armor: number }>;
     /** ([D233]) Guns that are a basic gun with other numbers. */
     variants: Record<VariantId, GunVariant>;
-    /** Heavy weapons slow you down. */
-    weaponSpeed: Partial<Record<WeaponId, number>>;
+    /** Walking speed × this: heavy weapons slow you down. */
+    weaponSpeed: Record<WeaponId, number>;
     /** `visibility`: how visible you are × this (the ghillie suit). */
     armor: Record<ArmorId, { armor: number; speed: number; visibility: number }>;
     gear: {
@@ -1641,6 +1641,16 @@ export const DEFAULT_TUNING: Tuning = {
       },
     },
     weaponSpeed: {
+      rifle: 1, // TUNE
+      assaultRifle: 1, // TUNE
+      carbine: 1, // TUNE
+      smg: 1, // TUNE
+      mg: 1, // TUNE
+      lmg: 1, // TUNE
+      shotgun: 1, // TUNE
+      sniper: 1, // TUNE
+      scopedRifle: 1, // TUNE
+      silencedSniper: 1, // TUNE
       shield: 0.9, // TUNE
       bazooka: 0.85, // TUNE
       mortar: 0.88, // TUNE
@@ -1778,7 +1788,19 @@ export const DEFAULT_TUNING: Tuning = {
       tank: { front: 0.99, side: 0.97, rear: 0.9, frontArc: 180, rearArc: 90 },
     },
     pierce: {
+      // Every gun has a row, variants too, so the weapon lab can change it ([D238]).
+      rifle: 0, // TUNE
+      assaultRifle: 0, // TUNE
+      carbine: 0, // TUNE
+      smg: 0, // TUNE
+      mg: 0, // TUNE
+      shotgun: 0, // TUNE
+      pistol: 0, // TUNE
+      revolver: 0, // TUNE
+      silencedPistol: 0, // TUNE
       sniper: 0.05, // TUNE [D70]
+      scopedRifle: 0.05, // TUNE
+      silencedSniper: 0.05, // TUNE
       lmg: 0.15, // TUNE [D233]
       antiTankRifle: 0.6, // TUNE [D233]
       grenade: 0.5, // TUNE [D71]: the blast itself

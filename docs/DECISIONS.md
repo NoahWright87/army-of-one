@@ -1377,6 +1377,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   has started it shows the locked loadouts.
 - **[D237] Silencers hide the muzzle flash,** and silenced bullets generate less danger for the AI,
   in flight and where they land (`silencer` in `tuning.loadout.variants`).
+- **[D238] A weapon lab for the owner's tuning:** a dev tool on the HQ's range to try every weapon,
+  change its stats and copy the changes as JSON. The JSON the owner sends back becomes the official
+  numbers in `tuning.ts`.
 
 ## Platform & process
 

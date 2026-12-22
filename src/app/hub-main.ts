@@ -39,6 +39,8 @@ import {
   type SignButton,
   type SignContent,
 } from '../render/worldtext/signpost-layer';
+import type { StatChanges } from '../ui/weapon-lab/weapon-lab-model';
+import { WeaponLab } from '../ui/weapon-lab/weapon-lab-panel';
 import { parseBests } from '../ui/results/results-model';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
 import { coordinatePartyHq } from './multiplayer/hq';
@@ -55,6 +57,10 @@ export interface HubDeps {
   makeInput(scene: Phaser.Scene, liveId: string): InputSource;
   /** The HUD (and the stance and weapon icons) is shown, except while a sign is open. */
   setHudVisible(on: boolean): void;
+  /** ([D238]) The weapon lab's changed numbers: keeps them and gives back what to run on. */
+  tuneWeapons(changes: StatChanges): Tuning;
+  /** Opens the weapon lab at once (`?scene=weapons`). */
+  openLab?: boolean;
   /** Mission name key for a library entry (null: unknown mission). */
   missionNameKey(missionId: string): string | null;
 }
@@ -154,6 +160,29 @@ export function startHub(deps: HubDeps): void {
         },
       ];
     });
+
+  /** ([D238]) The weapon lab, on the range. */
+  let lab: WeaponLab | null = null;
+  let labTuning = deps.tuning;
+  const openLab = () => {
+    if (lab) return;
+    driver.goToLab();
+    const b = buildInfo();
+    lab = new WeaponLab(deps.uiRoot, {
+      tuning: () => labTuning,
+      apply: (changes) => {
+        labTuning = deps.tuneWeapons(changes);
+        driver.retune(labTuning);
+      },
+      take: (item) => driver.tryWeapon(item.roleId, item.sidearm),
+      targets: (kind) => driver.setTargets(kind),
+      build: `${b.version} ${b.sha}`,
+      onClose: () => {
+        lab = null;
+        driver.setTargets('soldier');
+      },
+    });
+  };
 
   /** ([D236]) The loadout screen: your own six, or a look at a started campaign's locked ones. */
   const loadoutsButton = (campaignState: CampaignState | null = null): SignButton => {
@@ -310,6 +339,7 @@ export function startHub(deps: HubDeps): void {
         return {
           text: str('hub.sign.dev'),
           buttons: [
+            { label: str('hub.btn.weapons'), run: () => openLab() },
             { label: str('hub.btn.arena'), run: () => go({ scene: 'arena' }) },
             { label: str('hub.btn.textlab'), run: () => go({ scene: 'textlab' }) },
             { label: str('hub.btn.editor'), run: () => go({ scene: 'editor' }) },
@@ -386,7 +416,7 @@ export function startHub(deps: HubDeps): void {
           ...base,
           read: (pos) => {
             const input = base.read(pos);
-            return signs?.blocksFire() ? { ...input, fire: false } : input;
+            return signs?.blocksFire() || lab?.blocksFire() ? { ...input, fire: false } : input;
           },
           pointerWorld: () => base.pointerWorld(),
           destroy: () => base.destroy(),
@@ -437,6 +467,14 @@ export function startHub(deps: HubDeps): void {
             content,
             domRoot: deps.uiRoot,
           });
+          if (deps.openLab) openLab();
+        },
+        onStep: (view) => {
+          if (!lab) return;
+          for (const e of view.events) {
+            if (e.kind !== 'damaged' || e.by !== driver.liveId) continue;
+            if (driver.targets.some((t) => t.id === e.target)) lab.hit(e.amount, e.tick);
+          }
         },
         update: (nowMs, live, input) => {
           signs?.update(nowMs, live, input.fire);

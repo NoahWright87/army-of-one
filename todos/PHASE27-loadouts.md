@@ -48,3 +48,6 @@ with a loadout picked before the campaign: weapon, sidearm (if the weapon needs 
   level, 30 lives) won 3 before magazines, 1 with 10 rounds. With 30 they win the same 3.
 - **Not separate picks any more:** the Grenadier (frag gear) and the Scout (binoculars, boots).
   The roles still exist for enemies, old recordings and training.
+- **Weapon lab** ([D238]): `?scene=weapons`. Metres and degrees on screen, the tuning's own units in
+  the JSON. Variants still share bullet speed, loudness and set-up with their basic gun; the panel
+  lists those numbers apart. Class prices (`loadouts.ts`) aren't in it.

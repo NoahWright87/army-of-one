@@ -217,6 +217,13 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   (`tuning.loadout.variants`): the sim and recordings still say `mg` or `pistol`, so get a gun's
   numbers with `gunStats(tuning, gun, roleId)` (`src/content/gun-stats.ts`), never `tuning.mg`.
   Enemies, the editor, the arena, basic training, `?autoplay=` and `?stress=` use the old roles.
+- Weapon lab ([D238]): the HQ's DEV sign, or `?scene=weapons`: every weapon on the range, its
+  numbers changed live (`src/ui/weapon-lab/`; which numbers are whose: `weapon-lab-model.ts`), and
+  **Copy JSON**. Changes are kept in localStorage (`army-of-one.weapon-stats.v1`) and count in every
+  battle on that device except co-op ones and the arena. **When the owner sends that JSON:** each
+  entry of `changes` is a path into `DEFAULT_TUNING` (`src/content/tuning.ts`), already in its units.
+  Set it to `now`; if the number there isn't `was` any more, ask. A new weapon needs a row in
+  `armor.pierce` and `loadout.weaponSpeed`; a non-gun one also in the lab's `OTHER_WEAPONS`.
 - Twin-stick touch aiming (issue #79, [D216]–[D218]), the default touch scheme: aim stick bottom
   right (inner ring aims, outer fires, tap fires at the auto-aim target), throw buttons
   (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in

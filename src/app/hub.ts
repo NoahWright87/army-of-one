@@ -47,6 +47,17 @@ const DRILL_WAVE: Record<DrillWave, readonly number[]> = {
   many: [4, 8, 4, 4, 4],
 };
 
+/** ([D238]) What the weapon lab's targets are. */
+export type LabTarget = 'soldier' | 'heavy' | 'truck' | 'tank';
+const LAB_TARGET_ROLE: Record<LabTarget, RoleId> = {
+  soldier: 'rifleman',
+  heavy: 'kit:infantry/rifle/-/heavy/-',
+  truck: 'truck',
+  tank: 'tank',
+};
+/** Where the weapon lab puts you: at the range's firing line, nothing in the way. */
+export const HUB_LAB_SPOT: Vec2 = { x: 860, y: 1290 };
+
 /** The HQ runs without the AI (targets stand still) and without money. */
 export function hubTuning(base: Tuning): Tuning {
   return withTuning(base, { ai: { enabled: false }, economy: { enabled: false } });
@@ -62,6 +73,9 @@ export class HubDriver implements SessionDriver {
   /** Which exits are open (a choice was made at the sign). */
   private readonly open = new Set<HubExitId>();
   private pendingRole: RoleId | null = null;
+  private pendingSidearm = false;
+  private pendingSpot: Vec2 | null = null;
+  private pendingTargets: RoleId | null = null;
   private current: WorldView;
   private readonly drill: {
     spawn: (typeof HUB_ARRIVAL_SPAWNS)[number];
@@ -170,6 +184,28 @@ export class HubDriver implements SessionDriver {
   /** Swaps your class at the next step (you keep your spot). */
   setRole(roleId: RoleId): void {
     this.pendingRole = roleId;
+    this.pendingSidearm = false;
+  }
+
+  /** ([D238]) Swaps the numbers everything here runs on, mid-visit. */
+  retune(base: Tuning): void {
+    // In place: whoever holds this tuning reads the new numbers from the next tick.
+    Object.assign(this.world.tuning, hubTuning(base));
+  }
+
+  /** ([D238]) Hands you a weapon from the lab, full, the sidearm drawn if that's what it is. */
+  tryWeapon(roleId: RoleId, sidearm = false): void {
+    this.setRole(roleId);
+    this.pendingSidearm = sidearm;
+  }
+
+  /** ([D238]) Onto the range at the next step. */
+  goToLab(): void {
+    this.pendingSpot = HUB_LAB_SPOT;
+  }
+
+  setTargets(kind: LabTarget): void {
+    this.pendingTargets = LAB_TARGET_ROLE[kind];
   }
 
   get roleId(): RoleId {
@@ -179,9 +215,25 @@ export class HubDriver implements SessionDriver {
   step(input: SoldierInput, teammateActions: readonly HqAction[] = []): boolean {
     if (this.ended) return false;
     const w = this.world;
-    if (this.pendingRole) {
-      resetSoldier(w, this.liveId, { roleId: this.pendingRole });
+    if (this.pendingRole || this.pendingSpot) {
+      resetSoldier(w, this.liveId, {
+        ...(this.pendingRole ? { roleId: this.pendingRole } : {}),
+        ...(this.pendingSpot ? { position: this.pendingSpot, facing: Math.PI / 2 } : {}),
+      });
+      if (this.pendingSidearm) getSoldier(w, this.liveId)!.sidearm = true;
       this.pendingRole = null;
+      this.pendingSpot = null;
+      this.pendingSidearm = false;
+    }
+    if (this.pendingTargets) {
+      for (const t of this.targets) {
+        resetSoldier(w, t.id, {
+          roleId: this.pendingTargets,
+          position: t.home,
+          facing: -Math.PI / 2,
+        });
+      }
+      this.pendingTargets = null;
     }
     step(
       w,
