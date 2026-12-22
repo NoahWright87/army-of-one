@@ -69,5 +69,29 @@ it('cycles only legal poses and shares one pistol pose across classes', () => {
   const reconPistol = artForLoadout(recon, 'sidearm');
   const supportPistol = artForLoadout(support, 'sidearm');
   expect(reconPistol?.weapon).toBe(supportPistol?.weapon);
-  expect(loadoutLayerKeys(artForLoadout(recon, 'prone')!)?.[0]).toBe('loadout_layer_prone_ghillie');
+  expect(loadoutLayerKeys(artForLoadout(recon, 'prone')!)).toEqual([
+    'loadout_layer_prone_scoped_rifle',
+    'loadout_layer_prone_ghillie',
+  ]);
+  expect(
+    loadoutLayerKeys(
+      artForLoadout({ ...recon, armor: 'light', weapon: 'antiTankRifle' }, 'prone')!,
+    ),
+  ).toEqual([
+    'loadout_layer_prone_anti_tank_rifle',
+    'loadout_layer_prone_uniform',
+    'loadout_layer_prone_helmet',
+  ]);
+});
+
+it('selects distinct prone legwear for each Recon armor', () => {
+  const recon = startLoadout('recon');
+  const legwear = (['light', 'medium', 'ghillie'] as const).map(
+    (armor) => loadoutLayerKeys(artForLoadout({ ...recon, armor }, 'prone')!)?.[1],
+  );
+  expect(legwear).toEqual([
+    'loadout_layer_prone_uniform',
+    'loadout_layer_prone_medium',
+    'loadout_layer_prone_ghillie',
+  ]);
 });

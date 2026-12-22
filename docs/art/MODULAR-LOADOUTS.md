@@ -9,7 +9,7 @@ pixel-for-pixel in its default colors.
 | Property | Value |
 | --- | --- |
 | Source sprites | 128×128 RGBA PNG, with a common pivot at (64, 64) and +x forward |
-| Draw order | Optional prone lower body, uniform or ghillie, weapon pose, helmet |
+| Draw order | Standing uniform or ghillie, held weapon pose, helmet. Prone uses a separate arms-and-rifle pose underneath the flat torso and headgear. |
 | Weapon pose | One layer with both sleeves, hands, the held weapon and its visible details. Sidearm artwork is shared across classes. |
 | Figure scale | 100 art px per logical soldier diameter, with the existing 1.6× figure multiplier |
 | Color mask | Same-size RGB PNG. Red marks primary, green marks secondary, and blue reserves tertiary. Black preserves the underlying paint. |
@@ -18,7 +18,7 @@ pixel-for-pixel in its default colors.
 Keep the sleeve roots attached at the shoulders and let the helmet occlude arms where
 they overlap. Future reload poses can replace the whole weapon layer while keeping the
 uniform and armor registered. The loadout menu cycles primary, equipped sidearm, and
-Recon's prone pose. These are still poses for review. The battlefield continues to use
+Recon's prone pose. Prone uses a dedicated horizontal body and a slightly bent leg. Light trousers, reinforced medium trousers and leaf-covered ghillie trousers each have separate artwork. Its three rifle silhouettes share the prone arm stance. These are still poses for review. The battlefield continues to use
 the existing standing appearance selection from the recorded kit ID. Gear choices stay
 in the loadout data and UI and have no layer on the figure.
 

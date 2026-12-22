@@ -17,6 +17,7 @@ const WEAPON_POSES = [
   'revolver',
   'silenced_pistol',
 ] as const;
+const PRONE_WEAPON_ART = ['scoped_rifle', 'silenced_sniper', 'anti_tank_rifle'] as const;
 const LOADOUT_GEAR_ART = ['medkit', 'frag_grenade', 'binoculars', 'gear_placeholder'] as const;
 type WeaponArt = (typeof WEAPON_POSES)[number];
 type ArmorArt = (typeof LOADOUT_ARMOR_ART)[number];
@@ -32,17 +33,25 @@ export const LOADOUT_ICON_CANVAS = 64;
 
 export type LoadoutLayerName =
   | 'helmet_ally'
+  | 'ghillie_hood'
   | `armor_${ArmorArt}_ally`
   | `weapon_${WeaponArt}`
   | 'prone_uniform'
-  | 'prone_ghillie';
+  | 'prone_medium'
+  | 'prone_ghillie'
+  | 'prone_helmet'
+  | `prone_${(typeof PRONE_WEAPON_ART)[number]}`;
 export type LoadoutLayerKey = `loadout_layer_${LoadoutLayerName}`;
 export type PaintMaskKey = `loadout_layer_mask_${LoadoutLayerName}`;
 
 export const LOADOUT_LAYER_NAMES: readonly LoadoutLayerName[] = [
   'helmet_ally',
+  'ghillie_hood',
   'prone_uniform',
+  'prone_medium',
   'prone_ghillie',
+  'prone_helmet',
+  ...PRONE_WEAPON_ART.map((weapon) => `prone_${weapon}` as const),
   ...LOADOUT_ARMOR_ART.map((armor) => `armor_${armor}_ally` as const),
   ...WEAPON_POSES.map((weapon) => `weapon_${weapon}` as const),
 ];
@@ -54,7 +63,9 @@ export const paintMaskKey = (layer: LoadoutLayerKey): PaintMaskKey =>
 export function primaryShadeForLayer(layer: LoadoutLayerKey): number {
   return layer === 'loadout_layer_helmet_ally' ||
     layer === 'loadout_layer_armor_ghillie_ally' ||
-    layer === 'loadout_layer_prone_ghillie'
+    layer === 'loadout_layer_ghillie_hood' ||
+    layer === 'loadout_layer_prone_ghillie' ||
+    layer === 'loadout_layer_prone_helmet'
     ? 0.84
     : 1;
 }
@@ -76,15 +87,24 @@ export function loadoutLayerKeys(art: SoldierLoadoutArt): readonly LoadoutLayerK
   const armor = LOADOUT_ARMOR_ART.find((entry) => entry === art.armor);
   const weapon = WEAPON_POSES.find((entry) => entry === art.weapon);
   if (!armor || !weapon) return undefined;
+  if (art.prone) {
+    const proneWeapon = PRONE_WEAPON_ART.find((id) => id === weapon);
+    if (!proneWeapon) return undefined;
+    const arms = `loadout_layer_prone_${proneWeapon}` as const;
+    return armor === 'ghillie'
+      ? [arms, 'loadout_layer_prone_ghillie']
+      : [
+          arms,
+          armor === 'light' ? 'loadout_layer_prone_uniform' : 'loadout_layer_prone_medium',
+          'loadout_layer_prone_helmet',
+        ];
+  }
   const layers: LoadoutLayerKey[] = [];
-  if (art.prone)
-    layers.push(
-      armor === 'ghillie' ? 'loadout_layer_prone_ghillie' : 'loadout_layer_prone_uniform',
-    );
   if (armor !== 'ghillie') layers.push('loadout_layer_armor_light_ally');
   if (armor !== 'light') layers.push(`loadout_layer_armor_${armor}_ally`);
   layers.push(`loadout_layer_weapon_${weapon}`);
   if (armor !== 'ghillie') layers.push('loadout_layer_helmet_ally');
+  else if (Object.values(SIDEARM_ART).includes(weapon)) layers.push('loadout_layer_ghillie_hood');
   return layers;
 }
 
