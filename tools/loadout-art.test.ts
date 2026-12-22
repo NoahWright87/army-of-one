@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { expect, it } from 'vitest';
 import { IMAGE_ASSETS } from '../src/content/assets';
-import { LOADOUT_CANVAS, loadoutLayerKeys } from '../src/content/loadout-art';
+import {
+  LOADOUT_CANVAS,
+  artForLoadout,
+  loadoutLayerKeys,
+  previewPoses,
+} from '../src/content/loadout-art';
+import { startLoadout } from '../src/content/loadouts';
 import { paintColors, recolorPixels } from '../src/render/soldier-paint';
 
 it('reassembles the original light rifleman from the runtime layers', () => {
@@ -31,7 +37,6 @@ it('draws helmets over visible grips and uses the ghillie hood as separate headg
   expect(loadoutLayerKeys({ armor: 'ghillie', weapon: 'semi_auto_rifle' })).toEqual([
     'loadout_layer_armor_ghillie_ally',
     'loadout_layer_weapon_semi_auto_rifle',
-    'loadout_layer_hands_semi_auto_rifle',
   ]);
 });
 
@@ -52,4 +57,17 @@ it('keeps the original olive art and applies a fixed neutral palette to modular 
   recolorPixels(pixels, mask, paintColors(['navy', 'crimson'], true));
   recolorPixels(enemy, mask, paintColors(['olive', 'olive'], true));
   expect(pixels).toEqual(enemy);
+});
+
+it('cycles only legal poses and shares one pistol pose across classes', () => {
+  const infantry = startLoadout('infantry');
+  const recon = startLoadout('recon');
+  const support = startLoadout('support');
+  expect(previewPoses(infantry)).toEqual(['primary']);
+  expect(previewPoses(recon)).toEqual(['primary', 'sidearm', 'prone']);
+  expect(previewPoses(support)).toEqual(['primary', 'sidearm']);
+  const reconPistol = artForLoadout(recon, 'sidearm');
+  const supportPistol = artForLoadout(support, 'sidearm');
+  expect(reconPistol?.weapon).toBe(supportPistol?.weapon);
+  expect(loadoutLayerKeys(artForLoadout(recon, 'prone')!)?.[0]).toBe('loadout_layer_prone_ghillie');
 });

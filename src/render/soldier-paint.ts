@@ -26,6 +26,7 @@ export function recolorPixels(
   data: Uint8ClampedArray,
   mask: Uint8ClampedArray,
   colors: ReturnType<typeof paintColors>,
+  primaryShade = 1,
 ): void {
   const [primary, secondary] = colors;
   for (let i = 0; i < data.length; i += 4) {
@@ -38,7 +39,7 @@ export function recolorPixels(
     for (let channel = 0; channel < 3; channel++) {
       data[i + channel] =
         (data[i + channel]! * (total - a - b) +
-          Math.min(255, (primary?.[channel] ?? 0) * shade) * a +
+          Math.min(255, (primary?.[channel] ?? 0) * shade * primaryShade) * a +
           Math.min(255, (secondary?.[channel] ?? 0) * shade) * b) /
         total;
     }
@@ -52,11 +53,11 @@ export function drawSoldierLayers(
   target: CanvasRenderingContext2D,
   x: number,
   y: number,
-  layers: readonly { source: Layer; mask?: Layer }[],
+  layers: readonly { source: Layer; mask?: Layer; primaryShade?: number }[],
   colors: ReturnType<typeof paintColors>,
 ): void {
   let scratch: CanvasRenderingContext2D | null = null;
-  for (const { source, mask } of layers) {
+  for (const { source, mask, primaryShade } of layers) {
     if (!mask || (!colors[0] && !colors[1])) {
       target.drawImage(source, x, y);
       continue;
@@ -76,7 +77,7 @@ export function drawSoldierLayers(
     scratch.clearRect(0, 0, LOADOUT_CANVAS, LOADOUT_CANVAS);
     scratch.drawImage(source, 0, 0);
     const pixels = scratch.getImageData(0, 0, LOADOUT_CANVAS, LOADOUT_CANVAS);
-    recolorPixels(pixels.data, weights.data, colors);
+    recolorPixels(pixels.data, weights.data, colors, primaryShade);
     scratch.putImageData(pixels, 0, 0);
     target.drawImage(scratch.canvas, x, y);
   }

@@ -1,5 +1,5 @@
 import { artForLoadout, LOADOUT_FIT_PX, type SoldierLoadoutArt } from '../../content/loadout-art';
-import { loadoutFrame, paintedLegacyFrame } from './loadout-texture';
+import { loadoutFrame } from './loadout-texture';
 import type { SoldierView } from '../../sim/view';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
 /**
@@ -1519,13 +1519,6 @@ export class WorldRenderer {
       const modular = art
         ? loadoutFrame(this.scene.textures, art, s.role === 'enemy' ? 'enemy' : 'ally')
         : undefined;
-      const legacyClass =
-        !modular && s.alive && s.role !== 'enemy' && mini ? parseKit(s.roleId)?.classId : undefined;
-      const painted =
-        modular ??
-        (legacyClass && mini
-          ? paintedLegacyFrame(this.scene.textures, mini, legacyClass)
-          : undefined);
       const figureFit = modular ? LOADOUT_FIT_PX : mini ? fitPx(mini) : 0;
       const texture = scattered
         ? 'fx_blast_remains'
@@ -1605,7 +1598,7 @@ export class WorldRenderer {
       // (06-c) Only touch what changed: most soldiers in a crowd (corpses, statics, waiting
       // echoes) are still, and each setter call stores fresh numbers on the sprite.
       spr
-        .setTexture(painted?.texture.key ?? texture, painted?.name)
+        .setTexture(modular?.texture.key ?? texture, modular?.name)
         .setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
       if (spr.x !== figureX || spr.y !== figureY) spr.setPosition(figureX, figureY);
       if (spr.rotation !== figureFacing) spr.setRotation(figureFacing);

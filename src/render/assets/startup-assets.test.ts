@@ -22,7 +22,7 @@ describe('visual startup requirements', () => {
   });
 
   it('keeps the legacy soldier available when modular artwork fails to load', () => {
-    expect(STARTUP_IMAGES.some((asset) => asset.key === 'loadout_layer_body_ally')).toBe(true);
+    expect(STARTUP_IMAGES.some((asset) => asset.key === 'loadout_layer_weapon_semi_auto_rifle')).toBe(true);
     expect(missingStartupImages((key) => !key.startsWith('loadout_layer_'))).toEqual([]);
   });
 

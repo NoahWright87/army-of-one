@@ -11,7 +11,12 @@ import {
   type LoadoutSet,
 } from '../../content/loadouts';
 import { setSoldierPalette, soldierPalette } from '../../app/soldier-palette-storage';
-import { SOLDIER_COLORS, type SoldierColor } from '../../content/loadout-art';
+import {
+  previewPoses,
+  SOLDIER_COLORS,
+  type PreviewPose,
+  type SoldierColor,
+} from '../../content/loadout-art';
 import { renderPortrait } from './soldier-portrait';
 import { roleIconSvg } from '../../content/role-icons';
 import { roleDef } from '../../content/roles';
@@ -54,7 +59,12 @@ const CSS = `
 .aoo-kit .paint label { display: grid; gap: 3px; margin-top: 8px; font-size: 11px; }
 .aoo-kit .paint select { width: 100%; min-height: 33px; border: 1px solid #343c46;
   border-radius: 6px; background: #1a2026; color: inherit; font: inherit; }
-.aoo-kit .portrait { position: relative; aspect-ratio: 1;
+.aoo-kit .portrait-button { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: center; }
+.aoo-kit .portrait-button:disabled { cursor: default; }
+.aoo-kit .pose-label { display: block; margin-top: 4px; font-size: 11px; color: #d7dcd9; }
+.aoo-kit .cycle-hint { display: block; font-size: 10px; color: #a5b0a9; }
+.aoo-kit .cycle-hint[hidden] { display: none; }
+.aoo-kit .portrait { display: block; position: relative; aspect-ratio: 1;
   border: 1px solid #343c46; border-radius: 12px;
   background: radial-gradient(ellipse, #3d4231, #23291f 62%, #192018); }
 .aoo-kit .portrait :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -97,6 +107,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   >;
   let at: ClassId = CLASSES[0]!.id;
   const locked = !!opts.locked;
+  let pose: PreviewPose = 'primary';
 
   const root = el('div', `aoo-kit${locked ? ' locked' : ''}`);
   root.setAttribute('role', 'dialog');
@@ -110,13 +121,17 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   const classes = el('div', 'classes');
   const card = createRoleCard();
   const rows = el('div');
-  const portrait = el('div', 'portrait');
-  portrait.setAttribute('role', 'img');
-  portrait.setAttribute('aria-label', str('kit.preview'));
+  const poseButton = el('button', 'portrait-button');
+  poseButton.type = 'button';
+  const poseLabel = el('span', 'pose-label');
+  poseLabel.setAttribute('aria-live', 'polite');
+  const cycleHint = el('span', 'cycle-hint', str('kit.pose.cycle'));
+  const portrait = el('span', 'portrait');
+  poseButton.append(portrait, poseLabel, cycleHint);
   const equipment = el('div', 'equipment');
   const appearance = el('div', 'appearance');
   const paint = el('div', 'paint');
-  appearance.append(portrait, paint);
+  appearance.append(poseButton, paint);
   equipment.append(rows, appearance);
   const reset = el('button', 'reset', str('kit.reset'));
   reset.type = 'button';
@@ -127,6 +142,21 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   root.append(inner);
 
   const current = (): Loadout => drafts[at].loadout;
+  const updatePortrait = () => {
+    const loadout = current();
+    const poses = previewPoses(loadout);
+    if (!poses.includes(pose)) pose = 'primary';
+    poseButton.disabled = poses.length < 2;
+    cycleHint.hidden = poseButton.disabled;
+    poseLabel.textContent = str(`kit.pose.${pose}`);
+    poseButton.dataset['pose'] = pose;
+    void renderPortrait(portrait, loadout, pose);
+  };
+  poseButton.onclick = () => {
+    const poses = previewPoses(current());
+    pose = poses[(poses.indexOf(pose) + 1) % poses.length]!;
+    updatePortrait();
+  };
   const change = (d: LoadoutDraft) => {
     if (locked) return;
     drafts[at] = d;
@@ -150,6 +180,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
         b.append(el('span', '', str(c.nameKey)));
         b.onclick = () => {
           at = c.id;
+          pose = 'primary';
           render();
         };
         return b;
@@ -158,8 +189,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     const id = kitId(current());
     const cost = roleDef(id).cost;
     card.show(DEFAULT_TUNING, id, cost > 0 ? str('money.cost', { n: cost }) : str('money.free'));
-    const loadout = current();
-    void renderPortrait(portrait, loadout);
+    updatePortrait();
     const palette = soldierPalette(at);
     paint.replaceChildren(
       ...([0, 1] as const).map((slot) => {
@@ -172,7 +202,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
           const next = select.value as SoldierColor;
           const previous = soldierPalette(at);
           setSoldierPalette(at, slot === 0 ? [next, previous[1]] : [previous[0], next]);
-          void renderPortrait(portrait, current());
+          updatePortrait();
         };
         label.append(select);
         return label;

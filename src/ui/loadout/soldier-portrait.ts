@@ -3,10 +3,10 @@ import { type ImageKey } from '../../content/assets';
 import {
   artForLoadout,
   LOADOUT_CANVAS,
-  loadoutAccessoryKey,
   loadoutLayerKeys,
-  legacyPaintMaskKey,
   paintMaskKey,
+  primaryShadeForLayer,
+  type PreviewPose,
 } from '../../content/loadout-art';
 import { kitId, type Loadout } from '../../content/loadouts';
 import { optionalAssetUrl } from '../../render/assets/asset-urls';
@@ -34,25 +34,28 @@ function loadImage(key: ImageKey): Promise<HTMLImageElement | undefined> {
   return pending;
 }
 
-export async function renderPortrait(portrait: HTMLElement, loadout: Loadout): Promise<void> {
+export async function renderPortrait(
+  portrait: HTMLElement,
+  loadout: Loadout,
+  pose: PreviewPose,
+): Promise<void> {
   const request = Symbol();
   portraits.set(portrait, request);
-  const art = artForLoadout(loadout);
+  const art = artForLoadout(loadout, pose);
   const layers = art && loadoutLayerKeys(art);
-  const accessory = loadoutAccessoryKey(art?.accessory);
   if (layers) {
     const sources = await Promise.all(
-      (accessory ? [accessory, ...layers] : layers).map(async (key) => {
+      layers.map(async (key) => {
         const mask = paintMaskKey(key);
         const [source, weights] = await Promise.all([
           loadImage(key),
           mask ? loadImage(mask) : undefined,
         ]);
-        return { source, mask: weights, optional: key === accessory };
+        return { source, mask: weights, primaryShade: primaryShadeForLayer(key) };
       }),
     );
     if (portraits.get(portrait) !== request) return;
-    if (sources.every((layer) => layer.source || layer.optional)) {
+    if (sources.every((layer) => layer.source)) {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = LOADOUT_CANVAS;
       const context = canvas.getContext('2d');
@@ -61,7 +64,9 @@ export async function renderPortrait(portrait: HTMLElement, loadout: Loadout): P
           context,
           0,
           0,
-          sources.flatMap(({ source, mask }) => (source ? [{ source, mask }] : [])),
+          sources.flatMap(({ source, mask, primaryShade }) =>
+            source ? [{ source, mask, primaryShade }] : [],
+          ),
           paintColors(soldierPalette(loadout.classId)),
         );
         portrait.replaceChildren(canvas);
@@ -70,27 +75,7 @@ export async function renderPortrait(portrait: HTMLElement, loadout: Loadout): P
     }
   }
   const fallback = pilotMiniature(kitId(loadout));
-  const maskKey = fallback && legacyPaintMaskKey(fallback);
-  const [image, mask] = await Promise.all([
-    fallback ? loadImage(fallback) : undefined,
-    maskKey ? loadImage(maskKey) : undefined,
-  ]);
-  if (portraits.get(portrait) !== request) return;
-  if (image && mask) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = LOADOUT_CANVAS;
-    const context = canvas.getContext('2d');
-    if (context) {
-      drawSoldierLayers(
-        context,
-        0,
-        0,
-        [{ source: image, mask }],
-        paintColors(soldierPalette(loadout.classId)),
-      );
-      portrait.replaceChildren(canvas);
-      return;
-    }
-  }
-  portrait.replaceChildren(...(image ? [image.cloneNode()] : []));
+  const image = fallback ? await loadImage(fallback) : undefined;
+  if (portraits.get(portrait) === request)
+    portrait.replaceChildren(...(image ? [image.cloneNode()] : []));
 }

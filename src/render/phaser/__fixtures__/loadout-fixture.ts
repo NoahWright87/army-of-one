@@ -21,7 +21,7 @@ const pilots = [
   ['Light / Cycling', 'light', 'semi_auto_rifle', 'live'],
   ['Light / Drum', 'light', 'drum_smg', 'echo'],
   ['Light / Assault', 'light', 'assault_rifle', 'enemy'],
-  ['Rifle / Medkit', 'medium', 'semi_auto_rifle', 'live'],
+  ['Rifle / Medium', 'medium', 'semi_auto_rifle', 'live'],
   ['Medium / Drum', 'medium', 'drum_smg', 'echo'],
   ['Medium / Assault', 'medium', 'assault_rifle', 'enemy'],
   ['Heavy / Rifle', 'heavy', 'semi_auto_rifle', 'live'],
@@ -60,10 +60,7 @@ export function loadoutGalleryView(tick: Tick): WorldView {
     maxHp: 100,
     alive: true,
     leadIn: false,
-    loadoutArt:
-      index === 0
-        ? riflemanArt
-        : { armor, weapon, ...(index === 3 ? { accessory: 'medkit' } : {}) },
+    loadoutArt: index === 0 ? riflemanArt : { armor, weapon },
   }));
 
   return {
