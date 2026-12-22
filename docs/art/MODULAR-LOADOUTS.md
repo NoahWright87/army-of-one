@@ -28,11 +28,11 @@ that the catalog can store independently of class and item IDs.
 | Catalog field | Pilot artwork IDs |
 | --- | --- |
 | Armor | `light`, `medium`, `heavy`, `ghillie` |
-| Held weapon | `semi_auto_rifle`, `drum_smg`, `assault_rifle`, `shield` |
+| Held weapon | `semi_auto_rifle`, `drum_smg`, `assault_rifle`, `shield`, `scoped_rifle` |
 | Visible accessory | `medkit` |
 | Equipment icon | `medkit`, `frag_grenade`, `binoculars`, `gear_placeholder` |
 
-The loadout menu and battlefield share `artForLoadout`. Rifle, SMG and shield loadouts
+The loadout menu and battlefield share `artForLoadout`. Rifle, SMG, shield and sniper loadouts
 use the modular layers, and medkits add a visible pack. The SMG uses the available drum
 sprite. Weapons without modular art keep their original full figure. Recorded soldiers
 derive art from their recorded kit ID. Soldier views may provide an explicit

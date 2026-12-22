@@ -27,7 +27,7 @@ const pilots = [
   ['Heavy / Rifle', 'heavy', 'semi_auto_rifle', 'live'],
   ['Heavy / Drum', 'heavy', 'drum_smg', 'echo'],
   ['Heavy / Assault', 'heavy', 'assault_rifle', 'enemy'],
-  ['Ghillie', 'ghillie', 'semi_auto_rifle', 'live'],
+  ['Ghillie', 'ghillie', 'scoped_rifle', 'live'],
   ['Shield', 'heavy', 'shield', 'echo'],
   ['Missing art', 'medium', 'pending', 'enemy'],
 ] as const;

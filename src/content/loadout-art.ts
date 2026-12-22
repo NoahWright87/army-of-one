@@ -7,6 +7,7 @@ export const LOADOUT_WEAPON_ART = [
   'drum_smg',
   'assault_rifle',
   'shield',
+  'scoped_rifle',
 ] as const;
 export const LOADOUT_GEAR_ART = [
   'medkit',
@@ -22,6 +23,7 @@ const HANDS_ART = [
   'semi_auto_rifle',
   'drum_smg',
   'assault_rifle',
+  'scoped_rifle',
 ] as const satisfies readonly WeaponArt[];
 const ACCESSORY_ART = ['medkit'] as const;
 type HandsArt = (typeof HANDS_ART)[number];
@@ -96,6 +98,7 @@ const WEAPON_ART_BY_LOADOUT: Partial<Record<WeaponId, WeaponArt>> = {
   rifle: 'semi_auto_rifle',
   smg: 'drum_smg',
   shield: 'shield',
+  sniper: 'scoped_rifle',
 };
 
 /** Unsupported weapons keep their original full-figure sprite. */
