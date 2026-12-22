@@ -1373,6 +1373,29 @@ export const STRINGS = {
   'hub.label.d600': '600',
   'hub.back': '← HQ',
 
+  // Soldier lab (?scene=soldier-lab)
+  'soldierLab.title': 'Soldier lab',
+  'soldierLab.back': '← HQ',
+  'soldierLab.pose': 'Pose',
+  'soldierLab.pose.standing': 'Standing',
+  'soldierLab.pose.prone': 'Prone',
+  'soldierLab.gear': 'Gear',
+  'soldierLab.vest': 'Vest',
+  'soldierLab.weapon': 'Rifle',
+  'soldierLab.helmet': 'Helmet',
+  'soldierLab.view': 'View',
+  'soldierLab.view.orbit': '3D',
+  'soldierLab.view.overhead': 'From above',
+  'soldierLab.sprite': 'Sprite',
+  'soldierLab.gameSize': 'In-game size',
+  'soldierLab.layers': 'Layers',
+  'soldierLab.layer.body': 'Body',
+  'soldierLab.layer.vest': 'Vest',
+  'soldierLab.layer.weapon': 'Arms + rifle',
+  'soldierLab.layer.helmet': 'Helmet',
+  'soldierLab.export': 'Save layers',
+  'soldierLab.credits': 'Made with',
+
   // Text lab (?scene=textlab)
   'textlab.title': 'Text lab',
   'textlab.hint':
