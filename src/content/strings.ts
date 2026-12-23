@@ -1552,6 +1552,7 @@ export const STRINGS = {
   'hub.btn.new': 'New campaign',
   'hub.btn.watch': '▶ {label}',
   'hub.btn.arena': 'Arena',
+  'hub.btn.soldierlab': 'Soldier lab',
   'hub.btn.textlab': 'Text lab',
   'hub.btn.editor': 'Map editor',
   'hub.btn.world': 'World map',

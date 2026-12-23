@@ -341,6 +341,7 @@ export function startHub(deps: HubDeps): void {
           buttons: [
             { label: str('hub.btn.weapons'), run: () => openLab() },
             { label: str('hub.btn.arena'), run: () => go({ scene: 'arena' }) },
+            { label: str('hub.btn.soldierlab'), run: () => go({ scene: 'soldier-lab' }) },
             { label: str('hub.btn.textlab'), run: () => go({ scene: 'textlab' }) },
             { label: str('hub.btn.editor'), run: () => go({ scene: 'editor' }) },
             { label: str('hub.btn.world'), run: () => go({ scene: 'world' }) },
