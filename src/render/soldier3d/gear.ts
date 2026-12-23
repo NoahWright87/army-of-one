@@ -5,12 +5,14 @@
 import {
   BoxGeometry,
   CylinderGeometry,
+  DoubleSide,
   ExtrudeGeometry,
   Group,
   LatheGeometry,
   Mesh,
   MeshLambertMaterial,
   Shape,
+  TorusGeometry,
   Vector2,
   Vector3,
   type BufferGeometry,
@@ -42,6 +44,9 @@ export const PAINT = {
   steel: { color: 0x666d74 },
   stock: { color: 0x6b5a3a },
   glass: { color: 0x7fa6b8 },
+  brass: { color: 0xc09a45 },
+  rocket: { color: 0x59613f },
+  hot: { color: 0xc8642e },
 } as const satisfies Record<string, Paint>;
 
 /** The name a part of `gear.glb` gives its material. */
@@ -145,6 +150,139 @@ function buildRifle(): Gun {
   };
 }
 
+// Simple stand-ins, like the rifle, drawn to read from above.
+
+function buildShotgun(): Gun {
+  const shell = box([0.055, 0.03, 0.03], [0.09, -0.05, 0], PAINT.hot);
+  const object = new Group();
+  object.add(
+    box([0.2, 0.09, 0.05], [-0.16, -0.035, 0], PAINT.wood),
+    box([0.2, 0.06, 0.055], [0.05, 0.01, 0], PAINT.gunmetal),
+    shell,
+    tube(0.026, 0.14, 0.45, 0.025, PAINT.steel),
+    tube(0.02, 0.14, 0.38, -0.015, PAINT.gunmetal),
+    box([0.13, 0.055, 0.075], [0.25, -0.012, 0], PAINT.wood),
+  );
+  return {
+    object,
+    magazine: shell,
+    muzzle: 0.45,
+    trigger: TRIGGER_HAND,
+    support: underneath(0.23, -0.03),
+    reload: magazineGrip(0.09, -0.08),
+  };
+}
+
+function buildMachineGun(): Gun {
+  const magazine = new Group();
+  magazine.add(box([0.15, 0.13, 0.12], [0.07, -0.03, -0.1], PAINT.stock));
+  // The belt, over the top where it shows.
+  for (let i = 0; i < 4; i++)
+    magazine.add(box([0.018, 0.022, 0.085], [0.025 + i * 0.03, 0.045, -0.055], PAINT.brass));
+  const object = new Group();
+  object.add(
+    box([0.19, 0.09, 0.06], [-0.17, -0.02, 0], PAINT.black),
+    box([0.29, 0.085, 0.085], [0.07, 0.005, 0], PAINT.gunmetal),
+    magazine,
+    tube(0.036, 0.2, 0.42, 0.015, PAINT.steel),
+    tube(0.019, 0.42, 0.6, 0.015, PAINT.gunmetal),
+    tube(0.028, 0.56, 0.61, 0.015, PAINT.black),
+  );
+  for (const side of [-1, 1]) {
+    const leg = box([0.2, 0.018, 0.022], [0.47, -0.02, side * 0.075], PAINT.black);
+    leg.rotation.y = -side * 0.75;
+    object.add(leg);
+  }
+  return {
+    object,
+    magazine,
+    muzzle: 0.61,
+    trigger: TRIGGER_HAND,
+    support: underneath(0.26, -0.03),
+    reload: { ...magazineGrip(0.07, -0.1), at: v(0.07, -0.09, -0.12), pull: v(0, -0.08, -0.12) },
+  };
+}
+
+/** On the shoulder; the rocket goes in at the front, where the left hand reaches. */
+function buildBazooka(): Gun {
+  const magazine = new Group();
+  magazine.add(
+    tube(0.036, 0.36, 0.56, 0.085, PAINT.rocket),
+    tube(0.02, 0.55, 0.62, 0.085, PAINT.hot),
+  );
+  const object = new Group();
+  object.add(
+    tube(0.055, -0.5, 0.45, 0.085, PAINT.rocket),
+    tube(0.07, -0.54, -0.44, 0.085, PAINT.black),
+    tube(0.065, 0.4, 0.47, 0.085, PAINT.black),
+    box([0.03, 0.09, 0.035], [0, -0.01, 0], PAINT.wood),
+    box([0.06, 0.07, 0.03], [0.12, 0.13, -0.07], PAINT.black),
+    magazine,
+  );
+  return {
+    object,
+    magazine,
+    muzzle: 0.62,
+    trigger: TRIGGER_HAND,
+    support: underneath(0.23, 0.01),
+    reload: { ...magazineGrip(0.5, 0.04), pull: v(0.1, 0, 0) },
+  };
+}
+
+function buildFlamethrower(): Gun {
+  const magazine = tube(0.05, 0.03, 0.22, -0.07, PAINT.hot);
+  const object = new Group();
+  object.add(
+    box([0.16, 0.08, 0.05], [-0.14, -0.03, 0], PAINT.black),
+    box([0.14, 0.06, 0.06], [0.03, 0.01, 0], PAINT.gunmetal),
+    magazine,
+    tube(0.026, 0.1, 0.46, 0.025, PAINT.steel),
+    tube(0.045, 0.42, 0.53, 0.025, PAINT.black),
+    tube(0.028, 0.53, 0.55, 0.025, PAINT.hot),
+    tube(0.018, -0.3, 0.05, 0.06, PAINT.black),
+  );
+  return {
+    object,
+    magazine,
+    muzzle: 0.55,
+    trigger: TRIGGER_HAND,
+    support: underneath(0.3, -0.01),
+    reload: magazineGrip(0.12, -0.13),
+  };
+}
+
+/** The left hand holds the shield up in front, the right a pistol past its edge. */
+function buildShield(): Gun {
+  const object = new Group();
+  const plate = painted(
+    new CylinderGeometry(0.62, 0.62, 0.95, 20, 1, true, Math.PI / 2 - 0.55, 1.1),
+    PAINT.steel,
+  );
+  (plate.material as MeshLambertMaterial).side = DoubleSide;
+  plate.position.set(-0.26, -0.3, -0.12);
+  const rim = painted(new TorusGeometry(0.62, 0.02, 6, 24, 1.1), PAINT.black);
+  rim.rotation.x = Math.PI / 2;
+  rim.rotation.z = -0.55;
+  rim.position.set(-0.26, 0.175, -0.12);
+  const magazine = box([0.03, 0.07, 0.025], [-0.01, -0.06, 0], PAINT.metal);
+  object.add(
+    plate,
+    rim,
+    box([0.02, 0.16, 0.02], [0.27, -0.02, -0.16], PAINT.black),
+    box([0.03, 0.09, 0.03], [-0.01, -0.03, 0], PAINT.black),
+    magazine,
+    box([0.17, 0.038, 0.034], [0.06, 0.03, 0], PAINT.gunmetal),
+  );
+  return {
+    object,
+    magazine,
+    muzzle: 0.38,
+    trigger: TRIGGER_HAND,
+    support: { at: v(0.25, 0, -0.16), fingers: v(0.6, 0.1, 0.75), palm: v(1, 0, -0.2) },
+    reload: magazineGrip(-0.01, -0.1),
+  };
+}
+
 /** Everything there is to hold or wear. `file` is the scene of `gear.glb`. */
 export function buildGear(file: Object3D): {
   guns: Record<GunId, Gun>;
@@ -174,6 +312,11 @@ export function buildGear(file: Object3D): {
   return {
     guns: {
       rifle: buildRifle(),
+      shotgun: buildShotgun(),
+      mg: buildMachineGun(),
+      bazooka: buildBazooka(),
+      flamethrower: buildFlamethrower(),
+      shield: buildShield(),
       carbine: gun('carbine', {
         muzzle: 0.47,
         trigger: TRIGGER_HAND,

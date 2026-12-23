@@ -8,8 +8,8 @@ one paint mask per layer, plus `<pose>_<armor>_all` (the layers stacked) and `<p
 drawn in one go). It fails if the stack is missing parts of the whole. It uses your installed Chrome;
 set `CHROME_PATH` if it isn't found.
 
-**Nothing here is in the battle yet.** The body is a flat-colored mannequin and the gear is made of
-simple shapes: they are for judging pose, size and layering before any texture work.
+The game can draw these soldiers in battle: see **In the game** below. The body is a flat-colored
+mannequin and the gear is made of simple shapes, a foundation for textures to go on later.
 
 ## How it fits together
 
@@ -50,6 +50,36 @@ or moves with the chest (`carry`). Pistol, sword and similar clips play with emp
 
 Layers are stacked in a fixed order, which suits an upright soldier. In clips that turn him over
 (Roll, Death01, swimming), use the whole-soldier sheet.
+
+`Go_Prone` and `Stand_Up` are not from the pack: they are blended between our own poses
+(`dropPose` in `soldier-poses.ts`), with a kneel and a dive on the way.
+
+## In the game
+
+F2 (the gear on a phone) → **Soldiers**: old or 3D art, 24 / 12 / 8 frames a second, high or low
+detail, and each army's colors. Changes show at once. 3D is on by default in preview builds only.
+
+`npm run bake:soldiers` renders what `src/content/soldier-pack.ts` lists into `assets/soldiers/`
+(`--only <sheet>` for some of them, `--preview dir` to also get them in color) and prints how big
+each sheet is. **Run it again after changing a pose, the gear or an action.**
+
+- **Pieces.** Legs and upper body are separate pictures. The chest is pinned in place, so any frame
+  of the legs fits any frame of the arms: reloading on the run needs no pictures of its own.
+  Sprinting and going prone move everything, so there each piece is rendered per frame.
+- **Files.** `wear_<armor>` has the body, vest and helmet; `arms_<armor>_<gun>` has the arms with
+  the gun (one piece, because the arms' shape depends on the gun). Frames are trimmed, equal ones
+  are stored once, and a sheet has 32 colors. Its pixels are color numbers and the palette is in
+  `pack.json`, with how much of each color is army paint, so painting an army changes 32 numbers.
+- **Loading.** `src/render/soldier-pack/soldier-art.ts` loads a look when a soldier wearing it turns
+  up, paints and stacks it once, and draws the old art until it is ready.
+- **Which picture.** `motion.ts` works it out from speed, facing, shots and stance. It only reads the
+  battle. Walking sideways uses the standing pose (no strafing clips yet); backing away plays the
+  steps in reverse.
+- **Still the old art:** Grenadiers, enemies with Molotovs, Mortars, vehicles, and the pictures in menus.
+
+Measured with 200 running soldiers in 10 looks, in a container without a graphics card: 0.2 ms a
+frame to place them with the old art, 0.5 to 0.7 ms with this. Textures: 26 MB at 12 fps, 44 MB at
+24, 7 MB at 12 with low detail. The debug overlay (F2 → Debug) shows the current number.
 
 ## Army colors
 
@@ -98,7 +128,8 @@ each gun says where its magazine is. `--actions` renders them for both still pos
 `gear.glb` holds a carbine, SMG and sniper rifle from Quaternius's Ultimate Gun Pack and the helmet of
 the SWAT character from his Ultimate Modular Men (both CC0), scaled to fit, with loose magazines split off.
 They came from copies at `github.com/sudarsan2507-hue/last_ligth` and `github.com/ncpawlak/streetlawgame`.
-The service rifle, the other headgear and all the armor are simple shapes made in code. A standing soldier with the
+The service rifle, shotgun, machine gun, bazooka, flamethrower, shield, the other headgear and all the
+armor are simple shapes made in code. A standing soldier with the
 sniper rifle needs a 192×192 canvas; the other guns fit in 128×128.
 
 ## The body

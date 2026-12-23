@@ -31,9 +31,11 @@ import {
   type SoldierActionId,
 } from '../../content/soldier-actions';
 import type { ArmorId, GunId, HelmetId } from '../../content/soldier-gear';
-import { SOLDIER_CLIPS, type SoldierClipId } from '../../content/soldier-clips';
+import { OWN_CLIPS, SOLDIER_CLIPS, type SoldierClipId } from '../../content/soldier-clips';
 import {
+  DROP_SECONDS,
   SOLDIER_POSES,
+  dropPose,
   type Facing,
   type LegPose,
   type SoldierPose,
@@ -97,6 +99,7 @@ export class SoldierRig {
   private readonly clips = new Map<string, Clip>();
   /** Where the rifle sits relative to the chest joint when standing. */
   private readonly carry = new Vector3();
+  private readonly standingChest = new Vector3();
 
   static async load(): Promise<SoldierRig> {
     const loader = new GLTFLoader();
@@ -156,7 +159,8 @@ export class SoldierRig {
         }),
       });
     this.apply(SOLDIER_POSES.standing);
-    this.carry.copy(vec(SOLDIER_POSES.standing.gun.at)).sub(this.at('spine_03'));
+    this.standingChest.copy(this.at('spine_03'));
+    this.carry.copy(vec(SOLDIER_POSES.standing.gun.at)).sub(this.standingChest);
   }
 
   /**
@@ -315,16 +319,27 @@ export class SoldierRig {
   }
 
   clipSeconds(id: SoldierClipId): number {
+    if (OWN_CLIPS.includes(id)) return DROP_SECONDS;
     return this.clip(id).seconds;
   }
 
-  /** Strike the pose a clip has at `seconds`, with both hands on the rifle if `armed`. */
+  /**
+   * Strike the pose a clip has at `seconds`, with both hands on the rifle if `armed`. `pinned`
+   * keeps everything above the hips exactly where standing has it, so one set of upper bodies
+   * fits every frame of the legs.
+   */
   applyClip(
     id: SoldierClipId,
     seconds: number,
     armed: boolean,
     action?: { id: SoldierActionId; at: number },
+    pinned = false,
   ): void {
+    if (OWN_CLIPS.includes(id)) {
+      const progress = seconds / DROP_SECONDS;
+      this.apply(dropPose(id === 'Go_Prone' ? progress : 1 - progress), action);
+      return;
+    }
     this.reset();
     const clip = this.clip(id);
     const time = Math.min(Math.max(seconds, 0), clip.seconds);
@@ -333,10 +348,19 @@ export class SoldierRig {
       if (part === 'quaternion') bone.quaternion.normalize();
     }
     this.root.updateMatrixWorld(true);
+    if (pinned) this.pinChest();
     if (armed)
       this.carryGun(SOLDIER_CLIPS[id].rifle === 'aim', action && actionAt(action.id, action.at));
     this.wearHelmet(this.turnOf('Head'));
     this.root.updateMatrixWorld(true);
+  }
+
+  /** Shift the body so the chest is where the standing pose has it, seen from above. */
+  private pinChest(): void {
+    const { chest, head } = SOLDIER_POSES.standing;
+    this.setTorso(this.turnOf('pelvis'), facingTurn(chest), facingTurn(head));
+    const off = this.standingChest.clone().sub(this.at('spine_03')).setY(0);
+    this.place('pelvis', this.at('pelvis').add(off));
   }
 
   private carryGun(aim: boolean, action?: ActionMoment): void {
@@ -487,6 +511,23 @@ export class SoldierRig {
     this.helmet.position
       .copy(this.at('Head'))
       .add(new Vector3(0.015, 0.125, 0).applyQuaternion(head));
+  }
+
+  /** Turn a soldier who has fallen so his head points ahead, with his middle at the origin. */
+  layOut(): void {
+    const [head, hips] = [this.at('Head'), this.at('pelvis')];
+    this.root.rotation.y = Math.atan2(head.z - hips.z, head.x - hips.x);
+    this.root.updateMatrixWorld(true);
+    const middle = this.at('spine_02');
+    this.root.position.set(-middle.x, 0, -middle.z);
+    this.root.updateMatrixWorld(true);
+  }
+
+  /** Undo `layOut`. */
+  standUpright(): void {
+    this.root.rotation.y = 0;
+    this.root.position.set(0, 0, 0);
+    this.root.updateMatrixWorld(true);
   }
 
   /** World position of a joint, for checks and (later) pose handles. */

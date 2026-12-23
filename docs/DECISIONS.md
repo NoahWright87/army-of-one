@@ -1442,6 +1442,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
+- **[Q78] 3D soldiers in battle, to look at (2026-12).** Behind a setting (F2 → Soldiers), on by
+  default in preview builds only. First guesses: (1) a prone or fallen soldier is drawn at his true
+  size, about twice as long as the old art; hits are unchanged; (2) enemies' armor by role
+  (`ROLE_LOOK` in `src/content/soldier-pack.ts`): Machine Gunner, Flamethrower and Shield heavy, SMG,
+  Scout and Medic light, Sniper ghillie, the rest medium; (3) a Sniper always shows the rifle, also
+  while using the pistol; (4) army colors are one set per side, not per class.
 - **[Q77] Loadout details for the owner (PHASE27).** Built as first guesses:
   (1) who may carry which weapon and gear (`src/content/loadouts.ts`);
   (2) all class, armor and gear numbers (`tuning.loadout`) and magazine sizes (`tuning.magazine`);
@@ -1814,4 +1820,5 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q69] Basic training teaches the old auto mounting (PHASE20).** R5/R7 still work (training
   players are manual now, so they must press Z to mount); the lessons need rewriting for stances
   ([D160]: "we'll fix it later").
-- **[Q70] A prone soldier looks standing (PHASE20).** The sprite doesn't change with stance yet.
+- **[Q70] A prone soldier looks standing (PHASE20).** The old sprite doesn't change with stance; the
+  3D one ([Q78]) lies down.

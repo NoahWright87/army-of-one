@@ -1,5 +1,15 @@
 /** What the lab can put on a soldier. Shapes and hand positions are in render/soldier3d/. */
-export const GUN_IDS = ['rifle', 'carbine', 'smg', 'sniper'] as const;
+export const GUN_IDS = [
+  'rifle',
+  'carbine',
+  'smg',
+  'sniper',
+  'shotgun',
+  'mg',
+  'bazooka',
+  'flamethrower',
+  'shield',
+] as const;
 export type GunId = (typeof GUN_IDS)[number];
 
 export const HELMET_IDS = ['beret', 'cutaway', 'ridged', 'hood', 'pot', 'riot'] as const;

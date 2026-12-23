@@ -3,6 +3,7 @@
  * (product owner). Defaults are our best guess; the F2 panel changes and persists them.
  */
 import { str } from '../../content/strings';
+import { ARMY_PRESET_IDS, type ArmyPresetId } from '../../content/army-colors';
 import type { SettingDef, SettingsStore } from './registry';
 
 export type ShowMode = 'off' | 'active' | 'always';
@@ -53,6 +54,14 @@ export interface DisplaySettings {
   cameraLookAhead: string;
   /** (06-a) How far ahead the camera looks, in world units. */
   cameraLookAheadDistance: number;
+  /** 'baked': soldiers rendered from the 3D model (src/render/soldier-pack). 'painted': the old art. */
+  soldierArt: string;
+  /** Pictures per second in their animations ('24', '12', '8'): fewer take less memory. */
+  soldierFps: string;
+  /** Size of those pictures ('1' or '0.5'). */
+  soldierSize: string;
+  soldierOurs: ArmyPresetId;
+  soldierTheirs: ArmyPresetId;
 }
 
 export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
@@ -86,6 +95,11 @@ export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
   fogOfWar: 'display.fogOfWar',
   cameraLookAhead: 'display.cameraLookAhead',
   cameraLookAheadDistance: 'display.cameraLookAheadDistance',
+  soldierArt: 'soldiers.art',
+  soldierFps: 'soldiers.fps',
+  soldierSize: 'soldiers.size',
+  soldierOurs: 'soldiers.ours',
+  soldierTheirs: 'soldiers.theirs',
 };
 
 const showOptions = [
@@ -94,13 +108,65 @@ const showOptions = [
   { value: 'always', label: str('settings.show.always') },
 ];
 
-export function displaySettingDefs(): SettingDef[] {
+/** `preview`: a build for trying things out, where the 3D soldiers are on by default. */
+export function displaySettingDefs(preview = false): SettingDef[] {
   const D = 'settings.group.display';
   const C = 'settings.group.camera';
   const A = 'settings.group.audio';
   const G = 'settings.group.debug';
+  const S = 'settings.group.soldiers';
   const id = SETTING_IDS;
+  const armies = ARMY_PRESET_IDS.map((a) => ({ value: a, label: str(`soldierLab.colors.${a}`) }));
   return [
+    {
+      id: id.soldierArt,
+      group: S,
+      label: str('settings.soldierArt'),
+      type: 'choice',
+      default: preview ? 'baked' : 'painted',
+      options: (['baked', 'painted'] as const).map((v) => ({
+        value: v,
+        label: str(`settings.soldierArt.${v}`),
+      })),
+    },
+    {
+      id: id.soldierFps,
+      group: S,
+      label: str('settings.soldierFps'),
+      type: 'choice',
+      default: '12',
+      options: ['24', '12', '8'].map((v) => ({
+        value: v,
+        label: str('settings.soldierFps.x', { x: v }),
+      })),
+    },
+    {
+      id: id.soldierSize,
+      group: S,
+      label: str('settings.soldierSize'),
+      type: 'choice',
+      default: '1',
+      options: (['1', '0.5'] as const).map((v) => ({
+        value: v,
+        label: str(`settings.soldierSize.${v}`),
+      })),
+    },
+    {
+      id: id.soldierOurs,
+      group: S,
+      label: str('settings.soldierOurs'),
+      type: 'choice',
+      default: 'olive',
+      options: armies,
+    },
+    {
+      id: id.soldierTheirs,
+      group: S,
+      label: str('settings.soldierTheirs'),
+      type: 'choice',
+      default: 'grey',
+      options: armies,
+    },
     {
       id: id.echoLabels,
       group: D,

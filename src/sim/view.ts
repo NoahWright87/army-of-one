@@ -103,6 +103,10 @@ export interface SoldierView {
   healing?: boolean;
   /** (PHASE26) On fire, 0..1; absent: not. */
   burning?: number;
+  /** Lying down, or on the way there (any soldier; presentation only). */
+  prone?: true;
+  /** Changing magazines: 0..1 (any soldier but an echo, whose reload is only an event). */
+  reloading?: number;
   /** (07-c) Grenadier winding up a throw: 0..1 of the ring ([D37]). */
   windup?: number;
   /** (07-c) While winding up: the aimed throw distance (where the ring's throw would land). */

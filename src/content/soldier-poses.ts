@@ -96,3 +96,92 @@ export const SOLDIER_POSES: Record<SoldierPoseId, SoldierPose> = {
     layers: ['weapon', 'body', 'vest', 'helmet'],
   },
 };
+
+/** Going prone: down on one knee, then forward onto the elbows. Standing up is the same, reversed. */
+const KNEEL: SoldierPose = {
+  ...SOLDIER_POSES.standing,
+  pelvis: { at: [-0.2, 0.5, 0], up: [0.35, 1, 0], front: [0.95, -0.2, 0.3] },
+  chest: { up: [0.55, 0.9, 0], front: [0.85, -0.45, 0.35] },
+  head: { up: [0.2, 1, 0], front: [1, -0.15, 0] },
+  gun: { at: [0.24, 0.9, 0.16], forward: [1, 0, 0] },
+  legs: {
+    left: {
+      ankle: [0.12, 0.09, -0.16],
+      knee: [1, 0.2, -0.2],
+      toe: [1, -0.2, 0],
+      instep: [0, 1, 0],
+    },
+    right: {
+      ankle: [-0.6, 0.12, 0.15],
+      knee: [0.7, -0.6, 0.2],
+      toe: [-0.3, -1, 0.1],
+      instep: [-1, 0.3, 0],
+    },
+  },
+};
+const DIVE: SoldierPose = {
+  ...SOLDIER_POSES.prone,
+  pelvis: { at: [-0.36, 0.32, -0.02], up: [1, 0.35, 0.04], front: [0.35, -1, 0.05] },
+  chest: { up: [0.95, 0.4, 0.03], front: [0.4, -0.95, 0.05] },
+  head: { up: [0.3, 1, 0], front: [1, -0.25, 0] },
+  gun: { at: [0.34, 0.5, 0.11], forward: [1, 0, 0] },
+  legs: {
+    left: {
+      ankle: [-0.8, 0.12, -0.2],
+      knee: [0.5, -0.8, -0.3],
+      toe: [-0.6, -0.8, -0.2],
+      instep: [-0.4, -0.7, -0.2],
+    },
+    right: {
+      ankle: [-0.95, 0.12, 0.18],
+      knee: [0.3, -0.7, 0.6],
+      toe: [-0.75, -0.5, 0.3],
+      instep: [-0.3, -0.7, 0.3],
+    },
+  },
+};
+const DROP: readonly (readonly [at: number, pose: SoldierPose])[] = [
+  [0, SOLDIER_POSES.standing],
+  [0.4, KNEEL],
+  [0.75, DIVE],
+  [1, SOLDIER_POSES.prone],
+];
+/** How long going prone takes when nothing else sets the pace. */
+export const DROP_SECONDS = 0.6; // TUNE
+
+/** The pose part way (0 to 1) from standing to prone. */
+export function dropPose(progress: number): SoldierPose {
+  const at = Math.min(1, Math.max(0, progress));
+  const next = Math.max(
+    1,
+    DROP.findIndex(([t]) => t >= at),
+  );
+  const [t0, a] = DROP[next - 1]!;
+  const [t1, b] = DROP[next]!;
+  return blendPose(a, b, (at - t0) / (t1 - t0));
+}
+
+function blendPose(a: SoldierPose, b: SoldierPose, blend: number): SoldierPose {
+  if (blend <= 0) return a;
+  if (blend >= 1) return b;
+  const mix = (from: unknown, to: unknown): unknown => {
+    if (typeof from === 'number') return from + ((to as number) - from) * blend;
+    if (Array.isArray(from)) return from.map((v, i) => mix(v, (to as unknown[])[i]));
+    return Object.fromEntries(
+      Object.entries(from as object).map(([k, v]) => [
+        k,
+        mix(v, (to as Record<string, unknown>)[k]),
+      ]),
+    );
+  };
+  const parts = ({ pelvis, chest, head, gun, elbows, legs }: SoldierPose) => ({
+    pelvis,
+    chest,
+    head,
+    gun,
+    elbows,
+    legs,
+  });
+  const { canvas, pivot, layers } = blend < 0.5 ? a : b;
+  return { canvas, pivot, layers, ...(mix(parts(a), parts(b)) as ReturnType<typeof parts>) };
+}

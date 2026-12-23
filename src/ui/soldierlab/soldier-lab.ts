@@ -751,6 +751,15 @@ export class SoldierLab {
 
   // --- Making sprites ---
 
+  /** Lend the soldier to the bake tool, and take him back as he was. */
+  withRig<T>(use: (rig: SoldierRig, sprites: SoldierSpriteRenderer) => T): T {
+    try {
+      return use(this.rig, this.sprites);
+    } finally {
+      this.refresh();
+    }
+  }
+
   /** Run something slow. The rig is shared, so nothing else may move it until this is done. */
   private async work(job: () => Promise<void>): Promise<void> {
     this.controls.disabled = true;

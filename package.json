@@ -22,6 +22,7 @@
     "bench": "tsx tools/bench.ts",
     "gen": "tsx tools/gen-cli.ts",
     "arena": "tsx tools/arena-cli.ts",
+    "bake:soldiers": "tsx tools/bake-soldiers.ts",
     "render:soldiers": "tsx tools/render-soldiers.ts"
   },
   "devDependencies": {

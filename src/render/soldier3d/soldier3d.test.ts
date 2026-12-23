@@ -3,8 +3,13 @@ import { PlaneGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PAINT_WHITE, paintArmy } from '../../content/army-colors';
 import { SOLDIER_ACTION_IDS, actionAt, actionSeconds } from '../../content/soldier-actions';
-import { SOLDIER_CLIP_IDS, frameTimes, sheetFrameSize } from '../../content/soldier-clips';
-import { SOLDIER_LAYERS, SOLDIER_POSES } from '../../content/soldier-poses';
+import {
+  OWN_CLIPS,
+  SOLDIER_CLIP_IDS,
+  frameTimes,
+  sheetFrameSize,
+} from '../../content/soldier-clips';
+import { SOLDIER_LAYERS, SOLDIER_POSES, dropPose } from '../../content/soldier-poses';
 import { inkOutline, shrink, flattenMask, type Pixels } from './ink';
 import { growLeaves } from './leaves';
 import { bendLimb, turn } from './pose-math';
@@ -82,10 +87,23 @@ it('every pose stacks every layer once', () => {
     expect([...pose.layers].sort()).toEqual([...SOLDIER_LAYERS].sort());
 });
 
+it('goes from standing to prone, always downward', () => {
+  expect(dropPose(0)).toEqual(SOLDIER_POSES.standing);
+  expect(dropPose(1)).toEqual(SOLDIER_POSES.prone);
+  let last = Infinity;
+  for (let at = 0; at <= 1.001; at += 0.05) {
+    const height = dropPose(at).pelvis.at[1];
+    expect(height).toBeLessThanOrEqual(last);
+    last = height;
+  }
+});
+
 describe('animations', () => {
   it('lists exactly the clips in the animation file', () => {
     const header = contents('animations');
-    expect(header.animations.map((a) => a.name).sort()).toEqual([...SOLDIER_CLIP_IDS].sort());
+    expect(header.animations.map((a) => a.name).sort()).toEqual(
+      SOLDIER_CLIP_IDS.filter((id) => !OWN_CLIPS.includes(id)).sort(),
+    );
   });
 
   it('samples loops without repeating the first frame, and others to the end', () => {

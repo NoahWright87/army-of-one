@@ -15,12 +15,16 @@ import { INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 import { arrivalPose, ridePose, ticketPose, type ArrivalPose, type RideView } from '../run-in';
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { pilotMiniature } from '../pilot-miniatures';
+import { soldierLook } from '../../content/soldier-pack';
+import { SoldierArt, frameName } from '../soldier-pack/soldier-art';
+import { SoldierMotion } from '../soldier-pack/motion';
 import { DEPTH } from '../depth';
 import type { PendingArrival } from './services';
 
 export class ArrivalSprites {
   private images = new Map<string, Phaser.GameObjects.Image>();
   private seen = new Set<string>();
+  private readonly motions = new Map<string, { body: SoldierMotion; x: number; y: number }>();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -224,6 +228,44 @@ export class ArrivalSprites {
       return;
     }
     const figure = { x: at.pos.x, y: at.pos.y - at.height };
+    const look = soldierLook(roleId);
+    const baked =
+      look && SoldierArt.of(this.scene.textures).figure(look, team === 'enemy' ? 'theirs' : 'ours');
+    if (baked) {
+      // Running in by the distance covered; hanging still under a parachute.
+      let motion = this.motions.get(key);
+      if (!motion)
+        this.motions.set(key, (motion = { body: new SoldierMotion(), x: at.pos.x, y: at.pos.y }));
+      const [dx, dy] = [at.pos.x - motion.x, at.pos.y - motion.y];
+      const runs = !at.parachute && !at.aboard && Math.hypot(dx, dy) > 0.01;
+      Object.assign(motion, { x: at.pos.x, y: at.pos.y });
+      const pace = runs ? this.tuning.soldier.speed / Math.hypot(dx, dy) : 0;
+      const body = motion.body.step({
+        tick: 0,
+        ...at.pos,
+        facing: at.facing,
+        vx: dx * pace,
+        vy: dy * pace,
+        prone: false,
+      });
+      if ('whole' in body) return;
+      for (const [suffix, atlas, picture, z] of [
+        ['legs', baked.legs, body.legs, depth],
+        ['arms', baked.arms, body.arms, depth + 0.05],
+      ] as const) {
+        const id = `${key}:${suffix}`;
+        this.seen.add(id);
+        let img = this.images.get(id);
+        if (!img) this.images.set(id, (img = this.scene.add.image(0, 0, atlas.key)));
+        img
+          .setTexture(atlas.key, frameName(atlas, picture))
+          .setDepth(z)
+          .setScale(baked.scale)
+          .setPosition(figure.x, figure.y)
+          .setRotation(at.facing);
+      }
+      return;
+    }
     if (!mini) {
       layer(
         'figure',
