@@ -1,5 +1,5 @@
 import { baseRole, hasGear } from '../../content/roles';
-import { parseKit } from '../../content/loadouts';
+import { parseKit, vehicleOf } from '../../content/loadouts';
 import { DEFAULT_TUNING, type Tuning } from '../../content/tuning';
 import { hash01 } from '../core/hash';
 import { POSITION_QUANTUM } from '../../contracts/quantize';
@@ -154,7 +154,8 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   if (kit) visibility *= world.tuning.loadout.armor[kit.armor].visibility;
   // (2026-12, [D197]) Vehicles are big: seen from further away.
   if (s.drive)
-    visibility *= s.roleId === 'tank' ? t.vehicleVisibility.tank : t.vehicleVisibility.truck;
+    visibility *=
+      vehicleOf(s.roleId) === 'tank' ? t.vehicleVisibility.tank : t.vehicleVisibility.truck;
   visibility = hiddenAt(world, s, !s.drive, visibility);
   const age = world.state.tick - (s.lastFlashTick ?? -Infinity);
   const revealTicks = secondsToTicks(t.firingSeconds);

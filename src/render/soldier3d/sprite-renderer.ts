@@ -12,6 +12,7 @@ import {
   Scene,
   WebGLRenderer,
   type Material,
+  type Object3D,
 } from 'three';
 import {
   SPRITE_PX_PER_METER,
@@ -49,6 +50,13 @@ export interface SpriteLayer {
   bare: ImageData;
   /** Which army color goes where: red primary, green secondary, blue tertiary. */
   mask: ImageData;
+}
+
+/** Something to draw, in named parts. The soldier's rig is one. */
+export interface SpriteModel {
+  root: Object3D;
+  parts: Record<string, readonly Object3D[]>;
+  show(part: string, visible: boolean): void;
 }
 
 export class SoldierSpriteRenderer {
@@ -105,14 +113,22 @@ export class SoldierSpriteRenderer {
     );
   }
 
+  /** Anything else, all of it. */
+  thing(frame: SpriteFrame, root: Object3D): SpriteLayer {
+    const model = { root, parts: { all: [root] }, show: () => undefined };
+    return this.render(frame, ['all'], [], model, ['all']);
+  }
+
   private render(
     frame: SpriteFrame,
-    drawn: readonly RigPart[],
-    hiding: readonly RigPart[],
+    drawn: readonly string[],
+    hiding: readonly string[],
+    model: SpriteModel = this.rig as SpriteModel,
+    parts: readonly string[] = PARTS,
   ): SpriteLayer {
-    const home = this.rig.root.parent;
-    const visible = PARTS.map((part) => this.rig.parts[part].map((o) => o.visible));
-    this.scene.add(this.rig.root);
+    const home = model.root.parent;
+    const visible = parts.map((part) => model.parts[part]!.map((o) => o.visible));
+    this.scene.add(model.root);
     const size = frame.canvas * OVERSAMPLE;
     this.gl.setSize(size, size, false);
     this.copy.canvas.width = this.copy.canvas.height = size;
@@ -122,14 +138,17 @@ export class SoldierSpriteRenderer {
     this.camera.up.set(0, 0, -1);
     this.camera.lookAt(frame.pivot[0], -10, frame.pivot[1]);
     this.camera.updateProjectionMatrix();
-    for (const part of PARTS) this.rig.show(part, drawn.includes(part) || hiding.includes(part));
+    for (const part of parts) model.show(part, drawn.includes(part) || hiding.includes(part));
+    const objects = parts.flatMap((part) =>
+      model.parts[part]!.map((object) => ({ object, hides: hiding.includes(part) })),
+    );
 
     try {
-      const color = this.pass(hiding, (mesh, own) =>
+      const color = this.pass(objects, (mesh, own) =>
         this.primed(mesh.userData.paint as Paint, own),
       );
-      const depth = this.pass(hiding, () => this.depth);
-      const mask = this.pass(hiding, (mesh) => {
+      const depth = this.pass(objects, () => this.depth);
+      const mask = this.pass(objects, (mesh) => {
         const paint = mesh.userData.paint as Paint;
         return this.masks['slot' in paint ? paint.slot : 'none'];
       });
@@ -139,11 +158,11 @@ export class SoldierSpriteRenderer {
       flattenMask(smallMask);
       return { bare: toImage(shrink(color, OVERSAMPLE)), mask: toImage(smallMask) };
     } finally {
-      PARTS.forEach((part, i) =>
-        this.rig.parts[part].forEach((o, j) => (o.visible = visible[i]![j]!)),
+      parts.forEach((part, i) =>
+        model.parts[part]!.forEach((o, j) => (o.visible = visible[i]![j]!)),
       );
-      if (home) home.add(this.rig.root);
-      else this.rig.root.removeFromParent();
+      if (home) home.add(model.root);
+      else model.root.removeFromParent();
     }
   }
 
@@ -159,18 +178,19 @@ export class SoldierSpriteRenderer {
     return material;
   }
 
-  private pass(hiding: readonly RigPart[], pick: (mesh: Mesh, own: Material) => Material): Pixels {
+  private pass(
+    objects: readonly { object: Object3D; hides: boolean }[],
+    pick: (mesh: Mesh, own: Material) => Material,
+  ): Pixels {
     const swapped: [Mesh, Material][] = [];
-    for (const part of PARTS)
-      for (const object of this.rig.parts[part])
-        object.traverse((o) => {
-          if (!(o instanceof Mesh)) return;
-          const own = o.material as Material;
-          swapped.push([o, own]);
-          const hides = hiding.includes(part);
-          o.material = hides ? this.holdOut : pick(o, own);
-          o.renderOrder = hides ? -1 : 0; // it must be in the depth buffer first
-        });
+    for (const { object, hides } of objects)
+      object.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        const own = o.material as Material;
+        swapped.push([o, own]);
+        o.material = hides ? this.holdOut : pick(o, own);
+        o.renderOrder = hides ? -1 : 0; // it must be in the depth buffer first
+      });
     this.gl.render(this.scene, this.camera);
     for (const [mesh, own] of swapped) mesh.material = own;
     const { width, height } = this.copy.canvas;

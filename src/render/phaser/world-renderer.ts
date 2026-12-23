@@ -1,3 +1,4 @@
+import { vehicleOf } from '../../content/loadouts';
 import type { SoldierView } from '../../sim/view';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
 /**
@@ -36,7 +37,7 @@ import {
   explosionDurationMs,
 } from '../../content/explosions';
 import { ICON_ROLES, roleIconDocument } from '../../content/role-icons';
-import type { BaseRoleId, RoleId } from '../../contracts/mission';
+import type { BaseRoleId, RoleId, VehicleRoleId } from '../../contracts/mission';
 import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { str, strDynamic } from '../../content/strings';
@@ -80,9 +81,11 @@ import { soldierLook } from '../../content/soldier-pack';
 import { ARMY_PRESETS, type ArmyColors } from '../../content/army-colors';
 import { classOf } from '../../content/class-colors';
 import { classColors } from '../../ui/settings/class-colors-store';
-import { frameName } from '../soldier-pack/atlas';
+import { frameName, type ShownPicture } from '../soldier-pack/atlas';
 import { SoldierArt, type SoldierFigure } from '../soldier-pack/soldier-art';
 import { SoldierMotion, type Moment } from '../soldier-pack/motion';
+import { VehicleMotion, mountPoint } from '../soldier-pack/vehicle-motion';
+import { vehicleRig } from '../../content/vehicle-pack';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { BLAST_PARTS, blastPartPose, casualtyPose } from '../casualty-pose';
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
@@ -233,6 +236,7 @@ export class WorldRenderer {
   /** 3D soldiers are two sprites: legs in `soldiers`, everything above them here. */
   private readonly upperBodies: KeyedPool<Img>;
   private readonly motions = new Map<string, SoldierMotion>();
+  private readonly drives = new Map<string, VehicleMotion>();
   readonly soldierArt: SoldierArt;
   private readonly miniatureShadows: KeyedPool<Img>;
   private readonly liveMarkers: KeyedPool<Img>;
@@ -645,9 +649,11 @@ export class WorldRenderer {
     this.speech.onStep(cur, liveId, this.lastPointer, this.now);
   }
 
-  /** Shots and reloads, for the soldiers' arms. */
+  /** Shots and reloads, for the soldiers' arms and the vehicles' guns. */
   private noteShots(cur: WorldView): void {
     for (const e of cur.events) {
+      if (e.kind === 'shotFired' || e.kind === 'rocketLaunched')
+        this.drives.get(e.by)?.fired(e.tick);
       if (e.kind === 'shotFired' || e.kind === 'flameSprayed') this.motion(e.by).fired(e.tick);
       else if (e.kind === 'rocketLaunched') {
         this.motion(e.by).fired(e.tick);
@@ -1589,6 +1595,11 @@ export class WorldRenderer {
         continue;
       }
       const vehicleScale = vehicle ? vehicleArtSize(vBody, s.roleId) / fitPx(vehicle.hull) : 0;
+      const rig = vehicle && vehicleRig(s.roleId);
+      const rolling = rig && this.soldierArt.vehicle(rig, this.uniform(s));
+      const aim = prev
+        ? lerpAngle(prev.turret ?? prev.facing, s.turret ?? facing, a)
+        : (s.turret ?? facing);
       if (vehicle) {
         v.label = null;
         this.miniatureShadows
@@ -1599,10 +1610,7 @@ export class WorldRenderer {
           .setScale(vehicleScale)
           .setAlpha(opacity)
           .setDepth(v.depth - 0.2);
-        if (vehicle.turret) {
-          const aim = prev
-            ? lerpAngle(prev.turret ?? prev.facing, s.turret ?? facing, a)
-            : (s.turret ?? facing);
+        if (vehicle.turret && !rolling) {
           const turret = this.vehicleTurrets.get(s.id);
           turret
             .setTexture(vehicle.turret)
@@ -1630,7 +1638,18 @@ export class WorldRenderer {
       }
       const look = mini && !scattered ? soldierLook(s.roleId) : null;
       const baked = look && this.soldierArt.figure(look, this.uniform(s), s.sidearm);
-      if (baked)
+      if (rolling)
+        this.drawVehicle(rolling, rig.vehicle, s, {
+          tick: drawnTick,
+          x: px,
+          y: py,
+          facing,
+          aim,
+          depth: v.depth,
+          opacity,
+          now,
+        });
+      else if (baked)
         this.drawFigure(baked, s, {
           x: figureX,
           y: figureY,
@@ -1786,6 +1805,42 @@ export class WorldRenderer {
       return put(lower, arms, frameName(arms, body.over ?? body.whole), at.depth);
     put(lower, legs, frameName(legs, body.legs), at.depth);
     put(this.upperBodies.get(s.id), arms, frameName(arms, body.arms), at.depth + 0.05);
+  }
+
+  /** A 3D vehicle: the hull, and its gun turning on its mount; or the wreck. */
+  private drawVehicle(
+    { legs: atlas, scale }: SoldierFigure,
+    id: VehicleRoleId,
+    s: SoldierView,
+    at: {
+      tick: number;
+      x: number;
+      y: number;
+      facing: number;
+      aim: number;
+      depth: number;
+      opacity: number;
+      now: number;
+    },
+  ): void {
+    const put = (sprite: Img, shown: ShownPicture, pos: Vec2, turn: number, depth: number) => {
+      sprite
+        .setTexture(atlas.key, frameName(atlas, shown))
+        .setPosition(pos.x, pos.y)
+        .setRotation(turn)
+        .setScale(scale)
+        .setAlpha(at.opacity)
+        .setDepth(depth);
+      if (!this.applyHitFlash(sprite, s.id, at.now)) this.clearTint(sprite);
+    };
+    const hull = this.soldiers.get(s.id);
+    if (!s.alive) return put(hull, { move: 'wreck', at: 0 }, at, at.facing, at.depth);
+    let drive = this.drives.get(s.id);
+    if (!drive) this.drives.set(s.id, (drive = new VehicleMotion()));
+    const shown = drive.step(id, at);
+    put(hull, shown.hull, at, at.facing, at.depth);
+    const mount = mountPoint(id, at, at.facing);
+    put(this.vehicleTurrets.get(s.id), shown.gun, mount, at.aim, at.depth + 0.1);
   }
 
   private drawBlastParts(s: SoldierView, x: number, y: number, tick: number): void {
@@ -2130,7 +2185,8 @@ export class WorldRenderer {
       );
     }
     const outsideArc =
-      live?.roleId === 'sidecar' &&
+      live &&
+      vehicleOf(live.roleId) === 'sidecar' &&
       pos &&
       !aimWithinVehicleArc(
         DEFAULT_TUNING,

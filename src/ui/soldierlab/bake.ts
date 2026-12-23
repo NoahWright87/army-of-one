@@ -17,6 +17,17 @@ import {
 } from '../../content/soldier-pack';
 import { actionSeconds } from '../../content/soldier-actions';
 import { SOLDIER_POSES, type SoldierLayer } from '../../content/soldier-poses';
+import { Mesh, type Group, type Material } from 'three';
+import { BODIES, VEHICLES, type VehicleDef } from '../../content/loadouts';
+import {
+  RECOIL_FRAMES,
+  ROLL_FRAMES,
+  gunSet,
+  hullSet,
+  vehicleSheet,
+  wreckSet,
+} from '../../content/vehicle-pack';
+import { buildHull, buildMount, buildWreck } from '../../render/soldier3d/vehicles';
 import type { SoldierRig } from '../../render/soldier3d/rig';
 import type { SoldierSpriteRenderer } from '../../render/soldier3d/sprite-renderer';
 import type { RawFrame } from '../../render/soldier-pack/encode';
@@ -26,6 +37,7 @@ export function sheetIds(): string[] {
   return [
     ...LOADOUT_ARMORS.map(wearSheet),
     WORN_SHEET,
+    ...VEHICLES.map((v) => vehicleSheet(v.id)),
     ...packArms().map(({ armor, gun }) => armsSheet(armor, gun)),
   ];
 }
@@ -45,12 +57,51 @@ export function bakeSheet(rig: SoldierRig, sprites: SoldierSpriteRenderer, id: s
       return wornSets(worn).flatMap((move) => bake(worn, move, 'worn'));
     });
   }
+  const vehicle = VEHICLES.find((v) => vehicleSheet(v.id) === id);
+  if (vehicle) return bakeVehicle(sprites, vehicle);
   const armor = LOADOUT_ARMORS.find((a) => wearSheet(a) === id);
   if (!armor) throw new Error(`No sheet "${id}"`);
   dress(rig, armor, 'rifle');
   return (Object.entries(WEAR_SETS) as [SoldierLayer, readonly PackMove[]][]).flatMap(
     ([layer, moves]) => moves.flatMap((move) => bake(layer, move, layer)),
   );
+}
+
+function bakeVehicle(sprites: SoldierSpriteRenderer, { id, weapons }: VehicleDef): RawFrame[] {
+  const frame = { canvas: 384, pivot: [0, 0] as const };
+  const shoot = (set: string, thing: Group): RawFrame => {
+    const { bare, mask } = sprites.thing(frame, thing);
+    const cut = trim(bare, mask);
+    if (!cut) throw new Error(`${set} does not fit the picture`);
+    thing.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      o.geometry.dispose();
+      (o.material as Material).dispose();
+    });
+    return { set, ...cut };
+  };
+  const frames = (count: number, make: (part: number) => RawFrame): RawFrame[] =>
+    Array.from({ length: count }, (_, i) => make(i));
+  return [
+    ...BODIES.flatMap(({ id: body }) => [
+      ...frames(ROLL_FRAMES, (i) =>
+        shoot(
+          hullSet(body),
+          buildHull({ vehicle: id, weapon: weapons[0]!, body }, i / ROLL_FRAMES),
+        ),
+      ),
+      ...weapons.map((weapon) =>
+        shoot(wreckSet(body, weapon), buildWreck({ vehicle: id, weapon, body })),
+      ),
+    ]),
+    ...weapons.flatMap((weapon) =>
+      frames(RECOIL_FRAMES, (i) => {
+        // Back at once, then slowly home; the last picture is the gun at rest.
+        const recoil = 1 - i / (RECOIL_FRAMES - 1);
+        return shoot(gunSet(weapon), buildMount(id, weapon, recoil));
+      }),
+    ),
+  ];
 }
 
 function dress(rig: SoldierRig, armor: PackArmor, gun: GunId): void {

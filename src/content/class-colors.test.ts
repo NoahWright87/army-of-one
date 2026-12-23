@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARMY_PRESETS } from './army-colors';
 import { DEFAULT_COLORS, classOf, parseClassColors, sameColors } from './class-colors';
-import { CLASSES, kitId, startLoadout } from './loadouts';
+import { ROSTER_KEYS, kitId, rigId, startLoadout, startRig } from './loadouts';
 
 describe('class colors', () => {
   it('keeps good picks and replaces damaged ones, class by class', () => {
@@ -23,13 +23,18 @@ describe('class colors', () => {
 
   it('survives nonsense', () => {
     for (const junk of [null, 3, 'x', []])
-      expect(Object.keys(parseClassColors(junk))).toEqual(CLASSES.map((c) => c.id));
+      expect(Object.keys(parseClassColors(junk))).toEqual(ROSTER_KEYS);
   });
 
   it("goes by a soldier's class, and Infantry without one", () => {
     expect(classOf(kitId(startLoadout('recon')))).toBe('recon');
     expect(classOf('gunner')).toBe('infantry');
     expect(classOf(undefined)).toBe('infantry');
+  });
+
+  it('gives each kind of vehicle its own, however it is fitted', () => {
+    expect(classOf('tank')).toBe('tank');
+    expect(classOf(rigId({ ...startRig('truck'), body: 'heavy' }))).toBe('truck');
   });
 
   it('compares by color', () => {

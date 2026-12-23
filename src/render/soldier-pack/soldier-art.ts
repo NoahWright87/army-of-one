@@ -5,10 +5,19 @@
  */
 import type Phaser from 'phaser';
 import { PAINT_SLOTS, type ArmyColors } from '../../content/army-colors';
-import type { PackMove, SoldierLook } from '../../content/soldier-pack';
+import { rigId, type Rig } from '../../content/loadouts';
+import type { SoldierLook } from '../../content/soldier-pack';
 import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
 import { UNITS_PER_METER } from '../../content/units';
-import { armsPictures, legsPictures, makeAtlas, type Made, type Pictures } from './atlas';
+import {
+  armsPictures,
+  legsPictures,
+  makeAtlas,
+  vehiclePictures,
+  type Counts,
+  type Made,
+  type Pictures,
+} from './atlas';
 
 /** Every picture is placed on a square this big (px at full size), with the soldier in the middle. */
 const FIELD = 512;
@@ -25,7 +34,7 @@ interface Atlas {
   /** The frame it was last asked for. */
   used: number;
   bytes: number;
-  counts: Partial<Record<PackMove, number>>;
+  counts: Counts;
 }
 
 /** A look, ready to draw. */
@@ -33,7 +42,7 @@ export interface SoldierFigure {
   /** World units per texture px. */
   scale: number;
   legs: Atlas;
-  /** Arms on their own, and whole bodies. */
+  /** Arms on their own, and whole bodies. A vehicle has everything in one: the same as `legs`. */
   arms: Atlas;
 }
 
@@ -57,6 +66,13 @@ function lookKey(look: SoldierLook, sidearm: boolean): string {
     lookKeys.set(look, keys);
   }
   return keys[sidearm ? 1 : 0];
+}
+
+const rigKeys = new WeakMap<Rig, string>();
+function rigKey(rig: Rig): string {
+  let key = rigKeys.get(rig);
+  if (!key) rigKeys.set(rig, (key = rigId(rig)));
+  return key;
 }
 
 const known = new WeakMap<Phaser.Textures.TextureManager, SoldierArt>();
@@ -118,23 +134,44 @@ export class SoldierArt {
   figure(look: SoldierLook, colors: ArmyColors, sidearm = false): SoldierFigure | null {
     if (!this.options?.on) return null;
     const gun = (sidearm && look.sidearm) || look.gun;
-    const paint = paintKey(colors);
-    if (!this.painted.has(paint)) {
-      this.painted.add(paint);
-      this.sweepAt = this.frame + STALE_FRAMES;
-    }
     const plain = lookKey(look, sidearm && look.sidearm !== null);
-    const key = `${plain}:${paint}`;
-    let figure = this.figures.get(key);
-    if (!figure) {
+    return this.dressed(plain, colors, (key, paint) => {
       const boots = look.worn.includes('boots');
       const legs = this.atlas(`legs:${look.armor}:${boots}:${paint}`, colors, () =>
         legsPictures(look),
       );
       const arms = this.atlas(`arms:${key}`, colors, () => armsPictures(look, gun));
-      if (legs && arms) {
-        const scale = UNITS_PER_METER / SPRITE_PX_PER_METER / this.options.size;
-        this.figures.set(key, (figure = { scale, legs, arms }));
+      return legs && arms && { legs, arms };
+    });
+  }
+
+  /** The same for a vehicle; both atlases are the one that has everything. */
+  vehicle(rig: Rig, colors: ArmyColors): SoldierFigure | null {
+    if (!this.options?.on) return null;
+    return this.dressed(rigKey(rig), colors, (key) => {
+      const all = this.atlas(`vehicle:${key}`, colors, () => vehiclePictures(rig));
+      return all && { legs: all, arms: all };
+    });
+  }
+
+  /** `plain`: which look, whatever its colors. */
+  private dressed(
+    plain: string,
+    colors: ArmyColors,
+    load: (key: string, paint: string) => Pick<SoldierFigure, 'legs' | 'arms'> | null,
+  ): SoldierFigure | null {
+    const paint = paintKey(colors);
+    if (!this.painted.has(paint)) {
+      this.painted.add(paint);
+      this.sweepAt = this.frame + STALE_FRAMES;
+    }
+    const key = `${plain}:${paint}`;
+    let figure = this.figures.get(key);
+    if (!figure) {
+      const loaded = load(key, paint);
+      if (loaded) {
+        const scale = UNITS_PER_METER / SPRITE_PX_PER_METER / this.options!.size;
+        this.figures.set(key, (figure = { scale, ...loaded }));
       } else figure = this.latest.get(plain);
     }
     if (!figure) return null;

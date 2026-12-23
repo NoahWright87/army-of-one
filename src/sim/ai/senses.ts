@@ -11,6 +11,7 @@
  *
  * Pure sim code: deterministic (integer ticks, hashed rolls, stable id order), no randomness.
  */
+import { vehicleOf } from '../../content/loadouts';
 import { roofAt, weatherHearing } from '../world/atmosphere';
 import { roleDef } from '../../content/roles';
 import { meters, toMeters } from '../../content/units';
@@ -213,7 +214,7 @@ export function engines(world: World): Sound[] {
   for (const s of world.state.soldiers) {
     if (!s.alive || !s.drive) continue;
     const moving = Math.abs(s.drive.speed) > 1;
-    const loud = (s.roleId === 'truck' ? e.truckShare : 1) * (moving ? 1 : e.idleShare);
+    const loud = (vehicleOf(s.roleId) === 'truck' ? e.truckShare : 1) * (moving ? 1 : e.idleShare);
     out.push({ kind: 'engine', x: s.x, y: s.y, by: s.id, team: teamOf(s), loud });
   }
   return out;

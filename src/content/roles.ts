@@ -5,6 +5,8 @@ import {
   isLegalKit,
   kitCost,
   parseKit,
+  parseRig,
+  vehicleOf,
   weaponDef,
   type GearId,
   type LoadoutSet,
@@ -693,10 +695,18 @@ const kitDefs = new Map<KitId, RoleDef>();
 
 export function roleDef(id: RoleId | undefined): RoleDef {
   const kit = parseKit(id);
-  if (!kit) return ROLES.find((r) => r.id === id) ?? ROLES[0]!;
+  if (!kit) {
+    const v = vehicleOf(id);
+    if (!v || v === id) return ROLES.find((r) => r.id === id) ?? ROLES[0]!;
+  }
   const key = id as KitId;
   let def = kitDefs.get(key);
-  if (!def) {
+  if (!def && !kit) {
+    // ([D239]) A vehicle: its own role, whatever it's fitted with.
+    def = { ...ROLES.find((r) => r.id === vehicleOf(id))!, id: key };
+    kitDefs.set(key, def);
+  }
+  if (!def && kit) {
     // The weapon's role gives the weapon code and the AI; the class gives the name and price.
     const base = ROLES.find((r) => r.id === weaponDef(kit.weapon).role)!;
     const c = classDef(kit.classId);
@@ -704,22 +714,23 @@ export function roleDef(id: RoleId | undefined): RoleDef {
     if (kitDefs.size >= 2000) kitDefs.clear();
     kitDefs.set(key, def);
   }
-  return def;
+  return def!;
 }
 
 export function isRoleId(v: unknown): v is RoleId {
-  return ROLES.some((r) => r.id === v) || parseKit(v) !== null;
+  return ROLES.some((r) => r.id === v) || parseKit(v) !== null || parseRig(v) !== null;
 }
 
 /** (PHASE27) A role someone may deploy as: a built-in one, or a kit the current rules allow. */
 export function isDeployable(v: unknown): v is RoleId {
-  return ROLES.some((r) => r.id === v) || isLegalKit(v);
+  return ROLES.some((r) => r.id === v) || isLegalKit(v) || parseRig(v) !== null;
 }
 
 /** (PHASE27) The built-in role behind an id: itself, or the one a kit's weapon works like. */
 export function baseRole(id: RoleId | undefined): BaseRoleId {
   const kit = parseKit(id);
-  return kit ? weaponDef(kit.weapon).role : ((id as BaseRoleId | undefined) ?? 'rifleman');
+  if (kit) return weaponDef(kit.weapon).role;
+  return vehicleOf(id) ?? (id as BaseRoleId | undefined) ?? 'rifleman';
 }
 
 /** (PHASE27) Gear the old specialists have built in. */
@@ -740,15 +751,15 @@ export function hasGear(id: RoleId | undefined, gear: GearId): boolean {
 /** (PHASE27) The built-in role whose figure and icon a soldier wears. */
 export function lookRole(id: RoleId | undefined): BaseRoleId {
   const kit = parseKit(id);
-  if (!kit) return (id as BaseRoleId | undefined) ?? 'rifleman';
+  if (!kit) return baseRole(id);
   if (kit.classId === 'engineer') return 'engineer';
   if (kit.classId === 'support' && kit.weapon !== 'shield') return 'medic';
   return weaponDef(kit.weapon).role;
 }
 
-/** (PHASE27) What the spawn picker offers: the six classes as configured, then the vehicles. */
+/** (PHASE27) What the spawn picker offers: the six classes, then the vehicles, as configured. */
 export function rosterOf(set: LoadoutSet): RoleId[] {
-  return [...kitsOf(set), ...ROLES.filter((r) => r.vehicle).map((r) => r.id)];
+  return kitsOf(set);
 }
 
 /** (PHASE27) The free soldier to fall back on: the roster's Infantry, else the Rifleman ([D18]). */

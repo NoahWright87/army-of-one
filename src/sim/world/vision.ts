@@ -8,7 +8,7 @@
  * gates and wrecks block sight; partial cover cuts what's left of it ([D33]); bushes, smoke, mist,
  * fog, rain and snow shorten it.
  */
-import { gunStats, isGun } from '../../content/gun-stats';
+import { gunStats, isGun, shellStats } from '../../content/gun-stats';
 import type { Tuning } from '../../content/tuning';
 import { baseRole, roleDef } from '../../content/roles';
 import type { RoleId } from '../../contracts/mission';
@@ -65,7 +65,7 @@ export function visionRange(t: Tuning, roleId: RoleId | undefined, tubeUp = fals
   const def = roleDef(roleId);
   const reach: Record<string, number> = {
     rocket: t.rocket.range,
-    shell: t.shell.range,
+    shell: shellStats(t, roleId).range,
     grenade: t.grenade.maxRange,
   };
   const gun =

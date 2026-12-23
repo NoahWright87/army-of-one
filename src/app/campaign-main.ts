@@ -134,7 +134,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       show();
     },
     menu: openMainMenu,
-    openLoadouts: () => {
+    openLoadouts: (at) => {
       const locked = !loadoutsOpen(state);
       if (!locked && party?.seat === 'guest') return; // the host's loadouts are the campaign's
       clearTimeout(nextAttack);
@@ -142,6 +142,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
         set: locked ? campaignLoadouts(state) : readLoadouts(),
         locked,
         settings,
+        ...(at ? { at } : {}),
         onChange: writeLoadouts,
         onClose: () => {
           show(true);

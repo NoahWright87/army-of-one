@@ -1,12 +1,12 @@
 /**
- * The soldier on show in the loadout screen: a private little battle with only him in it, so what
+ * The soldier or vehicle on show in the loadout screen: a private little battle with only him in it, so what
  * he does with his guns (rate of fire, spread, reloading, settling in) is what they do in the
  * game. Pure: `soldier-preview.ts` draws it.
  */
 import { baseRole, roleDef } from '../../content/roles';
 import type { StringKey } from '../../content/strings';
 import type { Tuning } from '../../content/tuning';
-import { parseKit, weaponDef } from '../../content/loadouts';
+import { parseKit, vehicleOf, weaponDef } from '../../content/loadouts';
 import type { RoleId } from '../../contracts/mission';
 import { secondsToTicks } from '../../sim/core/time';
 import type { SimEvent } from '../../sim/events';
@@ -16,7 +16,7 @@ import type { SoldierView, WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
 
 export type Hand = 'gun' | 'sidearm';
-export type ActId = 'stand' | 'move' | 'sprint' | 'prone' | 'crawl' | 'setUp';
+export type ActId = 'stand' | 'move' | 'sprint' | 'prone' | 'crawl' | 'setUp' | 'park' | 'drive';
 export interface Act {
   id: ActId;
   hand: Hand;
@@ -29,6 +29,8 @@ export const ACT_NAME: Record<ActId, StringKey> = {
   prone: 'kit.act.prone',
   crawl: 'kit.act.crawl',
   setUp: 'kit.act.setUp',
+  park: 'kit.act.park',
+  drive: 'kit.act.drive',
 };
 
 const START_X = 1000;
@@ -56,6 +58,8 @@ const FIELD: MapDef = {
 const BURST_SECONDS = 1; // TUNE
 const PAUSE_SECONDS = 0.7; // TUNE
 const BURSTS = 3; // TUNE
+/** How far a vehicle's gun swings either way, in radians. */
+const SWEEP = 0.5; // TUNE
 
 /** What this soldier can really do, in the order taps go through it. */
 export function actsOf(roleId: RoleId, hand: Hand): Act[] {
@@ -63,6 +67,7 @@ export function actsOf(roleId: RoleId, hand: Hand): Act[] {
   const weapon = roleDef(roleId).weapon;
   const sidearm = !!kit?.sidearm && !!weaponDef(kit.weapon).sidearm && kit.weapon !== 'shield';
   const on = (of: Hand, ...ids: ActId[]): Act[] => ids.map((id) => ({ id, hand: of }));
+  if (vehicleOf(roleId)) return on('gun', 'park', 'drive');
   // A Mortar is only for lobbing: on the move he has the sidearm out.
   if (baseRole(roleId) === 'mortar')
     return [...on('gun', 'setUp'), ...on('sidearm', 'stand', 'move', 'sprint')];
@@ -162,7 +167,7 @@ export class PreviewModel {
     const swaps = roleDef(this.roleId).weapon === 'sniper';
     if (swaps && !!s.sidearm !== (hand === 'sidearm')) return { ...manual, swap: press };
 
-    const moves = id === 'move' || id === 'sprint' || id === 'crawl';
+    const moves = id === 'move' || id === 'sprint' || id === 'crawl' || id === 'drive';
     const cycle = secondsToTicks(BURST_SECONDS + PAUSE_SECONDS);
     const pause = secondsToTicks(PAUSE_SECONDS);
     const now = this.ticks % cycle;
@@ -173,6 +178,8 @@ export class PreviewModel {
     if (reload && press) this.bursts = 0;
     return {
       ...manual,
+      // A vehicle's gun looks around: that it turns on its own is half the point.
+      ...(vehicleOf(this.roleId) ? { aim: Math.sin(this.ticks / 75) * SWEEP } : {}),
       move: moves && !(id === 'crawl' && shoots) ? { x: 1, y: 0 } : IDLE_INPUT.move,
       sprint: id === 'sprint',
       fire: shoots && !reload,

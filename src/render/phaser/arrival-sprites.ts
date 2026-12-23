@@ -22,6 +22,9 @@ import { classColors } from '../../ui/settings/class-colors-store';
 import { frameName } from '../soldier-pack/atlas';
 import { SoldierArt } from '../soldier-pack/soldier-art';
 import { SoldierMotion } from '../soldier-pack/motion';
+import { VehicleMotion, mountPoint } from '../soldier-pack/vehicle-motion';
+import { vehicleRig } from '../../content/vehicle-pack';
+import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { DEPTH } from '../depth';
 import type { PendingArrival } from './services';
 
@@ -29,6 +32,9 @@ export class ArrivalSprites {
   private images = new Map<string, Phaser.GameObjects.Image>();
   private seen = new Set<string>();
   private readonly motions = new Map<string, { body: SoldierMotion; x: number; y: number }>();
+
+  private readonly drives = new Map<string, VehicleMotion>();
+  private frames = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -39,6 +45,7 @@ export class ArrivalSprites {
   ) {}
 
   begin(): void {
+    this.frames++;
     this.seen = new Set();
   }
 
@@ -220,6 +227,13 @@ export class ArrivalSprites {
     const drive = driveOf(this.tuning, roleId);
     if (vehicle && drive) {
       const size = vehicleArtSize(drive.bodyRadius, roleId);
+      const rig = vehicleRig(roleId);
+      const rolling =
+        rig &&
+        SoldierArt.of(this.scene.textures).vehicle(
+          rig,
+          team === 'enemy' ? ARMY_PRESETS.grey : classColors(classOf(roleId)),
+        );
       layer(
         'shadow',
         vehicle.shadow,
@@ -227,6 +241,30 @@ export class ArrivalSprites {
         depth - 0.2,
         (size * fitPx(vehicle.shadow)) / fitPx(vehicle.hull),
       );
+      if (rolling) {
+        let motion = this.drives.get(key);
+        if (!motion) this.drives.set(key, (motion = new VehicleMotion()));
+        // Only paces how fast the wheels may turn, so counting frames is close enough.
+        const tick = (this.frames * TICKS_PER_SECOND) / 60;
+        const shown = motion.step(rig.vehicle, { tick, ...at.pos, facing: at.facing });
+        const mount = mountPoint(rig.vehicle, at.pos, at.facing);
+        for (const [suffix, picture, pos, z] of [
+          ['hull', shown.hull, at.pos, depth],
+          ['gun', shown.gun, mount, depth + 0.1],
+        ] as const) {
+          const id = `${key}:${suffix}`;
+          this.seen.add(id);
+          let img = this.images.get(id);
+          if (!img) this.images.set(id, (img = this.scene.add.image(0, 0, rolling.legs.key)));
+          img
+            .setTexture(rolling.legs.key, frameName(rolling.legs, picture))
+            .setDepth(z)
+            .setScale(rolling.scale)
+            .setPosition(pos.x, pos.y)
+            .setRotation(at.facing);
+        }
+        return;
+      }
       layer('figure', vehicle.hull, at.facing, depth, size);
       if (vehicle.turret) layer('turret', vehicle.turret, at.facing, depth + 0.1, size);
       return;

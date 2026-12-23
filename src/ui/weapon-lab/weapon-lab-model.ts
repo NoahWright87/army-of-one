@@ -7,8 +7,10 @@ import { gunStats, isGun, type GunKind } from '../../content/gun-stats';
 import {
   CLASSES,
   kitId,
+  rigId,
   SIDEARMS,
   startLoadout,
+  startRig,
   WEAPONS,
   type GearId,
   type Loadout,
@@ -35,6 +37,8 @@ export interface LabItem {
   gun?: GunKind;
   /** One of the player's own guns; everything else enemies use too. */
   variant?: VariantId;
+  /** It never reloads. */
+  belt?: true;
   /** Every number of it, as paths into `Tuning`. */
   paths: readonly string[];
 }
@@ -146,6 +150,32 @@ export const LAB_ITEMS: readonly LabItem[] = [
     paths: ['shell', 'armor.pierce.shell', 'fire.blast.shell', 'senses.sounds.shell'].flatMap(
       leaves,
     ),
+  },
+  // ([D239]) The vehicles' other weapons. They share the basic ones' pierce, sound and bullets.
+  {
+    id: 'lightCannon',
+    nameKey: 'lab.lightCannon',
+    roleId: rigId({ ...startRig('tank'), weapon: 'lightCannon' }),
+    paths: [
+      'loadout.vehicles.lightCannon',
+      'armor.pierce.shell',
+      'fire.blast.shell',
+      'senses.sounds.shell',
+    ].flatMap(leaves),
+  },
+  {
+    id: 'vehicleLmg',
+    nameKey: 'lab.vehicleLmg',
+    roleId: rigId({ ...startRig('truck'), weapon: 'lmg' }),
+    gun: 'mg',
+    belt: true,
+    paths: [
+      'loadout.vehicles.lmg',
+      'armor.pierce.mg',
+      'bullets.speed.mg',
+      'bullets.drag.mg',
+      'senses.sounds.mg',
+    ].flatMap(leaves),
   },
 ];
 
@@ -348,19 +378,23 @@ export interface GunSummary {
 export function gunSummary(t: Tuning, item: LabItem): GunSummary | null {
   if (!item.gun) return null;
   const g = gunStats(t, item.gun, item.roleId);
-  const mag = item.variant ? t.loadout.variants[item.variant] : t.magazine.guns[item.gun];
+  const mag = item.belt
+    ? { rounds: Infinity, reloadSeconds: 0 }
+    : item.variant
+      ? t.loadout.variants[item.variant]
+      : t.magazine.guns[item.gun];
   const perShot = g.damage * (item.gun === 'shotgun' ? t.shotgun.pellets : 1);
   if (perShot <= 0) return null;
   const gap = Math.max(1, secondsToTicks(g.cooldownSeconds)) / 60;
   const shotsToKill = Math.ceil(t.soldier.maxHp / perShot);
   const reloads = Math.floor((shotsToKill - 1) / mag.rounds);
-  const cycle = (mag.rounds - 1) * gap + Math.max(gap, mag.reloadSeconds);
+  const cycle = item.belt ? 0 : (mag.rounds - 1) * gap + Math.max(gap, mag.reloadSeconds);
   return {
     shotsToKill,
     secondsToKill: (shotsToKill - 1 - reloads) * gap + reloads * Math.max(gap, mag.reloadSeconds),
     shotsPerSecond: 1 / gap,
     damagePerSecond: perShot / gap,
-    sustained: (mag.rounds * perShot) / cycle,
+    sustained: item.belt ? perShot / gap : (mag.rounds * perShot) / cycle,
   };
 }
 

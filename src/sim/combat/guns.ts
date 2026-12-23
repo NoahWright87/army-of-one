@@ -15,7 +15,13 @@
  * The range bonus follows the shooter's stance, which recordings carry, so echoes replay it.
  * Shotgun ([D61]): each pellet is its own shot, at its own hashed angle, and is recorded as one.
  */
-import { gunDamageKind, gunStats, variantOf, type GunKind } from '../../content/gun-stats';
+import {
+  gunDamageKind,
+  gunStats,
+  variantOf,
+  type GunKind,
+  launcherStats,
+} from '../../content/gun-stats';
 import type { GunSpread, Tuning } from '../../content/tuning';
 import type { StanceId } from '../../contracts/mission';
 import { parseKit } from '../../content/loadouts';
@@ -472,7 +478,10 @@ export function currentSpread(world: World, s: SoldierState, aim: number): numbe
     // (PHASE12-a) The Bazooka's rocket cone; (PHASE20) steadier braced.
     const w = roleDef(s.roleId).weapon;
     if (w === 'rocket' || w === 'shell') {
-      return spreadOf(world.tuning[w], s.moveFrac, 0) * rocketSteadiness(world, s, aim);
+      return (
+        spreadOf(launcherStats(world.tuning, w, s.roleId), s.moveFrac, 0) *
+        rocketSteadiness(world, s, aim)
+      );
     }
     return world.tuning.grenade.movingSpread * s.moveFrac;
   }

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { kitId, legalLoadout, startLoadout, type Loadout } from '../../content/loadouts';
+import {
+  VEHICLES,
+  kitId,
+  legalLoadout,
+  rigId,
+  startLoadout,
+  startRig,
+  type Loadout,
+} from '../../content/loadouts';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import type { ClassId } from '../../contracts/mission';
 import { LAP, PreviewModel, actsOf } from './preview-model';
@@ -85,4 +93,31 @@ describe('the loadout preview', () => {
     run(model, 25);
     expect(model.soldier.x).toBeLessThan(1000 + LAP + 20);
   });
+});
+
+describe('vehicles in the preview', () => {
+  it.each(VEHICLES.flatMap((v) => v.weapons.map((weapon) => ({ ...startRig(v.id), weapon }))))(
+    '$vehicle with $weapon parks, drives, swings its gun and fires',
+    (rig) => {
+      const model = new PreviewModel(rigId(rig), DEFAULT_TUNING);
+      const run = () => {
+        const start = model.soldier.x;
+        let shots = 0;
+        let most = 0;
+        for (let i = 0; i < 600; i++) {
+          for (const e of model.step())
+            if (e.kind === 'shotFired' || e.kind === 'rocketLaunched') shots++;
+          most = Math.max(most, Math.abs(model.soldier.turret ?? 0));
+        }
+        return { moved: model.soldier.x - start, shots, most };
+      };
+      const parked = run();
+      expect(parked.moved).toBe(0);
+      expect(parked.shots).toBeGreaterThan(1);
+      expect(parked.most).toBeGreaterThan(0.2);
+      model.next();
+      expect(model.act.id).toBe('drive');
+      expect(Math.abs(run().moved)).toBeGreaterThan(200);
+    },
+  );
 });

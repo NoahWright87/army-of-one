@@ -18,6 +18,7 @@
  *
  * Controller state (`EchoControllerState`) is plain data and goes into world snapshots.
  */
+import { hasLightCannon, launcherStats } from '../../content/gun-stats';
 import type { Tuning } from '../../content/tuning';
 import type {
   ArrivalTicket,
@@ -546,8 +547,8 @@ export class EchoController {
       if (a.kind === 'shot' && s.drive) s.drive.turret = a.angle;
       if (a.kind === 'shot' && (a.gun === 'rocket' || a.gun === 'shell')) {
         // (PHASE12-a) The same rocket launch ([D62]); (PHASE12-b) or tank shell.
-        launchRocket(world, s.id, s, a.angle, 'player', a.gun);
-        const cd = a.gun === 'shell' ? this.tuning.shell : this.tuning.rocket;
+        launchRocket(world, s.id, s, a.angle, 'player', a.gun, hasLightCannon(s.roleId));
+        const cd = launcherStats(this.tuning, a.gun, s.roleId);
         s.nextFireTick =
           t + Math.max(1, secondsToTicks(cd.cooldownSeconds * reloadScale(this.tuning, s.roleId)));
       } else if (a.kind === 'shot' && a.gun === 'flame') {

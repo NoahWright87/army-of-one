@@ -46,6 +46,7 @@ export type ClassId = 'infantry' | 'heavy' | 'support' | 'engineer' | 'demolitio
  * `kit:<class>/<weapon>/<sidearm or ->/<armor>/<gear+gear or ->` (`content/loadouts.ts` reads and
  * writes it). The id *is* the loadout, so whatever carries a role (recordings, saves, the party
  * wire, the money ledger, the tape) carries the exact loadout too.
+ * ([D239]) A vehicle's is `kit:<vehicle>/<weapon>/<body>`.
  */
 export type KitId = `kit:${string}`;
 

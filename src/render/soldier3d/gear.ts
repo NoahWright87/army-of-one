@@ -79,7 +79,7 @@ export function box(size: Triple, at: Triple, paint: Paint): Mesh {
 }
 
 /** A tube along +x from `from` to `to`. */
-function tube(radius: number, from: number, to: number, y: number, paint: Paint): Mesh {
+export function tube(radius: number, from: number, to: number, y: number, paint: Paint): Mesh {
   const mesh = painted(new CylinderGeometry(radius, radius, to - from, 12), paint);
   mesh.rotation.z = Math.PI / 2;
   mesh.position.set((from + to) / 2, y, 0);
@@ -176,7 +176,7 @@ function buildShotgun(): Gun {
   };
 }
 
-function buildMachineGun(): Gun {
+export function buildMachineGun(): Gun {
   const magazine = new Group();
   magazine.add(box([0.15, 0.13, 0.12], [0.07, -0.03, -0.1], PAINT.stock));
   // The belt, over the top where it shows.
@@ -233,7 +233,7 @@ function buildBazooka(): Gun {
 }
 
 /** Shorter than the machine gun, no legs, and a drum that shows on the left. */
-function buildLightMachineGun(): Gun {
+export function buildLightMachineGun(): Gun {
   const magazine = painted(new CylinderGeometry(0.068, 0.068, 0.07, 20), PAINT.stock);
   magazine.position.set(0.1, -0.02, -0.075);
   const object = new Group();

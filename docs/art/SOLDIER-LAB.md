@@ -81,7 +81,11 @@ each sheet is. **Run it again after changing a pose, the gear or an action.**
 - **Which picture.** `motion.ts` works it out from speed, facing, shots and stance. It only reads the
   battle. Walking sideways uses the standing pose (no strafing clips yet); backing away plays the
   steps in reverse.
-- **Still the old art:** vehicles, and the other pictures in menus. What remains is listed in
+- **Vehicles.** `src/content/vehicle-pack.ts` lists them; the stand-in models are in
+  `src/render/soldier3d/vehicles.ts`. One sheet each: hull per body (tracks and wheels as a loop paced
+  by distance, `vehicle-motion.ts`), gun per weapon (a short recoil), and wrecks. The gun turns on
+  its mount by the aim. Plain `tank`, `truck` and `sidecar` (enemies) look as the player's start out.
+- **Still the old art:** the arrival truck and boat, and the other pictures in menus. What remains is listed in
   `todos/PHASE28-3d-art.md`.
 
 Measured with 200 running soldiers in 10 looks, in a container without a graphics card: 0.2 ms a

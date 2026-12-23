@@ -1,3 +1,4 @@
+import { gunStats, launcherStats } from '../../content/gun-stats';
 import { compareIds } from '../core/ids';
 import { distance, type Vec2 } from '../core/vec';
 import { roleDef } from '../../content/roles';
@@ -40,11 +41,11 @@ export function pilotWeaponRange(world: World, soldier: SoldierState): number {
   const gun = gunOf(soldier, world.tuning);
   const weapon = roleDef(soldier.roleId).weapon;
   return gun
-    ? world.tuning[gun].range
+    ? gunStats(world.tuning, gun, soldier.roleId).range
     : weapon === 'grenade'
       ? world.tuning.grenade.maxRange
       : weapon === 'rocket' || weapon === 'shell'
-        ? world.tuning[weapon].range
+        ? launcherStats(world.tuning, weapon, soldier.roleId).range
         : 0;
 }
 

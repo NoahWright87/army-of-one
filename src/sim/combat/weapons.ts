@@ -8,6 +8,7 @@
  * the throw (angle and distance), like it spreads rifle shots ([D35]).
  * The recording stores the throw's final angle and distance, so echoes replay the same throw.
  */
+import { hasLightCannon, launcherStats } from '../../content/gun-stats';
 import type { Tuning } from '../../content/tuning';
 import { hash01 } from '../core/hash';
 import { secondsToTicks, type Tick } from '../core/time';
@@ -198,14 +199,15 @@ function stepBazooka(
   if (!isEligible(s)) return;
   const tick = world.state.tick;
   if (!input.fire || s.sprinting || tick < s.nextFireTick) return;
-  const rt = world.tuning[weapon];
+  const rt = launcherStats(world.tuning, weapon, s.roleId);
   const angle =
     input.aim +
     spreadOffset(
       `${s.id}@${tick}:aim`,
       spreadOf(rt, s.moveFrac, 0) * rocketSteadiness(world, s, input.aim),
     );
-  launchRocket(world, s.id, s, angle, teamOf(s) === 'enemy' ? 'enemy' : 'player', weapon);
+  const team = teamOf(s) === 'enemy' ? 'enemy' : 'player';
+  launchRocket(world, s.id, s, angle, team, weapon, hasLightCannon(s.roleId));
   s.nextFireTick =
     tick + Math.max(1, secondsToTicks(rt.cooldownSeconds * reloadScale(world.tuning, s.roleId)));
 }

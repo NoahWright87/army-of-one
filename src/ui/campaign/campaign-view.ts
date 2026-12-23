@@ -9,7 +9,8 @@ import { orientedSlot } from '../../gen/grow';
 import type { orientBlock } from '../../gen/transform';
 import { BLOCK_SETS, type BlockSet, type LevelTag, type RoleCounts } from '../../gen/campaign';
 import type { GeneratedWorld, WorldLevel } from '../../gen/world';
-import { parseKit, rosterKey } from '../../content/loadouts';
+import { rosterKey } from '../../content/loadouts';
+import type { RosterKey } from '../../contracts/mission';
 import { roleDef } from '../../content/roles';
 import { roleIconSvg } from '../../content/role-icons';
 import { DIFFICULTIES, DIFFICULTY, type Difficulty } from '../../content/difficulty';
@@ -73,7 +74,8 @@ export interface CampaignViewActions {
   /** (PHASE23) Before the first attack only ([D177]): a new world from the same seed. */
   setBlockSet(set: BlockSet): void;
   /** (PHASE27, [D232]) Pick the classes' loadouts; only a look once the campaign has started. */
-  openLoadouts(): void;
+  /** `at`: the class or vehicle to show first. */
+  openLoadouts(at?: RosterKey): void;
 }
 
 const css = `
@@ -516,8 +518,8 @@ export class CampaignView {
       const b = el('button', 'role');
       b.innerHTML = roleIconSvg(id, 26) + (n ? `<span class="n">×${n}</span>` : '');
       b.title = [str(roleDef(id).nameKey), kitLine(id)].filter(Boolean).join(' · ');
-      b.disabled = m.loadoutsShut || !parseKit(id);
-      b.onclick = () => this.actions.openLoadouts();
+      b.disabled = m.loadoutsShut;
+      b.onclick = () => this.actions.openLoadouts(rosterKey(id));
       roles.append(b);
     }
     box.append(roles);

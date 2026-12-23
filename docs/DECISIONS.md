@@ -1380,6 +1380,11 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D238] A weapon lab for the owner's tuning:** a dev tool on the HQ's range to try every weapon,
   change its stats and copy the changes as JSON. The JSON the owner sends back becomes the official
   numbers in `tuning.ts`.
+- **[D239] Vehicles have loadouts too:** the loadout screen has a Soldiers and a Vehicles tab (room
+  for six vehicles, like the six classes). A vehicle picks a **body**, Light or Heavy (speed against
+  armor), and a **weapon**: the machine gun or a weaker, more accurate LMG on the gun truck and the
+  motorcycle; the cannon or a weaker, faster-firing one on the tank. No new graphics for now;
+  more choices can come later. Saved and locked per campaign like the classes ([D232]).
 
 ## Platform & process
 
@@ -1448,7 +1453,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (`ROLE_LOOK` in `src/content/soldier-pack.ts`): Machine Gunner, Flamethrower and Shield heavy, SMG,
   Scout and Medic light, Sniper ghillie, the rest medium; (3) colors are per class for
   us and one set for the enemy, and soldiers without a class dress as Infantry; (4) the loadout screen's preview only does what the class can do in the game, so only
-  Recon lies down; (5) a Mortar on foot has the sidearm out, and the mortar only once set up.
+  Recon lies down; (5) a Mortar on foot has the sidearm out, and the mortar only once set up; (6) each kind of
+  vehicle has its own colors, crew included, instead of a class's.
 - **[Q77] Loadout details for the owner (PHASE27).** Built as first guesses:
   (1) who may carry which weapon and gear (`src/content/loadouts.ts`);
   (2) all class, armor and gear numbers (`tuning.loadout`) and magazine sizes (`tuning.magazine`);
@@ -1461,7 +1467,10 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   anti-tank rifle; the silenced pistol is Recon's only;
   (9) (Resolved: [D237].) A silenced bullet whizzing right past an enemy still alerts them;
   (10) Infantry, Heavy, Engineer and Demolitions can take Molotovs; one throw every 14 s;
-  (11) echoes shout that they're reloading but, as before, never stop to do it.
+  (11) echoes shout that they're reloading but, as before, never stop to do it;
+  (12) vehicles ([D239]) start as today's, which is the Light body for the truck and motorcycle and
+  the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
+  `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
 - **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:
   picking a spawn has fog, [D219].) (2) Everyone notices what is within 1.5 m,
   even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)

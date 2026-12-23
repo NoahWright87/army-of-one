@@ -13,7 +13,15 @@ import {
   wornSets,
   type PackIndex,
 } from '../../content/soldier-pack';
-import { CLASSES, gearFor, kitId, legalLoadout, sidearmsFor } from '../../content/loadouts';
+import { vehicleSets, vehicleSheet } from '../../content/vehicle-pack';
+import {
+  CLASSES,
+  VEHICLES,
+  gearFor,
+  kitId,
+  legalLoadout,
+  sidearmsFor,
+} from '../../content/loadouts';
 import { LOADOUT_ARMORS, WORN_IDS } from '../../content/soldier-gear';
 import type { RoleId } from '../../contracts/mission';
 import { ROLES } from '../../content/roles';
@@ -35,6 +43,9 @@ describe('the baked files', () => {
     for (const id of WORN_IDS)
       for (const move of wornSets(id))
         expect(index.sheets[WORN_SHEET]!.sets[wornSet(id, move)]?.length).toBeTruthy();
+    for (const { id } of VEHICLES)
+      for (const { set, frames } of vehicleSets(id))
+        expect(index.sheets[vehicleSheet(id)]!.sets[set], set).toHaveLength(frames);
     for (const id of Object.keys(index.sheets))
       expect(existsSync(`assets/soldiers/${id}.png`)).toBe(true);
   });
@@ -72,7 +83,7 @@ describe('the baked files', () => {
     for (const every of [2, PACK_FPS / 8])
       for (const { sets } of Object.values(index.sheets))
         for (const [name, frames] of Object.entries(sets)) {
-          const loops = /walk|jog|sprint|crawl/.test(name);
+          const loops = /walk|jog|sprint|crawl|hull/.test(name);
           if (frames.length > 1) expect((frames.length - (loops ? 0 : 1)) % every, name).toBe(0);
         }
   });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HubDriver } from '../../app/hub';
 import { gunStats } from '../../content/gun-stats';
-import { isLegalKit, SIDEARMS, WEAPONS } from '../../content/loadouts';
+import { SIDEARMS, WEAPONS } from '../../content/loadouts';
+import { isDeployable } from '../../content/roles';
 import { hasString } from '../../content/strings';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { gunOf } from '../../sim/combat/guns';
@@ -31,9 +32,11 @@ describe('weapon lab ([D238])', () => {
   it('has every weapon, sidearm and throwable, each one something you can hold', () => {
     const ids = LAB_ITEMS.map((i) => i.id);
     for (const w of [...WEAPONS, ...SIDEARMS]) expect(ids).toContain(w.id);
-    expect(ids).toEqual(expect.arrayContaining(['frag', 'molotov', 'tankGun']));
+    expect(ids).toEqual(
+      expect.arrayContaining(['frag', 'molotov', 'tankGun', 'lightCannon', 'vehicleLmg']),
+    );
     for (const i of LAB_ITEMS) {
-      if (i.id !== 'tankGun') expect(isLegalKit(i.roleId), i.id).toBe(true);
+      expect(isDeployable(i.roleId), i.id).toBe(true);
       expect(splitPaths(i).own.length, i.id).toBeGreaterThan(3);
     }
   });
@@ -59,7 +62,7 @@ describe('weapon lab ([D238])', () => {
     expect(lmg.own).toContain('loadout.variants.lmg.damage');
     expect(lmg.own).not.toContain('mg.damage');
     expect(lmg.shared).toContain('bullets.speed.mg');
-    expect(lmg.others.map((o) => o.id)).toEqual(['mg']);
+    expect(lmg.others.map((o) => o.id)).toEqual(['mg', 'vehicleLmg']);
     const t = withStats(T, { 'loadout.variants.lmg.damage': 99 });
     expect(gunStats(t, 'mg', item('lmg').roleId).damage).toBe(99);
     expect(gunStats(t, 'mg', item('mg').roleId).damage).toBe(T.mg.damage);

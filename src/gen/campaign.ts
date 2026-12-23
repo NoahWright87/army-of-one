@@ -25,6 +25,7 @@ import {
   ROSTER_KEYS,
   rosterKey,
   type LoadoutSet,
+  parseRig,
 } from '../content/loadouts';
 import { isRoleId, rosterOf } from '../content/roles';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
@@ -296,7 +297,9 @@ export function parseCampaign(raw: unknown): CampaignState | null {
   if (active) {
     // Started before PHASE27 with the old roles: carry on with the classes as they come.
     loadouts ??= kitsOf(defaultLoadouts());
-    if (!active.roles.some((id) => parseKit(id))) active.roles = rosterOf(parseLoadouts(loadouts));
+    // Or before vehicles had loadouts ([D239]).
+    if (!active.roles.some((id) => parseKit(id)) || !active.roles.some((id) => parseRig(id)))
+      active.roles = rosterOf(parseLoadouts(loadouts));
   }
   if (!isNum(o.money) || !isNum(o.incomeBonus) || !isNum(o.battleTicks)) return null;
   return {
@@ -363,7 +366,7 @@ export function openRoles(state: CampaignState): RoleId[] {
   return rosterOf(campaignLoadouts(state));
 }
 
-/** (PHASE27) The campaign's six loadouts (the classes as they come, until they're fixed). */
+/** (PHASE27) The campaign's loadouts (everything as it comes, until they're fixed). */
 export function campaignLoadouts(state: CampaignState): LoadoutSet {
   return parseLoadouts(state.loadouts);
 }

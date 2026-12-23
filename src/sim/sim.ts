@@ -1,4 +1,5 @@
-import { variantId } from '../content/gun-stats';
+import { parseRig } from '../content/loadouts';
+import { variantId, shellStats } from '../content/gun-stats';
 import { recordGroundTracks, terrainSpeed } from './world/ground';
 import type { Tuning } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
@@ -732,7 +733,10 @@ function loadoutView(
         weapon === 'flame' ||
         weapon === 'rocket' ||
         weapon === 'shell'
-      ? secondsToTicks(t[weapon].cooldownSeconds * reloadScale(t, s.roleId))
+      ? secondsToTicks(
+          (weapon === 'shell' ? shellStats(t, s.roleId) : t[weapon]).cooldownSeconds *
+            reloadScale(t, s.roleId),
+        )
       : gun && gun !== 'rocket' && gun !== 'shell' && gun !== 'flame'
         ? gunCooldownTicks(t, gun, s.roleId)
         : 1;
@@ -750,7 +754,10 @@ function loadoutView(
     !s.building && gun && gun !== 'rocket' && gun !== 'shell' && gun !== 'flame' ? gun : null;
   const mag = inHand && magazineOf(t, s, inHand);
   const reloading = magazineReload(world, s);
-  const variant = inHand && variantId(s.roleId, inHand);
+  // ([D239]) A vehicle's other weapon only has its name here; its numbers are its own.
+  const fitted = parseRig(s.roleId)?.weapon;
+  const variant =
+    fitted === 'lmg' || fitted === 'lightCannon' ? fitted : inHand && variantId(s.roleId, inHand);
   const own = weapon === 'mg' || weapon === 'sniper' || baseRole(s.roleId) === 'mortar';
   const stance: LoadoutView['stance'] =
     s.trenchClimb || s.ladderClimb

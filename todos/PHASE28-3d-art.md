@@ -45,16 +45,17 @@ the lab does. Terrain stays as it is.
 
 ## Vehicles
 
-Gun truck, Tank, sidecar motorcycle, and the arrival truck and boat. Hull, turret and wreck are painted
-images per side today (`vehicle-miniatures.ts`).
+Stand-ins are in (2026-12): Gun truck, Tank and sidecar motorcycle, each with both bodies, both
+weapons and a wreck, in army colors, in battle and on the loadout screen's Vehicles tab.
 
-- [ ] Hull, turret and gun as separate layers, turned separately as now. Wheels and tracks as a short
-      loop driven by distance (like legs in `motion.ts`).
-- [ ] Army colors by the same mask. ⛔ **Owner:** which colors: a class's, or one set for vehicles?
-- [ ] Crew: reuse the posed soldier, seated, so the gunner and riders wear their own colors.
-- [ ] Damaged and wrecked versions from the same model.
-- [ ] Generalize first: `bake.ts`, `encode.ts` and `atlas.ts` are about pieces and frames, but
-      `soldier-pack.ts` names soldiers' parts. Give the pack a second kind of subject.
+- [ ] **Better models.** They are boxes and cylinders in `src/render/soldier3d/vehicles.ts`. A real
+      model needs a hull per body and a gun per weapon, with the gun's pivot at the origin; the mount,
+      muzzle and tread length are in `src/content/vehicle-pack.ts`. Then
+      `npm run bake:soldiers -- --only vehicle_tank`.
+- [ ] Crew: the posed soldier, seated. Now simple dolls in the vehicle's colors.
+- [ ] Damaged versions, short of a wreck.
+- [ ] The battle's muzzle flash comes from the vehicle's edge, not the barrel (the old art too).
+- [ ] The arrival truck and boat are still painted images.
 
 ## Props
 

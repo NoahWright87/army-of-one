@@ -218,6 +218,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   **T** a Molotov. An LMG, a revolver, a silenced pistol… is a **variant** of a basic gun
   (`tuning.loadout.variants`): the sim and recordings still say `mg` or `pistol`, so get a gun's
   numbers with `gunStats(tuning, gun, roleId)` (`src/content/gun-stats.ts`), never `tuning.mg`.
+  A vehicle has one too ([D239]): `kit:tank/lightCannon/light` (`parseRig`; use `vehicleOf(id)`,
+  `driveOf` and `shellStats`, never `roleId === 'tank'`), numbers in `tuning.loadout.vehicles`.
   Enemies, the editor, the arena, basic training, `?autoplay=` and `?stress=` use the old roles.
 - Weapon lab ([D238]): the HQ's DEV sign, or `?scene=weapons`: every weapon on the range, its
   numbers changed live (`src/ui/weapon-lab/`; which numbers are whose: `weapon-lab-model.ts`), and
@@ -348,7 +350,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   only loaded there. Other people's work we use is listed in `src/content/credits.ts`.
 - 3D soldiers in battle ([Q78], `docs/art/SOLDIER-LAB.md` → In the game): F2 → Soldiers. What is baked
   and who wears what: `src/content/soldier-pack.ts`; drawing: `src/render/soldier-pack/`. Rebake after
-  changing a pose, gear or action. What's left (strafing, vehicles, props): `todos/PHASE28-3d-art.md`.
+  changing a pose, gear or action. Vehicles: `src/content/vehicle-pack.ts`, models in
+  `src/render/soldier3d/vehicles.ts`. What's left (strafing, better models, props): `todos/PHASE28-3d-art.md`.
 - Dev arena (PHASE17, [D142]): the title screen's "Dev" link, or `?scene=arena`: soldiers per
   side by role, HUMAN / CPU presets, barrier buttons (each kind off / left / right / both halves,
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for

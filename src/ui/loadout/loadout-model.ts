@@ -4,19 +4,26 @@
  */
 import {
   ARMORS,
+  BODIES,
   armorSlots,
   classDef,
   GEAR,
   gearFor,
   legalLoadout,
   parseKit,
+  parseRig,
   SIDEARMS,
   sidearmsFor,
+  vehicleDef,
+  vehicleWeaponDef,
   weaponDef,
   type ArmorId,
+  type BodyId,
   type GearId,
   type Loadout,
+  type Rig,
   type SidearmId,
+  type VehicleWeaponId,
   type WeaponId,
 } from '../../content/loadouts';
 import { str, type StringKey } from '../../content/strings';
@@ -31,7 +38,7 @@ export interface LoadoutDraft {
   slots: (GearId | null)[];
 }
 
-export type RowId = 'weapon' | 'sidearm' | 'armor' | `gear${number}`;
+export type RowId = 'weapon' | 'sidearm' | 'armor' | 'body' | `gear${number}`;
 
 export interface Tile {
   id: string;
@@ -162,8 +169,53 @@ export function rowsOf(d: LoadoutDraft): Row[] {
   return rows;
 }
 
+/** ([D239]) A tap on a vehicle's tile. */
+export function pickRig(r: Rig, row: RowId, id: string): Rig {
+  if (row === 'weapon' && vehicleDef(r.vehicle).weapons.includes(id as VehicleWeaponId))
+    return { ...r, weapon: id as VehicleWeaponId };
+  if (row === 'body' && BODIES.some((b) => b.id === id)) return { ...r, body: id as BodyId };
+  return r;
+}
+
+export function rigRows(r: Rig): Row[] {
+  return [
+    {
+      id: 'weapon',
+      labelKey: 'kit.row.weapon',
+      blurbKey: vehicleWeaponDef(r.weapon).blurbKey,
+      tiles: vehicleDef(r.vehicle).weapons.map((id) => {
+        const w = vehicleWeaponDef(id);
+        return {
+          id,
+          nameKey: w.nameKey,
+          icon: { role: w.icon },
+          on: id === r.weapon,
+          taken: false,
+        };
+      }),
+    },
+    {
+      id: 'body',
+      labelKey: 'kit.row.body',
+      blurbKey: BODIES.find((b) => b.id === r.body)!.blurbKey,
+      tiles: BODIES.map((b) => ({
+        id: b.id,
+        nameKey: b.nameKey,
+        icon: { emoji: b.icon },
+        on: b.id === r.body,
+        taken: false,
+      })),
+    },
+  ];
+}
+
 /** "Shotgun · Medium · 🧱 📡": what a kit carries, in one line; null for anything else. */
 export function kitLine(roleId: RoleId | undefined): string | null {
+  const rig = parseRig(roleId);
+  if (rig) {
+    const body = BODIES.find((b) => b.id === rig.body)!;
+    return `${str(vehicleWeaponDef(rig.weapon).nameKey)} · ${str(body.nameKey)}`;
+  }
   const l = parseKit(roleId);
   if (!l) return null;
   const gear = GEAR.filter((g) => l.gear.includes(g.id)).map((g) => g.icon);

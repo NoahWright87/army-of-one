@@ -10,7 +10,7 @@
  * Open for later: bullets through walls would be a wall's armor plus a pierce, through this same
  * function (the walls themselves can stay unbreakable).
  */
-import { parseKit } from '../../content/loadouts';
+import { parseKit, parseRig } from '../../content/loadouts';
 import { baseRole } from '../../content/roles';
 import type { Tuning } from '../../content/tuning';
 import type { RoleId } from '../../contracts/mission';
@@ -36,7 +36,14 @@ export function uniformArmor(a: number): ArmorProfile {
 /** A unit's armor, by role (`tuning.armor.roles`). */
 export function roleArmor(tuning: Tuning, roleId: RoleId | undefined): ArmorProfile {
   const kit = parseKit(roleId);
-  if (!kit) return tuning.armor.roles[baseRole(roleId)] ?? NO_ARMOR;
+  if (!kit) {
+    const base = tuning.armor.roles[baseRole(roleId)] ?? NO_ARMOR;
+    const rig = parseRig(roleId);
+    const more = rig && tuning.loadout.vehicles.bodies[rig.vehicle][rig.body].armor;
+    if (!more) return base;
+    const side = (a: number) => Math.max(0, Math.min(1, a + more));
+    return { ...base, front: side(base.front), side: side(base.side), rear: side(base.rear) };
+  }
   // (PHASE27, [D229]) What the class and its body armor stop, behind the shield if it has one.
   const l = tuning.loadout;
   const body = layered(l.classes[kit.classId].armor, l.armor[kit.armor].armor);

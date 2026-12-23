@@ -25,7 +25,8 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
-import { gunStats, isGun } from '../../content/gun-stats';
+import { vehicleOf } from '../../content/loadouts';
+import { gunStats, isGun, launcherStats, shellStats } from '../../content/gun-stats';
 import { CAMPAIGN_AUTOPILOT, type AiTactics, type Tuning } from '../../content/tuning';
 import { roofAt, weatherSight } from '../world/atmosphere';
 import { baseRole, hasGear, roleDef, type AiProfile, type RoamProfile } from '../../content/roles';
@@ -1540,7 +1541,7 @@ function gunOnMe(
   let bestD = Infinity;
   for (const o of world.state.soldiers) {
     if (!o.alive || !o.drive || o.team === s.team || !isEligible(o)) continue;
-    const reach = world.tuning.shell.range;
+    const reach = shellStats(world.tuning, o.roleId).range;
     const d = distance(s, o);
     if (d > reach || d >= bestD) continue;
     // Known: in sight now, or it's what it's been fighting.
@@ -1638,7 +1639,7 @@ function cornerSpot(world: World, s: SoldierState, threat: Vec2, radius: number)
 /** (2026-12) How fast its shot flies, units per second (0: not a straight shot). */
 function projectileSpeed(world: World, s: SoldierState): number {
   const w = roleDef(s.roleId).weapon;
-  if (w === 'rocket' || w === 'shell') return world.tuning[w].speed;
+  if (w === 'rocket' || w === 'shell') return launcherStats(world.tuning, w, s.roleId).speed;
   const gun = gunOf(s, world.tuning);
   return gun ? world.tuning.bullets.speed[gun] : 0;
 }
@@ -1660,7 +1661,7 @@ function friendInBlast(world: World, s: SoldierState, at: Vec2): boolean {
     baseRole(s.roleId) === 'mortar'
       ? t.mortar.blastRadius
       : w === 'rocket' || w === 'shell'
-        ? t[w].blastRadius
+        ? launcherStats(t, w, s.roleId).blastRadius
         : w === 'molotov'
           ? t.molotov.globTo
           : t.grenade.blastRadius;
@@ -3176,7 +3177,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     move = { x: (mx / l) * ml, y: (my / l) * ml };
   }
   // (PHASE26) Out of a fire at a run, and never walking into one. A tank just rolls over it.
-  if (s.roleId !== 'tank' && !holdsPost(world, ai)) {
+  if (vehicleOf(s.roleId) !== 'tank' && !holdsPost(world, ai)) {
     const clear = steerClearOfFire(world, s, move);
     if (clear) {
       move = clear.move;

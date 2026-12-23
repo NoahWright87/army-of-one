@@ -1,5 +1,5 @@
 /**
- * Draws the loadout screen's soldier: the baked 3D art, in the army's colors, on a strip of field
+ * Draws the loadout screen's soldier or vehicle: the baked 3D art, in the army's colors, on a strip of field
  * that scrolls by as he moves. What he does comes from `preview-model.ts`.
  */
 import {
@@ -9,18 +9,21 @@ import {
   type ArmyColors,
 } from '../../content/army-colors';
 import { classOf, sameColors } from '../../content/class-colors';
-import { CLASSES } from '../../content/loadouts';
+import { CLASSES, VEHICLES, vehicleOf, type Rig } from '../../content/loadouts';
+import { VEHICLE_LOOKS, vehicleRig } from '../../content/vehicle-pack';
+import { VehicleMotion, mountPoint } from '../../render/soldier-pack/vehicle-motion';
 import { soldierLook } from '../../content/soldier-pack';
 import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
 import { str } from '../../content/strings';
 import type { Tuning } from '../../content/tuning';
 import { UNITS_PER_METER } from '../../content/units';
-import type { RoleId } from '../../contracts/mission';
+import type { RoleId, RosterKey } from '../../contracts/mission';
 import {
   armsPictures,
   frameName,
   legsPictures,
   makeAtlas,
+  vehiclePictures,
   type Made,
 } from '../../render/soldier-pack/atlas';
 import { SoldierMotion } from '../../render/soldier-pack/motion';
@@ -60,17 +63,21 @@ const CSS = `
 
 /** CSS px per world unit: a prone soldier just fits a phone. */
 const PX_PER_UNIT = 2.2; // TUNE
+/** The same for a vehicle: the tank with its gun out just fits. */
+const PX_PER_UNIT_VEHICLE = 1.55; // TUNE
 /** Where he stands on the stage, from the left. */
 const STANDS_AT = 0.4; // TUNE
 const STRIPE = 220; // world units; `LAP` is a multiple of it
 const FLASH_SECONDS = 0.05;
-/** Shots start from the soldier's middle; the flash belongs where the barrel ends. World units. */
+/** Where a soldier's barrel ends. World units. */
 const MUZZLE = { ahead: 23, right: 6 }; // TUNE
 
 interface Drawn {
+  /** For a vehicle this has everything. */
   legs: Made;
   gun: Made;
   sidearm: Made | null;
+  rig: Rig | null;
 }
 
 interface Flash {
@@ -109,6 +116,7 @@ export function createSoldierPreview(
 
   let model: PreviewModel | null = null;
   let motion = new SoldierMotion();
+  let drive = new VehicleMotion();
   let drawn: Drawn | null = null;
   let flashes: Flash[] = [];
   let tapped = false;
@@ -122,17 +130,22 @@ export function createSoldierPreview(
   const dress = (): void => {
     const turn = ++wanted;
     const look = model && soldierLook(model.roleId);
-    if (!look) return;
+    const rig = vehicleRig(model?.roleId);
     const options = { fps: 24, size: 1, colors: mine() };
     making = making
       .then(async () => {
         if (turn !== wanted) return;
+        if (rig) {
+          const all = await makeAtlas(vehiclePictures(rig), options);
+          if (turn === wanted) drawn = { legs: all, gun: all, sidearm: null, rig };
+        }
+        if (!look) return;
         const legs = await makeAtlas(legsPictures(look), options);
         const gun = await makeAtlas(armsPictures(look, look.gun), options);
         const sidearm = look.sidearm
           ? await makeAtlas(armsPictures(look, look.sidearm), options)
           : null;
-        if (turn === wanted) drawn = { legs, gun, sidearm };
+        if (turn === wanted) drawn = { legs, gun, sidearm, rig: null };
       })
       .catch((e: unknown) => console.warn("The loadout's soldier didn't load.", e));
   };
@@ -141,13 +154,25 @@ export function createSoldierPreview(
     if (!model) return;
     const act = str(ACT_NAME[model.act.id]);
     actLabel.replaceChildren(act);
-    if (!tapped) actLabel.append(el('i', '', ` · ${str('kit.preview.hint')}`));
-    stage.setAttribute('aria-label', str('kit.preview', { act }));
+    if (!tapped)
+      actLabel.append(
+        el(
+          'i',
+          '',
+          ` · ${str(vehicleOf(model.roleId) ? 'kit.preview.vehicleHint' : 'kit.preview.hint')}`,
+        ),
+      );
+    stage.setAttribute(
+      'aria-label',
+      str(vehicleOf(model.roleId) ? 'kit.preview.vehicle' : 'kit.preview', { act }),
+    );
   };
 
+  /** Everyone on the open tab. */
+  const kin = (): RosterKey[] => (vehicleOf(model?.roleId) ? VEHICLES : CLASSES).map((c) => c.id);
   const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
   const wear = (next: ArmyColors, everyone = false): void => {
-    setClassColors(everyone ? CLASSES.map((c) => c.id) : [classOf(model?.roleId)], next);
+    setClassColors(everyone ? kin() : [classOf(model?.roleId)], next);
     refreshColors();
     dress();
   };
@@ -181,7 +206,10 @@ export function createSoldierPreview(
     for (const { b, id } of dots)
       b.setAttribute('aria-pressed', String(sameColors(now, ARMY_PRESETS[id])));
     for (const { input, slot } of pickers) input.value = css(now[slot]);
-    everyone.disabled = CLASSES.every((c) => sameColors(classColors(c.id), now));
+    everyone.disabled = kin().every((id) => sameColors(classColors(id), now));
+    everyone.textContent = str(
+      vehicleOf(model?.roleId) ? 'kit.colors.allVehicles' : 'kit.colors.all',
+    );
     everyone.style.opacity = everyone.disabled ? '0.4' : '';
   };
   const heading = el('div', 'h');
@@ -202,14 +230,35 @@ export function createSoldierPreview(
     for (const e of model.step()) {
       if (e.kind === 'shotFired' || e.kind === 'rocketLaunched') {
         motion.fired(e.tick);
+        drive.fired(e.tick);
         const loud = e.kind === 'shotFired' ? (e.loudness ?? 1) : 1.5;
         if (loud > 0.5)
-          flashes.push({ x: e.fromX, y: e.fromY, angle: e.angle, size: loud, left: FLASH_SECONDS });
+          flashes.push({
+            // A spraying gun on a mount still flashes where it points.
+            ...muzzle({ ...e, angle: model.soldier.turret ?? e.angle }),
+            angle: model.soldier.turret ?? e.angle,
+            size: 'shell' in e ? 2 : loud,
+            left: FLASH_SECONDS,
+          });
       } else if (e.kind === 'flameSprayed') motion.fired(e.tick);
       else if (e.kind === 'grenadeThrown') motion.fired(e.tick);
       if (e.kind === 'rocketLaunched' || e.kind === 'grenadeThrown') motion.reloads(e.tick + 24);
     }
     flashes = flashes.filter((f) => (f.left -= 1 / TICKS_PER_SECOND) > 0);
+  };
+
+  /** Shots start from the shooter's middle; the flash belongs where the barrel ends. */
+  const muzzle = ({ fromX, fromY, angle }: { fromX: number; fromY: number; angle: number }) => {
+    const rig = vehicleRig(model?.roleId);
+    let from = { x: fromX, y: fromY };
+    let { ahead, right }: { ahead: number; right: number } = MUZZLE;
+    if (rig && model) {
+      from = mountPoint(rig.vehicle, model.soldier, model.soldier.facing);
+      ahead = VEHICLE_LOOKS[rig.vehicle].muzzle[rig.weapon]! * UNITS_PER_METER;
+      right = 0;
+    }
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    return { x: from.x + ahead * cos - right * sin, y: from.y + ahead * sin + right * cos };
   };
 
   const ctx = canvas.getContext('2d')!;
@@ -223,7 +272,7 @@ export function createSoldierPreview(
     }
     const s = model.soldier;
     const before = model.previous.soldiers[0]!;
-    const zoom = PX_PER_UNIT * dpr;
+    const zoom = (vehicleOf(model.roleId) ? PX_PER_UNIT_VEHICLE : PX_PER_UNIT) * dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#5b6d33';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -284,7 +333,25 @@ export function createSoldierPreview(
       prone: !!s.prone,
       ...(s.reloading !== undefined ? { reloading: s.reloading } : {}),
     });
-    if (drawn) {
+    const rolling = vehicleOf(model.roleId);
+    if (drawn?.rig && rolling) {
+      const shown = drive.step(rolling, { tick: view.tick, x: s.x, y: s.y, facing: s.facing });
+      const mount = mountPoint(rolling, s, s.facing);
+      const all = drawn.legs;
+      for (const [at, turn, what] of [
+        [s, s.facing, shown.hull],
+        [mount, s.turret ?? s.facing, shown.gun],
+      ] as const) {
+        ctx.save();
+        ctx.translate(at.x, at.y);
+        ctx.rotate(turn);
+        const scale = UNITS_PER_METER / SPRITE_PX_PER_METER;
+        ctx.scale(scale, scale);
+        ctx.imageSmoothingQuality = 'high';
+        picture(ctx, all, frameName(all, what));
+        ctx.restore();
+      }
+    } else if (drawn && !drawn.rig && !rolling) {
       const held = (s.sidearm && drawn.sidearm) || drawn.gun;
       ctx.save();
       ctx.translate(s.x, s.y);
@@ -308,7 +375,6 @@ export function createSoldierPreview(
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.rotate(f.angle);
-      ctx.translate(MUZZLE.ahead, MUZZLE.right);
       ctx.fillStyle = '#ffb648';
       ctx.beginPath();
       ctx.ellipse(9 * f.size, 0, 10 * f.size, 5 * f.size, 0, 0, Math.PI * 2);
@@ -345,6 +411,7 @@ export function createSoldierPreview(
       if (model?.roleId === roleId) return;
       model = new PreviewModel(roleId, tuning, model?.act);
       motion = new SoldierMotion();
+      drive = new VehicleMotion();
       flashes = [];
       label();
       refreshColors();

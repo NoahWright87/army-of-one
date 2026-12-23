@@ -191,6 +191,12 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     expect(back.active!.reserves).toEqual(now);
     expect(back.active!.roles).toEqual(rosterOf(defaultLoadouts()));
     expect(loadoutsOpen(back)).toBe(false);
+    // Saved with classes but plain vehicles ([D239]): the vehicles as they come.
+    const plain = rosterOf(defaultLoadouts()).map((id) =>
+      /truck|tank|sidecar/.test(id) ? id.slice(4).split('/')[0] : id,
+    );
+    const later = parseCampaign({ ...old, active: { ...(old.active as object), roles: plain } })!;
+    expect(later.active!.roles).toEqual(rosterOf(defaultLoadouts()));
     // Between levels, there's still a choice to make before the next attack.
     const idle = parseCampaign({ ...old, unlocked: ['smg'], reserves, active: null })!;
     expect(loadoutsOpen(idle)).toBe(true);

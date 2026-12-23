@@ -1,7 +1,7 @@
-/** The player's colors per class: kept on this device, the same in every battle. */
+/** The player's colors per class and vehicle: kept on this device, the same in every battle. */
 import type { ArmyColors } from '../../content/army-colors';
 import { parseClassColors, type ClassColors } from '../../content/class-colors';
-import type { ClassId } from '../../contracts/mission';
+import type { RosterKey } from '../../contracts/mission';
 
 const KEY = 'army-of-one.class-colors.v1';
 let colors: ClassColors | null = null;
@@ -19,9 +19,9 @@ function read(): ClassColors {
   return colors;
 }
 
-export const classColors = (id: ClassId): ArmyColors => read()[id];
+export const classColors = (id: RosterKey): ArmyColors => read()[id];
 
-export function setClassColors(ids: readonly ClassId[], next: ArmyColors): void {
+export function setClassColors(ids: readonly RosterKey[], next: ArmyColors): void {
   colors = { ...read(), ...Object.fromEntries(ids.map((id) => [id, { ...next }])) };
   try {
     localStorage.setItem(KEY, JSON.stringify(colors));

@@ -17,10 +17,11 @@ import {
   type PackSheet,
   type SoldierLook,
 } from '../../content/soldier-pack';
+import type { Rig } from '../../content/loadouts';
+import { gunSet, hullSet, vehicleSheet, wreckSet } from '../../content/vehicle-pack';
 import type { SoldierLayer } from '../../content/soldier-poses';
 import { SOLDIER_PACK_URL, soldierSheetUrl } from '../assets/asset-urls';
 import { shelve } from './encode';
-import type { Shown } from './motion';
 
 const ATLAS_WIDTH = 1024;
 
@@ -29,7 +30,14 @@ interface Part {
   sheet: string;
   frame: number;
 }
-type Counts = Partial<Record<PackMove, number>>;
+/** What a picture shows: a soldier's move, or a vehicle's rolling hull, firing gun or wreck. */
+export type PictureId = PackMove | 'roll' | 'shot' | 'wreck';
+/** One picture, and how far through it (0..1). */
+export interface ShownPicture {
+  move: PictureId;
+  at: number;
+}
+export type Counts = Partial<Record<PictureId, number>>;
 
 export interface AtlasOptions {
   /** Frames per second shown: 24, 12 or 8. */
@@ -39,10 +47,10 @@ export interface AtlasOptions {
   colors: ArmyColors;
 }
 
-const LOOPS: readonly PackMove[] = ['walk', 'jog', 'sprint', 'crawl'];
+const LOOPS: readonly PictureId[] = ['walk', 'jog', 'sprint', 'crawl', 'roll'];
 
 /** Which picture of a move to show. */
-export function frameName({ counts }: { counts: Counts }, { move, at }: Shown): string {
+export function frameName({ counts }: { counts: Counts }, { move, at }: ShownPicture): string {
   const count = counts[move] ?? 1;
   const n = LOOPS.includes(move) ? Math.floor(at * count) % count : Math.round(at * (count - 1));
   return `${move}:${Math.min(count - 1, Math.max(0, n))}`;
@@ -64,7 +72,7 @@ export async function makeAtlas(
   const boxes: { parts: Part[]; x: number; y: number; w: number; h: number }[] = [];
   const seen = new Map<string, number>();
   const used = new Set<string>();
-  for (const [move, layers] of Object.entries(pictures) as [PackMove, PictureLayers][]) {
+  for (const [move, layers] of Object.entries(pictures) as [PictureId, PictureLayers][]) {
     const sets = layers.map(({ sheet, set }) => {
       const frames = sheets[sheet]?.sets[set];
       if (!frames) throw new Error(`No ${set} in ${sheet}`);
@@ -120,7 +128,7 @@ export async function makeAtlas(
 }
 
 type PictureLayers = { sheet: string; set: string }[];
-export type Pictures = Partial<Record<PackMove, PictureLayers>>;
+export type Pictures = Partial<Record<PictureId, PictureLayers>>;
 export interface Made {
   canvas: HTMLCanvasElement;
   counts: Counts;
@@ -178,6 +186,16 @@ export function armsPictures(look: SoldierLook, gun: GunId): Pictures {
       : [...below, weapon, piece('helmet', chest)];
   }
   return pictures;
+}
+
+/** Everything a vehicle shows: its hull, the gun that turns on it, and what is left of both. */
+export function vehiclePictures({ vehicle, body, weapon }: Rig): Pictures {
+  const sheet = vehicleSheet(vehicle);
+  return {
+    roll: [{ sheet, set: hullSet(body) }],
+    shot: [{ sheet, set: gunSet(weapon) }],
+    wreck: [{ sheet, set: wreckSet(body, weapon) }],
+  };
 }
 
 /** Upright order to lying order: the gun, second from the top, goes to the bottom. */

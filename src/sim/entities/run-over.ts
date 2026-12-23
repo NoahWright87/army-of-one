@@ -11,6 +11,7 @@
  * Speed is what the vehicle actually moved this tick, so echoes replaying a drive crush the
  * same way the live drive did.
  */
+import { vehicleOf } from '../../content/loadouts';
 import { secondsToTicks } from '../core/time';
 import { damageSoldier } from '../combat/damage';
 import type { World } from '../state';
@@ -44,10 +45,10 @@ export function stepRunOver(world: World, prevX: Float64Array, prevY: Float64Arr
         if (last !== undefined && st.tick - last < repeat) continue;
         v.drive.hits[o.id] = st.tick;
         // [D192]: a tank isn't hurt by other vehicles running into it.
-        if (!(od && o.roleId === 'tank')) {
+        if (!(od && vehicleOf(o.roleId) === 'tank')) {
           damageSoldier(world, o, dt.crushDamage * d.weight * speed, v.id, 'crush', v);
         }
-        if (od && v.roleId !== 'tank') {
+        if (od && vehicleOf(v.roleId) !== 'tank') {
           // Ramming another vehicle hurts the rammer too.
           const back = dt.crushDamage * od.weight * speed * dt.ramSelfShare;
           damageSoldier(world, v, back, o.id, 'crush', o);

@@ -5,9 +5,9 @@
  * gun; the soldier's kit says which variant it is, so echoes shoot what the live soldier shot.
  */
 import type { RoleId } from '../contracts/mission';
-import { parseKit, sidearmDef, weaponDef, type VariantId } from './loadouts';
+import { parseKit, parseRig, sidearmDef, weaponDef, type VariantId } from './loadouts';
 import { roleDef } from './roles';
-import type { GunSpread, GunVariant, Tuning } from './tuning';
+import type { GunSpread, GunVariant, ShellTuning, Tuning } from './tuning';
 
 export type GunKind = 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun';
 
@@ -42,6 +42,7 @@ export function variantOf(
 export function gunStats(t: Tuning, gun: GunKind, roleId?: RoleId): GunStats {
   const v = variantOf(t, roleId, gun);
   if (v) return v;
+  if (gun === 'mg' && parseRig(roleId)?.weapon === 'lmg') return t.loadout.vehicles.lmg;
   return gun === 'shotgun' ? { ...t.shotgun, damage: t.shotgun.pelletDamage } : t[gun];
 }
 
@@ -50,3 +51,16 @@ export function gunDamageKind(t: Tuning, gun: GunKind, roleId?: RoleId): string 
   const id = variantId(roleId, gun);
   return id && t.armor.pierce[id] !== undefined ? id : gun;
 }
+
+/** ([D239]) Is this tank's cannon the light one? */
+export const hasLightCannon = (roleId: RoleId | undefined): boolean =>
+  parseRig(roleId)?.weapon === 'lightCannon';
+
+/** A tank's cannon. */
+export function shellStats(t: Tuning, roleId: RoleId | undefined): ShellTuning {
+  return hasLightCannon(roleId) ? t.loadout.vehicles.lightCannon : t.shell;
+}
+
+/** What this soldier launches. */
+export const launcherStats = (t: Tuning, weapon: 'rocket' | 'shell', roleId: RoleId | undefined) =>
+  weapon === 'shell' ? shellStats(t, roleId) : t.rocket;

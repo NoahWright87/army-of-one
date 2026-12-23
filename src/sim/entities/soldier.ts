@@ -12,9 +12,9 @@ import {
   type SpawnPointId,
 } from '../world/map';
 import { roofAt, snowDepth } from '../world/atmosphere';
-import type { EmoteId, RoleId, StanceId, VehicleRoleId } from '../../contracts/mission';
+import type { EmoteId, RoleId, StanceId } from '../../contracts/mission';
 import { baseRole, roleDef } from '../../content/roles';
-import { parseKit } from '../../content/loadouts';
+import { parseKit, parseRig, vehicleOf } from '../../content/loadouts';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
@@ -270,8 +270,8 @@ export function isExplosiveDeath(cause: string | null | undefined): boolean {
 }
 
 /** (PHASE12-b) Is this role a vehicle ([D63])? */
-export function isVehicleRole(roleId: RoleId | undefined): roleId is VehicleRoleId {
-  return roleId === 'truck' || roleId === 'tank' || roleId === 'sidecar';
+export function isVehicleRole(roleId: RoleId | undefined): boolean {
+  return vehicleOf(roleId) !== null;
 }
 
 /** (PHASE12-b) A vehicle's driving numbers, or null for a soldier. */
@@ -286,7 +286,15 @@ export function aimWithinVehicleArc(
 }
 
 export function driveOf(tuning: Tuning, roleId: RoleId | undefined): VehicleDrive | null {
-  return isVehicleRole(roleId) ? tuning.drive[roleId] : null;
+  const v = vehicleOf(roleId);
+  if (!v) return null;
+  const d = tuning.drive[v];
+  // ([D239]) A lighter or heavier body.
+  const rig = parseRig(roleId);
+  const k = rig ? tuning.loadout.vehicles.bodies[v][rig.body].speed : 1;
+  return k === 1
+    ? d
+    : { ...d, maxSpeed: d.maxSpeed * k, reverseSpeed: d.reverseSpeed * k, accel: d.accel * k };
 }
 
 /** (PHASE12-b) Collision radius against walls (a vehicle's body, else the soldier's). */
