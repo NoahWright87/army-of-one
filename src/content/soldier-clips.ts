@@ -71,7 +71,7 @@ export type SoldierClipId = keyof typeof SOLDIER_CLIPS;
 export const SOLDIER_CLIP_IDS = Object.keys(SOLDIER_CLIPS) as SoldierClipId[];
 
 /** Sprite sheet speeds to choose from, in frames per second. */
-export const SHEET_FPS = [8, 12, 16] as const;
+export const SHEET_FPS = [8, 12, 16, 24, 30] as const;
 export type SheetFps = (typeof SHEET_FPS)[number];
 
 /** When to sample a clip. A loop leaves out its last moment, which is its first one again. */

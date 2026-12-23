@@ -30,7 +30,7 @@ import {
   type HandPlace,
   type SoldierActionId,
 } from '../../content/soldier-actions';
-import type { GunId, HelmetId } from '../../content/soldier-gear';
+import type { ArmorId, GunId, HelmetId } from '../../content/soldier-gear';
 import { SOLDIER_CLIPS, type SoldierClipId } from '../../content/soldier-clips';
 import {
   SOLDIER_POSES,
@@ -38,15 +38,9 @@ import {
   type LegPose,
   type SoldierPose,
 } from '../../content/soldier-poses';
-import {
-  PAINT,
-  buildGear,
-  buildVestKit,
-  paintMaterial,
-  type Grip,
-  type Gun,
-  type Paint,
-} from './gear';
+import { PAINT, buildGear, paintMaterial, type Grip, type Gun, type Paint } from './gear';
+import { buildAttachments } from './armor';
+import { growLeaves } from './leaves';
 import { basis, bendLimb, turn, vec } from './pose-math';
 
 export type RigPart = 'body' | 'arms' | 'vest' | 'gun' | 'helmet';
@@ -71,6 +65,12 @@ interface Clip {
 const ARMBAND = [0.3, 0.355] as const;
 const SOLE = 0.012;
 const BOOT_TOP = 0.2;
+const ARMPIT = 1.3;
+/** A light vest's shoulder straps, out from the spine. */
+const STRAP = [0.075, 0.12] as const;
+const PLATE_CLOTH: Paint = { color: 0x565b50 };
+/** Leaves on each part of a ghillie suit, if the part were the whole body. */
+const LEAVES = { body: 340, vest: 520, arms: 420 }; // TUNE
 
 /** Room past the outermost joint for hands, boots, helmet and gear, in metres. */
 const BULK = 0.24;
@@ -86,13 +86,13 @@ export class SoldierRig {
   };
   private readonly bones = new Map<string, Bone>();
   private readonly rest = new Map<string, Rest>();
+  private armor: ArmorId = 'medium';
   private gun: Gun;
   private readonly guns: Record<GunId, Gun>;
   private readonly helmets: Record<HelmetId, Group>;
   /** Stay put while the gun and helmet inside them are swapped. */
   private readonly gunHolder = new Group();
   private readonly helmet = new Group();
-  private readonly vestKit = buildVestKit();
 
   private readonly clips = new Map<string, Clip>();
   /** Where the rifle sits relative to the chest joint when standing. */
@@ -132,12 +132,18 @@ export class SoldierRig {
     });
     for (const mesh of source) this.dress(mesh);
 
-    this.root.add(this.gunHolder, this.helmet, this.vestKit);
+    this.root.add(this.gunHolder, this.helmet);
+    for (const { bone, part, armors, object } of buildAttachments()) {
+      // Bones don't line up with the soldier's axes; undo that, so parts are laid out in them.
+      object.quaternion.copy(this.restOf(bone).turn).invert();
+      object.userData.armors = armors;
+      this.bone(bone).add(object);
+      this.parts[part].push(object);
+    }
     this.setGun('rifle');
     this.setHelmet('pot');
     this.parts.gun.push(this.gunHolder);
     this.parts.helmet.push(this.helmet);
-    this.parts.vest.push(this.vestKit);
 
     for (const { name, duration, tracks } of animations)
       this.clips.set(name, {
@@ -163,23 +169,43 @@ export class SoldierRig {
     const ankle = this.restOf('foot_r').at.y;
     const waist = this.restOf('spine_01').at.y + 0.03;
     const cuff = wrist - 0.05;
+    const elbow = Math.abs(this.restOf('lowerarm_r').at.z);
+    const roll = [elbow + 0.015, elbow + 0.055] as const;
     // Seams that fall across a piece: along the arms, and up the body.
     const geometry = cutAcross(mesh.geometry, mesh.matrixWorld, [
-      ...[...ARMBAND, cuff].map((z) => (p: Vector3) => Math.abs(p.z) - z),
-      ...[SOLE, BOOT_TOP, collar].map((y) => (p: Vector3) => (Math.abs(p.z) > 0.2 ? 1 : p.y - y)),
+      ...[...STRAP, ...ARMBAND, ...roll, cuff].map((z) => (p: Vector3) => Math.abs(p.z) - z),
+      ...[SOLE, BOOT_TOP, ARMPIT, collar].map(
+        (y) => (p: Vector3) => (Math.abs(p.z) > 0.2 ? 1 : p.y - y),
+      ),
     ]);
     const position = geometry.attributes.position!;
     const index = geometry.index!;
     const points = Array.from({ length: position.count }, (_, i) =>
       new Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld),
     );
-    const pieces = new Map<string, { part: RigPart; paint: Paint; grow: number; tris: number[] }>();
-    const put = (part: RigPart, paint: Paint, grow: number, tri: number[]): void => {
-      const key = `${part}:${JSON.stringify(paint)}:${grow}`;
+    interface Piece {
+      part: RigPart;
+      paint: Paint;
+      grow: number;
+      armors: readonly ArmorId[] | undefined;
+      tris: number[];
+    }
+    const pieces = new Map<string, Piece>();
+    /** Hand a triangle to a layer: `grow` metres out from the skin, for some armors or for all. */
+    const put = (
+      part: RigPart,
+      paint: Paint,
+      grow: number,
+      tri: number[],
+      armors?: readonly ArmorId[],
+    ): void => {
+      const key = JSON.stringify([part, paint, grow, armors]);
       let piece = pieces.get(key);
-      if (!piece) pieces.set(key, (piece = { part, paint, grow, tris: [] }));
+      if (!piece) pieces.set(key, (piece = { part, paint, grow, armors, tris: [] }));
       piece.tris.push(...tri);
     };
+    /** Where a ghillie suit has leaves. */
+    const leafy: Record<'body' | 'vest' | 'arms', number[]> = { body: [], vest: [], arms: [] };
     for (const island of islands(points, index)) {
       const mid = centroid(island, points);
       const isArm = Math.abs(mid.z) > 0.2;
@@ -188,23 +214,55 @@ export class SoldierRig {
         const at = centroid(tri, points);
         const out = Math.abs(at.z);
         if (isArm && Math.abs(mid.z) > wrist) put('arms', PAINT.skin, 0.006, tri);
-        else if (isArm) put('arms', sleeve(out, cuff), 0.02, tri);
-        else if (at.y > collar) put('body', PAINT.skin, 0, tri);
+        else if (isArm) {
+          put('arms', sleeve(out, cuff), 0.02, tri, ['none', 'medium', 'ghillie']);
+          put('arms', sleeve(out, cuff), 0.034, tri, ['heavy']);
+          // Light: sleeves rolled to the elbow.
+          if (out > roll[1]) put('arms', PAINT.skin, 0.006, tri, ['light']);
+          else if (out > roll[0]) put('arms', PAINT.cuff, 0.03, tri, ['light']);
+          else put('arms', sleeve(out, cuff), 0.02, tri, ['light']);
+          if (out < cuff) leafy.arms.push(...tri);
+        } else if (at.y > collar) put('body', PAINT.skin, 0, tri);
         else if (mid.y < ankle) put('body', at.y < SOLE ? PAINT.sole : PAINT.boot, 0.018, tri);
         else if (at.y < BOOT_TOP) put('body', PAINT.boot, 0.018, tri);
         else {
           put('body', PAINT.uniform, 0.02, tri);
-          if (mid.y > waist) put('vest', PAINT.vest, 0.038, tri);
+          if (mid.y <= waist) {
+            leafy.body.push(...tri);
+            continue;
+          }
+          leafy.vest.push(...tri);
+          put('vest', PAINT.vest, 0.038, tri, ['medium']);
+          put('vest', PLATE_CLOTH, 0.062, tri, ['heavy']);
+          // Light: thin, and only straps over the shoulders.
+          if (at.y < ARMPIT) put('vest', PAINT.vest, 0.029, tri, ['light']);
+          else if (out > STRAP[0] && out < STRAP[1])
+            put('vest', PAINT.webbing, 0.032, tri, ['light']);
         }
       }
     }
-    for (const { part, paint, grow, tris } of pieces.values()) {
-      const piece = new SkinnedMesh(shell(geometry, tris, grow), paintMaterial(paint));
+    const add = (
+      part: RigPart,
+      paint: Paint,
+      shape: BufferGeometry,
+      armors: readonly ArmorId[] | undefined,
+    ): void => {
+      const piece = new SkinnedMesh(shape, paintMaterial(paint));
       piece.userData.paint = paint;
+      piece.userData.armors = armors;
       piece.frustumCulled = false;
       mesh.parent!.add(piece);
       piece.bind(mesh.skeleton, mesh.bindMatrix);
       this.parts[part].push(piece);
+    };
+    for (const { part, paint, grow, armors, tris } of pieces.values())
+      add(part, paint, shell(geometry, tris, grow), armors);
+    for (const part of ['body', 'vest', 'arms'] as const) {
+      const share = leafy[part].length / index.count;
+      const count = Math.round(LEAVES[part] * share * 2);
+      if (!count) continue;
+      for (const leaf of growLeaves(geometry, leafy[part], count, 11))
+        add(part, leaf.paint, leaf.geometry, ['ghillie']);
     }
     mesh.removeFromParent();
   }
@@ -234,8 +292,16 @@ export class SoldierRig {
       });
   }
 
+  setArmor(id: ArmorId): void {
+    this.armor = id;
+  }
+
+  /** Show or hide a part, as far as the armor being worn has it. */
   show(part: RigPart, visible: boolean): void {
-    for (const o of this.parts[part]) o.visible = visible;
+    for (const o of this.parts[part]) {
+      const armors = o.userData.armors as readonly ArmorId[] | undefined;
+      o.visible = visible && (!armors || armors.includes(this.armor));
+    }
   }
 
   /** Every bone back to the T-pose, so nothing is left over from the last pose. */
@@ -269,7 +335,7 @@ export class SoldierRig {
     this.root.updateMatrixWorld(true);
     if (armed)
       this.carryGun(SOLDIER_CLIPS[id].rifle === 'aim', action && actionAt(action.id, action.at));
-    this.wearHeadAndVest(this.turnOf('Head'), this.turnOf('spine_03'));
+    this.wearHelmet(this.turnOf('Head'));
     this.root.updateMatrixWorld(true);
   }
 
@@ -392,7 +458,7 @@ export class SoldierRig {
     this.place('pelvis', vec(pose.pelvis.at));
     this.setTurn('pelvis', pelvis);
     this.setTorso(pelvis, chest, head);
-    this.wearHeadAndVest(head, chest);
+    this.wearHelmet(head);
 
     this.leg('l', pose.legs.left);
     this.leg('r', pose.legs.right);
@@ -416,13 +482,11 @@ export class SoldierRig {
     this.setTurn('clavicle_r', chest);
   }
 
-  private wearHeadAndVest(head: Quaternion, chest: Quaternion): void {
+  private wearHelmet(head: Quaternion): void {
     this.helmet.quaternion.copy(head);
     this.helmet.position
       .copy(this.at('Head'))
       .add(new Vector3(0.015, 0.125, 0).applyQuaternion(head));
-    this.vestKit.quaternion.copy(chest);
-    this.vestKit.position.copy(this.at('spine_03'));
   }
 
   /** World position of a joint, for checks and (later) pose handles. */

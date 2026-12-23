@@ -13,6 +13,7 @@ import { chromium, devices, type Page } from 'playwright-core';
 import { createServer } from 'vite';
 import { SOLDIER_ACTION_IDS } from '../src/content/soldier-actions';
 import { SOLDIER_CLIP_IDS } from '../src/content/soldier-clips';
+import { LOADOUT_ARMORS } from '../src/content/soldier-gear';
 import { SOLDIER_POSE_IDS } from '../src/content/soldier-poses';
 import type { Look } from '../src/ui/soldierlab/soldier-lab';
 
@@ -56,7 +57,7 @@ try {
   console.log(`${Object.keys(files).length} files in ${values.out}`);
 
   // Stacked layers should match the soldier drawn whole; a gap means a layer is cut wrong.
-  for (const pose of SOLDIER_POSE_IDS) {
+  for (const pose of SOLDIER_POSE_IDS.flatMap((p) => LOADOUT_ARMORS.map((a) => `${p}_${a}`))) {
     const read = (kind: string) =>
       PNG.sync.read(readFileSync(join(values.out, `${pose}_${kind}.png`)));
     const stacked = read('all');

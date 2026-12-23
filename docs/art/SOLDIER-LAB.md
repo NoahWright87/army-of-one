@@ -4,7 +4,7 @@
 and one light mean every pose and piece of gear lines up and is truly seen from above.
 
 `npm run render:soldiers` writes every pose to `art-source/soldiers/` (ignored by git): one PNG and
-one paint mask per layer, plus `<pose>_all` (the layers stacked) and `<pose>_whole` (the soldier
+one paint mask per layer, plus `<pose>_<armor>_all` (the layers stacked) and `<pose>_<armor>_whole` (the soldier
 drawn in one go). It fails if the stack is missing parts of the whole. It uses your installed Chrome;
 set `CHROME_PATH` if it isn't found.
 
@@ -33,7 +33,7 @@ secondary, like the modular loadout art; see Army colors for the third.
 ## Animations and sprite sheets
 
 The lab plays the 42 animations in `src/content/soldier-clips.ts` and turns them into sprite sheets
-at 8, 12 or 16 frames a second. **Save sheet** gives the soldier drawn whole in the gear he has on,
+at 8, 12, 16, 24 or 30 frames a second. **Save sheet** gives the soldier drawn whole in the gear he has on,
 the paint mask, and a JSON file with the frame size, count and speed (the numbers Phaser's
 spritesheet loader needs). **Save each layer** makes one sheet per layer, for swapping gear. In bulk:
 
@@ -69,6 +69,24 @@ Every sprite, layer and sheet is saved three ways:
 `recolorPixels` in the modular loadout work, plus the third color; grey 100 comes out as the exact
 color picked, and darker grey as its shadow.
 
+## The four armors
+
+The ids are the loadouts' (`light`, `medium`, `heavy`, `ghillie`). A helmet hides most of a soldier from
+straight above, so each armor has its own outline and color blocks rather than its own details:
+
+| Armor | What sets it apart at 32 px |
+| --- | --- |
+| Light | Beret flopped to one side with hair showing, bare forearms, thin vest with pockets, no pack |
+| Medium | Helmet cut away over headphones, small pack |
+| Heavy | Grey plates over both shoulders and the back, big striped helmet, pads on elbows, knees and shins |
+| Ghillie | Leaves from head to shin, no clean edge; primary at three strengths, streaked with secondary, flecked with tertiary |
+
+Hard parts are in `armor.ts`, clothing in `rig.ts` (`dress`), leaves in `leaves.ts`. Every pose, animation
+and gun works with all four. Armor changes the body and arms as well as the vest (rolled sleeves,
+shoulder plates, leaves), so all four layers are made per armor: `<pose>_<armor>_<layer>.png`.
+
+Before and after: `docs/art/review/soldier-lab-armors.png`.
+
 ## Fire and reload
 
 `src/content/soldier-actions.ts` keyframes what the gun, left hand and magazine do. Actions play on
@@ -80,7 +98,7 @@ each gun says where its magazine is. `--actions` renders them for both still pos
 `gear.glb` holds a carbine, SMG and sniper rifle from Quaternius's Ultimate Gun Pack and the helmet of
 the SWAT character from his Ultimate Modular Men (both CC0), scaled to fit, with loose magazines split off.
 They came from copies at `github.com/sudarsan2507-hue/last_ligth` and `github.com/ncpawlak/streetlawgame`.
-The service rifle, steel helmet, vest and pack are simple shapes made in code. A standing soldier with the
+The service rifle, the other headgear and all the armor are simple shapes made in code. A standing soldier with the
 sniper rifle needs a 192×192 canvas; the other guns fit in 128×128.
 
 ## The body

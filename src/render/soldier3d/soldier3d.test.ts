@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { Vector3 } from 'three';
+import { PlaneGeometry, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { PAINT_WHITE, paintArmy } from '../../content/army-colors';
 import { SOLDIER_ACTION_IDS, actionAt, actionSeconds } from '../../content/soldier-actions';
 import { SOLDIER_CLIP_IDS, frameTimes, sheetFrameSize } from '../../content/soldier-clips';
 import { SOLDIER_LAYERS, SOLDIER_POSES } from '../../content/soldier-poses';
 import { inkOutline, shrink, flattenMask, type Pixels } from './ink';
+import { growLeaves } from './leaves';
 import { bendLimb, turn } from './pose-math';
 
 const blank = (size: number): Pixels => ({
@@ -143,5 +144,24 @@ describe('actions', () => {
       if (seen.at(-1) !== magazine) seen.push(magazine);
     }
     expect(seen).toEqual(['gun', 'hand', 'gone', 'hand', 'gun']);
+  });
+});
+
+describe('ghillie leaves', () => {
+  const patch = new PlaneGeometry(1, 1);
+  const grow = () => growLeaves(patch, Array.from(patch.index!.array), 200, 3);
+
+  it('are the same every time', () => {
+    const points = () => grow().map((l) => Array.from(l.geometry.attributes.position!.array));
+    expect(points()).toEqual(points());
+  });
+
+  it('use all three army colors, the primary most', () => {
+    const count = { primary: 0, secondary: 0, tertiary: 0 };
+    for (const { paint, geometry } of grow())
+      if ('slot' in paint) count[paint.slot] += geometry.attributes.position!.count;
+    expect(count.primary).toBeGreaterThan(count.secondary);
+    expect(count.secondary).toBeGreaterThan(count.tertiary);
+    expect(count.tertiary).toBeGreaterThan(0);
   });
 });

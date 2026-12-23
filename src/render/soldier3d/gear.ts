@@ -19,6 +19,7 @@ import {
 } from 'three';
 import type { PaintSlot } from '../../content/army-colors';
 import type { GunId, HelmetId } from '../../content/soldier-gear';
+import { buildBeret, buildCutaway, buildHood, buildRidged } from './armor';
 
 /** Paint is either fixed, or an army color slot at some brightness (1 is the color as picked). */
 export type Paint = { color: number } | { slot: PaintSlot; light: number };
@@ -65,7 +66,7 @@ export function painted(geometry: BufferGeometry, paint: Paint): Mesh {
 
 type Triple = [number, number, number];
 
-function box(size: Triple, at: Triple, paint: Paint): Mesh {
+export function box(size: Triple, at: Triple, paint: Paint): Mesh {
   const mesh = painted(new BoxGeometry(...size), paint);
   mesh.position.set(...at);
   return mesh;
@@ -198,12 +199,19 @@ export function buildGear(file: Object3D): {
         },
       }),
     },
-    helmets: { pot: buildHelmet(), riot },
+    helmets: {
+      beret: buildBeret(),
+      cutaway: buildCutaway(),
+      ridged: buildRidged(),
+      hood: buildHood(),
+      pot: buildHelmet(),
+      riot,
+    },
   };
 }
 
 /** A flat star for the top of a helmet, where the game's camera sees it. */
-function star(height: number): Mesh {
+export function star(height: number): Mesh {
   const points = Array.from({ length: 10 }, (_, i) => {
     const r = i % 2 ? 0.026 : 0.062;
     const a = (i / 10) * Math.PI * 2;
@@ -234,22 +242,5 @@ function buildHelmet(): Group {
   const object = new Group();
   object.add(shell, band, star(0.162));
   object.scale.set(1.1, 1, 0.98);
-  return object;
-}
-
-/** Pouches and straps riding on the chest bone; the vest's shell is grown from the body mesh. */
-export function buildVestKit(): Group {
-  const object = new Group();
-  object.add(
-    // A small pack across the back, with its straps.
-    box([0.1, 0.24, 0.25], [-0.19, 0.03, 0], PAINT.vest),
-    box([0.104, 0.244, 0.026], [-0.191, 0.03, -0.07], PAINT.webbing),
-    box([0.104, 0.244, 0.026], [-0.191, 0.03, 0.07], PAINT.webbing),
-    // A badge on the back of the pack (seen when prone) and its flap (seen when standing).
-    box([0.01, 0.07, 0.07], [-0.243, 0.05, 0], PAINT.patch),
-    box([0.05, 0.01, 0.07], [-0.2, 0.152, 0], PAINT.patch),
-    // Ammunition pouches across the front.
-    ...[-0.1, 0, 0.1].map((z) => box([0.06, 0.1, 0.08], [0.16, -0.04, z], PAINT.webbing)),
-  );
   return object;
 }

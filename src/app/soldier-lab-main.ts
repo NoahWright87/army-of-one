@@ -1,4 +1,5 @@
 /** `?scene=soldier-lab`: the 3D soldier behind the sprites. `window.__soldierLab` is for tools. */
+import { LOADOUT_ARMORS } from '../content/soldier-gear';
 import { SOLDIER_POSE_IDS } from '../content/soldier-poses';
 import { SoldierRig } from '../render/soldier3d/rig';
 import {
@@ -29,7 +30,12 @@ export async function startSoldierLab(root: HTMLElement): Promise<void> {
   const rig = await SoldierRig.load().finally(() => loading.remove());
   const lab = new SoldierLab(root, rig);
   window.__soldierLab = {
-    exportAll: () => encode(SOLDIER_POSE_IDS.flatMap((id) => [...lab.exportPose(id)])),
+    exportAll: () =>
+      encode(
+        SOLDIER_POSE_IDS.flatMap((pose) =>
+          LOADOUT_ARMORS.flatMap((armor) => [...lab.exportPose(pose, armor)]),
+        ),
+      ),
     exportSheets: async (look) => {
       const { sheets, info } = await lab.exportSheets(look);
       return { files: encode(sheets), info };

@@ -37,7 +37,15 @@ import {
   type SheetFps,
   type SoldierClipId,
 } from '../../content/soldier-clips';
-import { GUN_IDS, HELMET_IDS, type GunId, type HelmetId } from '../../content/soldier-gear';
+import {
+  ARMOR_HELMET,
+  ARMOR_IDS,
+  GUN_IDS,
+  HELMET_IDS,
+  type ArmorId,
+  type GunId,
+  type HelmetId,
+} from '../../content/soldier-gear';
 import {
   SOLDIER_LAYERS,
   SOLDIER_POSES,
@@ -123,7 +131,7 @@ export interface Look {
   clip: SoldierClipId | null;
   /** Something done with the gun on top of either. */
   action: SoldierActionId | null;
-  vest: boolean;
+  armor: ArmorId;
   gun: GunId | null;
   helmet: HelmetId | null;
 }
@@ -132,9 +140,9 @@ export const DEFAULT_LOOK: Look = {
   pose: 'standing',
   clip: null,
   action: null,
-  vest: true,
+  armor: 'medium',
   gun: 'rifle',
-  helmet: 'pot',
+  helmet: ARMOR_HELMET.medium,
 };
 
 type Button = (label: string, act: () => void, pressed?: () => boolean) => HTMLButtonElement;
@@ -181,7 +189,7 @@ export class SoldierLab {
   private madeKey = '';
   /** The sheet frames on screen, played side by side with the model. */
   private players: HTMLCanvasElement[] = [];
-  /** Still layers don't depend on the vest or colors, so each is rendered once. */
+  /** Still layers don't depend on colors, so each is rendered once. */
   private readonly rendered = new Map<string, Map<SoldierLayer, SpriteLayer>>();
 
   private busy = false;
@@ -248,9 +256,10 @@ export class SoldierLab {
 
   // --- For tools/render-soldiers.ts ---
 
-  /** Every layer of a still pose, by file name. */
-  exportPose(id: SoldierPoseId): Map<string, HTMLCanvasElement> {
-    const look: Look = { ...DEFAULT_LOOK, pose: id };
+  /** Every layer of a still pose in some armor, by file name. */
+  exportPose(pose: SoldierPoseId, armor: ArmorId): Map<string, HTMLCanvasElement> {
+    const id = `${pose}_${armor}`;
+    const look: Look = { ...DEFAULT_LOOK, pose, armor, helmet: ARMOR_HELMET[armor] };
     this.wear(look);
     this.strike(look, 0);
     const frame = this.frameFor(look);
@@ -331,7 +340,8 @@ export class SoldierLab {
   private wear(look: Look): void {
     if (look.gun) this.rig.setGun(look.gun);
     if (look.helmet) this.rig.setHelmet(look.helmet);
-    this.rig.show('vest', look.vest);
+    this.rig.setArmor(look.armor);
+    for (const part of ['body', 'arms', 'vest'] as const) this.rig.show(part, true);
     this.rig.show('gun', look.gun !== null);
     this.rig.show('helmet', look.helmet !== null);
   }
@@ -355,7 +365,7 @@ export class SoldierLab {
       (l) =>
         l === 'body' ||
         l === 'weapon' ||
-        (l === 'vest' && look.vest) ||
+        (l === 'vest' && look.armor !== 'none') ||
         (l === 'helmet' && look.helmet !== null),
     );
   }
@@ -458,7 +468,7 @@ export class SoldierLab {
       ),
       this.player(button),
     );
-    section(str('soldierLab.gear'), this.gearPicker(button));
+    section(str('soldierLab.gear'), this.gearPicker());
     section(str('soldierLab.colors'), ...this.colorPicker(row));
     section(
       str('soldierLab.view'),
@@ -561,18 +571,19 @@ export class SoldierLab {
     return box;
   }
 
-  private gearPicker(button: Button): HTMLElement {
+  private gearPicker(): HTMLElement {
     const box = el('div', 'choices');
     const pick = <T extends string>(
-      name: 'gun' | 'helmet',
+      name: 'armor' | 'gun' | 'helmet',
       ids: readonly T[],
       label: (id: T) => string,
       choose: (id: T | null) => void,
+      optional = true,
     ): HTMLElement => {
       const select = el('select');
       select.append(
         ...ids.map((id) => option(id, label(id))),
-        option('', str('soldierLab.nothing')),
+        ...(optional ? [option('', str('soldierLab.nothing'))] : []),
       );
       select.setAttribute('aria-label', str(`soldierLab.${name}`));
       select.onchange = () => choose((select.value || null) as T | null);
@@ -581,7 +592,16 @@ export class SoldierLab {
       wrap.append(select);
       return wrap;
     };
+    const armor = pick(
+      'armor',
+      ARMOR_IDS,
+      (id) => str(`soldierLab.armor.${id}`),
+      (id) => id && this.change({ armor: id, helmet: ARMOR_HELMET[id] }),
+      false,
+    );
+    armor.style.gridColumn = '1 / -1';
     box.append(
+      armor,
       pick(
         'gun',
         GUN_IDS,
@@ -593,11 +613,6 @@ export class SoldierLab {
         HELMET_IDS,
         (id) => str(`soldierLab.helmet.${id}`),
         (helmet) => this.change({ helmet }),
-      ),
-      button(
-        str('soldierLab.vest'),
-        () => this.change({ vest: !this.look.vest }),
-        () => this.look.vest,
       ),
     );
     return box;
@@ -780,7 +795,7 @@ export class SoldierLab {
   }
 
   private async makeStill(look: Look): Promise<Map<SoldierLayer, SpriteLayer>> {
-    const key = JSON.stringify([look.pose, look.gun, look.helmet]);
+    const key = JSON.stringify([look.pose, look.gun, look.armor, look.helmet]);
     const known = this.rendered.get(key);
     if (known) return known;
     const frame = this.frameFor(look);
@@ -840,7 +855,7 @@ export class SoldierLab {
       download(URL.createObjectURL(json), `${info.animation}.json`);
     } else if (this.madeFor)
       for (const [layer, sprite] of this.still ?? [])
-        this.addLayerFiles(files, `${this.madeFor.pose}_${layer}`, sprite);
+        this.addLayerFiles(files, `${this.madeFor.pose}_${this.madeFor.armor}_${layer}`, sprite);
     saveAll(files);
   }
 
@@ -865,7 +880,7 @@ export type SheetFacts = Sheet['info'];
 
 function sheetName(look: Look): string {
   const base = look.clip ?? (look.action ? look.pose : null);
-  return [base, look.action].filter(Boolean).join('_');
+  return [base, look.action, look.armor].filter(Boolean).join('_');
 }
 
 const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
