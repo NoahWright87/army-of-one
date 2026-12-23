@@ -1,0 +1,97 @@
+# PHASE28 — Everything drawn from 3D
+
+The soldiers are done ([#88](https://github.com/NoahWright87/army-of-one/pull/88),
+[#89](https://github.com/NoahWright87/army-of-one/pull/89)): posable 3D models, baked to small
+sprites, painted in any colors as they load. This is what remains to bring the rest of the game to
+the same look. How it all works: `docs/art/SOLDIER-LAB.md`.
+
+**The rule:** 3D models are the source, sprites are what ships. The game never loads three.js; only
+the lab does. Terrain stays as it is.
+
+## Built
+
+- [x] Every soldier on foot, ours and theirs: four armors, every
+      weapon, sidearm and piece of gear in the loadouts, Grenadiers and Molotov throwers.
+- [x] Idle, walk, jog, sprint, crawl, go prone, stand up, fire, reload, throw, fallen.
+- [x] Colors per class with custom pickers (issue #57), enemies in one set of colors.
+- [x] Live soldier in the loadout screen. F2 → Soldiers: old or 3D art, frame rate, detail.
+
+## Before the old soldiers can go
+
+- [ ] **Merge order:** #86, then #88, then #89. **#87** (painted modular layers, two colors per class)
+      does the same job another way: close it, or say what to keep from it.
+- [ ] **Try it on real phones,** with a big army. All numbers so far are from a computer without a
+      graphics card.
+- [ ] ⛔ **Owner:** turn 3D on for everyone (`displaySettingDefs`: the default is by build), then delete
+      the old figures, `pilot-miniatures.ts` and the "Soldier art" setting.
+- [ ] ⛔ **Owner:** a prone soldier is about twice as long as his hitbox ([Q78]).
+- [ ] Pictures in menus and icons still show the old art or symbols (respawn card, role icons).
+- [ ] The text lab (a dev page) still draws plain discs.
+
+## Soldiers: next
+
+- [ ] **Strafing and walking backwards.** In the paid (Pro) edition of the animation pack we already use:
+      Quaternius's Universal Animation Library, 8-way jog and crouch on the same skeleton. Until then,
+      sideways is the standing pose and backwards is the walk in reverse. To add: put the clips in
+      `animations.glb`, list them in `soldier-clips.ts`, add moves in `PACK_MOVES`, pick them by angle
+      in `motion.ts` (`SIDEWAYS`). Each direction adds pictures of the legs only.
+- [ ] **Better clothes, guns and gear.** Every gun and piece of gear is a function in `gear.ts` / `worn.ts` that
+      returns shapes plus where the hands go, so models can be swapped one at a time. A replacement needs
+      separate parts per material (that is how colors find them) and, for guns, a loose magazine.
+- [ ] **Moves without pictures:** swapping weapons, throwing frag from the belt, climbing, building
+      sandbags, being hit, being on fire. More than one way to fall, and a dropped gun.
+- [ ] **Shadows.** Still one soft blob under everyone, too short for a prone soldier.
+- [ ] Co-op: each player sees their own colors on everyone. Colors would have to be sent along.
+
+## Vehicles
+
+Gun truck, Tank, sidecar motorcycle, and the arrival truck and boat. Hull, turret and wreck are painted
+images per side today (`vehicle-miniatures.ts`).
+
+- [ ] Hull, turret and gun as separate layers, turned separately as now. Wheels and tracks as a short
+      loop driven by distance (like legs in `motion.ts`).
+- [ ] Army colors by the same mask. ⛔ **Owner:** which colors: a class's, or one set for vehicles?
+- [ ] Crew: reuse the posed soldier, seated, so the gunner and riders wear their own colors.
+- [ ] Damaged and wrecked versions from the same model.
+- [ ] Generalize first: `bake.ts`, `encode.ts` and `atlas.ts` are about pieces and frames, but
+      `soldier-pack.ts` names soldiers' parts. Give the pack a second kind of subject.
+
+## Props
+
+Cover, crates, fences, trees, bushes, rocks, flags, turrets, mines, levers, gates, bridges, buildings.
+
+- [ ] **Start with the turret:** base, gun and wreck are already three images, so it proves the path.
+- [ ] ⛔ **Owner: light and shadow.** Soldiers turn, so they are lit from straight above. Props that never
+      turn could have a sun and cast shadows, which looks better, but must match across all of them.
+- [ ] One image per prop at a few turns and sizes; broken versions where the game has them. Flags and
+      trees could sway: a short loop, shared by all of them.
+- [ ] Things that stretch (walls, sandbags, fences) are tiled today; bake them as tiles with ends.
+- [ ] Roofs and tall things: the camera is straight above, so height only shows through shadow.
+
+## Textures
+
+- [ ] GPT can paint textures, not models: it needs a flat picture of the unfolded model (a UV layout) to
+      paint on. The simple shapes have no useful one yet, so do this **after** the models are settled.
+- [ ] Paintable areas must stay grey (`PAINT_WHITE` is full brightness) or the colors won't come out as
+      picked.
+- [ ] A sheet has 32 colors (`PACK_COLORS`). Fine for flat shapes; check that textures survive it, and
+      raise it if not (the format allows up to 255 / `INDEX_STEP`, so lower that too).
+- [ ] At 32 px a soldier, bold shapes and light-dark contrast show; fine texture turns to noise. Test at
+      game size first.
+
+## Assets and licenses
+
+- [ ] **This repo is public.** Many paid packs (Humble Bundle's included; check each one's license) let you
+      ship a game made with the models but not hand the models out. Committing them here would do that.
+      Keep such sources outside the repo and commit only the baked sprites, after checking the license
+      allows that too.
+- [ ] A credits page in the game: names and licenses are in `src/content/credits.ts`; earlier fonts, sounds
+      and art still have to be added.
+
+## Housekeeping
+
+- [ ] The baked images are about 8 MB and every full bake adds that to the repo's history again. If that
+      starts to hurt, bake in CI instead of committing them.
+- [ ] Bake check: nothing fails if someone changes a pose and forgets `npm run bake:soldiers`. Store a
+      hash of the inputs in `pack.json` and test it.
+- [ ] Split `world-renderer.ts` (issue #78): the soldier drawing is a good first piece.

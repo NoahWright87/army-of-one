@@ -112,7 +112,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     ? createSoldierPreview(opts.tuning ?? DEFAULT_TUNING, opts.settings)
     : null;
   if (preview) inner.append(preview.root);
-  inner.append(classes, card.root, rows, reset);
+  inner.append(classes, card.root, rows, ...(preview ? [preview.colors] : []), reset);
   root.append(inner);
 
   const current = (): Loadout => drafts[at].loadout;

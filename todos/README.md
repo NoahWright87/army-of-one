@@ -106,6 +106,7 @@ the player wants**. Combat is deliberately simple. Polish waits.
 | [25](PHASE25-arrivals.md) | **Arrivals**: entrance types (parachute, run in, road, beach), rides with seats and gaps, spread-out landings ([D210]–[D215]) | 23 | — | built |
 | [26](PHASE26-fire.md) | **Fire**: Molotov and Flamethrower, spreading fire, burning objects and soldiers, oil drums, firelight ([D222]–[D226]) | 24 | — | built |
 | [27](PHASE27-loadouts.md) | **Classes and loadouts**: six classes, weapon / armor / gear picked before a campaign, magazines ([D222]–[D227]) | 24 | — | built |
+| [28](PHASE28-3d-art.md) | **Everything drawn from 3D**: soldiers (built); strafing, better models, vehicles, props, textures | 27 | — | Soldiers built; the rest planned |
 
 Later phases are intentionally thin. Flesh out phase N+1 when phase N lands, using its
 "Notes from implementation".

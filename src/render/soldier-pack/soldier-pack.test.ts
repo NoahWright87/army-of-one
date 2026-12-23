@@ -62,7 +62,10 @@ describe('the baked files', () => {
             expect(soldierLook(id)).not.toBeNull();
             check(id);
           }
-    for (const { id } of ROLES) check(id);
+    for (const { id, vehicle } of ROLES) {
+      check(id);
+      expect(soldierLook(id) === null, id).toBe(!!vehicle);
+    }
   });
 
   it('come out even when frames are skipped', () => {
@@ -147,6 +150,13 @@ describe('what a soldier is doing', () => {
     motion.fired(31);
     expect(move(motion, 4)(32)).toMatchObject({ arms: { move: 'fire' } });
     expect(move(motion, 4)(90)).toMatchObject({ arms: { move: 'stand' } });
+  });
+
+  it('throws what is in his hand', () => {
+    const motion = new SoldierMotion();
+    motion.threw(10);
+    expect(move(motion, 4)(20)).toMatchObject({ legs: { move: 'jog' }, arms: { move: 'throw' } });
+    expect(move(motion, 4)(70)).toMatchObject({ arms: { move: 'stand' } });
   });
 
   it('takes time to lie down and to get up, also when time runs backwards', () => {

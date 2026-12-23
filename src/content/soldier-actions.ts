@@ -37,6 +37,18 @@ export const SOLDIER_ACTIONS = {
       { at: 0.34 },
     ],
   },
+  /** Starts with the arm coming over; he takes the next one from his belt on the way back. */
+  throw: {
+    loop: false,
+    keys: [
+      { at: 0, back: 0.3, down: -0.28, left: 0 },
+      { at: 0.1, back: -0.2, down: -0.12, magazine: 'gone' },
+      { at: 0.24, back: -0.12, down: 0.2, left: 30, magazine: 'gone' },
+      { at: 0.45, back: 0.26, down: 0.34, magazine: 'gone' },
+      { at: 0.6, back: 0.26, down: 0.34, magazine: 'gun' },
+      { at: 0.85 },
+    ],
+  },
   reload: {
     loop: false,
     keys: [
@@ -56,7 +68,8 @@ export const SOLDIER_ACTIONS = {
 } as const satisfies Record<string, SoldierAction>;
 
 export type SoldierActionId = keyof typeof SOLDIER_ACTIONS;
-export const SOLDIER_ACTION_IDS = Object.keys(SOLDIER_ACTIONS) as SoldierActionId[];
+/** What the lab plays with any gun. Throwing needs something to throw. */
+export const SOLDIER_ACTION_IDS = ['fire', 'reload'] as const satisfies readonly SoldierActionId[];
 
 export function actionSeconds(id: SoldierActionId): number {
   return SOLDIER_ACTIONS[id].keys.at(-1)!.at;

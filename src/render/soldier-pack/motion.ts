@@ -49,10 +49,16 @@ export class SoldierMotion {
   private down: number | null = null;
   private firedAt: number | null = null;
   private reloadAt: number | null = null;
+  private threwAt: number | null = null;
 
   fired(tick: number): void {
     this.firedAt = tick;
     this.reloadAt = null;
+  }
+
+  /** He threw what was in his hand. */
+  threw(tick: number): void {
+    this.threwAt = tick;
   }
 
   /** For soldiers the game doesn't follow through a reload (echoes): it starts now. */
@@ -113,6 +119,8 @@ export class SoldierMotion {
   private arms({ tick, reloading }: Moment): Shown | null {
     const since = (from: number | null): number =>
       from === null ? -1 : (tick - from) / TICKS_PER_SECOND;
+    const thrown = since(this.threwAt) / actionSeconds('throw');
+    if (thrown >= 0 && thrown < 1) return { move: 'throw', at: thrown };
     const fire = since(this.firedAt) / actionSeconds('fire');
     if (fire >= 0 && fire < 1) return { move: 'fire', at: fire } as const;
     if (reloading !== undefined) return { move: 'reload', at: reloading };

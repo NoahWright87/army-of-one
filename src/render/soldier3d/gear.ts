@@ -377,6 +377,39 @@ function buildPistol(kind: Sidearm): Gun {
   };
 }
 
+/** One in the right hand, the left stretched out ahead for balance and aim. */
+function buildThrown(kind: 'grenade' | 'molotov'): Gun {
+  const magazine = new Group();
+  const can = (radius: number, height: number, y: number, paint: Paint): Mesh => {
+    const mesh = painted(new CylinderGeometry(radius, radius, height, 16), paint);
+    mesh.position.set(0.1, y + 0.08, 0.05);
+    return mesh;
+  };
+  if (kind === 'grenade')
+    magazine.add(
+      can(0.05, 0.1, 0.03, PAINT.rocket),
+      can(0.022, 0.04, 0.095, PAINT.steel),
+      box([0.075, 0.014, 0.022], [0.125, 0.19, 0.05], PAINT.metal),
+    );
+  else
+    magazine.add(
+      can(0.045, 0.13, 0.02, { color: 0x4f7a4a }),
+      can(0.02, 0.07, 0.11, { color: 0x4f7a4a }),
+      can(0.034, 0.05, 0.16, PAINT.hot),
+      can(0.018, 0.03, 0.195, PAINT.brass),
+    );
+  const object = new Group();
+  object.add(magazine);
+  return {
+    object,
+    magazine,
+    muzzle: 0.3,
+    trigger: { at: v(0.05, 0.02, 0.08), fingers: v(0.75, 0.55, -0.2), palm: v(0, 0, -1) },
+    support: { at: v(0.36, 0.02, -0.24), fingers: v(1, 0.1, 0.1), palm: v(0, -1, 0) },
+    reload: magazineGrip(0.06, -0.05),
+  };
+}
+
 /** The left hand holds the shield up in front, the right a handgun past its edge. */
 function buildShield(kind: Sidearm): Gun {
   const object = new Group();
@@ -467,6 +500,8 @@ export function buildGear(file: Object3D): {
       lmg: buildLightMachineGun(),
       scopedRifle: buildScopedRifle(),
       mortar: buildMortar(),
+      grenade: buildThrown('grenade'),
+      molotov: buildThrown('molotov'),
       carbine: gun('carbine', carbine),
       // The carbine grown up: a longer barrel, a bigger magazine and a sight on top.
       assaultRifle: (() => {

@@ -348,7 +348,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   only loaded there. Other people's work we use is listed in `src/content/credits.ts`.
 - 3D soldiers in battle ([Q78], `docs/art/SOLDIER-LAB.md` → In the game): F2 → Soldiers. What is baked
   and who wears what: `src/content/soldier-pack.ts`; drawing: `src/render/soldier-pack/`. Rebake after
-  changing a pose, gear or action.
+  changing a pose, gear or action. What's left (strafing, vehicles, props): `todos/PHASE28-3d-art.md`.
 - Dev arena (PHASE17, [D142]): the title screen's "Dev" link, or `?scene=arena`: soldiers per
   side by role, HUMAN / CPU presets, barrier buttons (each kind off / left / right / both halves,
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for

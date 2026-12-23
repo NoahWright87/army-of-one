@@ -57,7 +57,8 @@ Layers are stacked in a fixed order, which suits an upright soldier. In clips th
 ## In the game
 
 F2 (the gear on a phone) → **Soldiers**: old or 3D art, 24 / 12 / 8 frames a second, high or low
-detail, and each army's colors. Changes show at once. 3D is on by default in preview builds only.
+detail, and the enemy's colors. Our colors are per class, picked in the loadout screen
+(`class-colors-store.ts`). Changes show at once. 3D is on by default in preview builds only.
 
 `npm run bake:soldiers` renders what `src/content/soldier-pack.ts` lists into `assets/soldiers/`
 (`--only <sheet>` for some of them, `--preview dir` to also get them in color) and prints how big
@@ -80,7 +81,8 @@ each sheet is. **Run it again after changing a pose, the gear or an action.**
 - **Which picture.** `motion.ts` works it out from speed, facing, shots and stance. It only reads the
   battle. Walking sideways uses the standing pose (no strafing clips yet); backing away plays the
   steps in reverse.
-- **Still the old art:** Grenadiers, enemies with Molotovs, vehicles, and the other pictures in menus.
+- **Still the old art:** vehicles, and the other pictures in menus. What remains is listed in
+  `todos/PHASE28-3d-art.md`.
 
 Measured with 200 running soldiers in 10 looks, in a container without a graphics card: 0.2 ms a
 frame to place them with the old art, 0.5 to 0.7 ms with this. Textures: 26 MB at 12 fps, 44 MB at

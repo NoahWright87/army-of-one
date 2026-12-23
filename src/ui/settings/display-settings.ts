@@ -60,7 +60,6 @@ export interface DisplaySettings {
   soldierFps: string;
   /** Size of those pictures ('1' or '0.5'). */
   soldierSize: string;
-  soldierOurs: ArmyPresetId;
   soldierTheirs: ArmyPresetId;
 }
 
@@ -98,7 +97,6 @@ export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
   soldierArt: 'soldiers.art',
   soldierFps: 'soldiers.fps',
   soldierSize: 'soldiers.size',
-  soldierOurs: 'soldiers.ours',
   soldierTheirs: 'soldiers.theirs',
 };
 
@@ -151,14 +149,6 @@ export function soldierSettingDefs(preview: boolean): SettingDef[] {
         value: v,
         label: str(`settings.soldierSize.${v}`),
       })),
-    },
-    {
-      id: id.soldierOurs,
-      group: S,
-      label: str('settings.soldierOurs'),
-      type: 'choice',
-      default: 'olive',
-      options: armies,
     },
     {
       id: id.soldierTheirs,

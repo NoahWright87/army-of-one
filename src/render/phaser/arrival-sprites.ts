@@ -16,6 +16,9 @@ import { arrivalPose, ridePose, ticketPose, type ArrivalPose, type RideView } fr
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { pilotMiniature } from '../pilot-miniatures';
 import { soldierLook } from '../../content/soldier-pack';
+import { ARMY_PRESETS } from '../../content/army-colors';
+import { classOf } from '../../content/class-colors';
+import { classColors } from '../../ui/settings/class-colors-store';
 import { frameName } from '../soldier-pack/atlas';
 import { SoldierArt } from '../soldier-pack/soldier-art';
 import { SoldierMotion } from '../soldier-pack/motion';
@@ -231,7 +234,11 @@ export class ArrivalSprites {
     const figure = { x: at.pos.x, y: at.pos.y - at.height };
     const look = soldierLook(roleId);
     const baked =
-      look && SoldierArt.of(this.scene.textures).figure(look, team === 'enemy' ? 'theirs' : 'ours');
+      look &&
+      SoldierArt.of(this.scene.textures).figure(
+        look,
+        team === 'enemy' ? ARMY_PRESETS.grey : classColors(classOf(roleId)),
+      );
     if (baked) {
       // Running in by the distance covered; hanging still under a parachute.
       let motion = this.motions.get(key);

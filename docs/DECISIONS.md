@@ -1446,8 +1446,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   default in preview builds only. First guesses: (1) a prone or fallen soldier is drawn at his true
   size, about twice as long as the old art; hits are unchanged; (2) enemies' armor by role
   (`ROLE_LOOK` in `src/content/soldier-pack.ts`): Machine Gunner, Flamethrower and Shield heavy, SMG,
-  Scout and Medic light, Sniper ghillie, the rest medium; (3) army colors are one set per side, not
-  per class; (4) the loadout screen's preview only does what the class can do in the game, so only
+  Scout and Medic light, Sniper ghillie, the rest medium; (3) colors are per class for
+  us and one set for the enemy, and soldiers without a class dress as Infantry; (4) the loadout screen's preview only does what the class can do in the game, so only
   Recon lies down; (5) a Mortar on foot has the sidearm out, and the mortar only once set up.
 - **[Q77] Loadout details for the owner (PHASE27).** Built as first guesses:
   (1) who may carry which weapon and gear (`src/content/loadouts.ts`);

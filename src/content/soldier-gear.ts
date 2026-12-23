@@ -19,6 +19,8 @@ export const GUN_IDS = [
   'revolver',
   'silencedPistol',
   'shieldRevolver',
+  'grenade',
+  'molotov',
 ] as const;
 export type GunId = (typeof GUN_IDS)[number];
 

@@ -34,6 +34,7 @@ export const PACK_MOVES = {
   /** Arms only. */
   fire: { action: 'fire' },
   reload: { action: 'reload' },
+  throw: { action: 'throw' },
   /** The whole body. */
   sprint: { clip: 'Sprint_Loop', meters: 5.6 }, // TUNE
   drop: { clip: 'Go_Prone' },
@@ -72,8 +73,10 @@ const LONG_GUNS: readonly GunId[] = ['sniper', 'scopedRifle', 'silencedSniper', 
 export const PRONE_GUNS: readonly GunId[] = [...LONG_GUNS, 'pistol', 'revolver', 'silencedPistol'];
 /** Set up on the ground: he never runs with it in hand. */
 const FIXED_GUNS: readonly GunId[] = ['mortar'];
+const THROWN: readonly GunId[] = ['grenade', 'molotov'];
 
 export function armsSets(gun: GunId): readonly PackMove[] {
+  if (THROWN.includes(gun)) return ['stand', 'throw', 'sprint'];
   if (FIXED_GUNS.includes(gun)) return ['stand', 'fire', 'reload'];
   return PRONE_GUNS.includes(gun) ? [...ARMS_SETS, ...PRONE_SETS] : ARMS_SETS;
 }
@@ -123,6 +126,9 @@ export function packArms(): { armor: PackArmor; gun: GunId }[] {
     ),
     ...pairs(['light', 'medium', 'ghillie'], [...LONG_GUNS, 'silencedPistol']),
     ...pairs(['ghillie'], ['pistol', 'revolver']),
+    // Only enemies carry nothing else.
+    ...pairs(['medium'], ['grenade']),
+    ...pairs(['light'], ['molotov']),
   ];
 }
 
@@ -170,11 +176,13 @@ const ROLE_LOOK: Partial<Record<ReturnType<typeof lookRole>, SoldierLook>> = {
   shield: plain('heavy', 'shield'),
   sniper: plain('ghillie', 'sniper', 'pistol'),
   mortar: plain('medium', 'mortar', 'pistol'),
+  grenadier: plain('medium', 'grenade'),
+  molotov: plain('light', 'molotov'),
 };
 
 const kitLooks = new WeakMap<Loadout, SoldierLook>();
 
-/** What a soldier wears and holds; null where there is no 3D version (Grenadier, vehicles). */
+/** What a soldier wears and holds; null for vehicles, which have no 3D version yet. */
 export function soldierLook(roleId: RoleId | undefined): SoldierLook | null {
   const kit = parseKit(roleId);
   if (!kit) return ROLE_LOOK[lookRole(roleId)] ?? null;

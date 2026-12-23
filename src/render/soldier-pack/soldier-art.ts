@@ -4,7 +4,7 @@
  * draws the old art.
  */
 import type Phaser from 'phaser';
-import { ARMY_PRESETS, type ArmyPresetId } from '../../content/army-colors';
+import { PAINT_SLOTS, type ArmyColors } from '../../content/army-colors';
 import type { PackMove, SoldierLook } from '../../content/soldier-pack';
 import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
 import { UNITS_PER_METER } from '../../content/units';
@@ -13,19 +13,17 @@ import { armsPictures, legsPictures, makeAtlas, type Made, type Pictures } from 
 /** Every picture is placed on a square this big (px at full size), with the soldier in the middle. */
 const FIELD = 512;
 
-export type SoldierSide = 'ours' | 'theirs';
-
 export interface SoldierArtOptions {
   on: boolean;
   /** See `AtlasOptions`. */
   fps: number;
   size: number;
-  ours: ArmyPresetId;
-  theirs: ArmyPresetId;
 }
 
 interface Atlas {
   key: string;
+  /** The frame it was last asked for. */
+  used: number;
   bytes: number;
   counts: Partial<Record<PackMove, number>>;
 }
@@ -37,6 +35,28 @@ export interface SoldierFigure {
   legs: Atlas;
   /** Arms on their own, and whole bodies. */
   arms: Atlas;
+}
+
+/** Frames a texture may go unasked for once colors have changed: about 10 seconds. */
+const STALE_FRAMES = 600;
+
+// Asked for every soldier, every frame: keep the names rather than spelling them out again.
+const paintKeys = new WeakMap<ArmyColors, string>();
+function paintKey(colors: ArmyColors): string {
+  let key = paintKeys.get(colors);
+  if (key === undefined)
+    paintKeys.set(colors, (key = PAINT_SLOTS.map((slot) => colors[slot].toString(16)).join('-')));
+  return key;
+}
+const lookKeys = new WeakMap<SoldierLook, [gun: string, sidearm: string]>();
+function lookKey(look: SoldierLook, sidearm: boolean): string {
+  let keys = lookKeys.get(look);
+  if (!keys) {
+    const rest = look.worn.join('+');
+    keys = [`${look.armor}:${look.gun}:${rest}`, `${look.armor}:${look.sidearm}:${rest}`];
+    lookKeys.set(look, keys);
+  }
+  return keys[sidearm ? 1 : 0];
 }
 
 const known = new WeakMap<Phaser.Textures.TextureManager, SoldierArt>();
@@ -53,41 +73,73 @@ export class SoldierArt {
   private round = 0;
   private readonly atlases = new Map<string, Atlas | null>();
   private readonly figures = new Map<string, SoldierFigure>();
+  /** The last figure of each look, whatever its colors: worn until the new colors are ready. */
+  private readonly latest = new Map<string, SoldierFigure>();
+  private frame = 0;
+  /** Every color seen. More than one per look means some may be out of use. */
+  private readonly painted = new Set<string>();
+  private sweepAt = Infinity;
   private queue: Promise<void> = Promise.resolve();
 
   private constructor(private readonly textures: Phaser.Textures.TextureManager) {}
 
   /** Call every frame before drawing. New options throw away every texture made with the old. */
   sync(next: SoldierArtOptions): void {
+    this.frame++;
+    if (this.frame >= this.sweepAt) this.sweep();
     const now = this.options;
-    if (now && (Object.keys(next) as (keyof SoldierArtOptions)[]).every((k) => now[k] === next[k]))
-      return;
+    if (now && now.on === next.on && now.fps === next.fps && now.size === next.size) return;
     this.options = { ...next };
     this.round++;
     for (const atlas of this.atlases.values()) if (atlas) this.textures.remove(atlas.key);
     this.atlases.clear();
     this.figures.clear();
+    this.latest.clear();
+    this.painted.clear();
+  }
+
+  /** After a change of colors, let go of the textures nobody wears any more. */
+  private sweep(): void {
+    this.sweepAt = Infinity;
+    for (const [id, atlas] of this.atlases) {
+      if (!atlas || this.frame - atlas.used < STALE_FRAMES) continue;
+      this.textures.remove(atlas.key);
+      this.atlases.delete(id);
+      for (const figures of [this.figures, this.latest])
+        for (const [key, f] of figures)
+          if (f.legs === atlas || f.arms === atlas) figures.delete(key);
+    }
   }
 
   /**
    * Null until it has loaded, or when these soldiers are switched off. `sidearm`: his own gun is
    * put away.
    */
-  figure(look: SoldierLook, side: SoldierSide, sidearm = false): SoldierFigure | null {
+  figure(look: SoldierLook, colors: ArmyColors, sidearm = false): SoldierFigure | null {
     if (!this.options?.on) return null;
     const gun = (sidearm && look.sidearm) || look.gun;
-    const worn = look.worn.join('+');
-    const key = `${look.armor}:${gun}:${worn}:${side}`;
-    const ready = this.figures.get(key);
-    if (ready) return ready;
-    const legs = this.atlas(`legs:${look.armor}:${look.worn.includes('boots')}:${side}`, side, () =>
-      legsPictures(look),
-    );
-    const arms = this.atlas(`arms:${key}`, side, () => armsPictures(look, gun));
-    if (!legs || !arms) return null;
-    const scale = UNITS_PER_METER / SPRITE_PX_PER_METER / this.options.size;
-    const figure = { scale, legs, arms };
-    this.figures.set(key, figure);
+    const paint = paintKey(colors);
+    if (!this.painted.has(paint)) {
+      this.painted.add(paint);
+      this.sweepAt = this.frame + STALE_FRAMES;
+    }
+    const plain = lookKey(look, sidearm && look.sidearm !== null);
+    const key = `${plain}:${paint}`;
+    let figure = this.figures.get(key);
+    if (!figure) {
+      const boots = look.worn.includes('boots');
+      const legs = this.atlas(`legs:${look.armor}:${boots}:${paint}`, colors, () =>
+        legsPictures(look),
+      );
+      const arms = this.atlas(`arms:${key}`, colors, () => armsPictures(look, gun));
+      if (legs && arms) {
+        const scale = UNITS_PER_METER / SPRITE_PX_PER_METER / this.options.size;
+        this.figures.set(key, (figure = { scale, legs, arms }));
+      } else figure = this.latest.get(plain);
+    }
+    if (!figure) return null;
+    this.latest.set(plain, figure);
+    figure.legs.used = figure.arms.used = this.frame;
     return figure;
   }
 
@@ -98,7 +150,7 @@ export class SoldierArt {
     return { looks: this.figures.size, bytes };
   }
 
-  private atlas(id: string, side: SoldierSide, pictures: () => Pictures): Atlas | null {
+  private atlas(id: string, colors: ArmyColors, pictures: () => Pictures): Atlas | null {
     const have = this.atlases.get(id);
     if (have !== undefined) return have;
     this.atlases.set(id, null); // on its way
@@ -106,10 +158,7 @@ export class SoldierArt {
     this.queue = this.queue
       .then(async () => {
         if (round !== this.round) return;
-        const made = await makeAtlas(pictures(), {
-          ...options,
-          colors: ARMY_PRESETS[options[side]],
-        });
+        const made = await makeAtlas(pictures(), { ...options, colors });
         if (round === this.round)
           this.atlases.set(id, this.upload(`soldier3d:${round}:${id}`, made));
         // Let a frame through before the next.
@@ -132,6 +181,6 @@ export class SoldierArt {
         .add(name, 0, x, y, box.w, box.h)
         ?.setTrim(field, field, field / 2 + box.x, field / 2 + box.y, box.w, box.h);
     }
-    return { key, bytes: canvas.width * canvas.height * 4, counts };
+    return { key, used: this.frame, bytes: canvas.width * canvas.height * 4, counts };
   }
 }

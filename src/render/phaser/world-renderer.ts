@@ -77,6 +77,9 @@ import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
 import { emptyVisual, soldierVisual } from '../soldier-style';
 import { pilotMiniature } from '../pilot-miniatures';
 import { soldierLook } from '../../content/soldier-pack';
+import { ARMY_PRESETS, type ArmyColors } from '../../content/army-colors';
+import { classOf } from '../../content/class-colors';
+import { classColors } from '../../ui/settings/class-colors-store';
 import { frameName } from '../soldier-pack/atlas';
 import { SoldierArt, type SoldierFigure } from '../soldier-pack/soldier-art';
 import { SoldierMotion, type Moment } from '../soldier-pack/motion';
@@ -649,7 +652,11 @@ export class WorldRenderer {
       else if (e.kind === 'rocketLaunched') {
         this.motion(e.by).fired(e.tick);
         this.motion(e.by).reloads(e.tick + ROCKET_RELOAD_TICKS);
-      } else if (e.kind === 'grenadeThrown' && e.mortar) {
+      } else if (e.kind === 'grenadeThrown' && !e.mortar) {
+        // Frag grenades from the belt have no pictures: only those with nothing else in hand.
+        const roleId = cur.soldiers.find((x) => x.id === e.by)?.roleId;
+        if (roleId === 'grenadier' || roleId === 'molotov') this.motion(e.by).threw(e.tick);
+      } else if (e.kind === 'grenadeThrown') {
         this.motion(e.by).fired(e.tick);
         this.motion(e.by).reloads(e.tick + ROCKET_RELOAD_TICKS);
       } else if (e.kind === 'reloading') {
@@ -1488,13 +1495,11 @@ export class WorldRenderer {
     const shadowDx = offset.x - origin.x;
     const shadowDy = offset.y - origin.y;
     const tick = f.scarTick ?? this.cur.tick;
-    const { soldierArt: art, soldierFps, soldierSize, soldierOurs, soldierTheirs } = this.settings;
+    const { soldierArt: art, soldierFps, soldierSize } = this.settings;
     this.soldierArt.sync({
       on: art === 'baked',
       fps: Number(soldierFps),
       size: Number(soldierSize),
-      ours: soldierOurs,
-      theirs: soldierTheirs,
     });
     const drawnTick = this.prev.tick + (this.cur.tick - this.prev.tick) * a;
     for (let i = 0; i < soldiers.length; i++) {
@@ -1623,9 +1628,8 @@ export class WorldRenderer {
             .setDepth(v.depth - 0.2);
         }
       }
-      const side = s.role === 'enemy' ? 'theirs' : 'ours';
       const look = mini && !scattered ? soldierLook(s.roleId) : null;
-      const baked = look && this.soldierArt.figure(look, side, s.sidearm);
+      const baked = look && this.soldierArt.figure(look, this.uniform(s), s.sidearm);
       if (baked)
         this.drawFigure(baked, s, {
           x: figureX,
@@ -1744,6 +1748,12 @@ export class WorldRenderer {
       prone: !!s.prone,
       ...(s.reloading !== undefined ? { reloading: s.reloading } : {}),
     };
+  }
+
+  private uniform(s: SoldierView): ArmyColors {
+    return s.role === 'enemy'
+      ? ARMY_PRESETS[this.settings.soldierTheirs]
+      : classColors(classOf(s.roleId));
   }
 
   /** A 3D soldier: legs and upper body, or one picture where the whole body moves. */

@@ -2,7 +2,14 @@
  * Draws the loadout screen's soldier: the baked 3D art, in the army's colors, on a strip of field
  * that scrolls by as he moves. What he does comes from `preview-model.ts`.
  */
-import { ARMY_PRESETS, ARMY_PRESET_IDS, type ArmyPresetId } from '../../content/army-colors';
+import {
+  ARMY_PRESETS,
+  ARMY_PRESET_IDS,
+  PAINT_SLOTS,
+  type ArmyColors,
+} from '../../content/army-colors';
+import { classOf, sameColors } from '../../content/class-colors';
+import { CLASSES } from '../../content/loadouts';
 import { soldierLook } from '../../content/soldier-pack';
 import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
 import { str } from '../../content/strings';
@@ -20,6 +27,7 @@ import { SoldierMotion } from '../../render/soldier-pack/motion';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import type { SettingsStore } from '../settings/registry';
 import { SETTING_IDS } from '../settings/display-settings';
+import { classColors, setClassColors } from '../settings/class-colors-store';
 import { el, injectStyle } from '../dom';
 import { ACT_NAME, PreviewModel, type Hand } from './preview-model';
 
@@ -35,12 +43,18 @@ const CSS = `
 .aoo-look .rounds { right: 6px; font-variant-numeric: tabular-nums; }
 .aoo-look .rounds.busy { color: #ffd34d; }
 .aoo-look .rounds:empty { display: none; }
-.aoo-look .colors { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
-.aoo-look .colors > span { flex: 1; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #9aa6b2; }
-.aoo-look .colors button { width: 40px; height: 40px; padding: 4px; border: 2px solid transparent; border-radius: 8px;
+.aoo-colors .set { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.aoo-colors button.dot { width: 40px; height: 40px; padding: 4px; border: 2px solid transparent; border-radius: 8px;
   background: none; }
-.aoo-look .colors button[aria-pressed='true'] { border-color: #ffd34d; }
-.aoo-look .colors b { display: block; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px #0006; }
+.aoo-colors button.dot[aria-pressed='true'] { border-color: #ffd34d; }
+.aoo-colors b { display: block; height: 100%; border-radius: 50%; box-shadow: inset 0 0 0 1px #0006; }
+.aoo-colors .own { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+.aoo-colors label { display: grid; gap: 3px; font-size: 11px; color: #c9d3dc; }
+.aoo-colors input { width: 100%; height: 40px; padding: 3px; box-sizing: border-box; border: 2px solid #343c46;
+  border-radius: 8px; background: #1a2026; cursor: pointer; }
+.aoo-colors .h { align-items: center; }
+.aoo-colors .all { min-height: 40px; margin-left: auto; padding: 0 12px; border: 1px solid #343c46; border-radius: 8px;
+  background: none; font-size: 12px; }
 @media (max-height: 500px) { .aoo-look { position: static; } }
 `;
 
@@ -50,6 +64,8 @@ const PX_PER_UNIT = 2.2; // TUNE
 const STANDS_AT = 0.4; // TUNE
 const STRIPE = 220; // world units; `LAP` is a multiple of it
 const FLASH_SECONDS = 0.05;
+/** Shots start from the soldier's middle; the flash belongs where the barrel ends. World units. */
+const MUZZLE = { ahead: 23, right: 6 }; // TUNE
 
 interface Drawn {
   legs: Made;
@@ -67,6 +83,8 @@ interface Flash {
 
 export interface SoldierPreview {
   root: HTMLElement;
+  /** The class's color controls, to go with the rest of its picks. */
+  colors: HTMLElement;
   show(roleId: RoleId): void;
   hold(hand: Hand): void;
   destroy(): void;
@@ -86,8 +104,8 @@ export function createSoldierPreview(
   const actLabel = el('span', 'act');
   const rounds = el('span', 'rounds');
   stage.append(canvas, actLabel, rounds);
-  const swatches = el('div', 'colors');
-  root.append(stage, swatches);
+  root.append(stage);
+  const colors = el('section', 'row aoo-colors');
 
   let model: PreviewModel | null = null;
   let motion = new SoldierMotion();
@@ -98,14 +116,14 @@ export function createSoldierPreview(
   let wanted = 0;
   let making: Promise<void> = Promise.resolve();
 
-  const colorId = (): ArmyPresetId => settings.getString(SETTING_IDS.soldierOurs) as ArmyPresetId;
+  const mine = (): ArmyColors => classColors(classOf(model?.roleId));
 
   /** Make this look's pictures; the last ones stay up until they are ready. */
   const dress = (): void => {
     const turn = ++wanted;
     const look = model && soldierLook(model.roleId);
     if (!look) return;
-    const options = { fps: 24, size: 1, colors: ARMY_PRESETS[colorId()] };
+    const options = { fps: 24, size: 1, colors: mine() };
     making = making
       .then(async () => {
         if (turn !== wanted) return;
@@ -127,38 +145,58 @@ export function createSoldierPreview(
     stage.setAttribute('aria-label', str('kit.preview', { act }));
   };
 
-  const paintSwatches = (): void => {
-    swatches.replaceChildren(
-      el('span', '', str('kit.colors')),
-      ...ARMY_PRESET_IDS.map((id) => {
-        const { primary, secondary, tertiary } = ARMY_PRESETS[id];
-        const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
-        const b = el('button');
-        b.type = 'button';
-        b.setAttribute('aria-label', str(`soldierLab.colors.${id}`));
-        b.setAttribute('aria-pressed', String(id === colorId()));
-        const dot = el('b');
-        dot.style.background = `linear-gradient(135deg, ${css(primary)} 58%, ${css(secondary)} 58% 80%, ${css(tertiary)} 80%)`;
-        b.append(dot);
-        b.onclick = () => settings.set(SETTING_IDS.soldierOurs, id);
-        return b;
-      }),
-    );
+  const css = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+  const wear = (next: ArmyColors, everyone = false): void => {
+    setClassColors(everyone ? CLASSES.map((c) => c.id) : [classOf(model?.roleId)], next);
+    refreshColors();
+    dress();
   };
+  const dots = ARMY_PRESET_IDS.map((id) => {
+    const { primary, secondary, tertiary } = ARMY_PRESETS[id];
+    const b = el('button', 'dot');
+    b.type = 'button';
+    b.setAttribute('aria-label', str(`soldierLab.colors.${id}`));
+    const dot = el('b');
+    dot.style.background = `linear-gradient(135deg, ${css(primary)} 58%, ${css(secondary)} 58% 80%, ${css(tertiary)} 80%)`;
+    b.append(dot);
+    b.onclick = () => wear(ARMY_PRESETS[id]);
+    return { b, id };
+  });
+  const pickers = PAINT_SLOTS.map((slot) => {
+    const part = str(`soldierLab.colors.${slot}`);
+    const label = el('label', '', part);
+    const input = el('input');
+    input.type = 'color';
+    input.setAttribute('aria-label', str('kit.colors.pick', { part }));
+    input.oninput = () => wear({ ...mine(), [slot]: parseInt(input.value.slice(1), 16) });
+    label.append(input);
+    return { label, input, slot };
+  });
+  const everyone = el('button', 'all', str('kit.colors.all'));
+  everyone.type = 'button';
+  everyone.onclick = () => wear(mine(), true);
+  /** Changed in place: replacing an open color picker would close it. */
+  const refreshColors = (): void => {
+    const now = mine();
+    for (const { b, id } of dots)
+      b.setAttribute('aria-pressed', String(sameColors(now, ARMY_PRESETS[id])));
+    for (const { input, slot } of pickers) input.value = css(now[slot]);
+    everyone.disabled = CLASSES.every((c) => sameColors(classColors(c.id), now));
+    everyone.style.opacity = everyone.disabled ? '0.4' : '';
+  };
+  const heading = el('div', 'h');
+  heading.append(el('b', '', str('kit.colors')), everyone);
+  const presets = el('div', 'set');
+  presets.append(...dots.map((d) => d.b));
+  const own = el('div', 'own');
+  own.append(...pickers.map((p) => p.label));
+  colors.append(heading, presets, own);
 
   stage.onclick = () => {
     tapped = true;
     model?.next();
     label();
   };
-  const unsubscribe = settings.subscribe((id) => {
-    if (id !== SETTING_IDS.soldierOurs) return;
-    const had = swatches.contains(document.activeElement);
-    paintSwatches();
-    if (had) swatches.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
-    dress();
-  });
-
   const tick = (): void => {
     if (!model) return;
     for (const e of model.step()) {
@@ -270,6 +308,7 @@ export function createSoldierPreview(
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.rotate(f.angle);
+      ctx.translate(MUZZLE.ahead, MUZZLE.right);
       ctx.fillStyle = '#ffb648';
       ctx.beginPath();
       ctx.ellipse(9 * f.size, 0, 10 * f.size, 5 * f.size, 0, 0, Math.PI * 2);
@@ -299,16 +338,16 @@ export function createSoldierPreview(
     draw();
   };
   frame = requestAnimationFrame(loop);
-  paintSwatches();
-
   return {
     root,
+    colors,
     show(roleId) {
       if (model?.roleId === roleId) return;
       model = new PreviewModel(roleId, tuning, model?.act);
       motion = new SoldierMotion();
       flashes = [];
       label();
+      refreshColors();
       dress();
     },
     hold(hand) {
@@ -317,7 +356,6 @@ export function createSoldierPreview(
     },
     destroy() {
       cancelAnimationFrame(frame);
-      unsubscribe();
       wanted++;
     },
   };
