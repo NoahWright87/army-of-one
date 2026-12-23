@@ -12,7 +12,7 @@ import { parseKit, type Loadout, type WeaponId } from './loadouts';
 import { lookRole } from './roles';
 import { actionSeconds, type SoldierActionId } from './soldier-actions';
 import type { SoldierClipId } from './soldier-clips';
-import type { LOADOUT_ARMORS} from './soldier-gear';
+import type { LOADOUT_ARMORS } from './soldier-gear';
 import { type GunId } from './soldier-gear';
 import type { SoldierLayer } from './soldier-poses';
 
