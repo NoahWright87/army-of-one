@@ -3,57 +3,73 @@ import { describe, expect, it } from 'vitest';
 import {
   PACK_FPS,
   WEAR_SETS,
+  WORN_SHEET,
   armsSets,
   armsSheet,
-  packLooks,
+  packArms,
   soldierLook,
   wearSheet,
+  wornSet,
+  wornSets,
   type PackIndex,
 } from '../../content/soldier-pack';
-import { CLASSES, SIDEARMS, kitId, legalLoadout } from '../../content/loadouts';
+import { CLASSES, gearFor, kitId, legalLoadout, sidearmsFor } from '../../content/loadouts';
+import { LOADOUT_ARMORS, WORN_IDS } from '../../content/soldier-gear';
+import type { RoleId } from '../../contracts/mission';
 import { ROLES } from '../../content/roles';
+import { armsPictures, legsPictures } from './atlas';
 import { encodeSheet, type RawFrame } from './encode';
 import { SoldierMotion, type Moment } from './motion';
 
 const index = JSON.parse(readFileSync('assets/soldiers/pack.json', 'utf8')) as PackIndex;
 
 describe('the baked files', () => {
-  it('have every picture of every look the game can ask for', () => {
-    for (const look of packLooks()) {
-      const arms = index.sheets[armsSheet(look)]!;
-      const wear = index.sheets[wearSheet(look.armor)]!;
-      for (const move of armsSets(look.gun))
-        expect(arms.sets[`weapon.${move}`]?.length, `${armsSheet(look)} ${move}`).toBeTruthy();
+  it('have every picture the game can ask for', () => {
+    for (const { armor, gun } of packArms())
+      for (const move of armsSets(gun))
+        expect(index.sheets[armsSheet(armor, gun)]?.sets[`weapon.${move}`]?.length).toBeTruthy();
+    for (const armor of LOADOUT_ARMORS)
       for (const [layer, moves] of Object.entries(WEAR_SETS))
-        for (const move of moves) expect(wear.sets[`${layer}.${move}`]?.length).toBeTruthy();
-    }
+        for (const move of moves)
+          expect(index.sheets[wearSheet(armor)]!.sets[`${layer}.${move}`]?.length).toBeTruthy();
+    for (const id of WORN_IDS)
+      for (const move of wornSets(id))
+        expect(index.sheets[WORN_SHEET]!.sets[wornSet(id, move)]?.length).toBeTruthy();
     for (const id of Object.keys(index.sheets))
       expect(existsSync(`assets/soldiers/${id}.png`)).toBe(true);
   });
 
   it('cover every legal loadout and every role', () => {
-    const baked = new Set(packLooks().map(armsSheet));
-    const missing: string[] = [];
+    const baked = new Set(packArms().map(({ armor, gun }) => armsSheet(armor, gun)));
+    const check = (id: RoleId): void => {
+      const look = soldierLook(id);
+      if (!look) return;
+      expect(baked).toContain(armsSheet(look.armor, look.gun));
+      if (look.sidearm) expect(baked).toContain(armsSheet(look.armor, look.sidearm));
+      // Every set a stacked picture is made of has to be in the files.
+      for (const gun of [look.gun, look.sidearm])
+        if (gun)
+          for (const layers of Object.values({ ...legsPictures(look), ...armsPictures(look, gun) }))
+            for (const { sheet, set } of layers)
+              expect(index.sheets[sheet]?.sets[set]?.length, `${id}: ${set}`).toBeTruthy();
+    };
     for (const c of CLASSES)
       for (const weapon of c.weapons)
-        for (const armor of c.armor) {
-          const loadout = { classId: c.id, weapon, sidearm: SIDEARMS[0]!.id, armor, gear: [] };
-          const look = soldierLook(kitId(legalLoadout(loadout)));
-          if (!look) missing.push(weapon);
-          else expect(baked).toContain(armsSheet(look));
-        }
-    expect([...new Set(missing)]).toEqual(['mortar']);
-    for (const { id } of ROLES) {
-      const look = soldierLook(id);
-      if (look) expect(baked).toContain(armsSheet(look));
-    }
+        for (const armor of c.armor)
+          for (const { id: sidearm } of sidearmsFor(c.id)) {
+            const gear = gearFor(c.id, weapon).map((g) => g.id);
+            const id = kitId(legalLoadout({ classId: c.id, weapon, sidearm, armor, gear }));
+            expect(soldierLook(id)).not.toBeNull();
+            check(id);
+          }
+    for (const { id } of ROLES) check(id);
   });
 
   it('come out even when frames are skipped', () => {
     for (const every of [2, PACK_FPS / 8])
       for (const { sets } of Object.values(index.sheets))
         for (const [name, frames] of Object.entries(sets)) {
-          const loops = /walk|jog|sprint/.test(name);
+          const loops = /walk|jog|sprint|crawl/.test(name);
           if (frames.length > 1) expect((frames.length - (loops ? 0 : 1)) % every, name).toBe(0);
         }
   });
@@ -139,6 +155,8 @@ describe('what a soldier is doing', () => {
     move(motion, 0)(100);
     expect(lie(110)).toMatchObject({ whole: { move: 'drop' } });
     expect(lie(160)).toMatchObject({ whole: { move: 'prone' }, over: null });
+    const crawl = move(motion, 1, 0, { prone: true });
+    expect(crawl(160)).toMatchObject({ whole: { move: 'crawl' } });
     motion.fired(161);
     expect(lie(163)).toMatchObject({ over: { move: 'proneFire' } });
     expect(move(motion, 0)(153)).toMatchObject({ whole: { move: 'drop' } });

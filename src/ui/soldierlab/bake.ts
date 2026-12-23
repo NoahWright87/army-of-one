@@ -1,18 +1,19 @@
 /** Renders the frames of a baked soldier sheet (content/soldier-pack.ts) from the 3D soldier. */
 import type { SoldierActionId } from '../../content/soldier-actions';
 import { SHEET_FRAME_SIZES, type SoldierClipId } from '../../content/soldier-clips';
-import { ARMOR_HELMET } from '../../content/soldier-gear';
+import { ARMOR_HELMET, LOADOUT_ARMORS, WORN_IDS, type GunId } from '../../content/soldier-gear';
 import {
   PACK_MOVES,
   WEAR_SETS,
+  WORN_SHEET,
   armsSets,
   armsSheet,
   moveFrames,
-  packLooks,
+  packArms,
   wearSheet,
+  wornSets,
   type PackArmor,
   type PackMove,
-  type SoldierLook,
 } from '../../content/soldier-pack';
 import { actionSeconds } from '../../content/soldier-actions';
 import { SOLDIER_POSES, type SoldierLayer } from '../../content/soldier-poses';
@@ -22,25 +23,37 @@ import type { RawFrame } from '../../render/soldier-pack/encode';
 
 /** Every sheet there is to bake. */
 export function sheetIds(): string[] {
-  const looks = packLooks();
-  return [...new Set(looks.map((l) => wearSheet(l.armor))), ...looks.map(armsSheet)];
+  return [
+    ...LOADOUT_ARMORS.map(wearSheet),
+    WORN_SHEET,
+    ...packArms().map(({ armor, gun }) => armsSheet(armor, gun)),
+  ];
 }
 
 export function bakeSheet(rig: SoldierRig, sprites: SoldierSpriteRenderer, id: string): RawFrame[] {
-  const look = packLooks().find((l) => armsSheet(l) === id);
-  if (look) {
-    dress(rig, look);
-    return armsSets(look.gun).flatMap((move) => bakeMove(rig, sprites, 'weapon', move));
+  const bake = (name: string, move: PackMove, layer: SoldierLayer | 'worn'): RawFrame[] =>
+    bakeMove(rig, sprites, name, move, layer);
+  const arms = packArms().find(({ armor, gun }) => armsSheet(armor, gun) === id);
+  if (arms) {
+    dress(rig, arms.armor, arms.gun);
+    return armsSets(arms.gun).flatMap((move) => bake('weapon', move, 'weapon'));
   }
-  const armor = packLooks().find((l) => wearSheet(l.armor) === id)?.armor;
+  if (id === WORN_SHEET) {
+    dress(rig, 'medium', 'rifle');
+    return WORN_IDS.flatMap((worn) => {
+      rig.setWorn([worn]);
+      return wornSets(worn).flatMap((move) => bake(worn, move, 'worn'));
+    });
+  }
+  const armor = LOADOUT_ARMORS.find((a) => wearSheet(a) === id);
   if (!armor) throw new Error(`No sheet "${id}"`);
-  dress(rig, { armor, gun: 'rifle' });
+  dress(rig, armor, 'rifle');
   return (Object.entries(WEAR_SETS) as [SoldierLayer, readonly PackMove[]][]).flatMap(
-    ([layer, moves]) => moves.flatMap((move) => bakeMove(rig, sprites, layer, move)),
+    ([layer, moves]) => moves.flatMap((move) => bake(layer, move, layer)),
   );
 }
 
-function dress(rig: SoldierRig, { armor, gun }: { armor: PackArmor; gun: SoldierLook['gun'] }) {
+function dress(rig: SoldierRig, armor: PackArmor, gun: GunId): void {
   rig.setArmor(armor);
   rig.setHelmet(ARMOR_HELMET[armor]!);
   rig.setGun(gun);
@@ -49,13 +62,14 @@ function dress(rig: SoldierRig, { armor, gun }: { armor: PackArmor; gun: Soldier
 function bakeMove(
   rig: SoldierRig,
   sprites: SoldierSpriteRenderer,
-  layer: SoldierLayer,
+  name: string,
   move: PackMove,
+  layer: SoldierLayer | 'worn',
 ): RawFrame[] {
   const def: { clip?: SoldierClipId; action?: SoldierActionId } = PACK_MOVES[move];
   const count = moveFrames(move, (id) => rig.clipSeconds(id));
-  const loops = move === 'walk' || move === 'jog' || move === 'sprint';
-  const long = move === 'drop' || move.startsWith('prone') || move === 'fallen';
+  const loops = move === 'walk' || move === 'jog' || move === 'sprint' || move === 'crawl';
+  const long = move === 'drop' || move === 'crawl' || move.startsWith('prone') || move === 'fallen';
   const smallest = long ? 256 : 128;
   return Array.from({ length: count }, (_, i) => {
     const part = i / (loops ? count : Math.max(1, count - 1));
@@ -70,13 +84,15 @@ function bakeMove(
     // The smallest picture he fits in; big ones are slow to make.
     for (const canvas of SHEET_FRAME_SIZES) {
       if (canvas < smallest) continue;
-      const { bare, mask } = sprites.layer({ canvas, pivot: [0, 0] }, layer, move !== 'fallen');
+      const frame = { canvas, pivot: [0, 0] as const };
+      const { bare, mask } =
+        layer === 'worn' ? sprites.worn(frame) : sprites.layer(frame, layer, move !== 'fallen');
       const cut = trim(bare, mask);
       if (!cut) continue;
       rig.standUpright();
-      return { set: `${layer}.${move}`, ...cut };
+      return { set: `${name}.${move}`, ...cut };
     }
-    throw new Error(`${layer}.${move} does not fit any picture`);
+    throw new Error(`${name}.${move} does not fit any picture`);
   });
 }
 

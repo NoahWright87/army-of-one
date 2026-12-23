@@ -148,6 +148,7 @@ const DROP: readonly (readonly [at: number, pose: SoldierPose])[] = [
 ];
 /** How long going prone takes when nothing else sets the pace. */
 export const DROP_SECONDS = 0.6; // TUNE
+export const CRAWL_SECONDS = 1; // TUNE: one loop, as the lab plays it
 
 /** The pose part way (0 to 1) from standing to prone. */
 export function dropPose(progress: number): SoldierPose {
@@ -184,4 +185,25 @@ function blendPose(a: SoldierPose, b: SoldierPose, blend: number): SoldierPose {
   });
   const { canvas, pivot, layers } = blend < 0.5 ? a : b;
   return { canvas, pivot, layers, ...(mix(parts(a), parts(b)) as ReturnType<typeof parts>) };
+}
+
+/**
+ * Crawling: the legs take turns hitching up, and the gun is pushed ahead and followed. The chest
+ * stays put, so the vest and helmet are the prone ones. `phase` is 0 to 1 per loop.
+ */
+export function crawlPose(phase: number): SoldierPose {
+  const prone = SOLDIER_POSES.prone;
+  const flip = ([x, y, z]: Vec3): Vec3 => [x, y, -z];
+  const mirror = (leg: LegPose): LegPose => ({
+    ankle: flip(leg.ankle),
+    knee: flip(leg.knee),
+    toe: flip(leg.toe),
+    instep: flip(leg.instep),
+  });
+  const { left, right } = prone.legs;
+  const other: SoldierPose = { ...prone, legs: { left: mirror(right), right: mirror(left) } };
+  const turn = phase * Math.PI * 2;
+  const pose = blendPose(prone, other, (1 - Math.cos(turn)) / 2);
+  const [x, y, z] = prone.gun.at;
+  return { ...pose, gun: { ...prone.gun, at: [x + Math.sin(turn * 2) * 0.035, y, z] } };
 }

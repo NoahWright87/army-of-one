@@ -51,8 +51,8 @@ or moves with the chest (`carry`). Pistol, sword and similar clips play with emp
 Layers are stacked in a fixed order, which suits an upright soldier. In clips that turn him over
 (Roll, Death01, swimming), use the whole-soldier sheet.
 
-`Go_Prone` and `Stand_Up` are not from the pack: they are blended between our own poses
-(`dropPose` in `soldier-poses.ts`), with a kneel and a dive on the way.
+`Go_Prone`, `Stand_Up` and `Crawl` are not from the pack: they are blended between our own poses
+(`dropPose` and `crawlPose` in `soldier-poses.ts`).
 
 ## In the game
 
@@ -67,15 +67,20 @@ each sheet is. **Run it again after changing a pose, the gear or an action.**
   of the legs fits any frame of the arms: reloading on the run needs no pictures of its own.
   Sprinting and going prone move everything, so there each piece is rendered per frame.
 - **Files.** `wear_<armor>` has the body, vest and helmet; `arms_<armor>_<gun>` has the arms with
-  the gun (one piece, because the arms' shape depends on the gun). Frames are trimmed, equal ones
+  the gun (one piece, because the arms' shape depends on the gun); `worn` has the loadouts' gear
+  (`src/render/soldier3d/worn.ts`), one layer that fits every armor. Frames are trimmed, equal ones
   are stored once, and a sheet has 32 colors. Its pixels are color numbers and the palette is in
   `pack.json`, with how much of each color is army paint, so painting an army changes 32 numbers.
-- **Loading.** `src/render/soldier-pack/soldier-art.ts` loads a look when a soldier wearing it turns
-  up, paints and stacks it once, and draws the old art until it is ready.
+- **Loading.** `atlas.ts` paints and stacks a look on one canvas, without Phaser, so menus can use
+  it. `soldier-art.ts` does that when a soldier wearing it turns up in a battle, and says so when it
+  isn't ready yet; the old art is drawn until then.
+- **Loadout screen.** `src/ui/loadout/preview-model.ts` runs the real sim with one soldier in it, so
+  the preview's fire rate, spread and reloads are the game's. Tapping him goes through what his
+  class can do; tapping a weapon or sidearm puts it in his hands. Hidden while the old art is on.
 - **Which picture.** `motion.ts` works it out from speed, facing, shots and stance. It only reads the
   battle. Walking sideways uses the standing pose (no strafing clips yet); backing away plays the
   steps in reverse.
-- **Still the old art:** Grenadiers, enemies with Molotovs, Mortars, vehicles, and the pictures in menus.
+- **Still the old art:** Grenadiers, enemies with Molotovs, vehicles, and the other pictures in menus.
 
 Measured with 200 running soldiers in 10 looks, in a container without a graphics card: 0.2 ms a
 frame to place them with the old art, 0.5 to 0.7 ms with this. Textures: 26 MB at 12 fps, 44 MB at

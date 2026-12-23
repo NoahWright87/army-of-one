@@ -68,12 +68,13 @@ export const SOLDIER_CLIPS = {
   // Not in the pack: blended from our own poses (`dropPose`).
   Go_Prone: clip('move', false, 'aim'),
   Stand_Up: clip('move', false, 'aim'),
+  Crawl: clip('move', true, 'aim'),
 } satisfies Record<string, SoldierClip>;
 
 export type SoldierClipId = keyof typeof SOLDIER_CLIPS;
 export const SOLDIER_CLIP_IDS = Object.keys(SOLDIER_CLIPS) as SoldierClipId[];
 /** Clips made here rather than taken from the pack. */
-export const OWN_CLIPS: readonly SoldierClipId[] = ['Go_Prone', 'Stand_Up'];
+export const OWN_CLIPS: readonly SoldierClipId[] = ['Go_Prone', 'Stand_Up', 'Crawl'];
 
 /** Sprite sheet speeds to choose from, in frames per second. */
 export const SHEET_FPS = [8, 12, 16, 24, 30] as const;

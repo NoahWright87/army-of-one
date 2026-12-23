@@ -9,11 +9,34 @@ export const GUN_IDS = [
   'bazooka',
   'flamethrower',
   'shield',
+  'assaultRifle',
+  'lmg',
+  'scopedRifle',
+  'silencedSniper',
+  'antiTankRifle',
+  'mortar',
+  'pistol',
+  'revolver',
+  'silencedPistol',
+  'shieldRevolver',
 ] as const;
 export type GunId = (typeof GUN_IDS)[number];
 
 export const HELMET_IDS = ['beret', 'cutaway', 'ridged', 'hood', 'pot', 'riot'] as const;
 export type HelmetId = (typeof HELMET_IDS)[number];
+
+/** The loadouts' gear, where a soldier wears it. Same ids as in `loadouts.ts`. */
+export const WORN_IDS = [
+  'frag',
+  'molotov',
+  'sandbags',
+  'medkit',
+  'mineDetector',
+  'binoculars',
+  'bandolier',
+  'boots',
+] as const;
+export type WornId = (typeof WORN_IDS)[number];
 
 /** The loadouts' armor ids, plus a bare uniform. */
 export const ARMOR_IDS = ['none', 'light', 'medium', 'heavy', 'ghillie'] as const;

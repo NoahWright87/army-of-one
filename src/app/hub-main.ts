@@ -40,6 +40,7 @@ import {
   type SignContent,
 } from '../render/worldtext/signpost-layer';
 import type { StatChanges } from '../ui/weapon-lab/weapon-lab-model';
+import type { SettingsStore } from '../ui/settings/registry';
 import { WeaponLab } from '../ui/weapon-lab/weapon-lab-panel';
 import { parseBests } from '../ui/results/results-model';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
@@ -50,6 +51,7 @@ import { readLibrary, type LibraryEntry } from './replay-library';
 
 export interface HubDeps {
   game: Phaser.Game;
+  settings: SettingsStore;
   tuning: Tuning;
   uiRoot: HTMLElement;
   partyMenu?: PartyMenu;
@@ -193,6 +195,8 @@ export function startHub(deps: HubDeps): void {
         openLoadouts(deps.uiRoot, {
           set: locked ? campaignLoadouts(campaignState) : readLoadouts(),
           locked,
+          settings: deps.settings,
+          tuning: labTuning,
           onChange: writeLoadouts,
           onClose: () => {
             if (locked) return;

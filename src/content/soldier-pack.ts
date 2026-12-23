@@ -12,8 +12,7 @@ import { parseKit, type Loadout, type WeaponId } from './loadouts';
 import { lookRole } from './roles';
 import { actionSeconds, type SoldierActionId } from './soldier-actions';
 import type { SoldierClipId } from './soldier-clips';
-import type { LOADOUT_ARMORS } from './soldier-gear';
-import { type GunId } from './soldier-gear';
+import { WORN_IDS, type GunId, type LOADOUT_ARMORS, type WornId } from './soldier-gear';
 import type { SoldierLayer } from './soldier-poses';
 
 export type PackArmor = (typeof LOADOUT_ARMORS)[number];
@@ -39,6 +38,7 @@ export const PACK_MOVES = {
   sprint: { clip: 'Sprint_Loop', meters: 5.6 }, // TUNE
   drop: { clip: 'Go_Prone' },
   prone: {},
+  crawl: { clip: 'Crawl', meters: 0.9 }, // TUNE
   proneFire: { action: 'fire' },
   proneReload: { action: 'reload' },
   fallen: { clip: 'Death01' },
@@ -59,90 +59,134 @@ export function moveFrames(move: PackMove, clipSeconds: (id: SoldierClipId) => n
 
 /** Where each piece has pictures of its own. Elsewhere it looks as it does standing. */
 export const WEAR_SETS: Record<SoldierLayer, readonly PackMove[]> = {
-  body: ['stand', 'walk', 'jog', 'sprint', 'drop', 'prone', 'fallen'],
+  body: ['stand', 'walk', 'jog', 'sprint', 'drop', 'prone', 'crawl', 'fallen'],
   vest: ['stand', 'sprint', 'drop', 'prone', 'fallen'],
   helmet: ['stand', 'sprint', 'drop', 'prone', 'fallen'],
   weapon: ['fallen'], // empty hands
 };
 const ARMS_SETS: readonly PackMove[] = ['stand', 'fire', 'reload', 'sprint'];
-const PRONE_SETS: readonly PackMove[] = ['drop', 'prone', 'proneFire', 'proneReload'];
+const PRONE_SETS: readonly PackMove[] = ['drop', 'prone', 'crawl', 'proneFire', 'proneReload'];
 
-/** Guns fired lying down. In the game only the Sniper goes prone; the rig can do it with any. */
-export const PRONE_GUNS: readonly GunId[] = ['sniper'];
+const LONG_GUNS: readonly GunId[] = ['sniper', 'scopedRifle', 'silencedSniper', 'antiTankRifle'];
+/** Guns fired lying down. In the game only the Sniper goes prone, with either gun; the rig can do it with any. */
+export const PRONE_GUNS: readonly GunId[] = [...LONG_GUNS, 'pistol', 'revolver', 'silencedPistol'];
+/** Set up on the ground: he never runs with it in hand. */
+const FIXED_GUNS: readonly GunId[] = ['mortar'];
 
 export function armsSets(gun: GunId): readonly PackMove[] {
+  if (FIXED_GUNS.includes(gun)) return ['stand', 'fire', 'reload'];
   return PRONE_GUNS.includes(gun) ? [...ARMS_SETS, ...PRONE_SETS] : ARMS_SETS;
+}
+
+/** Where each piece of gear has pictures of its own. Boots move with the legs. */
+export function wornSets(id: WornId): readonly PackMove[] {
+  const chest: readonly PackMove[] = ['stand', 'sprint', 'drop', 'prone', 'fallen'];
+  return id === 'boots' ? [...chest, 'walk', 'jog', 'crawl'] : chest;
 }
 
 /** Bottom to top. The gun lies under a prone soldier. */
 export const UPRIGHT_ORDER = ['body', 'vest', 'weapon', 'helmet'] as const;
 export const PRONE_ORDER = ['weapon', 'body', 'vest', 'helmet'] as const;
 
+/** What is in his hands, and what he wears around them. */
 export interface SoldierLook {
   armor: PackArmor;
   gun: GunId;
+  /** What he holds when his own gun is put away; null: he never does. */
+  sidearm: GunId | null;
+  worn: readonly WornId[];
 }
 
 /** Every armor and gun that can meet: the loadouts', and what the enemies wear. */
-export function packLooks(): SoldierLook[] {
-  const guns = ['rifle', 'carbine', 'smg', 'shotgun', 'mg', 'bazooka', 'flamethrower', 'shield'];
+export function packArms(): { armor: PackArmor; gun: GunId }[] {
+  const pairs = (armors: readonly PackArmor[], guns: readonly GunId[]) =>
+    armors.flatMap((armor) => guns.map((gun) => ({ armor, gun })));
   return [
-    ...(['light', 'medium', 'heavy'] as const).flatMap((armor) =>
-      guns.map((gun) => ({ armor, gun: gun as GunId })),
+    ...pairs(
+      ['light', 'medium', 'heavy'],
+      [
+        'rifle',
+        'assaultRifle',
+        'carbine',
+        'smg',
+        'shotgun',
+        'mg',
+        'lmg',
+        'bazooka',
+        'flamethrower',
+        'shield',
+        'shieldRevolver',
+        'mortar',
+        'pistol',
+        'revolver',
+      ],
     ),
-    ...(['light', 'medium', 'ghillie'] as const).map((armor) => ({
-      armor,
-      gun: 'sniper' as const,
-    })),
+    ...pairs(['light', 'medium', 'ghillie'], [...LONG_GUNS, 'silencedPistol']),
+    ...pairs(['ghillie'], ['pistol', 'revolver']),
   ];
 }
 
 export const wearSheet = (armor: PackArmor): string => `wear_${armor}`;
-export const armsSheet = ({ armor, gun }: SoldierLook): string => `arms_${armor}_${gun}`;
+export const armsSheet = (armor: PackArmor, gun: GunId): string => `arms_${armor}_${gun}`;
+/** All the gear is in one sheet: it is small, and fits every armor. */
+export const WORN_SHEET = 'worn';
+export const wornSet = (id: WornId, move: PackMove): string => `${id}.${move}`;
 
-const WEAPON_GUN: Record<WeaponId, GunId | null> = {
+const WEAPON_GUN: Record<WeaponId, GunId> = {
   rifle: 'rifle',
-  assaultRifle: 'carbine',
+  assaultRifle: 'assaultRifle',
   carbine: 'carbine',
   smg: 'smg',
   mg: 'mg',
-  lmg: 'mg',
+  lmg: 'lmg',
   flamethrower: 'flamethrower',
   shield: 'shield',
   shotgun: 'shotgun',
   bazooka: 'bazooka',
-  mortar: null, // no model yet
+  mortar: 'mortar',
   sniper: 'sniper',
-  scopedRifle: 'sniper',
-  silencedSniper: 'sniper',
-  antiTankRifle: 'sniper',
+  scopedRifle: 'scopedRifle',
+  silencedSniper: 'silencedSniper',
+  antiTankRifle: 'antiTankRifle',
 };
 
+const plain = (armor: PackArmor, gun: GunId, sidearm: GunId | null = null): SoldierLook => ({
+  armor,
+  gun,
+  sidearm,
+  worn: [],
+});
 /** Soldiers without a loadout: the enemies, basic training, the arena. */
 const ROLE_LOOK: Partial<Record<ReturnType<typeof lookRole>, SoldierLook>> = {
-  rifleman: { armor: 'medium', gun: 'rifle' },
-  smg: { armor: 'light', gun: 'smg' },
-  scout: { armor: 'light', gun: 'smg' },
-  medic: { armor: 'light', gun: 'carbine' },
-  engineer: { armor: 'medium', gun: 'carbine' },
-  shotgun: { armor: 'medium', gun: 'shotgun' },
-  gunner: { armor: 'heavy', gun: 'mg' },
-  bazooka: { armor: 'medium', gun: 'bazooka' },
-  flamethrower: { armor: 'heavy', gun: 'flamethrower' },
-  shield: { armor: 'heavy', gun: 'shield' },
-  sniper: { armor: 'ghillie', gun: 'sniper' },
+  rifleman: plain('medium', 'rifle'),
+  smg: plain('light', 'smg'),
+  scout: plain('light', 'smg'),
+  medic: plain('light', 'carbine'),
+  engineer: plain('medium', 'carbine'),
+  shotgun: plain('medium', 'shotgun'),
+  gunner: plain('heavy', 'mg'),
+  bazooka: plain('medium', 'bazooka'),
+  flamethrower: plain('heavy', 'flamethrower'),
+  shield: plain('heavy', 'shield'),
+  sniper: plain('ghillie', 'sniper', 'pistol'),
+  mortar: plain('medium', 'mortar', 'pistol'),
 };
 
-const kitLooks = new WeakMap<Loadout, SoldierLook | null>();
+const kitLooks = new WeakMap<Loadout, SoldierLook>();
 
-/** What a soldier wears and holds; null where there is no 3D version (Grenadier, Mortar, vehicles). */
+/** What a soldier wears and holds; null where there is no 3D version (Grenadier, vehicles). */
 export function soldierLook(roleId: RoleId | undefined): SoldierLook | null {
   const kit = parseKit(roleId);
   if (!kit) return ROLE_LOOK[lookRole(roleId)] ?? null;
   let look = kitLooks.get(kit);
-  if (look === undefined) {
-    const gun = WEAPON_GUN[kit.weapon];
-    look = gun && { armor: kit.armor, gun };
+  if (!look) {
+    const both = kit.weapon === 'shield'; // the handgun is in his other hand
+    look = {
+      armor: kit.armor,
+      gun: both && kit.sidearm === 'revolver' ? 'shieldRevolver' : WEAPON_GUN[kit.weapon],
+      sidearm: both ? null : kit.sidearm,
+      worn: WORN_IDS.filter((id) => kit.gear.includes(id)),
+    };
     kitLooks.set(kit, look);
   }
   return look;

@@ -36,7 +36,7 @@ const LAYER_PARTS: Record<SoldierLayer, readonly RigPart[]> = {
   weapon: ['arms', 'gun'],
   helmet: ['helmet'],
 };
-const PARTS: readonly RigPart[] = ['body', 'arms', 'vest', 'gun', 'helmet'];
+const PARTS: readonly RigPart[] = ['body', 'arms', 'vest', 'worn', 'gun', 'helmet'];
 
 /** What part of the ground a sprite shows. */
 export type SpriteFrame = Pick<SoldierPose, 'canvas' | 'pivot'> & {
@@ -89,6 +89,11 @@ export class SoldierSpriteRenderer {
    */
   layer(frame: SpriteFrame, layer: SoldierLayer, armed = true): SpriteLayer {
     return this.render(frame, partsOf(layer, armed), layer === 'body' ? [] : ['body']);
+  }
+
+  /** Whatever gear the rig has on (`setWorn`), alone. */
+  worn(frame: SpriteFrame): SpriteLayer {
+    return this.render(frame, ['worn'], ['body']);
   }
 
   /** The soldier drawn in one go, wearing `layers`. */

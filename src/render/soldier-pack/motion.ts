@@ -11,7 +11,7 @@ import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { wrapAngle } from '../../sim/core/vec';
 
 /** Meters per second: below `walk` he stands, and above the others he changes gait. */
-const PACE = { walk: 0.25, jog: 2.4, sprint: 5.6 }; // TUNE
+const PACE = { crawl: 0.1, walk: 0.25, jog: 2.4, sprint: 5.6 }; // TUNE
 /** How far off his facing he can go before his legs no longer fit (cosines; two, so he doesn't flicker). */
 const SIDEWAYS = { start: 0.42, stop: 0.55 }; // TUNE
 /** A longer step than this in one frame is a jump in time, not a stride. */
@@ -74,6 +74,10 @@ export class SoldierMotion {
     const arms = this.arms(now);
     if (this.down > 0) {
       if (this.down < 1) return { whole: { move: 'drop', at: this.down }, over: null };
+      if (!arms && Math.hypot(vx, vy) / UNITS_PER_METER > PACE.crawl) {
+        this.advance(now, last, 'crawl');
+        return { whole: { move: 'crawl', at: this.stride - Math.floor(this.stride) }, over: null };
+      }
       const over: Shown | null = arms && {
         move: arms.move === 'fire' ? 'proneFire' : 'proneReload',
         at: arms.at,
@@ -88,14 +92,22 @@ export class SoldierMotion {
 
     const move =
       speed < PACE.jog ? 'walk' : speed < PACE.sprint || arms || ahead < 0 ? 'jog' : 'sprint';
-    if (last) {
-      const step = Math.hypot(x - last.x, y - last.y);
-      const forward = Math.cos(wrapAngle(Math.atan2(y - last.y, x - last.x) - facing)) >= 0;
-      if (step < JUMP_UNITS)
-        this.stride += ((forward ? 1 : -1) * step) / UNITS_PER_METER / PACK_MOVES[move].meters;
-    }
+    this.advance(now, last, move);
     const legs: Shown = { move, at: this.stride - Math.floor(this.stride) };
     return move === 'sprint' ? { whole: legs, over: null } : { legs, arms: arms ?? STAND };
+  }
+
+  /** Move the legs on by the ground covered since the last picture. */
+  private advance(
+    { x, y, facing }: Moment,
+    last: { x: number; y: number } | null,
+    move: 'walk' | 'jog' | 'sprint' | 'crawl',
+  ): void {
+    if (!last) return;
+    const step = Math.hypot(x - last.x, y - last.y);
+    if (step >= JUMP_UNITS) return;
+    const forward = Math.cos(wrapAngle(Math.atan2(y - last.y, x - last.x) - facing)) >= 0;
+    this.stride += ((forward ? 1 : -1) * step) / UNITS_PER_METER / PACK_MOVES[move].meters;
   }
 
   private arms({ tick, reloading }: Moment): Shown | null {

@@ -30,11 +30,13 @@ import {
   type HandPlace,
   type SoldierActionId,
 } from '../../content/soldier-actions';
-import type { ArmorId, GunId, HelmetId } from '../../content/soldier-gear';
+import type { ArmorId, GunId, HelmetId, WornId } from '../../content/soldier-gear';
 import { OWN_CLIPS, SOLDIER_CLIPS, type SoldierClipId } from '../../content/soldier-clips';
 import {
+  CRAWL_SECONDS,
   DROP_SECONDS,
   SOLDIER_POSES,
+  crawlPose,
   dropPose,
   type Facing,
   type LegPose,
@@ -42,10 +44,11 @@ import {
 } from '../../content/soldier-poses';
 import { PAINT, buildGear, paintMaterial, type Grip, type Gun, type Paint } from './gear';
 import { buildAttachments } from './armor';
+import { buildWorn } from './worn';
 import { growLeaves } from './leaves';
 import { basis, bendLimb, turn, vec } from './pose-math';
 
-export type RigPart = 'body' | 'arms' | 'vest' | 'gun' | 'helmet';
+export type RigPart = 'body' | 'arms' | 'vest' | 'worn' | 'gun' | 'helmet';
 
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
@@ -83,12 +86,14 @@ export class SoldierRig {
     body: [],
     arms: [],
     vest: [],
+    worn: [],
     gun: [],
     helmet: [],
   };
   private readonly bones = new Map<string, Bone>();
   private readonly rest = new Map<string, Rest>();
   private armor: ArmorId = 'medium';
+  private worn: readonly WornId[] = [];
   private gun: Gun;
   private readonly guns: Record<GunId, Gun>;
   private readonly helmets: Record<HelmetId, Group>;
@@ -142,6 +147,12 @@ export class SoldierRig {
       object.userData.armors = armors;
       this.bone(bone).add(object);
       this.parts[part].push(object);
+    }
+    for (const { id, object } of buildWorn()) {
+      object.quaternion.copy(this.restOf('spine_03').turn).invert();
+      object.userData.worn = id;
+      this.bone('spine_03').add(object);
+      this.parts.worn.push(object);
     }
     this.setGun('rifle');
     this.setHelmet('pot');
@@ -227,9 +238,10 @@ export class SoldierRig {
           else put('arms', sleeve(out, cuff), 0.02, tri, ['light']);
           if (out < cuff) leafy.arms.push(...tri);
         } else if (at.y > collar) put('body', PAINT.skin, 0, tri);
-        else if (mid.y < ankle) put('body', at.y < SOLE ? PAINT.sole : PAINT.boot, 0.018, tri);
-        else if (at.y < BOOT_TOP) put('body', PAINT.boot, 0.018, tri);
-        else {
+        else if (mid.y < ankle || at.y < BOOT_TOP) {
+          put('body', at.y < SOLE ? PAINT.sole : PAINT.boot, 0.018, tri);
+          put('worn', at.y < SOLE ? PAINT.sole : PAINT.runner, 0.026, tri);
+        } else {
           put('body', PAINT.uniform, 0.02, tri);
           if (mid.y <= waist) {
             leafy.body.push(...tri);
@@ -254,6 +266,7 @@ export class SoldierRig {
       const piece = new SkinnedMesh(shape, paintMaterial(paint));
       piece.userData.paint = paint;
       piece.userData.armors = armors;
+      if (part === 'worn') piece.userData.worn = 'boots';
       piece.frustumCulled = false;
       mesh.parent!.add(piece);
       piece.bind(mesh.skeleton, mesh.bindMatrix);
@@ -300,11 +313,17 @@ export class SoldierRig {
     this.armor = id;
   }
 
+  setWorn(ids: readonly WornId[]): void {
+    this.worn = ids;
+  }
+
   /** Show or hide a part, as far as the armor being worn has it. */
   show(part: RigPart, visible: boolean): void {
     for (const o of this.parts[part]) {
       const armors = o.userData.armors as readonly ArmorId[] | undefined;
-      o.visible = visible && (!armors || armors.includes(this.armor));
+      const worn = o.userData.worn as WornId | undefined;
+      o.visible =
+        visible && (!armors || armors.includes(this.armor)) && (!worn || this.worn.includes(worn));
     }
   }
 
@@ -319,6 +338,7 @@ export class SoldierRig {
   }
 
   clipSeconds(id: SoldierClipId): number {
+    if (id === 'Crawl') return CRAWL_SECONDS;
     if (OWN_CLIPS.includes(id)) return DROP_SECONDS;
     return this.clip(id).seconds;
   }
@@ -335,6 +355,10 @@ export class SoldierRig {
     action?: { id: SoldierActionId; at: number },
     pinned = false,
   ): void {
+    if (id === 'Crawl') {
+      this.apply(crawlPose(seconds / CRAWL_SECONDS), action);
+      return;
+    }
     if (OWN_CLIPS.includes(id)) {
       const progress = seconds / DROP_SECONDS;
       this.apply(dropPose(id === 'Go_Prone' ? progress : 1 - progress), action);
@@ -387,10 +411,10 @@ export class SoldierRig {
     elbows: { left: Vector3; right: Vector3 },
     action?: ActionMoment,
   ): void {
-    const { object, magazine, trigger, support, reload } = this.gun;
+    const { object, magazine, trigger, support, reload, fixed } = this.gun;
     object.position.copy(at);
     object.quaternion.copy(facing);
-    if (action) {
+    if (action && !fixed) {
       const rad = Math.PI / 180;
       object.position.add(new Vector3(-action.back, -action.down, 0).applyQuaternion(facing));
       object.quaternion.multiply(

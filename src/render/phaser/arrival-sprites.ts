@@ -16,7 +16,8 @@ import { arrivalPose, ridePose, ticketPose, type ArrivalPose, type RideView } fr
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { pilotMiniature } from '../pilot-miniatures';
 import { soldierLook } from '../../content/soldier-pack';
-import { SoldierArt, frameName } from '../soldier-pack/soldier-art';
+import { frameName } from '../soldier-pack/atlas';
+import { SoldierArt } from '../soldier-pack/soldier-art';
 import { SoldierMotion } from '../soldier-pack/motion';
 import { DEPTH } from '../depth';
 import type { PendingArrival } from './services';

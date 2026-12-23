@@ -105,6 +105,8 @@ export interface SoldierView {
   burning?: number;
   /** Lying down, or on the way there (any soldier; presentation only). */
   prone?: true;
+  /** His own gun is put away for the sidearm (any soldier; presentation only). */
+  sidearm?: true;
   /** Changing magazines: 0..1 (any soldier but an echo, whose reload is only an event). */
   reloading?: number;
   /** (07-c) Grenadier winding up a throw: 0..1 of the ring ([D37]). */

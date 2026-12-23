@@ -77,7 +77,8 @@ import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
 import { emptyVisual, soldierVisual } from '../soldier-style';
 import { pilotMiniature } from '../pilot-miniatures';
 import { soldierLook } from '../../content/soldier-pack';
-import { SoldierArt, frameName, type SoldierFigure } from '../soldier-pack/soldier-art';
+import { frameName } from '../soldier-pack/atlas';
+import { SoldierArt, type SoldierFigure } from '../soldier-pack/soldier-art';
 import { SoldierMotion, type Moment } from '../soldier-pack/motion';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { BLAST_PARTS, blastPartPose, casualtyPose } from '../casualty-pose';
@@ -162,7 +163,7 @@ const ARC_LINE_LENGTH = 220;
 const DASH = 12;
 const DASH_TEXTURE = 'aoo_dash';
 const HIT_FLASH_MS = 90;
-/** A Bazooka's next rocket goes in once the last one has left. */
+/** A Bazooka's next rocket (or a Mortar's shell) goes in once the last one has left. */
 const ROCKET_RELOAD_TICKS = 24; // TUNE
 /** Units per second: faster than anyone runs, so a jump in time or place. */
 const TOO_FAST = 900;
@@ -646,6 +647,9 @@ export class WorldRenderer {
     for (const e of cur.events) {
       if (e.kind === 'shotFired' || e.kind === 'flameSprayed') this.motion(e.by).fired(e.tick);
       else if (e.kind === 'rocketLaunched') {
+        this.motion(e.by).fired(e.tick);
+        this.motion(e.by).reloads(e.tick + ROCKET_RELOAD_TICKS);
+      } else if (e.kind === 'grenadeThrown' && e.mortar) {
         this.motion(e.by).fired(e.tick);
         this.motion(e.by).reloads(e.tick + ROCKET_RELOAD_TICKS);
       } else if (e.kind === 'reloading') {
@@ -1619,8 +1623,9 @@ export class WorldRenderer {
             .setDepth(v.depth - 0.2);
         }
       }
+      const side = s.role === 'enemy' ? 'theirs' : 'ours';
       const look = mini && !scattered ? soldierLook(s.roleId) : null;
-      const baked = look && this.soldierArt.figure(look, s.role === 'enemy' ? 'theirs' : 'ours');
+      const baked = look && this.soldierArt.figure(look, side, s.sidearm);
       if (baked)
         this.drawFigure(baked, s, {
           x: figureX,
@@ -1765,7 +1770,7 @@ export class WorldRenderer {
       if (!this.applyHitFlash(sprite, s.id, at.now)) this.clearTint(sprite);
     };
     const lower = this.soldiers.get(s.id);
-    if (!at.moment) return put(lower, legs, 'fallen:0', at.depth);
+    if (!at.moment) return put(lower, arms, 'fallen:0', at.depth);
     const body = this.motion(s.id).step(at.moment);
     if ('whole' in body)
       return put(lower, arms, frameName(arms, body.over ?? body.whole), at.depth);

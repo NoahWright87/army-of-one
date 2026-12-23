@@ -110,10 +110,11 @@ const showOptions = [
 
 /** `preview`: a build for trying things out, where the 3D soldiers are on by default. */
 export function displaySettingDefs(preview = false): SettingDef[] {
-  const D = 'settings.group.display';
-  const C = 'settings.group.camera';
-  const A = 'settings.group.audio';
-  const G = 'settings.group.debug';
+  return [...soldierSettingDefs(preview), ...otherSettingDefs()];
+}
+
+/** On their own for the campaign map, whose loadout screen shows a soldier. */
+export function soldierSettingDefs(preview: boolean): SettingDef[] {
   const S = 'settings.group.soldiers';
   const id = SETTING_IDS;
   const armies = ARMY_PRESET_IDS.map((a) => ({ value: a, label: str(`soldierLab.colors.${a}`) }));
@@ -167,6 +168,16 @@ export function displaySettingDefs(preview = false): SettingDef[] {
       default: 'grey',
       options: armies,
     },
+  ];
+}
+
+function otherSettingDefs(): SettingDef[] {
+  const D = 'settings.group.display';
+  const C = 'settings.group.camera';
+  const A = 'settings.group.audio';
+  const G = 'settings.group.debug';
+  const id = SETTING_IDS;
+  return [
     {
       id: id.echoLabels,
       group: D,
