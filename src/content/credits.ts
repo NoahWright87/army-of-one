@@ -20,6 +20,20 @@ export const CREDITS: readonly Credit[] = [
     use: 'The 3D body and movements that soldier sprites are rendered from',
   },
   {
+    work: 'Ultimate Gun Pack',
+    by: 'Quaternius',
+    license: 'CC0 1.0',
+    url: 'https://quaternius.com/packs/ultimategun.html',
+    use: 'The carbine, SMG and sniper rifle in the soldier lab',
+  },
+  {
+    work: 'Ultimate Modular Men',
+    by: 'Quaternius',
+    license: 'CC0 1.0',
+    url: 'https://poly.pizza/m/Btfn3G5Xv4',
+    use: 'The riot helmet in the soldier lab',
+  },
+  {
     work: 'three.js',
     by: 'three.js authors',
     license: 'MIT',

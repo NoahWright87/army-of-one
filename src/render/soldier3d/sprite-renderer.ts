@@ -6,7 +6,9 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshDepthMaterial,
+  MeshLambertMaterial,
   OrthographicCamera,
+  SRGBColorSpace,
   Scene,
   WebGLRenderer,
   type Material,
@@ -16,7 +18,9 @@ import {
   type SoldierLayer,
   type SoldierPose,
 } from '../../content/soldier-poses';
-import { inkCreases, inkOutline, shrink, snapMask, type Pixels } from './ink';
+import { PAINT_WHITE } from '../../content/army-colors';
+import type { Paint } from './gear';
+import { inkCreases, inkOutline, shrink, flattenMask, type Pixels } from './ink';
 import type { RigPart, SoldierRig } from './rig';
 
 /** Render this many times larger, then shrink: smooth edges and even ink. */
@@ -41,7 +45,9 @@ export type SpriteFrame = Pick<SoldierPose, 'canvas' | 'pivot'> & {
 };
 
 export interface SpriteLayer {
-  color: ImageData;
+  /** Finished, except that anything paintable is bare grey. */
+  bare: ImageData;
+  /** Which army color goes where: red primary, green secondary, blue tertiary. */
   mask: ImageData;
 }
 
@@ -61,8 +67,11 @@ export class SoldierSpriteRenderer {
   private readonly masks = {
     primary: new MeshBasicMaterial({ color: new Color(1, 0, 0) }),
     secondary: new MeshBasicMaterial({ color: new Color(0, 1, 0) }),
+    tertiary: new MeshBasicMaterial({ color: new Color(0, 0, 1) }),
     none: new MeshBasicMaterial({ color: new Color(0, 0, 0) }),
   };
+  /** Bare grey for each brightness of paintable part, for the army colors to go on. */
+  private readonly primer = new Map<number, MeshLambertMaterial>();
 
   constructor(private readonly rig: SoldierRig) {
     this.gl.setPixelRatio(1);
@@ -111,17 +120,19 @@ export class SoldierSpriteRenderer {
     for (const part of PARTS) this.rig.show(part, drawn.includes(part) || hiding.includes(part));
 
     try {
-      const color = this.pass(hiding, (_, own) => own);
-      const depth = this.pass(hiding, () => this.depth);
-      const mask = this.pass(
-        hiding,
-        (mesh) => this.masks[(mesh.userData.region as 'primary' | 'secondary' | null) ?? 'none'],
+      const color = this.pass(hiding, (mesh, own) =>
+        this.primed(mesh.userData.paint as Paint, own),
       );
+      const depth = this.pass(hiding, () => this.depth);
+      const mask = this.pass(hiding, (mesh) => {
+        const paint = mesh.userData.paint as Paint;
+        return this.masks['slot' in paint ? paint.slot : 'none'];
+      });
       inkCreases(color, depth, CREASE_PX * OVERSAMPLE, (CREASE_METERS / DEPTH_METERS) * 255);
       inkOutline(color, OUTLINE_PX * OVERSAMPLE);
       const smallMask = shrink(mask, OVERSAMPLE);
-      snapMask(smallMask);
-      return { color: toImage(shrink(color, OVERSAMPLE)), mask: toImage(smallMask) };
+      flattenMask(smallMask);
+      return { bare: toImage(shrink(color, OVERSAMPLE)), mask: toImage(smallMask) };
     } finally {
       PARTS.forEach((part, i) =>
         this.rig.parts[part].forEach((o, j) => (o.visible = visible[i]![j]!)),
@@ -129,6 +140,18 @@ export class SoldierSpriteRenderer {
       if (home) home.add(this.rig.root);
       else this.rig.root.removeFromParent();
     }
+  }
+
+  private primed(paint: Paint, own: Material): Material {
+    if (!('slot' in paint)) return own;
+    let material = this.primer.get(paint.light);
+    if (!material) {
+      const grey = (PAINT_WHITE * paint.light) / 255;
+      material = new MeshLambertMaterial();
+      material.color.setRGB(grey, grey, grey, SRGBColorSpace);
+      this.primer.set(paint.light, material);
+    }
+    return material;
   }
 
   private pass(hiding: readonly RigPart[], pick: (mesh: Mesh, own: Material) => Material): Pixels {

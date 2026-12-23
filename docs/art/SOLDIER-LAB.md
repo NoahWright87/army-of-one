@@ -17,7 +17,7 @@ simple shapes: they are for judging pose, size and layering before any texture w
 | --- | --- |
 | Poses: where feet, gun, chest and head go | `src/content/soldier-poses.ts` |
 | Joints, hands on the gun, clothing | `src/render/soldier3d/rig.ts` |
-| Rifle, helmet, vest kit, colors, paint regions | `src/render/soldier3d/gear.ts` |
+| Guns, helmets, vest kit, and what takes which army color | `src/render/soldier3d/gear.ts` |
 | Layers, outline, masks | `src/render/soldier3d/sprite-renderer.ts`, `ink.ts` |
 
 Hands go to the grips each gun declares, so a new gun needs no new pose.
@@ -28,7 +28,7 @@ Every pose uses 100 px per metre, so a helmet is the same size standing and pron
 soldier fits the usual 128×128 canvas with the helmet on the center. **A prone soldier needs
 256×256**, and its center is the lower back, so the game must accept a second canvas size before
 prone layers can be used. The sprites face +x, and masks use the red / green channels as primary /
-secondary, like the modular loadout art.
+secondary, like the modular loadout art; see Army colors for the third.
 
 ## Animations and sprite sheets
 
@@ -50,6 +50,38 @@ or moves with the chest (`carry`). Pistol, sword and similar clips play with emp
 
 Layers are stacked in a fixed order, which suits an upright soldier. In clips that turn him over
 (Roll, Death01, swimming), use the whole-soldier sheet.
+
+## Army colors
+
+Three colors, picked by the player and put on after rendering: primary (uniform, helmet shell),
+secondary (cuffs, straps, pouches, helmet band) and tertiary (armbands, stars, pack badges). Which part
+is which is set per piece of gear in `gear.ts`, so masks are never traced by hand.
+
+Every sprite, layer and sheet is saved three ways:
+
+| File | What it is |
+| --- | --- |
+| `<name>.png` | Painted in the colors chosen in the lab |
+| `bare_<name>.png` | Finished, with paintable parts in grey: the one to recolor |
+| `mask_<name>.png` | How much of each pixel is primary (red), secondary (green), tertiary (blue) |
+
+`paintArmy` in `src/content/army-colors.ts` puts colors on a bare sprite. It uses the same formula as
+`recolorPixels` in the modular loadout work, plus the third color; grey 100 comes out as the exact
+color picked, and darker grey as its shadow.
+
+## Fire and reload
+
+`src/content/soldier-actions.ts` keyframes what the gun, left hand and magazine do. Actions play on
+top of any pose or animation (prone reload, reload while walking), and work for every gun, because
+each gun says where its magazine is. `--actions` renders them for both still poses.
+
+## The guns and riot helmet
+
+`gear.glb` holds a carbine, SMG and sniper rifle from Quaternius's Ultimate Gun Pack and the helmet of
+the SWAT character from his Ultimate Modular Men (both CC0), scaled to fit, with loose magazines split off.
+They came from copies at `github.com/sudarsan2507-hue/last_ligth` and `github.com/ncpawlak/streetlawgame`.
+The service rifle, steel helmet, vest and pack are simple shapes made in code. A standing soldier with the
+sniper rifle needs a 192×192 canvas; the other guns fit in 128×128.
 
 ## The body
 

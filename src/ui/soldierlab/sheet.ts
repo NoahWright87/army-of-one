@@ -1,17 +1,20 @@
 /** Lays animation frames out in a grid: a sprite sheet, its paint mask, and how to read them. */
-import { SHEET_COLUMNS, type SheetFps, type SoldierClipId } from '../../content/soldier-clips';
+import { paintArmy, type ArmyColors } from '../../content/army-colors';
+import { SHEET_COLUMNS, type SheetFps } from '../../content/soldier-clips';
 import type { SpriteLayer } from '../../render/soldier3d/sprite-renderer';
 import { el } from '../dom';
 
 export interface Sheet {
-  color: HTMLCanvasElement;
+  /** Paintable parts are grey here; `color` is this with the army colors put on. */
+  bare: HTMLCanvasElement;
   mask: HTMLCanvasElement;
+  color: HTMLCanvasElement;
   info: SheetInfo;
 }
 
 /** Saved next to the image. `frameWidth` / `frameHeight` are what Phaser's spritesheet loader asks for. */
 export interface SheetInfo {
-  animation: SoldierClipId;
+  animation: string;
   frameWidth: number;
   frameHeight: number;
   frames: number;
@@ -30,18 +33,31 @@ export async function renderSheet(
   frame: (index: number) => SpriteLayer,
   keepGoing: (done: number) => boolean,
 ): Promise<Sheet | null> {
-  const [color, mask] = [blank(info), blank(info)];
-  const colorCtx = color.getContext('2d')!;
+  const [bare, mask] = [blank(info), blank(info)];
+  const bareCtx = bare.getContext('2d')!;
   const maskCtx = mask.getContext('2d')!;
   for (let i = 0; i < info.frames; i++) {
     if (!keepGoing(i)) return null;
     await breathe();
     const sprite = frame(i);
     const [x, y] = corner(info, i);
-    colorCtx.putImageData(sprite.color, x, y);
+    bareCtx.putImageData(sprite.bare, x, y);
     maskCtx.putImageData(sprite.mask, x, y);
   }
-  return { color, mask, info };
+  return { bare, mask, color: blank(info), info };
+}
+
+/** Put army colors on a finished sheet. A frame at a time, to go easy on a phone's memory. */
+export function paintSheet({ bare, mask, color, info }: Sheet, colors: ArmyColors): void {
+  const [from, through] = [bare.getContext('2d')!, mask.getContext('2d')!];
+  const to = color.getContext('2d')!;
+  for (let i = 0; i < info.frames; i++) {
+    const [x, y] = corner(info, i);
+    const area = [x, y, info.frameWidth, info.frameHeight] as const;
+    const pixels = from.getImageData(...area);
+    paintArmy(pixels.data, through.getImageData(...area).data, colors);
+    to.putImageData(pixels, x, y);
+  }
 }
 
 function blank(info: SheetInfo): HTMLCanvasElement {

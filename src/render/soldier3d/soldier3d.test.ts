@@ -1,15 +1,28 @@
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { PAINT_WHITE, paintArmy } from '../../content/army-colors';
+import { SOLDIER_ACTION_IDS, actionAt, actionSeconds } from '../../content/soldier-actions';
 import { SOLDIER_CLIP_IDS, frameTimes, sheetFrameSize } from '../../content/soldier-clips';
 import { SOLDIER_LAYERS, SOLDIER_POSES } from '../../content/soldier-poses';
-import { inkOutline, shrink, snapMask, type Pixels } from './ink';
+import { inkOutline, shrink, flattenMask, type Pixels } from './ink';
 import { bendLimb, turn } from './pose-math';
 
 const blank = (size: number): Pixels => ({
   width: size,
   height: size,
   data: new Uint8ClampedArray(size * size * 4),
+});
+
+/** What a model file says is in it. */
+function contents(name: string): Record<'animations' | 'materials', { name: string }[]> {
+  const file = readFileSync(`assets/models/quaternius/${name}.glb`);
+  return JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as never;
+}
+
+it('keeps the parts of the guns and helmet apart, so each gets its own paint', () => {
+  const names = contents('gear').materials.map((m) => m.name);
+  expect(names.sort()).toEqual(['black', 'glass', 'gunmetal', 'shell', 'steel', 'stock']);
 });
 
 describe('pose math', () => {
@@ -55,11 +68,11 @@ describe('sprite ink', () => {
     expect(small.data[3]).toBe(64);
   });
 
-  it('snaps masks to the pure colors the paint code expects', () => {
-    const p = blank(2);
-    p.data.set([240, 10, 0, 255, 20, 180, 0, 255, 0, 0, 0, 255, 255, 0, 0, 40]);
-    snapMask(p);
-    expect([...p.data]).toEqual([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255]);
+  it('makes a mask say how much of each pixel is paint', () => {
+    const p = blank(1);
+    p.data.set([255, 0, 0, 102]);
+    flattenMask(p);
+    expect([...p.data]).toEqual([102, 0, 0, 255]);
   });
 });
 
@@ -70,10 +83,7 @@ it('every pose stacks every layer once', () => {
 
 describe('animations', () => {
   it('lists exactly the clips in the animation file', () => {
-    const file = readFileSync('assets/models/quaternius/animations.glb');
-    const header = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12))) as {
-      animations: { name: string }[];
-    };
+    const header = contents('animations');
     expect(header.animations.map((a) => a.name).sort()).toEqual([...SOLDIER_CLIP_IDS].sort());
   });
 
@@ -87,5 +97,51 @@ describe('animations', () => {
     expect(sheetFrameSize(60)).toBe(128);
     expect(sheetFrameSize(65)).toBe(192);
     expect(sheetFrameSize(999)).toBe(384);
+  });
+});
+
+describe('army colors', () => {
+  const colors = { primary: 0xff0000, secondary: 0x00ff00, tertiary: 0x0000ff };
+  const paint = (pixel: number[], mask: number[]): number[] => {
+    const data = Uint8ClampedArray.from(pixel);
+    paintArmy(data, Uint8ClampedArray.from(mask), colors);
+    return [...data];
+  };
+
+  it('paints each slot, keeping light and shade', () => {
+    const lit = [PAINT_WHITE, PAINT_WHITE, PAINT_WHITE, 255];
+    expect(paint(lit, [255, 0, 0, 255])).toEqual([255, 0, 0, 255]);
+    expect(paint(lit, [0, 255, 0, 255])).toEqual([0, 255, 0, 255]);
+    expect(paint(lit, [0, 0, 255, 255])).toEqual([0, 0, 255, 255]);
+    expect(paint([50, 50, 50, 255], [255, 0, 0, 255])[0]).toBeCloseTo(127, -1);
+  });
+
+  it('leaves everything outside the mask alone, and blends its edges', () => {
+    expect(paint([200, 154, 116, 255], [0, 0, 0, 255])).toEqual([200, 154, 116, 255]);
+    const [r, g] = paint([100, 100, 100, 255], [128, 0, 0, 255]);
+    expect(r).toBeGreaterThan(170);
+    expect(g).toBeCloseTo(50, -1);
+  });
+});
+
+describe('actions', () => {
+  it('start and end holding the gun normally, magazine in', () => {
+    for (const id of SOLDIER_ACTION_IDS)
+      for (const at of [0, actionSeconds(id)])
+        expect(actionAt(id, at)).toMatchObject({
+          back: 0,
+          roll: 0,
+          hand: { from: 'support' },
+          magazine: 'gun',
+        });
+  });
+
+  it('take the old magazine away before bringing a new one', () => {
+    const seen: string[] = [];
+    for (let at = 0; at < actionSeconds('reload'); at += 0.02) {
+      const { magazine } = actionAt('reload', at);
+      if (seen.at(-1) !== magazine) seen.push(magazine);
+    }
+    expect(seen).toEqual(['gun', 'hand', 'gone', 'hand', 'gun']);
   });
 });

@@ -108,12 +108,11 @@ export function shrink(from: Pixels, factor: number): Pixels {
   return { width, height, data };
 }
 
-/** Snap a shrunken mask to the pure red / green / black the game's paint code expects. */
-export function snapMask(mask: Pixels): void {
+/** Make a shrunken mask opaque: where paint only partly covers a pixel, its channel says how much. */
+export function flattenMask(mask: Pixels): void {
   for (let i = 0; i < mask.data.length; i += 4) {
-    const covered = mask.data[i + 3]! >= 128;
-    const red = covered && mask.data[i]! >= 128;
-    const green = covered && !red && mask.data[i + 1]! >= 128;
-    mask.data.set([red ? 255 : 0, green ? 255 : 0, 0, 255], i);
+    const cover = mask.data[i + 3]! / 255;
+    for (let c = 0; c < 3; c++) mask.data[i + c] = mask.data[i + c]! * cover;
+    mask.data[i + 3] = 255;
   }
 }

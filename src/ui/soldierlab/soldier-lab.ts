@@ -1,6 +1,7 @@
 /**
- * The soldier lab (`?scene=soldier-lab`): look at the 3D soldier from any side, dress and pose it,
- * and see the sprite the game would get, at full and in-game size. Dev tool: plain look.
+ * The soldier lab (`?scene=soldier-lab`): look at the 3D soldier from any side; dress, pose, paint
+ * and animate it; and see the sprites the game would get, at full and in-game size. Dev tool:
+ * plain look.
  */
 import {
   AmbientLight,
@@ -12,15 +13,20 @@ import {
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import {
+  ARMY_PRESETS,
+  ARMY_PRESET_IDS,
+  PAINT_SLOTS,
+  paintArmy,
+  type ArmyColors,
+} from '../../content/army-colors';
 import { CREDITS } from '../../content/credits';
 import {
-  SOLDIER_LAYERS,
-  SOLDIER_POSES,
-  SOLDIER_POSE_IDS,
-  SPRITE_PX_PER_METER,
-  type SoldierLayer,
-  type SoldierPoseId,
-} from '../../content/soldier-poses';
+  SOLDIER_ACTIONS,
+  SOLDIER_ACTION_IDS,
+  actionSeconds,
+  type SoldierActionId,
+} from '../../content/soldier-actions';
 import {
   CLIP_GROUPS,
   SHEET_FPS,
@@ -31,11 +37,24 @@ import {
   type SheetFps,
   type SoldierClipId,
 } from '../../content/soldier-clips';
+import { GUN_IDS, HELMET_IDS, type GunId, type HelmetId } from '../../content/soldier-gear';
+import {
+  SOLDIER_LAYERS,
+  SOLDIER_POSES,
+  SOLDIER_POSE_IDS,
+  SPRITE_PX_PER_METER,
+  type SoldierLayer,
+  type SoldierPoseId,
+} from '../../content/soldier-poses';
 import { str } from '../../content/strings';
 import type { SoldierRig } from '../../render/soldier3d/rig';
-import { SoldierSpriteRenderer, type SpriteLayer } from '../../render/soldier3d/sprite-renderer';
+import {
+  SoldierSpriteRenderer,
+  type SpriteFrame,
+  type SpriteLayer,
+} from '../../render/soldier3d/sprite-renderer';
 import { el, injectStyle } from '../dom';
-import { breathe, drawFrame, renderSheet, sheetColumns, type Sheet } from './sheet';
+import { breathe, drawFrame, paintSheet, renderSheet, sheetColumns, type Sheet } from './sheet';
 
 /** A soldier's 100 px of art is about 32 px on a normal screen (docs/art/PIECE-SPEC.md). */
 const GAME_SCALE = 0.32;
@@ -65,6 +84,14 @@ const css = `
 .sol-lab select.on { border-color: #ffd34d; color: #ffd34d; }
 .sol-lab .player { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .sol-lab .player input { flex: 1; min-width: 0; min-height: 40px; accent-color: #ffd34d; }
+.sol-lab .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sol-lab .choices label, .sol-lab .paints label { display: grid; gap: 4px; font-size: 12px; color: #a9b0b7; }
+.sol-lab .paints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.sol-lab input[type='color'] { width: 100%; height: 40px; padding: 3px; background: #20262d;
+  border: 1px solid #39414a; border-radius: 8px; cursor: pointer; }
+.sol-lab .preset { display: flex; align-items: center; gap: 8px; padding: 0 10px; }
+.sol-lab .preset i { width: 10px; height: 18px; margin-right: -8px; }
+.sol-lab .preset i:last-of-type { margin-right: 0; }
 .sol-lab .sheet { overflow: auto; background: #5f7434; border-radius: 8px; }
 .sol-lab .sheet canvas { display: block; max-width: 100%; }
 .sol-lab button:disabled { opacity: 0.5; cursor: default; }
@@ -89,8 +116,28 @@ const css = `
 }
 `;
 
-type Gear = Exclude<SoldierLayer, 'body'>;
-const GEAR: readonly Gear[] = ['vest', 'weapon', 'helmet'];
+/** Everything that decides how the soldier looks, colors aside. */
+export interface Look {
+  pose: SoldierPoseId;
+  /** An animation from the pack, instead of the pose. */
+  clip: SoldierClipId | null;
+  /** Something done with the gun on top of either. */
+  action: SoldierActionId | null;
+  vest: boolean;
+  gun: GunId | null;
+  helmet: HelmetId | null;
+}
+
+export const DEFAULT_LOOK: Look = {
+  pose: 'standing',
+  clip: null,
+  action: null,
+  vest: true,
+  gun: 'rifle',
+  helmet: 'pot',
+};
+
+type Button = (label: string, act: () => void, pressed?: () => boolean) => HTMLButtonElement;
 
 function canvasOf(image: ImageData): HTMLCanvasElement {
   const canvas = el('canvas');
@@ -98,6 +145,13 @@ function canvasOf(image: ImageData): HTMLCanvasElement {
   canvas.height = image.height;
   canvas.getContext('2d')!.putImageData(image, 0, 0);
   return canvas;
+}
+
+function paintedCanvas({ bare, mask }: SpriteLayer, colors: ArmyColors): HTMLCanvasElement {
+  const image = new ImageData(bare.width, bare.height);
+  image.data.set(bare.data);
+  paintArmy(image.data, mask.data, colors);
+  return canvasOf(image);
 }
 
 /** Full-screen spinner for while the model downloads. */
@@ -110,40 +164,46 @@ export function soldierLabLoading(): HTMLElement {
 }
 
 export class SoldierLab {
-  private poseId: SoldierPoseId = 'standing';
-  /** The animation being shown, if it isn't a still pose. */
-  private clipId: SoldierClipId | null = null;
-  private clipTime = 0;
+  private look: Look = { ...DEFAULT_LOOK };
+  private colors: ArmyColors = { ...ARMY_PRESETS.olive };
+  /** The gun to go back to when one is needed again. */
+  private lastGun: GunId = 'rifle';
+  private time = 0;
   private playing = true;
+  private lastTick = 0;
   private fps: SheetFps = 12;
+
+  /** What is on show below the button: a still pose's layers, or a sheet. */
+  private still: Map<SoldierLayer, SpriteLayer> | null = null;
   private sheet: Sheet | null = null;
+  /** The look those were made for. */
+  private madeFor: Look | null = null;
+  private madeKey = '';
   /** The sheet frames on screen, played side by side with the model. */
   private players: HTMLCanvasElement[] = [];
-  private lastTick = 0;
+  /** Still layers don't depend on the vest or colors, so each is rendered once. */
+  private readonly rendered = new Map<string, Map<SoldierLayer, SpriteLayer>>();
+
+  private busy = false;
   private stopAsked = false;
   private progress = '';
-  private readonly scrubber = el('input');
-  private readonly saveLayersButton = el('button', '', str('soldierLab.exportLayers'));
-  private readonly worn = new Set<Gear>(GEAR);
+
   private readonly sprites: SoldierSpriteRenderer;
   private readonly gl = new WebGLRenderer({ antialias: true });
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.01, 20);
   private readonly orbit = new OrbitControls(this.camera, this.gl.domElement);
+  private readonly controls = el('fieldset');
+  private readonly scrubber = el('input');
   private readonly spriteBox = el('div', 'sprites');
   private readonly layerBox = el('div', 'layers');
   private readonly layerTitle = el('h2');
   private readonly output = el('div', 'output');
-  private readonly note = el('p', 'note');
-  private busy = false;
-  private readonly controls = el('fieldset');
+  private readonly note = el('p', 'note', str('soldierLab.stale'));
   private readonly generateButton = el('button', 'generate');
-  private readonly saveButton = el('button', '', str('soldierLab.export'));
+  private readonly saveButton = el('button');
+  private readonly saveLayersButton = el('button', '', str('soldierLab.exportLayers'));
   private readonly refreshers: (() => void)[] = [];
-  /** Gear only changes which layers are stacked, so a pose's layers are rendered once. */
-  private readonly rendered = new Map<string, Map<SoldierLayer, SpriteLayer>>();
-  /** The pose and gear the sprites on screen show. */
-  private spriteOf: string | null = null;
 
   constructor(
     root: HTMLElement,
@@ -180,39 +240,39 @@ export class SoldierLab {
       this.camera.updateProjectionMatrix();
       this.draw();
     }).observe(stage);
-    this.look('orbit');
+    rig.setColors(this.colors);
+    this.view('orbit');
     this.refresh();
     requestAnimationFrame((now) => this.tick(now));
   }
 
-  /** Every layer of every pose, by file name: what the bulk script and Save write. */
+  // --- For tools/render-soldiers.ts ---
+
+  /** Every layer of a still pose, by file name. */
   exportPose(id: SoldierPoseId): Map<string, HTMLCanvasElement> {
-    const pose = SOLDIER_POSES[id];
-    this.rig.apply(pose);
+    const look: Look = { ...DEFAULT_LOOK, pose: id };
+    this.wear(look);
+    this.strike(look, 0);
+    const frame = this.frameFor(look);
     const files = new Map<string, HTMLCanvasElement>();
-    const stack = this.stack(id, SOLDIER_LAYERS, (layer) => this.sprites.layer(pose, layer));
-    files.set(`${id}_all`, stack);
-    files.set(`${id}_whole`, canvasOf(this.sprites.whole(pose, SOLDIER_LAYERS).color));
-    for (const layer of SOLDIER_LAYERS) {
-      const { color, mask } = this.sprites.layer(pose, layer);
-      files.set(`${id}_${layer}`, canvasOf(color));
-      files.set(`mask_${id}_${layer}`, canvasOf(mask));
-    }
+    const layers = new Map(SOLDIER_LAYERS.map((l) => [l, this.sprites.layer(frame, l)]));
+    files.set(`${id}_all`, this.stack(look, layers));
+    files.set(`${id}_whole`, paintedCanvas(this.sprites.whole(frame, SOLDIER_LAYERS), this.colors));
+    for (const [layer, sprite] of layers) this.addLayerFiles(files, `${id}_${layer}`, sprite);
     this.refresh();
     return files;
   }
 
   /** One animation as sprite sheets: the soldier drawn whole, then each layer for swapping gear. */
-  async exportClip(
-    id: SoldierClipId,
-  ): Promise<{ sheets: Map<string, HTMLCanvasElement>; info: object }> {
-    const armed = SOLDIER_CLIPS[id].rifle !== 'none';
+  async exportSheets(
+    change: Partial<Look>,
+  ): Promise<{ sheets: Map<string, HTMLCanvasElement>; info: SheetFacts }> {
+    const look: Look = { ...DEFAULT_LOOK, ...change };
+    if (look.clip && !look.action && SOLDIER_CLIPS[look.clip].rifle === 'none') look.gun = null;
     const sheets = new Map<string, HTMLCanvasElement>();
     const add = async (layer: SoldierLayer | null): Promise<Sheet> => {
-      const sheet = (await this.makeSheet(id, armed, SOLDIER_LAYERS, layer, () => true))!;
-      const name = layer ? `${id}_${layer}` : id;
-      sheets.set(name, sheet.color);
-      sheets.set(`mask_${name}`, sheet.mask);
+      const sheet = (await this.makeSheet(look, layer, () => true))!;
+      this.addSheetFiles(sheets, sheet, layer);
       return sheet;
     };
     const { info } = await add(null);
@@ -221,112 +281,201 @@ export class SoldierLab {
     return { sheets, info };
   }
 
-  /** `only` picks a single layer; otherwise the soldier is drawn whole, wearing `worn`. */
-  private makeSheet(
-    id: SoldierClipId,
-    armed: boolean,
-    worn: readonly SoldierLayer[],
-    only: SoldierLayer | null,
-    keepGoing: (done: number, of: number) => boolean,
-  ): Promise<Sheet | null> {
-    const seconds = this.rig.clipSeconds(id);
-    const { loop } = SOLDIER_CLIPS[id];
-    const times = frameTimes(seconds, this.fps, loop);
-    const { reach, low } = this.rig.clipRoom(id, armed);
-    const canvas = sheetFrameSize(reach * SPRITE_PX_PER_METER);
-    const frame = { canvas, pivot: [0, 0] as const, low };
-    return renderSheet(
-      {
-        animation: id,
-        frameWidth: canvas,
-        frameHeight: canvas,
-        frames: times.length,
-        columns: sheetColumns(times.length),
-        fps: this.fps,
-        loop,
-      },
-      (i) => {
-        this.rig.applyClip(id, times[i]!, armed);
-        return only
-          ? this.sprites.layer(frame, only, armed)
-          : this.sprites.whole(frame, worn, armed);
-      },
-      (done) => keepGoing(done, times.length),
+  private addLayerFiles(
+    files: Map<string, HTMLCanvasElement>,
+    name: string,
+    sprite: SpriteLayer,
+  ): void {
+    files.set(name, paintedCanvas(sprite, this.colors));
+    files.set(`bare_${name}`, canvasOf(sprite.bare));
+    files.set(`mask_${name}`, canvasOf(sprite.mask));
+  }
+
+  private addSheetFiles(
+    files: Map<string, HTMLCanvasElement>,
+    sheet: Sheet,
+    layer: SoldierLayer | null,
+  ): void {
+    const name = layer ? `${sheet.info.animation}_${layer}` : sheet.info.animation;
+    files.set(name, sheet.color);
+    files.set(`bare_${name}`, sheet.bare);
+    files.set(`mask_${name}`, sheet.mask);
+  }
+
+  // --- The soldier ---
+
+  private moves(look: Look): boolean {
+    return look.clip !== null || look.action !== null;
+  }
+
+  /** How long the look's animation runs. An action sets the pace; a clip under it just loops. */
+  private seconds(look: Look): number {
+    if (look.action) return actionSeconds(look.action);
+    return look.clip ? this.rig.clipSeconds(look.clip) : 0;
+  }
+
+  private loops(look: Look): boolean {
+    if (look.action) return SOLDIER_ACTIONS[look.action].loop;
+    return look.clip !== null && SOLDIER_CLIPS[look.clip].loop;
+  }
+
+  /** Put the rig in a look, `time` seconds into its animation. */
+  private strike(look: Look, time: number): void {
+    const action = look.action && look.gun ? { id: look.action, at: time } : undefined;
+    if (look.clip) {
+      const at = look.action ? time % this.rig.clipSeconds(look.clip) : time;
+      this.rig.applyClip(look.clip, at, look.gun !== null, action);
+    } else this.rig.apply(SOLDIER_POSES[look.pose], action);
+  }
+
+  private wear(look: Look): void {
+    if (look.gun) this.rig.setGun(look.gun);
+    if (look.helmet) this.rig.setHelmet(look.helmet);
+    this.rig.show('vest', look.vest);
+    this.rig.show('gun', look.gun !== null);
+    this.rig.show('helmet', look.helmet !== null);
+  }
+
+  /** What a sprite of this look has to show: big enough for the whole animation. */
+  private frameFor(look: Look): SpriteFrame {
+    if (look.clip) {
+      const { reach, low } = this.rig.clipRoom(look.clip, look.gun !== null);
+      return { canvas: sheetFrameSize(reach * SPRITE_PX_PER_METER), pivot: [0, 0], low };
+    }
+    const { canvas, pivot } = SOLDIER_POSES[look.pose];
+    if (!look.gun) return { canvas, pivot };
+    this.strike({ ...look, action: null }, 0);
+    const muzzle = sheetFrameSize(this.rig.muzzleReach(pivot) * SPRITE_PX_PER_METER);
+    return { canvas: Math.max(canvas, muzzle), pivot };
+  }
+
+  private drawnLayers(look: Look): SoldierLayer[] {
+    // The arms live in the weapon layer, so it is always drawn; the gun itself is left out.
+    return SOLDIER_LAYERS.filter(
+      (l) =>
+        l === 'body' ||
+        l === 'weapon' ||
+        (l === 'vest' && look.vest) ||
+        (l === 'helmet' && look.helmet !== null),
     );
   }
 
-  private stack(
-    id: SoldierPoseId,
-    shown: readonly SoldierLayer[],
-    get: (layer: SoldierLayer) => SpriteLayer,
-  ): HTMLCanvasElement {
-    const pose = SOLDIER_POSES[id];
+  /** `only` picks a single layer; otherwise the soldier is drawn whole. */
+  private async makeSheet(
+    look: Look,
+    only: SoldierLayer | null,
+    keepGoing: (done: number, of: number) => boolean,
+  ): Promise<Sheet | null> {
+    this.wear(look);
+    const times = frameTimes(this.seconds(look), this.fps, this.loops(look));
+    const frame = this.frameFor(look);
+    const armed = look.gun !== null;
+    const sheet = await renderSheet(
+      {
+        animation: sheetName(look),
+        frameWidth: frame.canvas,
+        frameHeight: frame.canvas,
+        frames: times.length,
+        columns: sheetColumns(times.length),
+        fps: this.fps,
+        loop: this.loops(look),
+      },
+      (i) => {
+        this.strike(look, times[i]!);
+        return only
+          ? this.sprites.layer(frame, only, armed)
+          : this.sprites.whole(frame, this.drawnLayers(look), armed);
+      },
+      (done) => keepGoing(done, times.length),
+    );
+    if (sheet) paintSheet(sheet, this.colors);
+    return sheet;
+  }
+
+  private stack(look: Look, layers: ReadonlyMap<SoldierLayer, SpriteLayer>): HTMLCanvasElement {
     const canvas = el('canvas');
-    canvas.width = canvas.height = pose.canvas;
+    canvas.width = canvas.height = layers.get('body')!.bare.width;
     const ctx = canvas.getContext('2d')!;
-    for (const layer of pose.layers)
-      if (shown.includes(layer)) ctx.drawImage(canvasOf(get(layer).color), 0, 0);
+    const shown = this.drawnLayers(look);
+    for (const layer of SOLDIER_POSES[look.pose].layers)
+      if (shown.includes(layer))
+        ctx.drawImage(paintedCanvas(layers.get(layer)!, this.colors), 0, 0);
     return canvas;
   }
+
+  // --- The panel ---
 
   private buildPanel(panel: HTMLElement): void {
     const header = el('header');
     const back = el('a', '', str('soldierLab.back'));
     back.href = './';
     header.append(el('h1', '', str('soldierLab.title')), back);
-    panel.append(header);
+    panel.append(header, this.controls);
 
-    panel.append(this.controls);
-    const section = (title: string): HTMLElement => {
-      const row = el('div', 'row');
-      this.controls.append(el('h2', '', title), row);
-      return row;
+    const section = (title: string, ...content: HTMLElement[]): void => {
+      this.controls.append(el('h2', '', title), ...content);
     };
-    const button = (label: string, act: () => void, pressed?: () => boolean): HTMLElement => {
+    const row = (...content: HTMLElement[]): HTMLElement => {
+      const box = el('div', 'row');
+      box.append(...content);
+      return box;
+    };
+    const button: Button = (label, act, pressed) => {
       const b = el('button', '', label);
       b.onclick = act;
       if (pressed) this.refreshers.push(() => b.setAttribute('aria-pressed', String(pressed())));
       return b;
     };
-    section(str('soldierLab.pose')).append(
-      ...SOLDIER_POSE_IDS.map((id) =>
-        button(
-          str(`soldierLab.pose.${id}`),
-          () => {
-            this.poseId = id;
-            this.clipId = null;
-            this.refresh();
-          },
-          () => !this.clipId && this.poseId === id,
+
+    section(
+      str('soldierLab.pose'),
+      row(
+        ...SOLDIER_POSE_IDS.map((id) =>
+          button(
+            str(`soldierLab.pose.${id}`),
+            () => this.change({ pose: id, clip: null }),
+            () => !this.look.clip && this.look.pose === id,
+          ),
         ),
       ),
     );
-    this.buildPlayer(section(str('soldierLab.animation')), button);
-    section(str('soldierLab.gear')).append(
-      ...GEAR.map((gear) =>
-        button(
-          str(`soldierLab.${gear}`),
-          () => {
-            if (!this.worn.delete(gear)) this.worn.add(gear);
-            this.refresh();
-          },
-          () => this.worn.has(gear),
+    section(str('soldierLab.animation'), this.clipPicker());
+    section(
+      str('soldierLab.action'),
+      row(
+        ...SOLDIER_ACTION_IDS.map((id) =>
+          button(
+            str(`soldierLab.action.${id}`),
+            () =>
+              this.change(
+                this.look.action === id
+                  ? { action: null }
+                  : { action: id, gun: this.look.gun ?? this.lastGun },
+              ),
+            () => this.look.action === id,
+          ),
         ),
       ),
+      this.player(button),
     );
-    section(str('soldierLab.view')).append(
-      button(str('soldierLab.view.orbit'), () => this.look('orbit')),
-      button(str('soldierLab.view.overhead'), () => this.look('overhead')),
+    section(str('soldierLab.gear'), this.gearPicker(button));
+    section(str('soldierLab.colors'), ...this.colorPicker(row));
+    section(
+      str('soldierLab.view'),
+      row(
+        button(str('soldierLab.view.orbit'), () => this.view('orbit')),
+        button(str('soldierLab.view.overhead'), () => this.view('overhead')),
+      ),
     );
+
     this.generateButton.onclick = () => {
       if (this.busy) this.stopAsked = true;
       else void this.generate();
     };
     this.saveButton.onclick = () => this.save();
     this.saveLayersButton.onclick = () => void this.saveSheetLayers();
-    const save = el('div', 'row');
+    const save = row(this.saveButton, this.saveLayersButton);
     save.style.marginTop = '12px';
-    save.append(this.saveButton, this.saveLayersButton);
     this.output.append(
       el('h2', '', str('soldierLab.sprite')),
       this.spriteBox,
@@ -344,36 +493,35 @@ export class SoldierLab {
     panel.append(footer);
   }
 
-  private buildPlayer(
-    row: HTMLElement,
-    button: (label: string, act: () => void, pressed?: () => boolean) => HTMLElement,
-  ): void {
+  private clipPicker(): HTMLElement {
     const select = el('select');
     select.setAttribute('aria-label', str('soldierLab.animation'));
-    const none = el('option', '', str('soldierLab.pickAnimation'));
-    none.value = '';
-    select.append(none);
+    select.append(option('', str('soldierLab.pickAnimation')));
     for (const group of CLIP_GROUPS) {
       const box = el('optgroup');
       box.label = str(`soldierLab.clips.${group}`);
-      for (const id of SOLDIER_CLIP_IDS.filter((c) => SOLDIER_CLIPS[c].group === group)) {
-        const option = el('option', '', id.replaceAll('_', ' '));
-        option.value = id;
-        box.append(option);
-      }
+      box.append(
+        ...SOLDIER_CLIP_IDS.filter((c) => SOLDIER_CLIPS[c].group === group).map((id) =>
+          option(id, id.replaceAll('_', ' ')),
+        ),
+      );
       select.append(box);
     }
     select.onchange = () => {
-      this.clipId = (select.value || null) as SoldierClipId | null;
-      this.clipTime = 0;
-      this.playing = true;
-      if (this.clipId) {
-        // Start with the rifle only where the animation leaves the hands free for one.
-        if (SOLDIER_CLIPS[this.clipId].rifle === 'none') this.worn.delete('weapon');
-        else this.worn.add('weapon');
-      }
-      this.refresh();
+      const clip = (select.value || null) as SoldierClipId | null;
+      if (!clip) this.change({ clip });
+      // Start with a gun only where the animation leaves the hands free for one.
+      else if (SOLDIER_CLIPS[clip].rifle === 'none') this.change({ clip, action: null, gun: null });
+      else this.change({ clip, gun: this.look.gun ?? this.lastGun });
     };
+    this.refreshers.push(() => {
+      select.value = this.look.clip ?? '';
+      select.classList.toggle('on', this.look.clip !== null);
+    });
+    return select;
+  }
+
+  private player(button: Button): HTMLElement {
     const play = button('', () => {
       this.playing = !this.playing;
       this.showStatus();
@@ -383,14 +531,13 @@ export class SoldierLab {
     this.scrubber.step = 'any';
     this.scrubber.setAttribute('aria-label', str('soldierLab.scrub'));
     this.scrubber.oninput = () => {
-      if (!this.clipId) return;
       this.playing = false;
-      this.clipTime = Number(this.scrubber.value) * this.rig.clipSeconds(this.clipId);
-      this.strike();
+      this.time = Number(this.scrubber.value) * this.seconds(this.look);
+      this.showSoldier();
       this.showStatus();
     };
-    const player = el('div', 'player');
-    player.append(play, this.scrubber);
+    const bar = el('div', 'player');
+    bar.append(play, this.scrubber);
     const speed = el('div', 'row');
     speed.style.marginTop = '8px';
     speed.append(
@@ -405,24 +552,134 @@ export class SoldierLab {
         ),
       ),
     );
-    row.append(select);
-    row.after(player, speed);
+    const box = el('div');
+    box.append(bar, speed);
     this.refreshers.push(() => {
-      select.value = this.clipId ?? '';
-      select.classList.toggle('on', this.clipId !== null);
-      player.hidden = speed.hidden = this.clipId === null;
+      box.hidden = !this.moves(this.look);
       play.textContent = str(this.playing ? 'soldierLab.pause' : 'soldierLab.play');
     });
+    return box;
+  }
+
+  private gearPicker(button: Button): HTMLElement {
+    const box = el('div', 'choices');
+    const pick = <T extends string>(
+      name: 'gun' | 'helmet',
+      ids: readonly T[],
+      label: (id: T) => string,
+      choose: (id: T | null) => void,
+    ): HTMLElement => {
+      const select = el('select');
+      select.append(
+        ...ids.map((id) => option(id, label(id))),
+        option('', str('soldierLab.nothing')),
+      );
+      select.setAttribute('aria-label', str(`soldierLab.${name}`));
+      select.onchange = () => choose((select.value || null) as T | null);
+      this.refreshers.push(() => (select.value = this.look[name] ?? ''));
+      const wrap = el('label', '', str(`soldierLab.${name}`));
+      wrap.append(select);
+      return wrap;
+    };
+    box.append(
+      pick(
+        'gun',
+        GUN_IDS,
+        (id) => str(`soldierLab.gun.${id}`),
+        (gun) => this.change(gun ? { gun } : { gun, action: null }),
+      ),
+      pick(
+        'helmet',
+        HELMET_IDS,
+        (id) => str(`soldierLab.helmet.${id}`),
+        (helmet) => this.change({ helmet }),
+      ),
+      button(
+        str('soldierLab.vest'),
+        () => this.change({ vest: !this.look.vest }),
+        () => this.look.vest,
+      ),
+    );
+    return box;
+  }
+
+  private colorPicker(row: (...content: HTMLElement[]) => HTMLElement): HTMLElement[] {
+    const presets = ARMY_PRESET_IDS.map((id) => {
+      const b = el('button', 'preset');
+      for (const slot of PAINT_SLOTS) {
+        const chip = el('i');
+        chip.style.background = hex(ARMY_PRESETS[id][slot]);
+        b.append(chip);
+      }
+      b.append(str(`soldierLab.colors.${id}`));
+      b.onclick = () => this.paint({ ...ARMY_PRESETS[id] });
+      this.refreshers.push(() => {
+        const on = PAINT_SLOTS.every((s) => ARMY_PRESETS[id][s] === this.colors[s]);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      return b;
+    });
+    const paints = el('div', 'paints');
+    for (const slot of PAINT_SLOTS) {
+      const input = el('input');
+      input.type = 'color';
+      input.oninput = () =>
+        this.paint({ ...this.colors, [slot]: parseInt(input.value.slice(1), 16) });
+      this.refreshers.push(() => (input.value = hex(this.colors[slot])));
+      const label = el('label', '', str(`soldierLab.colors.${slot}`));
+      label.append(input);
+      paints.append(label);
+    }
+    return [row(...presets), paints];
+  }
+
+  // --- What happens when something changes ---
+
+  /** Dress or move the 3D soldier. Sprites wait for the button: they are slow. */
+  private change(change: Partial<Look>): void {
+    const restart = 'clip' in change || 'action' in change;
+    this.look = { ...this.look, ...change };
+    if (this.look.gun) this.lastGun = this.look.gun;
+    if (restart) {
+      this.time = 0;
+      this.playing = true;
+    }
+    this.refresh();
+  }
+
+  /** New colors go on at once, on the model and on sprites already made. */
+  private paint(colors: ArmyColors): void {
+    this.colors = colors;
+    this.rig.setColors(colors);
+    this.draw();
+    if (this.sheet) paintSheet(this.sheet, colors);
+    if (this.still) this.showStill();
+    this.showStatus();
+  }
+
+  private refresh(): void {
+    this.wear(this.look);
+    this.showSoldier();
+    this.orbit.target.y = this.middle()[1];
+    this.orbit.update();
+    this.draw();
+    this.showStatus();
+  }
+
+  private showSoldier(): void {
+    this.strike(this.look, this.time);
+    this.draw();
   }
 
   /** Move the animation on, unless sprites are being made: they need the rig to themselves. */
   private tick(now: number): void {
-    const seconds = Math.min((now - this.lastTick) / 1000, 0.1);
+    const passed = Math.min((now - this.lastTick) / 1000, 0.1);
     this.lastTick = now;
-    if (this.clipId && this.playing && !this.busy) {
-      this.clipTime = (this.clipTime + seconds) % this.rig.clipSeconds(this.clipId);
-      this.scrubber.value = String(this.clipTime / this.rig.clipSeconds(this.clipId));
-      this.strike();
+    if (this.moves(this.look) && this.playing && !this.busy) {
+      const seconds = this.seconds(this.look);
+      this.time = (this.time + passed) % seconds;
+      this.scrubber.value = String(this.time / seconds);
+      this.showSoldier();
     }
     if (this.sheet && !this.output.hidden) {
       const { frames, fps } = this.sheet.info;
@@ -432,87 +689,52 @@ export class SoldierLab {
     requestAnimationFrame((next) => this.tick(next));
   }
 
-  /** Put the 3D soldier in the chosen pose, or at this moment of the chosen animation. */
-  private strike(): void {
-    if (this.clipId) this.rig.applyClip(this.clipId, this.clipTime, this.worn.has('weapon'));
-    else this.rig.apply(SOLDIER_POSES[this.poseId]);
-    this.draw();
-  }
-
   /** The middle of what the camera looks at. */
   private middle(): [number, number, number] {
-    if (this.clipId) return [0, 0.8, 0];
-    const [x, z] = SOLDIER_POSES[this.poseId].pivot;
-    return [x, this.poseId === 'prone' ? 0.2 : 0.8, z];
+    if (this.look.clip) return [0, 0.8, 0];
+    const [x, z] = SOLDIER_POSES[this.look.pose].pivot;
+    return [x, this.look.pose === 'prone' ? 0.2 : 0.8, z];
   }
 
-  private look(view: 'orbit' | 'overhead'): void {
+  private view(from: 'orbit' | 'overhead'): void {
     const [x, y, z] = this.middle();
     this.orbit.target.set(x, y, z);
-    if (view === 'overhead') this.camera.position.set(x, y + 5, z + 0.0001);
+    if (from === 'overhead') this.camera.position.set(x, y + 5, z + 0.0001);
     else this.camera.position.set(x + 3, y + 2.2, z + 4);
     this.orbit.update();
     this.draw();
   }
 
-  /** Pose and dress the 3D soldier. Sprites wait for the button: they are slow. */
-  private refresh(): void {
-    this.strike();
-    this.rig.show('vest', this.worn.has('vest'));
-    this.rig.show('gun', this.worn.has('weapon'));
-    this.rig.show('helmet', this.worn.has('helmet'));
-    this.orbit.target.y = this.middle()[1];
-    this.orbit.update();
-    this.draw();
-    this.showStatus();
+  private draw(): void {
+    this.gl.render(this.scene, this.camera);
   }
 
-  private currentLook(): string {
-    const subject = this.clipId ? `${this.clipId}@${this.fps}` : this.poseId;
-    return [subject, ...GEAR.filter((g) => this.worn.has(g))].join('+');
+  private key(look: Look): string {
+    return JSON.stringify([look, this.moves(look) && this.fps]);
   }
 
   private showStatus(): void {
     for (const f of this.refreshers) f();
-    const current = this.spriteOf === this.currentLook();
-    this.output.hidden = this.spriteOf === null;
+    const made = this.madeFor !== null;
+    const current = made && this.madeKey === this.key(this.look);
+    this.output.hidden = !made;
     this.output.classList.toggle('stale', !current);
     this.generateButton.setAttribute('aria-busy', String(this.busy));
     this.generateButton.replaceChildren(
       ...(this.busy
         ? [el('div', 'sol-spinner'), `${str('soldierLab.generating')} ${this.progress}`]
-        : [str(this.clipId ? 'soldierLab.generateSheet' : 'soldierLab.generate')]),
+        : [str(this.moves(this.look) ? 'soldierLab.generateSheet' : 'soldierLab.generate')]),
     );
     // While a sheet is being made, the same button stops it.
     this.generateButton.disabled = this.busy ? this.stopAsked || !this.progress : current;
     this.saveButton.disabled = this.saveLayersButton.disabled = !current || this.busy;
     this.saveButton.textContent = str(this.sheet ? 'soldierLab.exportSheet' : 'soldierLab.export');
-    this.saveLayersButton.hidden = this.spriteOf === null || !this.sheet;
-    this.saveButton.hidden = this.spriteOf === null;
-    this.note.hidden = this.spriteOf === null || current || this.busy;
-    this.note.textContent = str('soldierLab.stale');
+    this.saveLayersButton.hidden = !this.sheet;
+    this.saveButton.hidden = !made;
+    this.note.hidden = !made || current || this.busy;
   }
 
-  private async generate(): Promise<void> {
-    if (this.clipId) return this.generateSheet(this.clipId);
-    const id = this.poseId;
-    const armed = this.worn.has('weapon');
-    await this.work(async () => {
-      const key = `${id}:${armed}`;
-      let layers = this.rendered.get(key);
-      if (!layers) {
-        layers = new Map();
-        for (const layer of SOLDIER_LAYERS) {
-          await breathe();
-          layers.set(layer, this.sprites.layer(SOLDIER_POSES[id], layer, armed));
-        }
-        this.rendered.set(key, layers);
-      }
-      this.sheet = null;
-      this.showSprites(id, layers);
-      this.spriteOf = this.currentLook();
-    });
-  }
+  // --- Making sprites ---
 
   /** Run something slow. The rig is shared, so nothing else may move it until this is done. */
   private async work(job: () => Promise<void>): Promise<void> {
@@ -538,25 +760,60 @@ export class SoldierLab {
     return !this.stopAsked;
   }
 
-  private drawnLayers(): SoldierLayer[] {
-    // The arms live in the weapon layer, so it is always drawn; the gun itself is left out.
-    return SOLDIER_LAYERS.filter((l) => l === 'body' || l === 'weapon' || this.worn.has(l));
+  private async generate(): Promise<void> {
+    const look = this.look;
+    await this.work(async () => {
+      if (this.moves(look)) {
+        const sheet = await this.makeSheet(look, null, (done, of) => this.report(done, of));
+        if (!sheet) return;
+        this.sheet = sheet;
+        this.still = null;
+      } else {
+        this.still = await this.makeStill(look);
+        this.sheet = null;
+      }
+      this.madeFor = look;
+      this.madeKey = this.key(look);
+      if (this.sheet) this.showSheet(this.sheet);
+      else this.showStill();
+    });
   }
 
-  private async generateSheet(id: SoldierClipId): Promise<void> {
-    await this.work(async () => {
-      const sheet = await this.makeSheet(
-        id,
-        this.worn.has('weapon'),
-        this.drawnLayers(),
-        null,
-        (done, of) => this.report(done, of),
-      );
-      if (!sheet) return;
-      this.sheet = sheet;
-      this.showSheet(sheet);
-      this.spriteOf = this.currentLook();
-    });
+  private async makeStill(look: Look): Promise<Map<SoldierLayer, SpriteLayer>> {
+    const key = JSON.stringify([look.pose, look.gun, look.helmet]);
+    const known = this.rendered.get(key);
+    if (known) return known;
+    const frame = this.frameFor(look);
+    const layers = new Map<SoldierLayer, SpriteLayer>();
+    for (const layer of SOLDIER_LAYERS) {
+      await breathe();
+      layers.set(layer, this.sprites.layer(frame, layer, look.gun !== null));
+    }
+    this.rendered.set(key, layers);
+    return layers;
+  }
+
+  private showStill(): void {
+    if (!this.still || !this.madeFor) return;
+    const stack = this.stack(this.madeFor, this.still);
+    stack.className = 'big';
+    const small = smallCanvas(stack.width);
+    const ctx = small.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(stack, 0, 0, small.width, small.height);
+    this.players = [];
+    this.spriteBox.replaceChildren(
+      figure(stack, `${stack.width} × ${stack.height}`),
+      figure(small, str('soldierLab.gameSize')),
+    );
+    this.layerTitle.textContent = str('soldierLab.layers');
+    this.layerBox.className = 'layers';
+    this.layerBox.replaceChildren(
+      ...[...this.still].map(([layer, sprite]) =>
+        figure(paintedCanvas(sprite, this.colors), str(`soldierLab.layer.${layer}`)),
+      ),
+      ...[...this.still].map(([, { mask }]) => figure(canvasOf(mask), str('soldierLab.colorMap'))),
+    );
   }
 
   private showSheet(sheet: Sheet): void {
@@ -574,66 +831,49 @@ export class SoldierLab {
     this.layerBox.replaceChildren(sheet.color);
   }
 
-  private showSprites(id: SoldierPoseId, layers: ReadonlyMap<SoldierLayer, SpriteLayer>): void {
-    const stack = this.stack(id, this.drawnLayers(), (l) => layers.get(l)!);
-    stack.className = 'big';
-    const small = smallCanvas(stack.width);
-    const ctx = small.getContext('2d')!;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(stack, 0, 0, small.width, small.height);
-    this.spriteBox.replaceChildren(
-      figure(stack, `${stack.width} × ${stack.height}`),
-      figure(small, str('soldierLab.gameSize')),
-    );
-    this.layerTitle.textContent = str('soldierLab.layers');
-    this.layerBox.className = 'layers';
-    this.layerBox.replaceChildren(
-      ...SOLDIER_LAYERS.map((l) =>
-        figure(canvasOf(layers.get(l)!.color), str(`soldierLab.layer.${l}`)),
-      ),
-    );
-  }
-
-  private draw(): void {
-    this.gl.render(this.scene, this.camera);
-  }
-
   private save(): void {
+    const files = new Map<string, HTMLCanvasElement>();
     if (this.sheet) {
-      const { color, mask, info } = this.sheet;
-      saveCanvas(color, `${info.animation}.png`);
-      saveCanvas(mask, `mask_${info.animation}.png`);
+      this.addSheetFiles(files, this.sheet, null);
+      const { info } = this.sheet;
       const json = new Blob([JSON.stringify(info, null, 2)], { type: 'application/json' });
       download(URL.createObjectURL(json), `${info.animation}.json`);
-      return;
-    }
-    const layers = this.rendered.get(`${this.poseId}:${this.worn.has('weapon')}`);
-    for (const [layer, { color, mask }] of layers ?? []) {
-      saveCanvas(canvasOf(color), `${this.poseId}_${layer}.png`);
-      saveCanvas(canvasOf(mask), `mask_${this.poseId}_${layer}.png`);
-    }
+    } else if (this.madeFor)
+      for (const [layer, sprite] of this.still ?? [])
+        this.addLayerFiles(files, `${this.madeFor.pose}_${layer}`, sprite);
+    saveAll(files);
   }
 
   /** One sheet per layer, for swapping gear in the game. Slow, so only made when asked for. */
   private async saveSheetLayers(): Promise<void> {
-    const id = this.clipId;
-    if (!id) return;
-    const armed = this.worn.has('weapon');
+    const look = this.look;
     await this.work(async () => {
-      const made: [SoldierLayer, Sheet][] = [];
+      const files = new Map<string, HTMLCanvasElement>();
       for (const [i, layer] of SOLDIER_LAYERS.entries()) {
-        const sheet = await this.makeSheet(id, armed, SOLDIER_LAYERS, layer, (done, of) =>
+        const sheet = await this.makeSheet(look, layer, (done, of) =>
           this.report(i * of + done, SOLDIER_LAYERS.length * of),
         );
         if (!sheet) return;
-        made.push([layer, sheet]);
+        this.addSheetFiles(files, sheet, layer);
       }
-      for (const [layer, { color, mask }] of made) {
-        saveCanvas(color, `${id}_${layer}.png`);
-        saveCanvas(mask, `mask_${id}_${layer}.png`);
-      }
+      saveAll(files);
     });
   }
+}
+
+export type SheetFacts = Sheet['info'];
+
+function sheetName(look: Look): string {
+  const base = look.clip ?? (look.action ? look.pose : null);
+  return [base, look.action].filter(Boolean).join('_');
+}
+
+const hex = (color: number): string => `#${color.toString(16).padStart(6, '0')}`;
+
+function option(value: string, label: string): HTMLOptionElement {
+  const o = el('option', '', label);
+  o.value = value;
+  return o;
 }
 
 /** A canvas shown at the size a sprite has in the game. */
@@ -650,8 +890,8 @@ function figure(content: HTMLElement, caption: string): HTMLElement {
   return f;
 }
 
-function saveCanvas(canvas: HTMLCanvasElement, name: string): void {
-  download(canvas.toDataURL('image/png'), name);
+function saveAll(files: ReadonlyMap<string, HTMLCanvasElement>): void {
+  for (const [name, canvas] of files) download(canvas.toDataURL('image/png'), `${name}.png`);
 }
 
 function download(url: string, name: string): void {
