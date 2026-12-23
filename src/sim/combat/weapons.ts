@@ -141,9 +141,26 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
 export type ThrownGear = 'frag' | 'molotov';
 export const THROWN_GEAR: readonly ThrownGear[] = ['frag', 'molotov'];
 
+/**
+ * Whether it carries that gear: its loadout's, or, on an enemy Rifleman, a frag grenade for
+ * `ai.gear.enemyFragShare` of them ([Q78]: 0 for now).
+ */
+export function carriesGear(world: World, s: SoldierState, gear: ThrownGear): boolean {
+  if (hasGear(s.roleId, gear)) return true;
+  const share = world.tuning.ai.gear.enemyFragShare;
+  return (
+    share > 0 &&
+    gear === 'frag' &&
+    !!s.ai &&
+    s.team === 'enemy' &&
+    (s.roleId ?? 'rifleman') === 'rifleman' &&
+    hash01(`${s.id}:carriesFrag`) < share
+  );
+}
+
 /** Throws gear at the aim, whatever's in hand. */
 function throwGear(world: World, s: SoldierState, input: SoldierInput, gear: ThrownGear): void {
-  if (!hasGear(s.roleId, gear) || !isEligible(s)) return;
+  if (!carriesGear(world, s, gear) || !isEligible(s)) return;
   if (gearCooldown(world, s, gear) > 0) return;
   const thrown = gear === 'frag' ? 'grenade' : 'molotov';
   if (s.sprinting && !world.tuning[thrown].throwWhileSprinting) return;

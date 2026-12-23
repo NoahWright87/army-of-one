@@ -1385,6 +1385,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   armor), and a **weapon**: the machine gun or a weaker, more accurate LMG on the gun truck and the
   motorcycle; the cannon or a weaker, faster-firing one on the tank. No new graphics for now;
   more choices can come later. Saved and locked per campaign like the classes ([D232]).
+- **[D240] The autopilot plays the whole roster:** it deploys every class and vehicle as configured
+  (whatever it can afford and the spawn allows) and uses their gear, frag grenades and Molotovs
+  included.
 
 ## Platform & process
 
@@ -1463,6 +1466,9 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (12) vehicles ([D239]) start as today's, which is the Light body for the truck and motorcycle and
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
+- **[Q78] Should ordinary enemies carry grenades?** Enemy Grenadiers throw; the others carry
+  none. Built but off: `ai.gear.enemyFragShare` (0 to 1) gives that share of enemy Riflemen a frag
+  grenade, thrown every 12 s by the autopilot's rules ([D240]).
 - **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:
   picking a spawn has fog, [D219].) (2) Everyone notices what is within 1.5 m,
   even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)

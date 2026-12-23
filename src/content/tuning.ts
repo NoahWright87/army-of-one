@@ -1051,6 +1051,21 @@ export interface Tuning {
     turnDegreesPerSecond: number;
     /** Remembers a target's last seen position this long. */
     memorySeconds: number;
+    /** ([D240]) Throwing the frag grenades and Molotovs in a loadout: the autopilot and the AI. */
+    gear: {
+      /** Never closer than this: fragments fly far. */
+      minRange: number;
+      /** None of its own side within the blast plus this. */
+      friendMargin: number;
+      /** At where a foe was last seen, if that was this recent. */
+      memorySeconds: number;
+      /** A lone foe moving faster than this share of its speed would walk out of it. */
+      stillFrac: number;
+      /** Between a grenade and a Molotov. */
+      betweenSeconds: number;
+      /** ([Q78]) Share of enemy Riflemen who carry a frag grenade. 0: only Grenadiers throw. */
+      enemyFragShare: number;
+    };
     /** Clearance (world units) at which an AI vehicle starts easing off for one of ours ahead. */
     vehicleGiveWay: number;
     /**
@@ -2242,6 +2257,14 @@ export const DEFAULT_TUNING: Tuning = {
     sightRange: 600, // TUNE [D137]: past the rifle's 520 again
     turnDegreesPerSecond: 360, // TUNE [D221]: right round in half a second
     memorySeconds: 4, // TUNE
+    gear: {
+      minRange: meters(5.5), // TUNE: out of its own fragments' reach
+      friendMargin: meters(1), // TUNE
+      memorySeconds: 3, // TUNE
+      stillFrac: 0.35, // TUNE
+      betweenSeconds: 3, // TUNE
+      enemyFragShare: 0, // TUNE [Q78]: the owner decides
+    },
     vehicleGiveWay: meters(2.5), // TUNE
     reactionSeconds: 0.35, // TUNE: [D47] beatable on purpose; [D137] quicker again
     contactSeconds: 5, // TUNE [D195]

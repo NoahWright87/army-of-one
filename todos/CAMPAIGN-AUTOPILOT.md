@@ -83,3 +83,12 @@ browser-local policy live, including the ally opportunity base and multiplier. T
 table sign and campaign map toolbar open the same tuning panel. Campaign-only formation,
 recovery, class selection and deployment controls are saved for subsequent battles. Individual
 values and the entire profile can be reset to defaults.
+
+The class picker takes the map's roster ([D240]): the six classes as configured and the vehicles,
+minus what the money or the entry's arrival rules out. (It used to pick from the old roles, none of
+which is in a roster of loadouts, so every life was the free Infantry.) Gear: `src/sim/ai/gear.ts`
+decides when a frag grenade or Molotov is worth throwing (a foe staying put or in company, one that
+just went out of sight, a turret; in reach, no wall between, no friend near), with numbers in
+`tuning.ai.gear`; the AI's brain uses the same rules for any soldier that carries some. An Engineer
+waiting in the open puts up sandbags. With a foe about, Shotgunners and Flamethrowers skip the
+rally stops and close in.
