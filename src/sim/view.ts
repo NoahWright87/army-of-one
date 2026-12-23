@@ -52,7 +52,7 @@ export interface LoadoutView {
   /** ([D234]) Carries Molotovs: the same. */
   molotov?: number;
   /** ([D233]) The gun in hand is this variant (its name). */
-  variant?: VariantId;
+  variant?: VariantId | 'lightCannon';
   /** Swapping weapons: 0..1; absent otherwise. */
   swapping?: number;
   /** The weapon button swaps guns (a Sniper's), or an Engineer's gun and sandbags. */

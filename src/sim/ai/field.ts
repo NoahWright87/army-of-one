@@ -27,7 +27,7 @@
  * team's radio. Both layers live in `WorldState.heat`, so snapshots carry them and a resumed run
  * plays exactly like the re-simulation. Reading never changes them (the renderer reads too).
  */
-import { gunStats, isGun } from '../../content/gun-stats';
+import { gunStats, isGun, shellStats } from '../../content/gun-stats';
 import { baseRole, roleDef } from '../../content/roles';
 import { CAMPAIGN_AUTOPILOT, type AiTactics, type Gradient } from '../../content/tuning';
 import { meters } from '../../content/units';
@@ -115,7 +115,7 @@ export function reachOf(world: World, s: SoldierState): number {
     case 'rocket':
       return t.rocket.range;
     case 'shell':
-      return t.shell.range;
+      return shellStats(t, s.roleId).range;
     default:
       return t.rifle.range;
   }

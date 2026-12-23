@@ -10,7 +10,14 @@
  *
  * WHO MAY TAKE WHAT (`classes`, `not`) IS PROVISIONAL: a first guess for the owner ([Q77]).
  */
-import type { BaseRoleId, ClassId, KitId, RoleId, RosterKey } from '../contracts/mission';
+import type {
+  BaseRoleId,
+  ClassId,
+  KitId,
+  RoleId,
+  RosterKey,
+  VehicleRoleId,
+} from '../contracts/mission';
 import type { StringKey } from './strings';
 
 export type WeaponId =
@@ -463,8 +470,10 @@ export const classDef = (id: ClassId): ClassDef => byId(CLASSES, id)!;
 export const weaponDef = (id: WeaponId): WeaponDef => byId(WEAPONS, id)!;
 export const sidearmDef = (id: SidearmId): SidearmDef => byId(SIDEARMS, id)!;
 /** The string key of a variant's name, whichever row it's in. */
-export const variantNameKey = (id: VariantId): StringKey =>
-  (WEAPONS.find((w) => w.variant === id) ?? SIDEARMS.find((s) => s.variant === id))!.nameKey;
+export const variantNameKey = (id: VariantId | 'lightCannon'): StringKey =>
+  id === 'lightCannon'
+    ? 'rig.lightCannon'
+    : (WEAPONS.find((w) => w.variant === id) ?? SIDEARMS.find((s) => s.variant === id))!.nameKey;
 export const armorSlots = (id: ArmorId): number => byId(ARMORS, id)!.slots;
 
 export function gearAllowed(g: GearDef, classId: ClassId, weapon: WeaponId): boolean {
@@ -564,17 +573,108 @@ export function kitCost(l: Loadout): number {
   return classDef(l.classId).cost + (weaponDef(l.weapon).extraCost ?? 0);
 }
 
-// ---------- A player's (or campaign's) six loadouts ----------
+// ---------- Vehicles ([D239]) ----------
 
-export type LoadoutSet = Record<ClassId, Loadout>;
+export type VehicleWeaponId = 'mg' | 'lmg' | 'cannon' | 'lightCannon';
+export type BodyId = 'light' | 'heavy';
 
-export function defaultLoadouts(): LoadoutSet {
-  return Object.fromEntries(CLASSES.map((c) => [c.id, startLoadout(c.id)])) as LoadoutSet;
+/** A vehicle with its loadout. */
+export interface Rig {
+  vehicle: VehicleRoleId;
+  weapon: VehicleWeaponId;
+  body: BodyId;
 }
 
-/** The six loadouts as kit ids, in class order (how they're stored). */
+export interface VehicleDef {
+  id: VehicleRoleId;
+  weapons: readonly VehicleWeaponId[];
+  /** How it comes: exactly the plain vehicle that maps and enemies use. */
+  start: { weapon: VehicleWeaponId; body: BodyId };
+}
+
+/** In the spawn picker's order. Names and prices are the roles' (`roles.ts`). */
+export const VEHICLES: readonly VehicleDef[] = [
+  { id: 'truck', weapons: ['mg', 'lmg'], start: { weapon: 'mg', body: 'light' } },
+  { id: 'tank', weapons: ['cannon', 'lightCannon'], start: { weapon: 'cannon', body: 'heavy' } },
+  { id: 'sidecar', weapons: ['mg', 'lmg'], start: { weapon: 'mg', body: 'light' } },
+];
+
+export const VEHICLE_WEAPONS: readonly {
+  id: VehicleWeaponId;
+  nameKey: StringKey;
+  blurbKey: StringKey;
+  icon: BaseRoleId;
+}[] = [
+  { id: 'mg', nameKey: 'weapon.mg', blurbKey: 'rig.mg.blurb', icon: 'gunner' },
+  { id: 'lmg', nameKey: 'weapon.lmg', blurbKey: 'rig.lmg.blurb', icon: 'gunner' },
+  { id: 'cannon', nameKey: 'rig.cannon', blurbKey: 'rig.cannon.blurb', icon: 'tank' },
+  {
+    id: 'lightCannon',
+    nameKey: 'rig.lightCannon',
+    blurbKey: 'rig.lightCannon.blurb',
+    icon: 'tank',
+  },
+];
+
+export const BODIES: readonly {
+  id: BodyId;
+  nameKey: StringKey;
+  blurbKey: StringKey;
+  icon: string;
+}[] = [
+  { id: 'light', nameKey: 'armor.light', blurbKey: 'rig.body.light.blurb', icon: '💨' },
+  { id: 'heavy', nameKey: 'armor.heavy', blurbKey: 'rig.body.heavy.blurb', icon: '🛡️' },
+];
+
+export const vehicleDef = (id: VehicleRoleId): VehicleDef => byId(VEHICLES, id)!;
+export const vehicleWeaponDef = (id: VehicleWeaponId) => byId(VEHICLE_WEAPONS, id)!;
+
+/** The vehicle as it comes. */
+export function startRig(vehicle: VehicleRoleId): Rig {
+  return { vehicle, ...vehicleDef(vehicle).start };
+}
+
+export function rigId(r: Rig): KitId {
+  return `kit:${r.vehicle}/${r.weapon}/${r.body}`;
+}
+
+/** Every vehicle loadout there is, by id: few enough to list. */
+const RIGS: ReadonlyMap<string, Rig> = new Map(
+  VEHICLES.flatMap((v) =>
+    v.weapons.flatMap((weapon) =>
+      BODIES.map(({ id: body }): [string, Rig] => {
+        const r = { vehicle: v.id, weapon, body };
+        return [rigId(r), r];
+      }),
+    ),
+  ),
+);
+
+/** Reads a vehicle loadout's id; null for anything else, a plain vehicle included. */
+export function parseRig(id: unknown): Rig | null {
+  return typeof id === 'string' ? (RIGS.get(id) ?? null) : null;
+}
+
+/** The vehicle a role drives, whatever its loadout; null: on foot. */
+export function vehicleOf(roleId: RoleId | undefined): VehicleRoleId | null {
+  if (roleId === 'truck' || roleId === 'tank' || roleId === 'sidecar') return roleId;
+  return parseRig(roleId)?.vehicle ?? null;
+}
+
+// ---------- A player's (or campaign's) loadouts: six classes and the vehicles ----------
+
+export type LoadoutSet = Record<ClassId, Loadout> & Record<VehicleRoleId, Rig>;
+
+export function defaultLoadouts(): LoadoutSet {
+  return Object.fromEntries([
+    ...CLASSES.map((c) => [c.id, startLoadout(c.id)]),
+    ...VEHICLES.map((v) => [v.id, startRig(v.id)]),
+  ]) as LoadoutSet;
+}
+
+/** The loadouts as kit ids, classes then vehicles (how they're stored, and the spawn picker). */
 export function kitsOf(set: LoadoutSet): KitId[] {
-  return CLASSES.map((c) => kitId(set[c.id]));
+  return [...CLASSES.map((c) => kitId(set[c.id])), ...VEHICLES.map((v) => rigId(set[v.id]))];
 }
 
 /** Reads stored kit ids: anything missing or no longer legal becomes the nearest legal choice. */
@@ -584,6 +684,8 @@ export function parseLoadouts(raw: unknown): LoadoutSet {
   for (const id of raw) {
     const l = parseKit(id);
     if (l) out[l.classId] = legalLoadout(l);
+    const r = parseRig(id);
+    if (r) out[r.vehicle] = r;
   }
   return out;
 }
@@ -611,7 +713,9 @@ const LEGACY_CLASS: Record<BaseRoleId, RosterKey> = {
 /** What reserves of this role are counted under ([D117]); old roles go to their nearest class. */
 export function rosterKey(roleId: RoleId | undefined): RosterKey {
   const l = parseKit(roleId);
-  return l ? l.classId : (LEGACY_CLASS[(roleId ?? 'rifleman') as BaseRoleId] ?? 'infantry');
+  return l
+    ? l.classId
+    : (vehicleOf(roleId) ?? LEGACY_CLASS[(roleId ?? 'rifleman') as BaseRoleId] ?? 'infantry');
 }
 
 export const ROSTER_KEYS: readonly RosterKey[] = [...ALL, 'sidecar', 'truck', 'tank'];

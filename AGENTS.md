@@ -216,6 +216,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   **T** a Molotov. An LMG, a revolver, a silenced pistol… is a **variant** of a basic gun
   (`tuning.loadout.variants`): the sim and recordings still say `mg` or `pistol`, so get a gun's
   numbers with `gunStats(tuning, gun, roleId)` (`src/content/gun-stats.ts`), never `tuning.mg`.
+  A vehicle has one too ([D239]): `kit:tank/lightCannon/light` (`parseRig`; use `vehicleOf(id)`,
+  `driveOf` and `shellStats`, never `roleId === 'tank'`), numbers in `tuning.loadout.vehicles`.
   Enemies, the editor, the arena, basic training, `?autoplay=` and `?stress=` use the old roles.
 - Weapon lab ([D238]): the HQ's DEV sign, or `?scene=weapons`: every weapon on the range, its
   numbers changed live (`src/ui/weapon-lab/`; which numbers are whose: `weapon-lab-model.ts`), and

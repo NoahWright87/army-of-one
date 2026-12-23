@@ -1,3 +1,4 @@
+import { hasLightCannon } from '../../content/gun-stats';
 import { HUB_H, HUB_W } from '../../content/hub';
 import { isRoleId } from '../../content/roles';
 import type { EmoteId, ShotWeapon } from '../../contracts/mission';
@@ -202,7 +203,16 @@ export function playHqActions(world: World, actions: readonly HqAction[]): void 
       const mate = world.state.soldiers.find((s) => s.id === HQ_TEAMMATE_ID);
       if (mate) sprayFlame(world, mate, action.angle);
     } else if (action.weapon === 'rocket' || action.weapon === 'shell') {
-      launchRocket(world, HQ_TEAMMATE_ID, action, action.angle, 'player', action.weapon);
+      const mate = world.state.soldiers.find((s) => s.id === HQ_TEAMMATE_ID);
+      launchRocket(
+        world,
+        HQ_TEAMMATE_ID,
+        action,
+        action.angle,
+        'player',
+        action.weapon,
+        hasLightCannon(mate?.roleId),
+      );
     } else {
       fireGun(
         world,

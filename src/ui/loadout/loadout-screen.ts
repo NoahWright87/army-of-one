@@ -1,29 +1,44 @@
 /**
  * (PHASE27, [D232]) The loadout screen: pick a class, tap square tiles. Weapon, sidearm (only if
  * the weapon needs one), armor, and one gear row per slot the armor leaves. Every tap is saved.
+ * ([D239]) A second tab does the same for the vehicles: weapon and body.
  * Plain DOM over whatever page opened it (the campaign map, the HQ).
  */
 import {
   CLASSES,
   kitId,
+  rigId,
   startLoadout,
-  type Loadout,
+  startRig,
+  VEHICLES,
   type LoadoutSet,
+  type Rig,
 } from '../../content/loadouts';
 import { roleIconSvg } from '../../content/role-icons';
 import { roleDef } from '../../content/roles';
 import { str } from '../../content/strings';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { weaponSvg } from '../../content/ui-icons';
-import type { ClassId } from '../../contracts/mission';
+import type { ClassId, KitId, RosterKey, VehicleRoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
 import { createRoleCard, ROLE_CARD_CSS } from '../respawn/role-card-view';
-import { draftOf, pick, rowsOf, type LoadoutDraft, type RowId, type Tile } from './loadout-model';
+import {
+  draftOf,
+  pick,
+  pickRig,
+  rigRows,
+  rowsOf,
+  type LoadoutDraft,
+  type RowId,
+  type Tile,
+} from './loadout-model';
 
 export interface LoadoutScreenOptions {
   set: LoadoutSet;
   /** Look only: a campaign under way ([D232]). */
   locked?: boolean;
+  /** The class or vehicle to show first. */
+  at?: RosterKey;
   onChange?(set: LoadoutSet): void;
   onClose?(): void;
 }
@@ -40,6 +55,10 @@ const CSS = `
 .aoo-kit .done { min-height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: #ffd34d;
   color: #10140f; font-weight: 700; font-size: 16px; }
 .aoo-kit .lock { margin: 0 0 8px; color: #f0b37e; }
+.aoo-kit .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+.aoo-kit .tabs button { flex: 1; min-height: 44px; border: 0; border-bottom: 3px solid #343c46;
+  background: none; color: #9aa6b2; font-weight: 700; }
+.aoo-kit .tabs button.on { border-color: #ffd34d; color: #ffd34d; }
 .aoo-kit .classes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
 .aoo-kit .classes button { min-width: 0; min-height: 58px; padding: 6px 0 4px; border: 2px solid #343c46;
   border-radius: 8px; background: #1a2026; display: flex; flex-direction: column; align-items: center;
@@ -82,7 +101,18 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     ClassId,
     LoadoutDraft
   >;
-  let at: ClassId = CLASSES[0]!.id;
+  const rigs = Object.fromEntries(VEHICLES.map((v) => [v.id, opts.set[v.id]])) as Record<
+    VehicleRoleId,
+    Rig
+  >;
+  // Each tab remembers what it was showing.
+  let klass: ClassId = CLASSES[0]!.id;
+  let vehicle: VehicleRoleId = VEHICLES[0]!.id;
+  let tab: 'soldiers' | 'vehicles' = 'soldiers';
+  if (opts.at && opts.at in rigs) {
+    tab = 'vehicles';
+    vehicle = opts.at as VehicleRoleId;
+  } else if (opts.at) klass = opts.at as ClassId;
   const locked = !!opts.locked;
 
   const root = el('div', `aoo-kit${locked ? ' locked' : ''}`);
@@ -94,6 +124,8 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   const done = el('button', 'done', str('kit.done'));
   done.type = 'button';
   header.append(el('h1', '', str('kit.title')), done);
+  const tabs = el('div', 'tabs');
+  tabs.setAttribute('role', 'tablist');
   const classes = el('div', 'classes');
   const card = createRoleCard();
   const rows = el('div');
@@ -102,43 +134,76 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   reset.hidden = locked;
   inner.append(header);
   if (locked) inner.append(el('p', 'lock', str('kit.locked')));
-  inner.append(classes, card.root, rows, reset);
+  inner.append(tabs, classes, card.root, rows, reset);
   root.append(inner);
 
-  const current = (): Loadout => drafts[at].loadout;
-  const change = (d: LoadoutDraft) => {
+  const change = (edit: () => void) => {
     if (locked) return;
-    drafts[at] = d;
-    opts.onChange?.(
-      Object.fromEntries(CLASSES.map((c) => [c.id, drafts[c.id].loadout])) as LoadoutSet,
-    );
+    edit();
+    opts.onChange?.({
+      ...Object.fromEntries(CLASSES.map((c) => [c.id, drafts[c.id].loadout])),
+      ...rigs,
+    } as LoadoutSet);
     render();
   };
+
+  /** What the open tab lists: six classes, or the vehicles. */
+  const entries = (): { key: RosterKey; id: KitId; on: boolean; show(): void }[] =>
+    tab === 'soldiers'
+      ? CLASSES.map((c) => ({
+          key: c.id,
+          id: kitId(drafts[c.id].loadout),
+          on: c.id === klass,
+          show: () => (klass = c.id),
+        }))
+      : VEHICLES.map((v) => ({
+          key: v.id,
+          id: rigId(rigs[v.id]),
+          on: v.id === vehicle,
+          show: () => (vehicle = v.id),
+        }));
 
   const render = () => {
     // Keep the keyboard on the tile or class that was just pressed.
     const focus = (document.activeElement as HTMLElement | null)?.dataset['focus'];
-    classes.replaceChildren(
-      ...CLASSES.map((c) => {
-        const b = el('button', c.id === at ? 'on' : '');
+    tabs.replaceChildren(
+      ...(['soldiers', 'vehicles'] as const).map((t) => {
+        const b = el('button', t === tab ? 'on' : '', str(`kit.tab.${t}`));
         b.type = 'button';
-        b.dataset['focus'] = `class:${c.id}`;
-        b.dataset['class'] = c.id;
-        b.setAttribute('aria-pressed', String(c.id === at));
-        b.innerHTML = roleIconSvg(kitId(drafts[c.id].loadout), 26, '');
-        b.append(el('span', '', str(c.nameKey)));
+        b.dataset['focus'] = `tab:${t}`;
+        b.dataset['tab'] = t;
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(t === tab));
         b.onclick = () => {
-          at = c.id;
+          tab = t;
           render();
         };
         return b;
       }),
     );
-    const id = kitId(current());
+    const list = entries();
+    classes.replaceChildren(
+      ...list.map((e) => {
+        const b = el('button', e.on ? 'on' : '');
+        b.type = 'button';
+        b.dataset['focus'] = `class:${e.key}`;
+        b.dataset['class'] = e.key;
+        b.setAttribute('aria-pressed', String(e.on));
+        b.innerHTML = roleIconSvg(e.id, 26, '');
+        b.append(el('span', '', str(roleDef(e.id).nameKey)));
+        b.onclick = () => {
+          e.show();
+          render();
+        };
+        return b;
+      }),
+    );
+    reset.textContent = str(tab === 'soldiers' ? 'kit.reset' : 'kit.resetVehicle');
+    const id = list.find((e) => e.on)!.id;
     const cost = roleDef(id).cost;
     card.show(DEFAULT_TUNING, id, cost > 0 ? str('money.cost', { n: cost }) : str('money.free'));
     rows.replaceChildren(
-      ...rowsOf(drafts[at]).map((r) => {
+      ...(tab === 'soldiers' ? rowsOf(drafts[klass]) : rigRows(rigs[vehicle])).map((r) => {
         const row = el('section', 'row');
         row.dataset['row'] = r.id;
         const h = el('div', 'h');
@@ -165,7 +230,11 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     const i = el('span', 'i');
     i.innerHTML = iconOf(t);
     b.append(i, el('span', 'n', str(t.nameKey)));
-    b.onclick = () => change(pick(drafts[at], row, t.id));
+    b.onclick = () =>
+      change(() => {
+        if (tab === 'soldiers') drafts[klass] = pick(drafts[klass], row, t.id);
+        else rigs[vehicle] = pickRig(rigs[vehicle], row, t.id);
+      });
     return b;
   };
 
@@ -180,7 +249,11 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     opts.onClose?.();
   };
   done.onclick = close;
-  reset.onclick = () => change(draftOf(startLoadout(at)));
+  reset.onclick = () =>
+    change(() => {
+      if (tab === 'soldiers') drafts[klass] = draftOf(startLoadout(klass));
+      else rigs[vehicle] = startRig(vehicle);
+    });
   window.addEventListener('keydown', onKey, true);
   host.append(root);
   render();

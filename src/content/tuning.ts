@@ -1,5 +1,5 @@
-import type { BaseRoleId, ClassId } from '../contracts/mission';
-import type { ArmorId, VariantId, WeaponId } from './loadouts';
+import type { BaseRoleId, ClassId, VehicleRoleId } from '../contracts/mission';
+import type { ArmorId, BodyId, VariantId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
 import type { GroundKind } from './ground';
 import { meters } from './units';
@@ -464,6 +464,18 @@ export interface GunVariant extends GunSpread {
   coverShare?: number;
 }
 
+export interface ShellTuning extends GunSpread {
+  speed: number;
+  range: number;
+  cooldownSeconds: number;
+  directDamage: number;
+  blastRadius: number;
+  blastDamage: number;
+  hazardDamage: number;
+  vehicleDamage: number;
+  soldierAimError: number;
+}
+
 export interface Tuning {
   /** Optional player-pilot policy, carried with the battle settings. */
   autopilot?: AutopilotTuning;
@@ -557,6 +569,16 @@ export interface Tuning {
       boots: { speed: number };
       /** See this much further, and through this share of concealment; reveals for the team. */
       binoculars: { sight: number; pierce: number };
+    };
+    /**
+     * ([D239]) What a vehicle's loadout changes. The other choice of each is the plain vehicle
+     * (`drive`, `armor.roles`, `mg`, `shell`), which is also what enemies drive.
+     */
+    vehicles: {
+      /** `speed`: driving speed and acceleration × this. `armor`: added on every side. */
+      bodies: Record<VehicleRoleId, Record<BodyId, { speed: number; armor: number }>>;
+      lmg: GunSpread & { damage: number; range: number; cooldownSeconds: number };
+      lightCannon: ShellTuning;
     };
   };
   /** The soldier's hitscan rifle. (07-c) Spread and recoil: see `GunSpread` ([D39]). */
@@ -671,17 +693,7 @@ export interface Tuning {
    * (PHASE12-b) The Tank's cannon ([D63], [D72]): like the Bazooka (fire, then reload),
    * slow to reload so there's a window to kill the tank.
    */
-  shell: {
-    speed: number;
-    range: number;
-    cooldownSeconds: number;
-    directDamage: number;
-    blastRadius: number;
-    blastDamage: number;
-    hazardDamage: number;
-    vehicleDamage: number;
-    soldierAimError: number;
-  } & GunSpread;
+  shell: ShellTuning;
   /**
    * (PHASE12-b) Vehicles ([D63]–[D68]): one unit you drive. Compass controls: the stick says
    * which way to go; the vehicle turns to face it first ([D64]). Pulling within `reverseArc`/2
@@ -1669,6 +1681,50 @@ export const DEFAULT_TUNING: Tuning = {
       bandolier: { reloadMultiplier: 0.65 }, // TUNE
       boots: { speed: 1.1 }, // TUNE
       binoculars: { sight: 1.6, pierce: 0.4 }, // TUNE: what the Scout had
+    },
+    vehicles: {
+      bodies: {
+        truck: {
+          light: { speed: 1, armor: 0 }, // the plain Gun truck
+          heavy: { speed: 0.8, armor: 0.15 }, // TUNE: 75 % armor
+        },
+        tank: {
+          light: { speed: 1.3, armor: -0.12 }, // TUNE: 87 / 85 / 78 % armor
+          heavy: { speed: 1, armor: 0 }, // the plain Tank
+        },
+        sidecar: {
+          light: { speed: 1, armor: 0 }, // the plain motorcycle
+          heavy: { speed: 0.8, armor: 0.25 }, // TUNE: 40 % armor
+        },
+      },
+      // Compare with `mg`: about two thirds of its damage, a much tighter cone.
+      lmg: {
+        damage: 13, // TUNE
+        range: 560, // TUNE
+        cooldownSeconds: 0.1, // TUNE
+        baseSpread: 0.012, // TUNE
+        movingSpread: 0.07, // TUNE
+        kick: 0.02, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.45, // TUNE
+      },
+      // Compare with `shell`: about half the punch, nearly twice the shots.
+      lightCannon: {
+        speed: 900, // TUNE
+        range: 800, // TUNE
+        cooldownSeconds: 2.5, // TUNE
+        directDamage: 60, // TUNE
+        blastRadius: 55, // TUNE
+        blastDamage: 45, // TUNE
+        hazardDamage: 120, // TUNE
+        vehicleDamage: 220, // TUNE
+        soldierAimError: 0.05, // TUNE
+        baseSpread: 0.01, // TUNE
+        movingSpread: 0.06, // TUNE
+        kick: 0, // TUNE
+        maxRecoil: 0, // TUNE
+        recoveryPerSecond: 1, // TUNE
+      },
     },
   },
   rifle: {

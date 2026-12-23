@@ -16,6 +16,7 @@ with a loadout picked before the campaign: weapon, sidearm (if the weapon needs 
 - [x] Tech points no longer buy anything (hidden, still counted).
 - [x] Flamethrower and Molotovs ([D234]); eight guns that are a basic gun with other numbers
       ([D233]); reload lines ([D235]); Loadouts buttons on the HQ's signs ([D236]).
+- [x] Vehicle loadouts: Soldiers / Vehicles tabs, body and weapon ([D239]).
 - [ ] Follow-ups: everything in `PLANNED_EQUIPMENT`, campaign upgrades ([D230]), the owner's gear
       matrix ([Q77]), balance.
 
@@ -51,3 +52,9 @@ with a loadout picked before the campaign: weapon, sidearm (if the weapon needs 
 - **Weapon lab** ([D238]): `?scene=weapons`. Metres and degrees on screen, the tuning's own units in
   the JSON. Variants still share bullet speed, loudness and set-up with their basic gun; the panel
   lists those numbers apart. Class prices (`loadouts.ts`) aren't in it.
+- **Vehicle loadouts** ([D239]) are role ids as well: `kit:tank/lightCannon/light`. `parseRig` reads
+  them (`parseKit` is for soldiers only and says null); `vehicleOf(id)` is the vehicle, plain or
+  fitted, so never compare `roleId === 'tank'`. Drive numbers come from `driveOf`, the cannon's from
+  `shellStats`. Each vehicle's start loadout plays exactly like the plain `truck` / `tank` /
+  `sidecar`, which maps, enemies and old recordings still use. A seventh thing to drive: `VEHICLES`,
+  its role in `roles.ts` and its row in `tuning.loadout.vehicles.bodies`.

@@ -1,3 +1,4 @@
+import { vehicleOf } from '../../content/loadouts';
 import type { SoldierView } from '../../sim/view';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
 /**
@@ -2003,7 +2004,8 @@ export class WorldRenderer {
       );
     }
     const outsideArc =
-      live?.roleId === 'sidecar' &&
+      live &&
+      vehicleOf(live.roleId) === 'sidecar' &&
       pos &&
       !aimWithinVehicleArc(
         DEFAULT_TUNING,
