@@ -1,0 +1,124 @@
+{
+  "id": "house-c",
+  "name": "Family house C",
+  "source": "Traced from a new-build family house, first floor; furniture added.",
+  "walls": [
+    {
+      "from": [0, 0],
+      "to": [54.5, 0],
+      "openings": [
+        ["window", 10.25, 3.25],
+        ["window", 49.25, 3.5]
+      ]
+    },
+    { "from": [54.5, 0], "to": [54.5, 12.25], "openings": [["window", 2.75, 7.0]] },
+    { "from": [41.25, 12.25], "to": [58.25, 12.25] },
+    { "from": [58.25, 12.25], "to": [58.25, 24.0], "openings": [["window", 2.25, 7.0]] },
+    { "from": [41.25, 24.0], "to": [58.25, 24.0] },
+    { "from": [52.75, 24.0], "to": [52.75, 30.0], "openings": [["door", 1.25, 3.5]] },
+    {
+      "from": [39.75, 30.0],
+      "to": [89.0, 30.0],
+      "openings": [
+        ["door", 0.75, 3.5],
+        ["door", 27.5, 9.0],
+        ["door", 38.5, 8.75]
+      ]
+    },
+    {
+      "from": [89.0, 30.0],
+      "to": [89.0, 54.75],
+      "openings": [
+        ["window", 4.75, 3.5],
+        ["window", 16.25, 3.75]
+      ]
+    },
+    {
+      "from": [0, 54.75],
+      "to": [89.0, 54.75],
+      "openings": [
+        ["window", 20.75, 2.0],
+        ["window", 32.5, 2.0],
+        ["door", 51.75, 6.75]
+      ]
+    },
+    {
+      "from": [0, 0],
+      "to": [0, 54.75],
+      "openings": [
+        ["window", 1.75, 3.5],
+        ["door", 7.5, 3.5],
+        ["window", 15.0, 2.25],
+        ["window", 28.25, 2.25],
+        ["window", 36.0, 3.5],
+        ["window", 48.0, 3.5]
+      ]
+    },
+    { "from": [29.5, 0], "to": [29.5, 12.75] },
+    { "from": [27.0, 12.75], "to": [36.25, 12.75] },
+    { "from": [35.25, 0], "to": [35.25, 12.75], "openings": [["door", 8.5, 3.75]] },
+    { "from": [41.25, 11.25], "to": [41.25, 24.0], "openings": [["door", 1.75, 3.5]] },
+    { "from": [36.25, 12.75], "to": [36.25, 17.0] },
+    { "from": [36.25, 17.0], "to": [41.25, 17.0], "openings": [["door", 1.0, 3.5]] },
+    {
+      "from": [0, 32.75],
+      "to": [36.25, 32.75],
+      "openings": [
+        ["door", 20.0, 4.0],
+        ["door", 30.5, 3.5]
+      ]
+    },
+    {
+      "from": [19.0, 32.75],
+      "to": [19.0, 54.75],
+      "openings": [
+        ["door", 0.5, 3.5],
+        ["door", 14.0, 3.25]
+      ]
+    },
+    { "from": [19.0, 37.25], "to": [36.25, 37.25] },
+    { "from": [29.0, 37.25], "to": [29.0, 41.0] },
+    { "from": [29.0, 41.0], "to": [36.25, 41.0], "openings": [["door", 0.5, 3.0]] },
+    { "from": [36.25, 45.5], "to": [36.25, 54.75], "openings": [["door", 1.0, 3.25]] },
+    { "from": [36.25, 44.0], "to": [47.75, 44.0] },
+    { "from": [47.75, 37.0], "to": [47.75, 54.75], "openings": [["door", 1.0, 3.25]] },
+    { "from": [44.75, 30.0], "to": [44.75, 37.0], "openings": [["door", 0.5, 3.25]] },
+    { "from": [44.75, 37.0], "to": [52.75, 37.0] },
+    { "from": [52.75, 30.0], "to": [52.75, 37.0] },
+    { "from": [62.5, 41.5], "to": [62.5, 54.75] }
+  ],
+  "fixtures": [
+    { "name": "fireplace", "rect": [-1.75, 19.0, 3.0, 7.5], "material": "solid" },
+    { "name": "stairs", "rect": [36.25, 30.0, 3.5, 15.5], "material": "solid" },
+    { "name": "pantry", "rect": [27.0, 8.0, 2.25, 4.5], "material": "solid" },
+    { "name": "closet", "rect": [35.25, 0, 2.75, 8.25], "material": "solid" },
+    { "name": "closet", "rect": [41.25, 17.0, 2.5, 7.0], "material": "solid" },
+    { "name": "closet", "rect": [25.0, 32.75, 2.5, 4.5], "material": "solid" },
+    { "name": "counter", "rect": [14.0, 0.5, 14.75, 2.0], "material": "halfWall" },
+    { "name": "fridge", "rect": [27.0, 2.5, 2.0, 4.0], "material": "solid" },
+    { "name": "kitchen island", "rect": [14.0, 8.0, 9.0, 3.5], "material": "halfWall" },
+    { "name": "bathtub", "rect": [30.0, 0.5, 4.75, 2.5], "material": "halfWall" },
+    { "name": "vanity", "rect": [30.0, 7.0, 1.5, 4.75], "material": "halfWall" },
+    { "name": "vanity", "rect": [19.5, 37.75, 9.0, 1.5], "material": "halfWall" },
+    { "name": "bathtub", "rect": [25.25, 47.0, 5.0, 3.0], "material": "halfWall" },
+    { "name": "washer", "rect": [47.0, 34.5, 4.5, 2.0], "material": "halfWall" },
+    { "name": "bench", "rect": [40.75, 42.25, 3.0, 1.5], "material": "halfWall" },
+    { "name": "breakfast table", "rect": [5.75, 4.0, 3.75, 3.75], "material": "halfWall" },
+    { "name": "dining table", "rect": [27.0, 19.75, 5.0, 7.0], "material": "halfWall" },
+    { "name": "sofa", "rect": [8.0, 19.75, 2.5, 7.0], "material": "halfWall" },
+    { "name": "armchair", "rect": [3.25, 28.5, 2.5, 2.5], "material": "halfWall" },
+    { "name": "bed", "rect": [5.75, 47.75, 7.0, 6.25], "material": "halfWall" },
+    { "name": "dresser", "rect": [0.5, 41.5, 2.0, 5.0], "material": "halfWall" },
+    { "name": "bed", "rect": [44.5, 5.25, 5.5, 6.25], "material": "halfWall" },
+    { "name": "bed", "rect": [50.25, 17.25, 5.25, 6.0], "material": "halfWall" },
+    { "name": "parked car", "rect": [68.5, 34.0, 6.25, 15.0], "material": "halfWall" },
+    { "name": "parked car", "rect": [80.0, 34.0, 6.25, 15.0], "material": "halfWall" },
+    { "name": "workbench", "rect": [54.5, 42.75, 2.5, 9.5], "material": "crate" }
+  ],
+  "roofs": [
+    [-0.5, -0.5, 55.5, 13.25],
+    [-0.5, 12.25, 59.25, 21.0],
+    [-0.5, 32.25, 48.75, 23.0],
+    [47.25, 29.5, 42.25, 25.5]
+  ]
+}

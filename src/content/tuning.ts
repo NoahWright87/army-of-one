@@ -2640,6 +2640,15 @@ export const BLOCK_TUNING = {
   /** Map edge walls around a played block. */
   borderThickness: 24, // TUNE
   /**
+   * Buildings traced from real floor plans (`src/gen/floorplan.ts`). A little larger than life
+   * (1 ft would be 13.4 units, `UNITS_PER_METER`): rooms sized for furniture are tight to fight in.
+   */
+  floorPlan: {
+    unitsPerFoot: 16, // TUNE: 4 ft to a tile
+    wallFeet: 1, // TUNE
+    minDoorFeet: 4, // TUNE: narrower doors are widened to this
+  },
+  /**
    * (PHASE13-b) What things cost the enemy's budget ([D85], [D86]). Unit prices follow the
    * player's balance, but nothing is free for the enemy (the player's Rifleman is). Priority 0
    * is always free whatever it is.

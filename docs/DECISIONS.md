@@ -1481,6 +1481,13 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
 - **[Q78] (Resolved: [D241].)** Should ordinary enemies carry grenades?
+- **[Q80] Buildings from real floor plans (2026-12, proof of concept).** The owner's idea: use real
+  first floors as the bones of maps. Built as first guesses: `?mission=suburb` (hidden, not in the
+  campaign), rooms about 20 % larger than life with doors at least 4 ft wide, doors always open,
+  stairs and closets solid, furniture as half walls. Open: (1) should houses join the campaign's
+  random levels (as big blocks), or stay hand-made missions? (2) furniture and house floors need
+  art (sofas and beds look like concrete now); (3) should doors open and shut? (4) next up:
+  offices and warehouses as military buildings.
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.

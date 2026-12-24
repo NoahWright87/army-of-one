@@ -284,6 +284,10 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `tuning.fire` / `molotov` / `flame`. Oil drums are the
   `drum` cover material (`src/sim/entities/drum.ts`). Drawn by `src/render/phaser/fire-layer.ts`.
   Try it: `?mission=fire-range&go=1` (`&enemies=0` to just burn things).
+- Real floor plans: `src/gen/floorplan.ts` turns a plan traced in feet (walls, doors, windows,
+  furniture; `src/content/floorplans/*.json`) into ordinary block items (`tuning`:
+  `BLOCK_TUNING.floorPlan`). Try it: `?mission=suburb&go=1` (`src/content/maps/suburb.ts`, three
+  houses on a street, [Q80]). Don't commit the drawings themselves.
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances

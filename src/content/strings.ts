@@ -133,6 +133,7 @@ export const STRINGS = {
   'map.testRange.name': 'Test Range',
   'map.fireRange.name': 'Fire range',
   'spawn.fireRange.start': 'Range',
+  'map.suburb.name': 'Suburb',
   'map.arrivals.name': 'Arrivals test',
   'spawn.arrivals.beach': 'Beach',
   'spawn.arrivals.road': 'Road',
