@@ -18,6 +18,7 @@ import { stanceSvg, weaponSvg } from '../../content/ui-icons';
 import type { LoadoutControls } from '../../render/input/loadout-controls';
 import type { LoadoutView } from '../../sim/view';
 import { el, injectStyle } from '../dom';
+import { gearIcon } from '../gear-icon';
 
 const LONG_PRESS_MS = 450;
 
@@ -92,7 +93,7 @@ export class LoadoutHud {
   private readonly rounds = el('span', 'rounds');
   private readonly thrown = (['frag', 'molotov'] as const).map((gear) => ({
     gear,
-    btn: el('button', `thrown ${gear}`, gear === 'frag' ? '💣' : '🔥'),
+    btn: el('button', `thrown ${gear}`),
     cool: el('span', 'cool'),
   }));
   private canSwap = false;
@@ -121,7 +122,7 @@ export class LoadoutHud {
     this.wp.append(this.base, this.fill);
     this.weaponBtn.append(this.wp, this.weaponBadge, this.weaponKey, this.rounds);
     for (const { gear, btn, cool } of this.thrown) {
-      btn.append(cool, el('span', 'key', gear === 'frag' ? 'G' : 'T'));
+      btn.append(gearIcon(gear, 36), cool, el('span', 'key', gear === 'frag' ? 'G' : 'T'));
       btn.type = 'button';
       btn.title = str(`loadout.${gear}`);
       btn.addEventListener('pointerdown', (e) => {

@@ -15,6 +15,7 @@ import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
 import { MINIATURE_ATLAS } from './miniature-atlas';
 import { BATTLEFIELD_FILES, type BattlefieldArtKey } from './battlefield-art';
 import { FINISHED_ART } from './finished-art';
+import { GEAR_ICONS, type GearIcon } from './gear-icons';
 
 export type AssetStatus = 'placeholder' | 'final';
 
@@ -188,7 +189,22 @@ function battlefieldImage(key: BattlefieldArtKey): ImageAssetDef {
   };
 }
 
+const gearIcons = Object.fromEntries(
+  Object.entries(GEAR_ICONS).map(([id, what]): [string, ImageAssetDef & { status: 'final' }] => [
+    `ui_gear_${id}`,
+    {
+      kind: 'image',
+      file: `gear/${id}.png`,
+      size: { w: 64, h: 64 },
+      represents: `Loadout and throw button icon: ${what}.`,
+      replacementBrief: `${what}. Flat muted shapes, bold dark outline, no text, transparent.`,
+      status: 'final',
+    },
+  ]),
+) as Record<`ui_gear_${GearIcon}`, ImageAssetDef & { status: 'final' }>;
+
 export const IMAGE_ASSETS = {
+  ...gearIcons,
   ui_title_background: img(
     'ui_title_background',
     1536,

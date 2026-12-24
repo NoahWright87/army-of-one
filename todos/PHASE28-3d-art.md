@@ -18,14 +18,14 @@ the lab does. Terrain stays as it is.
 
 ## Before the old soldiers can go
 
-- [ ] **Merge order:** #86, then #88, then #89. **#87** (painted modular layers, two colors per class)
-      does the same job another way: close it, or say what to keep from it.
-- [ ] **Try it on real phones,** with a big army. All numbers so far are from a computer without a
-      graphics card.
-- [ ] ⛔ **Owner:** turn 3D on for everyone (`displaySettingDefs`: the default is by build), then delete
-      the old figures, `pilot-miniatures.ts` and the "Soldier art" setting.
+- [x] Merged (#86, #88, #89), and #87's gear icons (the rest of #87 isn't needed).
+- [x] Tried on a phone by the owner, a full arena with lots of explosions: runs fine.
+- [x] On for everyone (owner, 2026-12-24).
+- [ ] Delete the old figures, `pilot-miniatures.ts` and the "Soldier art" setting.
 - [ ] ⛔ **Owner:** a prone soldier is about twice as long as his hitbox ([Q78]).
-- [ ] Pictures in menus and icons still show the old art or symbols (respawn card, role icons).
+- [ ] Weapons, sidearms and classes still show symbols in menus (role icons). Gear and armor have
+      pictures: `src/content/gear-icons.ts`, `assets/gear/`, sources of the newer ones in
+      `docs/art/gear-icons/`.
 - [ ] The text lab (a dev page) still draws plain discs.
 
 ## Soldiers: next

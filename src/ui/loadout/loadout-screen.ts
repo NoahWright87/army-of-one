@@ -14,6 +14,7 @@ import {
   type LoadoutSet,
   type Rig,
 } from '../../content/loadouts';
+import { gearIcon } from '../gear-icon';
 import { roleIconSvg } from '../../content/role-icons';
 import { roleDef } from '../../content/roles';
 import { str } from '../../content/strings';
@@ -81,6 +82,7 @@ const CSS = `
   justify-content: center; gap: 3px; }
 .aoo-kit .tile .i { height: 28px; display: grid; place-items: center; font-size: 23px; line-height: 1; }
 .aoo-kit .tile .i svg { max-height: 28px; }
+.aoo-kit .tile .i img { margin: -4px 0; }
 .aoo-kit .tile .n { font-size: 10px; line-height: 1.05; text-align: center; }
 .aoo-kit .tile.on { border-color: #ffd34d; background: #332e17; color: #ffe07a; }
 .aoo-kit .tile.taken { opacity: .4; }
@@ -97,7 +99,7 @@ function iconOf(t: Tile): string {
   if ('role' in t.icon) return roleIconSvg(t.icon.role, 26, '');
   if ('pistol' in t.icon)
     return `<span style="width:11px">${weaponSvg('pistol', 'currentColor')}</span>`;
-  return t.icon.emoji;
+  return gearIcon(t.icon.gear, 36).outerHTML;
 }
 
 /** Opens the screen over `host`. Returns a function that closes it. */

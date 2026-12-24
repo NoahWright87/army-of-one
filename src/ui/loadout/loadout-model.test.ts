@@ -59,7 +59,9 @@ describe('loadout rows', () => {
   });
 
   it('kitLine sums a kit up; other roles have none', () => {
-    expect(kitLine(kitId(startLoadout('engineer')))).toBe('Shotgun · Medium · 🧱 📡');
+    expect(kitLine(kitId(startLoadout('engineer')))).toBe(
+      'Shotgun · Medium · Sandbags, Mine detector',
+    );
     expect(kitLine('gunner')).toBeNull();
   });
 });

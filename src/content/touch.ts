@@ -2,6 +2,7 @@
  * (Issue #79) Twin-stick touch controls: gesture thresholds, and each scope's field of view.
  * Render/UI-side numbers: the sim never reads them. Plain data only.
  */
+import type { GearIcon } from './gear-icons';
 import type { BaseRoleId, RoleId } from '../contracts/mission';
 import { baseRole, hasGear } from './roles';
 import type { StringKey } from './strings';
@@ -49,7 +50,7 @@ export const PRECISION_ROLES: readonly BaseRoleId[] = ['sniper', 'mortar'];
  */
 export interface ThrowableDef {
   id: string;
-  icon: string;
+  icon: GearIcon;
   labelKey: StringKey;
   weapon: 'grenade' | 'molotov';
   /** (PHASE27) Gear with its own button (`SoldierInput`'s of the same name), not the weapon. */
@@ -57,13 +58,13 @@ export interface ThrowableDef {
 }
 
 export const THROWABLES: Partial<Record<BaseRoleId, readonly ThrowableDef[]>> = {
-  grenadier: [{ id: 'grenade', icon: '💣', labelKey: 'touch.throw.grenade', weapon: 'grenade' }],
-  molotov: [{ id: 'molotov', icon: '🔥', labelKey: 'touch.throw.molotov', weapon: 'molotov' }],
+  grenadier: [{ id: 'grenade', icon: 'frag', labelKey: 'touch.throw.grenade', weapon: 'grenade' }],
+  molotov: [{ id: 'molotov', icon: 'molotov', labelKey: 'touch.throw.molotov', weapon: 'molotov' }],
 };
 
 const THROWN_GEAR: readonly ThrowableDef[] = [
-  { id: 'frag', icon: '💣', labelKey: 'gear.frag', weapon: 'grenade', gear: 'frag' },
-  { id: 'molotov', icon: '🔥', labelKey: 'gear.molotov', weapon: 'molotov', gear: 'molotov' },
+  { id: 'frag', icon: 'frag', labelKey: 'gear.frag', weapon: 'grenade', gear: 'frag' },
+  { id: 'molotov', icon: 'molotov', labelKey: 'gear.molotov', weapon: 'molotov', gear: 'molotov' },
 ];
 
 /** The throw buttons this soldier gets: its class's weapon, or the gear it throws. */
