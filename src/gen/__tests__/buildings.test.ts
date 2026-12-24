@@ -12,7 +12,7 @@ import { scenarioContent } from '../scenario';
 import { ORIENTATIONS, orientBlock } from '../transform';
 import type { BlockDef } from '../block';
 
-const BUILDINGS = OFFICIAL_BLOCKS.filter((b) => /house|depot/.test(b.id));
+const BUILDINGS = OFFICIAL_BLOCKS.filter((b) => /house|depot|street-/.test(b.id));
 const HALL = /^GXC{11}XG$/;
 const BASE_HALL = /^CXC{11}XC$/;
 
@@ -43,8 +43,8 @@ function walk(block: BlockDef) {
 }
 
 describe('building blocks', () => {
-  it('there are houses, a warehouse and depot chunks', () => {
-    expect(BUILDINGS.length).toBe(17);
+  it('there are houses, streets, a warehouse and depot chunks', () => {
+    expect(BUILDINGS.length).toBe(25);
   });
 
   it.each(BUILDINGS.map((b) => [b.id, b] as const))('%s: every room can be walked to', (_, b) => {
@@ -107,6 +107,54 @@ describe('building blocks', () => {
       expect(halls, `seed ${seed}`).toBeGreaterThan(0);
       expect(gaps, `seed ${seed}`).toBe(0);
     }
+  });
+
+  it('a lot only fits beside another lot, and a hedged side beside another hedge ([D244])', () => {
+    const sides = OFFICIAL_BLOCKS.filter((b) => b.ground.length === 15).flatMap((b) =>
+      SIDE_LIST.map((s) => sideProfiles(b)[s]),
+    );
+    const plain = /^G{13}RR$|^RRG{13}$/;
+    const hedge = /^GU{9}GGGRR$|^RRGGGU{9}G$/;
+    for (const kind of [plain, hedge]) {
+      const mine = sides.filter((p) => kind.test(p));
+      expect(mine.length).toBeGreaterThan(3);
+      for (const a of mine) for (const p of sides) if (edgesMatch(a, p)) expect(p).toMatch(kind);
+    }
+  });
+
+  it('houses string together along streets with no rule for it', () => {
+    let longest = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const { grid } = growBoard(
+        new Palette(OFFICIAL_BLOCKS),
+        { rows: 24, cols: 8 },
+        createRng(seed),
+      );
+      // Lots joined side by side or across the road.
+      const todo = new Set(grid.flat().filter((c) => /^(house|street)-/.test(c.block.id)));
+      const at = new Map(grid.flatMap((row, r) => row.map((c, x) => [c, [r, x]] as const)));
+      while (todo.size) {
+        const homes = new Set<number | (typeof grid)[0][0]>();
+        const stack = [[...todo][0]!];
+        while (stack.length) {
+          const c = stack.pop()!;
+          if (!todo.delete(c)) continue;
+          if (c.block.id.startsWith('house')) homes.add(c.big?.id ?? c);
+          const [r, x] = at.get(c)!;
+          for (const [side, n] of [
+            ['n', grid[r - 1]?.[x]],
+            ['s', grid[r + 1]?.[x]],
+            ['w', grid[r]![x - 1]],
+            ['e', grid[r]![x + 1]],
+          ] as const) {
+            if (n && (/^RR|RR$/.test(c.edges[side]) || (c.big && n.big?.id === c.big.id)))
+              stack.push(n);
+          }
+        }
+        longest = Math.max(longest, homes.size);
+      }
+    }
+    expect(longest).toBeGreaterThanOrEqual(5);
   });
 
   it('campaigns have houses, and their ways in and out are clear of walls', () => {

@@ -1397,6 +1397,19 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D243] Military buildings come from the Air Force's standard designs, in chunks.** (Owner,
   2026-12.) Where it makes sense a building is cut into pieces whose edges line up, so random maps
   sometimes grow a huge one. An open end only fits another open end of the same hall.
+- **[D244] Neighborhoods come from the edges, not from a rule.** (Owner, 2026-12; replaces [D242]'s
+  "straight road" detail.) The road in front of a house is off-centre, along the block's edge, so
+  lots only line up with other lots; transition pieces turn or T it into the ordinary centre road.
+  Some lots have a hedge up the side that only matches another hedged lot.
+- **[D245] Things in buildings are named placeholders** (owner, 2026-12): a box with "Desk" or
+  "Sofa" on it. The owner finds models in asset packs and the 3D pipeline turns them into sprites.
+  The list to shop from is `docs/art/PROPS.md`.
+- **[D246] Neighborhoods have their own cover** (owner, 2026-12): picket fences stop less than
+  sandbags and more than chain link, hedges hide you, tree trunks stop bullets.
+- **[D247] You see into buildings.** (Owner, 2026-12.) A roof is cut away wherever your line of sight
+  reaches under it: through a door, and partly through a window. The rest of the roof shows, in the
+  fog, until you're inside. Being under a roof hides nobody by itself any more, on either side:
+  walls and windows do.
 
 ## Platform & process
 
@@ -1490,13 +1503,13 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q78] (Resolved: [D241].)** Should ordinary enemies carry grenades?
 - **[Q80] Buildings from real floor plans: details ([D242], [D243]).** First guesses: rooms about
   20 % larger than life with doors at least 4 ft wide, doors always open, stairs and closets solid,
-  furniture as half walls. Open: (1) furniture and house floors need art (sofas and beds look like
-  concrete now); (2) should doors open and shut? (3) how common should buildings be? Each house is
-  capped at 3 or 4 per campaign, the two-sided street at 3, the big warehouse at 2; depot halls are
-  as likely as any small piece. (4) New blocks change what an existing campaign
+  furniture softer than sandbags. Open: (1) house floors need art (plain concrete now); (2) should doors
+  open and shut? (3) how common should buildings be? Copies per campaign are capped: 3–4 of each big
+  house, 6 of each small one, 2 big warehouses; depot halls are as likely as any small piece. (4) New blocks change what an existing campaign
   seed grows into. (5) Found on the way: campaign levels used to lose every piece of placed cover
   (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
   play with more cover than before: is the difficulty still right?
+  (6) Enemies now see out of and into buildings by the same rule ([D247]).
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.
@@ -1513,7 +1526,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   yourself included. (5) A burnt bush stays burnt for the rest of the attempt and hides nobody.
   (6) Drums are in the three missions, not in the campaign's blocks yet: which blocks
   get them? (7) Prices ($30 / $45) and tech (2 / 3); Elite levels now give 2 tech points instead of
-  1, so a campaign can still unlock every role. (8) The game has no trees, so only bushes burn;
+  1, so a campaign can still unlock every role. (8) Bushes burn; the trees of [D246] don't yet;
   ammo buckets aren't built. (9) In random and campaign levels, enemies' squads don't include the
   two classes unless a block's roster names them. (10) Firelight sees through weather, bounded by
   the fog of war ([D219]): a fire beyond your sight range doesn't light up its surroundings for you.

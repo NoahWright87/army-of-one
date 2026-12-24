@@ -28,6 +28,8 @@ export const FOG_LOOK = {
   pickingFilter: 'saturate(.6) brightness(1.7)', // TUNE
   /** The picture: texels along the screen's longer side (it's stretched, which softens edges). */
   texels: 360,
+  /** ([D247]) The same for roofs, which have lines on them. */
+  roofTexels: 720, // TUNE
   /** The map remembered: world units per texel. */
   memoryCell: 12,
   /** Lit ground round yourself, and round an enemy you see where the ground itself is murky. */
@@ -36,3 +38,6 @@ export const FOG_LOOK = {
   /** Remembering earlier lives after a reload: a look every this many ticks of the tape. */
   recallTicks: 20,
 } as const;
+
+/** A building's roof from above: sheet metal with seams this far apart (world units). */
+export const ROOF_LOOK = { color: '#354050', seam: '#4b5969', edge: '#17202a', seams: 18 } as const;

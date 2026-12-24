@@ -7,7 +7,7 @@
  * It reads a source the app provides; it never touches the sim.
  */
 import { str } from '../../content/strings';
-import { canSeeUnderRoof, roofAt } from '../../sim/world/atmosphere';
+import { roofAt } from '../../sim/world/atmosphere';
 import { fireScape } from '../../sim/world/fire-view';
 import { sideVisibility, viewScouts } from '../../sim/world/concealment';
 import type { MapDef } from '../../sim/world/map';
@@ -267,7 +267,7 @@ export class Minimap {
     // Turrets as the battle has them now (destroyed this attempt shows at once), if seen.
     for (const t of view.turrets) {
       if (!src.grid.isRevealedAt(t.x, t.y)) continue;
-      if (live ? !canSeeUnderRoof(src.map, live, t) : roofAt(src.map, t)) continue;
+      if (roofAt(src.map, t) && !(live && clearSight(live, t, src.map.walls))) continue;
       ctx.fillStyle = t.state === 'destroyed' ? '#59626c' : '#ff4d5e';
       ctx.fillRect(t.x - 2.5 * u, t.y - 2.5 * u, 5 * u, 5 * u);
     }
@@ -290,7 +290,6 @@ export class Minimap {
           eyes.some(
             (e) =>
               (e.x - s.x) ** 2 + (e.y - s.y) ** 2 <= range * range &&
-              canSeeUnderRoof(src.map, e, s) &&
               clearSight(e, s, src.map.walls) &&
               sideVisibility(
                 e,

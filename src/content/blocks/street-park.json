@@ -1,0 +1,43 @@
+{
+  "v": 4,
+  "id": "street-park",
+  "name": "Playground",
+  "maxCount": 3,
+  "ground": [
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "RRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRR"
+  ],
+  "items": [
+    {"id":"entrance-1","kind":"entrance","at":[0.5,14],"priority":0,"arrival":{"kind":"road","width":2}},
+    {"id":"entrance-2","kind":"entrance","at":[14.5,14],"priority":0,"arrival":{"kind":"road","width":2}},
+    {"id":"entrance-3","kind":"entrance","at":[7.5,0.5],"priority":0},
+    {"id":"playset-4","rect":[3.1500000000000004,3.5,2.5,2],"priority":0,"prop":"playset","facing":90,"kind":"cover","material":"furniture"},
+    {"id":"tree_trunk-5","rect":[10.1875,2.6875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"tree_trunk-6","rect":[12.2875,6.6875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"tree_trunk-7","rect":[2.0875,9.2875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"tree_trunk-8","rect":[8.2875,9.6875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"park_bench-9","rect":[3.25,7.15,1.5,0.5],"priority":0,"prop":"park_bench","facing":270,"kind":"cover","material":"furniture"},
+    {"id":"park_bench-10","rect":[12.55,3.25,0.5,1.5],"priority":0,"prop":"park_bench","facing":180,"kind":"cover","material":"furniture"},
+    {"id":"picnic_table-11","rect":[10.85,9.775,1.5,1.25],"priority":0,"prop":"picnic_table","facing":90,"kind":"cover","material":"furniture"},
+    {"id":"hedge-12","rect":[1.75,11.3,4.5,1],"priority":0,"prop":"hedge","facing":90,"kind":"bush"},
+    {"id":"capture-13","kind":"capture","at":[7.4,7],"priority":0},
+    {"id":"rally-14","kind":"rally","at":[6.8,3],"group":"park","priority":0},
+    {"id":"rally-15","kind":"rally","at":[10.4,8.4],"group":"park","priority":0}
+  ],
+  "groups": [
+    {"id":"park","units":[{"role":"rifleman","priority":1},{"role":"grenadier","priority":2},{"role":"rifleman","priority":3}]}
+  ]
+}

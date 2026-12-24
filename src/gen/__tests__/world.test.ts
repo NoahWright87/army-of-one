@@ -262,7 +262,10 @@ describe('carving by terrain ([D107]–[D110])', () => {
     const before = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x' });
     const held = new Set([
       next,
-      ...w.crossings.filter((c) => c.b === lv.index && c.a >= 0).map((c) => c.a),
+      // Every neighbour met earlier, whichever way round the crossing is written.
+      ...w.crossings
+        .flatMap((c) => (c.a === lv.index ? [c.b] : c.b === lv.index ? [c.a] : []))
+        .filter((o) => o >= 0 && o < lv.index),
     ]);
     const after = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x', held });
     expect(after.entries.length).toBeGreaterThan(before.entries.length);

@@ -273,6 +273,9 @@ const MATERIALS: readonly CoverMaterial[] = [
   'sandbags',
   'crate',
   'drum',
+  'picketFence',
+  'tree',
+  'furniture',
   'halfWall',
   'fence',
   'window',
@@ -2219,8 +2222,11 @@ export class EditorView {
     const rect = { x, y, w, h };
     const px = 1 / this.grid.size;
     let image: CanvasImageSource | undefined;
-    if (it.kind === 'cover') {
-      const art = coverArtLayout({ id: '', rect, material: it.material }, false);
+    const prop = 'prop' in it ? it.prop : undefined;
+    if (it.kind === 'cover' || (prop && (it.kind === 'wall' || it.kind === 'bush'))) {
+      const material = it.kind === 'cover' ? it.material : 'halfWall';
+      const facing = 'facing' in it ? it.facing : undefined;
+      const art = coverArtLayout({ id: '', rect, material, prop, facing }, false);
       const tex = this.art(art.key);
       if (tex) {
         ctx.save();
@@ -2237,7 +2243,7 @@ export class EditorView {
           ctx.fillRect(-art.width / 2, -art.height / 2, art.width, art.height);
         }
         ctx.restore();
-      } else image = this.coverStamps.get(it.material);
+      } else image = this.coverStamps.get(material);
     } else if (it.kind === 'bush' || it.kind === 'trench') {
       ctx.save();
       ctx.scale(1 / cs, 1 / cs);

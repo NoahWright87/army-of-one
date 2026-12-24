@@ -22,9 +22,9 @@
   "items": [
     {"id":"roof-1","kind":"roof","rect":[0,1,14,13],"priority":0},
     {"id":"roof-2","kind":"roof","rect":[1,14,13,1],"priority":0},
-    {"id":"crate-3","kind":"cover","material":"crate","rect":[3,5,3,0.75],"priority":0},
-    {"id":"crate-4","kind":"cover","material":"crate","rect":[9.6,9,0.75,3],"priority":0},
-    {"id":"halfWall-5","kind":"cover","material":"halfWall","rect":[4,9,2.5,0.5],"priority":0},
+    {"id":"storage_rack-3","rect":[3.375,5.025,2.25,0.75],"priority":0,"prop":"storage_rack","facing":90,"kind":"cover","material":"crate"},
+    {"id":"storage_rack-4","rect":[9.625,9.375,0.75,2.25],"priority":0,"prop":"storage_rack","facing":180,"kind":"cover","material":"crate"},
+    {"id":"workbench-5","rect":[4.075,8.95,2.25,0.5],"priority":0,"prop":"workbench","facing":90,"kind":"cover","material":"crate"},
     {"id":"entrance-6","kind":"entrance","at":[7.5,0.5],"priority":0},
     {"id":"entrance-7","kind":"entrance","at":[14.5,6.5],"priority":0},
     {"id":"rally-8","kind":"rally","at":[7.6,7],"group":"corner","priority":0},

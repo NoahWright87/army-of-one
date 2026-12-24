@@ -14,6 +14,7 @@ import { EXPLOSION_SHEETS, type ExplosionSize } from './explosions';
 import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
 import { MINIATURE_ATLAS } from './miniature-atlas';
 import { BATTLEFIELD_FILES, type BattlefieldArtKey } from './battlefield-art';
+import { PROP_KEYS, PROPS, propImage, propPixels, type PropKey } from './props';
 import { FINISHED_ART } from './finished-art';
 import { GEAR_ICONS, type GearIcon } from './gear-icons';
 
@@ -188,6 +189,19 @@ function battlefieldImage(key: BattlefieldArtKey): ImageAssetDef {
     status: 'final',
   };
 }
+
+/** ([D245]) Named props: labelled boxes until their sprites come out of the 3D pipeline. */
+const propImages = Object.fromEntries(
+  PROP_KEYS.map((k) => {
+    const p = PROPS[k];
+    const { w, h } = propPixels(k);
+    const represents = `Prop (${p.where}): ${p.label.toLowerCase()}, ${p.size[0]} × ${p.size[1]} ft.`;
+    return [
+      propImage(k),
+      img(propImage(k), w, h, represents, `${TOPDOWN}, front at the bottom edge. ${p.brief}`),
+    ];
+  }),
+) as { [K in PropKey as `prop_${K}`]: ImageAssetDef & { status: 'placeholder' } };
 
 const gearIcons = Object.fromEntries(
   Object.entries(GEAR_ICONS).map(([id, what]): [string, ImageAssetDef & { status: 'final' }] => [
@@ -461,6 +475,7 @@ export const IMAGE_ASSETS = {
     'Lane ends alive / resumable (timeline O).',
     'Bold green O ring, 32×32, readable at 16 px.',
   ),
+  ...propImages,
   turret_base: battlefieldImage('turret_base'),
   turret_gun: battlefieldImage('turret_gun'),
   turret_wreck: battlefieldImage('turret_wreck'),

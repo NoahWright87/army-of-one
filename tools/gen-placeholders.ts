@@ -3,10 +3,12 @@
  *   - PNGs  (tools/gen-images.ts)
  *   - WAVs  (tools/gen-sounds.ts)
  *   - assets/ASSETS.md (tools/gen-assets-md.ts)
+ *   - docs/art/PROPS.md, the props to find (tools/gen-props-list.ts)
  * Deterministic: running it twice produces identical files. Removes stale PLACEHOLDER__ files.
  *
  *   npm run gen:placeholders
  */
+import { propsMarkdown } from './gen-props-list';
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,6 +44,7 @@ export function generateAll(assetsDir = ASSETS_DIR): { written: number; removed:
     }
   }
   writeFileSync(join(assetsDir, 'ASSETS.md'), buildAssetsMd());
+  writeFileSync(join(assetsDir, '../docs/art/PROPS.md'), propsMarkdown());
   return { written, removed };
 }
 

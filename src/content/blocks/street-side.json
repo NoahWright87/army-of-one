@@ -1,0 +1,32 @@
+{
+  "v": 4,
+  "id": "street-side",
+  "name": "A street straightens into a road",
+  "maxCount": 12,
+  "ground": [
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGRRRRRRRRR",
+    "GGGGGGRRRRRRRRR",
+    "GGGGGGRRRRRRRRR",
+    "GGGGGGRRRGGGGGG",
+    "GGGGGGRRRGGGGGG",
+    "GGGGGGRRRGGGGGG",
+    "GGGGGGRRRGGGGGG",
+    "RRRRRRRRRGGGGGG",
+    "RRRRRRRRRGGGGGG"
+  ],
+  "items": [
+    {"id":"entrance-1","kind":"entrance","at":[0.5,14],"priority":0,"arrival":{"kind":"road","width":2}},
+    {"id":"entrance-2","kind":"entrance","at":[14.5,7.5],"priority":0,"arrival":{"kind":"road","width":2}},
+    {"id":"tree_trunk-3","rect":[2.6875,7.6875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"tree_trunk-4","rect":[11.6875,11.0875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"hedge-5","rect":[1.15,2.9,4.5,1],"priority":0,"prop":"hedge","facing":90,"kind":"bush"},
+    {"id":"hedge-6","rect":[8.75,3.1,4.5,1],"priority":0,"prop":"hedge","facing":90,"kind":"bush"}
+  ],
+  "groups": []
+}

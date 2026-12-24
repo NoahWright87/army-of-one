@@ -118,8 +118,8 @@ npm run test              # Vitest (headless)
 npm run lint              # ESLint + Prettier check (Markdown is not Prettier-formatted)
 npm run lint:purity       # proves the pure-module lint rules still fire
 npm run format            # Prettier write
-npm run gen:placeholders  # regenerate placeholder PNG/WAV + assets/ASSETS.md from the manifest
-npm run gen:buildings     # floor plans -> src/content/blocks/{house,warehouse,depot,base-depot}*.json
+npm run gen:placeholders  # regenerate placeholder PNG/WAV + assets/ASSETS.md + docs/art/PROPS.md
+npm run gen:buildings     # floor plans -> src/content/blocks/{house,street,warehouse,depot,base-depot}*.json
 npm run sim -- --ticks N  # headless sim CLI (tools/sim-cli.ts)
 npm run sim -- --script breach-naive  # scripted scenario on mission-03, prints events (--list)
 npm run sim -- --scenario rescue   # PHASE03-a: X → rescue → O → resume chain (also: chain, bench)
@@ -290,10 +290,15 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `BLOCK_TUNING.floorPlan`). Try it: `?mission=suburb&go=1` (`src/content/maps/suburb.ts`, three
   houses on a street, [Q80]). Don't commit the drawings themselves.
   `npm run gen:buildings` (`tools/gen-buildings.ts`) turns the plans into campaign blocks
-  ([D242], [D243]): `house-*` with their road, `warehouse`, and `depot-*` / `base-depot-*`, 15-tile
+  ([D242]–[D246]): lots with half a road along their edge (`house-*`, `street-*`, [D244]), `warehouse`, and `depot-*` / `base-depot-*`, 15-tile
   chunks of one hall whose open ends (`GXC…CXG`) only match each other. It overwrites those JSON
   files. Under a roof, a tile counts as walkable for carving unless solids fill half of it
   (`boardTiles`), so `src/gen/__tests__/buildings.test.ts` walks into every room.
+- Props ([D245]): `src/content/props.ts` names every piece of furniture (size in feet, front at the
+  picture's bottom edge, how it plays). A block's wall, cover or bush item takes `prop` and `facing`.
+  Add one there, run `npm run gen:placeholders`: it makes the labelled placeholder and
+  `docs/art/PROPS.md`, the list of models to find.
+- Roofs ([D247]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight.
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances

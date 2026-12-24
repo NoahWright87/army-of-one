@@ -17,7 +17,7 @@ import {
 } from '../../content/tuning';
 
 import { ProjectileTrails, projectileStyle } from '../projectile-trails';
-import { coverArtLayout } from '../cover-art';
+import { coverArtLayout, propArtLayout } from '../cover-art';
 import { bridgeDeckOpacity, structureArtLayout } from '../structure-art';
 import { drawGround } from './terrain-ground';
 import { isPaintedRect } from '../terrain/transition-rules';
@@ -70,6 +70,9 @@ import type { VehicleView, WorldView } from '../../sim/view';
 import { isExplosiveDeath } from '../../sim/entities/soldier';
 import type { DisplaySettings } from '../../ui/settings/display-settings';
 import { DEPTH } from '../depth';
+import { ROOF_LOOK } from '../../content/fog';
+import { BLOCK_TUNING } from '../../content/tuning';
+import { PROPS, propImage, propPixels } from '../../content/props';
 import { fireScape } from '../../sim/world/fire-view';
 import { FireLayer } from './fire-layer';
 import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../event-cues';
@@ -443,8 +446,8 @@ export class WorldRenderer {
     this.drawStatic();
     this.createAtmosphere();
     this.createWinterGround();
-    this.createRoofs();
     this.fog = opts.fog?.vision.enabled ? new FogLayer(scene, map, opts.fog, opts.beacons) : null;
+    if (!this.fog) this.createRoofs(); // with it, sight cuts them away ([D247])
   }
 
   /** ([D219]) The mission starts over: nothing has been seen yet. */
@@ -493,6 +496,7 @@ export class WorldRenderer {
       nowMs: f.nowMs,
       on,
       window: this.cameraView(60),
+      viewer: this.eye ?? this.scene.cameras.main.midPoint,
     });
   }
 
@@ -629,6 +633,16 @@ export class WorldRenderer {
         .setOrigin(0)
         .setDisplaySize(rect.w, rect.h)
         .setDepth(DEPTH.decals);
+    }
+
+    // ([D245]) Solid props and hedges: their picture over the wall or bush they are.
+    for (const p of map.props ?? []) {
+      const l = propArtLayout(p);
+      scene.add
+        .tileSprite(l.x, l.y, l.width, l.height, l.key)
+        .setRotation(l.rotation)
+        .setTileScale(l.tileScale, l.tileScaleY ?? l.tileScale)
+        .setDepth(DEPTH.walls + (PROPS[p.prop].plays === 'hedge' ? -0.5 : 0.6));
     }
 
     // Tiled sections retain material proportions at every authored length/orientation.
@@ -829,13 +843,22 @@ export class WorldRenderer {
       this.scene.add
         .tileSprite(l.x + dx, l.y + dy, l.width, l.height, l.key)
         .setRotation(l.rotation)
-        .setTileScale(l.tileScale);
+        .setTileScale(l.tileScale, l.tileScaleY ?? l.tileScale);
     const sprite = make(0, 0).setDepth(DEPTH.walls);
     const contact = make(3, 3)
       .setTint(0x000000)
       .setAlpha(0.28)
       .setDepth(DEPTH.walls - 0.25);
     this.coverPieces.set(c.id, { sprite, shadow: contact });
+    if (c.material === 'tree') {
+      // ([D245]) Leaves overhead, see-through so nobody is lost under them.
+      const { w } = propPixels('tree_canopy');
+      this.scene.add
+        .image(l.x, l.y, propImage('tree_canopy'))
+        .setScale((PROPS.tree_canopy.size[0] * BLOCK_TUNING.floorPlan.unitsPerFoot) / w)
+        .setAlpha(0.4)
+        .setDepth(DEPTH.icons - 1);
+    }
   }
 
   /** (PHASE24, [D183]) Engineers' sandbags, as map-like cover defs. */
@@ -874,7 +897,7 @@ export class WorldRenderer {
       piece.sprite
         .setTexture(l.key)
         .setSize(l.width, l.height)
-        .setTileScale(l.tileScale)
+        .setTileScale(l.tileScale, l.tileScaleY ?? l.tileScale)
         .setDepth(destroyed ? DEPTH.decals : DEPTH.walls);
     }
   }
@@ -1459,13 +1482,14 @@ export class WorldRenderer {
   private createRoofs(): void {
     for (const rect of this.map.roofs ?? []) {
       const { x, y, w, h } = rect;
-      const g = this.scene.add.graphics().setDepth(DEPTH.prompts + 1);
-      g.fillStyle(0x354050).fillRect(x, y, w, h);
-      g.lineStyle(2, 0x526173, 0.75);
-      for (let stripe = 18; stripe < w; stripe += 18) {
+      const color = (c: string) => Phaser.Display.Color.HexStringToColor(c).color;
+      const g = this.scene.add.graphics().setDepth(DEPTH.roofs);
+      g.fillStyle(color(ROOF_LOOK.color)).fillRect(x, y, w, h);
+      g.lineStyle(2, color(ROOF_LOOK.seam));
+      for (let stripe = ROOF_LOOK.seams; stripe < w; stripe += ROOF_LOOK.seams) {
         g.lineBetween(x + stripe, y, x + stripe, y + h);
       }
-      g.lineStyle(3, 0x17202a, 1).strokeRect(x, y, w, h);
+      g.lineStyle(3, color(ROOF_LOOK.edge), 1).strokeRect(x, y, w, h);
       if (this.opts.roofAlpha !== undefined) g.setAlpha(this.opts.roofAlpha);
       this.roofSprites.push({ rect, surface: g });
     }

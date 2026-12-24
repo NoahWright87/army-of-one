@@ -3,7 +3,7 @@
  * and added here. The `starter-*` blocks are PLACEHOLDERS written to exercise the generator;
  * the owner's blocks replace them.
  *
- * Houses, the warehouse and the depot chunks come from `npm run gen:buildings` ([D242], [D243]).
+ * Houses, streets, the warehouse and the depot chunks come from `npm run gen:buildings` ([D242], [D243]).
  *
  * To add one: drop `<id>.json` in this folder and import it below.
  */
@@ -11,7 +11,15 @@ import { parseBlockObject, validateBlock, type BlockDef } from '../../gen/block'
 import houseA from './house-a.json';
 import houseB from './house-b.json';
 import houseC from './house-c.json';
-import houseStreet from './house-street.json';
+import houseCottage from './house-cottage.json';
+import houseCottageHedged from './house-cottage-hedged.json';
+import streetYard from './street-yard.json';
+import streetPark from './street-park.json';
+import streetTurn from './street-turn.json';
+import streetTee from './street-tee.json';
+import streetSide from './street-side.json';
+import streetEnd from './street-end.json';
+import streetEndHedged from './street-end-hedged.json';
 import warehouse from './warehouse.json';
 import depotRacks from './depot-racks.json';
 import depotShop from './depot-shop.json';
@@ -80,7 +88,15 @@ const RAW: readonly unknown[] = [
   houseA,
   houseB,
   houseC,
-  houseStreet,
+  houseCottage,
+  houseCottageHedged,
+  streetYard,
+  streetPark,
+  streetTurn,
+  streetTee,
+  streetSide,
+  streetEnd,
+  streetEndHedged,
   warehouse,
   depotRacks,
   depotShop,

@@ -111,5 +111,5 @@ function squad(...roles: ('rifleman' | 'smg' | 'shotgun' | 'gunner' | 'grenadier
 
 export const SUBURB: MapDef = {
   ...scenarioContent(SUBURB_DOC, 'suburb', 'map.suburb.name'),
-  rev: 1,
+  rev: 2,
 };

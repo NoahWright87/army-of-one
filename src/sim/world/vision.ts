@@ -386,7 +386,7 @@ export function seesBody(
     { map: scene.map, tick: scene.tick, fire: scene.fire },
     pierceFor(scene.sight, eye.roleId),
   );
-  if (share <= 0) return null; // under a roof we're not under
+  if (share <= 0) return null;
   // `share` already has the weather's light in it: measure against the plain range.
   const bright = roofAt(scene.map, eye) ? 1 : weatherSight(scene.map.weather, scene.tick);
   const reach = (fan.clearRange / bright) * share;

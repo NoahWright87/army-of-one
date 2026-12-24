@@ -3,17 +3,18 @@
  * stretched over it. Fully dark where nobody has ever looked; dark where we once did; dim where an
  * ally sees, or you do out of the corner of your eye; clear in front of you.
  */
-import Phaser from 'phaser';
-import { FOG_LOOK } from '../../content/fog';
+import type Phaser from 'phaser';
+import { FOG_LOOK, ROOF_LOOK } from '../../content/fog';
 import type { Tuning } from '../../content/tuning';
 import type { Vec2 } from '../../sim/core/vec';
 import type { WorldView } from '../../sim/view';
-import type { MapDef } from '../../sim/world/map';
+import { rectContains, type MapDef } from '../../sim/world/map';
 import type { Eye, SightFan } from '../../sim/world/vision';
 import { DEPTH } from '../depth';
 import { FogModel, type FogLevel } from './fog-model';
 
 const KEY = 'aoo-fog';
+const ROOFS = 'aoo-roofs';
 
 /** Ground lit through the fog: a disc `width` across, or a strip from `from` to `to`. */
 export interface Beacon {
@@ -31,6 +32,8 @@ export interface FogFrame {
   picking?: boolean;
   /** False: the fog lifts (the setting turned off). */
   on: boolean;
+  /** Where the player is (or the camera, without one): that building has no roof. */
+  viewer: Vec2;
   /** What the camera shows. */
   window: { x0: number; y0: number; x1: number; y1: number };
 }
@@ -49,7 +52,9 @@ export class FogLayer {
   private readonly dim: CanvasRenderingContext2D;
   /** Round each starting spawn: what a soldier there would notice close by. */
   private readonly spawnLights: readonly Beacon[];
-  private readonly roofShades: { shade: Phaser.GameObjects.Graphics; dark: number }[] = [];
+  private readonly roofTexture: Phaser.Textures.CanvasTexture | null;
+  private readonly roofImage: Phaser.GameObjects.Image | null = null;
+  private readonly roofDark: number[] = [];
 
   constructor(
     scene: Phaser.Scene,
@@ -69,14 +74,10 @@ export class FogLayer {
     if (this.texture) {
       this.image = scene.add.image(0, 0, KEY).setOrigin(0).setDepth(DEPTH.fog).setVisible(false);
     }
-    for (const r of map.roofs ?? []) {
-      const shade = scene.add
-        .graphics()
-        .setDepth(DEPTH.prompts + 2)
-        .setVisible(false);
-      shade.fillStyle(Phaser.Display.Color.HexStringToColor(FOG_LOOK.color).color);
-      shade.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
-      this.roofShades.push({ shade, dark: 1 });
+    if (scene.textures.exists(ROOFS)) scene.textures.remove(ROOFS);
+    this.roofTexture = map.roofs?.length ? scene.textures.createCanvas(ROOFS, 1, 1) : null;
+    if (this.roofTexture) {
+      this.roofImage = scene.add.image(0, 0, ROOFS).setOrigin(0).setDepth(DEPTH.roofs);
     }
   }
 
@@ -105,14 +106,15 @@ export class FogLayer {
     this.started = true;
     this.lastMs = f.nowMs;
     this.strength = ease(this.strength, f.on ? 1 : 0, dt / FOG_LOOK.liftSeconds);
-    if (f.on) {
+    // Without the fog, roofs still open where we see in.
+    if (f.on || this.roofTexture) {
       this.model.update(f.view, f.eye, f.liveId);
       this.remember(this.model.fresh);
       this.easeEnemies(f.view, dt);
     }
     const showing = this.strength > 0.001;
     this.image?.setVisible(showing).setAlpha(this.strength);
-    this.renderRoofs(f, dt, showing);
+    this.renderRoofs(f, dt);
     if (showing && f.on) this.paint(f);
   }
 
@@ -125,18 +127,71 @@ export class FogLayer {
     }
   }
 
-  private renderRoofs(f: FogFrame, dt: number, showing: boolean): void {
-    this.roofShades.forEach((r, i) => {
-      const roof = this.map.roofs![i]!;
-      r.dark = ease(r.dark, DARK[this.model.roofs[i]!], dt / FOG_LOOK.vanishSeconds);
-      const inside =
-        f.eye &&
-        f.eye.x >= roof.x &&
-        f.eye.x <= roof.x + roof.w &&
-        f.eye.y >= roof.y &&
-        f.eye.y <= roof.y + roof.h;
-      r.shade.setVisible(showing && !inside).setAlpha(r.dark * this.strength);
+  /**
+   * ([D247]) Roofs, darkened like the ground round them, cut open where one of us sees in: through
+   * a door, or as far as a window lets. The building you're in has none.
+   */
+  private renderRoofs(f: FogFrame, dt: number): void {
+    const { roofTexture: texture, roofImage: image } = this;
+    const { x0, y0, x1, y1 } = f.window;
+    const shown = (this.map.roofs ?? []).flatMap((roof, i) => {
+      const dark = (this.roofDark[i] = ease(
+        this.roofDark[i] ?? 1,
+        // What's left of a roof is what we can't see past: never brighter than the fog's edge.
+        Math.max(FOG_LOOK.dim, DARK[this.model.roofs[i]!]),
+        dt / FOG_LOOK.vanishSeconds,
+      ));
+      const { x, y, w, h } = roof;
+      const near = x < x1 && x + w > x0 && y < y1 && y + h > y0;
+      return near && !rectContains(roof, f.viewer) ? [{ x, y, w, h, dark }] : [];
     });
+    image?.setVisible(shown.length > 0);
+    if (!texture || !image || !shown.length) return;
+    // Whole texels of the world, so the seams don't shimmer as the camera moves.
+    const cell = Math.max(x1 - x0, y1 - y0) / FOG_LOOK.roofTexels;
+    const left = Math.floor(x0 / cell) * cell;
+    const top = Math.floor(y0 / cell) * cell;
+    const cols = Math.ceil((x1 - x0) / cell) + 1;
+    const rows = Math.ceil((y1 - y0) / cell) + 1;
+    if (texture.width !== cols || texture.height !== rows) {
+      texture.setSize(cols, rows);
+      image.setTexture(ROOFS);
+    }
+    const g = texture.context;
+    g.globalCompositeOperation = 'source-over';
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cols, rows);
+    g.setTransform(1 / cell, 0, 0, 1 / cell, -left / cell, -top / cell);
+    for (const { x, y, w, h, dark } of shown) {
+      g.fillStyle = ROOF_LOOK.color;
+      g.fillRect(x, y, w, h);
+      g.fillStyle = ROOF_LOOK.seam;
+      const first = Math.max(1, Math.floor((x0 - x) / ROOF_LOOK.seams));
+      for (let s = first * ROOF_LOOK.seams; s < w && x + s < x1; s += ROOF_LOOK.seams) {
+        g.fillRect(x + s - 1, y, 2, h);
+      }
+      g.strokeStyle = ROOF_LOOK.edge;
+      g.lineWidth = 3;
+      g.strokeRect(x, y, w, h);
+      g.globalAlpha = dark * this.strength;
+      g.fillStyle = FOG_LOOK.color;
+      g.fillRect(x - 2, y - 2, w + 4, h + 4);
+      g.globalAlpha = 1;
+    }
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = '#fff';
+    const { live, seen } = this.model;
+    for (const fan of live ? [...this.model.allyFans(), live] : this.model.allyFans()) {
+      const r = Math.max(...fan.near, fan.edgeRange);
+      const { x, y } = fan.eye;
+      if (x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1) fillSight(g, fan);
+    }
+    for (const s of f.view.soldiers) {
+      if (seen.has(s.id)) fillDisc(g, s.x, s.y, FOG_LOOK.bodyRadius);
+    }
+    g.globalCompositeOperation = 'source-over';
+    texture.refresh();
+    image.setPosition(left, top).setDisplaySize(cols * cell, rows * cell);
   }
 
   private remember(fans: readonly SightFan[]): void {

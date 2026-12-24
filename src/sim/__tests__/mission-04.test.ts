@@ -19,7 +19,9 @@ describe('mission-04 Compound', () => {
 
   it('uses every cover material', () => {
     const mats = new Set((MISSION_04.cover ?? []).map((c) => c.material));
-    for (const m of Object.keys(T.cover.materials)) expect(mats.has(m as never), m).toBe(true);
+    const outdoors = ['picketFence', 'tree', 'furniture']; // ([D245]) neighborhoods
+    for (const m of Object.keys(T.cover.materials).filter((k) => !outdoors.includes(k)))
+      expect(mats.has(m as never), m).toBe(true);
   });
 
   it('every spawn can walk to the objective (front door, back door, bunker door)', () => {

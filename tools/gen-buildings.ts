@@ -2,8 +2,10 @@
  * `npm run gen:buildings`: writes the campaign's building blocks into `src/content/blocks/`
  * ([D242], [D243]):
  *
- * - **Houses** (`house-*`): a traced floor plan with a straight road along its front, crossing the
- *   block's edges where every road does, so houses line streets.
+ * - **Lots** (`house-*`, `street-*`, [D244]): half a road along the block's bottom edge, so a lot
+ *   only fits beside another lot and across the road from another one: they string into
+ *   neighborhoods by themselves. Some have a hedge up the side, which only matches another hedged
+ *   lot. `street-turn/tee/side/end` lead back to the ordinary road in the middle of an edge.
  * - **Warehouse**: the Air Force's standard warehouse, whole, on a road.
  * - **Depot chunks** (`depot-*`, and `base-depot-*` on concrete): 15-tile lengths of one long hall
  *   (44 ft wide, as the Air Force's shops are). A hall's open end only matches another hall's, so
@@ -16,8 +18,9 @@ import { fileURLToPath } from 'node:url';
 import { HOUSE_A, HOUSE_B, HOUSE_C, WAREHOUSE } from '../src/content/floorplans';
 import { BLOCK_VERSION, blockToJson, validateBlock } from '../src/gen/block';
 import type { BlockDef, BlockItem, CellPoint, CellRect, GroupUnit } from '../src/gen/block';
-import { floorPlanItems, pave } from '../src/gen/floorplan';
-import { orientRect } from '../src/gen/transform';
+import { CELLS_PER_FOOT, floorPlanItems, pave } from '../src/gen/floorplan';
+import { orientFacing, orientRect, type Orientation } from '../src/gen/transform';
+import { PROPS, type PropKey } from '../src/content/props';
 
 const N = 15;
 type Role = GroupUnit['role'];
@@ -79,6 +82,40 @@ class Draft {
       });
     return this;
   }
+  /**
+   * ([D245]) A named thing with its middle at `x`, `y`, front toward `facing` (degrees; 90 =
+   * south). `long`: its length in tiles, for things that repeat.
+   */
+  prop(prop: PropKey, x: number, y: number, facing = 90, long?: number) {
+    const { size, plays } = PROPS[prop];
+    const w = long ?? size[0] * CELLS_PER_FOOT;
+    const h = size[1] * CELLS_PER_FOOT;
+    const rect: CellRect =
+      facing % 180 === 90 ? [x - w / 2, y - h / 2, w, h] : [x - h / 2, y - w / 2, h, w];
+    const base = { id: `${prop}-${++this.n}`, rect, priority: 0 as const, prop, facing };
+    if (plays === 'solid') this.items.push({ ...base, kind: 'wall' });
+    else if (plays === 'hedge') this.items.push({ ...base, kind: 'bush' });
+    else if (plays !== 'none') this.items.push({ ...base, kind: 'cover', material: plays });
+    return this;
+  }
+  /** Half a road along the bottom edge, from column `x` for `w` columns; the lot opposite has the rest. */
+  curb(x = 0, w = this.slotsW * N) {
+    const y = this.slotsH * N - 2;
+    this.paint('R', x, y, w, 2);
+    if (x === 0) this.entrance([0.5, y + 1], true);
+    if (x + w === this.slotsW * N) this.entrance([x + w - 0.5, y + 1], true);
+    return this;
+  }
+  /** The ordinary road in the middle of an edge, down (or in) to the street. */
+  roadNorth() {
+    return this.paint('R', 6, 0, 3, this.slotsH * N - 2).entrance([7.5, 0.5], true);
+  }
+  /** A hedge up the side of the last slot's yard: that edge only matches another one. */
+  hedged(...sides: ('w' | 'e')[]) {
+    const top = (this.slotsH - 1) * N + 1;
+    for (const side of sides) this.paint('U', side === 'w' ? 0 : this.slotsW * N - 1, top, 1, 9);
+    return this;
+  }
   area(kind: 'bush' | 'roof', ...rect: CellRect) {
     this.items.push({ id: `${kind}-${++this.n}`, kind, rect, priority: 0 });
     return this;
@@ -116,77 +153,187 @@ class Draft {
   }
 }
 
-/** Pieces mirrored top to bottom in a `w` × `h` block: a house on the other side of the street. */
-function acrossTheStreet(items: readonly BlockItem[], w: number, h: number): BlockItem[] {
-  return items.map((it) =>
-    'rect' in it ? { ...it, id: `s-${it.id}`, rect: orientRect(it.rect, 6, w, h) } : it,
-  );
+/** Pieces turned by `o` inside a `w` × `h` tile box, their north-west corner then put at `at`. */
+function turned(
+  items: readonly BlockItem[],
+  o: Orientation,
+  [w, h]: readonly [number, number],
+  at: CellPoint,
+): BlockItem[] {
+  return items.map((it) => {
+    if (!('rect' in it)) return it;
+    const [x, y, rw, rh] = orientRect(it.rect, o, w, h);
+    const rect: CellRect = [x + at[0], y + at[1], rw, rh];
+    return 'facing' in it && it.facing !== undefined
+      ? { ...it, rect, facing: orientFacing(it.facing, o) }
+      : { ...it, rect };
+  });
 }
 
 // ---------------------------------------------------------------------------------------------
-// Houses. The road is in the middle of a slot (rows 6-8 of it), like every road block's.
+// Lots: the street runs along the bottom edge, half of it here and half on the lot opposite.
 
 const houseA = new Draft('house-a', 'House A on a street', 1, 2, 4)
-  .add(floorPlanItems(HOUSE_A, [3.5, 6.5]))
-  .road(1)
-  .cover('fence', [1, 4, 5, 0.2], [9, 4, 5, 0.2])
-  .area('bush', 1, 13, 1.5, 5)
-  .area('bush', 4, 26, 6, 1.5)
+  .add(floorPlanItems(HOUSE_A, [3.5, 13]))
+  .curb()
+  .hedged('w', 'e')
+  .paint('C', 7, 25, 1, 3)
+  .prop('garden_shed', 3, 3.5)
+  .prop('tree_trunk', 10.5, 5)
+  .prop('tree_trunk', 2, 26.6)
+  .prop('picnic_table', 6.5, 8)
+  .prop('picket_fence', 4, 11.4, 90, 6)
+  .prop('picket_fence', 11.5, 11.4, 90, 5)
+  .prop('hedge', 11.8, 27, 90, 3)
   .entrance([7.5, 0.5])
-  .capture([7, 13.1])
-  .squad('house', ['rifleman', 'smg', 'shotgun', 'rifleman'], [7, 11.6], [6.6, 15], [9.3, 16.4]);
+  .capture([7, 19.6])
+  .squad('house', ['rifleman', 'smg', 'shotgun', 'rifleman'], [7, 18.1], [6.6, 21.5], [9.3, 22.9]);
 
 const houseB = new Draft('house-b', 'House B on a street', 1, 2, 4)
-  .add(floorPlanItems(HOUSE_B, [2.5, 2.25]))
-  .road(1)
-  .paint('C', 1, 12, 2, 9)
-  .area('bush', 13.4, 13, 0.6, 5)
-  .cover('fence', [2, 25, 11, 0.2])
-  .entrance([13.5, 0.5])
-  .capture([8.3, 8.5])
-  .squad('house', ['rifleman', 'smg', 'gunner', 'rifleman'], [8.3, 6.75], [8.5, 12.3], [4.6, 15.4]);
+  .add(floorPlanItems(HOUSE_B, [2.5, 7.25]))
+  .curb()
+  .paint('C', 1, 17, 2, 11)
+  .prop('playset', 4, 3.6)
+  .prop('tree_trunk', 9.5, 2.8)
+  .prop('tree_trunk', 12.6, 26.6)
+  .prop('hedge', 13.4, 13, 0, 5)
+  .prop('trash_bins', 1.6, 15.6)
+  .prop('picket_fence', 8, 26.8, 90, 7)
+  .entrance([12.5, 0.5])
+  .capture([8.3, 13.5])
+  .squad(
+    'house',
+    ['rifleman', 'smg', 'gunner', 'rifleman'],
+    [8.3, 11.75],
+    [8.5, 17.3],
+    [4.6, 20.4],
+  );
 
 const houseC = new Draft('house-c', 'Big house C on a street', 2, 2, 3)
-  .add(floorPlanItems(HOUSE_C, [2.5, 11.5]))
-  .road(0)
-  .paint('C', 19, 9, 6, 10)
-  .cover('fence', [1, 27, 11, 0.2], [16, 27, 13, 0.2])
-  .area('bush', 3, 9.6, 6, 1)
-  .area('bush', 27.2, 12, 1.4, 5)
-  .entrance([14, 29.5])
+  .add(turned(floorPlanItems(HOUSE_C, [0, 0]), 6, [30, 14], [2.5, 9.5]))
+  .curb()
+  .hedged('w')
+  .paint('C', 19, 16, 6, 12)
+  .prop('garden_shed', 25.5, 4)
+  .prop('tree_trunk', 5, 4)
+  .prop('tree_trunk', 16, 5)
+  .prop('tree_trunk', 27.5, 25)
+  .prop('picnic_table', 11, 6)
+  .prop('picket_fence', 5, 26, 90, 8)
+  .prop('picket_fence', 14.5, 26, 90, 7)
+  .prop('hedge', 7, 24.4, 90, 6)
+  .prop('trash_bins', 26.2, 22)
+  .entrance([14, 0.5])
   .capture([7, 17.4])
   .squad(
     'house',
     ['rifleman', 'smg', 'shotgun', 'gunner', 'rifleman'],
-    [7.2, 17],
-    [14.6, 18.3],
-    [17.4, 20.6],
+    [7.2, 17.6],
+    [14.6, 16.6],
+    [17.4, 14.2],
   )
-  .squad('yard', ['rifleman', 'grenadier'], [12, 9.8], [17.6, 12.5]);
+  .squad('yard', ['rifleman', 'grenadier'], [12, 25], [17.6, 24.5]);
 
-const street = new Draft('house-street', 'Street with houses on both sides', 2, 3, 3)
-  .add(floorPlanItems(HOUSE_A, [2.5, 7]))
-  .add(floorPlanItems(HOUSE_B, [16.5, 2.25]))
-  .add(acrossTheStreet(floorPlanItems(HOUSE_B, [3, 2.25]), 30, 45))
-  .add(acrossTheStreet(floorPlanItems(HOUSE_A, [17.5, 7]), 30, 45))
-  .road(1)
-  .paint('C', 15, 12, 2, 9)
-  .paint('C', 1, 24, 2, 9)
-  .cover('fence', [13.6, 3, 0.2, 7], [1, 4, 8, 0.2], [18, 41, 9, 0.2])
-  .area('bush', 12, 14, 1.2, 5)
-  .area('bush', 14.6, 27, 1.4, 6)
-  .entrance([12, 0.5])
-  .entrance([16.5, 44.5])
-  .capture([22.3, 8.5])
-  .capture([21.25, 32.9])
-  .squad('north', ['rifleman', 'smg', 'gunner', 'rifleman'], [22.3, 6.75], [22.5, 12.3], [6, 12.1])
-  .squad(
-    'south',
-    ['rifleman', 'shotgun', 'smg', 'grenadier'],
-    [8.8, 38.2],
-    [21, 32.9],
-    [20.6, 29.5],
-  );
+/** House A sideways: its long side to the street, the back yard as deep as one slot allows. */
+function cottage(id: string, name: string, hedged: boolean) {
+  const o: Orientation = hedged ? 1 : 3;
+  const d = new Draft(id, name, 1, 1, 6)
+    .add(turned(floorPlanItems(HOUSE_A, [0, 0]), o, [8.4, 12.6], hedged ? [1.2, 1.6] : [1.2, 1.1]))
+    .curb();
+  if (hedged) d.hedged('w', 'e').prop('hedge', 4.4, 12, 90, 5).prop('tree_trunk', 11.6, 12);
+  else
+    d.prop('picket_fence', 4.2, 12.2, 90, 6)
+      .prop('picket_fence', 11.2, 12.2, 90, 5)
+      .prop('trash_bins', 13, 11.2);
+  return d.squad('house', ['rifleman', 'smg', 'shotgun'], hedged ? [7.6, 6.9] : [7.4, 4.2]);
+}
+
+/** A hedge on one side only: where a row of hedged gardens starts. */
+const yard = new Draft('street-yard', 'Garden with a shed', 1, 1, 6)
+  .curb()
+  .hedged('w')
+  .entrance([7.5, 0.5])
+  .prop('garden_shed', 11.5, 3)
+  .prop('tree_trunk', 4, 4)
+  .prop('tree_trunk', 9, 8)
+  .prop('hedge', 5, 6.6, 90, 4.5)
+  .prop('picnic_table', 6, 9.4)
+  .prop('picket_fence', 3.8, 12, 90, 5)
+  .prop('picket_fence', 11, 12, 90, 5)
+  .prop('trash_bins', 12.8, 6)
+  .capture([7.5, 5])
+  .squad('garden', ['rifleman', 'smg'], [11.4, 8.8]);
+
+const park = new Draft('street-park', 'Playground', 1, 1, 3)
+  .curb()
+  .entrance([7.5, 0.5])
+  .prop('playset', 4.4, 4.5)
+  .prop('tree_trunk', 10.5, 3)
+  .prop('tree_trunk', 12.6, 7)
+  .prop('tree_trunk', 2.4, 9.6)
+  .prop('tree_trunk', 8.6, 10)
+  .prop('park_bench', 4, 7.4, 270)
+  .prop('park_bench', 12.8, 4, 180)
+  .prop('picnic_table', 11.6, 10.4)
+  .prop('hedge', 4, 11.8, 90, 4.5)
+  .capture([7.4, 7])
+  .squad('park', ['rifleman', 'grenadier', 'rifleman'], [6.8, 3], [10.4, 8.4]);
+
+// Copies: lots few enough that a campaign isn't all suburb; enough ends that streets seldom stop dead.
+// From the street back to the ordinary road. Where a street stops, its half road stops 6 tiles
+// short of the corner, so only another stopping piece fits opposite.
+const STOP = 9;
+const turn = new Draft('street-turn', 'Street meets a road', 1, 1, 12)
+  .curb(0, STOP)
+  .roadNorth()
+  .prop('tree_trunk', 3, 4)
+  .prop('tree_trunk', 12, 9)
+  .prop('hedge', 3.4, 9.6, 90, 4.5)
+  .prop('hedge', 10.6, 5, 0, 4.5)
+  .prop('park_bench', 3.4, 11.8);
+const junction = new Draft('street-tee', 'A road joins a street', 1, 1, 3)
+  .curb()
+  .roadNorth()
+  .prop('tree_trunk', 3, 4)
+  .prop('tree_trunk', 12, 5)
+  .prop('picket_fence', 3, 11.6, 90, 4)
+  .prop('picket_fence', 12, 11.6, 90, 4)
+  .prop('hedge', 11.6, 8.6, 90, 4.5);
+const side = new Draft('street-side', 'A street straightens into a road', 1, 1, 12)
+  .curb(0, STOP)
+  .paint('R', 6, 6, 9, 3)
+  .paint('R', 6, 6, 3, 8)
+  .entrance([14.5, 7.5], true)
+  .prop('tree_trunk', 3, 8)
+  .prop('tree_trunk', 12, 11.4)
+  .prop('hedge', 3.4, 3.4, 90, 4.5)
+  .prop('hedge', 11, 3.6, 90, 4.5);
+function stop(id: string, name: string, hedged: boolean) {
+  const d = new Draft(id, name, 1, 1, hedged ? 14 : 20)
+    .curb(0, STOP)
+    .entrance([7.5, 0.5])
+    .prop('tree_trunk', 4, 4)
+    .prop('tree_trunk', 11.4, 6)
+    .prop('hedge', 11, 11.6, 0, 3)
+    .prop('trash_bins', 3, 11.6)
+    .prop('park_bench', 7.4, 11.4);
+  return hedged ? d.hedged('w') : d.prop('hedge', 5, 8, 90, 4.5);
+}
+
+const lots = [
+  houseA,
+  houseB,
+  houseC,
+  cottage('house-cottage', 'Small house on a street', false),
+  cottage('house-cottage-hedged', 'Small house between hedges', true),
+  yard,
+  park,
+  turn,
+  junction,
+  side,
+  stop('street-end', 'End of a street', false),
+  stop('street-end-hedged', 'End of a street, past a hedge', true),
+];
 
 // ---------------------------------------------------------------------------------------------
 // The whole warehouse.
@@ -245,7 +392,8 @@ function racks(apron: string) {
   const d = hall('depot-racks', 'Depot: storage racks', apron, true, false);
   opening(d, 6, LO, 3, 1);
   opening(d, 11, HI, 1, 1);
-  for (const y of [4, 7.1, 10.2]) d.cover('crate', [2, y, 4.5, 0.75], [8.5, y, 4.5, 0.75]);
+  for (const y of [4.4, 7.5, 10.6])
+    d.prop('storage_rack', 4.25, y, 90, 4.5).prop('storage_rack', 10.75, y, 90, 4.5);
   return d
     .entrance([7.5, 0.5])
     .entrance([11.5, 14.5])
@@ -268,9 +416,12 @@ function shop(apron: string) {
     .wall(5, 8.9, 0.25, 4.1)
     .wall(9.5, 8.9, 0.25, 4.1)
     .wall(13.75, 8.9, 0.25, 4.1);
-  d.cover('halfWall', [2, 11.4, 1.5, 0.5], [6.4, 11.4, 1.5, 0.5]);
-  d.cover('crate', [12.4, 11.6, 1.5, 0.75], [9, 3, 3, 0.75]);
-  d.cover('halfWall', [6.6, 5.6, 3.6, 1.4], [1.5, 6, 0.6, 2]); // a truck on the lift, a bench
+  d.prop('desk', 2.75, 11.6, 270)
+    .prop('desk', 7.1, 11.6, 270)
+    .prop('storage_rack', 12.4, 12, 270)
+    .prop('pallet_stack', 10.5, 3.4, 90, 3)
+    .prop('truck_on_lift', 8.4, 6.3, 0)
+    .prop('workbench', 1.8, 7, 0);
   return d
     .entrance([4.5, 0.5])
     .entrance([11.5, 14.5])
@@ -294,14 +445,11 @@ function offices(apron: string) {
     .wall(5.4, 9.8, 0.25, 3.2)
     .wall(10.4, 5, 0.25, 8)
     .wall(13.75, 5, 0.25, 8);
-  d.cover(
-    'halfWall',
-    [1.8, 7.2, 2, 0.5],
-    [1.8, 10.2, 2, 0.5],
-    [6.8, 8, 0.5, 3],
-    [8.6, 7, 0.5, 2],
-    [11.6, 8.6, 1.4, 0.8],
-  );
+  d.prop('desk', 2.8, 7.5)
+    .prop('desk', 2.8, 10.5)
+    .prop('meeting_table', 7.4, 9.6, 0)
+    .prop('filing_cabinets', 9.9, 7.6, 180)
+    .prop('front_desk', 12.3, 9);
   return d
     .entrance([7.5, 0.5])
 
@@ -323,7 +471,9 @@ function end(apron: string) {
   opening(d, HI, 8, 1, 3);
   opening(d, 4, HI, 1, 1);
   windows(d, LO, 3, 8);
-  d.cover('crate', [3, 4, 2.25, 0.75], [3, 9.5, 2.25, 1.5], [8, 6.6, 1.5, 1.5]);
+  d.prop('storage_rack', 4.1, 4.4)
+    .prop('pallet_stack', 4.1, 10.2, 90, 3)
+    .prop('pallet_stack', 8.75, 7.3);
   return d
     .cover('drum', [10.5, 11.6, 0.5, 0.5], [11.3, 11.6, 0.5, 0.5])
     .entrance([14.5, 4.5])
@@ -342,8 +492,7 @@ function corner(apron: string) {
   const d = hall('depot-corner', 'Depot: corner', apron, false, true);
   opening(d, 6, LO, 3, 1);
   opening(d, HI, 6, 1, 1);
-  d.cover('crate', [3, 5, 3, 0.75], [9.6, 9, 0.75, 3]);
-  d.cover('halfWall', [4, 9, 2.5, 0.5]);
+  d.prop('storage_rack', 4.5, 5.4).prop('storage_rack', 10, 10.5, 180).prop('workbench', 5.2, 9.2);
   return d
     .entrance([7.5, 0.5])
     .entrance([14.5, 6.5])
@@ -354,14 +503,14 @@ function tee(apron: string) {
   const d = hall('depot-hub', 'Depot: break room', apron, true, true);
   opening(d, 7, LO, 1, 1);
   windows(d, LO, 3, 11);
-  d.cover(
-    'halfWall',
-    [3, 4, 1.2, 1.2],
-    [6, 5.2, 1.2, 1.2],
-    [10.5, 4, 1.2, 1.2],
-    [4.4, 8.6, 1.2, 1.2],
-    [9.2, 8.6, 1.2, 1.2],
-  );
+  for (const [x, y] of [
+    [3.6, 4.6],
+    [6.6, 5.8],
+    [11.1, 4.6],
+    [5, 9.2],
+    [9.8, 9.2],
+  ] as const)
+    d.prop('mess_table', x, y);
   return d
     .entrance([7.5, 0.5])
     .capture([7.6, 8.2])
@@ -373,7 +522,7 @@ const chunks = ['G', 'C'].flatMap((apron) =>
 );
 
 let bad = 0;
-for (const draft of [houseA, houseB, houseC, street, warehouse, ...chunks]) {
+for (const draft of [...lots, warehouse, ...chunks]) {
   const block = draft.done();
   const problems = validateBlock(block);
   bad += problems.length;

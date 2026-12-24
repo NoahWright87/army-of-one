@@ -9,6 +9,7 @@
  * Pure TS: no DOM, no Phaser.
  */
 import { BLOCK_TUNING } from '../content/tuning';
+import { isPropKey, PROPS, type PropKey } from '../content/props';
 import type { CoverMaterial } from '../sim/world/map';
 import type { BlockItem, CellRect } from './block';
 
@@ -24,11 +25,12 @@ export interface PlanWall {
 
 /** Furniture and stores: cover you can shoot over, or `solid` for things as tall as a wall. */
 export interface PlanFixture {
-  /** What it is, for whoever draws it later ("sofa", "pallet rack"). */
+  /** What it is: a prop's name with spaces ([D245]), or part of the building ("closet"). */
   name: string;
   /** x, y, w, h in feet. */
   rect: [number, number, number, number];
-  material: CoverMaterial | 'solid';
+  /** Default: how the prop plays. */
+  material?: CoverMaterial | 'solid';
 }
 
 export interface FloorPlan {
@@ -48,6 +50,33 @@ export const CELLS_PER_FOOT = T.unitsPerFoot / BLOCK_TUNING.cellSize;
 
 /** Drops float noise, so the JSON stays readable. */
 const tidy = (n: number) => Math.round(n * 1e4) / 1e4;
+
+/**
+ * Where a piece of furniture's front points (degrees): of the ways its picture fits, the one that
+ * puts its back nearest a wall.
+ */
+function awayFromWall(prop: PropKey, [x, y, w, h]: PlanFixture['rect'], walls: PlanWall[]): number {
+  const [pw, ph] = PROPS[prop].size;
+  const square = Math.abs(w - h) < 0.3 || pw === ph;
+  const upright = pw > ph === w > h;
+  const ways = square ? [90, 270, 0, 180] : upright ? [90, 270] : [0, 180];
+  const gap = (facing: number) => {
+    const alongX = facing % 180 === 90;
+    // The back edge: north of a prop facing south, and so on.
+    const back = { 90: y, 270: y + h, 0: x, 180: x + w }[facing]!;
+    let best = Infinity;
+    for (const { from, to } of walls) {
+      if ((from[1] === to[1]) !== alongX) continue;
+      const at = alongX ? from[1] : from[0];
+      const a = alongX ? [from[0], to[0]] : [from[1], to[1]];
+      const [lo, hi] = alongX ? [x, x + w] : [y, y + h];
+      if (Math.max(...a) <= lo || Math.min(...a) >= hi) continue;
+      best = Math.min(best, Math.abs(at - back));
+    }
+    return best;
+  };
+  return ways.reduce((best, way) => (gap(way) < gap(best) ? way : best));
+}
 
 /** The plan's pieces, in tiles, with its north-west corner at `at` (tiles). */
 export function floorPlanItems(plan: FloorPlan, at: [number, number] = [0, 0]): BlockItem[] {
@@ -103,15 +132,19 @@ export function floorPlanItems(plan: FloorPlan, at: [number, number] = [0, 0]): 
       out.push({ id: id('wall'), kind: 'wall', rect: piece(cursor, length + half), priority: 0 });
   }
   for (const f of plan.fixtures) {
+    const key = f.name.replace(/ /g, '_');
+    const prop = isPropKey(key) ? key : undefined;
+    const plays = f.material ?? (prop && PROPS[prop].plays);
+    if (!plays || plays === 'none' || plays === 'hedge')
+      throw new Error(`${plan.id}: no prop called ${f.name}`);
     const base = {
       id: id(f.name.replace(/\W+/g, '-')),
       rect: rect(...f.rect),
       priority: 0 as const,
+      ...(prop ? { prop, facing: awayFromWall(prop, f.rect, plan.walls) } : {}),
     };
     out.push(
-      f.material === 'solid'
-        ? { ...base, kind: 'wall' }
-        : { ...base, kind: 'cover', material: f.material },
+      plays === 'solid' ? { ...base, kind: 'wall' } : { ...base, kind: 'cover', material: plays },
     );
   }
   for (const r of plan.roofs)

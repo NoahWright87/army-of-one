@@ -132,10 +132,7 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
   const mainland = Math.max(0, ...parts.map((p) => p.length));
   for (const part of parts) {
     if (part.length === mainland) continue;
-    const wet = part.some((i) =>
-      neighbours4(i, w, h).some((j) => ground[Math.floor(j / w)]![j % w] === 'W'),
-    );
-    if (wet) for (const i of part) walk[i] = 0;
+    for (const i of part) walk[i] = 0;
   }
   return { w, h, ground, walk, open, entrance };
 }
