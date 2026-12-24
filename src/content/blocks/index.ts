@@ -3,9 +3,28 @@
  * and added here. The `starter-*` blocks are PLACEHOLDERS written to exercise the generator;
  * the owner's blocks replace them.
  *
+ * Houses, the warehouse and the depot chunks come from `npm run gen:buildings` ([D242], [D243]).
+ *
  * To add one: drop `<id>.json` in this folder and import it below.
  */
 import { parseBlockObject, validateBlock, type BlockDef } from '../../gen/block';
+import houseA from './house-a.json';
+import houseB from './house-b.json';
+import houseC from './house-c.json';
+import houseStreet from './house-street.json';
+import warehouse from './warehouse.json';
+import depotRacks from './depot-racks.json';
+import depotShop from './depot-shop.json';
+import depotOffices from './depot-offices.json';
+import depotEnd from './depot-end.json';
+import depotCorner from './depot-corner.json';
+import depotHub from './depot-hub.json';
+import baseDepotRacks from './base-depot-racks.json';
+import baseDepotShop from './base-depot-shop.json';
+import baseDepotOffices from './base-depot-offices.json';
+import baseDepotEnd from './base-depot-end.json';
+import baseDepotCorner from './base-depot-corner.json';
+import baseDepotHub from './base-depot-hub.json';
 import starterBaseCorner from './starter-base-corner.json';
 import starterBaseGate from './starter-base-gate.json';
 import starterBaseHq from './starter-base-hq.json';
@@ -58,6 +77,23 @@ const RAW: readonly unknown[] = [
   starterRoadBend,
   starterRoadTee,
   starterRoad,
+  houseA,
+  houseB,
+  houseC,
+  houseStreet,
+  warehouse,
+  depotRacks,
+  depotShop,
+  depotOffices,
+  depotEnd,
+  depotCorner,
+  depotHub,
+  baseDepotRacks,
+  baseDepotShop,
+  baseDepotOffices,
+  baseDepotEnd,
+  baseDepotCorner,
+  baseDepotHub,
 ];
 
 /** Every official block, checked. A broken one throws at load (tests catch it first). */

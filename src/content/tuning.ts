@@ -2809,6 +2809,8 @@ export const BLOCK_TUNING = {
      * HQ's flag): you don't spawn on top of one, and a level's flags spread through it.
      */
     captureFromWayTiles: 12, // TUNE
+    /** Entries, exits and their flags keep this far from walls and water (world units). */
+    wayClearance: 24, // TUNE: a soldier's radius and a nav cell; still fits a doorway
     /** Crossings between the same two levels within this many tiles are one. */
     mergeCrossings: 24, // TUNE
     /** Border line costs: per tile drawn, and per tile of straying from the nominal line. */

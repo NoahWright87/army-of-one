@@ -1,0 +1,52 @@
+{
+  "v": 4,
+  "id": "base-depot-shop",
+  "name": "Depot: workshop (in a base)",
+  "ground": [
+    "CCCCCCCCCCCCCCC",
+    "XXXCCCXXXCXCXXX",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "XXCXXXXCXXXCXXX",
+    "CCCCCCCCCCCCCCC"
+  ],
+  "items": [
+    {"id":"roof-1","kind":"roof","rect":[0,1,15,13],"priority":0},
+    {"id":"window-2","kind":"cover","material":"window","rect":[9,1.25,1,0.5],"priority":0},
+    {"id":"window-3","kind":"cover","material":"window","rect":[11,1.25,1,0.5],"priority":0},
+    {"id":"window-4","kind":"cover","material":"window","rect":[2,13.25,1,0.5],"priority":0},
+    {"id":"window-5","kind":"cover","material":"window","rect":[7,13.25,1,0.5],"priority":0},
+    {"id":"wall-6","kind":"wall","rect":[1,8.9,1,0.25],"priority":0},
+    {"id":"wall-7","kind":"wall","rect":[3.25,8.9,3.75,0.25],"priority":0},
+    {"id":"wall-8","kind":"wall","rect":[8.25,8.9,2.25,0.25],"priority":0},
+    {"id":"wall-9","kind":"wall","rect":[11.75,8.9,2.25,0.25],"priority":0},
+    {"id":"wall-10","kind":"wall","rect":[1,8.9,0.25,4.1],"priority":0},
+    {"id":"wall-11","kind":"wall","rect":[5,8.9,0.25,4.1],"priority":0},
+    {"id":"wall-12","kind":"wall","rect":[9.5,8.9,0.25,4.1],"priority":0},
+    {"id":"wall-13","kind":"wall","rect":[13.75,8.9,0.25,4.1],"priority":0},
+    {"id":"halfWall-14","kind":"cover","material":"halfWall","rect":[2,11.4,1.5,0.5],"priority":0},
+    {"id":"halfWall-15","kind":"cover","material":"halfWall","rect":[6.4,11.4,1.5,0.5],"priority":0},
+    {"id":"crate-16","kind":"cover","material":"crate","rect":[12.4,11.6,1.5,0.75],"priority":0},
+    {"id":"crate-17","kind":"cover","material":"crate","rect":[9,3,3,0.75],"priority":0},
+    {"id":"halfWall-18","kind":"cover","material":"halfWall","rect":[6.6,5.6,3.6,1.4],"priority":0},
+    {"id":"halfWall-19","kind":"cover","material":"halfWall","rect":[1.5,6,0.6,2],"priority":0},
+    {"id":"entrance-20","kind":"entrance","at":[4.5,0.5],"priority":0},
+    {"id":"entrance-21","kind":"entrance","at":[11.5,14.5],"priority":0},
+    {"id":"capture-22","kind":"capture","at":[4.3,5.3],"priority":0},
+    {"id":"rally-23","kind":"rally","at":[4.4,4.4],"group":"shop","priority":0},
+    {"id":"rally-24","kind":"rally","at":[12,7.4],"group":"shop","priority":0},
+    {"id":"rally-25","kind":"rally","at":[7.4,10.2],"group":"shop","priority":0}
+  ],
+  "groups": [
+    {"id":"shop","units":[{"role":"rifleman","priority":1},{"role":"shotgun","priority":2},{"role":"smg","priority":3},{"role":"grenadier","priority":4}]}
+  ]
+}

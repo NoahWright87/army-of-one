@@ -1,0 +1,74 @@
+{
+  "id": "warehouse",
+  "name": "Warehouse",
+  "source": "Air Force Standard Design: Civil Engineer Squadron Shops/Warehouse Building (2018), Module D; a little shallower than drawn.",
+  "walls": [
+    {
+      "from": [0, 0],
+      "to": [226.25, 0],
+      "openings": [
+        ["door", 26.5, 4.25],
+        ["door", 173.5, 12.5],
+        ["door", 188.25, 4.25],
+        ["door", 196.5, 23.75]
+      ]
+    },
+    {
+      "from": [0, 76.25],
+      "to": [226.25, 76.25],
+      "openings": [
+        ["door", 20.25, 12.0],
+        ["door", 187.5, 4.25],
+        ["door", 207.0, 12.5]
+      ]
+    },
+    {
+      "from": [0, 0],
+      "to": [0, 76.25],
+      "openings": [
+        ["door", 27.0, 4.25],
+        ["window", 39.0, 7.0],
+        ["window", 55.0, 7.0]
+      ]
+    },
+    { "from": [226.25, 0], "to": [226.25, 76.25] },
+    { "from": [0, 32.25], "to": [35.5, 32.25], "openings": [["door", 16.0, 5.0]] },
+    { "from": [35.5, 32.25], "to": [35.5, 76.25], "openings": [["door", 9.5, 5.0]] },
+    {
+      "from": [22.0, 32.25],
+      "to": [22.0, 71.75],
+      "openings": [
+        ["door", 6.75, 4.25],
+        ["door", 30.25, 5.0]
+      ]
+    },
+    { "from": [22.0, 44.75], "to": [35.5, 44.75] },
+    { "from": [22.0, 58.25], "to": [35.5, 58.25], "openings": [["door", 5.25, 5.75]] }
+  ],
+  "fixtures": [
+    { "name": "desk", "rect": [2.25, 39.0, 12.5, 2.5], "material": "halfWall" },
+    { "name": "desk", "rect": [2.25, 51.5, 12.5, 2.5], "material": "halfWall" },
+    { "name": "desk", "rect": [2.25, 63.75, 12.5, 2.5], "material": "halfWall" },
+    { "name": "counter", "rect": [24.5, 35.5, 7.0, 1.75], "material": "halfWall" },
+    { "name": "bulk stock", "rect": [180.5, 21.25, 14.25, 6.5], "material": "crate" },
+    { "name": "bulk stock", "rect": [180.5, 39.0, 14.25, 6.5], "material": "crate" },
+    { "name": "bulk stock", "rect": [203.5, 49.75, 12.5, 6.5], "material": "crate" },
+    { "name": "racks", "rect": [47.5, 10.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [111.75, 10.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [47.5, 14.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [111.75, 14.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [47.5, 28.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [111.75, 28.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [47.5, 32.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [111.75, 32.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [47.5, 46.5, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [111.75, 46.5, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [47.5, 50.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [111.75, 50.25, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [47.5, 63.75, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [111.75, 63.75, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [47.5, 67.75, 55.0, 2.25], "material": "crate" },
+    { "name": "racks", "rect": [111.75, 67.75, 55.0, 2.25], "material": "crate" }
+  ],
+  "roofs": [[-0.5, -0.5, 227.25, 77.25]]
+}

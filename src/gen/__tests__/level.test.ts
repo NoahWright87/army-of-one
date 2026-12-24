@@ -151,11 +151,17 @@ describe('generateLevel', () => {
       lvl.cells.forEach((row, r) =>
         row.forEach((c, col) => {
           // A seam between two blocks that both fitted exactly must match.
-          if (c.fit !== 'exact') return;
-          if (r > 0 && lvl.cells[r - 1]![col]!.fit === 'exact') {
+          // (Big blocks' seams, slice by slice: `world.test.ts`.)
+          const big = (id: string) =>
+            OFFICIAL_BLOCKS.find((x) => x.id === id)!.ground.length > 15 ||
+            OFFICIAL_BLOCKS.find((x) => x.id === id)!.ground[0]!.length > 15;
+          if (c.fit !== 'exact' || big(c.blockId)) return;
+          const up = lvl.cells[r - 1]?.[col];
+          const left = row[col - 1];
+          if (up && !big(up.blockId) && lvl.cells[r - 1]![col]!.fit === 'exact') {
             expect(edgesMatch(sides[r]![col]!.n, sides[r - 1]![col]!.s)).toBe(true);
           }
-          if (col > 0 && row[col - 1]!.fit === 'exact') {
+          if (left && !big(left.blockId) && row[col - 1]!.fit === 'exact') {
             expect(edgesMatch(sides[r]![col]!.w, sides[r]![col - 1]!.e)).toBe(true);
           }
         }),

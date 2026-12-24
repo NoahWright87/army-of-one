@@ -1390,6 +1390,13 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   included.
 - **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a
   stand-in until loadouts shape enemy composition properly ([Q79]). Grenadiers still throw most.
+- **[D242] Houses are part of the campaign, on their street.** (Owner, 2026-12.) Each floor plan is
+  a map piece that includes a straight road along the front of the house, so houses turn up along
+  roads and you fight through neighborhoods. Bigger pieces go in first and small ones fill in, as
+  before ([D163]). The 4 × 4 limit on pieces may be raised if a building needs it (none has yet).
+- **[D243] Military buildings come from the Air Force's standard designs, in chunks.** (Owner,
+  2026-12.) Where it makes sense a building is cut into pieces whose edges line up, so random maps
+  sometimes grow a huge one. An open end only fits another open end of the same hall.
 
 ## Platform & process
 
@@ -1481,13 +1488,15 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
 - **[Q78] (Resolved: [D241].)** Should ordinary enemies carry grenades?
-- **[Q80] Buildings from real floor plans (2026-12, proof of concept).** The owner's idea: use real
-  first floors as the bones of maps. Built as first guesses: `?mission=suburb` (hidden, not in the
-  campaign), rooms about 20 % larger than life with doors at least 4 ft wide, doors always open,
-  stairs and closets solid, furniture as half walls. Open: (1) should houses join the campaign's
-  random levels (as big blocks), or stay hand-made missions? (2) furniture and house floors need
-  art (sofas and beds look like concrete now); (3) should doors open and shut? (4) next up:
-  offices and warehouses as military buildings.
+- **[Q80] Buildings from real floor plans: details ([D242], [D243]).** First guesses: rooms about
+  20 % larger than life with doors at least 4 ft wide, doors always open, stairs and closets solid,
+  furniture as half walls. Open: (1) furniture and house floors need art (sofas and beds look like
+  concrete now); (2) should doors open and shut? (3) how common should buildings be? Each house is
+  capped at 3 or 4 per campaign, the two-sided street at 3, the big warehouse at 2; depot halls are
+  as likely as any small piece. (4) New blocks change what an existing campaign
+  seed grows into. (5) Found on the way: campaign levels used to lose every piece of placed cover
+  (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
+  play with more cover than before: is the difficulty still right?
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.

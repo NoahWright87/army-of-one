@@ -1,0 +1,41 @@
+{
+  "v": 4,
+  "id": "base-depot-end",
+  "name": "Depot: loading end (in a base)",
+  "ground": [
+    "CCCCCCCCCCCCCCC",
+    "XXXCXXXXCXXXXXC",
+    "CCCCCCCCCCCCCXC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCXC",
+    "CCCCCCCCCCCCCXC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCXC",
+    "CCCCCCCCCCCCCXC",
+    "XXXXCXXXXXXXXXC",
+    "CCCCCCCCCCCCCCC"
+  ],
+  "items": [
+    {"id":"roof-1","kind":"roof","rect":[0,1,14,13],"priority":0},
+    {"id":"window-2","kind":"cover","material":"window","rect":[3,1.25,1,0.5],"priority":0},
+    {"id":"window-3","kind":"cover","material":"window","rect":[8,1.25,1,0.5],"priority":0},
+    {"id":"crate-4","kind":"cover","material":"crate","rect":[3,4,2.25,0.75],"priority":0},
+    {"id":"crate-5","kind":"cover","material":"crate","rect":[3,9.5,2.25,1.5],"priority":0},
+    {"id":"crate-6","kind":"cover","material":"crate","rect":[8,6.6,1.5,1.5],"priority":0},
+    {"id":"drum-7","kind":"cover","material":"drum","rect":[10.5,11.6,0.5,0.5],"priority":0},
+    {"id":"drum-8","kind":"cover","material":"drum","rect":[11.3,11.6,0.5,0.5],"priority":0},
+    {"id":"entrance-9","kind":"entrance","at":[14.5,4.5],"priority":0},
+    {"id":"entrance-10","kind":"entrance","at":[14.5,9.5],"priority":0},
+    {"id":"capture-11","kind":"capture","at":[6.6,5.6],"priority":0},
+    {"id":"rally-12","kind":"rally","at":[6.6,4.4],"group":"dock","priority":0},
+    {"id":"rally-13","kind":"rally","at":[10.8,9.4],"group":"dock","priority":0},
+    {"id":"rally-14","kind":"rally","at":[6,11.4],"group":"dock","priority":0}
+  ],
+  "groups": [
+    {"id":"dock","units":[{"role":"rifleman","priority":1},{"role":"gunner","priority":2},{"role":"rifleman","priority":3},{"role":"grenadier","priority":4}]}
+  ]
+}

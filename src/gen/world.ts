@@ -23,6 +23,7 @@ import {
   breachPockets,
   bridgeIslands,
   carveBoard,
+  fillGaps,
   type BoardTiles,
   type CarvedLevel,
   type Crossing,
@@ -110,11 +111,12 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
   const topBand = Math.max(0, ...carving.levels.map((l) => l.band));
   const n = carving.levels.length;
   const climates = climatesForRegions(tiles.ground, tiles.w, owner, n);
+  const filled = fillGaps(owner, tiles.w, tiles.h, BLOCK_TUNING.carve.gapFill);
   const levels: WorldLevel[] = carving.levels.map((lv) => {
     let maxBudget = 0;
     for (let br = 0; br < rows; br++) {
       for (let bc = 0; bc < cols; bc++) {
-        const clipped = clipBlock(grid, owner, tiles.w, br, bc, lv.index);
+        const clipped = clipBlock(grid, owner, tiles.w, br, bc, lv.index, filled);
         if (clipped) maxBudget += blockTotalCost(clipped);
       }
     }

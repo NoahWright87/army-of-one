@@ -1,0 +1,40 @@
+{
+  "v": 4,
+  "id": "base-depot-racks",
+  "name": "Depot: storage racks (in a base)",
+  "ground": [
+    "CCCCCCCCCCCCCCC",
+    "XXXXXXCCCXXXXXX",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "CCCCCCCCCCCCCCC",
+    "XXXXXXXXXXXCXXX",
+    "CCCCCCCCCCCCCCC"
+  ],
+  "items": [
+    {"id":"roof-1","kind":"roof","rect":[0,1,15,13],"priority":0},
+    {"id":"crate-2","kind":"cover","material":"crate","rect":[2,4,4.5,0.75],"priority":0},
+    {"id":"crate-3","kind":"cover","material":"crate","rect":[8.5,4,4.5,0.75],"priority":0},
+    {"id":"crate-4","kind":"cover","material":"crate","rect":[2,7.1,4.5,0.75],"priority":0},
+    {"id":"crate-5","kind":"cover","material":"crate","rect":[8.5,7.1,4.5,0.75],"priority":0},
+    {"id":"crate-6","kind":"cover","material":"crate","rect":[2,10.2,4.5,0.75],"priority":0},
+    {"id":"crate-7","kind":"cover","material":"crate","rect":[8.5,10.2,4.5,0.75],"priority":0},
+    {"id":"entrance-8","kind":"entrance","at":[7.5,0.5],"priority":0},
+    {"id":"entrance-9","kind":"entrance","at":[11.5,14.5],"priority":0},
+    {"id":"capture-10","kind":"capture","at":[7.5,9],"priority":0},
+    {"id":"rally-11","kind":"rally","at":[7.5,6],"group":"stores","priority":0},
+    {"id":"rally-12","kind":"rally","at":[4,9],"group":"stores","priority":0},
+    {"id":"rally-13","kind":"rally","at":[11.5,5.8],"group":"stores","priority":0}
+  ],
+  "groups": [
+    {"id":"stores","units":[{"role":"rifleman","priority":1},{"role":"smg","priority":2},{"role":"rifleman","priority":3},{"role":"gunner","priority":4}]}
+  ]
+}

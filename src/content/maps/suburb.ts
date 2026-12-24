@@ -1,5 +1,5 @@
 import { BLOCK_VERSION, type BlockDef, type BlockItem } from '../../gen/block';
-import { floorPlanItems } from '../../gen/floorplan';
+import { floorPlanItems, pave } from '../../gen/floorplan';
 import { scenarioContent } from '../../gen/scenario';
 import type { MapDef } from '../../sim/world/map';
 import { HOUSE_A, HOUSE_B, HOUSE_C } from '../floorplans';
@@ -35,16 +35,6 @@ const ground = Array.from({ length: ROWS }, (_, y) =>
     return 'G';
   }).join(''),
 );
-
-/** Floors: every tile a roof reaches well into is concrete, so no lawn shows indoors. */
-function pave(rows: string[], items: readonly BlockItem[]): string[] {
-  const roofs = items.flatMap((i) => (i.kind === 'roof' ? [i.rect] : []));
-  const overlap = (a: number, len: number, cell: number) =>
-    Math.min(a + len, cell + 1) - Math.max(a, cell);
-  const indoors = (x: number, y: number) =>
-    roofs.some(([rx, ry, w, h]) => overlap(rx, w, x) > 0.2 && overlap(ry, h, y) > 0.2);
-  return rows.map((row, y) => [...row].map((c, x) => (indoors(x, y) ? 'C' : c)).join(''));
-}
 
 const fence = (id: string, x: number, y: number, w: number, h: number): BlockItem => ({
   id,

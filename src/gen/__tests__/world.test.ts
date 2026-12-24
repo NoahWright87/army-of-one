@@ -22,7 +22,7 @@ describe('generateWorld ([D101], [D102])', () => {
     const a = generateWorld(OFFICIAL_BLOCKS, { seed: 4 });
     expect(key(generateWorld(OFFICIAL_BLOCKS, { seed: 4 }))).toBe(key(a));
     expect(key(generateWorld(OFFICIAL_BLOCKS, { seed: 5 }))).not.toBe(key(a));
-  });
+  }, 20_000); // whole worlds: slower on CI
 
   it('grows from the HQ (top row) and the start (bottom row), and carves every block into one level', () => {
     for (let seed = 1; seed <= 6; seed++) {
@@ -60,8 +60,11 @@ describe('generateWorld ([D101], [D102])', () => {
         const up = w.grid[r - 1]?.[c];
         const left = row[c - 1];
         // A seam between two blocks that both fitted exactly must match.
-        if (up?.fit === 'exact') expect(edgesMatch(g.edges.n, up.edges.s)).toBe(true);
-        if (left?.fit === 'exact') expect(edgesMatch(g.edges.w, left.edges.e)).toBe(true);
+        // (Not the seams inside one big block.)
+        const same = (o?: typeof g) => !!g.big && g.big.id === o?.big?.id;
+        if (up?.fit === 'exact' && !same(up)) expect(edgesMatch(g.edges.n, up.edges.s)).toBe(true);
+        if (left?.fit === 'exact' && !same(left))
+          expect(edgesMatch(g.edges.w, left.edges.e)).toBe(true);
       }),
     );
   });
@@ -268,7 +271,9 @@ describe('carving by terrain ([D107]–[D110])', () => {
 });
 
 describe('islands, pockets, exit spawns ([D108], [D111])', () => {
-  const w = generateWorld(OFFICIAL_BLOCKS, { seed: 774454002 });
+  // The blocks this seed was found with: a bigger pool grows another board.
+  const starters = OFFICIAL_BLOCKS.filter((b) => b.id.startsWith('starter-'));
+  const w = generateWorld(starters, { seed: 774454002 });
 
   it('a walled yard entered from the start edge belongs to a level', () => {
     // Seed 774454002: a base yard on the south edge, walled off from both neighbours.

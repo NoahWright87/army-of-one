@@ -198,9 +198,9 @@ export const INWARD: Readonly<Record<Side, number>> = {
 
 /**
  * Generated maps' layout revision (`MapDef.rev`): saved battles from another revision are
- * dropped, not replayed onto different ground. 1: roofs. 2–3: (PHASE23) entrances, spaced capture points.
+ * dropped, not replayed onto different ground. 1: roofs. 2–3: (PHASE23) entrances, spaced capture points. 5: buildings, and cover kept in campaign levels.
  */
-export const GENERATED_MAP_REV = 4;
+export const GENERATED_MAP_REV = 5;
 
 /** Everything a map collects from its blocks. */
 export interface Content {

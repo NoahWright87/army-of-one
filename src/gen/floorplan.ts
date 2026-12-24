@@ -118,3 +118,15 @@ export function floorPlanItems(plan: FloorPlan, at: [number, number] = [0, 0]): 
     out.push({ id: id('roof'), kind: 'roof', rect: rect(...r), priority: 0 });
   return out;
 }
+
+/** Floors: every tile a roof reaches well into is concrete, so no lawn shows indoors (painted walls and roads stay). */
+export function pave(rows: string[], items: readonly BlockItem[]): string[] {
+  const roofs = items.flatMap((i) => (i.kind === 'roof' ? [i.rect] : []));
+  const overlap = (a: number, len: number, cell: number) =>
+    Math.min(a + len, cell + 1) - Math.max(a, cell);
+  const indoors = (x: number, y: number) =>
+    roofs.some(([rx, ry, w, h]) => overlap(rx, w, x) > 0.2 && overlap(ry, h, y) > 0.2);
+  return rows.map((row, y) =>
+    [...row].map((c, x) => (c !== 'X' && c !== 'R' && indoors(x, y) ? 'C' : c)).join(''),
+  );
+}

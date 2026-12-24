@@ -7,7 +7,9 @@ import type { FloorPlan } from '../../gen/floorplan';
 import houseA from './house-a.json';
 import houseB from './house-b.json';
 import houseC from './house-c.json';
+import warehouse from './warehouse.json';
 
 export const HOUSE_A = houseA as unknown as FloorPlan;
 export const HOUSE_B = houseB as unknown as FloorPlan;
 export const HOUSE_C = houseC as unknown as FloorPlan;
+export const WAREHOUSE = warehouse as unknown as FloorPlan;
