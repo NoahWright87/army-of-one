@@ -284,6 +284,8 @@ export interface MapDef {
   scenery?: { image: ImageKey; rect: Rect }[];
   /** [D256] HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
   stations?: { id: string; station: string; rect: Rect }[];
+  /** [D257] Friendly NPCs (HQ life): drawn only, never simulated. `to` in world units. */
+  npcs?: { id: string; npc: string; at: Vec2; to?: Vec2; facing: number }[];
   /** ([D251]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
   props?: PropPicture[];
   ladders?: LadderDef[];

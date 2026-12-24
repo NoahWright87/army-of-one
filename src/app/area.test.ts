@@ -35,8 +35,10 @@ describe('HQ areas', () => {
     }
     const range = scenarioContent(HQ_DOCS.range, 'hq-range');
     expect(range.spawnPoints.map((s) => s.nameKey)).toEqual(
-      expect.arrayContaining(['hq.spawn.vehicles', 'hq.spawn.indoor', 'hq.spawn.longGuns']),
+      expect.arrayContaining(['hq.spawn.indoor', 'hq.spawn.longGuns']),
     );
+    const vehicles = scenarioContent(HQ_DOCS.vehicles, 'hq-vehicles');
+    expect(vehicles.spawnPoints.map((s) => s.nameKey)).toContain('hq.spawn.vehicles');
   });
 
   it('every ladder in the HQ climbs all the way up', () => {

@@ -51,7 +51,11 @@ export interface TruckStatus {
 
 /** HQ areas run without the AI and without money. */
 export function areaTuning(base: Tuning): Tuning {
-  return withTuning(base, { ai: { enabled: false }, economy: { enabled: false } });
+  return withTuning(base, {
+    ai: { enabled: false },
+    economy: { enabled: false },
+    vision: { enabled: false }, // no fog of war at home
+  });
 }
 
 /** The truck's bed: where you climb in (its station rect). */
@@ -62,7 +66,7 @@ export function truckRect(map: MapDef): Rect | null {
 export class AreaDriver implements SessionDriver {
   readonly world: World;
   readonly liveId: SoldierId;
-  readonly cameraHome: Vec2;
+  cameraHome: Vec2;
   ended = false;
   /** In the truck's bed: no input; you ride along when it drives off. */
   boarded = false;
@@ -82,12 +86,18 @@ export class AreaDriver implements SessionDriver {
     private readonly onBoard: () => void,
     private readonly canBoard: () => boolean = () => true,
     private readonly crew: TruckCrew | null = null,
+    /** [D257] Walked in from a neighbouring area: start here instead of the spawn. */
+    start?: Vec2,
   ) {
     this.world = createWorld(map, areaTuning(base));
     const sp = map.spawnPoints.find((s) => s.kind === 'initial') ?? map.spawnPoints[0]!;
     this.home = { position: { ...sp.position }, facing: sp.facing };
     this.cameraHome = { ...sp.position };
     this.liveId = spawnSoldier(this.world, sp.id, { roleId: 'rifleman' });
+    if (start) {
+      resetSoldier(this.world, this.liveId, { position: { ...start }, facing: sp.facing });
+      this.cameraHome = { ...start };
+    }
     this.current = getView(this.world);
   }
 

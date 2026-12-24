@@ -6,7 +6,7 @@
  * with the campaign's camera flight (`CampaignFlight`) and the page takes over in place. Leaving
  * it ("← HQ") flies back out.
  */
-import { HQ_AREAS, HQ_BOARD, HQ_ROADS, type HqArea, type HqRect } from '../content/hq-areas';
+import { HQ_AREAS, HQ_BOARD, type HqArea, type HqRect } from '../content/hq-areas';
 import { HQ_DOCS, type HqDocId } from '../content/hq';
 import { BASIC_TRAINING } from '../content/maps/basic-training';
 import { scenarioContent } from '../gen/scenario';
@@ -14,8 +14,10 @@ import { str } from '../content/strings';
 import { CAMPAIGN_CAMERA, HQ_OVERVIEW } from '../content/tuning';
 import type { MapDef } from '../sim/world/map';
 import { el } from '../ui/dom';
+import { assetUrl } from '../render/assets/asset-urls';
 import { drawMapSketch } from '../ui/worldmap/map-draw';
 import { BT_DONE_KEY, BT_SENT_KEY } from './basic-training';
+import { areaUrl, hqAreaUrl } from './hq-url';
 import { animate, CampaignFlight, type FlightTarget } from './campaign-flight';
 import type { CampaignBattleFrame } from './campaign-frame';
 
@@ -29,12 +31,15 @@ export function areaMap(area: HqArea): MapDef {
 const CSS = `
 .aoo-hq { position: fixed; inset: 0; background: #0d1014; color: #e7e9ec;
   font: 14px/1.4 system-ui, sans-serif; overflow: hidden; user-select: none; }
-.aoo-hq .stage { position: absolute; inset: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.aoo-hq .stage { position: absolute; inset: var(--hq-head) 0 0 0; overflow: auto;
+  -webkit-overflow-scrolling: touch; }
 .aoo-hq canvas.board { display: block; cursor: pointer; touch-action: pan-x pan-y; }
-.aoo-hq .title { position: absolute; left: 12px; top: max(10px, env(safe-area-inset-top));
-  pointer-events: none; background: #0d1014d8; border-radius: 8px; padding: 4px 10px; }
-.aoo-hq .title h1 { margin: 0; font-size: 20px; color: #ffd34d; letter-spacing: .06em;
-  text-transform: uppercase; }
+.aoo-hq { --hq-head: calc(64px + env(safe-area-inset-top)); }
+.aoo-hq header.logo { position: absolute; left: 0; right: 0; top: 0; height: var(--hq-head);
+  box-sizing: border-box; padding-top: env(safe-area-inset-top); display: flex;
+  align-items: center; justify-content: center; background: #0d1014;
+  border-bottom: 1px solid #262c33; }
+.aoo-hq header.logo img { height: 52px; max-width: calc(100% - 24px); object-fit: contain; }
 .aoo-hq .edge { position: absolute; top: 50%; transform: translateY(-50%); min-height: 44px;
   padding: 0 12px; border-radius: 8px; border: 1px solid #39414a; background: #0d1014e8;
   color: #e7e9ec; font: 800 13px system-ui, sans-serif; cursor: pointer; }
@@ -65,18 +70,6 @@ function firstVisit(): boolean {
   if (s.getItem(BT_DONE_KEY) === '1' || s.getItem(BT_SENT_KEY) === '1') return false;
   s.setItem(BT_SENT_KEY, '1');
   return true;
-}
-
-/** The page an area opens (`dev` kept); `framed` marks it as shown inside the overview. */
-export function areaUrl(area: HqArea, href = window.location.href, framed = false): string {
-  const u = new URL(href);
-  const dev = u.searchParams.get('dev');
-  u.search = '';
-  if (dev) u.searchParams.set('dev', dev);
-  for (const [k, v] of Object.entries(area.query)) u.searchParams.set(k, v);
-  if (framed) u.searchParams.set('from', 'hq');
-  u.hash = '';
-  return u.toString();
 }
 
 /** The overview page's own URL (`dev` kept). */
@@ -126,7 +119,7 @@ export function areaAt(x: number, y: number): HqArea | undefined {
 export function startHqOverview(host: HTMLElement): void {
   const training = HQ_AREAS.find((a) => a.id === 'training');
   if (training && firstVisit()) {
-    window.location.replace(areaUrl(training));
+    window.location.replace(areaUrl(training, window.location.href));
     return;
   }
   document.title = str('title.name');
@@ -139,8 +132,12 @@ export function startHqOverview(host: HTMLElement): void {
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', str('hq.tagline'));
   const terrain = el('canvas');
-  const title = el('div', 'title');
-  title.append(el('h1', undefined, str('title.name')));
+  // [D257] The logo above the board, its own thing (a placeholder plate until the real one).
+  const title = el('header', 'logo');
+  const logo = el('img');
+  logo.src = assetUrl('hq_logo');
+  logo.alt = str('title.name');
+  title.append(logo);
   const info = el('div', 'info');
   info.hidden = true;
   // Keyboard and screen readers: one button per area (visually hidden, over the board).
@@ -173,13 +170,13 @@ export function startHqOverview(host: HTMLElement): void {
       x: (stage.scrollLeft + stage.clientWidth / 2) / Math.max(k, 1e-9),
       y: (stage.scrollTop + stage.clientHeight / 2) / Math.max(k, 1e-9),
     };
-    k = boardScale(innerWidth, innerHeight);
+    k = boardScale(stage.clientWidth, stage.clientHeight);
     const w = HQ_BOARD.w * k;
     const h = HQ_BOARD.h * k;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
     // Centred when it fits; otherwise start on the middle of the base and keep the view on resize.
-    canvas.style.margin = `${Math.max(0, (innerHeight - h) / 2)}px ${Math.max(0, (innerWidth - w) / 2)}px`;
+    canvas.style.margin = `${Math.max(0, (stage.clientHeight - h) / 2)}px ${Math.max(0, (stage.clientWidth - w) / 2)}px`;
     const at = first ? { x: HQ_BOARD.w / 2, y: HQ_BOARD.h / 2 } : centre;
     stage.scrollLeft = at.x * k - stage.clientWidth / 2;
     stage.scrollTop = at.y * k - stage.clientHeight / 2;
@@ -192,9 +189,6 @@ export function startHqOverview(host: HTMLElement): void {
     t.setTransform(dpr, 0, 0, dpr, 0, 0);
     t.fillStyle = '#1a2117';
     t.fillRect(0, 0, w, h);
-    // Roads between the maps (placeholder art).
-    t.fillStyle = '#4a4740';
-    for (const r of HQ_ROADS) t.fillRect(r.x * k, r.y * k, r.w * k, r.h * k);
     for (const area of HQ_AREAS) {
       t.save();
       t.translate(area.rect.x * k, area.rect.y * k);
@@ -333,12 +327,19 @@ export function startHqOverview(host: HTMLElement): void {
     };
   }
 
-  function enter(area: HqArea, flyIn: boolean): void {
+  /**
+   * Opens `area`. `walkedFrom`: arriving on foot from a crossing at that board point, so the page
+   * starts there and replaces the area you left in the history (Back still goes to the board).
+   */
+  function enter(area: HqArea, flyIn: boolean, walkedFrom?: { x: number; y: number }): void {
     if (frame) return;
     info.hidden = true;
     const target = flightTarget(area, k);
-    const url = areaUrl(area, window.location.href, true);
-    if (flyIn) history.pushState({ hq: area.id }, '', url);
+    const url = walkedFrom
+      ? hqAreaUrl(area, walkedFrom, window.location.href, true)
+      : areaUrl(area, window.location.href, true);
+    if (walkedFrom) history.replaceState({ hq: area.id }, '', url);
+    else if (flyIn) history.pushState({ hq: area.id }, '', url);
     const page = document.createElement('iframe') as CampaignBattleFrame;
     page.title = str(area.nameKey);
     page.style.cssText =
@@ -381,6 +382,25 @@ export function startHqOverview(host: HTMLElement): void {
           page.inert = false;
           page.contentWindow?.focus();
           resume();
+        })();
+      },
+      walkTo: (areaId, crossing, projection) => {
+        const next = HQ_AREAS.find((a) => a.id === areaId);
+        if (!next || returning || frame !== page) return;
+        returning = true;
+        page.inert = true;
+        void (async () => {
+          // A short hop: out of this area far enough to see the next, then into it.
+          if (projection) {
+            flight?.remove();
+            flight = new CampaignFlight(board(), host);
+            flight.register(projection);
+            await flight.move(flightTarget(area, k), page, false);
+          }
+          if (frame !== page) return;
+          cleanup();
+          picked = null;
+          enter(next, true, crossing);
         })();
       },
       returnToMap: (projection) => {

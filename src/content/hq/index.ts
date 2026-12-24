@@ -4,7 +4,9 @@
  * Download JSON, and drop it back in this folder under the same name.
  *
  * Each map's size is its slot on the HQ overview board (`src/content/hq-areas.ts`): keep the
- * size when editing so the outlines still line up. Basic training is its own map
+ * size when editing so the outlines still line up. The roads are part of the maps: where one
+ * leaves a map's edge it should meet a road on the neighbour's, and an **entrance** there lets
+ * you walk across (`hqWalkTarget`). Basic training is its own map
  * (`maps/basic-training.ts`).
  */
 import { parseBlockObject, validateBlock, type BlockDef } from '../../gen/block';
@@ -12,6 +14,7 @@ import command from './hq-command.json';
 import lab from './hq-lab.json';
 import range from './hq-range.json';
 import records from './hq-records.json';
+import vehicles from './hq-vehicles.json';
 
 function load(raw: unknown): BlockDef {
   const res = parseBlockObject(raw);
@@ -28,6 +31,7 @@ export const HQ_DOCS = {
   records: load(records),
   lab: load(lab),
   range: load(range),
+  vehicles: load(vehicles),
 } as const;
 
 export type HqDocId = keyof typeof HQ_DOCS;

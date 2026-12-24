@@ -1,0 +1,216 @@
+{
+  "v": 4,
+  "id": "hq-vehicles",
+  "name": "HQ: Vehicle range",
+  "kind": "scenario",
+  "ground": [
+    "RRRHHHHHHHHHHHHHHHHHHHHRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "RRRHHHHHHHHHHHHHHHHHHHHRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "RRRHHHHHHHHHHHHHHHHHHHHRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "RRRHHHHHHHHHHHHHHHHHHHHRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "RRRHHHHHHHHHHHHHHHHHHHHRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "RRRHHHHHHHHHHHHHHHHHHHHRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "HHHHHHHHHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHHHHHHHHH",
+    "HHHHHHHHHHHHHHHHHHHHHHRRRRHHHHHHHHHHHHHHHHHHHHHH"
+  ],
+  "items": [
+    {
+      "id": "tank_hulk-1",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [6.5, 3.5, 3, 5.5],
+      "prop": "tank_hulk"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [7.7, 9.7, 0.6, 0.6],
+      "hp": 2500,
+      "id": "target-2"
+    },
+    {
+      "id": "tank_hulk-3",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [22.5, 1.5, 3, 5.5],
+      "prop": "tank_hulk"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [23.7, 7.7, 0.6, 0.6],
+      "hp": 2500,
+      "id": "target-4"
+    },
+    {
+      "id": "tank_hulk-5",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [38.5, 4.5, 3, 5.5],
+      "prop": "tank_hulk"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [39.7, 10.7, 0.6, 0.6],
+      "hp": 2500,
+      "id": "target-6"
+    },
+    {
+      "id": "tank_hulk-7",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [13.5, 11.5, 3, 5.5],
+      "prop": "tank_hulk"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [14.7, 17.7, 0.6, 0.6],
+      "hp": 2500,
+      "id": "target-8"
+    },
+    {
+      "id": "tank_hulk-9",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [31.5, 12.5, 3, 5.5],
+      "prop": "tank_hulk"
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "rect": [32.7, 18.7, 0.6, 0.6],
+      "hp": 2500,
+      "id": "target-10"
+    },
+    {
+      "id": "jersey_barrier-11",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [5, 22, 2.5, 0.5],
+      "material": "halfWall",
+      "prop": "jersey_barrier"
+    },
+    {
+      "id": "jersey_barrier-12",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [19, 24, 2.5, 0.5],
+      "material": "halfWall",
+      "prop": "jersey_barrier"
+    },
+    {
+      "id": "jersey_barrier-13",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [35, 22, 2.5, 0.5],
+      "material": "halfWall",
+      "prop": "jersey_barrier"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [12, 28, 3, 0.4],
+      "id": "cover-14"
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [30, 28, 3, 0.3],
+      "id": "cover-15"
+    },
+    {
+      "id": "parked_jeep-16",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [3.5, 37.5, 1.5, 3],
+      "material": "halfWall",
+      "prop": "parked_jeep"
+    },
+    {
+      "id": "parked_jeep-17",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [7.5, 37.5, 1.5, 3],
+      "material": "halfWall",
+      "prop": "parked_jeep"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "mechanic",
+      "at": [6, 37.5],
+      "facing": 90,
+      "id": "npc-18"
+    },
+    {
+      "id": "guard_booth-19",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [29.5, 39, 1.5, 1.5],
+      "prop": "guard_booth"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "guard",
+      "at": [27, 40],
+      "facing": 180,
+      "id": "npc-20"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "patrol",
+      "at": [2, 35.5],
+      "to": [46, 35.5],
+      "id": "npc-21"
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "at": [24, 40],
+      "name": "hq.spawn.vehicles",
+      "id": "spawn-vehicles"
+    }
+  ],
+  "groups": []
+}

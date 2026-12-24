@@ -226,6 +226,7 @@ export interface Content {
   props: PropPicture[];
   objectives: ObjectiveDef[];
   stations: NonNullable<MapDef['stations']>;
+  npcs: NonNullable<MapDef['npcs']>;
 }
 
 export function emptyContent(): Content {
@@ -249,6 +250,7 @@ export function emptyContent(): Content {
     props: [],
     objectives: [],
     stations: [],
+    npcs: [],
   };
 }
 
@@ -257,7 +259,15 @@ export function extraContent(
   acc: Content,
 ): Pick<
   MapDef,
-  'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'props' | 'objectives' | 'roofs' | 'stations'
+  | 'raisedGround'
+  | 'groundMist'
+  | 'ladders'
+  | 'scenery'
+  | 'props'
+  | 'objectives'
+  | 'roofs'
+  | 'stations'
+  | 'npcs'
 > {
   return {
     ...(acc.roofs.length ? { roofs: acc.roofs } : {}),
@@ -268,6 +278,7 @@ export function extraContent(
     ...(acc.props.length ? { props: acc.props } : {}),
     ...(acc.objectives.length ? { objectives: acc.objectives } : {}),
     ...(acc.stations.length ? { stations: acc.stations } : {}),
+    ...(acc.npcs.length ? { npcs: acc.npcs } : {}),
   };
 }
 
@@ -355,6 +366,15 @@ export function addBlockContent(
           break;
         case 'station':
           acc.stations.push({ id: id(it.id), station: it.station, rect: rect(it.rect) });
+          break;
+        case 'npc':
+          acc.npcs.push({
+            id: id(it.id),
+            npc: it.npc,
+            at: pt(it.at),
+            ...(it.to ? { to: pt(it.to) } : {}),
+            facing: ((it.facing ?? 0) * Math.PI) / 180,
+          });
           break;
         case 'ladder': {
           const r = rect(it.rect);

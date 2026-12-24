@@ -21,6 +21,7 @@ import { isImageKey, type ImageKey } from '../content/assets';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
 import { STATION_IDS, type StationId } from '../content/hq-stations';
+import { isNpcKey, type NpcKey } from '../content/npcs';
 import type { ArrivalKind, CoverMaterial, SpawnArrival } from '../sim/world/map';
 
 /**
@@ -105,6 +106,11 @@ export type BlockItem =
   | (ItemBase & { kind: 'prop'; rect: CellRect; image: ImageKey })
   /** [D256] HQ furniture you use (campaign table, projector…): `STATIONS` in content. */
   | (ItemBase & { kind: 'station'; rect: CellRect; station: StationId })
+  /**
+   * [D257] A friendly NPC (HQ life): drawn only, never in the sim. `to`: where a jogger or walker
+   * turns back, or what a shooter fires at (cells).
+   */
+  | (ItemBase & { kind: 'npc'; at: CellPoint; npc: NpcKey; to?: CellPoint; facing?: number })
   /** A practice target: shot down, never part of winning. */
   | (ItemBase & { kind: 'target'; rect: CellRect; hp?: number })
   /** A scenario's starting spawn (the player deploys here). Blocks don't use them. */
@@ -208,6 +214,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'objective', shape: 'point' },
   { kind: 'spawn', shape: 'point' },
   { kind: 'entrance', shape: 'point' },
+  { kind: 'npc', shape: 'point' },
 ];
 
 /** Kinds that are always priority 0 ([D85]: capture points and objectives always spawn). */
@@ -225,6 +232,7 @@ export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
   'prop',
   'target',
   'station',
+  'npc',
 ]);
 
 /** Placed things that stop movement, so a block's edge tiles must stay clear of them. */
@@ -504,6 +512,13 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
       return it.hp === undefined || (Number.isFinite(it.hp) && it.hp > 0);
     case 'station':
       return STATION_IDS.has(it.station);
+    case 'npc':
+      return (
+        isNpcKey(it.npc) &&
+        (it.to === undefined ||
+          (Array.isArray(it.to) && it.to.length === 2 && it.to.every(Number.isFinite))) &&
+        (it.facing === undefined || Number.isFinite(it.facing))
+      );
     default:
       return true;
   }

@@ -1273,6 +1273,26 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - Ladder ends must sit clear of raised edges; the editor's problem list says so.
   - The PHASE18 walk-around HQ stays reachable at `?scene=hub&old=1`.
 
+- **[D257] The HQ base is one piece, and it's lived in** (owner, 2026-12).
+  - **The maps sit edge to edge and carry their own roads.** A road that leaves one map's edge
+    meets the neighbour's, and an **entrance** where it leaves lets you walk across: a short
+    flight out of one area and into the next, arriving on the neighbour's nearest entrance
+    (`hqWalkTarget`, `hqArrival`; `tuning HQ_WALK`). Walking into a range (a mission) opens its
+    spawn screen. The roads are a first draft for the owner to redraw.
+  - **A vehicle range** across the bottom (`?mission=hq-vehicles`, its own map); the middle rooms
+    and the firing range are smaller. Both ranges: no fog of war, and you run in at a spawn so
+    vehicles can deploy.
+  - **The logo** is its own picture above the board (`hq_logo`, a placeholder plate for now).
+  - **HQ life:** friendly NPCs (desk clerk, officer, guard, jogger, patrol, shooter, mechanic,
+    scientist, film tech; `src/content/npcs.ts`) are a map piece in the editor's Props tab. They are
+    drawn only: never simulated, never shot. Joggers and walkers go to their set point and back,
+    shooters fire tracers at theirs. Placeholders are labelled circles.
+  - **Named props in the editor:** the Props tab stamps any named prop ([D251]) at its real size,
+    with base furniture first (bunk, weapon rack, briefing board, projector screen, lab bench,
+    servers, barrier, guard booth, flag, jeep, tank hulk, ammo, pull-up bars…).
+  - **Mission Command's armory** opens the loadouts and the army flag; the campaign table has
+    loadouts and the autopilot tuning too, and the R&D terminal lists the weapon and soldier labs.
+
 ## Arrivals (owner session 2026-12, PHASE25)
 
 - **[D210] Entrances say how reinforcements arrive** (owner, 2026-12). Each entrance in the map
@@ -1539,6 +1559,10 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ---
 
 ## Open questions
+
+- **[Q82] Walking out of a range** (2026-12). The ranges are missions (spawn screen), so you leave
+  them with EXIT, not by walking off a road; walking *into* them works. Should a range's roads
+  also lead out on foot?
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 

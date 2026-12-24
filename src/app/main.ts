@@ -33,6 +33,7 @@ import { startHub } from './hub-main';
 import { isAreaId, startArea } from './area-main';
 import { HQ_DOCS } from '../content/hq';
 import { HQ_MISSION_ID } from '../content/hq-areas';
+import { hqAreaUrl } from './hq-url';
 import { scenarioContent } from '../gen/scenario';
 import {
   BasicTraining,
@@ -246,12 +247,21 @@ if (scenarioMap) registerMap(scenarioMap);
 const rangeMap =
   params.get('mission') === HQ_MISSION_ID.range
     ? regenTargets(scenarioContent(HQ_DOCS.range, HQ_MISSION_ID.range, 'hq.area.range'))
-    : undefined;
+    : params.get('mission') === HQ_MISSION_ID.vehicles
+      ? regenTargets(scenarioContent(HQ_DOCS.vehicles, HQ_MISSION_ID.vehicles, 'hq.area.vehicles'))
+      : undefined;
 if (rangeMap) registerMap(rangeMap);
-/** The range's practice targets come back after a short rest. */
+/**
+ * An HQ range: practice targets come back after a short rest, and you run in at a spawn (a
+ * parachute would turn the vehicles away, [D212]).
+ */
 function regenTargets(map: MapDef): MapDef {
   const objectives = map.objectives?.map((o) => (o.target ? { ...o, regen: true as const } : o));
-  return objectives ? { ...map, objectives } : map;
+  const spawnPoints = map.spawnPoints.map((sp) => ({
+    ...sp,
+    arrival: { kind: 'run' as const },
+  }));
+  return { ...map, spawnPoints, ...(objectives ? { objectives } : {}) };
 }
 const onRange = Boolean(rangeMap);
 const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
@@ -803,8 +813,23 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
       missionNameKey: libraryNameKey,
     });
   } else {
+    const at = params.get('at')?.split(',').map(Number);
     startArea(isAreaId(area) ? area : 'command', {
       game,
+      settings,
+      ...(at?.length === 2 && at.every(Number.isFinite) ? { start: { x: at[0]!, y: at[1]! } } : {}),
+      walkTo: (to, board) => {
+        const hq = hqFrame();
+        if (hq?.walkTo) {
+          const projection = campaignProjection();
+          game.loop.sleep();
+          game.sound?.stopAll();
+          hq.walkTo(to.id, board, projection);
+          return;
+        }
+        // Not inside the overview: go straight to the next area's page.
+        window.location.assign(hqAreaUrl(to, board, window.location.href));
+      },
       tuning: gameTuning(),
       uiRoot,
       partyMenu: partyUi,
@@ -933,7 +958,11 @@ async function startGame(): Promise<void> {
       : null;
   const tuningForMission = () =>
     onRange
-      ? withTuning(gameTuning(), { ai: { enabled: false }, economy: { enabled: false } })
+      ? withTuning(gameTuning(), {
+          ai: { enabled: false },
+          economy: { enabled: false },
+          vision: { enabled: false }, // no fog of war at home
+        })
       : shared
         ? {
             ...(campaignBattle
@@ -1033,9 +1062,11 @@ async function startGame(): Promise<void> {
     hud.root.append(button);
     if (onRange) {
       hud.quiet = true;
-      // [D256] Back to the spawn screen: another class, another range.
+      // [D256] Top left, under the soldier's name, like the walk-around areas' EXIT.
+      Object.assign(button.style, { top: '72px', left: '12px', transform: 'none' });
+      // Back to the spawn screen: another class, another range.
       const respawnButton = el('button', 'scenario-back', str('hq.respawn'));
-      respawnButton.style.top = '96px';
+      Object.assign(respawnButton.style, { top: '124px', left: '12px', transform: 'none' });
       respawnButton.onclick = () => void controller.newMission({ deploy: false });
       hud.root.append(respawnButton);
     }

@@ -11,7 +11,15 @@ import type { SignKindId } from './sign-styles';
 import type { StringKey } from './strings';
 
 export type StationId =
-  'campaign' | 'missions' | 'replays' | 'records' | 'stats' | 'tools' | 'build' | 'truck';
+  | 'campaign'
+  | 'missions'
+  | 'armory'
+  | 'replays'
+  | 'records'
+  | 'stats'
+  | 'tools'
+  | 'build'
+  | 'truck';
 
 export interface StationDef {
   id: StationId;
@@ -39,6 +47,13 @@ export const STATIONS: readonly StationDef[] = [
     sign: 'missionTable',
     labelKey: 'station.missions',
     tiles: [2, 1.5],
+  },
+  {
+    id: 'armory',
+    image: 'armory_rack',
+    sign: 'armory',
+    labelKey: 'station.armory',
+    tiles: [2, 1],
   },
   {
     id: 'replays',

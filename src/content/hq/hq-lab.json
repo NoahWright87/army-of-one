@@ -4,68 +4,156 @@
   "name": "HQ: R&D Lab",
   "kind": "scenario",
   "ground": [
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
-    "GGXXXXXXXXXXXXXXXCCCCXXXXXXXXXXXXXXXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXGG",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+    "RRRGGGGGGGGGGGGGGGGGGGGRRR",
+    "RRRGXXXXXXXXXXXXXXXXXXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXXXXXXXCCCCXXXXXXXGRRR",
+    "RRRGGGGGGGGGGGGGGGGGGGGRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRR"
   ],
   "items": [
     {
       "priority": 0,
+      "kind": "entrance",
+      "at": [1.5, 0],
+      "id": "entrance-1"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [24.5, 0],
+      "id": "entrance-2"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [1.5, 16],
+      "id": "entrance-3"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [24.5, 16],
+      "id": "entrance-4"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [0, 14.5],
+      "id": "entrance-5"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [26, 14.5],
+      "id": "entrance-6"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "jogger",
+      "at": [1.5, 0.5],
+      "to": [1.5, 15.5],
+      "id": "npc-7"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "jogger",
+      "at": [24.5, 15.5],
+      "to": [24.5, 0.5],
+      "id": "npc-8"
+    },
+    {
+      "priority": 0,
       "kind": "station",
       "station": "tools",
-      "rect": [18, 9, 2, 1],
+      "rect": [12, 5, 2, 1],
       "id": "lab-terminal"
     },
     {
       "priority": 0,
       "kind": "station",
       "station": "build",
-      "rect": [30, 5, 1, 1],
+      "rect": [19.5, 9.5, 1, 1],
       "id": "build-plaque"
     },
     {
+      "id": "lab_bench-9",
       "priority": 0,
-      "kind": "target",
-      "rect": [7.7, 5.7, 0.6, 0.6],
-      "id": "target-1"
+      "kind": "cover",
+      "rect": [6, 2.5, 2, 0.75],
+      "material": "furniture",
+      "prop": "lab_bench"
+    },
+    {
+      "id": "lab_bench-10",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [6, 7.5, 2, 0.75],
+      "material": "furniture",
+      "prop": "lab_bench"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "scientist",
+      "at": [7, 4],
+      "facing": 270,
+      "id": "npc-11"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "scientist",
+      "at": [8, 9],
+      "to": [5.5, 9],
+      "id": "npc-12"
+    },
+    {
+      "id": "server_rack-13",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [18.5, 2, 0.625, 0.875],
+      "material": "halfWall",
+      "prop": "server_rack"
+    },
+    {
+      "id": "server_rack-14",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [19.5, 2, 0.625, 0.875],
+      "material": "halfWall",
+      "prop": "server_rack"
+    },
+    {
+      "id": "server_rack-15",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [18.5, 3.5, 0.625, 0.875],
+      "material": "halfWall",
+      "prop": "server_rack"
     },
     {
       "priority": 0,
       "kind": "target",
-      "rect": [9.7, 5.7, 0.6, 0.6],
-      "id": "target-2"
+      "rect": [16.7, 7.7, 0.6, 0.6],
+      "id": "target-16"
     },
     {
       "priority": 0,
       "kind": "spawn",
-      "at": [19, 24],
+      "at": [13, 10],
       "id": "spawn"
     }
   ],

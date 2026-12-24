@@ -7,6 +7,8 @@
  */
 import type Phaser from 'phaser';
 import { HQ_DOCS, type HqDocId } from '../content/hq';
+import { HQ_AREAS, hqWalkTarget, type HqArea } from '../content/hq-areas';
+import { BLOCK_TUNING, HQ_WALK } from '../content/tuning';
 import { stationDef, type StationId } from '../content/hq-stations';
 import { MISSIONS } from '../content/maps';
 import type { SignDef } from '../content/sign-styles';
@@ -32,6 +34,13 @@ import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
 import { pageWindow } from './campaign-frame';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
 import { coordinatePartyHq } from './multiplayer/hq';
+import { editFlag } from '../ui/flags/editor';
+import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
+import { openAutopilotTuning } from '../ui/autopilot-tuning';
+import { openLoadouts } from '../ui/loadout/loadout-screen';
+import { readLoadouts, writeLoadouts } from './loadout-storage';
+import { campaignLoadouts, loadoutsOpen, type CampaignState } from '../gen/campaign';
+import type { SettingsStore } from '../ui/settings/registry';
 import type { PartyMenu } from './multiplayer/menu';
 import { readLibrary, type LibraryEntry } from './replay-library';
 
@@ -44,11 +53,18 @@ export interface AreaDeps {
   makeInput(scene: Phaser.Scene, liveId: string, map: MapDef): InputSource;
   setHudVisible(on: boolean): void;
   missionNameKey(missionId: string): string | null;
+  /** The loadout screen's settings (F2). */
+  settings: SettingsStore;
+  /** [D257] Walked off the map into a neighbouring area (crossing at `board`). */
+  walkTo(area: HqArea, board: { x: number; y: number }): void;
+  /** [D257] Walked in from a neighbour: where to start (world units). */
+  start?: { x: number; y: number };
 }
 
 const SIGN_TEXT: Record<StationId, StringKey> = {
   campaign: 'hub.sign.campaignNew',
   missions: 'station.missions.text',
+  armory: 'station.armory.text',
   replays: 'hub.sign.replays',
   records: 'hub.sign.trophies',
   stats: 'station.stats.soon',
@@ -110,7 +126,26 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
       },
       teammates: () => party?.teammates() ?? { ready: 0, total: 0 },
     },
+    deps.start,
   );
+  // [D257] Road entrances: walk into one and you cross to the area on the other side.
+  const here = HQ_AREAS.find((a) => a.id === id)!;
+  const cs = HQ_DOCS[id].cellSize ?? BLOCK_TUNING.cellSize;
+  const crossings = HQ_DOCS[id].items.flatMap((i) => {
+    if (i.kind !== 'entrance') return [];
+    const over = hqWalkTarget(here, i.at);
+    return over ? [{ x: i.at[0] * cs, y: i.at[1] * cs, ...over }] : [];
+  });
+  let crossing = false;
+  const checkCrossing = () => {
+    if (crossing || driver.boarded || signs?.anyOpen()) return;
+    const me = driver.view().soldiers.find((s) => s.id === driver.liveId);
+    if (!me?.alive) return;
+    const c = crossings.find((e) => Math.hypot(me.x - e.x, me.y - e.y) <= HQ_WALK.triggerRadius);
+    if (!c) return;
+    crossing = true;
+    deps.walkTo(c.area, c.board);
+  };
   let signs: SignpostLayer | null = null;
   let truck: Phaser.GameObjects.Image | null = null;
   let truckLabel: Phaser.GameObjects.Text | null = null;
@@ -159,8 +194,14 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
           (choice, state) => {
             truckWaiting = false;
             drive(() => {
-              if (choice.mission) go({ mission: choice.mission, go: '1', partyBattle: choice.id });
-              else {
+              if (choice.mission) {
+                go({
+                  mission: choice.mission,
+                  go: '1',
+                  partyBattle: choice.id,
+                  partyBots: String(choice.autopilots ?? 0),
+                });
+              } else {
                 if (state) writeCampaign(state);
                 openCampaignMap();
               }
@@ -193,6 +234,28 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
       ];
     });
 
+  /** ([D236]) The loadout screen: your own, or a look at a started campaign's locked ones. */
+  const loadoutsButton = (campaignState: CampaignState | null = null): SignButton => {
+    const locked = campaignState !== null && !loadoutsOpen(campaignState);
+    return {
+      label: str('hub.btn.loadouts'),
+      run: () =>
+        openLoadouts(deps.uiRoot, {
+          set: locked ? campaignLoadouts(campaignState) : readLoadouts(),
+          locked,
+          settings: deps.settings,
+          tuning: deps.tuning,
+          onChange: writeLoadouts,
+          onClose: () => setTimeout(() => signs?.rebuild(), 50),
+        }),
+    };
+  };
+  const flagButton: SignButton = { label: str('flag.title'), run: editFlag };
+  const autopilotButton: SignButton = {
+    label: str('autopilot.tune.title'),
+    run: () => openAutopilotTuning(deps.uiRoot, readAutopilotTuning(), writeAutopilotTuning),
+  };
+
   const pickedText = () => (picked ? str('station.picked', { what: picked.label }) : null);
 
   const content = (def: SignDef): SignContent | null => {
@@ -217,6 +280,8 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
                     pickCampaign('new');
                   },
                 },
+                loadoutsButton(readCampaign()),
+                autopilotButton,
               ],
         };
       }
@@ -240,9 +305,15 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
                       str('hub.btn.random'),
                     ),
                 },
+                loadoutsButton(),
               ],
         };
       }
+      case 'armory':
+        return {
+          text: str('station.armory.text'),
+          buttons: [loadoutsButton(), flagButton],
+        };
       case 'replays': {
         const library = readLibrary(storage());
         const buttons = watchButtons(library);
@@ -280,7 +351,9 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
           text: str('station.tools.text'),
           buttons: [
             { label: str('hub.btn.editor'), run: () => go({ scene: 'editor' }) },
+            { label: str('hub.btn.weapons'), run: () => go({ scene: 'weapons' }) },
             { label: str('hub.btn.arena'), run: () => go({ scene: 'arena' }) },
+            { label: str('hub.btn.soldierlab'), run: () => go({ scene: 'soldier-lab' }) },
             { label: str('hub.btn.world'), run: () => go({ scene: 'world' }) },
             { label: str('hub.btn.textlab'), run: () => go({ scene: 'textlab' }) },
             { label: str('hub.btn.sarge'), run: () => go({ scene: 'sarge' }) },
@@ -396,6 +469,7 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
           });
         },
         update: (nowMs, live, input) => {
+          checkCrossing();
           const bed = truckRect(map);
           if (truck && bed) truck.y = bed.y + bed.h / 2 - driver.truckOffset;
           if (truckLabel) {

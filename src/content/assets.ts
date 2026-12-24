@@ -15,6 +15,7 @@ import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
 import { MINIATURE_ATLAS } from './miniature-atlas';
 import { BATTLEFIELD_FILES, type BattlefieldArtKey } from './battlefield-art';
 import { PROP_KEYS, PROPS, propImage, propPixels, type PropKey } from './props';
+import { NPC_KEYS, NPCS, npcImage, type NpcKey } from './npcs';
 import { FINISHED_ART } from './finished-art';
 import { GEAR_ICONS, type GearIcon } from './gear-icons';
 
@@ -202,6 +203,24 @@ const propImages = Object.fromEntries(
     ];
   }),
 ) as { [K in PropKey as `prop_${K}`]: ImageAssetDef & { status: 'placeholder' } };
+
+/** [D257] HQ NPCs: a labelled circle each until the real soldiers are drawn. */
+export const NPC_PIXELS = 64;
+const npcImages = Object.fromEntries(
+  NPC_KEYS.map((k) => {
+    const n = NPCS[k];
+    return [
+      npcImage(k),
+      img(
+        npcImage(k),
+        NPC_PIXELS,
+        NPC_PIXELS,
+        `HQ NPC: ${n.label.toLowerCase()} (${n.does}).`,
+        `${TOPDOWN}, a friendly soldier seen from above, facing the right edge. ${n.brief}`,
+      ),
+    ];
+  }),
+) as { [K in NpcKey as `npc_${K}`]: ImageAssetDef & { status: 'placeholder' } };
 
 const gearIcons = Object.fromEntries(
   Object.entries(GEAR_ICONS).map(([id, what]): [string, ImageAssetDef & { status: 'final' }] => [
@@ -476,6 +495,7 @@ export const IMAGE_ASSETS = {
     'Bold green O ring, 32×32, readable at 16 px.',
   ),
   ...propImages,
+  ...npcImages,
   turret_base: battlefieldImage('turret_base'),
   turret_gun: battlefieldImage('turret_gun'),
   turret_wreck: battlefieldImage('turret_wreck'),
@@ -814,6 +834,21 @@ export const IMAGE_ASSETS = {
     'R&D Lab: the terminal that opens the tools (map editor, arena…).',
     `${TOPDOWN}. A lab bench with a chunky green-screen computer terminal, blueprints and ` +
       'tools, 128×64, transparent background.',
+  ),
+  armory_rack: img(
+    'armory_rack',
+    128,
+    64,
+    'Mission Command: the armory. Walk up to it to change your loadouts and your army flag.',
+    `${TOPDOWN}. A long steel rack of rifles, helmets and kit bags, 128×64, transparent background.`,
+  ),
+  hq_logo: img(
+    'hq_logo',
+    480,
+    120,
+    'The game logo, shown above the HQ board on the landing page.',
+    'The ARMY OF ONE logo: bold stencilled military lettering, olive and gold, a lone soldier ' +
+      'silhouette worked in. 480×120, transparent background, readable small on a phone.',
   ),
   hq_truck: img(
     'hq_truck',

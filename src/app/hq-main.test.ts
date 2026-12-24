@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { HQ_AREAS, HQ_BOARD } from '../content/hq-areas';
-import { areaAt, areaMap, areaUrl, boardScale, flightTarget } from './hq-main';
+import { HQ_DOCS, type HqDocId } from '../content/hq';
+import { HQ_AREAS, HQ_BOARD, hqArrival, hqWalkTarget } from '../content/hq-areas';
+import { spawnBlocked } from '../gen/block';
+import { areaAt, areaMap, boardScale, flightTarget } from './hq-main';
+import { areaUrl, hqAreaUrl } from './hq-url';
 
 describe('HQ overview', () => {
   it('areas sit on the board without overlapping', () => {
@@ -54,5 +57,56 @@ describe('HQ overview', () => {
     expect(u.searchParams.get('from')).toBe('hq');
     expect(u.searchParams.has('mission')).toBe(false);
     expect(u.hash).toBe('');
+  });
+
+  it('the base fills its board: no gaps between the maps', () => {
+    const covered = HQ_AREAS.reduce((n, a) => n + a.rect.w * a.rect.h, 0);
+    // Basic training is a few units shorter than the column beside it.
+    expect(covered / (HQ_BOARD.w * HQ_BOARD.h)).toBeGreaterThan(0.995);
+  });
+
+  it('every road entrance leads to a neighbour, and you arrive on open ground', () => {
+    const crossings: string[] = [];
+    for (const from of HQ_AREAS) {
+      if (!(from.id in HQ_DOCS)) continue;
+      const doc = HQ_DOCS[from.id as HqDocId];
+      for (const it of doc.items) {
+        if (it.kind !== 'entrance') continue;
+        const over = hqWalkTarget(from, it.at);
+        expect(over, `${from.id} ${it.id}`).not.toBeNull();
+        crossings.push(`${from.id}->${over!.area.id}`);
+        // The ranges are missions: you arrive at their spawn screen, not on foot.
+        if ('mission' in over!.area.query) continue;
+        const at = hqArrival(over!.area, over!.board)!;
+        const to = HQ_DOCS[over!.area.id as HqDocId];
+        const cs = to.cellSize ?? 64;
+        expect(spawnBlocked(to, [at.x / cs, at.y / cs]), `${from.id} -> ${over!.area.id}`).toBe(
+          false,
+        );
+      }
+    }
+    // The middle column joins up, and its roads lead out to both ranges and basic training.
+    for (const pair of [
+      'command->records',
+      'records->command',
+      'records->lab',
+      'lab->records',
+      'lab->vehicles',
+      'command->training',
+      'records->range',
+    ]) {
+      expect(crossings).toContain(pair);
+    }
+  });
+
+  it('walking in says where you arrive', () => {
+    const records = HQ_AREAS.find((a) => a.id === 'records')!;
+    const u = new URL(
+      hqAreaUrl(records, { x: records.rect.x + 96, y: records.rect.y }, 'http://x/'),
+    );
+    expect(u.searchParams.get('area')).toBe('records');
+    const [x, y] = u.searchParams.get('at')!.split(',').map(Number);
+    expect(x).toBeLessThan(200);
+    expect(y).toBeGreaterThan(50);
   });
 });

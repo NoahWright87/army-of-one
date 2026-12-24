@@ -70,3 +70,23 @@ packs allow baked pictures in a game but not passing on the models, so models st
 | [ ] | Storage rack | 9 × 3, repeats | 144 × 48 | Steel pallet rack loaded with boxes; copies join end to end. | `prop_storage_rack` |
 | [ ] | Pallets | 6 × 6, repeats | 96 × 96 | Shrink-wrapped goods stacked on wooden pallets. | `prop_pallet_stack` |
 | [ ] | Truck on lift | 6 × 14 | 96 × 224 | Army utility truck on a workshop lift, bonnet up, front at the bottom edge. | `prop_truck_on_lift` |
+
+## Around the HQ base
+
+| | Prop | Size (ft) | Pixels | What to look for | Key |
+|---|---|---|---|---|---|
+| [ ] | Bunk | 3.5 × 7 | 56 × 112 | Steel army bunk bed, made up tight, pillows at the top edge. | `prop_bunk_bed` |
+| [ ] | Footlocker | 3 × 1.5 | 48 × 24 | Olive green footlocker with stencilled lettering. | `prop_footlocker` |
+| [ ] | Weapon rack | 6 × 1.5, repeats | 96 × 24 | Wall rack of rifles standing upright, muzzles to the top edge. | `prop_weapon_rack` |
+| [ ] | Briefing board | 8 × 1 | 128 × 16 | Whiteboard on legs covered in a map, pins and arrows, front at the bottom edge. | `prop_briefing_board` |
+| [ ] | Screen | 10 × 1 | 160 × 16 | Pull-down projection screen showing a grainy battle replay. | `prop_projector_screen` |
+| [ ] | Chairs | 10 × 2, repeats | 160 × 32 | Row of folding chairs facing the top edge. | `prop_film_chairs` |
+| [ ] | Lab bench | 8 × 3, repeats | 128 × 48 | Workbench with a half-built gadget, a soldering iron and a laptop. | `prop_lab_bench` |
+| [ ] | Servers | 2.5 × 3.5, repeats | 40 × 56 | Rack of humming computer servers with blinking lights. | `prop_server_rack` |
+| [ ] | Barrier | 10 × 2, repeats | 160 × 32 | Concrete jersey barrier, scuffed and stencilled. | `prop_jersey_barrier` |
+| [ ] | Guard booth | 6 × 6 | 96 × 96 | Small sentry booth with windows all round and a flat roof. | `prop_guard_booth` |
+| [ ] | Flag | 3 × 3 | 48 × 48 | Flagpole on a round concrete base, the flag stretched out by the wind. | `prop_flag_pole` |
+| [ ] | Jeep | 6 × 12 | 96 × 192 | Open-top army jeep parked, bonnet at the bottom edge. | `prop_parked_jeep` |
+| [ ] | Tank hulk | 12 × 22 | 192 × 352 | Burnt-out tank used as a gunnery target, hull riddled with holes, front at the bottom. | `prop_tank_hulk` |
+| [ ] | Ammo | 4 × 3, repeats | 64 × 48 | Stack of olive ammunition boxes. | `prop_ammo_crates` |
+| [ ] | Pull-up bars | 8 × 3 | 128 × 48 | Outdoor pull-up and dip bars on a gravel patch. | `prop_pt_bars` |

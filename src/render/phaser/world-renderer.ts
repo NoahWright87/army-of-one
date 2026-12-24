@@ -69,6 +69,9 @@ import { DEPTH } from '../depth';
 import { ROOF_LOOK } from '../../content/fog';
 import { BLOCK_TUNING } from '../../content/tuning';
 import { PROPS, propImage, propPixels } from '../../content/props';
+import { isNpcKey, npcImage } from '../../content/npcs';
+import { NPC_LIFE } from '../../content/tuning';
+import { npcPose } from '../npc-pose';
 import { fireScape } from '../../sim/world/fire-view';
 import { FireLayer } from './fire-layer';
 import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../event-cues';
@@ -256,6 +259,7 @@ export class WorldRenderer {
 
   // Pools (keyed by entity id).
   private readonly soldiers: KeyedPool<Img>;
+  private readonly npcSprites: { def: NonNullable<MapDef['npcs']>[number]; img: Img }[] = [];
   /** 3D soldiers are two sprites: legs in `soldiers`, everything above them here. */
   private readonly upperBodies: KeyedPool<Img>;
   private readonly motions = new Map<string, SoldierMotion>();
@@ -673,6 +677,18 @@ export class WorldRenderer {
         .setDepth(DEPTH.decals);
     }
 
+    // [D257] HQ NPCs: looks only, moved each frame by the clock (`npcPose`).
+    for (const n of map.npcs ?? []) {
+      const key = isNpcKey(n.npc) ? npcImage(n.npc) : 'npc_guard';
+      this.npcSprites.push({
+        def: n,
+        img: scene.add
+          .image(n.at.x, n.at.y, key)
+          .setDisplaySize(NPC_LIFE.size, NPC_LIFE.size)
+          .setDepth(DEPTH.static - 0.5),
+      });
+    }
+
     // ([D251]) Solid props and hedges: their picture over the wall or bush they are.
     for (const p of map.props ?? []) {
       const l = propArtLayout(p);
@@ -852,6 +868,7 @@ export class WorldRenderer {
         : undefined;
     this.drawMines(f.nowMs, mistViewer);
     this.drawObjectives();
+    this.drawNpcs(f.nowMs);
     this.drawCapturePoints(f.nowMs);
     this.drawVehicles(a);
     this.drawTurrets(a, f);
@@ -2385,6 +2402,30 @@ export class WorldRenderer {
         if (t.text !== label) t.setText(label);
         t.setPosition(l.x, l.y - 26);
       }
+    }
+  }
+
+  /** [D257] HQ NPCs at their pose for now: joggers jog, shooters' tracers flash. */
+  private drawNpcs(nowMs: number): void {
+    for (const { def, img } of this.npcSprites) {
+      const p = npcPose(def, nowMs);
+      img.setPosition(p.x, p.y).setRotation(0);
+      if (p.shot) {
+        const g = this.overlayGfx;
+        const r = NPC_LIFE.size / 2;
+        g.lineStyle(2, 0xffe08a, 0.9);
+        g.lineBetween(
+          p.x + Math.cos(p.facing) * r,
+          p.y + Math.sin(p.facing) * r,
+          p.shot.x,
+          p.shot.y,
+        );
+      }
+      // Which way they face: a small nub on the rim (the placeholder's label stays upright).
+      const g = this.overlayGfx;
+      const r = NPC_LIFE.size / 2;
+      g.fillStyle(0x1b2733, 1);
+      g.fillCircle(p.x + Math.cos(p.facing) * r, p.y + Math.sin(p.facing) * r, 3.5);
     }
   }
 

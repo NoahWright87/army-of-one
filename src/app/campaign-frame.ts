@@ -13,6 +13,15 @@ export interface CampaignBattleFrame extends HTMLIFrameElement {
     ready(projection: BattleProjection | null, resume: () => void): void;
     returnToMap(projection: BattleProjection | null, save?: Promise<void>): void;
     failed(): void;
+    /**
+     * [D257] HQ only: walked off this area's map into `areaId`, crossing at `board` (board
+     * units). The overview flies out of this area and into that one.
+     */
+    walkTo?(
+      areaId: string,
+      board: { x: number; y: number },
+      projection: BattleProjection | null,
+    ): void;
   };
 }
 

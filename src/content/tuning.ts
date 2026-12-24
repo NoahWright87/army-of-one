@@ -2955,6 +2955,21 @@ export const CAMPAIGN_AUTOPILOT = {
 
 export type AutopilotTuning = typeof CAMPAIGN_AUTOPILOT;
 
+/** [D257] Walking between HQ areas: how close to an entrance starts the crossing, how far in you arrive. */
+export const HQ_WALK = {
+  triggerRadius: 48, // TUNE: world units
+  arriveInset: 112, // TUNE: world units in from the edge
+} as const;
+
+/** [D257] HQ NPCs (looks only): how fast they move and how often the range shooters fire. */
+export const NPC_LIFE = {
+  jogSpeed: meters(2.6), // TUNE: per second
+  walkSpeed: meters(1.3), // TUNE: per second
+  shotEveryMs: 1100, // TUNE
+  shotShowMs: 70, // TUNE: how long the tracer shows
+  size: meters(0.8), // TUNE: drawn across (a bit big, so the placeholder label reads)
+} as const;
+
 /** [D256] The HQ overview board. */
 export const HQ_OVERVIEW = {
   /** How far past the screen the board may run (× the fitted size) before it stops growing. */

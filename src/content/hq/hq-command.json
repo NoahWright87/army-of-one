@@ -4,75 +4,171 @@
   "name": "HQ: Mission Command",
   "kind": "scenario",
   "ground": [
-    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGRRRRRRGGGGGGGGGGGGGGGG",
-    "GGXXXXXXXXXXXXXXXCCCCXXXXXXXXXXXXXXXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCXGG",
-    "GGXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXGG"
+    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
+    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
+    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
+    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
+    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
+    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
+    "RRRGXXXXXXXCCCCXXXXXXXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
+    "RRRGXXXXXXXCCCCXXXXXXXGRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRRRRRRRRRRRRR"
   ],
   "items": [
     {
       "priority": 0,
+      "kind": "entrance",
+      "at": [1.5, 22],
+      "id": "entrance-1"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [24.5, 22],
+      "id": "entrance-2"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [0, 20.5],
+      "id": "entrance-3"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [26, 20.5],
+      "id": "entrance-4"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "jogger",
+      "at": [1.5, 0.5],
+      "to": [1.5, 21.5],
+      "id": "npc-5"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "jogger",
+      "at": [24.5, 21.5],
+      "to": [24.5, 0.5],
+      "id": "npc-6"
+    },
+    {
+      "priority": 0,
       "id": "mission-door",
       "kind": "gate",
-      "rect": [17, 8, 4, 0.5],
+      "rect": [11, 6, 4, 0.5],
       "open": false
     },
     {
       "priority": 0,
       "kind": "station",
       "station": "truck",
-      "rect": [18, 1.5, 2, 4],
+      "rect": [12, 1, 2, 4],
       "id": "truck"
     },
     {
       "priority": 0,
       "kind": "station",
       "station": "campaign",
-      "rect": [17.5, 13, 3, 2],
+      "rect": [11.5, 10, 3, 2],
       "id": "campaign-table"
     },
     {
       "priority": 0,
       "kind": "station",
       "station": "missions",
-      "rect": [8, 14, 2, 1.5],
+      "rect": [6, 12, 2, 1.5],
       "id": "mission-table"
     },
     {
       "priority": 0,
+      "kind": "station",
+      "station": "armory",
+      "rect": [18, 12, 2, 1],
+      "id": "armory"
+    },
+    {
+      "id": "briefing_board-7",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [16.5, 7.5, 2, 0.25],
+      "prop": "briefing_board"
+    },
+    {
+      "id": "weapon_rack-8",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [18.5, 13.5, 1.5, 0.375],
+      "material": "halfWall",
+      "prop": "weapon_rack"
+    },
+    {
+      "id": "desk-9",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [6.5, 8, 1.5, 0.625],
+      "material": "furniture",
+      "prop": "desk"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "desk_clerk",
+      "at": [7, 8.9],
+      "facing": 270,
+      "id": "npc-10"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "officer",
+      "at": [13, 9.3],
+      "facing": 90,
+      "id": "npc-11"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "guard",
+      "at": [10.3, 19.4],
+      "facing": 90,
+      "id": "npc-12"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "patrol",
+      "at": [4, 20.5],
+      "to": [22, 20.5],
+      "id": "npc-13"
+    },
+    {
+      "id": "flag_pole-14",
+      "priority": 0,
       "kind": "prop",
-      "image": "hub_banner",
-      "rect": [15, 9, 8, 2],
-      "id": "prop-1"
+      "rect": [17, 20, 0.75, 0.75],
+      "image": "prop_flag_pole"
     },
     {
       "priority": 0,
       "kind": "spawn",
-      "at": [19, 23],
+      "at": [13, 16],
       "id": "spawn"
     }
   ],
