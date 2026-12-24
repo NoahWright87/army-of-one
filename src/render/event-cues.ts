@@ -9,6 +9,7 @@ import type { WorldView } from '../sim/view';
 import type { RoleId } from '../contracts/mission';
 import { isVehicleRole } from '../sim/entities/soldier';
 import { hash01 } from '../sim/core/hash';
+import type { FarKind } from './distant-sounds';
 import { rectViewCenter } from './geometry';
 import { pointSegmentDistance } from './interp';
 
@@ -37,7 +38,15 @@ export type Cue =
   | { type: 'blood'; tick: number; x: number; y: number; angle: number }
   | { type: 'liveDamaged'; amount: number }
   | { type: 'windup'; turretId: string; targetId: string }
-  | { type: 'sound'; key: SoundKey; x: number | null; y: number | null; gain: number }
+  | {
+      type: 'sound';
+      key: SoundKey;
+      x: number | null;
+      y: number | null;
+      gain: number;
+      /** ([D245]) Off screen, this travels to the player and is heard muffled. */
+      far?: FarKind;
+    }
   | { type: 'shake'; intensity: number; durationMs: number };
 
 export type EntityKind =
@@ -91,8 +100,15 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
   const live = ctx.liveId ? ctx.positionOf(ctx.liveId) : undefined;
   const nearLive = (x: number, y: number) =>
     live !== undefined && Math.hypot(x - live.x, y - live.y) < SHAKE_DISTANCE;
-  const sound = (key: SoundKey, at?: { x: number; y: number }, gain = 1) =>
-    out.push({ type: 'sound', key, x: at?.x ?? null, y: at?.y ?? null, gain });
+  const sound = (key: SoundKey, at?: { x: number; y: number }, gain = 1, far?: FarKind) =>
+    out.push({
+      type: 'sound',
+      key,
+      x: at?.x ?? null,
+      y: at?.y ?? null,
+      gain,
+      ...(far ? { far } : {}),
+    });
 
   const explosion = (
     e: { id: string; tick: number },
@@ -219,7 +235,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
             style: 'fragment',
           });
         }
-        sound('sfx_explosion', e, 0.9);
+        sound('sfx_explosion', e, 0.9, 'explosion');
         if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.01, durationMs: 250 });
         break;
       }
@@ -233,12 +249,17 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
           hostile: false,
           byId: e.by,
         });
-        sound('sfx_rifle_shot', { x: e.fromX, y: e.fromY }, e.by === ctx.liveId ? 0.9 : 0.5);
+        sound(
+          'sfx_rifle_shot',
+          { x: e.fromX, y: e.fromY },
+          e.by === ctx.liveId ? 0.9 : 0.5,
+          e.shell ? 'shell' : 'rocket',
+        );
         break;
       }
       case 'rocketExploded': {
         explosion(e, 'large', e.x, e.y, e.radius * 1.4);
-        sound('sfx_explosion', e, 1);
+        sound('sfx_explosion', e, 1, 'explosion');
         if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.012, durationMs: 300 });
         break;
       }
@@ -252,7 +273,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         break;
       case 'drumExploded': {
         explosion(e, 'large', e.x, e.y, e.radius * 1.4);
-        sound('sfx_explosion', e, 1);
+        sound('sfx_explosion', e, 1, 'explosion');
         if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.014, durationMs: 350 });
         break;
       }
@@ -264,7 +285,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
       }
       case 'mineDetonated': {
         explosion(e, 'large', e.x, e.y, e.radius);
-        sound('sfx_explosion', e, 1);
+        sound('sfx_explosion', e, 1, 'explosion');
         if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.012, durationMs: 300 });
         break;
       }
@@ -275,7 +296,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         const kind = ctx.kindOf(e.id);
         const radius = (kind && EXPLOSION_RADIUS[kind]) ?? 40;
         explosion(e, 'large', p.x, p.y, radius);
-        sound('sfx_explosion', p, 1);
+        sound('sfx_explosion', p, 1, 'explosion');
         if (e.kind === 'objectiveDestroyed') sound('sfx_mission_complete', undefined, 1);
         if (nearLive(p.x, p.y) || e.kind === 'objectiveDestroyed') {
           out.push({

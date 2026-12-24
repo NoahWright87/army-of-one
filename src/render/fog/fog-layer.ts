@@ -12,6 +12,7 @@ import type { WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
 import type { Eye, SightFan } from '../../sim/world/vision';
 import { DEPTH } from '../depth';
+import { JUMP_TICKS } from '../distant-sounds';
 import { FogGrid, placeGrid } from './fog-grid';
 import { FogModel, type FogLevel } from './fog-model';
 import { RippleLayer } from './ripple-layer';
@@ -50,6 +51,7 @@ export class FogLayer {
   private started = false;
   private lastMs = 0;
   private lookedMs = -Infinity;
+  private rippleTick = 0;
   private readonly grid = new FogGrid();
   private readonly ripples: SoundRipples;
   private readonly rippleLayer: RippleLayer;
@@ -164,8 +166,11 @@ export class FogLayer {
       this.paint(f, since);
       this.lookedMs = f.nowMs;
     }
-    this.ripples.advance(Math.min(dt, 0.1));
-    if (!f.sounds || !f.on) this.ripples.clear();
+    // In battle time, like the sounds the waves bring ([D245]).
+    const ticks = f.view.tick - this.rippleTick;
+    this.rippleTick = f.view.tick;
+    if (!f.sounds || !f.on || f.picking || ticks < 0 || ticks > JUMP_TICKS) this.ripples.clear();
+    else this.ripples.advance(ticks / 60);
     this.rippleLayer.draw(this.ripples.rings, this.grid, f.window, this.strength);
   }
 

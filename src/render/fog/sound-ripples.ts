@@ -90,6 +90,13 @@ export class SoundRipples {
         case 'mineDetonated':
           this.wave('explosion', e, cur.tick, ear);
           break;
+        case 'hazardDestroyed':
+        case 'objectiveDestroyed': {
+          const all = [...cur.turrets, ...cur.vehicles, ...cur.objectives];
+          const it = all.find((x) => x.id === e.id);
+          if (it) this.wave('explosion', it, cur.tick, ear);
+          break;
+        }
         default:
           break;
       }

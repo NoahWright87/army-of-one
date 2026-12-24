@@ -240,7 +240,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   scene uses it (the respawn view included), not replays, the arena or the HQ. F2 → Display → "Fog of war" turns the
   drawing off. The dark fades in slowly on a small CPU grid pinned to the world (`fog-grid.ts`,
   [D242]), looked at ~30 times a second; noises in the dark draw rings (`sound-ripples.ts`,
-  `ripple-layer.ts`, `SOUND_RIPPLES` in `src/content/fog.ts`, [D243]). A map's enemies need a sensible `facing`: they no longer see behind them, and turn
+  `ripple-layer.ts`, `SOUND_RIPPLES` in `src/content/fog.ts`, [D243]); blasts off screen sound
+  muffled when their wave arrives (`src/render/distant-sounds.ts`, [D245]). A map's enemies need a sensible `facing`: they no longer see behind them, and turn
   at `ai.turnDegreesPerSecond` ([D221]). Words the
   player must read on the floor go in the session's `beacons`.
 - Controls (PHASE07-b): touch devices get on-screen controls + auto-aim by default; F2 → Controls

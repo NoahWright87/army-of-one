@@ -46,6 +46,17 @@ export const FOG_LOOK = {
   recallTicks: 20,
 } as const;
 
+/**
+ * ([D245]) A distant blast: the same sound without its highs (Hz), slower and so deeper, then
+ * overdriven: the crackle that adds is what a phone's speaker can play of it.
+ */
+export const MUFFLE = {
+  cutoffHz: 650, // TUNE
+  drive: 3, // TUNE
+  crackleHz: 900, // TUNE
+  rate: 0.8, // TUNE
+} as const;
+
 /** Rings round noises in the dark ([D243]). How far each sound carries is `tuning.senses.sounds`. */
 export const SOUND_RIPPLES = {
   /** Guns, engines, footsteps: a ring this share of how far the sound carries, and at least… */
@@ -69,6 +80,9 @@ export const SOUND_RIPPLES = {
   waveMetersPerSecond: 40, // TUNE
   wavePastMeters: 12, // TUNE
   waveStrength: 0.35, // TUNE
+  /** ([D245]) The sound the wave brings: this × the usual volume close by, and from furthest off. */
+  farGain: 0.6, // TUNE
+  farGainMin: 0.15, // TUNE
   waveEverySeconds: 0.2, // TUNE: a barrage is a pulse, not a wall
   waveColor: 0xdfe8ee,
   waveWidth: 5,

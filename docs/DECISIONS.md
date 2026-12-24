@@ -1342,6 +1342,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   rocket or shell launches, anyone's, send a faint wide wave that travels to you, from up to 140 m
   (the far side of the map). F2 → Display → "Show sounds in the fog" turns it off.
 
+- **[D245] Distant blasts are heard when their wave arrives** (owner, 2026-12: "only when the
+  soundwave hits us"; "anything close enough to be visible should make sound immediately"). On
+  screen: at once, as before. Off screen: explosions and rocket or shell launches sound muffled,
+  deeper and quieter, when the wave ([D243]) reaches your soldier (40 m a second), from up to 140 m.
+  Even with the fog or its rings turned off. Replays, the arena and the HQ are unchanged.
+
 ## Fire (owner, 2026-12, PHASE26)
 
 - **[D222] Two fire classes, mainly to bring fire into the game** (owner). The **Molotov**
