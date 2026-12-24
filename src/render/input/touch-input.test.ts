@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import type { TouchControls } from '../../ui/touch/touch-controls';
+import type { WorldView } from '../../sim/view';
 import { TouchInput } from './touch-input';
 
 function fakeControls() {
@@ -51,5 +52,45 @@ describe('touch aiming (PHASE18, [D158])', () => {
     const p = input.pointerWorld()!;
     expect(p.x).toBeLessThan(360);
     expect(p.x).toBeGreaterThan(0);
+  });
+});
+
+describe('walking while braced on touch ([D160])', () => {
+  const braced = {
+    soldiers: [{ id: 's', role: 'live', alive: true, loadout: { stance: 'braced' } }],
+    levers: [],
+  } as unknown as WorldView;
+  const walk = (twin: boolean, walksOff: boolean) => {
+    const c = {
+      ...fakeControls(),
+      move: { x: 1, y: 0 },
+      throws: [],
+      throwDrag: null,
+      scopeLatch: { consume: () => false },
+      aimTapLatch: { consume: () => false },
+      setAimOnly: () => {},
+      setAimFiring: () => {},
+      setThrowables: () => {},
+      setThrowCooldown: () => {},
+      setScopeAvailable: () => {},
+    };
+    const input = new TouchInput(c as unknown as TouchControls, {
+      tuning: DEFAULT_TUNING,
+      twin,
+      walksOff: () => walksOff,
+    });
+    input.observe(braced);
+    return input.read({ x: 0, y: 0 }).move;
+  };
+
+  it.each([true, false])(
+    'auto stance and the HQ: the stick walks off (twin sticks: %s)',
+    (twin) => {
+      expect(walk(twin, true)).toEqual({ x: 1, y: 0 });
+    },
+  );
+
+  it.each([true, false])('a chosen stance holds until its icon is pressed (twin: %s)', (twin) => {
+    expect(walk(twin, false)).toEqual({ x: 0, y: 0 });
   });
 });

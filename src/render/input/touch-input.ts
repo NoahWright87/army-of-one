@@ -81,6 +81,11 @@ export class TouchInput implements InputSource {
       twin?: boolean;
       /** (#79) The auto-aim target, if the source is wrapped in auto-aim (tap-to-throw). */
       autoTarget?: () => Vec2 | null;
+      /**
+       * Walking lets go of cover, like on a keyboard, instead of the stance icon being the only
+       * way out ([D160]): with auto stance (it ignores the icon) and in the HQ (signs hide it).
+       */
+      walksOff?: () => boolean;
     },
   ) {}
 
@@ -352,8 +357,9 @@ export class TouchInput implements InputSource {
     }
   }
 
-  /** Braced on cover or deployed (settling too): no walking. */
+  /** Braced on cover or deployed (settling too): no walking, unless walking is the way out. */
   private holdsStill(): boolean {
+    if (this.opts.walksOff?.()) return false;
     const st = this.liveSoldier()?.loadout?.stance;
     return st === 'braced' || st === 'deployed';
   }

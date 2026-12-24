@@ -878,6 +878,9 @@ like one, built from in-world text. Short, glanceable, never in the way of the a
     scripted inputs are auto for now.
   - **Touch**: braced or deployed can't walk, so the first finger is the reticle (aims, fires while
     held) and swings across the cover when you settle; the stance icon is how you leave.
+    Except in auto (the icon does nothing there) and in the HQ (an open sign hides it): there
+    walking lets go, like on a keyboard (owner, 2026-12: "the movement stick should still work when
+    menus are up, and if I walk away it should close").
   - Echoes replay the stance (a `stance` action in the recording) so range and who-hits-whom match.
 - **[D161] Enemies sense, they don't read minds** (owner, 2026-11): "It's like shooting at
   Spider-Man: they dodge before anybody realistically could react." Reacting to a bullet isn't

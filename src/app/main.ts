@@ -568,6 +568,7 @@ function makeControls(
         toWorld,
         twin,
         autoTarget: () => auto?.aimTarget?.() ?? null,
+        walksOff: () => mode === 'hub' || (scene instanceof BattleScene && scene.autoStance),
       })
     : new KeyboardMouseInput(scene);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
