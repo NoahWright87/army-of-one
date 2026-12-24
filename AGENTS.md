@@ -302,6 +302,11 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   Add one there, run `npm run gen:placeholders`: it makes the labelled placeholder and
   `docs/art/PROPS.md`, the list of models to find.
 - Roofs ([D253]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight.
+- Big maps stay quick ([D254], `docs/perf.md` → Neighborhoods): ask the grid about one place
+  (`coverGrid(standingCover(world))`, `wallGrid(map.walls)`; `src/sim/world/rect-grid.ts`), never loop
+  over every wall. Static art goes in `drawStatic` (skipped off screen by `static-cull.ts`), leafy
+  shapes in `foliage-layer.ts` as pictures: Phaser re-cuts `Graphics` curves every frame. Enemies far
+  from all our soldiers only `stroll`.
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances

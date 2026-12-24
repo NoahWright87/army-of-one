@@ -52,7 +52,8 @@ import {
   sightShare,
 } from '../entities/soldier';
 import type { World } from '../state';
-import { coverCrossings, seesThroughCover, standingCover } from '../world/cover';
+import { coverCrossings, coverGrid, seesThroughCover, standingCover } from '../world/cover';
+import { wallGrid } from '../world/rect-grid';
 import { fireNear, heatAt } from '../world/fire';
 import {
   concealmentAimError,
@@ -368,7 +369,7 @@ export function stepAi(
           lent ? lentDest(world, s, ai, lent) : roamDest(world, s, ai, squad, foes),
         );
       }
-      out.set(s.id, execute(world, s, ai));
+      out.set(s.id, stroll(world, s, ai));
       continue;
     }
     if (st.tick >= ai.nextThink) {
@@ -1580,7 +1581,9 @@ function wallCovered(world: World, p: Vec2, threat: Vec2): boolean {
   const reach = Math.min(70, len);
   const ex = p.x + (dx / len) * reach;
   const ey = p.y + (dy / len) * reach;
-  return world.map.walls.some((w) => segmentHitsRect(p.x, p.y, ex, ey, w));
+  return wallGrid(world.map.walls)
+    .near(p, reach)
+    .some((w) => segmentHitsRect(p.x, p.y, ex, ey, w));
 }
 
 /**
@@ -1594,7 +1597,7 @@ function cornerSpot(world: World, s: SoldierState, threat: Vec2, radius: number)
   const fromThreat = distance(s, threat);
   let best: Vec2 | null = null;
   let bestD = Infinity;
-  for (const w of world.map.walls) {
+  for (const w of wallGrid(world.map.walls).near(s, radius)) {
     if (
       w.x > s.x + radius ||
       w.x + w.w < s.x - radius ||
@@ -1734,7 +1737,8 @@ function clearLane(world: World, from: Vec2, to: Vec2, weapon: 'rocket' | 'shell
     const sn = Math.sin(a);
     const r = { x: dir.x * c - dir.y * sn, y: dir.x * sn + dir.y * c };
     const q = { x: from.x + r.x * near, y: from.y + r.y * near };
-    if (world.map.walls.some((w) => segmentHitsRect(from.x, from.y, q.x, q.y, w))) return false;
+    const walls = wallGrid(world.map.walls).along(from, r, near);
+    if (walls.some((w) => segmentHitsRect(from.x, from.y, q.x, q.y, w))) return false;
     if (coverCrossings(cover, from, r, near, world.tuning, 'bullet').length > 0) return false;
   }
   return true;
@@ -2502,7 +2506,7 @@ function crowdAt(world: World, s: SoldierState, ai: AiState, p: Vec2, i: number)
 /** Standing cover around a point, 0..1. */
 function coverAt(world: World, p: Vec2): number {
   let n = 0;
-  for (const c of standingCover(world)) {
+  for (const c of coverGrid(standingCover(world)).near(p, 160)) {
     const r = c.rect;
     const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));
     const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.h));
@@ -2572,7 +2576,9 @@ export function coveredFrom(
   const reach = Math.min(70, len);
   const ex = p.x + (dx / len) * reach;
   const ey = p.y + (dy / len) * reach;
-  return standingCover(world).some((c) => segmentHitsRect(p.x, p.y, ex, ey, c.rect));
+  return coverGrid(standingCover(world))
+    .near(p, reach)
+    .some((c) => segmentHitsRect(p.x, p.y, ex, ey, c.rect));
 }
 
 function segmentHitsRect(
@@ -2715,6 +2721,72 @@ function turnBody(
   return { aim, round };
 }
 
+/**
+ * ([D254]) Asleep, with none of the other side anywhere near: it walks its rounds and looks where
+ * it's going. No looking for targets, no covering fire: nobody is there to see the difference.
+ */
+function stroll(world: World, s: SoldierState, ai: AiState): SoldierInput {
+  if (s.drive) return execute(world, s, ai); // giving way to other vehicles is in there
+  const pace = ai.reinforce ? 1 : profileOf(s.roleId).roam.walk;
+  let move: Vec2 = { x: 0, y: 0 };
+  let sprint = false;
+  if (!holdsPost(world, ai)) {
+    const step = followPath(s, ai);
+    move = { x: step.x * pace, y: step.y * pace };
+    if (tacticsOf(world, s)?.avoidMines && world.map.mines?.length) {
+      const round = roundMines(world, s, move);
+      move = round.move;
+      sprint = round.flee && world.tuning.ai.sprints;
+    }
+    const clear = steerClearOfFire(world, s, move);
+    if (clear) {
+      move = clear.move;
+      sprint ||= clear.run && world.tuning.ai.sprints;
+    }
+  }
+  const walking = move.x !== 0 || move.y !== 0;
+  const want = walking ? Math.atan2(move.y, move.x) : ai.homeFacing;
+  return {
+    ...IDLE_INPUT,
+    move,
+    aim: turnBody(world, s, ai, want, 0).aim,
+    ...(sprint ? { sprint } : {}),
+  };
+}
+
+/** Round the mines it knows of; straight away from one that's about to go off (`flee`). */
+function roundMines(world: World, s: SoldierState, move: Vec2): { move: Vec2; flee: boolean } {
+  const { push, armed } = mineDanger(world, s);
+  if (armed) {
+    const dx = s.x - armed.x;
+    const dy = s.y - armed.y;
+    const l = Math.hypot(dx, dy) || 1;
+    return { move: { x: dx / l, y: dy / l }, flee: true };
+  }
+  const ml = Math.hypot(move.x, move.y);
+  if (ml === 0 || (push.x === 0 && push.y === 0)) return { move, flee: false };
+  const mx = move.x / ml + push.x;
+  const my = move.y / ml + push.y;
+  const l = Math.hypot(mx, my) || 1;
+  return { move: { x: (mx / l) * ml, y: (my / l) * ml }, flee: false };
+}
+
+/** The way to its next waypoint (unit length, shorter just before it), or none. */
+function followPath(s: SoldierState, ai: AiState): Vec2 {
+  if (!ai.path || ai.pathIdx >= ai.path.length) return { x: 0, y: 0 };
+  const arrive = arriveRadius(s, BEHAVIOR_ARRIVE);
+  while (ai.pathIdx < ai.path.length && distance(s, ai.path[ai.pathIdx]!) <= arrive) {
+    ai.pathIdx++;
+  }
+  const wp = ai.path[ai.pathIdx];
+  if (!wp) return { x: 0, y: 0 };
+  const dx = wp.x - s.x;
+  const dy = wp.y - s.y;
+  const len = Math.hypot(dx, dy);
+  const k = len > 0 ? Math.min(1, len / 2.5) / len : 0;
+  return { x: dx * k, y: dy * k };
+}
+
 function execute(world: World, s: SoldierState, ai: AiState, pilot = false): SoldierInput {
   const tick = world.state.tick;
   const target = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
@@ -2737,21 +2809,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       ? candidate
       : undefined;
   const aimAt: Vec2 | null = live ? live : ai.lastSeen;
-  let move = { x: 0, y: 0 };
-  if (ai.path && ai.pathIdx < ai.path.length) {
-    const arrive = arriveRadius(s, BEHAVIOR_ARRIVE);
-    while (ai.pathIdx < ai.path.length && distance(s, ai.path[ai.pathIdx]!) <= arrive) {
-      ai.pathIdx++;
-    }
-    const wp = ai.path[ai.pathIdx];
-    if (wp) {
-      const dx = wp.x - s.x;
-      const dy = wp.y - s.y;
-      const len = Math.hypot(dx, dy);
-      const k = len > 0 ? Math.min(1, len / 2.5) / len : 0;
-      move = { x: dx * k, y: dy * k };
-    }
-  }
+  let move = followPath(s, ai);
   let aim: number;
   /** Where it means to look: `aim` without its errors. */
   let clean: number;
@@ -3031,22 +3089,9 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       }
     }
     if (tac.avoidMines && (world.map.mines?.length ?? 0) > 0) {
-      const { push, armed } = mineDanger(world, s);
-      if (armed) {
-        const dx = s.x - armed.x;
-        const dy = s.y - armed.y;
-        const l = Math.hypot(dx, dy) || 1;
-        move = { x: dx / l, y: dy / l };
-        fleeMine = true;
-      } else if (push.x !== 0 || push.y !== 0) {
-        const ml = Math.hypot(move.x, move.y);
-        if (ml > 0) {
-          const mx = move.x / ml + push.x;
-          const my = move.y / ml + push.y;
-          const l = Math.hypot(mx, my) || 1;
-          move = { x: (mx / l) * ml, y: (my / l) * ml };
-        }
-      }
+      const round = roundMines(world, s, move);
+      move = round.move;
+      fleeMine = round.flee;
     }
   }
   // (07-e) Sprint ([D49]) away from grenades, on a retreat, or to cover while under fire.

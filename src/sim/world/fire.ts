@@ -35,6 +35,7 @@ import { circleOverlapsRect } from './collision';
 import { allCover, damageCover, type CoverPiece } from './cover';
 import { fireView, type FireCell, type FireState } from './fire-state';
 import { groundAt } from './ground';
+import { wallGrid } from './rect-grid';
 import { rectContains, type MapDef, type Rect } from './map';
 
 // ---------- what the map is made of ----------
@@ -60,24 +61,38 @@ function groundOf(world: World): FireGround {
   const ground = new Float32Array(cols * rows);
   const bush = new Uint8Array(cols * rows);
   const roofed = new Uint8Array(cols * rows);
-  const bushes = (map.concealment ?? []).filter((a) => a.kind === 'bush');
+  const center = (i: number): Vec2 => ({
+    x: ((i % cols) + 0.5) * ft.cell,
+    y: (Math.floor(i / cols) + 0.5) * ft.cell,
+  });
+  // Rect by rect, only the cells it covers: a neighborhood has hundreds of each.
+  const mark = (rects: readonly Rect[] | undefined, on: Uint8Array, covers = rectContains) => {
+    for (const r of rects ?? []) {
+      const c0 = Math.max(0, Math.floor(r.x / ft.cell) - 1);
+      const c1 = Math.min(cols - 1, Math.floor((r.x + r.w) / ft.cell) + 1);
+      const r1 = Math.min(rows - 1, Math.floor((r.y + r.h) / ft.cell) + 1);
+      for (let row = Math.max(0, Math.floor(r.y / ft.cell) - 1); row <= r1; row++) {
+        for (let i = row * cols + c0; i <= row * cols + c1; i++) {
+          if (!on[i] && covers(r, center(i))) on[i] = 1;
+        }
+      }
+    }
+  };
+  // Any cell with a fair bit of bush in it, so no strip is left standing along the edges.
+  mark(
+    (map.concealment ?? []).filter((a) => a.kind === 'bush').map((a) => a.rect),
+    bush,
+    (r, p) => overlapsBox(r, p, ft.cell / 4),
+  );
+  mark(map.roofs, roofed);
+  const solid = new Uint8Array(cols * rows);
+  for (const rects of [map.walls, map.water, map.bounds]) mark(rects, solid);
   for (let i = 0; i < ground.length; i++) {
-    const p = { x: ((i % cols) + 0.5) * ft.cell, y: (Math.floor(i / cols) + 0.5) * ft.cell };
-    const roof = !!roofAt(map, p);
-    if (roof) roofed[i] = 1;
-    // Any cell with a fair bit of bush in it, so no strip is left standing along the edges.
-    const q = ft.cell / 4;
-    if (bushes.some(({ rect: r }) => overlapsBox(r, p, q))) bush[i] = 1;
-    const kind = groundAt(map, p);
+    const kind = groundAt(map, center(i));
     ground[i] =
-      map.walls.some((r) => rectContains(r, p)) ||
-      map.water.some((r) => rectContains(r, p)) ||
-      map.bounds?.some((r) => rectContains(r, p)) ||
-      kind === 'K' ||
-      kind === 'X' ||
-      kind === 'W'
+      solid[i] || kind === 'K' || kind === 'X' || kind === 'W'
         ? -1
-        : roof && kind !== 'R'
+        : roofed[i] && kind !== 'R'
           ? ft.indoor
           : // Hand-made maps without painted ground are drawn as grass.
             ft.ground[kind ?? 'G'];
@@ -208,7 +223,7 @@ const closedGates = (world: World): Rect[] =>
 
 function solidsNear(world: World, c: Vec2, radius: number, gates = closedGates(world)): Rect[] {
   const near = (r: Rect) => circleOverlapsRect(c, radius, r);
-  return [...world.map.walls.filter(near), ...gates.filter(near)];
+  return [...wallGrid(world.map.walls).near(c, radius).filter(near), ...gates.filter(near)];
 }
 
 /** A pool of burning fuel: hottest in the middle, not through walls. */

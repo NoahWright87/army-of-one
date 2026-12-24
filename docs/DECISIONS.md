@@ -1436,6 +1436,11 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   reaches under it: through a door, and partly through a window. The rest of the roof shows, in the
   fog, until you're inside. Being under a roof hides nobody by itself any more, on either side:
   walls and windows do.
+- **[D254] Enemies nowhere near you just patrol, dumbly.** (Owner, 2026-12: "enemies in a house
+  nowhere near any player character shouldn't be wasting many cycles".) Past `ai.sleepRadius` of
+  every soldier of ours (echoes too) and not worked up by a noise, they walk their rounds: no
+  looking, no thinking, no covering fire. They still go round mines and fire. It goes by where our
+  soldiers are, never by the camera, so replays agree.
 
 ## Platform & process
 

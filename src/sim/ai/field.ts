@@ -45,7 +45,8 @@ import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
 import { obscuredShare, placeVisibility, trenchAt } from '../world/concealment';
-import { canFireOver, coverCrossings, standingCover } from '../world/cover';
+import { canFireOver, coverCrossings, coverGrid, standingCover } from '../world/cover';
+import { wallGrid } from '../world/rect-grid';
 import { isWalkable } from '../world/nav';
 import { atmosphericTransmission, weatherSight } from '../world/atmosphere';
 import { fireScapeOf } from '../world/fire-state';
@@ -474,7 +475,7 @@ function emit(
   const d0 = danger * threat;
   const o0 = opportunity * seen;
   const R = Math.max(own, ...reach);
-  const walls = world.map.walls;
+  const walls = wallGrid(world.map.walls);
   const cover = standingCover(world);
   const near2 = t.cover.fireOverDistance + h.cell * 0.5;
   const shield = baseRole(e.roleId) === 'shield' && !e.drive;
@@ -493,7 +494,7 @@ function emit(
       if (d > R || d < 1) continue;
       const dir = { x: (e.x - p.x) / d, y: (e.y - p.y) / d };
       let blocked = false;
-      for (const w of walls) {
+      for (const w of walls.along(p, dir, d)) {
         const hit = rayRect(p, dir, w);
         if (hit !== null && hit < d) {
           blocked = true;
@@ -590,10 +591,9 @@ export function noteFoe(world: World, s: SoldierState, o: SoldierState): void {
   const len = reachOf(world, o);
   const ux = Math.cos(gun.aim);
   const uy = Math.sin(gun.aim);
-  const walls = world.map.walls;
   // Stops at the first wall in the way.
   let end = len;
-  for (const r of walls) {
+  for (const r of wallGrid(world.map.walls).along(o, { x: ux, y: uy }, len)) {
     const hit = rayRect(o, { x: ux, y: uy }, r);
     if (hit !== null && hit < end) end = hit;
   }
@@ -735,7 +735,7 @@ function coverShare(world: World, p: Vec2, toward?: Vec2 | null): number {
   const reach = t.cover.fireOverDistance + meters(t.ai.tactics.field.cellMeters) * 0.5;
   let best = 0;
   if (toward === undefined) {
-    for (const piece of standingCover(world)) {
+    for (const piece of coverGrid(standingCover(world)).near(p, reach)) {
       if (piece.bullet >= t.cover.fireOverBelow || piece.bullet <= best) continue;
       const r = piece.rect;
       const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));

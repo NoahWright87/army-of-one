@@ -17,6 +17,8 @@ export interface SimPerfFlags {
   turretBlockerCache: boolean;
   /** Id → soldier lookups (echo controller, observations) use a map instead of a linear scan. */
   soldierIndex: boolean;
+  /** Rays, blasts and 'what cover am I at' only look at walls and cover near them ([D254]). */
+  rectGrid: boolean;
 }
 
 export const SIM_PERF_ON: Readonly<SimPerfFlags> = Object.freeze({
@@ -25,6 +27,7 @@ export const SIM_PERF_ON: Readonly<SimPerfFlags> = Object.freeze({
   navBuffers: true,
   turretBlockerCache: true,
   soldierIndex: true,
+  rectGrid: true,
 });
 
 export const SIM_PERF_OFF: Readonly<SimPerfFlags> = Object.freeze({
@@ -33,6 +36,7 @@ export const SIM_PERF_OFF: Readonly<SimPerfFlags> = Object.freeze({
   navBuffers: false,
   turretBlockerCache: false,
   soldierIndex: false,
+  rectGrid: false,
 });
 
 const current: SimPerfFlags = { ...SIM_PERF_ON };

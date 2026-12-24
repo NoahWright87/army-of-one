@@ -20,7 +20,8 @@ import { hasLineOfSight } from '../combat/shots';
 import { isEligible, soldierMaxHp, type SoldierState } from '../entities/soldier';
 import { mineHidden } from '../entities/mine';
 import type { World } from '../state';
-import { standingCover } from '../world/cover';
+import { coverGrid, standingCover } from '../world/cover';
+import { wallGrid } from '../world/rect-grid';
 import { isSegmentWalkable, isWalkable } from '../world/nav';
 import { roofAt } from '../world/atmosphere';
 import { meters } from '../../content/units';
@@ -151,7 +152,12 @@ export function coverHop(
   const here = distance(s, goal);
   if (here < 90) return null;
   const off = world.tuning.soldier.wallRadius + 8;
-  const rects = [...standingCover(world).map((c) => c.rect), ...world.map.walls];
+  const rects = [
+    ...coverGrid(standingCover(world))
+      .near(s, R)
+      .map((c) => c.rect),
+    ...wallGrid(world.map.walls).near(s, R),
+  ];
   const others = mates(world, s, s, R + 200);
   let best: Vec2 | null = null;
   let bestScore = -Infinity;
