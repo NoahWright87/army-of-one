@@ -2128,6 +2128,7 @@ async function startArena(): Promise<void> {
       { label: str('dev.world'), href: href('world') },
       { label: str('dev.gallery'), href: href('gallery') },
       { label: str('dev.textlab'), href: href('textlab') },
+      { label: str('soldierLab.title'), href: href('soldier-lab') },
       { label: str('dev.menu'), href: href(null) },
     ],
   );
@@ -2203,6 +2204,7 @@ async function startTextLab(): Promise<void> {
     },
     [
       { label: str('dev.textlab'), href: href('textlab'), here: true },
+      { label: str('soldierLab.title'), href: href('soldier-lab') },
       { label: str('dev.arena'), href: href('arena') },
       { label: str('dev.gallery'), href: href('gallery') },
       { label: str('dev.menu'), href: href(null) },

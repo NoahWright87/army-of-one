@@ -130,6 +130,7 @@ npm run arena            # arena scenarios headless: win rates vs what should ha
                           # --tactics left|right|none, --ab: squad-tactics AI vs the old one; custom: --left rifleman:5 --right ...;
                           # --tac k=v,field.k=v: tactics knobs to try, comma-separated in one flag; --map file|id: an arena map)
 npm run check:art                  # checks the miniature art in assets/miniatures/ (docs/art/; --sheets, --priority N, --require)
+npm run render:soldiers            # 3D soldier -> sprite layers in art-source/soldiers/ (needs Chrome; docs/art/SOLDIER-LAB.md)
 npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission-03; --hitscan: bullets off)
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
 ```
@@ -343,6 +344,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `src/render/worldtext/`, tuning in `src/content/world-text.ts`, names in
   `src/content/soldier-names.ts`, lines in strings.ts (`bark.*`, `sign.*`). Chatter runs in every
   battle (F2 → Display turns it off); it is not recorded.
+- Soldier lab: `?scene=soldier-lab` (dev nav in the arena and text lab): the posable 3D soldier that
+  sprites are rendered from, its gear and its sprite layers (`docs/art/SOLDIER-LAB.md`). three.js is
+  only loaded there. Other people's work we use is listed in `src/content/credits.ts`.
 - Dev arena (PHASE17, [D142]): the title screen's "Dev" link, or `?scene=arena`: soldiers per
   side by role, HUMAN / CPU presets, barrier buttons (each kind off / left / right / both halves,
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for
