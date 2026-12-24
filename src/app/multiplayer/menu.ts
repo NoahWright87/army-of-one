@@ -14,6 +14,8 @@ const CSS = `
 .aoo-party { position: fixed; top: 44px; right: 112px; z-index: 25;
   font: 700 15px system-ui; color: #fff; cursor: auto; pointer-events: auto; }
 body.aoo-touch-mode .aoo-party { right: auto; left: 158px; top: 62px; }
+/* Behind an open deploy card, unless the co-op form itself is open. */
+body.aoo-spawn-card .aoo-party:has(form[hidden]) { z-index: 23; }
 .aoo-party-toggle { width: 44px; height: 44px; border: 0; border-radius: 8px;
   background: rgba(255,255,255,.25); color: inherit; font-size: 18px; cursor: pointer; }
 .aoo-party-toggle[data-in-room] { box-shadow: inset 0 -3px #90e3ef; }
