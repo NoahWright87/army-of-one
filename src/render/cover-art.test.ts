@@ -31,9 +31,27 @@ describe('painted cover layout', () => {
     expect(def).toEqual(before);
   });
 
+  it('draws a named prop with its front the way it faces, and rubble once broken', () => {
+    const def: CoverDef = {
+      id: 's',
+      material: 'furniture',
+      prop: 'sofa',
+      facing: 0, // front to the east: it stands along a west wall
+      rect: { x: 100, y: 200, w: 40, h: 112 },
+    };
+    expect(coverArtLayout(def, false)).toMatchObject({
+      key: 'prop_sofa',
+      width: 112,
+      height: 40,
+      rotation: -Math.PI / 2,
+    });
+    expect(coverArtLayout(def, true).key).toBe('rubble_wood');
+  });
+
   it('maps every material to delivered intact and material-specific debris textures', () => {
     for (const material of Object.keys(COVER_ART) as CoverDef['material'][]) {
-      if (material === 'drum') continue; // (PHASE26) still a placeholder
+      // (PHASE26, [D251]) Still placeholders.
+      if (['drum', 'picketFence', 'tree', 'furniture'].includes(material)) continue;
       const def: CoverDef = { id: material, material, rect: { x: 0, y: 0, w: 120, h: 24 } };
       const intact = coverArtLayout(def, false);
       const rubble = coverArtLayout(def, true);

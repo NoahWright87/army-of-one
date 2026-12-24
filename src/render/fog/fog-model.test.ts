@@ -57,6 +57,28 @@ describe('the fog of war ([D219])', () => {
     expect(model.roofs).toEqual(['unseen']);
   });
 
+  it('looks into a building through its door, not through its walls ([D253])', () => {
+    // A room with a door in its west wall.
+    const w = world(
+      arena({
+        roofs: [{ x: 600, y: 400, w: 200, h: 200 }],
+        walls: [
+          { x: 600, y: 400, w: 16, h: 70 },
+          { x: 600, y: 530, w: 16, h: 70 },
+        ],
+      }),
+    );
+    const me = soldierAt(w, { x: 450, y: 500 }, { facing: EAST });
+    const across = soldierAt(w, { x: 720, y: 500 }, { team: 'enemy' });
+    const corner = soldierAt(w, { x: 640, y: 420 }, { team: 'enemy' });
+    const model = new FogModel(w.map, w.tuning);
+    const seen = see(w, model, me);
+    expect(seen(across)).toBe('clear');
+    expect(seen(corner)).toBeNull();
+    expect(model.inSight({ x: 720, y: 500 })).toBe(true);
+    expect(model.inSight({ x: 640, y: 420 })).toBe(false);
+  });
+
   it('gives every ally a turn, a few per frame', () => {
     const w = world(arena());
     const me = soldierAt(w, { x: 500, y: 500 });

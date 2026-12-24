@@ -37,6 +37,8 @@ export const FOG_LOOK = {
   texels: 256,
   /** …and edges softened over this many of them each way. */
   blur: 2, // TUNE
+  /** ([D253]) The same for roofs, which have lines on them. */
+  roofTexels: 720, // TUNE
   /** The map remembered: world units per texel. */
   memoryCell: 12,
   /** Lit ground round yourself, and round an enemy you see where the ground itself is murky. */
@@ -46,6 +48,8 @@ export const FOG_LOOK = {
   recallTicks: 20,
 } as const;
 
+/** A building's roof from above: sheet metal with seams this far apart (world units). */
+export const ROOF_LOOK = { color: '#354050', seam: '#4b5969', edge: '#17202a', seams: 18 } as const;
 /**
  * ([D245]) A distant blast: the same sound without its highs (Hz), slower and so deeper, then
  * overdriven: the crackle that adds is what a phone's speaker can play of it.

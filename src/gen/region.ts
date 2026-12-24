@@ -17,6 +17,7 @@ import { ingressPoints } from './ingress';
 import { generateWeather } from './weather';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
+import type { Rect } from '../sim/world/map';
 import type { Vec2 } from '../sim/core/vec';
 import {
   borderWalls,
@@ -51,6 +52,9 @@ import type { GeneratedWorld, WorldLevel } from './world';
  * A block's content that lies in level `index` (by the tile each thing sits on). Walls and gates
  * stay whole if any of their tiles is the level's. Squads keep only their rally points in the
  * level, and go if none is. Null if nothing's left.
+ *
+ * Walls and cover close their own tiles, so no level owns those: they go by `filled` (`fillGaps`
+ * of the owners), which gives small gaps to the level around them.
  */
 export function clipBlock(
   grid: readonly (readonly GrownCell[])[],
@@ -59,15 +63,16 @@ export function clipBlock(
   br: number,
   bc: number,
   index: number,
+  filled: Int16Array,
 ): BlockDef | null {
   const n = BLOCK_CELLS;
   const block = grid[br]![bc]!.placed;
   // Board coords: a big block's slice may hang a thing over the next slot (PHASE22).
   const H = Math.floor(owner.length / w);
-  const mine = (x: number, y: number) => {
+  const mine = (x: number, y: number, of = owner) => {
     const gx = Math.min(w - 1, Math.max(0, bc * n + Math.floor(x)));
     const gy = Math.min(H - 1, Math.max(0, br * n + Math.floor(y)));
-    return owner[gy * w + gx] === index;
+    return of[gy * w + gx] === index;
   };
   let any = false;
   for (let y = 0; y < n && !any; y++) for (let x = 0; x < n && !any; x++) any = mine(x, y);
@@ -75,9 +80,10 @@ export function clipBlock(
   const keep = (it: BlockItem) => {
     if (isRectItem(it)) {
       const [x, y, ww, hh] = it.rect;
-      if (it.kind === 'cover') return mine(x + ww / 2, y + hh / 2);
+      if (it.kind === 'cover') return mine(x + ww / 2, y + hh / 2, filled);
       for (let yy = Math.floor(y); yy < Math.ceil(y + hh); yy++) {
-        for (let xx = Math.floor(x); xx < Math.ceil(x + ww); xx++) if (mine(xx, yy)) return true;
+        for (let xx = Math.floor(x); xx < Math.ceil(x + ww); xx++)
+          if (mine(xx, yy, filled)) return true;
       }
       return false;
     }
@@ -197,7 +203,7 @@ export function worldLevelMap(
   for (let br = Math.floor(y0 / n); br <= Math.floor((Math.min(y1, H) - 1) / n); br++) {
     for (let bc = Math.floor(x0 / n); bc <= Math.floor((x1 - 1) / n); bc++) {
       const clipped = keepClear(
-        clipBlock(world.grid, owner, W, br, bc, index),
+        clipBlock(world.grid, owner, W, br, bc, index, filled),
         br * n,
         bc * n,
         entries.map(ourTile),
@@ -293,6 +299,54 @@ export function worldLevelMap(
     const p = centre(oy, ox);
     return { x: p.x + (ox - tx) * by * cs, y: p.y + (oy - ty) * by * cs };
   };
+  /**
+   * ([D249]) A place to stand near `p`: a way in can run right along a building's wall or a
+   * river, and a step inward from it would land in it. The nearest clear spot of this level's
+   * ground within a few tiles, or `p` itself.
+   */
+  const solids: readonly Rect[] = [
+    ...content.walls,
+    ...content.water,
+    ...content.cover.map((c) => c.rect),
+    ...content.gates.map((g) => g.rect),
+    ...content.turrets.map(({ position: t }) => ({
+      x: t.x - cs / 2,
+      y: t.y - cs / 2,
+      w: cs,
+      h: cs,
+    })),
+    ...waterRects(rows, cs),
+    ...bounds,
+  ];
+  const standable = (p: Vec2) => {
+    const tile = Math.floor(p.y / cs) * w + Math.floor(p.x / cs);
+    const margin = BLOCK_TUNING.carve.wayClearance;
+    return (
+      far[tile]! >= 0 &&
+      !solids.some(
+        (r) =>
+          p.x > r.x - margin &&
+          p.x < r.x + r.w + margin &&
+          p.y > r.y - margin &&
+          p.y < r.y + r.h + margin,
+      )
+    );
+  };
+  const clearSpot = (p: Vec2): Vec2 => {
+    if (standable(p)) return p;
+    const step = cs / 2;
+    let best = p;
+    let bestD = Infinity;
+    for (let dy = -12; dy <= 12; dy++) {
+      for (let dx = -12; dx <= 12; dx++) {
+        const d = dx * dx + dy * dy;
+        const q = { x: p.x + dx * step, y: p.y + dy * step };
+        if (d >= bestD || q.x < 0 || q.y < 0 || q.x >= w * cs || q.y >= h * cs) continue;
+        if (standable(q)) [best, bestD] = [q, d];
+      }
+    }
+    return best;
+  };
   const side = (c: Crossing) => {
     const [oy, ox] = ourTile(c);
     const [ty, tx] = theirTile(c);
@@ -332,7 +386,7 @@ export function worldLevelMap(
   const spawns: SpawnPointDef[] = entries.map((c, k) => {
     const [oy, ox] = ourTile(c);
     const [ty, tx] = theirTile(c);
-    const position = inward(c, 1);
+    const position = clearSpot(inward(c, 1));
     return {
       id: `entry-${k}`,
       nameKey: `spawn.cross.${side(c)}`,
@@ -343,7 +397,7 @@ export function worldLevelMap(
     };
   });
   const flags: { pos: Vec2; key: string }[] = exits.map((c) => ({
-    pos: inward(c, 1.5),
+    pos: clearSpot(inward(c, 1.5)),
     key: 'capture.cross.exit',
   }));
   if (index === world.hq) {
@@ -375,7 +429,7 @@ export function worldLevelMap(
     if (!c) return;
     const [oy, ox] = ourTile(c);
     const [ty, tx] = theirTile(c);
-    const position = inward(c, 3);
+    const position = clearSpot(inward(c, 3));
     content.spawnPoints.push({
       id: `exit-spawn-${k}`,
       nameKey: `spawn.exit.${side(c)}`,
@@ -392,7 +446,7 @@ export function worldLevelMap(
     content.capturePoints.push({
       id: `entry-${k}`,
       nameKey: 'capture.cross.entry',
-      position: inward(c, 1.5),
+      position: clearSpot(inward(c, 1.5)),
       objective: true,
       initialStage: 'ours',
     });

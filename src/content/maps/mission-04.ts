@@ -96,7 +96,7 @@ export const MISSION_04: MapDef = {
   nameKey: 'map.mission04.name',
   width: M4_W,
   height: M4_H,
-  rev: 3, // (PHASE26) oil drums
+  rev: 4, // ([D253]) seen into under roofs
   roofs: [
     { x: T, y: M4.backWallY + T, w: M4_W - 2 * T, h: M4.frontWallY - M4.backWallY - T },
     {

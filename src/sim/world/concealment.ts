@@ -12,13 +12,7 @@ import type { World } from '../state';
 import { rayCircle, rayRect } from './collision';
 import { fireScapeOf } from './fire-state';
 import { bushLeftBetween, isBurnt, type FireScape } from './fire-view';
-import {
-  atmosphericTransmission,
-  canSeeUnderRoof,
-  roofAt,
-  weatherSight,
-  type Atmosphere,
-} from './atmosphere';
+import { atmosphericTransmission, roofAt, weatherSight, type Atmosphere } from './atmosphere';
 import { rectContains, type ConcealmentArea, type Rect } from './map';
 
 export interface SmokeCloud extends Vec2 {
@@ -245,7 +239,10 @@ const DEFAULT_SIGHT = sightSettings(
   DEFAULT_TUNING.loadout.gear.binoculars.pierce,
 );
 
-/** Visibility to one observer. A supplied base already includes concealment at the target. */
+/**
+ * Visibility to one observer. A supplied base already includes concealment at the target. A roof
+ * hides nobody ([D253]): the walls under it do, and they are the caller's business.
+ */
 export function visibilityFrom(
   from: Vec2 | undefined,
   to: Vec2,
@@ -257,7 +254,6 @@ export function visibilityFrom(
   /** (PHASE24, [D188]) The observer's concealment piercing (0..1). */
   pierce = 0,
 ): number {
-  if (from && atmosphere && !canSeeUnderRoof(atmosphere.map, from, to)) return 0;
   const across = from
     ? transmissionBetween(from, to, areas, sight, smoke, base !== undefined, atmosphere?.fire) *
       atmosphericTransmission(from, to, atmosphere, sight.mistAttenuation, sight.fogAttenuation) *

@@ -2091,6 +2091,9 @@ export const DEFAULT_TUNING: Tuning = {
       halfWall: { flammability: 0, damagePerSecond: 0 },
       window: { flammability: 0, damagePerSecond: 0 },
       bunkerWindow: { flammability: 0, damagePerSecond: 0 },
+      picketFence: { flammability: 0.7, damagePerSecond: 30 }, // TUNE: dry painted wood
+      tree: { flammability: 0, damagePerSecond: 0 }, // TUNE [Q76]: trees don't burn yet
+      furniture: { flammability: 0.7, damagePerSecond: 32 }, // TUNE: wood and cloth
     },
     bush: 0.95, // TUNE
     hazardDamagePerSecond: 45, // TUNE
@@ -2176,6 +2179,9 @@ export const DEFAULT_TUNING: Tuning = {
       bunkerWindow: { bullet: 0.9, lobbed: 0.7, hp: 0, armor: 1 }, // TUNE: a narrow armored slit
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
       drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D226]: three rifle hits set it off
+      picketFence: { bullet: 0.3, lobbed: 0.3, hp: 100, armor: 0.3 }, // TUNE [D251]: between chain link and sandbags
+      tree: { bullet: 1, lobbed: 0.9, hp: 0, armor: 1 }, // TUNE [D251]: the trunk stops bullets
+      furniture: { bullet: 0.4, lobbed: 0.2, hp: 160, armor: 0.5 }, // TUNE: a sofa isn't a sandbag
     },
     fireOverDistance: 30, // TUNE: about a soldier's width from the edge
     corner: { reach: 18, standReach: 34, bullet: 0.8 }, // TUNE [D194]: 80 % cover at a corner
@@ -2640,6 +2646,15 @@ export const BLOCK_TUNING = {
   /** Map edge walls around a played block. */
   borderThickness: 24, // TUNE
   /**
+   * Buildings traced from real floor plans (`src/gen/floorplan.ts`). A little larger than life
+   * (1 ft would be 13.4 units, `UNITS_PER_METER`): rooms sized for furniture are tight to fight in.
+   */
+  floorPlan: {
+    unitsPerFoot: 16, // TUNE: 4 ft to a tile
+    wallFeet: 1, // TUNE
+    minDoorFeet: 4, // TUNE: narrower doors are widened to this
+  },
+  /**
    * (PHASE13-b) What things cost the enemy's budget ([D85], [D86]). Unit prices follow the
    * player's balance, but nothing is free for the enemy (the player's Rifleman is). Priority 0
    * is always free whatever it is.
@@ -2674,6 +2689,9 @@ export const BLOCK_TUNING = {
       window: 0, // TUNE
       bunkerWindow: 0, // TUNE
       drum: 0, // TUNE: as dangerous to them as to us
+      picketFence: 1, // TUNE
+      tree: 0, // TUNE
+      furniture: 0, // TUNE
     },
   },
   /** (PHASE13-b) A generated level: blocks across and up, and its enemy budget. */
@@ -2800,6 +2818,8 @@ export const BLOCK_TUNING = {
      * HQ's flag): you don't spawn on top of one, and a level's flags spread through it.
      */
     captureFromWayTiles: 12, // TUNE
+    /** Entries, exits and their flags keep this far from walls and water (world units). */
+    wayClearance: 24, // TUNE: a soldier's radius and a nav cell; still fits a doorway
     /** Crossings between the same two levels within this many tiles are one. */
     mergeCrossings: 24, // TUNE
     /** Border line costs: per tile drawn, and per tile of straying from the nominal line. */

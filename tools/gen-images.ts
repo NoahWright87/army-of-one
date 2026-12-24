@@ -7,6 +7,7 @@
  */
 import { PNG } from 'pngjs';
 import type { ImageKey } from '../src/content/assets';
+import { isPropKey, PROPS, type PropDef, type PropKey } from '../src/content/props';
 
 export type Sdf = (x: number, y: number) => number;
 type Rgba = readonly [number, number, number, number];
@@ -248,6 +249,7 @@ type PlaceholderImageKey = Exclude<
   | `cover_${string}`
   | `rubble_${string}`
   | `ui_${string}`
+  | `prop_${string}`
 >;
 
 export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> = {
@@ -719,7 +721,103 @@ function signRecipes() {
   };
 }
 
+// ---- props ([D251]): a box with its name on it, a pale stripe along its front -----------------
+
+const PROP_COLORS: Record<PropDef['where'], string> = {
+  house: '#8c6f9c',
+  garage: '#5f7f9c',
+  yard: '#5f8a4a',
+  office: '#9c8453',
+  depot: '#a06a45',
+};
+
+/** 5 × 7 capitals, one row per string. */
+const GLYPHS: Record<string, string> = {
+  A: '01110 10001 10001 11111 10001 10001 10001',
+  B: '11110 10001 10001 11110 10001 10001 11110',
+  C: '01111 10000 10000 10000 10000 10000 01111',
+  D: '11110 10001 10001 10001 10001 10001 11110',
+  E: '11111 10000 10000 11110 10000 10000 11111',
+  F: '11111 10000 10000 11110 10000 10000 10000',
+  G: '01111 10000 10000 10011 10001 10001 01111',
+  H: '10001 10001 10001 11111 10001 10001 10001',
+  I: '11111 00100 00100 00100 00100 00100 11111',
+  J: '00111 00010 00010 00010 00010 10010 01100',
+  K: '10001 10010 10100 11000 10100 10010 10001',
+  L: '10000 10000 10000 10000 10000 10000 11111',
+  M: '10001 11011 10101 10101 10001 10001 10001',
+  N: '10001 11001 10101 10011 10001 10001 10001',
+  O: '01110 10001 10001 10001 10001 10001 01110',
+  P: '11110 10001 10001 11110 10000 10000 10000',
+  Q: '01110 10001 10001 10001 10101 10010 01101',
+  R: '11110 10001 10001 11110 10100 10010 10001',
+  S: '01111 10000 10000 01110 00001 00001 11110',
+  T: '11111 00100 00100 00100 00100 00100 00100',
+  U: '10001 10001 10001 10001 10001 10001 01110',
+  V: '10001 10001 10001 10001 10001 01010 00100',
+  W: '10001 10001 10001 10101 10101 11011 10001',
+  X: '10001 10001 01010 00100 01010 10001 10001',
+  Y: '10001 10001 01010 00100 00100 00100 00100',
+  Z: '11111 00001 00010 00100 01000 10000 11111',
+};
+
+/** The label as big as it fits: on one line or a word per line, across or up the side. */
+function label(r: Raster, text: string): Raster {
+  const words = text.toUpperCase().split(' ');
+  let best = { scale: 0, lines: [] as string[], up: false };
+  for (const up of [false, true]) {
+    for (const lines of [[words.join(' ')], words]) {
+      const [w, h] = up ? [r.h, r.w] : [r.w, r.h];
+      const across = Math.max(...lines.map((l) => l.length * 6 - 1));
+      const scale = Math.min(
+        4,
+        Math.floor(Math.min((w - 4) / across, (h - 3) / (lines.length * 9 - 2))),
+      );
+      if (scale > best.scale) best = { scale, lines, up };
+    }
+  }
+  const { scale, lines, up } = best;
+  if (!scale) return r; // too thin for words
+  const [W, H] = up ? [r.h, r.w] : [r.w, r.h];
+  const on = new Set<string>();
+  lines.forEach((line, i) => {
+    const x0 = Math.floor((W - (line.length * 6 - 1) * scale) / 2);
+    const y0 = Math.floor((H - (lines.length * 9 - 2) * scale) / 2) + i * 9 * scale;
+    [...line].forEach((ch, c) =>
+      GLYPHS[ch]?.split(' ').forEach((row, gy) =>
+        [...row].forEach((bit, gx) => {
+          if (bit !== '1') return;
+          for (let a = 0; a < scale; a++)
+            for (let b = 0; b < scale; b++) {
+              const x = x0 + (c * 6 + gx) * scale + a;
+              const y = y0 + gy * scale + b;
+              on.add(up ? `${y},${r.h - 1 - x}` : `${x},${y}`);
+            }
+        }),
+      ),
+    );
+  });
+  return r.shade((x, y) => (on.has(`${x},${y}`) ? hex('#ffffff') : null));
+}
+
+function propPlaceholder(r: Raster, key: PropKey): Raster {
+  const p = PROPS[key];
+  const color = PROP_COLORS[p.where];
+  if (key === 'tree_canopy' || key === 'tree_trunk') {
+    const c = r.w / 2;
+    r.shape(circle(c, c, c - 2), key === 'tree_trunk' ? '#6b4a2c' : '#4f7f3a', OUT, 1.5);
+    return label(r, p.label);
+  }
+  const ow = Math.min(2, r.h / 8);
+  r.shape(box(r.w / 2, r.h / 2, r.w / 2 - ow, r.h / 2 - ow), color, OUT, ow);
+  const stripe = Math.min(3, r.h / 6);
+  r.paint(box(r.w / 2, r.h - ow - stripe / 2, r.w / 2 - ow, stripe / 2), hex('#ffffff', 0.55));
+  return label(r, p.label);
+}
+
 export function renderImage(key: ImageKey, w: number, h: number): Raster {
+  const prop = key.replace(/^prop_/, '');
+  if (key.startsWith('prop_') && isPropKey(prop)) return propPlaceholder(new Raster(w, h), prop);
   const recipe = IMAGE_RECIPES[key as PlaceholderImageKey];
   if (!recipe) throw new Error(`No placeholder recipe for delivered art: ${key}`);
   return recipe(new Raster(w, h));

@@ -39,7 +39,7 @@ import {
 import { emit, type World } from '../state';
 import { moveCircle, rayRect } from '../world/collision';
 import { currentSolids } from '../world/blockers';
-import { canFireOver, distanceToRect, standingCover } from '../world/cover';
+import { canFireOver, coverGrid, distanceToRect, standingCover } from '../world/cover';
 import { trenchAt, trenchExitDistance } from '../world/concealment';
 import type { Rect } from '../world/map';
 import { fireShot, type ShotResult } from './shots';
@@ -195,7 +195,8 @@ export function braceCover(
     }
   };
   // Prefer actual cover in the line of fire even when the trench lip is closer.
-  for (const cover of standingCover(world)) {
+  const reach = world.tuning.cover.fireOverDistance;
+  for (const cover of coverGrid(standingCover(world)).near(p, reach)) {
     if (canFireOver(p, cover, cover.bullet, world.tuning)) {
       consider(cover, distanceToRect(p, cover.rect));
     }

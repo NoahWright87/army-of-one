@@ -4,6 +4,7 @@
  * observations and the world hash of a full replay tick for tick.
  */
 import { afterEach, describe, expect, it } from 'vitest';
+import { SUBURB } from '../../content/maps/suburb';
 import { MISSION_03 } from '../../content/maps/mission-03';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { Attempt } from '../attempt/attempt';
@@ -72,6 +73,27 @@ describe('PHASE05-b optimizations are bit-exact', () => {
     const firstDiff = fast.hashes.findIndex((h, i) => h !== naive.hashes[i]);
     expect(firstDiff).toBe(-1);
   }, 120_000);
+
+  it('a fight down a street of houses goes the same way ([D254])', () => {
+    const run = (flags: Readonly<SimPerfFlags>) => {
+      restore = setSimPerf(flags);
+      const w = createWorld(SUBURB, DEFAULT_TUNING);
+      const id = spawnSoldier(w, SUBURB.spawnPoints[0]!.id);
+      const out: string[] = [];
+      for (let t = 0; t < 1500; t++) {
+        const aim = -Math.PI / 2 + Math.sin(t / 60);
+        const move = { x: Math.sin(t / 100) * 0.7, y: -1 };
+        const me = getSoldier(w, id)!;
+        me.hp = Math.max(me.hp, 50);
+        step(w, new Map([[id, { move, aim, fire: t % 40 < 20, interact: false, frag: true }]]));
+        if (t % 5 === 0) out.push(hashState(w.state));
+      }
+      restore();
+      restore = null;
+      return out;
+    };
+    expect(run(SIM_PERF_ON)).toEqual(run(SIM_PERF_OFF));
+  }, 60_000);
 
   it('a 40-soldier pile-up on one spot separates identically', () => {
     const run = (flags: Readonly<SimPerfFlags>) => {

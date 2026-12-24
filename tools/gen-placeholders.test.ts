@@ -1,3 +1,4 @@
+import { propsMarkdown } from './gen-props-list';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { PNG } from 'pngjs';
@@ -96,6 +97,10 @@ describe('generated placeholders are up to date (rerun npm run gen:placeholders)
       expect(r.durationMs, key).toBe(def.durationMs);
       expect(Boolean(r.loop), key).toBe(Boolean((def as { loop?: boolean }).loop));
     }
+  });
+
+  it('docs/art/PROPS.md matches the props', () => {
+    expect(readFileSync(join(ASSETS_DIR, '../docs/art/PROPS.md'), 'utf8')).toBe(propsMarkdown());
   });
 
   it('assets/ASSETS.md matches the manifest', () => {

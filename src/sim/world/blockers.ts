@@ -1,3 +1,4 @@
+import { solidList } from './collision';
 import { isBridgeWalkable } from '../entities/bridge';
 import { objectiveRadius } from '../entities/objective';
 import { laneInfo, vehicleRect } from '../entities/traffic';
@@ -80,7 +81,22 @@ export function dynamicBlockers(world: World): Blocker[] {
 /** Everything that blocks soldier movement right now: static walls/water + dynamic blockers. */
 export function currentSolids(world: World, blockers = dynamicBlockers(world)): Rect[] {
   // (PHASE12-b) Destroyed cover no longer blocks ([Q40]).
-  const gone = destroyedCoverRects(world);
-  const base = gone.size === 0 ? world.solids : world.solids.filter((r) => !gone.has(r));
-  return [...base, ...blockers.map((b) => b.rect)];
+  const base = fixedSolids(world);
+  const rest = blockers.map((b) => b.rect);
+  return solidList(base, rest);
 }
+
+/** What never moves, without the cover that's gone (the same list until more goes). */
+function fixedSolids(world: World): readonly Rect[] {
+  const down = world.state.coverDestroyed ?? [];
+  if (down.length === 0) return world.solids;
+  const last = fixed.get(world.solids);
+  if (last && last.down.length === down.length && last.down.every((id, i) => id === down[i])) {
+    return last.left;
+  }
+  const gone = destroyedCoverRects(world);
+  const left = world.solids.filter((r) => !gone.has(r));
+  fixed.set(world.solids, { down: [...down], left });
+  return left;
+}
+const fixed = new WeakMap<readonly Rect[], { down: readonly string[]; left: readonly Rect[] }>();

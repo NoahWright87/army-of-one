@@ -9,6 +9,7 @@
  * squad. Capture points get a forward spawn just south of them. One flag objective goes at
  * `objective` (world units): capture it to win.
  */
+import { defaultFacing, type PropKey } from '../content/props';
 import { repairCaptureArrivals } from '../sim/world/spawn-points';
 import { BLOCK_CELLS, GROUND, isGroundKind, type GroundKind } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
@@ -17,6 +18,7 @@ import {
   borderWalls,
   type CapturePointDef,
   type CoverDef,
+  type PropPicture,
   type ConcealmentArea,
   type GateDef,
   type LadderDef,
@@ -198,9 +200,9 @@ export const INWARD: Readonly<Record<Side, number>> = {
 
 /**
  * Generated maps' layout revision (`MapDef.rev`): saved battles from another revision are
- * dropped, not replayed onto different ground. 1: roofs. 2–3: (PHASE23) entrances, spaced capture points.
+ * dropped, not replayed onto different ground. 1: roofs. 2–3: (PHASE23) entrances, spaced capture points. 5: buildings, and cover kept in campaign levels.
  */
-export const GENERATED_MAP_REV = 4;
+export const GENERATED_MAP_REV = 6;
 
 /** Everything a map collects from its blocks. */
 export interface Content {
@@ -221,6 +223,7 @@ export interface Content {
   groundMist: Rect[];
   ladders: LadderDef[];
   scenery: { image: ImageKey; rect: Rect }[];
+  props: PropPicture[];
   objectives: ObjectiveDef[];
 }
 
@@ -242,6 +245,7 @@ export function emptyContent(): Content {
     groundMist: [],
     ladders: [],
     scenery: [],
+    props: [],
     objectives: [],
   };
 }
@@ -249,13 +253,17 @@ export function emptyContent(): Content {
 /** The optional `MapDef` fields from `acc` that have anything in them. */
 export function extraContent(
   acc: Content,
-): Pick<MapDef, 'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'objectives' | 'roofs'> {
+): Pick<
+  MapDef,
+  'raisedGround' | 'groundMist' | 'ladders' | 'scenery' | 'props' | 'objectives' | 'roofs'
+> {
   return {
     ...(acc.roofs.length ? { roofs: acc.roofs } : {}),
     ...(acc.raisedGround.length ? { raisedGround: acc.raisedGround } : {}),
     ...(acc.groundMist.length ? { groundMist: acc.groundMist } : {}),
     ...(acc.ladders.length ? { ladders: acc.ladders } : {}),
     ...(acc.scenery.length ? { scenery: acc.scenery } : {}),
+    ...(acc.props.length ? { props: acc.props } : {}),
     ...(acc.objectives.length ? { objectives: acc.objectives } : {}),
   };
 }
@@ -302,6 +310,13 @@ export function addBlockContent(
       const r = sid ? items.find((i) => i.kind === 'raised' && i.id === sid) : undefined;
       return r && 'rect' in r ? { fireOverFrom: rect(r.rect) } : {};
     };
+    /** ([D251]) A prop's picture over a wall or a hedge. */
+    const picture = (it: { prop?: PropKey; facing?: number; rect: CellRect }) => {
+      if (!it.prop) return;
+      const [, , w, h] = it.rect;
+      const facing = it.facing ?? defaultFacing(it.prop, w, h);
+      acc.props.push({ prop: it.prop, rect: rect(it.rect), facing });
+    };
     for (const it of items) {
       switch (it.kind) {
         case 'roof':
@@ -309,6 +324,7 @@ export function addBlockContent(
           break;
         case 'wall':
           walls.push({ ...rect(it.rect), ...surface(it.firingSurface) });
+          picture(it);
           break;
         case 'cover':
           cover.push({
@@ -318,6 +334,8 @@ export function addBlockContent(
             ...surface(it.firingSurface),
             ...(it.bullet === undefined ? {} : { bullet: it.bullet }),
             ...(it.lobbed === undefined ? {} : { lobbed: it.lobbed }),
+            ...(it.prop ? { prop: it.prop } : {}),
+            ...(it.prop && it.facing !== undefined ? { facing: it.facing } : {}),
           });
           break;
         case 'water':
@@ -352,6 +370,7 @@ export function addBlockContent(
         case 'bush':
         case 'trench':
           concealment.push({ id: id(it.id), rect: rect(it.rect), kind: it.kind });
+          picture(it);
           break;
         case 'gate':
           gates.push({ id: id(it.id), rect: rect(it.rect), initiallyOpen: !!it.open });

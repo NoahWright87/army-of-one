@@ -33,5 +33,6 @@ export const DEPTH = {
   signs: 64, // signposts' read ring and open frames
   speech: 66, // words over soldiers' heads
   prompts: 70,
+  roofs: 71, // buildings' roofs, cut open where we see in
   reticle: 80,
 } as const;

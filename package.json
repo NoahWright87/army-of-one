@@ -18,6 +18,7 @@
     "format": "prettier --write .",
     "gen:placeholders": "tsx tools/gen-placeholders.ts",
     "check:art": "tsx tools/check-miniatures.ts",
+    "gen:buildings": "tsx tools/gen-buildings.ts",
     "sim": "tsx tools/sim-cli.ts",
     "bench": "tsx tools/bench.ts",
     "gen": "tsx tools/gen-cli.ts",

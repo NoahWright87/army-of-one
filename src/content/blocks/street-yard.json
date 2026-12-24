@@ -1,0 +1,41 @@
+{
+  "v": 4,
+  "id": "street-yard",
+  "name": "Garden with a shed",
+  "maxCount": 6,
+  "ground": [
+    "GGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "UGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "RRRRRRRRRRRRRRR",
+    "RRRRRRRRRRRRRRR"
+  ],
+  "items": [
+    {"id":"entrance-1","kind":"entrance","at":[0.5,14],"priority":0,"arrival":{"kind":"road","width":2}},
+    {"id":"entrance-2","kind":"entrance","at":[14.5,14],"priority":0,"arrival":{"kind":"road","width":2}},
+    {"id":"entrance-3","kind":"entrance","at":[7.5,0.5],"priority":0},
+    {"id":"garden_shed-4","rect":[10.25,2,2.5,2],"priority":0,"prop":"garden_shed","facing":90,"kind":"wall"},
+    {"id":"tree_trunk-5","rect":[3.6875,3.6875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"tree_trunk-6","rect":[8.6875,7.6875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"hedge-7","rect":[2.75,6.1,4.5,1],"priority":0,"prop":"hedge","facing":90,"kind":"bush"},
+    {"id":"picnic_table-8","rect":[5.25,8.775,1.5,1.25],"priority":0,"prop":"picnic_table","facing":90,"kind":"cover","material":"furniture"},
+    {"id":"picket_fence-9","rect":[1.2999999999999998,11.9,5,0.2],"priority":0,"prop":"picket_fence","facing":90,"kind":"cover","material":"picketFence"},
+    {"id":"picket_fence-10","rect":[8.5,11.9,5,0.2],"priority":0,"prop":"picket_fence","facing":90,"kind":"cover","material":"picketFence"},
+    {"id":"trash_bins-11","rect":[12.2375,5.71875,1.125,0.5625],"priority":0,"prop":"trash_bins","facing":90,"kind":"cover","material":"furniture"},
+    {"id":"capture-12","kind":"capture","at":[7.5,5],"priority":0},
+    {"id":"rally-13","kind":"rally","at":[11.4,8.8],"group":"garden","priority":0}
+  ],
+  "groups": [
+    {"id":"garden","units":[{"role":"rifleman","priority":1},{"role":"smg","priority":2}]}
+  ]
+}

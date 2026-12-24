@@ -18,7 +18,7 @@ import {
 } from '../../content/tuning';
 
 import { ProjectileTrails, projectileStyle } from '../projectile-trails';
-import { coverArtLayout } from '../cover-art';
+import { coverArtLayout, propArtLayout } from '../cover-art';
 import { bridgeDeckOpacity, structureArtLayout } from '../structure-art';
 import { drawGround } from './terrain-ground';
 import { isPaintedRect } from '../terrain/transition-rules';
@@ -61,16 +61,14 @@ import {
   roofAt,
   snowDepth,
 } from '../../sim/world/atmosphere';
-import {
-  drawConcealment,
-  drawPaintedFeatures,
-  drawTrenchRims,
-  type ConcealmentPainter,
-} from '../terrain/concealment-art';
+import { drawTrenchRims, type ConcealmentPainter } from '../terrain/concealment-art';
 import type { VehicleView, WorldView } from '../../sim/view';
 import { isExplosiveDeath } from '../../sim/entities/soldier';
 import type { DisplaySettings } from '../../ui/settings/display-settings';
 import { DEPTH } from '../depth';
+import { ROOF_LOOK } from '../../content/fog';
+import { BLOCK_TUNING } from '../../content/tuning';
+import { PROPS, propImage, propPixels } from '../../content/props';
 import { fireScape } from '../../sim/world/fire-view';
 import { FireLayer } from './fire-layer';
 import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../event-cues';
@@ -109,6 +107,8 @@ import { FreeList, KeyedPool } from './pool';
 import { GroundScarLayer } from './ground-scar-layer';
 import type { SoundBank } from './sound-bank';
 import { DistantSounds } from '../distant-sounds';
+import { FoliageLayer } from './foliage-layer';
+import { StaticCull, type Box } from './static-cull';
 import { FogLayer, WINDOW_MARGIN, type Beacon } from '../fog/fog-layer';
 import { eyeOf } from '../fog/fog-model';
 import { visionRange, type Eye } from '../../sim/world/vision';
@@ -221,6 +221,8 @@ export class WorldRenderer {
   private weatherListenerSheltered = false;
   private coverGfx!: Phaser.GameObjects.Graphics;
   /** Static cover quads are reused when destruction/replay switches their texture. */
+  private readonly cull = new StaticCull();
+  private readonly foliage: FoliageLayer;
   private readonly coverPieces = new Map<string, { sprite: Tile; shadow: Tile }>();
   private rubbleKey = '';
   private grenadeGfx!: Phaser.GameObjects.Graphics;
@@ -446,11 +448,23 @@ export class WorldRenderer {
     this.speech.layer.audio = settings;
     this.speech.layer.onQuake = () =>
       this.pendingCues.push({ type: 'shake', intensity: 0.008, durationMs: 220 });
+    const first = scene.children.length;
     this.drawStatic();
+    this.cullStatic(first);
+    this.foliage = new FoliageLayer(scene, map, DEPTH.walls - 0.6);
+    const beforeDraw = () => {
+      const view = this.cameraView(0);
+      this.cull.update(view);
+      this.foliage.update(view, scene.cameras.main.zoom);
+    };
+    scene.events.on(Phaser.Scenes.Events.PRE_RENDER, beforeDraw);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      scene.events.off(Phaser.Scenes.Events.PRE_RENDER, beforeDraw),
+    );
     this.createAtmosphere();
     this.createWinterGround();
-    this.createRoofs();
     this.fog = opts.fog?.vision.enabled ? new FogLayer(scene, map, opts.fog, opts.beacons) : null;
+    if (!this.fog) this.createRoofs(); // with it, sight cuts them away ([D253])
     this.distant = opts.fog ? new DistantSounds(opts.fog) : null;
   }
 
@@ -501,6 +515,7 @@ export class WorldRenderer {
       on,
       sounds: this.settings.fogSounds !== false,
       window: this.cameraView(WINDOW_MARGIN),
+      viewer: this.eye ?? this.scene.cameras.main.midPoint,
     });
   }
 
@@ -516,6 +531,40 @@ export class WorldRenderer {
   }
 
   /** Ground, water, walls, spawn markers: drawn once. */
+  /** Graphics for shapes that stay put, one per part of the map so that only near ones are drawn. */
+  private inPatches(
+    depth: number,
+    style: (g: Phaser.GameObjects.Graphics) => void,
+  ): (r: Rect) => Phaser.GameObjects.Graphics {
+    const size = 1024;
+    const made = new Map<string, { g: Phaser.GameObjects.Graphics; box: Box }>();
+    return ({ x, y, w, h }) => {
+      const key = `${Math.floor(x / size)}:${Math.floor(y / size)}`;
+      let patch = made.get(key);
+      if (!patch) {
+        const g = this.scene.add.graphics().setDepth(depth);
+        style(g);
+        made.set(key, (patch = { g, box: { x0: x, y0: y, x1: x, y1: y } }));
+        this.cull.add(g, patch.box);
+      }
+      const { box } = patch;
+      box.x0 = Math.min(box.x0, x - 8);
+      box.y0 = Math.min(box.y0, y - 8);
+      box.x1 = Math.max(box.x1, x + w + 8);
+      box.y1 = Math.max(box.y1, y + h + 8);
+      return patch.g;
+    };
+  }
+
+  /** What the map put on the display list from `first` on is only drawn near the camera. */
+  private cullStatic(first: number): void {
+    const { TileSprite, Image, Text } = Phaser.GameObjects;
+    for (const o of this.scene.children.list.slice(first)) {
+      if (!(o instanceof TileSprite || o instanceof Image || o instanceof Text)) continue;
+      this.cull.add(o, boxOf(o));
+    }
+  }
+
   private drawStatic(): void {
     const { scene, map } = this;
     scene.add
@@ -594,10 +643,10 @@ export class WorldRenderer {
         }
       }
     }
-    const shadow = scene.add.graphics().setDepth(DEPTH.walls - 0.5);
-    shadow.fillStyle(0x000000, 0.35);
+    const shadows = this.inPatches(DEPTH.walls - 0.5, (g) => g.fillStyle(0x000000, 0.35));
     for (const w of map.walls)
-      if (!isPaintedRect(map.ground, w, ['K', 'X'])) shadow.fillRect(w.x + 5, w.y + 5, w.w, w.h);
+      if (!isPaintedRect(map.ground, w, ['K', 'X']))
+        shadows(w).fillRect(w.x + 5, w.y + 5, w.w, w.h);
     for (const w of map.walls) {
       if (isPaintedRect(map.ground, w, ['K', 'X'])) continue;
       const kind =
@@ -609,27 +658,12 @@ export class WorldRenderer {
         .setOrigin(0)
         .setDepth(DEPTH.walls);
     }
-    const outline = scene.add.graphics().setDepth(DEPTH.walls + 0.5);
-    outline.lineStyle(2, 0x15181b, 1);
+    const edges = this.inPatches(DEPTH.walls + 0.5, (g) => g.lineStyle(2, 0x15181b, 1));
     for (const w of map.walls)
-      if (!isPaintedRect(map.ground, w, ['K', 'X'])) outline.strokeRect(w.x, w.y, w.w, w.h);
-    outline.lineStyle(2, 0x0e2a44, 0.9);
+      if (!isPaintedRect(map.ground, w, ['K', 'X'])) edges(w).strokeRect(w.x, w.y, w.w, w.h);
+    const shores = this.inPatches(DEPTH.walls + 0.5, (g) => g.lineStyle(2, 0x0e2a44, 0.9));
     for (const w of map.water)
-      if (!isPaintedRect(map.ground, w, ['W'])) outline.strokeRect(w.x, w.y, w.w, w.h);
-    const paintedFeatures = map.ground?.rows.some((row) => /[UO]/.test(row));
-    if (map.concealment?.length || paintedFeatures) {
-      const g = scene.add.graphics().setDepth(DEPTH.walls - 0.6);
-      const painter = graphicsConcealmentPainter(g);
-      if (paintedFeatures && map.ground) {
-        drawPaintedFeatures(painter, map.ground.rows, map.ground.cellSize);
-      }
-      for (const area of map.concealment ?? []) {
-        // The foliage pass draws the painted cells represented by these concealment rectangles.
-        const generatedBush = area.kind === 'bush' && area.id.startsWith('painted-bush-');
-        if (paintedFeatures && generatedBush) continue;
-        drawConcealment(painter, area);
-      }
-    }
+      if (!isPaintedRect(map.ground, w, ['W'])) shores(w).strokeRect(w.x, w.y, w.w, w.h);
     this.drawPaintedTrenchRims();
     for (const { image, rect } of map.scenery ?? []) {
       scene.add
@@ -637,6 +671,16 @@ export class WorldRenderer {
         .setOrigin(0)
         .setDisplaySize(rect.w, rect.h)
         .setDepth(DEPTH.decals);
+    }
+
+    // ([D251]) Solid props and hedges: their picture over the wall or bush they are.
+    for (const p of map.props ?? []) {
+      const l = propArtLayout(p);
+      scene.add
+        .tileSprite(l.x, l.y, l.width, l.height, l.key)
+        .setRotation(l.rotation)
+        .setTileScale(l.tileScale, l.tileScaleY ?? l.tileScale)
+        .setDepth(DEPTH.walls + (PROPS[p.prop].plays === 'hedge' ? -0.5 : 0.6));
     }
 
     // Tiled sections retain material proportions at every authored length/orientation.
@@ -844,13 +888,22 @@ export class WorldRenderer {
       this.scene.add
         .tileSprite(l.x + dx, l.y + dy, l.width, l.height, l.key)
         .setRotation(l.rotation)
-        .setTileScale(l.tileScale);
+        .setTileScale(l.tileScale, l.tileScaleY ?? l.tileScale);
     const sprite = make(0, 0).setDepth(DEPTH.walls);
     const contact = make(3, 3)
       .setTint(0x000000)
       .setAlpha(0.28)
       .setDepth(DEPTH.walls - 0.25);
     this.coverPieces.set(c.id, { sprite, shadow: contact });
+    if (c.material === 'tree') {
+      // ([D251]) Leaves overhead, see-through so nobody is lost under them.
+      const { w } = propPixels('tree_canopy');
+      this.scene.add
+        .image(l.x, l.y, propImage('tree_canopy'))
+        .setScale((PROPS.tree_canopy.size[0] * BLOCK_TUNING.floorPlan.unitsPerFoot) / w)
+        .setAlpha(0.4)
+        .setDepth(DEPTH.icons - 1);
+    }
   }
 
   /** (PHASE24, [D183]) Engineers' sandbags, as map-like cover defs. */
@@ -889,7 +942,7 @@ export class WorldRenderer {
       piece.sprite
         .setTexture(l.key)
         .setSize(l.width, l.height)
-        .setTileScale(l.tileScale)
+        .setTileScale(l.tileScale, l.tileScaleY ?? l.tileScale)
         .setDepth(destroyed ? DEPTH.decals : DEPTH.walls);
     }
   }
@@ -1491,13 +1544,14 @@ export class WorldRenderer {
   private createRoofs(): void {
     for (const rect of this.map.roofs ?? []) {
       const { x, y, w, h } = rect;
-      const g = this.scene.add.graphics().setDepth(DEPTH.prompts + 1);
-      g.fillStyle(0x354050).fillRect(x, y, w, h);
-      g.lineStyle(2, 0x526173, 0.75);
-      for (let stripe = 18; stripe < w; stripe += 18) {
+      const color = (c: string) => Phaser.Display.Color.HexStringToColor(c).color;
+      const g = this.scene.add.graphics().setDepth(DEPTH.roofs);
+      g.fillStyle(color(ROOF_LOOK.color)).fillRect(x, y, w, h);
+      g.lineStyle(2, color(ROOF_LOOK.seam));
+      for (let stripe = ROOF_LOOK.seams; stripe < w; stripe += ROOF_LOOK.seams) {
         g.lineBetween(x + stripe, y, x + stripe, y + h);
       }
-      g.lineStyle(3, 0x17202a, 1).strokeRect(x, y, w, h);
+      g.lineStyle(3, color(ROOF_LOOK.edge), 1).strokeRect(x, y, w, h);
       if (this.opts.roofAlpha !== undefined) g.setAlpha(this.opts.roofAlpha);
       this.roofSprites.push({ rect, surface: g });
     }
@@ -2595,6 +2649,17 @@ function projectilePositions(view: WorldView) {
 export function vehicleSpriteSize(v: Pick<VehicleView, 'w' | 'h' | 'heading'>): [number, number] {
   const vertical = Math.abs(Math.sin(v.heading)) > Math.SQRT1_2;
   return vertical ? [v.h, v.w] : [v.w, v.h];
+}
+
+/** What it covers, turned any way and with a little to spare. */
+function boxOf(o: Phaser.GameObjects.TileSprite | Img | Txt): Box {
+  const c = o.getCenter();
+  const w = o.displayWidth;
+  const h = o.displayHeight;
+  const turned = o.rotation !== 0;
+  const hw = (turned ? Math.hypot(w, h) : w) / 2 + 8;
+  const hh = (turned ? Math.hypot(w, h) : h) / 2 + 8;
+  return { x0: c.x! - hw, y0: c.y! - hh, x1: c.x! + hw, y1: c.y! + hh };
 }
 
 function graphicsConcealmentPainter(g: Phaser.GameObjects.Graphics): ConcealmentPainter {

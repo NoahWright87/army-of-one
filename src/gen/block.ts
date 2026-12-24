@@ -15,6 +15,7 @@
  * Blocks are plain JSON (`BLOCK_VERSION`), so they can be downloaded, shared and committed as
  * official blocks. Pure TS: no DOM, no Phaser.
  */
+import { isPropKey, type PropKey } from '../content/props';
 import type { RoleId } from '../contracts/mission';
 import { isImageKey, type ImageKey } from '../content/assets';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
@@ -73,19 +74,26 @@ export interface BlockGroup {
   units: GroupUnit[];
 }
 
+/** ([D251]) What a wall, cover or bush piece is a picture of, and where its front points (degrees). */
+interface PropLook {
+  prop?: PropKey;
+  facing?: number;
+}
+
 export type BlockItem =
   /** `firingSurface`: the id of a `raised` item soldiers fire over this from. */
-  | (ItemBase & { kind: 'wall'; rect: CellRect; firingSurface?: string })
-  | (ItemBase & {
-      kind: 'cover';
-      rect: CellRect;
-      material: CoverMaterial;
-      firingSurface?: string;
-      /** Overrides of the material's share of stopped shots / lobbed things (0..1). */
-      bullet?: number;
-      lobbed?: number;
-    })
-  | (ItemBase & { kind: 'bush' | 'trench'; rect: CellRect })
+  | (ItemBase & PropLook & { kind: 'wall'; rect: CellRect; firingSurface?: string })
+  | (ItemBase &
+      PropLook & {
+        kind: 'cover';
+        rect: CellRect;
+        material: CoverMaterial;
+        firingSurface?: string;
+        /** Overrides of the material's share of stopped shots / lobbed things (0..1). */
+        bullet?: number;
+        lobbed?: number;
+      })
+  | (ItemBase & PropLook & { kind: 'bush' | 'trench'; rect: CellRect })
   /** A roof: hides what's under it from above until you're inside. */
   | (ItemBase & { kind: 'roof'; rect: CellRect })
   /** Exact areas (painted tiles cover most needs): walkable raised ground, water, ground mist. */
@@ -602,6 +610,12 @@ export function parseBlockObject(raw: unknown): ParseResult {
   void _edges;
   // (PHASE25) Entrances' arrival settings: keep what's valid.
   rest.items = (rest.items ?? []).map((i) => {
+    // ([D251]) An unknown prop is drawn as its material.
+    if ('prop' in i && !isPropKey(i.prop)) {
+      const { prop: _p, facing: _f, ...plain } = i as typeof i & { facing?: unknown };
+      void [_p, _f];
+      return plain as BlockItem;
+    }
     if (i.kind !== 'entrance' || !('arrival' in i)) return i;
     const arrival = sanitizeArrival((i as { arrival?: unknown }).arrival);
     const { arrival: _a, ...plain } = i as typeof i & { arrival?: unknown };

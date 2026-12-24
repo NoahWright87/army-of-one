@@ -76,13 +76,6 @@ export function roofAt(map: Pick<MapDef, 'roofs'>, point: Vec2): Rect | undefine
   return map.roofs?.find((roof) => rectContains(roof, point));
 }
 
-export function canSeeUnderRoof(map: Pick<MapDef, 'roofs'>, from: Vec2, to: Vec2): boolean {
-  return (
-    !roofAt(map, to) ||
-    !!map.roofs?.some((roof) => rectContains(roof, from) && rectContains(roof, to))
-  );
-}
-
 export function snowDepth(map: Pick<MapDef, 'weather'>, tick: Tick): number {
   if (map.weather?.kind !== 'snow') return 0;
   const { snowInitialDepth, snowFullSeconds } = WEATHER_TUNING;

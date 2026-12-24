@@ -1,3 +1,4 @@
+import type { PropKey } from '../../content/props';
 import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
 import type { RoleId, RosterKey } from '../../contracts/mission';
@@ -190,6 +191,16 @@ export interface CoverDef {
   lobbed?: number;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
+  /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
+  prop?: PropKey;
+  facing?: number;
+}
+
+export interface PropPicture {
+  prop: PropKey;
+  rect: Rect;
+  /** Where its front points, degrees clockwise from east. */
+  facing: number;
 }
 
 export type CoverMaterial =
@@ -200,7 +211,11 @@ export type CoverMaterial =
   | 'bunkerWindow'
   | 'crate'
   /** (PHASE26, [D226]) Oil drums: cover until something sets them off. */
-  | 'drum';
+  | 'drum'
+  /** ([D251]) Neighborhoods: wooden pickets, tree trunks, household furniture. */
+  | 'picketFence'
+  | 'tree'
+  | 'furniture';
 
 export interface ConcealmentArea {
   id: string;
@@ -262,6 +277,8 @@ export interface LadderDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
+  /** ([D251]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
+  props?: PropPicture[];
   ladders?: LadderDef[];
   /** Walkable elevated surfaces, with a movement-only barrier at their perimeter. */
   raisedGround?: Rect[];
