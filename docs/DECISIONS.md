@@ -1327,6 +1327,17 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   snipers keep their own turn speeds. A sleeping guard looks the way the map put it (it used to
   face east). Your own soldier still turns at once: aiming follows the mouse or stick.
 
+- **[D242] The fog is soft and comes back slowly** (owner, 2026-12: "instead of the east
+  immediately going dark, it could fade to dark and sighted enemies would slowly fade out of
+  view"). Light comes on in 0.15 s and fades out over about 1.2 s, enemies with it; its edges are
+  blurred. Display only: auto-aim, the minimap and what enemies see follow [D219] as before.
+  Numbers: `src/content/fog.ts`.
+- **[D243] You hear what you can't see** (owner, 2026-12: "we should be able to hear better").
+  Noises in the fog make rings, drawn only over the fog, sized by how loud they are (a walker's
+  hardly show, a tank's are big), as far as `tuning.senses.sounds` says they carry. Explosions and
+  rocket or shell launches, anyone's, send a faint wide wave that travels to you, from up to 140 m
+  (the far side of the map). F2 → Display → "Show sounds in the fog" turns it off.
+
 ## Fire (owner, 2026-12, PHASE26)
 
 - **[D222] Two fire classes, mainly to bring fire into the game** (owner). The **Molotov**
@@ -1490,6 +1501,12 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   Turrets still watch all round. (4) The Engineer still spots mines all round. (5) The minimap's
   terrain still fills in by distance, not by line of sight. (6) Muzzle flashes and bullets in the
   dark are drawn, 80% darkened, and can hint at an unseen shooter.
+- **[Q80] Soft fog and sound rings ([D242], [D243]), built as first guesses.** (1) A fading enemy
+  keeps moving while it fades, so you can follow it for about a second after losing sight; or
+  should it fade where it was last seen? (2) Known ground that only smoke hides is 60% dark, not
+  80%; enemies there stay hidden. (3) Rings are exactly where the noise is, though enemies only get
+  a rough direction ([D161]). (4) Our own side's gunfire and footsteps make no rings, only its
+  explosions and launches. (5) Only the soldier you control hears: no rings while picking a spawn.
 - **[Q76] Fire details for the owner (PHASE26).** Built as first guesses, all in `tuning.fire`,
   `tuning.molotov`, `tuning.flame`: (1) Sandbags smoulder: they feed fire a little and slowly
   lose HP. Or not at all? (2) Bullets and blasts set off oil drums too, not just fire. (3) The

@@ -50,6 +50,8 @@ export interface DisplaySettings {
   scopeBlur: boolean;
   /** ([D219]) Darken what our soldiers don't see, and hide the enemies there. */
   fogOfWar: boolean;
+  /** ([D243]) Rings round noises in the fog. */
+  fogSounds: boolean;
   /** (06-a) Camera look-ahead: off / up / aim / upAim (see render/camera-look-ahead.ts). */
   cameraLookAhead: string;
   /** (06-a) How far ahead the camera looks, in world units. */
@@ -92,6 +94,7 @@ export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
   antialias: 'display.antialias',
   scopeBlur: 'display.scopeBlur',
   fogOfWar: 'display.fogOfWar',
+  fogSounds: 'display.fogSounds',
   cameraLookAhead: 'display.cameraLookAhead',
   cameraLookAheadDistance: 'display.cameraLookAheadDistance',
   soldierArt: 'soldiers.art',
@@ -377,6 +380,13 @@ function otherSettingDefs(): SettingDef[] {
       id: id.fogOfWar,
       group: D,
       label: str('settings.fogOfWar'),
+      type: 'boolean',
+      default: true,
+    },
+    {
+      id: id.fogSounds,
+      group: D,
+      label: str('settings.fogSounds'),
       type: 'boolean',
       default: true,
     },

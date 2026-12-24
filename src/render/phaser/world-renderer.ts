@@ -107,7 +107,7 @@ import { flagHeights } from '../../sim/entities/capture-point';
 import { FreeList, KeyedPool } from './pool';
 import { GroundScarLayer } from './ground-scar-layer';
 import type { SoundBank } from './sound-bank';
-import { FogLayer, type Beacon } from '../fog/fog-layer';
+import { FogLayer, WINDOW_MARGIN, type Beacon } from '../fog/fog-layer';
 import { eyeOf } from '../fog/fog-model';
 import { visionRange, type Eye } from '../../sim/world/vision';
 
@@ -492,7 +492,8 @@ export class WorldRenderer {
       liveId,
       nowMs: f.nowMs,
       on,
-      window: this.cameraView(60),
+      sounds: this.settings.fogSounds !== false,
+      window: this.cameraView(WINDOW_MARGIN),
     });
   }
 
@@ -685,6 +686,7 @@ export class WorldRenderer {
         if (!quiet || c.type !== 'blood') this.pendingCues.push(c);
       }
     }
+    if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.sounds.weatherGain);
     this.speech.enabled = this.settings.speech !== false;
     this.speech.onStep(cur, liveId, this.lastPointer, this.now);
   }
