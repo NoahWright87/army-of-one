@@ -5,10 +5,10 @@ export type SpawnPointId = string;
 export type MissionId = string;
 export type EmoteId = 'countdown' | 'ready' | 'hold';
 /**
- * (07-c) A soldier's role, picked per new soldier on the respawn screen ([D36]). A resumed
- * soldier keeps theirs. Absent on a record means 'rifleman' (records from before 07-c).
+ * (07-c) The built-in roles ([D36]): what enemies, squads, the editor, the arena and basic
+ * training use, and what a loadout resolves to for its weapon's behaviour (`baseRole`).
  */
-export type RoleId =
+export type BaseRoleId =
   | 'rifleman'
   /** (PHASE24, [D178]) Free, fast-firing, short-ranged. */
   | 'smg'
@@ -36,7 +36,28 @@ export type RoleId =
   | 'tank'
   | 'sidecar';
 
-export type VehicleRoleId = Extract<RoleId, 'truck' | 'tank' | 'sidecar'>;
+export type VehicleRoleId = Extract<BaseRoleId, 'truck' | 'tank' | 'sidecar'>;
+
+/** (PHASE27, [D227]) The six classes a player configures. */
+export type ClassId = 'infantry' | 'heavy' | 'support' | 'engineer' | 'demolitions' | 'recon';
+
+/**
+ * (PHASE27, [D228]) A class with its loadout, spelled out:
+ * `kit:<class>/<weapon>/<sidearm or ->/<armor>/<gear+gear or ->` (`content/loadouts.ts` reads and
+ * writes it). The id *is* the loadout, so whatever carries a role (recordings, saves, the party
+ * wire, the money ledger, the tape) carries the exact loadout too.
+ * ([D239]) A vehicle's is `kit:<vehicle>/<weapon>/<body>`.
+ */
+export type KitId = `kit:${string}`;
+
+/**
+ * A soldier's role, picked per new soldier on the respawn screen ([D36]). A resumed soldier
+ * keeps theirs. Absent on a record means 'rifleman' (records from before 07-c).
+ */
+export type RoleId = BaseRoleId | KitId;
+
+/** (PHASE27) What campaign reserves are counted by: a class, or a vehicle. */
+export type RosterKey = ClassId | VehicleRoleId;
 
 /**
  * (PHASE12-a) What fired a recorded shot. Absent on a shot action = the role's own gun (older

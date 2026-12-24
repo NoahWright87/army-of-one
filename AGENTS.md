@@ -189,7 +189,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `stepStance` in `src/sim/combat/guns.ts`, tuning `tuning.stance`/`brace`, the recorded `stance`
   action; UI: `src/ui/hud/loadout-hud.ts`, `src/render/input/loadout-controls.ts`.
 - Cover and roles (PHASE07-c): partial cover is `map.cover` (materials in `tuning.cover`);
-  roles are picked on the respawn screen (keys 1–9, then 0; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
+  roles are picked on the respawn screen (keys 1–9, then 0; since PHASE27 as six classes, below; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
   Shotgunner and Bazooka; PHASE12-b the Gun truck and Tank). The Grenadier throws at the cursor;
   grenades, rockets and shells fire at once, then reload ([D159]). Guns have spread + recoil (`src/sim/combat/guns.ts`); the
   reticle grows with the current cone. The Machine Gunner deploys by choice ([D160]; auto mode mounts by standing still at cover).
@@ -207,6 +207,26 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `tuning.economy`, role `cost` in `roles.ts`). The respawn screen shows a money strip and what
   each spawn can spend; the HUD shows the balance. F2 → Sim tuning → `economy.enabled` turns it
   off.
+- Classes and loadouts (PHASE27, [D227]–[D237], `todos/PHASE27-loadouts.md`): the player deploys
+  six classes with a loadout. **A loadout is a role id** (`kit:recon/sniper/pistol/ghillie/boots`),
+  so use `baseRole` / `lookRole` / `hasGear` / `roleDef` (`src/content/roles.ts`) instead of comparing
+  `roleId` to a role name. Data and rules: `src/content/loadouts.ts` (`PLANNED_EQUIPMENT`: not built
+  yet); numbers: `tuning.loadout`, `tuning.magazine`. The screen (`src/ui/loadout/`) opens from the
+  campaign map (locked after the first attack) and the HQ's gun rack, skirmish and campaign signs; picks are in localStorage
+  `army-of-one.loadouts.v1`. **R** reloads (or tap the weapon icon), **G** throws a frag grenade,
+  **T** a Molotov. An LMG, a revolver, a silenced pistol… is a **variant** of a basic gun
+  (`tuning.loadout.variants`): the sim and recordings still say `mg` or `pistol`, so get a gun's
+  numbers with `gunStats(tuning, gun, roleId)` (`src/content/gun-stats.ts`), never `tuning.mg`.
+  A vehicle has one too ([D239]): `kit:tank/lightCannon/light` (`parseRig`; use `vehicleOf(id)`,
+  `driveOf` and `shellStats`, never `roleId === 'tank'`), numbers in `tuning.loadout.vehicles`.
+  Enemies, the editor, the arena, basic training, `?autoplay=` and `?stress=` use the old roles.
+- Weapon lab ([D238]): the HQ's DEV sign, or `?scene=weapons`: every weapon on the range, its
+  numbers changed live (`src/ui/weapon-lab/`; which numbers are whose: `weapon-lab-model.ts`), and
+  **Copy JSON**. Changes are kept in localStorage (`army-of-one.weapon-stats.v1`) and count in every
+  battle on that device except co-op ones and the arena. **When the owner sends that JSON:** each
+  entry of `changes` is a path into `DEFAULT_TUNING` (`src/content/tuning.ts`), already in its units.
+  Set it to `now`; if the number there isn't `was` any more, ask. A new weapon needs a row in
+  `armor.pierce` and `loadout.weaponSpeed`; a non-gun one also in the lab's `OTHER_WEAPONS`.
 - Twin-stick touch aiming (issue #79, [D216]–[D218]), the default touch scheme: aim stick bottom
   right (inner ring aims, outer fires, tap fires at the auto-aim target), throw buttons
   (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in
@@ -291,9 +311,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   The camera moves from the board to the battle's spawn view without rotating ([D107]).
   "Back to the campaign" ends the replay and zooms out. Maps never rotate (old `-r` ids are dropped). Your saved blocks are only used with `pool=mine`.
   PHASE14 ([D116]–[D126]): one level at a time (the active level, Resume only); money,
-  income, reserves (survivors as free spawns) and unlocked roles carry over
+  income and reserves (survivors as free spawns, by class) carry over
   (`src/gen/campaign-result.ts`, `applyLevelSettings` in `src/app/campaign-storage.ts`); level
-  tags (Elite enemies, Unlocks, Income+) and enemy funds that grow with battle time.
+  tags (Elite enemies, Income+) and enemy funds that grow with battle time.
   PHASE16 ([D127]–[D135]): shorter levels (`carve.levelBlocks`), a level is won by a majority of
   its exits (`map.objectiveGroups`), regeneration (`soldier.regen`), and Easy/Normal/Hard per
   campaign (`src/content/difficulty.ts`, picked on the campaign map before the first attack).
@@ -303,8 +323,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   PHASE17 ([D137]–[D145]): enemies rush when they outnumber you and flee when outnumbered,
   heal and regroup (`tuning.ai`); a level is won by every exit + a key position (entries you
   hold start green) or by killing every enemy (`map.winByKillAll`); flag/helmet icons on the
-  HUD; walled bases are breached into play (`breachPockets`); tech points buy roles
-  (`buyRole`, the map's role bar); soldiers' bullets fly (`tuning.bullets`, `stepBullets`), slow
+  HUD; walled bases are breached into play (`breachPockets`); tech points (hidden, buy
+  nothing since [D230]); soldiers' bullets fly (`tuning.bullets`, `stepBullets`), slow
   and weaken past their range and land ([D146]); near misses alert the AI, who lay down covering
   fire (`ai.suppress*`).
   PHASE21 ([D161], `todos/PHASE21-senses.md`): enemies react to hits and near misses after a

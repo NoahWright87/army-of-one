@@ -9,6 +9,7 @@ import type { SpawnOption } from '../../contracts/mission';
 import {
   CampaignAutopilot,
   autopilotPerformance,
+  canArriveAt,
   chooseAutopilotRole,
   clearOfDanger,
   safeResume,
@@ -106,10 +107,13 @@ export class LocalAutopilotSquad {
         const entryTick = Math.max(tick, spawn.entryTick);
         const roleId = chooseAutopilotRole(
           `${this.map.id}:${controller.mission.attemptCount}:role${index + 2}`,
-          (role) => controller.affordableRole(entryTick, role, pending) === role,
+          (role) =>
+            controller.affordableRole(entryTick, role, pending) === role &&
+            canArriveAt(this.map, spawn.spawnPointId, role),
           autopilotPerformance(controller),
           balanceAt(controller.ledger(pending), entryTick),
           controller.tuning.autopilot,
+          this.map.roles,
         );
         live = {
           mode: 'new',
@@ -242,11 +246,13 @@ export class LocalAutopilotSquad {
             `${this.map.id}:${controller.mission.attemptCount}:reinforce:${at}:${nextId}`,
             (role) =>
               (!this.map.roles || this.map.roles.includes(role)) &&
+              canArriveAt(this.map, spawn.point.id, role) &&
               (reservesLeft(ledger, role) > 0 ||
                 canAfford(ledger, spawn.entryTick, roleCost(role, world.tuning))),
             autopilotPerformance(controller),
             balanceAt(ledger, spawn.entryTick),
             world.tuning.autopilot,
+            this.map.roles,
           );
           live = {
             mode: 'new',

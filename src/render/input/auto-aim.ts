@@ -1,3 +1,5 @@
+import { vehicleOf } from '../../content/loadouts';
+import { gunDamageKind, gunStats, isGun, shellStats } from '../../content/gun-stats';
 import { aimWithinVehicleArc, isVehicleRole } from '../../sim/entities/soldier';
 /**
  * (07-b) Auto-aim ([D41]): picks a target for the live soldier from the read-only view, and an
@@ -42,27 +44,19 @@ export function autoAimRange(
   roleId: SoldierView['roleId'],
   gun?: SoldierView['gun'],
 ): number {
-  switch (gun ?? roleDef(roleId).weapon) {
-    case 'smg':
-      return tuning.smg.range;
-    case 'mg':
-      return tuning.mg.range;
+  const w = gun ?? roleDef(roleId).weapon;
+  if (isGun(w)) return gunStats(tuning, w, roleId).range;
+  switch (w) {
     case 'grenade':
       return tuning.grenade.maxRange;
     case 'molotov':
       return tuning.molotov.maxRange;
     case 'flame':
       return tuning.flame.range;
-    case 'pistol':
-      return tuning.pistol.range;
-    case 'sniper':
-      return tuning.sniper.range;
-    case 'shotgun':
-      return tuning.shotgun.range;
     case 'rocket':
       return tuning.rocket.range;
     case 'shell':
-      return tuning.shell.range;
+      return shellStats(tuning, roleId).range;
     default:
       return tuning.rifle.range;
   }
@@ -306,7 +300,9 @@ export class AutoAimInput implements InputSource {
       ? 'mortar'
       : me.gun === 'flame' || me.roleId === 'molotov'
         ? 'fire'
-        : (me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle'));
+        : isGun(me.gun)
+          ? gunDamageKind(tuning, me.gun, me.roleId)
+          : (me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle'));
     const wantsFire = this.opts.fireMode() === 'auto' || input.fire;
     const retained =
       wantsFire && this.firingAt && this.firingAt.gun === me.gun
@@ -322,7 +318,7 @@ export class AutoAimInput implements InputSource {
       (r) => damageShare(tuning, kind, r),
       mortar
         ? (target) => Math.hypot(target.x - me.x, target.y - me.y) >= tuning.mortar.minRange
-        : me.roleId === 'sidecar'
+        : vehicleOf(me.roleId) === 'sidecar'
           ? (target) =>
               aimWithinVehicleArc(
                 tuning,
@@ -347,7 +343,11 @@ export class AutoAimInput implements InputSource {
     const isVehicle = sv ? isVehicleRole(sv.roleId) : view.vehicles.some((v) => v.id === tgt.id);
     // (PHASE12-d) A rocket or shell is slow: lead a moving vehicle so it meets it.
     const projectile =
-      me.gun === 'rocket' ? tuning.rocket.speed : me.gun === 'shell' ? tuning.shell.speed : 0;
+      me.gun === 'rocket'
+        ? tuning.rocket.speed
+        : me.gun === 'shell'
+          ? shellStats(tuning, me.roleId).speed
+          : 0;
     // (2026-12, [D196]) Bullets fly too: lead a moving soldier by `aimAssist.leadShare`.
     const bullet =
       me.gun && me.gun in tuning.bullets.speed
@@ -392,7 +392,7 @@ export class AutoAimInput implements InputSource {
       : weapon === 'rocket'
         ? tuning.rocket.blastRadius
         : weapon === 'shell'
-          ? tuning.shell.blastRadius
+          ? shellStats(tuning, me.roleId).blastRadius
           : weapon === 'grenade'
             ? tuning.grenade.blastRadius * 1.5
             : weapon === 'molotov'

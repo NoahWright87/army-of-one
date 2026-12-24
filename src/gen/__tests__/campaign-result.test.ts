@@ -13,7 +13,7 @@ const MAP = {
   walls: [],
   water: [],
   spawnPoints: [],
-  economy: { startMoney: 200, baseIncomePerSecond: 1, reserves: { gunner: 1 } },
+  economy: { startMoney: 200, baseIncomePerSecond: 1, reserves: { heavy: 1 } },
 } as unknown as MapDef;
 
 function soldier(n: number, spawnTick: number, roleId?: RoleId): SoldierRecord {
@@ -68,8 +68,8 @@ describe('levelResult (PHASE14)', () => {
       earned: 100,
       spawned: 4,
       lost: 1,
-      reservesUsed: { gunner: 1 },
-      survivors: { gunner: 1, rifleman: 1, grenadier: 1 },
+      reservesUsed: { heavy: 1 },
+      survivors: { heavy: 1, infantry: 2 },
     });
   });
 

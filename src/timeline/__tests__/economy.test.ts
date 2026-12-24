@@ -243,7 +243,7 @@ describe('economy ([D51]–[D54])', () => {
 });
 
 describe('campaign reserves (PHASE14, [D117])', () => {
-  const map: MapDef = { ...MAP, economy: { reserves: { gunner: 1 } } };
+  const map: MapDef = { ...MAP, economy: { reserves: { heavy: 1 } } };
   it('the first spawn of a reserved role is free, later ones pay', () => {
     const soldiers = [soldier(1, 60, 'gunner'), soldier(2, 120, 'gunner')];
     const l = buildLedger({ map, tuning: T, soldiers, lanes: soldiers.map((s) => lane(s.id)) });

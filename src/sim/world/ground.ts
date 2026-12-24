@@ -1,3 +1,4 @@
+import { vehicleOf } from '../../content/loadouts';
 import { GROUND, isGroundKind, type GroundKind } from '../../content/ground';
 import { GROUND_MARKS, TERRAIN_SPEED } from '../../content/tuning';
 import type { Tick } from '../core/time';
@@ -43,7 +44,7 @@ export function recordGroundTracks(
     delete s.groundStride;
     return;
   }
-  const style = s.roleId === 'tank' ? 'tread' : s.drive ? 'tire' : 'boot';
+  const style = vehicleOf(s.roleId) === 'tank' ? 'tread' : s.drive ? 'tire' : 'boot';
   const angle = Math.atan2(dy, dx);
   const atStart =
     groundAt(map, { x: fromX, y: fromY }) ?? (roofAt(map, { x: fromX, y: fromY }) ? 'C' : 'G');
@@ -65,7 +66,7 @@ export function recordGroundTracks(
       style === 'boot'
         ? (stride % 2 === 0 ? 1 : -1) * GROUND_MARKS.footOffset
         : style === 'tire'
-          ? s.roleId === 'sidecar'
+          ? vehicleOf(s.roleId) === 'sidecar'
             ? GROUND_MARKS.sidecarOffset
             : GROUND_MARKS.truckOffset
           : GROUND_MARKS.tankOffset;

@@ -13,6 +13,7 @@
  * Soldiers standing in it are hurt and catch fire (a level that builds up in the flames and fades
  * outside them). Deterministic: cells ascending, hashed rolls, no clock but the tick.
  */
+import { vehicleOf } from '../../content/loadouts';
 import { hash01 } from '../core/hash';
 import { secondsToTicks } from '../core/time';
 import type { Vec2 } from '../core/vec';
@@ -293,7 +294,7 @@ function stampOut(world: World): void {
   const { cell } = world.tuning.fire;
   const cols = groundOf(world).cols;
   for (const s of world.state.soldiers) {
-    if (s.roleId !== 'tank' || !isEligible(s)) continue;
+    if (vehicleOf(s.roleId) !== 'tank' || !isEligible(s)) continue;
     const r = driveOf(world.tuning, s.roleId)!.bodyRadius;
     for (let row = Math.floor((s.y - r) / cell); row * cell < s.y + r; row++) {
       for (let col = Math.floor((s.x - r) / cell); col * cell < s.x + r; col++) {

@@ -12,7 +12,8 @@
  * Pure and deterministic: same block, budget and seed → same result.
  */
 import { BLOCK_TUNING } from '../content/tuning';
-import type { RoleId } from '../contracts/mission';
+import { baseRole } from '../content/roles';
+import type { BaseRoleId } from '../contracts/mission';
 import { createRng, nextFloat } from '../sim/core/rng';
 import { unitId, type BlockDef, type BlockItem, type GroupUnit, type Priority } from './block';
 
@@ -35,8 +36,8 @@ export function itemCost(it: BlockItem): number {
 /** What a squad unit costs ([D86]: nothing is free for the enemy). */
 export function unitCost(u: GroupUnit): number {
   if (u.priority === 0) return 0;
-  const roles: Record<RoleId, number> = BLOCK_TUNING.threat.role;
-  return roles[u.role] ?? roles.rifleman;
+  const roles: Record<BaseRoleId, number> = BLOCK_TUNING.threat.role;
+  return roles[baseRole(u.role)] ?? roles.rifleman;
 }
 
 /** Everything in the block at full strength. */

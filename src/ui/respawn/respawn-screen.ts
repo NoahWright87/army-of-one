@@ -11,7 +11,7 @@
  *   screen.destroy();
  */
 import { str, type StringKey } from '../../content/strings';
-import { DEFAULT_ROLE, ROLES, isRoleId, roleDef } from '../../content/roles';
+import { DEFAULT_ROLE, isRoleId, pickerRoster, roleDef } from '../../content/roles';
 import type {
   RoleId,
   LaneChange,
@@ -412,10 +412,13 @@ export class RespawnScreen {
       if (t && (t.closest('input, select, textarea') || t.closest('.aoo-settings'))) return;
       const n = Number(e.key);
       // (PHASE24) 1–9, then 0 for the tenth role.
-      const role = Number.isInteger(n) && e.key.length === 1 ? ROLES[(n + 9) % 10] : undefined;
+      const role =
+        Number.isInteger(n) && e.key.length === 1
+          ? pickerRoster(this.props.roles)[(n + 9) % 10]
+          : undefined;
       if (role) {
         e.preventDefault();
-        this.pickRole(role.id);
+        this.pickRole(role);
       }
     };
     window.addEventListener('keydown', onRoleKey);
@@ -754,7 +757,8 @@ export class RespawnScreen {
     if (locked) this.toggleRoleMenu(false);
     if (this.roleMenu.hidden) return;
     const avail = o ? optionMoney(o, this.props) : null;
-    const items = ROLES.map((r, i) => {
+    const items = pickerRoster(this.props.roles).map((id, i) => {
+      const r = roleDef(id);
       const rm = money.find((x) => x.roleId === r.id);
       const shut = roleLocked(this.props, r.id); // (PHASE14) [D120]
       const away = roleCantArrive(this.props, o, r.id); // (PHASE25) [D212]

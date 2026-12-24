@@ -3,7 +3,7 @@
  * make it a setting". Gameplay numbers live in tuning.ts (spawn.*, deathBeatSeconds,
  * autosaveIntervalSeconds); these are presentation / convenience choices.
  */
-import { ROLES } from '../content/roles';
+import { baseRole, ROLES } from '../content/roles';
 import { str } from '../content/strings';
 import type { RoleId } from '../contracts/mission';
 import { TICKS_PER_SECOND } from '../sim/core/time';
@@ -49,8 +49,8 @@ export const INPUT_SETTING_IDS = {
   touchAim: 'input.touchAim',
 } as const;
 
-/** (PHASE12-d) Auto-aim per role (on by default for every role). */
-export const autoAimRoleSetting = (roleId: RoleId) => `input.autoAim.${roleId}`;
+/** (PHASE12-d) Auto-aim per role (on by default for every role); a kit follows its weapon's. */
+export const autoAimRoleSetting = (roleId: RoleId) => `input.autoAim.${baseRole(roleId)}`;
 
 export function inputSettingDefs(): SettingDef[] {
   const G = 'settings.group.input';

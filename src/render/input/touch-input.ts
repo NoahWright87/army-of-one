@@ -22,7 +22,16 @@ import type { WorldView } from '../../sim/view';
 import type { TouchControls } from '../../ui/touch/touch-controls';
 import type { CameraHint, InputSource } from './input-source';
 import { str } from '../../content/strings';
-import { PRECISION_ROLES, TAP_BURST, THROWABLES, TWIN } from '../../content/touch';
+import { baseRole } from '../../content/roles';
+import { gunStats, isGun } from '../../content/gun-stats';
+import {
+  PRECISION_ROLES,
+  TAP_BURST,
+  throwablesOf,
+  TWIN,
+  type ThrowableDef,
+} from '../../content/touch';
+import type { RoleId } from '../../contracts/mission';
 import { autoAimRange } from './auto-aim';
 import {
   aimRing,
@@ -55,6 +64,8 @@ export class TouchInput implements InputSource {
   private lastThrow: Vec2 | null = null;
   /** Throw drag in progress: where it would land (offset from the soldier), for the camera. */
   private throwAim: Vec2 | null = null;
+  /** …and how far that one goes. */
+  private throwRange = 0;
   private scoped = false;
   /** Ticks of trigger left from tapping the aim stick (a burst). */
   private burstLeft = 0;
@@ -86,7 +97,7 @@ export class TouchInput implements InputSource {
 
   /** (#79) Dragging a throw: the camera zooms out round the soldier to show the throw range. */
   cameraHint(): CameraHint | null {
-    if (this.throwAim) return { fitRange: this.opts.tuning.grenade.maxRange * TWIN.throwViewShare };
+    if (this.throwAim) return { fitRange: this.throwRange * TWIN.throwViewShare };
     return null;
   }
 
@@ -150,6 +161,7 @@ export class TouchInput implements InputSource {
       c.setScopeMode(this.scoped);
     }
     let fire: boolean;
+    let gear: 'frag' | 'molotov' | undefined;
     let move = { x: c.move.x, y: c.move.y };
     let sprint = c.sprintHeld;
     this.manual = false;
@@ -191,9 +203,10 @@ export class TouchInput implements InputSource {
           this.manual = false;
         }
       }
-      const thrown = this.throwing(me);
+      const thrown = this.throwing(me, live?.roleId);
       if (thrown) {
-        fire = fire || thrown.fire;
+        if (thrown.def.gear) gear = thrown.fire ? thrown.def.gear : undefined;
+        else fire = fire || thrown.fire;
         if (thrown.offset) {
           this.manual = true;
           this.aim = Math.atan2(thrown.offset.y, thrown.offset.x);
@@ -213,6 +226,7 @@ export class TouchInput implements InputSource {
       interact: c.interactLatch.consume(),
       ...(sf.sprint ? { sprint: true } : {}),
       ...(stance ? { stance: true } : {}),
+      ...(gear ? { [gear]: true } : {}),
     };
   }
 
@@ -220,11 +234,21 @@ export class TouchInput implements InputSource {
    * (#79) The throw buttons this tick: a drag aims (shown, not thrown), a release or tap throws.
    * Returns the aim offset to use (drag/throw) and whether to fire.
    */
-  private throwing(me: Vec2): { offset: Vec2 | null; fire: boolean } | null {
+  private throwing(
+    me: Vec2,
+    roleId: RoleId | undefined,
+  ): { def: ThrowableDef; offset: Vec2 | null; fire: boolean } | null {
     const c = this.controls;
-    const max = this.opts.tuning.grenade.maxRange;
     const k = this.pxToWorld();
     const next = c.throws.shift();
+    const id = next?.id ?? c.throwDrag?.id;
+    const def = throwablesOf(roleId).find((t) => t.id === id);
+    this.throwRange = def ? this.opts.tuning[def.weapon].maxRange : 0;
+    if (!def) {
+      this.throwAim = null;
+      return null;
+    }
+    const max = this.throwRange;
     if (next) {
       this.throwAim = null;
       const off =
@@ -240,11 +264,11 @@ export class TouchInput implements InputSource {
             );
       if (!off) return null; // no target and nothing thrown before: nowhere to throw
       this.lastThrow = off;
-      return { offset: off, fire: true };
+      return { def, offset: off, fire: true };
     }
     if (c.throwDrag) {
       this.throwAim = throwOffset(c.throwDrag.drag, k, max);
-      return { offset: this.throwAim, fire: false };
+      return { def, offset: this.throwAim, fire: false };
     }
     this.throwAim = null;
     return null;
@@ -253,8 +277,10 @@ export class TouchInput implements InputSource {
   /** How long one tap holds the trigger for the gun in hand. */
   private tapBurstTicks(gun: string | undefined): number {
     const shots = (gun && TAP_BURST[gun as keyof typeof TAP_BURST]) || 1;
-    const t = this.opts.tuning as unknown as Record<string, { cooldownSeconds?: number }>;
-    return burstTicks(shots, (gun && t[gun]?.cooldownSeconds) || 0);
+    const seconds = isGun(gun)
+      ? gunStats(this.opts.tuning, gun, this.liveSoldier()?.roleId).cooldownSeconds
+      : 0;
+    return burstTicks(shots, seconds);
   }
 
   /** World units per client px at the camera's current zoom. */
@@ -268,7 +294,7 @@ export class TouchInput implements InputSource {
   private scopeRange(): number {
     const live = this.liveSoldier();
     const t = this.opts.tuning;
-    if (live?.roleId === 'mortar') return t.mortar.maxRange;
+    if (baseRole(live?.roleId) === 'mortar') return t.mortar.maxRange;
     return live ? autoAimRange(t, live.roleId, live.gun) * 1.2 : 600;
   }
 
@@ -306,18 +332,19 @@ export class TouchInput implements InputSource {
   private observeTwin(live: ReturnType<TouchInput['liveSoldier']>): void {
     const c = this.controls;
     c.setAimOnly(false);
-    const role = live?.alive ? live.roleId : undefined;
-    const throwables = (role && THROWABLES[role]) || [];
+    const role = live?.alive ? (live.roleId ?? 'rifleman') : undefined;
+    const throwables = role ? throwablesOf(role) : [];
     c.setThrowables(throwables.map((t) => ({ id: t.id, icon: t.icon, label: str(t.labelKey) })));
     for (const t of throwables) {
       const lo = live?.loadout;
-      c.setThrowCooldown(t.id, lo?.weapon === t.weapon ? throwCooldown(lo.cooldown) : 0);
+      const left = t.gear ? lo?.[t.gear] : lo?.weapon === t.weapon ? lo.cooldown : undefined;
+      c.setThrowCooldown(t.id, left ? throwCooldown(left) : 0);
     }
     // The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob.
     const precise =
       !!role &&
-      PRECISION_ROLES.includes(role) &&
-      (role !== 'sniper' || live?.loadout?.weapon === 'sniper');
+      PRECISION_ROLES.includes(baseRole(role)) &&
+      (baseRole(role) !== 'sniper' || live?.loadout?.weapon === 'sniper');
     c.setScopeAvailable(precise);
     if (!precise && this.scoped) {
       this.scoped = false;

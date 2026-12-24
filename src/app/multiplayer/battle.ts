@@ -1,3 +1,4 @@
+import { freeRole, isDeployable } from '../../content/roles';
 import type { Tuning } from '../../content/tuning';
 import type { MissionState, RecordingSegment, RoleId, SpawnOption } from '../../contracts/mission';
 import { addSegment, recordedTo, type LiveSpec } from '../../sim/attempt';
@@ -323,7 +324,10 @@ export class BattleParty {
 
   private select(seat: BattleSeat, pick: SpawnPick): void {
     if (this.active.has(seat) || !pick?.option) return;
-    this.picks.set(seat, pick);
+    // (PHASE27) Each soldier carries its owner's loadout in its role id, so every peer simulates
+    // the same soldier. One the rules don't allow deploys as the free class instead.
+    const role = isDeployable(pick.role) ? pick.role : freeRole(this.map.roles);
+    this.picks.set(seat, { ...pick, role });
     this.schedule();
   }
 
@@ -478,7 +482,10 @@ export class BattleParty {
           input.fire === last.input.fire &&
           input.interact === last.input.interact &&
           input.stance === last.input.stance &&
-          input.swap === last.input.swap
+          input.swap === last.input.swap &&
+          input.reload === last.input.reload &&
+          input.frag === last.input.frag &&
+          input.molotov === last.input.molotov
         )
           return;
         last = { tick, input };
@@ -502,7 +509,10 @@ export class BattleParty {
                 input.fire === last.input.fire &&
                 input.interact === last.input.interact &&
                 input.stance === last.input.stance &&
-                input.swap === last.input.swap
+                input.swap === last.input.swap &&
+                input.reload === last.input.reload &&
+                input.frag === last.input.frag &&
+                input.molotov === last.input.molotov
               )
                 return;
               this.sampleCompanion(owned, soldierId, sample);
