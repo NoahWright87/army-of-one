@@ -173,7 +173,13 @@ export interface SoldierState {
   /** Presentation only: direction away from the lethal damage source. */
   deathDirection?: number;
   /** Visual state of infantry remains scattered by an explosion. */
-  blastRemains?: { tick: Tick; direction: number; force?: number; severity?: 1 | 2 | 3 };
+  blastRemains?: {
+    tick: Tick;
+    direction: number;
+    force?: number;
+    severity?: 1 | 2 | 3;
+    havoc?: number;
+  };
   /**
    * (03-a) Presentation override for `WorldView.role`. Absent: derived from the flags
    * (controllable → live, interactive → echo, else static). 'live' marks the player's soldier

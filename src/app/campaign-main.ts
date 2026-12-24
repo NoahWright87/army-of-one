@@ -30,6 +30,7 @@ import {
 import { parseWorldMissionId, worldMissionId } from '../gen/mission-id';
 import { worldLevelMap } from '../gen/world';
 import { CampaignView } from '../ui/campaign/campaign-view';
+import { soldierSettingDefs } from '../ui/settings/display-settings';
 import { SEED_TAG_SETTING, seedTagSettingDef, showSeedTag } from '../ui/hud/seed-tag';
 import { SettingsStore } from '../ui/settings/registry';
 import { buildInfo } from './build-info';
@@ -60,7 +61,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   let state: CampaignState = readCampaign() ?? createCampaign();
   // The seed tag (F2 → Debug): which campaign is this? On by default in preview builds.
   const settings = new SettingsStore(browserStorage(), SETTINGS_STORAGE_KEY);
-  settings.register([seedTagSettingDef(buildInfo().preview)]);
+  settings.register([seedTagSettingDef(buildInfo().preview), ...soldierSettingDefs()]);
   const applySeedTag = () =>
     showSeedTag(
       settings.get(SEED_TAG_SETTING) === true
@@ -137,6 +138,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       openLoadouts(host, {
         set: locked ? campaignLoadouts(state) : readLoadouts(),
         locked,
+        settings,
         ...(at ? { at } : {}),
         onChange: writeLoadouts,
         onClose: () => {

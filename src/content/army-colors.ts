@@ -12,6 +12,7 @@ export const PAINT_WHITE = 100;
 
 export const ARMY_PRESETS = {
   olive: { primary: 0x6b7a44, secondary: 0xb8a672, tertiary: 0xd9b13b },
+  grey: { primary: 0x6a727c, secondary: 0x4a5058, tertiary: 0xb9bfc6 },
   navy: { primary: 0x416499, secondary: 0xc9ccd2, tertiary: 0xe0b23c },
   crimson: { primary: 0xa63945, secondary: 0x3b3a40, tertiary: 0xf0e6d2 },
   desert: { primary: 0xc2a06b, secondary: 0x6f5a3a, tertiary: 0xb5482f },

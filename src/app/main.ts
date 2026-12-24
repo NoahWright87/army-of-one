@@ -732,6 +732,7 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
   const controlsTuning = gameTuning();
   startHub({
     game,
+    settings,
     tuning: gameTuning(),
     // ([D238]) What F2 changed and the lab didn't keep goes back to the official number.
     tuneWeapons: (changes) => {

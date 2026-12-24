@@ -48,6 +48,24 @@ describe('stance by choice ([D160])', () => {
     expect(gunOf(getSoldier(w, sn)!, T)).toBe('sniper'); // the rifle is out from the start
   });
 
+  it('the view says who kneels: anyone braced on cover, and a set-up Machine Gunner', () => {
+    const w = world(arena({ cover: [bags] }));
+    const at = (id: string) => getView(w).soldiers.find((s) => s.id === id)!;
+    const rifle = soldierAt(w, { x: 385, y: 450 }, { roleId: 'rifleman' });
+    const sniper = soldierAt(w, { x: 100, y: 100 }, { roleId: 'sniper' });
+    const gunner = soldierAt(w, { x: 100, y: 700 }, { roleId: 'gunner' });
+    expect(at(rifle).kneeling).toBeUndefined();
+    run(w, 1, { [rifle]: press(), [sniper]: press(), [gunner]: press() });
+    run(w, 60, { [rifle]: manual(), [sniper]: manual(), [gunner]: manual() });
+    expect(getSoldier(w, rifle)!.stance).toBe('braced');
+    expect(at(rifle).kneeling).toBe(true);
+    expect(at(gunner).kneeling).toBe(true);
+    expect(at(sniper)).toMatchObject({ prone: true });
+    expect(at(sniper).kneeling).toBeUndefined();
+    run(w, 2, { [rifle]: manual({ move: { x: -1, y: 0 } }) });
+    expect(at(rifle).kneeling).toBeUndefined();
+  });
+
   it('a Sniper goes prone on a press: no firing while it settles, then it crawls', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 100, y: 500 }, { roleId: 'sniper' });

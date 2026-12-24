@@ -13,6 +13,8 @@ export interface ArrivalPose {
   height: number;
   parachute?: { altitude: number; collapse: number };
   visible: boolean;
+  /** Still on the truck or boat: moving, but not walking. */
+  aboard?: true;
   transport?: { kind: 'truck' | 'boat'; pos: Vec2; facing: number; alpha: number };
 }
 
@@ -65,6 +67,7 @@ export function arrivalPose(
     return {
       ...ground,
       pos: alongPath([seat, exit, destination], leaving).pos,
+      ...(leaving === 0 ? { aboard: true as const } : {}),
       height: leaving === 1 ? 0 : Math.sin(jump * Math.PI) * ENTRANCE.truckJumpHeight,
       transport: {
         kind,
@@ -239,6 +242,7 @@ export function ticketPose(
           ...ground,
           pos: seated,
           facing: carrier.heading,
+          aboard: true,
         };
       }
       const k = Math.min(1, Math.max(0, (tick - (entryTick - hop)) / hop));

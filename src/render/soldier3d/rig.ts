@@ -12,6 +12,8 @@ import {
   Quaternion,
   SRGBColorSpace,
   SkinnedMesh,
+  SphereGeometry,
+  type Material,
   Uint16BufferAttribute,
   Vector3,
   type AnimationClip,
@@ -30,20 +32,29 @@ import {
   type HandPlace,
   type SoldierActionId,
 } from '../../content/soldier-actions';
-import type { ArmorId, GunId, HelmetId } from '../../content/soldier-gear';
-import { SOLDIER_CLIPS, type SoldierClipId } from '../../content/soldier-clips';
+import type { ArmorId, GunId, HelmetId, WornId } from '../../content/soldier-gear';
+import { OWN_CLIPS, SOLDIER_CLIPS, type SoldierClipId } from '../../content/soldier-clips';
 import {
+  CRAWL_SECONDS,
+  KNEEL_SECONDS,
+  kneelPose,
+  DROP_SECONDS,
   SOLDIER_POSES,
+  crawlPose,
+  dropPose,
   type Facing,
   type LegPose,
   type SoldierPose,
 } from '../../content/soldier-poses';
-import { PAINT, buildGear, paintMaterial, type Grip, type Gun, type Paint } from './gear';
+import { PIECES, type PieceDef } from '../../content/soldier-deaths';
+import type { RagdollPose } from './ragdoll';
+import { PAINT, buildGear, paintMaterial, painted, type Grip, type Gun, type Paint } from './gear';
 import { buildAttachments } from './armor';
+import { buildWorn } from './worn';
 import { growLeaves } from './leaves';
 import { basis, bendLimb, turn, vec } from './pose-math';
 
-export type RigPart = 'body' | 'arms' | 'vest' | 'gun' | 'helmet';
+export type RigPart = 'body' | 'arms' | 'vest' | 'worn' | 'gun' | 'helmet';
 
 const UP = new Vector3(0, 1, 0);
 const DOWN = new Vector3(0, -1, 0);
@@ -55,6 +66,20 @@ interface Rest {
   turn: Quaternion;
   local: { position: Vector3; quaternion: Quaternion };
 }
+
+const LIMB_JOINTS = [
+  ['upperarm', 'shoulder'],
+  ['lowerarm', 'elbow'],
+  ['hand', 'wrist'],
+  ['thigh', 'hip'],
+  ['calf', 'knee'],
+  ['foot', 'ankle'],
+  ['ball', 'toe'],
+] as const;
+/** Joints a body comes apart at: one that isn't a piece's own belongs to another piece. */
+const OTHER_PIECE = new Set(Object.values(PIECES).flatMap((p) => p.bones));
+const WOUND: Paint = { color: 0xa3141c };
+const BONE: Paint = { color: 0xe3d3b8 };
 
 interface Clip {
   seconds: number;
@@ -81,12 +106,14 @@ export class SoldierRig {
     body: [],
     arms: [],
     vest: [],
+    worn: [],
     gun: [],
     helmet: [],
   };
   private readonly bones = new Map<string, Bone>();
   private readonly rest = new Map<string, Rest>();
   private armor: ArmorId = 'medium';
+  private worn: readonly WornId[] = [];
   private gun: Gun;
   private readonly guns: Record<GunId, Gun>;
   private readonly helmets: Record<HelmetId, Group>;
@@ -97,6 +124,7 @@ export class SoldierRig {
   private readonly clips = new Map<string, Clip>();
   /** Where the rifle sits relative to the chest joint when standing. */
   private readonly carry = new Vector3();
+  private readonly standingChest = new Vector3();
 
   static async load(): Promise<SoldierRig> {
     const loader = new GLTFLoader();
@@ -140,6 +168,12 @@ export class SoldierRig {
       this.bone(bone).add(object);
       this.parts[part].push(object);
     }
+    for (const { id, object } of buildWorn()) {
+      object.quaternion.copy(this.restOf('spine_03').turn).invert();
+      object.userData.worn = id;
+      this.bone('spine_03').add(object);
+      this.parts.worn.push(object);
+    }
     this.setGun('rifle');
     this.setHelmet('pot');
     this.parts.gun.push(this.gunHolder);
@@ -156,7 +190,8 @@ export class SoldierRig {
         }),
       });
     this.apply(SOLDIER_POSES.standing);
-    this.carry.copy(vec(SOLDIER_POSES.standing.gun.at)).sub(this.at('spine_03'));
+    this.standingChest.copy(this.at('spine_03'));
+    this.carry.copy(vec(SOLDIER_POSES.standing.gun.at)).sub(this.standingChest);
   }
 
   /**
@@ -223,9 +258,10 @@ export class SoldierRig {
           else put('arms', sleeve(out, cuff), 0.02, tri, ['light']);
           if (out < cuff) leafy.arms.push(...tri);
         } else if (at.y > collar) put('body', PAINT.skin, 0, tri);
-        else if (mid.y < ankle) put('body', at.y < SOLE ? PAINT.sole : PAINT.boot, 0.018, tri);
-        else if (at.y < BOOT_TOP) put('body', PAINT.boot, 0.018, tri);
-        else {
+        else if (mid.y < ankle || at.y < BOOT_TOP) {
+          put('body', at.y < SOLE ? PAINT.sole : PAINT.boot, 0.018, tri);
+          put('worn', at.y < SOLE ? PAINT.sole : PAINT.runner, 0.026, tri);
+        } else {
           put('body', PAINT.uniform, 0.02, tri);
           if (mid.y <= waist) {
             leafy.body.push(...tri);
@@ -250,6 +286,7 @@ export class SoldierRig {
       const piece = new SkinnedMesh(shape, paintMaterial(paint));
       piece.userData.paint = paint;
       piece.userData.armors = armors;
+      if (part === 'worn') piece.userData.worn = 'boots';
       piece.frustumCulled = false;
       mesh.parent!.add(piece);
       piece.bind(mesh.skeleton, mesh.bindMatrix);
@@ -296,11 +333,17 @@ export class SoldierRig {
     this.armor = id;
   }
 
+  setWorn(ids: readonly WornId[]): void {
+    this.worn = ids;
+  }
+
   /** Show or hide a part, as far as the armor being worn has it. */
   show(part: RigPart, visible: boolean): void {
     for (const o of this.parts[part]) {
       const armors = o.userData.armors as readonly ArmorId[] | undefined;
-      o.visible = visible && (!armors || armors.includes(this.armor));
+      const worn = o.userData.worn as WornId | undefined;
+      o.visible =
+        visible && (!armors || armors.includes(this.armor)) && (!worn || this.worn.includes(worn));
     }
   }
 
@@ -315,16 +358,37 @@ export class SoldierRig {
   }
 
   clipSeconds(id: SoldierClipId): number {
+    if (id === 'Crawl') return CRAWL_SECONDS;
+    if (id === 'Kneel') return KNEEL_SECONDS;
+    if (OWN_CLIPS.includes(id)) return DROP_SECONDS;
     return this.clip(id).seconds;
   }
 
-  /** Strike the pose a clip has at `seconds`, with both hands on the rifle if `armed`. */
+  /**
+   * Strike the pose a clip has at `seconds`, with both hands on the rifle if `armed`. `pinned`
+   * keeps everything above the hips exactly where standing has it, so one set of upper bodies
+   * fits every frame of the legs.
+   */
   applyClip(
     id: SoldierClipId,
     seconds: number,
     armed: boolean,
     action?: { id: SoldierActionId; at: number },
+    pinned = false,
   ): void {
+    if (id === 'Crawl') {
+      this.apply(crawlPose(seconds / CRAWL_SECONDS), action);
+      return;
+    }
+    if (id === 'Kneel') {
+      this.apply(kneelPose(seconds / KNEEL_SECONDS), action);
+      return;
+    }
+    if (OWN_CLIPS.includes(id)) {
+      const progress = seconds / DROP_SECONDS;
+      this.apply(dropPose(id === 'Go_Prone' ? progress : 1 - progress), action);
+      return;
+    }
     this.reset();
     const clip = this.clip(id);
     const time = Math.min(Math.max(seconds, 0), clip.seconds);
@@ -333,10 +397,19 @@ export class SoldierRig {
       if (part === 'quaternion') bone.quaternion.normalize();
     }
     this.root.updateMatrixWorld(true);
+    if (pinned) this.pinChest();
     if (armed)
       this.carryGun(SOLDIER_CLIPS[id].rifle === 'aim', action && actionAt(action.id, action.at));
     this.wearHelmet(this.turnOf('Head'));
     this.root.updateMatrixWorld(true);
+  }
+
+  /** Shift the body so the chest is where the standing pose has it, seen from above. */
+  private pinChest(): void {
+    const { chest, head } = SOLDIER_POSES.standing;
+    this.setTorso(this.turnOf('pelvis'), facingTurn(chest), facingTurn(head));
+    const off = this.standingChest.clone().sub(this.at('spine_03')).setY(0);
+    this.place('pelvis', this.at('pelvis').add(off));
   }
 
   private carryGun(aim: boolean, action?: ActionMoment): void {
@@ -363,10 +436,10 @@ export class SoldierRig {
     elbows: { left: Vector3; right: Vector3 },
     action?: ActionMoment,
   ): void {
-    const { object, magazine, trigger, support, reload } = this.gun;
+    const { object, magazine, trigger, support, reload, fixed } = this.gun;
     object.position.copy(at);
     object.quaternion.copy(facing);
-    if (action) {
+    if (action && !fixed) {
       const rad = Math.PI / 180;
       object.position.add(new Vector3(-action.back, -action.down, 0).applyQuaternion(facing));
       object.quaternion.multiply(
@@ -489,6 +562,169 @@ export class SoldierRig {
       .add(new Vector3(0.015, 0.125, 0).applyQuaternion(head));
   }
 
+  /** Where his joints are now, for a ragdoll to take over from. */
+  limp(): RagdollPose {
+    const mark = (id: string, bone: string, size: number): RagdollPose => {
+      const [at, turned] = [this.at(bone), this.turnOf(bone)];
+      return {
+        [id]: at,
+        [`${id}F`]: at.clone().add(FORWARD.clone().multiplyScalar(size).applyQuaternion(turned)),
+        [`${id}U`]: at.clone().add(UP.clone().multiplyScalar(size).applyQuaternion(turned)),
+      };
+    };
+    const pose: RagdollPose = {
+      ...mark('pelvis', 'pelvis', 0.1),
+      ...mark('chest', 'spine_03', 0.1),
+      ...mark('head', 'Head', 0.12),
+      neck: this.at('neck_01'),
+    };
+    for (const [bone, id] of LIMB_JOINTS)
+      for (const side of ['l', 'r']) pose[id + side.toUpperCase()] = this.at(`${bone}_${side}`);
+    return pose;
+  }
+
+  /** Lie the way a ragdoll does. Hands are empty. */
+  follow(p: RagdollPose): void {
+    const facing = (id: string): Quaternion => {
+      const at = p[id]!;
+      return turn(UP, FORWARD, p[`${id}U`]!.clone().sub(at), p[`${id}F`]!.clone().sub(at));
+    };
+    const [pelvis, chest, head] = [facing('pelvis'), facing('chest'), facing('head')];
+    this.reset();
+    this.place('pelvis', p.pelvis!.clone()); // `place` works in the vector it is given
+    this.setTurn('pelvis', pelvis);
+    this.setTorso(pelvis, chest, head);
+    this.wearHelmet(head);
+    for (const side of ['l', 'r'] as const) {
+      const s = side.toUpperCase();
+      const middle = (a: string, b: string): Vector3 =>
+        p[a]!.clone().add(p[b]!).multiplyScalar(0.5);
+      /** The way a joint points; `spare` when the limb is straight. */
+      const pole = (a: string, mid: string, b: string, spare: Vector3): Vector3 =>
+        p[mid]!.clone().sub(middle(a, b)).addScaledVector(spare, 0.02);
+      const ahead = FORWARD.clone().applyQuaternion(pelvis);
+      const toe = p[`toe${s}`]!.clone().sub(p[`ankle${s}`]!);
+      const shin = p[`knee${s}`]!.clone().sub(p[`ankle${s}`]!);
+      const knee = pole(`hip${s}`, `knee${s}`, `ankle${s}`, ahead);
+      this.limb(`thigh_${side}`, `calf_${side}`, `foot_${side}`, p[`ankle${s}`]!, knee, FORWARD);
+      const foot = this.restOf(`foot_${side}`).at;
+      const restToe = this.restOf(`ball_${side}`).at.clone().sub(foot);
+      this.setTurn(`foot_${side}`, turn(restToe, UP, toe, shin));
+
+      const behind = BACK.clone().applyQuaternion(chest);
+      const elbow = pole(`shoulder${s}`, `elbow${s}`, `wrist${s}`, behind);
+      const wrist = p[`wrist${s}`]!;
+      const names = [`upperarm_${side}`, `lowerarm_${side}`, `hand_${side}`] as const;
+      this.limb(...names, wrist, elbow, BACK);
+      const fingers = wrist.clone().sub(p[`elbow${s}`]!);
+      const palm = behind.clone().negate().addScaledVector(DOWN, 0.6);
+      const outward = new Vector3(0, 0, side === 'l' ? -1 : 1);
+      this.setTurn(`hand_${side}`, turn(outward, DOWN, fingers, palm));
+    }
+    this.root.updateMatrixWorld(true);
+  }
+
+  /** A part of him torn off: a copy lying on the ground along +x, what's left of him unchanged. */
+  piece({ bones, along, joints }: PieceDef): {
+    thing: Group;
+    joints: Record<string, [number, number]>;
+  } {
+    this.reset();
+    const mine = (o: Object3D | null): boolean => {
+      for (let at = o; at; at = at.parent)
+        if (bones.includes(at.name)) return true;
+        else if (this.bones.has(at.name) && OTHER_PIECE.has(at.name)) return false;
+      return false;
+    };
+    const out = new Group();
+    for (const part of ['body', 'arms', 'vest'] as const) {
+      this.show(part, true);
+      for (const top of this.parts[part]) {
+        if (!top.visible) continue;
+        top.traverse((o) => {
+          if (!(o instanceof Mesh)) return;
+          let copy: Mesh | null = null;
+          if (o instanceof SkinnedMesh) {
+            const geometry = ownTriangles(o, (bone) => mine(bone));
+            if (geometry) copy = new Mesh(geometry, o.material as Material);
+          } else if (mine(o)) copy = new Mesh(o.geometry as BufferGeometry, o.material as Material);
+          if (!copy) return;
+          copy.userData.paint = o.userData.paint as Paint;
+          copy.applyMatrix4(o.matrixWorld);
+          out.add(copy);
+        });
+      }
+    }
+    const [from, to] = [this.at(along[0]), this.at(along[1])];
+    const lying = new Group();
+    const middle = from.clone().add(to).multiplyScalar(0.5);
+    for (const child of out.children) child.position.sub(middle);
+    // Lie down along +x, chest or shin to the sky.
+    const dir = to.clone().sub(from).normalize();
+    const sky = Math.abs(dir.x) > 0.8 ? UP : FORWARD;
+    out.quaternion.copy(turn(dir, sky, FORWARD, UP));
+    out.position.y = 0.3;
+    lying.add(out);
+    const spots = joints.map((joint): [string, [number, number]] => {
+      const { x, z } = this.at(joint).sub(middle).applyQuaternion(out.quaternion);
+      return [joint, [x, z]];
+    });
+    return { thing: lying, joints: Object.fromEntries(spots) };
+  }
+
+  /** A raw end, with the bone showing. */
+  stump(radius: number): Group {
+    const out = new Group();
+    const bone = painted(new SphereGeometry(radius * 0.45, 14, 10), BONE);
+    bone.position.x = radius * 0.75;
+    out.add(painted(new SphereGeometry(radius, 14, 10), WOUND), bone);
+    out.position.y = 0.3;
+    return out;
+  }
+
+  /** Where the muzzle is: meters ahead and to the right. Throws if it doesn't point ahead. */
+  muzzle(): [number, number] {
+    const { object, muzzle } = this.gun;
+    const [back, front] = [0, muzzle].map((x) =>
+      new Vector3(x, 0, 0).applyMatrix4(object.matrixWorld),
+    );
+    const off = Math.atan2(front!.z - back!.z, front!.x - back!.x);
+    if (Math.abs(off) > 0.02) throw new Error(`The gun points ${off.toFixed(2)} rad off ahead`);
+    return [front!.x, front!.z];
+  }
+
+  /** His helmet, upside down or not, and a gun on its side: things that fly off. */
+  loose(what: 'helmet' | 'gun', flat = false): Group {
+    const out = new Group();
+    const copy = (what === 'gun' ? this.gun.object : this.helmet.children[0]!).clone();
+    copy.position.set(0, 0, 0);
+    copy.quaternion.identity();
+    // On its side; a shield flat on its face.
+    if (what === 'gun' && flat) copy.rotation.z = Math.PI / 2;
+    else if (what === 'gun') copy.rotation.x = Math.PI / 2;
+    copy.traverse((o) => (o.visible = true));
+    out.add(copy);
+    out.position.y = 0.3;
+    return out;
+  }
+
+  /** Turn a soldier who has fallen so his head points ahead, with his middle at the origin. */
+  layOut(): void {
+    const [head, hips] = [this.at('Head'), this.at('pelvis')];
+    this.root.rotation.y = Math.atan2(head.z - hips.z, head.x - hips.x);
+    this.root.updateMatrixWorld(true);
+    const middle = this.at('spine_02');
+    this.root.position.set(-middle.x, 0, -middle.z);
+    this.root.updateMatrixWorld(true);
+  }
+
+  /** Undo `layOut`. */
+  standUpright(): void {
+    this.root.rotation.y = 0;
+    this.root.position.set(0, 0, 0);
+    this.root.updateMatrixWorld(true);
+  }
+
   /** World position of a joint, for checks and (later) pose handles. */
   at(bone: string): Vector3 {
     return this.bone(bone).getWorldPosition(new Vector3());
@@ -593,6 +829,33 @@ export class SoldierRig {
     if (!rest) throw new Error(`The mannequin has no bone "${name}"`);
     return rest;
   }
+}
+
+/** The triangles that move with some of the bones; null if there are none. */
+function ownTriangles(mesh: SkinnedMesh, mine: (bone: Bone) => boolean): BufferGeometry | null {
+  const { geometry, skeleton } = mesh;
+  const { index } = geometry; // leaves have none
+  const [joints, weights] = [geometry.attributes.skinIndex!, geometry.attributes.skinWeight!];
+  const owned = skeleton.bones.map(mine);
+  const has = (v: number): boolean => {
+    let [best, most] = [0, -1];
+    for (let i = 0; i < 4; i++) {
+      const w = weights.getComponent(v, i);
+      if (w > most) [best, most] = [joints.getComponent(v, i), w];
+    }
+    return owned[best]!;
+  };
+  const tris: number[] = [];
+  for (let i = 0; i < (index ?? geometry.attributes.position!).count; i += 3) {
+    const tri = [i, i + 1, i + 2].map((n) => index?.getX(n) ?? n);
+    if (tri.filter(has).length >= 2) tris.push(...tri);
+  }
+  if (!tris.length) return null;
+  const own = new BufferGeometry();
+  own.setAttribute('position', geometry.attributes.position!);
+  own.setAttribute('normal', geometry.attributes.normal!);
+  own.setIndex(tris);
+  return own;
 }
 
 /** A color as bright as `light` of the original, by eye rather than by physics. */

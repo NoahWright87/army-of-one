@@ -152,6 +152,7 @@ export interface BattlePerf {
   simFrameMs: number;
   renderMs: number;
   sprites: number;
+  soldierArt?: { looks: number; bytes: number };
   culled: number;
   counts: Record<string, number>;
   /** (06-c) Mean frame interval / JS update ms per frame. */

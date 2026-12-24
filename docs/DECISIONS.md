@@ -1452,6 +1452,18 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
+- **[Q78] 3D soldiers in battle (2026-12).** Resolved by the owner: these are the way forward, and on
+  by default for everyone (F2 → Soldiers still has the old art). Open, built as first guesses: (1) a prone or fallen soldier is drawn at his true
+  size, about twice as long as the old art; hits are unchanged; (2) enemies' armor by role
+  (`ROLE_LOOK` in `src/content/soldier-pack.ts`): Machine Gunner, Flamethrower and Shield heavy, SMG,
+  Scout and Medic light, Sniper ghillie, the rest medium; (3) colors are per class for
+  us and one set for the enemy, and soldiers without a class dress as Infantry; (4) the loadout screen's preview only does what the class can do in the game, so only
+  Recon lies down; (5) a Mortar on foot has the sidearm out, and the mortar only once set up; (6) each kind of
+  vehicle has its own colors, crew included, instead of a class's; (7) the
+  nearer and bigger a blast and the more damage to spare, the more limbs come off, and at worst about
+  half of them are only blood (looks only); pieces fly further than is realistic, to read from above;
+  there is no setting to turn the gore down yet; (8) soldiers are drawn with the gun, not the head, on
+  the aim line, so the body sits about 17 cm left of the spot that gets hit (9 cm when prone).
 - **[Q77] Loadout details for the owner (PHASE27).** Built as first guesses:
   (1) who may carry which weapon and gear (`src/content/loadouts.ts`);
   (2) all class, armor and gear numbers (`tuning.loadout`) and magazine sizes (`tuning.magazine`);
@@ -1831,4 +1843,5 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q69] Basic training teaches the old auto mounting (PHASE20).** R5/R7 still work (training
   players are manual now, so they must press Z to mount); the lessons need rewriting for stances
   ([D160]: "we'll fix it later").
-- **[Q70] A prone soldier looks standing (PHASE20).** The sprite doesn't change with stance yet.
+- **[Q70] A prone soldier looks standing (PHASE20).** The old sprite doesn't change with stance; the
+  3D one ([Q78]) lies down.

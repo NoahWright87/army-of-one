@@ -66,6 +66,8 @@ export class FireLayer {
     view: WorldView,
     nowMs: number,
     soldierAt: (id: string) => { x: number; y: number } | null,
+    /** Where the hose ends on screen, if the art knows. */
+    muzzleAt: (id: string) => { x: number; y: number; angle: number } | undefined = () => undefined,
   ) {
     this.used = 0;
     const cam = this.scene.cameras.main.worldView;
@@ -94,11 +96,20 @@ export class FireLayer {
       const p = soldierAt(s.id);
       if (p && inView(p.x, p.y, 60)) this.licks(s.id, p.x, p.y, 16, 0.35 + 0.65 * s.burning, nowMs);
     }
-    for (const g of view.fireGlobs ?? []) if (inView(g.x, g.y, 60)) this.glob(g, nowMs);
+    const hoses = [...this.jets].flatMap(([by, j]) => {
+      const tip = muzzleAt(by);
+      return tip ? [{ j, reach: Math.hypot(tip.x - j.x, tip.y - j.y) }] : [];
+    });
+    for (const g of view.fireGlobs ?? []) {
+      // Fuel still inside the hose isn't seen yet.
+      const inside =
+        !g.splash && hoses.some(({ j, reach }) => Math.hypot(g.x - j.x, g.y - j.y) < reach);
+      if (!inside && inView(g.x, g.y, 60)) this.glob(g, nowMs);
+    }
     for (const [by, j] of this.jets) {
       const age = view.tick - j.tick;
       if (age < 0 || age > JET_TICKS) this.jets.delete(by);
-      else if (inView(j.x, j.y, 120)) this.nozzle(by, j, nowMs);
+      else if (inView(j.x, j.y, 120)) this.nozzle(by, j, nowMs, muzzleAt(by));
     }
     for (let i = this.used; i < this.pool.length; i++) this.pool[i]!.setVisible(false);
   }
@@ -165,13 +176,19 @@ export class FireLayer {
   }
 
   /** The lit end of the hose. */
-  private nozzle(by: string, j: Jet, now: number): void {
+  private nozzle(
+    by: string,
+    j: Jet,
+    now: number,
+    tip?: { x: number; y: number; angle: number },
+  ): void {
+    const { x: x0, y: y0, angle } = tip ?? j;
     for (let k = 0; k < 4; k++) {
       const t = (k / 4 + now / 160) % 1;
-      const d = 16 + 34 * t;
+      const d = (tip ? 2 : 16) + 34 * t;
       const side = (hash01(`${by}:${k}`) - 0.5) * 6;
-      const x = j.x + Math.cos(j.angle) * d - Math.sin(j.angle) * side;
-      const y = j.y + Math.sin(j.angle) * d + Math.cos(j.angle) * side;
+      const x = x0 + Math.cos(angle) * d - Math.sin(angle) * side;
+      const y = y0 + Math.sin(angle) * d + Math.cos(angle) * side;
       this.put(FLAME, x, y, 9 + 9 * t, DEPTH.effects - 1.5, NORMAL).setAlpha(0.9 - 0.4 * t);
     }
   }

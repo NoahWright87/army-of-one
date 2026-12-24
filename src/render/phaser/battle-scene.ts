@@ -567,6 +567,7 @@ export class BattleScene extends Phaser.Scene {
         renderMs: this.renderMs ?? 0,
         sprites: this.worldRenderer.drawnObjectCount,
         culled: this.worldRenderer.culledSoldiers,
+        soldierArt: this.worldRenderer.soldierArt.usage,
         frameMs: this.frameMs ?? 0,
         frameMaxMs: this.frameMaxShown,
         updateMs: this.updateMs ?? 0,
@@ -585,6 +586,7 @@ export class BattleScene extends Phaser.Scene {
         sprites: this.worldRenderer.drawnObjectCount,
         culled: this.worldRenderer.culledSoldiers,
         counts: entityCounts(this.view),
+        soldierArt: this.worldRenderer.soldierArt.usage,
         frameMs: this.frameMs ?? 0,
         updateMs: this.updateMs ?? 0,
       };

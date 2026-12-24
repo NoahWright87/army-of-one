@@ -16,6 +16,8 @@ export interface DebugStats {
   /** (05-b) Game objects drawn last frame, and soldiers culled off screen. */
   sprites?: number;
   culled?: number;
+  /** The 3D soldiers' textures: looks loaded, and their size on the graphics card. */
+  soldierArt?: { looks: number; bytes: number };
   /** (06-c) Mean frame interval (ms), and the worst one over about the last second. */
   frameMs?: number;
   frameMaxMs?: number;
@@ -64,6 +66,11 @@ export function formatDebugLines(s: DebugStats): string[] {
     ...(s.renderMs !== undefined ? [`${str('debug.renderMs')} ${s.renderMs.toFixed(2)}`] : []),
     ...(s.sprites !== undefined
       ? [`${str('debug.sprites')} ${s.sprites}${s.culled ? ` (−${s.culled} off-screen)` : ''}`]
+      : []),
+    ...(s.soldierArt?.bytes
+      ? [
+          `${str('debug.soldierArt')} ${s.soldierArt.looks} · ${(s.soldierArt.bytes / 1e6).toFixed(1)} MB`,
+        ]
       : []),
     `${str('debug.hash')} ${s.hash}`,
     `${str('debug.entities')} ${counts || '-'}`,

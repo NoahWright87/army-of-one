@@ -41,7 +41,14 @@ export function casualtyPose(s: SoldierView, x: number, y: number, radius: numbe
 export const BLAST_PARTS = 7;
 
 /** Each piece leaves the blast independently and keeps its own landing position and orientation. */
-export function blastPartPose(s: SoldierView, x: number, y: number, tick: number, part: number) {
+export function blastPartPose(
+  s: SoldierView,
+  x: number,
+  y: number,
+  tick: number,
+  part: number,
+  count = BLAST_PARTS,
+) {
   const blast = s.blastRemains!;
   const salt = `${s.id}:${blast.tick}:${part}`;
   const spread = hash01(salt + ':angle');
@@ -49,7 +56,7 @@ export function blastPartPose(s: SoldierView, x: number, y: number, tick: number
   const force = blast.force ?? 130;
   const duration = 13 + Math.min(33, Math.sqrt(force)) * (0.4 + 0.9 * speed);
   const t = Math.min(1, Math.max(0, (tick - blast.tick) / duration));
-  const direction = blast.direction + ((part + spread) / BLAST_PARTS - 0.5) * Math.PI * 2;
+  const direction = blast.direction + ((part + spread) / count - 0.5) * Math.PI * 2;
   const distance = Math.min(195, 48 + force * 0.22) * (0.55 + speed * 0.65) * (t * (2 - t));
   return {
     x: x + Math.cos(direction) * distance,

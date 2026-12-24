@@ -17,10 +17,12 @@ import {
 import { roleIconSvg } from '../../content/role-icons';
 import { roleDef } from '../../content/roles';
 import { str } from '../../content/strings';
-import { DEFAULT_TUNING } from '../../content/tuning';
+import { DEFAULT_TUNING, type Tuning } from '../../content/tuning';
 import { weaponSvg } from '../../content/ui-icons';
 import type { ClassId, KitId, RosterKey, VehicleRoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
+import type { SettingsStore } from '../settings/registry';
+import { createSoldierPreview } from './soldier-preview';
 import { createRoleCard, ROLE_CARD_CSS } from '../respawn/role-card-view';
 import {
   draftOf,
@@ -41,6 +43,10 @@ export interface LoadoutScreenOptions {
   at?: RosterKey;
   onChange?(set: LoadoutSet): void;
   onClose?(): void;
+  /** With these, the soldier is shown as he'll look in battle, with the army's colors to pick. */
+  settings?: SettingsStore;
+  /** The numbers he fights with in the preview. */
+  tuning?: Tuning;
 }
 
 const CSS = `
@@ -134,7 +140,12 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   reset.hidden = locked;
   inner.append(header);
   if (locked) inner.append(el('p', 'lock', str('kit.locked')));
-  inner.append(tabs, classes, card.root, rows, reset);
+  const preview = opts.settings
+    ? createSoldierPreview(opts.tuning ?? DEFAULT_TUNING, opts.settings)
+    : null;
+  inner.append(tabs);
+  if (preview) inner.append(preview.root);
+  inner.append(classes, card.root, rows, ...(preview ? [preview.colors] : []), reset);
   root.append(inner);
 
   const change = (edit: () => void) => {
@@ -200,6 +211,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     );
     reset.textContent = str(tab === 'soldiers' ? 'kit.reset' : 'kit.resetVehicle');
     const id = list.find((e) => e.on)!.id;
+    preview?.show(id);
     const cost = roleDef(id).cost;
     card.show(DEFAULT_TUNING, id, cost > 0 ? str('money.cost', { n: cost }) : str('money.free'));
     rows.replaceChildren(
@@ -223,18 +235,23 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   const tile = (row: RowId, t: Tile): HTMLButtonElement => {
     const b = el('button', `tile${t.on ? ' on' : ''}${t.taken ? ' taken' : ''}`);
     b.type = 'button';
-    b.disabled = locked;
+    // A tap on a gun puts it in the preview's hands, also on the ones he already has.
+    const gun = row === 'weapon' || row === 'sidearm';
+    b.disabled = locked && !(gun && t.on && preview);
     b.dataset['focus'] = `${row}:${t.id}`;
     b.dataset['tile'] = t.id;
     b.setAttribute('aria-pressed', String(t.on));
     const i = el('span', 'i');
     i.innerHTML = iconOf(t);
     b.append(i, el('span', 'n', str(t.nameKey)));
-    b.onclick = () =>
-      change(() => {
-        if (tab === 'soldiers') drafts[klass] = pick(drafts[klass], row, t.id);
-        else rigs[vehicle] = pickRig(rigs[vehicle], row, t.id);
-      });
+    b.onclick = () => {
+      if (!(gun && t.on))
+        change(() => {
+          if (tab === 'soldiers') drafts[klass] = pick(drafts[klass], row, t.id);
+          else rigs[vehicle] = pickRig(rigs[vehicle], row, t.id);
+        });
+      if (gun) preview?.hold(row === 'weapon' ? 'gun' : 'sidearm');
+    };
     return b;
   };
 
@@ -245,6 +262,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
   };
   const close = () => {
     window.removeEventListener('keydown', onKey, true);
+    preview?.destroy();
     root.remove();
     opts.onClose?.();
   };

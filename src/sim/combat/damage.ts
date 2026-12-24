@@ -90,17 +90,21 @@ export function damageSoldier(
     s.deathDirection = angle;
     if (infantry && blast) {
       const overkill = amount / Math.max(1, before);
+      const away = from ? Math.hypot(dx, dy) : Infinity;
       const directShell = directBlast && cause === 'shell';
       const fragmented =
         directShell ||
+        away <= BLAST_CASUALTY.directReach ||
         (overkill >= BLAST_CASUALTY.fragmentedRatio && amount >= BLAST_CASUALTY.fragmentedDamage);
       const mangled =
-        overkill >= BLAST_CASUALTY.mangledRatio && amount >= BLAST_CASUALTY.mangledDamage;
+        away <= BLAST_CASUALTY.nearReach ||
+        (overkill >= BLAST_CASUALTY.mangledRatio && amount >= BLAST_CASUALTY.mangledDamage);
       s.blastRemains = {
         tick,
         direction: angle,
         severity: fragmented ? 3 : mangled ? 2 : 1,
         force: amount * (directShell ? BLAST_CASUALTY.directShellLaunchScale : 1),
+        havoc: directShell ? 1 : havoc(amount, overkill, away),
       };
     }
     emit(world, { kind: 'soldierDied', tick, id: s.id, cause, ...(by ? { by } : {}) });
@@ -112,6 +116,17 @@ export function damageSoldier(
       }
     }
   }
+}
+
+/** How badly a blast tears a body up, 0 to 1. Only for show. */
+function havoc(amount: number, overkill: number, away: number): number {
+  const { overkill: over, near, big, bigDamage } = BLAST_CASUALTY.havoc;
+  const share = (v: number): number => Math.max(0, Math.min(1, v));
+  const total =
+    over * share((overkill - 1) / (BLAST_CASUALTY.fragmentedRatio - 1)) +
+    near * share(1 - away / BLAST_CASUALTY.nearReach) +
+    big * share(amount / bigDamage);
+  return Math.round(share(total) * 100) / 100;
 }
 
 /**
@@ -153,6 +168,7 @@ export function scatterCorpses(
       tick,
       severity: amount >= BLAST_CASUALTY.fragmentedDamage ? 3 : 2,
       force: amount,
+      havoc: havoc(amount, 1 + amount / 100, Math.hypot(dx, dy)),
       direction: dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : direction,
     };
     scattered = true;
