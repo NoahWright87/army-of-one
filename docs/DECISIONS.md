@@ -1388,6 +1388,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D240] The autopilot plays the whole roster:** it deploys every class and vehicle as configured
   (whatever it can afford and the spawn allows) and uses their gear, frag grenades and Molotovs
   included.
+- **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a
+  stand-in until loadouts shape enemy composition properly ([Q79]). Grenadiers still throw most.
 
 ## Platform & process
 
@@ -1466,9 +1468,10 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (12) vehicles ([D239]) start as today's, which is the Light body for the truck and motorcycle and
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
-- **[Q78] Should ordinary enemies carry grenades?** Enemy Grenadiers throw; the others carry
-  none. Built but off: `ai.gear.enemyFragShare` (0 to 1) gives that share of enemy Riflemen a frag
-  grenade, thrown every 12 s by the autopilot's rules ([D240]).
+- **[Q78] (Resolved: [D241].)** Should ordinary enemies carry grenades?
+- **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
+  properly later; until then [D241] stands in for it.
+  The arena's side of this is issue #90.
 - **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:
   picking a spawn has fog, [D219].) (2) Everyone notices what is within 1.5 m,
   even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)

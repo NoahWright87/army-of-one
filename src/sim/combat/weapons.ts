@@ -142,19 +142,19 @@ export type ThrownGear = 'frag' | 'molotov';
 export const THROWN_GEAR: readonly ThrownGear[] = ['frag', 'molotov'];
 
 /**
- * Whether it carries that gear: its loadout's, or, on an enemy Rifleman, a frag grenade for
- * `ai.gear.enemyFragShare` of them ([Q78]: 0 for now).
+ * Whether it carries that gear: its loadout's, or, on an AI Rifleman, frag grenades for about
+ * `ai.gear.riflemanFragShare` of them ([D241]). Always the same soldiers on a map.
+ * TODO (#90): not in the arena once its sides have loadouts of their own.
  */
 export function carriesGear(world: World, s: SoldierState, gear: ThrownGear): boolean {
   if (hasGear(s.roleId, gear)) return true;
-  const share = world.tuning.ai.gear.enemyFragShare;
+  const share = world.tuning.ai.gear.riflemanFragShare;
   return (
     share > 0 &&
     gear === 'frag' &&
     !!s.ai &&
-    s.team === 'enemy' &&
     (s.roleId ?? 'rifleman') === 'rifleman' &&
-    hash01(`${s.id}:carriesFrag`) < share
+    hash01(`${world.map.id}/${world.map.aiSeed ?? ''}/${s.id}:carriesFrag`) < share
   );
 }
 

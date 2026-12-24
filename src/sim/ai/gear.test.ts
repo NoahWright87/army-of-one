@@ -7,6 +7,7 @@ import { IDLE_INPUT } from '../entities/soldier';
 import { createWorld, getSoldier, spawnSoldier, step } from '../sim';
 import type { World } from '../state';
 import type { MapDef } from '../world/map';
+import { carriesGear } from '../combat/weapons';
 import { gearFor } from './gear';
 
 const RIFLE = startLoadout('infantry');
@@ -42,9 +43,9 @@ describe('throwing gear ([D240])', () => {
   });
 
   /** Frag grenades enemy Riflemen throw at a soldier standing still for ten seconds. */
-  function enemyThrows(enemyFragShare: number): number {
+  function enemyThrows(share: number): number {
     const tuning: Tuning = structuredClone(DEFAULT_TUNING);
-    tuning.ai.gear.enemyFragShare = enemyFragShare;
+    tuning.ai.gear.riflemanFragShare = share;
     tuning.soldier.maxHp = 100000;
     const world: World = createWorld(
       arena({
@@ -70,9 +71,23 @@ describe('throwing gear ([D240])', () => {
     return n;
   }
 
-  it('enemy Riflemen carry none unless the owner says so ([Q78])', () => {
-    expect(DEFAULT_TUNING.ai.gear.enemyFragShare).toBe(0);
+  it('about 1 in 4 enemy Riflemen carry and throw them ([D241])', () => {
     expect(enemyThrows(0)).toBe(0);
     expect(enemyThrows(1)).toBeGreaterThan(0);
+
+    const members = Array.from({ length: 200 }, (_, i) => ({
+      position: { x: 100 + (i % 20) * 40, y: 100 + Math.floor(i / 20) * 80 },
+    }));
+    const carriers = () => {
+      const world = createWorld(
+        arena({ squads: [{ id: 'g', order: { kind: 'guard' }, members }] }),
+        DEFAULT_TUNING,
+      );
+      const ids = world.state.soldiers.filter((s) => carriesGear(world, s, 'frag'));
+      return ids.map((s) => s.id);
+    };
+    expect(carriers().length).toBeGreaterThan(30);
+    expect(carriers().length).toBeLessThan(70);
+    expect(carriers()).toEqual(carriers());
   });
 });

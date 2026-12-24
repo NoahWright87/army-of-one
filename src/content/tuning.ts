@@ -1063,8 +1063,8 @@ export interface Tuning {
       stillFrac: number;
       /** Between a grenade and a Molotov. */
       betweenSeconds: number;
-      /** ([Q78]) Share of enemy Riflemen who carry a frag grenade. 0: only Grenadiers throw. */
-      enemyFragShare: number;
+      /** ([D241]) Share of AI Riflemen (enemies; both sides in the arena) who carry frag grenades. */
+      riflemanFragShare: number;
     };
     /** Clearance (world units) at which an AI vehicle starts easing off for one of ours ahead. */
     vehicleGiveWay: number;
@@ -2263,7 +2263,7 @@ export const DEFAULT_TUNING: Tuning = {
       memorySeconds: 3, // TUNE
       stillFrac: 0.35, // TUNE
       betweenSeconds: 3, // TUNE
-      enemyFragShare: 0, // TUNE [Q78]: the owner decides
+      riflemanFragShare: 0.25, // TUNE [D241]: about 1 in 4
     },
     vehicleGiveWay: meters(2.5), // TUNE
     reactionSeconds: 0.35, // TUNE: [D47] beatable on purpose; [D137] quicker again

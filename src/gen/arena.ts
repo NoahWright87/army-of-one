@@ -53,6 +53,7 @@ export const ARENA_PRESETS: readonly ArenaPreset[] = [
 
 export interface ArenaSide {
   preset: ArenaPreset;
+  /** TODO (#90): the old roles only; let a side field loadouts and vehicles as configured. */
   units: Partial<Record<BaseRoleId, number>>;
   /**
    * Squad tactics (`tuning.ai.tactics`, at the preset's difficulty). Default on ([D201]); false:
