@@ -1,14 +1,15 @@
 /**
- * (PHASE13) The block connection graph ([D104]): every block as a small picture of its tiles,
+ * (PHASE13) The block connection graph ([D104]): every block as a small picture with its name,
  * linked to every block it can sit next to. Bigger = connects to more. A simple force layout pulls
  * well-connected blocks to the middle and pushes rare ones to the edge. Click a block to see what
  * it connects to; open it in the editor from there.
  */
-import { BLOCK_CELLS, GROUND, isGroundKind } from '../../content/ground';
 import { str } from '../../content/strings';
-import type { BlockDef } from '../../gen/block';
+import { isRectItem, type BlockDef } from '../../gen/block';
 import { blockGraph } from '../../gen/graph';
 import { el, injectStyle } from '../dom';
+import { drawBoardGround } from './map-draw';
+import { spreadApart, type SpreadBox } from './spread';
 
 const css = `
 .aoo-graph { position: fixed; inset: 0; z-index: 30; display: grid; grid-template-columns: 1fr 300px;
@@ -84,25 +85,10 @@ export function openConnectionGraph(
   root.append(canvas, side);
   document.body.append(root);
   let selected: number | null = null;
-  let view = { k: 1, ox: 0, oy: 0 };
-  const size = (i: number) => 10 + 18 * (degree[i]! / maxDeg);
+  /** Where each block's picture is on screen. */
+  let spots: SpreadBox[] = [];
 
-  const thumbs = blocks.map((b) => {
-    const c = document.createElement('canvas');
-    c.width = BLOCK_CELLS;
-    c.height = BLOCK_CELLS;
-    const ctx = c.getContext('2d')!;
-    b.ground.forEach((row, r) => {
-      for (let col = 0; col < row.length; col++) {
-        const ch = row[col]!;
-        ctx.fillStyle = isGroundKind(ch)
-          ? `#${GROUND[ch].color.toString(16).padStart(6, '0')}`
-          : '#000';
-        ctx.fillRect(col, r, 1, 1);
-      }
-    });
-    return c;
-  });
+  const thumbs = blocks.map(thumbnail);
 
   const draw = () => {
     const dpr = window.devicePixelRatio || 1;
@@ -115,39 +101,61 @@ export function openConnectionGraph(
     const minX = Math.min(...xs) - 40;
     const minY = Math.min(...ys) - 40;
     const k = Math.min(w / (Math.max(...xs) + 40 - minX), h / (Math.max(...ys) + 40 - minY));
-    view = {
-      k,
-      ox: (w - (Math.max(...xs) + 40 - minX) * k) / 2 - minX * k,
-      oy: (h - (Math.max(...ys) + 40 - minY) * k) / 2 - minY * k,
-    };
+    const ox = (w - (Math.max(...xs) + 40 - minX) * k) / 2 - minX * k;
+    const oy = (h - (Math.max(...ys) + 40 - minY) * k) / 2 - minY * k;
+    // Pictures as big as there's room for; names only where they can be read.
+    const unit = Math.min(1.3, Math.sqrt((w * h) / n) / 110);
+    const label = unit > 0.8 ? 24 : 0;
+    const pictures = blocks.map((_, i) => {
+      const { width: tw, height: th } = thumbs[i]!;
+      const long = unit * (44 + 26 * (degree[i]! / maxDeg)) * (Math.max(tw, th) > SMALL ? 1.4 : 1);
+      const f = long / Math.max(tw, th);
+      return { hw: (tw * f) / 2, hh: (th * f) / 2 };
+    });
+    spots = spreadApart(
+      pictures.map(({ hw, hh }, i) => ({
+        x: pos[i]!.x * k + ox,
+        y: pos[i]!.y * k + oy,
+        hw: Math.max(hw, label ? 40 : 0) + 4,
+        hh: hh + label / 2 + 3,
+      })),
+      w,
+      h,
+    ).map((b, i) => ({ x: b.x, y: b.y - label / 2, ...pictures[i]! }));
     const ctx = canvas.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const at = (i: number) => ({ x: pos[i]!.x * k + view.ox, y: pos[i]!.y * k + view.oy });
     for (let i = 0; i < n; i++) {
       for (const j of graph.links[i]!) {
         if (j <= i) continue;
         const hot = selected === i || selected === j;
         ctx.strokeStyle = hot ? 'rgba(255,225,77,0.85)' : 'rgba(160,180,200,0.12)';
         ctx.lineWidth = hot ? 2 : 1;
-        const a = at(i);
-        const b = at(j);
+        const a = spots[i]!;
+        const b = spots[j]!;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
       }
     }
-    ctx.imageSmoothingEnabled = false;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.font = '10px system-ui, sans-serif';
     for (let i = 0; i < n; i++) {
-      const p = at(i);
-      const s = size(i);
+      const { x, y, hw, hh } = spots[i]!;
       const linked = selected !== null && graph.links[selected]!.includes(i);
       ctx.globalAlpha = selected === null || selected === i || linked ? 1 : 0.35;
-      ctx.drawImage(thumbs[i]!, p.x - s, p.y - s, 2 * s, 2 * s);
+      ctx.drawImage(thumbs[i]!, x - hw, y - hh, 2 * hw, 2 * hh);
       ctx.strokeStyle = selected === i ? '#ffe14d' : blocks[i]!.role ? '#ff8a80' : '#111';
       ctx.lineWidth = selected === i ? 3 : 1.5;
-      ctx.strokeRect(p.x - s, p.y - s, 2 * s, 2 * s);
+      ctx.strokeRect(x - hw, y - hh, 2 * hw, 2 * hh);
+      if (label) {
+        ctx.fillStyle = '#c9d1d9';
+        twoLines(ctx, blocks[i]!.name, 84).forEach((line, row) => {
+          ctx.fillText(line, x, y + hh + 2 + row * 11);
+        });
+      }
       ctx.globalAlpha = 1;
     }
   };
@@ -185,9 +193,8 @@ export function openConnectionGraph(
     const y = e.clientY - r.top;
     selected = null;
     for (let i = n - 1; i >= 0; i--) {
-      const px = pos[i]!.x * view.k + view.ox;
-      const py = pos[i]!.y * view.k + view.oy;
-      if (Math.abs(x - px) <= size(i) && Math.abs(y - py) <= size(i)) {
+      const p = spots[i]!;
+      if (Math.abs(x - p.x) <= p.hw && Math.abs(y - p.y) <= p.hh) {
         selected = i;
         break;
       }
@@ -202,4 +209,47 @@ export function openConnectionGraph(
   });
   new ResizeObserver(draw).observe(canvas);
   renderSide();
+}
+
+/** Pixels per tile in a block's picture, and the longest side of a one-slot block's. */
+const THUMB_PX = 6;
+const SMALL = 15 * THUMB_PX;
+
+/** The whole block from above: its ground, and what's built on it. */
+function thumbnail(b: BlockDef): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = b.ground[0]!.length * THUMB_PX;
+  c.height = b.ground.length * THUMB_PX;
+  const ctx = c.getContext('2d')!;
+  const fill = (kind: string, color: string) => {
+    ctx.fillStyle = color;
+    for (const it of b.items) {
+      if (it.kind !== kind || !isRectItem(it)) continue;
+      const [x, y, w, h] = it.rect;
+      ctx.fillRect(
+        x * THUMB_PX,
+        y * THUMB_PX,
+        Math.max(1, w * THUMB_PX),
+        Math.max(1, h * THUMB_PX),
+      );
+    }
+  };
+  drawBoardGround(ctx, [[b]], THUMB_PX);
+  fill('roof', 'rgba(70,100,140,0.45)');
+  fill('bush', '#3f7a35');
+  fill('wall', '#1d2024');
+  fill('cover', '#c9ac72');
+  return c;
+}
+
+/** `text` on at most two lines of `width`, cut short if it still doesn't fit. */
+function twoLines(ctx: CanvasRenderingContext2D, text: string, width: number): string[] {
+  const lines = [''];
+  for (const word of text.split(' ')) {
+    const longer = `${lines.at(-1)} ${word}`.trim();
+    if (ctx.measureText(longer).width <= width || lines.at(-1) === '')
+      lines[lines.length - 1] = longer;
+    else lines.push(word);
+  }
+  return lines.length > 2 ? [lines[0]!, `${lines[1]}…`] : lines;
 }
