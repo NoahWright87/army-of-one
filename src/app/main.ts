@@ -366,7 +366,7 @@ function pickMission(id: string): void {
 
 // Settings: display/debug, respawn screen, game flow, and every sim tuning value.
 const settings = new SettingsStore(browserStorage(), SETTINGS_STORAGE_KEY);
-settings.register(displaySettingDefs(buildInfo().preview));
+settings.register(displaySettingDefs());
 // The seed tag: which map is this? On by default in preview builds.
 settings.register([seedTagSettingDef(buildInfo().preview)]);
 const applySeedTag = () =>

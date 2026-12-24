@@ -58,7 +58,7 @@ Layers are stacked in a fixed order, which suits an upright soldier. In clips th
 
 F2 (the gear on a phone) → **Soldiers**: old or 3D art, 24 / 12 / 8 frames a second, high or low
 detail, and the enemy's colors. Our colors are per class, picked in the loadout screen
-(`class-colors-store.ts`). Changes show at once. 3D is on by default in preview builds only.
+(`class-colors-store.ts`). Changes show at once. 3D is the default.
 
 `npm run bake:soldiers` renders what `src/content/soldier-pack.ts` lists into `assets/soldiers/`
 (`--only <sheet>` for some of them, `--preview dir` to also get them in color) and prints how big

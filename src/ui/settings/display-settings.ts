@@ -106,13 +106,12 @@ const showOptions = [
   { value: 'always', label: str('settings.show.always') },
 ];
 
-/** `preview`: a build for trying things out, where the 3D soldiers are on by default. */
-export function displaySettingDefs(preview = false): SettingDef[] {
-  return [...soldierSettingDefs(preview), ...otherSettingDefs()];
+export function displaySettingDefs(): SettingDef[] {
+  return [...soldierSettingDefs(), ...otherSettingDefs()];
 }
 
 /** On their own for the campaign map, whose loadout screen shows a soldier. */
-export function soldierSettingDefs(preview: boolean): SettingDef[] {
+export function soldierSettingDefs(): SettingDef[] {
   const S = 'settings.group.soldiers';
   const id = SETTING_IDS;
   const armies = ARMY_PRESET_IDS.map((a) => ({ value: a, label: str(`soldierLab.colors.${a}`) }));
@@ -122,7 +121,7 @@ export function soldierSettingDefs(preview: boolean): SettingDef[] {
       group: S,
       label: str('settings.soldierArt'),
       type: 'choice',
-      default: preview ? 'baked' : 'painted',
+      default: 'baked',
       options: (['baked', 'painted'] as const).map((v) => ({
         value: v,
         label: str(`settings.soldierArt.${v}`),

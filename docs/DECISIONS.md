@@ -1452,8 +1452,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
-- **[Q78] 3D soldiers in battle, to look at (2026-12).** Behind a setting (F2 → Soldiers), on by
-  default in preview builds only. First guesses: (1) a prone or fallen soldier is drawn at his true
+- **[Q78] 3D soldiers in battle (2026-12).** Resolved by the owner: these are the way forward, and on
+  by default for everyone (F2 → Soldiers still has the old art). Open, built as first guesses: (1) a prone or fallen soldier is drawn at his true
   size, about twice as long as the old art; hits are unchanged; (2) enemies' armor by role
   (`ROLE_LOOK` in `src/content/soldier-pack.ts`): Machine Gunner, Flamethrower and Shield heavy, SMG,
   Scout and Medic light, Sniper ghillie, the rest medium; (3) colors are per class for

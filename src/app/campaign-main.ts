@@ -61,10 +61,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   let state: CampaignState = readCampaign() ?? createCampaign();
   // The seed tag (F2 → Debug): which campaign is this? On by default in preview builds.
   const settings = new SettingsStore(browserStorage(), SETTINGS_STORAGE_KEY);
-  settings.register([
-    seedTagSettingDef(buildInfo().preview),
-    ...soldierSettingDefs(buildInfo().preview),
-  ]);
+  settings.register([seedTagSettingDef(buildInfo().preview), ...soldierSettingDefs()]);
   const applySeedTag = () =>
     showSeedTag(
       settings.get(SEED_TAG_SETTING) === true
