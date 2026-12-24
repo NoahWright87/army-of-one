@@ -61,7 +61,7 @@ weapons and a wreck, in army colors, in battle and on the loadout screen's Vehic
 ## Props
 
 **Furniture, yard and depot props to find: `docs/art/PROPS.md`** (generated from
-`src/content/props.ts`; the placeholders have their names on them, [D245]).
+`src/content/props.ts`; the placeholders have their names on them, [D251]).
 
 Cover, crates, fences, trees, bushes, rocks, flags, turrets, mines, levers, gates, bridges, buildings.
 

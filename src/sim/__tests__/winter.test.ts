@@ -112,7 +112,7 @@ describe('winter weather and roofs', () => {
         map: { weather, roofs },
         tick,
       });
-    expect(sight(outside, near, storm)).toBeGreaterThan(0); // [D247]: only walls hide
+    expect(sight(outside, near, storm)).toBeGreaterThan(0); // [D253]: only walls hide
     expect(sight(near, far, storm)).toBe(1);
     const fog = { kind: 'fog', banks: [{ x: 270, y: 500, radius: 240 }] } as const;
     const fogWeather = { ...fog, banks: [...fog.banks] };

@@ -50,7 +50,7 @@ describe('painted cover layout', () => {
 
   it('maps every material to delivered intact and material-specific debris textures', () => {
     for (const material of Object.keys(COVER_ART) as CoverDef['material'][]) {
-      // (PHASE26, [D245]) Still placeholders.
+      // (PHASE26, [D251]) Still placeholders.
       if (['drum', 'picketFence', 'tree', 'furniture'].includes(material)) continue;
       const def: CoverDef = { id: material, material, rect: { x: 0, y: 0, w: 120, h: 24 } };
       const intact = coverArtLayout(def, false);

@@ -1,4 +1,4 @@
-/** ([D242], [D243]) Houses, the warehouse and the depot chunks as campaign blocks. */
+/** ([D248], [D249]) Houses, the warehouse and the depot chunks as campaign blocks. */
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_BLOCKS } from '../../content/blocks';
 import { DEFAULT_TUNING } from '../../content/tuning';
@@ -109,7 +109,7 @@ describe('building blocks', () => {
     }
   });
 
-  it('a lot only fits beside another lot, and a hedged side beside another hedge ([D244])', () => {
+  it('a lot only fits beside another lot, and a hedged side beside another hedge ([D250])', () => {
     const sides = OFFICIAL_BLOCKS.filter((b) => b.ground.length === 15).flatMap((b) =>
       SIDE_LIST.map((s) => sideProfiles(b)[s]),
     );

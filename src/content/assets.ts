@@ -190,7 +190,7 @@ function battlefieldImage(key: BattlefieldArtKey): ImageAssetDef {
   };
 }
 
-/** ([D245]) Named props: labelled boxes until their sprites come out of the 3D pipeline. */
+/** ([D251]) Named props: labelled boxes until their sprites come out of the 3D pipeline. */
 const propImages = Object.fromEntries(
   PROP_KEYS.map((k) => {
     const p = PROPS[k];

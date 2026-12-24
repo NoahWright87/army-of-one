@@ -1390,23 +1390,23 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   included.
 - **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a
   stand-in until loadouts shape enemy composition properly ([Q79]). Grenadiers still throw most.
-- **[D242] Houses are part of the campaign, on their street.** (Owner, 2026-12.) Each floor plan is
+- **[D248] Houses are part of the campaign, on their street.** (Owner, 2026-12.) Each floor plan is
   a map piece that includes a straight road along the front of the house, so houses turn up along
   roads and you fight through neighborhoods. Bigger pieces go in first and small ones fill in, as
   before ([D163]). The 4 × 4 limit on pieces may be raised if a building needs it (none has yet).
-- **[D243] Military buildings come from the Air Force's standard designs, in chunks.** (Owner,
+- **[D249] Military buildings come from the Air Force's standard designs, in chunks.** (Owner,
   2026-12.) Where it makes sense a building is cut into pieces whose edges line up, so random maps
   sometimes grow a huge one. An open end only fits another open end of the same hall.
-- **[D244] Neighborhoods come from the edges, not from a rule.** (Owner, 2026-12; replaces [D242]'s
+- **[D250] Neighborhoods come from the edges, not from a rule.** (Owner, 2026-12; replaces [D248]'s
   "straight road" detail.) The road in front of a house is off-centre, along the block's edge, so
   lots only line up with other lots; transition pieces turn or T it into the ordinary centre road.
   Some lots have a hedge up the side that only matches another hedged lot.
-- **[D245] Things in buildings are named placeholders** (owner, 2026-12): a box with "Desk" or
+- **[D251] Things in buildings are named placeholders** (owner, 2026-12): a box with "Desk" or
   "Sofa" on it. The owner finds models in asset packs and the 3D pipeline turns them into sprites.
   The list to shop from is `docs/art/PROPS.md`.
-- **[D246] Neighborhoods have their own cover** (owner, 2026-12): picket fences stop less than
+- **[D252] Neighborhoods have their own cover** (owner, 2026-12): picket fences stop less than
   sandbags and more than chain link, hedges hide you, tree trunks stop bullets.
-- **[D247] You see into buildings.** (Owner, 2026-12.) A roof is cut away wherever your line of sight
+- **[D253] You see into buildings.** (Owner, 2026-12.) A roof is cut away wherever your line of sight
   reaches under it: through a door, and partly through a window. The rest of the roof shows, in the
   fog, until you're inside. Being under a roof hides nobody by itself any more, on either side:
   walls and windows do.
@@ -1501,7 +1501,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
 - **[Q78] (Resolved: [D241].)** Should ordinary enemies carry grenades?
-- **[Q80] Buildings from real floor plans: details ([D242], [D243]).** First guesses: rooms about
+- **[Q81] Buildings from real floor plans: details ([D248], [D249]).** First guesses: rooms about
   20 % larger than life with doors at least 4 ft wide, doors always open, stairs and closets solid,
   furniture softer than sandbags. Open: (1) house floors need art (plain concrete now); (2) should doors
   open and shut? (3) how common should buildings be? Copies per campaign are capped: 3–4 of each big
@@ -1509,7 +1509,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   seed grows into. (5) Found on the way: campaign levels used to lose every piece of placed cover
   (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
   play with more cover than before: is the difficulty still right?
-  (6) Enemies now see out of and into buildings by the same rule ([D247]).
+  (6) Enemies now see out of and into buildings by the same rule ([D253]).
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.
@@ -1526,7 +1526,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   yourself included. (5) A burnt bush stays burnt for the rest of the attempt and hides nobody.
   (6) Drums are in the three missions, not in the campaign's blocks yet: which blocks
   get them? (7) Prices ($30 / $45) and tech (2 / 3); Elite levels now give 2 tech points instead of
-  1, so a campaign can still unlock every role. (8) Bushes burn; the trees of [D246] don't yet;
+  1, so a campaign can still unlock every role. (8) Bushes burn; the trees of [D252] don't yet;
   ammo buckets aren't built. (9) In random and campaign levels, enemies' squads don't include the
   two classes unless a block's roster names them. (10) Firelight sees through weather, bounded by
   the fog of war ([D219]): a fire beyond your sight range doesn't light up its surroundings for you.

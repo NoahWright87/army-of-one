@@ -19,7 +19,7 @@ describe('mission-04 Compound', () => {
 
   it('uses every cover material', () => {
     const mats = new Set((MISSION_04.cover ?? []).map((c) => c.material));
-    const outdoors = ['picketFence', 'tree', 'furniture']; // ([D245]) neighborhoods
+    const outdoors = ['picketFence', 'tree', 'furniture']; // ([D251]) neighborhoods
     for (const m of Object.keys(T.cover.materials).filter((k) => !outdoors.includes(k)))
       expect(mats.has(m as never), m).toBe(true);
   });

@@ -300,7 +300,7 @@ export function worldLevelMap(
     return { x: p.x + (ox - tx) * by * cs, y: p.y + (oy - ty) * by * cs };
   };
   /**
-   * ([D243]) A place to stand near `p`: a way in can run right along a building's wall or a
+   * ([D249]) A place to stand near `p`: a way in can run right along a building's wall or a
    * river, and a step inward from it would land in it. The nearest clear spot of this level's
    * ground within a few tiles, or `p` itself.
    */

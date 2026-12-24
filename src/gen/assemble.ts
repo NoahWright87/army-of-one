@@ -310,7 +310,7 @@ export function addBlockContent(
       const r = sid ? items.find((i) => i.kind === 'raised' && i.id === sid) : undefined;
       return r && 'rect' in r ? { fireOverFrom: rect(r.rect) } : {};
     };
-    /** ([D245]) A prop's picture over a wall or a hedge. */
+    /** ([D251]) A prop's picture over a wall or a hedge. */
     const picture = (it: { prop?: PropKey; facing?: number; rect: CellRect }) => {
       if (!it.prop) return;
       const [, , w, h] = it.rect;

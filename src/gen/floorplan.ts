@@ -25,7 +25,7 @@ export interface PlanWall {
 
 /** Furniture and stores: cover you can shoot over, or `solid` for things as tall as a wall. */
 export interface PlanFixture {
-  /** What it is: a prop's name with spaces ([D245]), or part of the building ("closet"). */
+  /** What it is: a prop's name with spaces ([D251]), or part of the building ("closet"). */
   name: string;
   /** x, y, w, h in feet. */
   rect: [number, number, number, number];

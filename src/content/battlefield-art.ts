@@ -1,6 +1,6 @@
 /** Painted neutral cover and enemy fixed emplacements; dimensions are art pixels. */
 export const COVER_ART = {
-  // ([D245]) Placeholders: pieces usually carry a `prop` that says exactly what they are.
+  // ([D251]) Placeholders: pieces usually carry a `prop` that says exactly what they are.
   picketFence: {
     key: 'prop_picket_fence',
     rubble: 'rubble_wood',

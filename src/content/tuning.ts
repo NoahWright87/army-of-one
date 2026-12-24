@@ -2179,8 +2179,8 @@ export const DEFAULT_TUNING: Tuning = {
       bunkerWindow: { bullet: 0.9, lobbed: 0.7, hp: 0, armor: 1 }, // TUNE: a narrow armored slit
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
       drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D226]: three rifle hits set it off
-      picketFence: { bullet: 0.3, lobbed: 0.3, hp: 100, armor: 0.3 }, // TUNE [D245]: between chain link and sandbags
-      tree: { bullet: 1, lobbed: 0.9, hp: 0, armor: 1 }, // TUNE [D245]: the trunk stops bullets
+      picketFence: { bullet: 0.3, lobbed: 0.3, hp: 100, armor: 0.3 }, // TUNE [D251]: between chain link and sandbags
+      tree: { bullet: 1, lobbed: 0.9, hp: 0, armor: 1 }, // TUNE [D251]: the trunk stops bullets
       furniture: { bullet: 0.4, lobbed: 0.2, hp: 160, armor: 0.5 }, // TUNE: a sofa isn't a sandbag
     },
     fireOverDistance: 30, // TUNE: about a soldier's width from the edge

@@ -128,7 +128,7 @@ export class FogLayer {
   }
 
   /**
-   * ([D247]) Roofs, darkened like the ground round them, cut open where one of us sees in: through
+   * ([D253]) Roofs, darkened like the ground round them, cut open where one of us sees in: through
    * a door, or as far as a window lets. The building you're in has none.
    */
   private renderRoofs(f: FogFrame, dt: number): void {

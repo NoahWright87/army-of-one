@@ -1,5 +1,5 @@
 /**
- * Named things in and around buildings ([D245]): what to find or model, how big it is, and how it
+ * Named things in and around buildings ([D251]): what to find or model, how big it is, and how it
  * plays. Pure data, one entry per thing: the labelled placeholder picture, the asset manifest, the
  * shopping list (`docs/art/PROPS.md`), the game and the map editor all read it.
  *

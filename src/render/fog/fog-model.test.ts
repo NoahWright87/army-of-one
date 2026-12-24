@@ -57,7 +57,7 @@ describe('the fog of war ([D219])', () => {
     expect(model.roofs).toEqual(['unseen']);
   });
 
-  it('looks into a building through its door, not through its walls ([D247])', () => {
+  it('looks into a building through its door, not through its walls ([D253])', () => {
     // A room with a door in its west wall.
     const w = world(
       arena({

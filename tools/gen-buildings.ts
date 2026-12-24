@@ -1,8 +1,8 @@
 /**
  * `npm run gen:buildings`: writes the campaign's building blocks into `src/content/blocks/`
- * ([D242], [D243]):
+ * ([D248], [D249]):
  *
- * - **Lots** (`house-*`, `street-*`, [D244]): half a road along the block's bottom edge, so a lot
+ * - **Lots** (`house-*`, `street-*`, [D250]): half a road along the block's bottom edge, so a lot
  *   only fits beside another lot and across the road from another one: they string into
  *   neighborhoods by themselves. Some have a hedge up the side, which only matches another hedged
  *   lot. `street-turn/tee/side/end` lead back to the ordinary road in the middle of an edge.
@@ -83,7 +83,7 @@ class Draft {
     return this;
   }
   /**
-   * ([D245]) A named thing with its middle at `x`, `y`, front toward `facing` (degrees; 90 =
+   * ([D251]) A named thing with its middle at `x`, `y`, front toward `facing` (degrees; 90 =
    * south). `long`: its length in tiles, for things that repeat.
    */
   prop(prop: PropKey, x: number, y: number, facing = 90, long?: number) {

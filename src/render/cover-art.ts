@@ -39,7 +39,7 @@ export function coverArtLayout(def: CoverDef, destroyed: boolean): ArtLayout {
 }
 
 /**
- * ([D245]) A prop's picture fitted to its rectangle, front toward `facing`. Things that repeat
+ * ([D251]) A prop's picture fitted to its rectangle, front toward `facing`. Things that repeat
  * (counters, racks) show as many whole copies as come closest to their real length.
  */
 export function propArtLayout(p: PropPicture): ArtLayout {

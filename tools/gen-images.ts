@@ -721,7 +721,7 @@ function signRecipes() {
   };
 }
 
-// ---- props ([D245]): a box with its name on it, a pale stripe along its front -----------------
+// ---- props ([D251]): a box with its name on it, a pale stripe along its front -----------------
 
 const PROP_COLORS: Record<PropDef['where'], string> = {
   house: '#8c6f9c',

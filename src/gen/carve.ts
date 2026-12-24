@@ -58,7 +58,7 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
     }
   }
   // Placed walls and cover block too (cover stops movement like a wall, [D32]). Outdoors anything
-  // touching a tile closes it. Under a roof ([D243]) rooms and doors are finer than tiles, so a
+  // touching a tile closes it. Under a roof ([D249]) rooms and doors are finer than tiles, so a
   // tile closes only when solids fill most of it: every room of a building counts as joined on
   // (`buildings.test.ts` walks into each one).
   const indoors = new Uint8Array(w * h);

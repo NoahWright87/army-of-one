@@ -74,7 +74,7 @@ export interface BlockGroup {
   units: GroupUnit[];
 }
 
-/** ([D245]) What a wall, cover or bush piece is a picture of, and where its front points (degrees). */
+/** ([D251]) What a wall, cover or bush piece is a picture of, and where its front points (degrees). */
 interface PropLook {
   prop?: PropKey;
   facing?: number;
@@ -610,7 +610,7 @@ export function parseBlockObject(raw: unknown): ParseResult {
   void _edges;
   // (PHASE25) Entrances' arrival settings: keep what's valid.
   rest.items = (rest.items ?? []).map((i) => {
-    // ([D245]) An unknown prop is drawn as its material.
+    // ([D251]) An unknown prop is drawn as its material.
     if ('prop' in i && !isPropKey(i.prop)) {
       const { prop: _p, facing: _f, ...plain } = i as typeof i & { facing?: unknown };
       void [_p, _f];

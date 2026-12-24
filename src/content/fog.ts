@@ -28,7 +28,7 @@ export const FOG_LOOK = {
   pickingFilter: 'saturate(.6) brightness(1.7)', // TUNE
   /** The picture: texels along the screen's longer side (it's stretched, which softens edges). */
   texels: 360,
-  /** ([D247]) The same for roofs, which have lines on them. */
+  /** ([D253]) The same for roofs, which have lines on them. */
   roofTexels: 720, // TUNE
   /** The map remembered: world units per texel. */
   memoryCell: 12,

@@ -447,7 +447,7 @@ export class WorldRenderer {
     this.createAtmosphere();
     this.createWinterGround();
     this.fog = opts.fog?.vision.enabled ? new FogLayer(scene, map, opts.fog, opts.beacons) : null;
-    if (!this.fog) this.createRoofs(); // with it, sight cuts them away ([D247])
+    if (!this.fog) this.createRoofs(); // with it, sight cuts them away ([D253])
   }
 
   /** ([D219]) The mission starts over: nothing has been seen yet. */
@@ -635,7 +635,7 @@ export class WorldRenderer {
         .setDepth(DEPTH.decals);
     }
 
-    // ([D245]) Solid props and hedges: their picture over the wall or bush they are.
+    // ([D251]) Solid props and hedges: their picture over the wall or bush they are.
     for (const p of map.props ?? []) {
       const l = propArtLayout(p);
       scene.add
@@ -851,7 +851,7 @@ export class WorldRenderer {
       .setDepth(DEPTH.walls - 0.25);
     this.coverPieces.set(c.id, { sprite, shadow: contact });
     if (c.material === 'tree') {
-      // ([D245]) Leaves overhead, see-through so nobody is lost under them.
+      // ([D251]) Leaves overhead, see-through so nobody is lost under them.
       const { w } = propPixels('tree_canopy');
       this.scene.add
         .image(l.x, l.y, propImage('tree_canopy'))

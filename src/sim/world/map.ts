@@ -191,7 +191,7 @@ export interface CoverDef {
   lobbed?: number;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
-  /** ([D245]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
+  /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
   prop?: PropKey;
   facing?: number;
 }
@@ -212,7 +212,7 @@ export type CoverMaterial =
   | 'crate'
   /** (PHASE26, [D226]) Oil drums: cover until something sets them off. */
   | 'drum'
-  /** ([D245]) Neighborhoods: wooden pickets, tree trunks, household furniture. */
+  /** ([D251]) Neighborhoods: wooden pickets, tree trunks, household furniture. */
   | 'picketFence'
   | 'tree'
   | 'furniture';
@@ -277,7 +277,7 @@ export interface LadderDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
-  /** ([D245]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
+  /** ([D251]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
   props?: PropPicture[];
   ladders?: LadderDef[];
   /** Walkable elevated surfaces, with a movement-only barrier at their perimeter. */

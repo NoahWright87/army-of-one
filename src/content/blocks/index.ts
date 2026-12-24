@@ -3,7 +3,7 @@
  * and added here. The `starter-*` blocks are PLACEHOLDERS written to exercise the generator;
  * the owner's blocks replace them.
  *
- * Houses, streets, the warehouse and the depot chunks come from `npm run gen:buildings` ([D242], [D243]).
+ * Houses, streets, the warehouse and the depot chunks come from `npm run gen:buildings` ([D248], [D249]).
  *
  * To add one: drop `<id>.json` in this folder and import it below.
  */

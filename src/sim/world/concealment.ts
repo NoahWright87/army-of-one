@@ -241,7 +241,7 @@ const DEFAULT_SIGHT = sightSettings(
 
 /**
  * Visibility to one observer. A supplied base already includes concealment at the target. A roof
- * hides nobody ([D247]): the walls under it do, and they are the caller's business.
+ * hides nobody ([D253]): the walls under it do, and they are the caller's business.
  */
 export function visibilityFrom(
   from: Vec2 | undefined,
