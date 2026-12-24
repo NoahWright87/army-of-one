@@ -1,3 +1,5 @@
+import { parseFlag, type Flag } from '../../ui/flags/design';
+import { armyFlag, flagCanvas } from '../../ui/flags/flag';
 import { str } from '../../content/strings';
 import { el, injectStyle, setText } from '../../ui/dom';
 import { multiplayerAvailable, partyRoom } from './room';
@@ -15,7 +17,9 @@ body.aoo-touch-mode .aoo-party { right: auto; left: 158px; top: 62px; }
 .aoo-party-toggle { width: 44px; height: 44px; border: 0; border-radius: 8px;
   background: rgba(255,255,255,.25); color: inherit; font-size: 18px; cursor: pointer; }
 .aoo-party-toggle[data-in-room] { box-shadow: inset 0 -3px #90e3ef; }
-.aoo-party form { position: absolute; top: 50px; right: -100px; width: min(280px, calc(100vw - 24px));
+.aoo-party .banners {display:flex;gap:14px}
+.aoo-party .banners canvas{width:42px;height:28px;vertical-align:middle;margin-right:6px}
+.aoo-party form { max-height:calc(100dvh - 125px);overflow:auto;position: absolute; top: 50px; right: -100px; width: min(280px, calc(100vw - 24px));
   box-sizing: border-box; display: grid; gap: 6px; padding: 10px; border: 1px solid #67717c;
   border-radius: 8px; background: #20252c; }
 body.aoo-touch-mode .aoo-party form { right: auto; left: -146px; }
@@ -48,6 +52,8 @@ export class PartyMenu {
   private readonly leave = el('button', '', str('duo.leaveRoom'));
   private readonly hq = el('button', '', str('hub.back'));
   private readonly roomCode = el('p', 'room-code');
+  private readonly banners = el('div', 'banners');
+  private ally: Flag | null = null;
   private readonly status = el('p');
   private readonly doorStatus = el('p', 'door-status', str('duo.waitDoor'));
   private readonly bots = el('div', 'bot-row');
@@ -132,6 +138,7 @@ export class PartyMenu {
     this.form.append(
       this.roomCode,
       this.status,
+      this.banners,
       this.bots,
       this.botLabel,
       this.botHint,
@@ -144,11 +151,35 @@ export class PartyMenu {
     this.root.append(this.toggle, this.form, this.doorStatus);
     parent.append(this.root);
 
-    const unwatch = this.room.watch(() => this.render());
+    const share = () => {
+      if (this.room.paired) this.room.send('flags', 'show', armyFlag());
+      this.renderBanners();
+    };
+    window.addEventListener('army-flag-change', share);
+    const unsubscribe = this.room.subscribe(({ scope, type, data }) => {
+      if (scope !== 'flags' || !this.room.paired) return;
+      if (type === 'hello') share();
+      if (type === 'show') {
+        this.ally = parseFlag(data);
+        this.renderBanners();
+      }
+    });
+    let paired = false;
+    const unwatch = this.room.watch(() => {
+      if (!this.room.paired) this.ally = null;
+      if (this.room.paired && !paired) {
+        this.room.send('flags', 'hello');
+        share();
+      }
+      paired = this.room.paired;
+      this.render();
+    });
     window.addEventListener(
       'pagehide',
       () => {
         unwatch();
+        unsubscribe();
+        window.removeEventListener('army-flag-change', share);
         document.removeEventListener('pointerdown', dismiss);
       },
       { once: true },
@@ -172,7 +203,20 @@ export class PartyMenu {
     this.toggle.setAttribute('aria-expanded', String(open));
   }
 
+  private renderBanners() {
+    this.banners.hidden = !this.room.code;
+    this.banners.replaceChildren();
+    if (!this.room.code) return;
+    const add = (flag: Flag, label: string) => {
+      const item = el('span');
+      item.append(flagCanvas(flag), label);
+      this.banners.append(item);
+    };
+    add(armyFlag(), str('flag.you'));
+    if (this.room.paired && this.ally) add(this.ally, str('flag.ally'));
+  }
   private render(): void {
+    this.renderBanners();
     const { code, error, connected, paired, seat } = this.room;
     if (this.goToHq && connected) {
       this.goToHq = false;
