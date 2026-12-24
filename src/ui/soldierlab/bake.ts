@@ -1,7 +1,13 @@
 /** Renders the frames of a baked soldier sheet (content/soldier-pack.ts) from the 3D soldier. */
 import type { SoldierActionId } from '../../content/soldier-actions';
 import { SHEET_FRAME_SIZES, type SoldierClipId } from '../../content/soldier-clips';
-import { ARMOR_HELMET, LOADOUT_ARMORS, WORN_IDS, type GunId } from '../../content/soldier-gear';
+import {
+  ARMOR_HELMET,
+  GUN_IDS,
+  LOADOUT_ARMORS,
+  WORN_IDS,
+  type GunId,
+} from '../../content/soldier-gear';
 import {
   PACK_MOVES,
   WEAR_SETS,
@@ -17,6 +23,22 @@ import {
 } from '../../content/soldier-pack';
 import { actionSeconds } from '../../content/soldier-actions';
 import { SOLDIER_POSES, type SoldierLayer } from '../../content/soldier-poses';
+import {
+  DROPPED_SHEET,
+  FALLS,
+  FALL_FRAMES,
+  FALL_IDS,
+  FALL_SECONDS,
+  HELMET_PIECE,
+  PIECES,
+  PIECE_IDS,
+  deathSheet,
+  piecesSheet,
+  fallSet,
+  lyingSet,
+  pieceSet,
+} from '../../content/soldier-deaths';
+import { Ragdoll } from '../../render/soldier3d/ragdoll';
 import { Mesh, type Group, type Material } from 'three';
 import { BODIES, VEHICLES, type VehicleDef } from '../../content/loadouts';
 import {
@@ -37,6 +59,9 @@ export function sheetIds(): string[] {
   return [
     ...LOADOUT_ARMORS.map(wearSheet),
     WORN_SHEET,
+    ...LOADOUT_ARMORS.map(deathSheet),
+    ...LOADOUT_ARMORS.map(piecesSheet),
+    DROPPED_SHEET,
     ...VEHICLES.map((v) => vehicleSheet(v.id)),
     ...packArms().map(({ armor, gun }) => armsSheet(armor, gun)),
   ];
@@ -59,12 +84,69 @@ export function bakeSheet(rig: SoldierRig, sprites: SoldierSpriteRenderer, id: s
   }
   const vehicle = VEHICLES.find((v) => vehicleSheet(v.id) === id);
   if (vehicle) return bakeVehicle(sprites, vehicle);
+  const dead = LOADOUT_ARMORS.find((a) => deathSheet(a) === id);
+  if (dead) return bakeDeaths(rig, sprites, dead);
+  const apart = LOADOUT_ARMORS.find((a) => piecesSheet(a) === id);
+  if (apart) return bakePieces(rig, sprites, apart);
+  if (id === DROPPED_SHEET)
+    return GUN_IDS.map((gun) => {
+      rig.setGun(gun);
+      return shootThing(sprites, gun, rig.loose('gun', gun.startsWith('shield')));
+    });
   const armor = LOADOUT_ARMORS.find((a) => wearSheet(a) === id);
   if (!armor) throw new Error(`No sheet "${id}"`);
   dress(rig, armor, 'rifle');
   return (Object.entries(WEAR_SETS) as [SoldierLayer, readonly PackMove[]][]).flatMap(
     ([layer, moves]) => moves.flatMap((move) => bake(layer, move, layer)),
   );
+}
+
+const CLOTHES = ['body', 'vest', 'weapon', 'helmet'] as const;
+
+/** Every fall from a ragdoll, and how he lies after it. */
+function bakeDeaths(rig: SoldierRig, sprites: SoldierSpriteRenderer, armor: PackArmor): RawFrame[] {
+  dress(rig, armor, 'rifle');
+  return FALL_IDS.flatMap((id) => {
+    const { shoves, stiff } = FALLS[id];
+    rig.apply(SOLDIER_POSES.standing);
+    const body = new Ragdoll(rig.limp(), shoves, stiff);
+    const frames = Array.from({ length: FALL_FRAMES }, (_, i) => {
+      rig.follow(body.run(i ? FALL_SECONDS / (FALL_FRAMES - 1) : 0));
+      return shootSoldier(sprites, fallSet(id));
+    });
+    rig.layOut();
+    const lying = shootSoldier(sprites, lyingSet(id));
+    rig.standUpright();
+    return [...frames, lying];
+  });
+}
+
+/** What a blast leaves of him. */
+function bakePieces(rig: SoldierRig, sprites: SoldierSpriteRenderer, armor: PackArmor): RawFrame[] {
+  dress(rig, armor, 'rifle');
+  const pieces = PIECE_IDS.map((id) => shootThing(sprites, pieceSet(id), rig.piece(PIECES[id]!)));
+  const helmet = shootThing(sprites, pieceSet(HELMET_PIECE), rig.loose('helmet'));
+  return [...pieces, helmet];
+}
+
+/** All of him at once, in the smallest picture he fits in. */
+function shootSoldier(sprites: SoldierSpriteRenderer, set: string): RawFrame {
+  for (const canvas of SHEET_FRAME_SIZES) {
+    if (canvas < 192) continue;
+    const { bare, mask } = sprites.whole({ canvas, pivot: [0, 0] }, CLOTHES, false);
+    const cut = trim(bare, mask);
+    if (cut) return { set, ...cut };
+  }
+  throw new Error(`${set} does not fit any picture`);
+}
+
+function shootThing(sprites: SoldierSpriteRenderer, set: string, thing: Group): RawFrame {
+  for (const canvas of SHEET_FRAME_SIZES) {
+    const { bare, mask } = sprites.thing({ canvas, pivot: [0, 0] }, thing);
+    const cut = trim(bare, mask);
+    if (cut) return { set, ...cut };
+  }
+  throw new Error(`${set} does not fit any picture`);
 }
 
 function bakeVehicle(sprites: SoldierSpriteRenderer, { id, weapons }: VehicleDef): RawFrame[] {

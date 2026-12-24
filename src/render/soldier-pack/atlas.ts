@@ -3,7 +3,20 @@
  * and packs every picture on one canvas. No game engine here, so menus can show soldiers too.
  */
 import { paintArmy, type ArmyColors } from '../../content/army-colors';
-import type { GunId } from '../../content/soldier-gear';
+import { GUN_IDS, type GunId } from '../../content/soldier-gear';
+import {
+  DROPPED_SHEET,
+  FALL_IDS,
+  HELMET_PIECE,
+  PIECE_IDS,
+  deathSheet,
+  fallSet,
+  lyingSet,
+  pieceSet,
+  piecesSheet,
+  type FallId,
+  type PieceId,
+} from '../../content/soldier-deaths';
 import {
   INDEX_STEP,
   PACK_FPS,
@@ -12,6 +25,7 @@ import {
   armsSheet,
   wearSheet,
   wornSet,
+  type PackArmor,
   type PackIndex,
   type PackMove,
   type PackSheet,
@@ -31,7 +45,15 @@ interface Part {
   frame: number;
 }
 /** What a picture shows: a soldier's move, or a vehicle's rolling hull, firing gun or wreck. */
-export type PictureId = PackMove | 'roll' | 'shot' | 'wreck';
+export type PictureId =
+  | PackMove
+  | 'roll'
+  | 'shot'
+  | 'wreck'
+  | `fall.${FallId}`
+  | `lying.${FallId}`
+  | `piece.${PieceId}`
+  | `gun.${GunId}`;
 /** One picture, and how far through it (0..1). */
 export interface ShownPicture {
   move: PictureId;
@@ -197,6 +219,29 @@ export function vehiclePictures({ vehicle, body, weapon }: Rig): Pictures {
     shot: [{ sheet, set: gunSet(weapon) }],
     wreck: [{ sheet, set: wreckSet(body, weapon) }],
   };
+}
+
+/** Every way down, whatever he carried: his hands are empty, and his gear is left out. */
+export function fallPictures(armor: PackArmor): Pictures {
+  const sheet = deathSheet(armor);
+  return Object.fromEntries(
+    FALL_IDS.flatMap((id) => [fallSet(id), lyingSet(id)]).map((set) => [set, [{ sheet, set }]]),
+  );
+}
+
+/** What a blast leaves. */
+export function piecePictures(armor: PackArmor): Pictures {
+  const sheet = piecesSheet(armor);
+  return Object.fromEntries(
+    [...PIECE_IDS, HELMET_PIECE].map((id) => [pieceSet(id), [{ sheet, set: pieceSet(id) }]]),
+  );
+}
+
+/** Every gun, lying on the ground. */
+export function gunPictures(): Pictures {
+  return Object.fromEntries(
+    GUN_IDS.map((id) => [`gun.${id}`, [{ sheet: DROPPED_SHEET, set: id }]]),
+  );
 }
 
 /** Upright order to lying order: the gun, second from the top, goes to the bottom. */

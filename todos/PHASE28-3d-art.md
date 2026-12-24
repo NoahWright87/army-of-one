@@ -39,7 +39,9 @@ the lab does. Terrain stays as it is.
       returns shapes plus where the hands go, so models can be swapped one at a time. A replacement needs
       separate parts per material (that is how colors find them) and, for guns, a loose magazine.
 - [ ] **Moves without pictures:** swapping weapons, throwing frag from the belt, climbing, building
-      sandbags, being hit, being on fire. More than one way to fall, and a dropped gun.
+      sandbags, being hit, being on fire.
+- [x] **Ways to die** (2026-12): seven falls recorded from a ragdoll, body parts, dropped guns. Still
+      open: burning to death, and the dead lose their loadout gear (pouches, runners).
 - [ ] **Shadows.** Still one soft blob under everyone, too short for a prone soldier.
 - [ ] Co-op: each player sees their own colors on everyone. Colors would have to be sent along.
 

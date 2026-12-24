@@ -11,8 +11,11 @@ import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
 import { UNITS_PER_METER } from '../../content/units';
 import {
   armsPictures,
+  fallPictures,
+  gunPictures,
   legsPictures,
   makeAtlas,
+  piecePictures,
   vehiclePictures,
   type Counts,
   type Made,
@@ -44,6 +47,14 @@ export interface SoldierFigure {
   legs: Atlas;
   /** Arms on their own, and whole bodies. A vehicle has everything in one: the same as `legs`. */
   arms: Atlas;
+}
+
+/** The ways he can die, ready to draw. */
+export interface SoldierDeath {
+  scale: number;
+  falls: Atlas;
+  pieces: Atlas;
+  guns: Atlas;
 }
 
 /** Frames a texture may go unasked for once colors have changed: about 10 seconds. */
@@ -89,6 +100,7 @@ export class SoldierArt {
   private round = 0;
   private readonly atlases = new Map<string, Atlas | null>();
   private readonly figures = new Map<string, SoldierFigure>();
+  private readonly deaths = new Map<string, SoldierDeath>();
   /** The last figure of each look, whatever its colors: worn until the new colors are ready. */
   private readonly latest = new Map<string, SoldierFigure>();
   private frame = 0;
@@ -110,6 +122,7 @@ export class SoldierArt {
     for (const atlas of this.atlases.values()) if (atlas) this.textures.remove(atlas.key);
     this.atlases.clear();
     this.figures.clear();
+    this.deaths.clear();
     this.latest.clear();
     this.painted.clear();
   }
@@ -124,6 +137,8 @@ export class SoldierArt {
       for (const figures of [this.figures, this.latest])
         for (const [key, f] of figures)
           if (f.legs === atlas || f.arms === atlas) figures.delete(key);
+      for (const [key, d] of this.deaths)
+        if (d.falls === atlas || d.pieces === atlas || d.guns === atlas) this.deaths.delete(key);
     }
   }
 
@@ -143,6 +158,27 @@ export class SoldierArt {
       const arms = this.atlas(`arms:${key}`, colors, () => armsPictures(look, gun));
       return legs && arms && { legs, arms };
     });
+  }
+
+  /**
+   * What he shows once dead. Asked for while he lives, so it is there when he needs it; null until
+   * all of it is.
+   */
+  death({ armor }: SoldierLook, colors: ArmyColors): SoldierDeath | null {
+    if (!this.options?.on) return null;
+    const paint = paintKey(colors);
+    const key = `${armor}:${paint}`;
+    let death = this.deaths.get(key);
+    if (!death) {
+      const falls = this.atlas(`falls:${key}`, colors, () => fallPictures(armor));
+      const pieces = this.atlas(`pieces:${key}`, colors, () => piecePictures(armor));
+      const guns = this.atlas(`guns:${paint}`, colors, gunPictures);
+      if (!falls || !pieces || !guns) return null;
+      const scale = UNITS_PER_METER / SPRITE_PX_PER_METER / this.options.size;
+      this.deaths.set(key, (death = { scale, falls, pieces, guns }));
+    }
+    death.falls.used = death.pieces.used = death.guns.used = this.frame;
+    return death;
   }
 
   /** The same for a vehicle; both atlases are the one that has everything. */

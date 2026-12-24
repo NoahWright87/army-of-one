@@ -55,6 +55,11 @@ export class SoldierMotion {
   private reloadAt: number | null = null;
   private threwAt: number | null = null;
 
+  /** Was he down when last seen? */
+  get lying(): boolean {
+    return (this.down ?? 0) > 0.5;
+  }
+
   fired(tick: number): void {
     this.firedAt = tick;
     this.reloadAt = null;

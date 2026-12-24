@@ -1485,6 +1485,9 @@ export const BLAST_CASUALTY = {
   fragmentedRatio: 4, // TUNE
   fragmentedDamage: 140, // TUNE
   directShellLaunchScale: 1.5, // TUNE
+  /** A blast this close is a direct hit: it leaves pieces. A little further, it takes limbs off. */
+  directReach: meters(1.1), // TUNE
+  nearReach: meters(1.8), // TUNE: someone who runs over a mine gets about this far
 };
 
 export const GROUND_MARKS = {

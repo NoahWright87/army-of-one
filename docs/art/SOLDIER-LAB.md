@@ -81,6 +81,17 @@ each sheet is. **Run it again after changing a pose, the gear or an action.**
 - **Which picture.** `motion.ts` works it out from speed, facing, shots and stance. It only reads the
   battle. Walking sideways uses the standing pose (no strafing clips yet); backing away plays the
   steps in reverse.
+- **Kneeling.** Braced on cover, or set up with a machine gun, a soldier is on one knee (`kneeling` in
+  the view). Only the legs change, so every gun fires and reloads from there. The pack's own crouch
+  is hard to tell from standing when seen from above, so the pose is ours (`kneelPose`).
+- **Deaths.** `src/content/soldier-deaths.ts` lists the falls: a shove per joint and how long the legs
+  hold. The bake drops a ragdoll (`src/render/soldier3d/ragdoll.ts`) for each and records it; no
+  physics runs in the game. To add one, add a line there, put it in `FALLS_BY_WAY` and rebake with
+  `--only death_light,death_medium,death_heavy,death_ghillie`. `death.ts` picks by the shot's
+  direction and the soldier's id, so replays match, and may mirror it.
+- **Blasts.** `pieces_<armor>` has the body in 14 pieces and the helmet. How near the blast was decides
+  (`BLAST_CASUALTY` in tuning): thrown whole, limbs off, or in pieces. The sim only labels it; who
+  dies doesn't change.
 - **Vehicles.** `src/content/vehicle-pack.ts` lists them; the stand-in models are in
   `src/render/soldier3d/vehicles.ts`. One sheet each: hull per body (tracks and wheels as a loop paced
   by distance, `vehicle-motion.ts`), gun per weapon (a short recoil), and wrecks. The gun turns on

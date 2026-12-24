@@ -12,6 +12,8 @@ import {
   Quaternion,
   SRGBColorSpace,
   SkinnedMesh,
+  SphereGeometry,
+  type Material,
   Uint16BufferAttribute,
   Vector3,
   type AnimationClip,
@@ -44,7 +46,9 @@ import {
   type LegPose,
   type SoldierPose,
 } from '../../content/soldier-poses';
-import { PAINT, buildGear, paintMaterial, type Grip, type Gun, type Paint } from './gear';
+import { PIECES, type PieceDef } from '../../content/soldier-deaths';
+import type { RagdollPose } from './ragdoll';
+import { PAINT, buildGear, paintMaterial, painted, type Grip, type Gun, type Paint } from './gear';
 import { buildAttachments } from './armor';
 import { buildWorn } from './worn';
 import { growLeaves } from './leaves';
@@ -62,6 +66,20 @@ interface Rest {
   turn: Quaternion;
   local: { position: Vector3; quaternion: Quaternion };
 }
+
+const LIMB_JOINTS = [
+  ['upperarm', 'shoulder'],
+  ['lowerarm', 'elbow'],
+  ['hand', 'wrist'],
+  ['thigh', 'hip'],
+  ['calf', 'knee'],
+  ['foot', 'ankle'],
+  ['ball', 'toe'],
+] as const;
+/** Joints a body comes apart at: one that isn't a piece's own belongs to another piece. */
+const OTHER_PIECE = new Set(Object.values(PIECES).flatMap((p) => p.bones));
+const WOUND: Paint = { color: 0xa3141c };
+const BONE: Paint = { color: 0xe3d3b8 };
 
 interface Clip {
   seconds: number;
@@ -544,6 +562,137 @@ export class SoldierRig {
       .add(new Vector3(0.015, 0.125, 0).applyQuaternion(head));
   }
 
+  /** Where his joints are now, for a ragdoll to take over from. */
+  limp(): RagdollPose {
+    const mark = (id: string, bone: string, size: number): RagdollPose => {
+      const [at, turned] = [this.at(bone), this.turnOf(bone)];
+      return {
+        [id]: at,
+        [`${id}F`]: at.clone().add(FORWARD.clone().multiplyScalar(size).applyQuaternion(turned)),
+        [`${id}U`]: at.clone().add(UP.clone().multiplyScalar(size).applyQuaternion(turned)),
+      };
+    };
+    const pose: RagdollPose = {
+      ...mark('pelvis', 'pelvis', 0.1),
+      ...mark('chest', 'spine_03', 0.1),
+      ...mark('head', 'Head', 0.12),
+      neck: this.at('neck_01'),
+    };
+    for (const [bone, id] of LIMB_JOINTS)
+      for (const side of ['l', 'r']) pose[id + side.toUpperCase()] = this.at(`${bone}_${side}`);
+    return pose;
+  }
+
+  /** Lie the way a ragdoll does. Hands are empty. */
+  follow(p: RagdollPose): void {
+    const facing = (id: string): Quaternion => {
+      const at = p[id]!;
+      return turn(UP, FORWARD, p[`${id}U`]!.clone().sub(at), p[`${id}F`]!.clone().sub(at));
+    };
+    const [pelvis, chest, head] = [facing('pelvis'), facing('chest'), facing('head')];
+    this.reset();
+    this.place('pelvis', p.pelvis!.clone()); // `place` works in the vector it is given
+    this.setTurn('pelvis', pelvis);
+    this.setTorso(pelvis, chest, head);
+    this.wearHelmet(head);
+    for (const side of ['l', 'r'] as const) {
+      const s = side.toUpperCase();
+      const middle = (a: string, b: string): Vector3 =>
+        p[a]!.clone().add(p[b]!).multiplyScalar(0.5);
+      /** The way a joint points; `spare` when the limb is straight. */
+      const pole = (a: string, mid: string, b: string, spare: Vector3): Vector3 =>
+        p[mid]!.clone().sub(middle(a, b)).addScaledVector(spare, 0.02);
+      const ahead = FORWARD.clone().applyQuaternion(pelvis);
+      const toe = p[`toe${s}`]!.clone().sub(p[`ankle${s}`]!);
+      const shin = p[`knee${s}`]!.clone().sub(p[`ankle${s}`]!);
+      const knee = pole(`hip${s}`, `knee${s}`, `ankle${s}`, ahead);
+      this.limb(`thigh_${side}`, `calf_${side}`, `foot_${side}`, p[`ankle${s}`]!, knee, FORWARD);
+      const foot = this.restOf(`foot_${side}`).at;
+      const restToe = this.restOf(`ball_${side}`).at.clone().sub(foot);
+      this.setTurn(`foot_${side}`, turn(restToe, UP, toe, shin));
+
+      const behind = BACK.clone().applyQuaternion(chest);
+      const elbow = pole(`shoulder${s}`, `elbow${s}`, `wrist${s}`, behind);
+      const wrist = p[`wrist${s}`]!;
+      const names = [`upperarm_${side}`, `lowerarm_${side}`, `hand_${side}`] as const;
+      this.limb(...names, wrist, elbow, BACK);
+      const fingers = wrist.clone().sub(p[`elbow${s}`]!);
+      const palm = behind.clone().negate().addScaledVector(DOWN, 0.6);
+      const outward = new Vector3(0, 0, side === 'l' ? -1 : 1);
+      this.setTurn(`hand_${side}`, turn(outward, DOWN, fingers, palm));
+    }
+    this.root.updateMatrixWorld(true);
+  }
+
+  /** A part of him torn off: a copy lying on the ground along +x, what's left of him unchanged. */
+  piece({ bones, along, torn, wound }: PieceDef): Group {
+    this.reset();
+    const mine = (o: Object3D | null): boolean => {
+      for (let at = o; at; at = at.parent)
+        if (bones.includes(at.name)) return true;
+        else if (this.bones.has(at.name) && OTHER_PIECE.has(at.name)) return false;
+      return false;
+    };
+    const out = new Group();
+    for (const part of ['body', 'arms', 'vest'] as const) {
+      this.show(part, true);
+      for (const top of this.parts[part]) {
+        if (!top.visible) continue;
+        top.traverse((o) => {
+          if (!(o instanceof Mesh)) return;
+          let copy: Mesh | null = null;
+          if (o instanceof SkinnedMesh) {
+            const geometry = ownTriangles(o, (bone) => mine(bone));
+            if (geometry) copy = new Mesh(geometry, o.material as Material);
+          } else if (mine(o)) copy = new Mesh(o.geometry as BufferGeometry, o.material as Material);
+          if (!copy) return;
+          copy.userData.paint = o.userData.paint as Paint;
+          copy.applyMatrix4(o.matrixWorld);
+          out.add(copy);
+        });
+      }
+    }
+    // Raw ends, with the bone showing.
+    for (const joint of torn)
+      for (const [size, paint] of [
+        [wound, WOUND],
+        [wound * 0.45, BONE],
+      ] as const) {
+        const end = painted(new SphereGeometry(size, 14, 10), paint);
+        end.position.copy(this.at(joint));
+        const middle = this.at(along[0]).add(this.at(along[1])).multiplyScalar(0.5);
+        const outward = this.at(joint).sub(middle).normalize();
+        end.position.addScaledVector(outward, paint === BONE ? wound * 0.75 : 0.012);
+        out.add(end);
+      }
+    const [from, to] = [this.at(along[0]), this.at(along[1])];
+    const lying = new Group();
+    const middle = from.clone().add(to).multiplyScalar(0.5);
+    for (const child of out.children) child.position.sub(middle);
+    // Lie down along +x, chest or shin to the sky.
+    const dir = to.clone().sub(from).normalize();
+    const sky = Math.abs(dir.x) > 0.8 ? UP : FORWARD;
+    out.quaternion.copy(turn(dir, sky, FORWARD, UP));
+    out.position.y = 0.3;
+    lying.add(out);
+    return lying;
+  }
+
+  /** His helmet, upside down or not, and a gun on its side: things that fly off. */
+  loose(what: 'helmet' | 'gun', flat = false): Group {
+    const out = new Group();
+    const copy = (what === 'gun' ? this.gun.object : this.helmet.children[0]!).clone();
+    copy.position.set(0, 0, 0);
+    copy.quaternion.identity();
+    // On its side; a shield flat on its face.
+    if (what === 'gun' && flat) copy.rotation.z = Math.PI / 2;
+    else if (what === 'gun') copy.rotation.x = Math.PI / 2;
+    copy.traverse((o) => (o.visible = true));
+    out.add(copy);
+    out.position.y = 0.3;
+    return out;
+  }
+
   /** Turn a soldier who has fallen so his head points ahead, with his middle at the origin. */
   layOut(): void {
     const [head, hips] = [this.at('Head'), this.at('pelvis')];
@@ -665,6 +814,33 @@ export class SoldierRig {
     if (!rest) throw new Error(`The mannequin has no bone "${name}"`);
     return rest;
   }
+}
+
+/** The triangles that move with some of the bones; null if there are none. */
+function ownTriangles(mesh: SkinnedMesh, mine: (bone: Bone) => boolean): BufferGeometry | null {
+  const { geometry, skeleton } = mesh;
+  const { index } = geometry; // leaves have none
+  const [joints, weights] = [geometry.attributes.skinIndex!, geometry.attributes.skinWeight!];
+  const owned = skeleton.bones.map(mine);
+  const has = (v: number): boolean => {
+    let [best, most] = [0, -1];
+    for (let i = 0; i < 4; i++) {
+      const w = weights.getComponent(v, i);
+      if (w > most) [best, most] = [joints.getComponent(v, i), w];
+    }
+    return owned[best]!;
+  };
+  const tris: number[] = [];
+  for (let i = 0; i < (index ?? geometry.attributes.position!).count; i += 3) {
+    const tri = [i, i + 1, i + 2].map((n) => index?.getX(n) ?? n);
+    if (tri.filter(has).length >= 2) tris.push(...tri);
+  }
+  if (!tris.length) return null;
+  const own = new BufferGeometry();
+  own.setAttribute('position', geometry.attributes.position!);
+  own.setAttribute('normal', geometry.attributes.normal!);
+  own.setIndex(tris);
+  return own;
 }
 
 /** A color as bright as `light` of the original, by eye rather than by physics. */

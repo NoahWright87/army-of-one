@@ -90,12 +90,15 @@ export function damageSoldier(
     s.deathDirection = angle;
     if (infantry && blast) {
       const overkill = amount / Math.max(1, before);
+      const away = from ? Math.hypot(dx, dy) : Infinity;
       const directShell = directBlast && cause === 'shell';
       const fragmented =
         directShell ||
+        away <= BLAST_CASUALTY.directReach ||
         (overkill >= BLAST_CASUALTY.fragmentedRatio && amount >= BLAST_CASUALTY.fragmentedDamage);
       const mangled =
-        overkill >= BLAST_CASUALTY.mangledRatio && amount >= BLAST_CASUALTY.mangledDamage;
+        away <= BLAST_CASUALTY.nearReach ||
+        (overkill >= BLAST_CASUALTY.mangledRatio && amount >= BLAST_CASUALTY.mangledDamage);
       s.blastRemains = {
         tick,
         direction: angle,

@@ -77,12 +77,15 @@ import { rectViewCenter } from '../geometry';
 import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
 import { emptyVisual, soldierVisual } from '../soldier-style';
 import { pilotMiniature } from '../pilot-miniatures';
-import { soldierLook } from '../../content/soldier-pack';
+import { soldierLook, type SoldierLook } from '../../content/soldier-pack';
+import { UNITS_PER_METER } from '../../content/units';
 import { ARMY_PRESETS, type ArmyColors } from '../../content/army-colors';
 import { classOf } from '../../content/class-colors';
 import { classColors } from '../../ui/settings/class-colors-store';
+import { bleed, droppedGun, fallOf, fallProgress, piecesOf } from '../soldier-pack/death';
+import { POOL_PX, STRIP, ensureBloodTextures, poolKey, stripKey } from '../soldier-pack/blood';
 import { frameName, type ShownPicture } from '../soldier-pack/atlas';
-import { SoldierArt, type SoldierFigure } from '../soldier-pack/soldier-art';
+import { SoldierArt, type SoldierDeath, type SoldierFigure } from '../soldier-pack/soldier-art';
 import { SoldierMotion, type Moment } from '../soldier-pack/motion';
 import { VehicleMotion, mountPoint } from '../soldier-pack/vehicle-motion';
 import { vehicleRig } from '../../content/vehicle-pack';
@@ -159,6 +162,8 @@ interface Tracer {
   startMs: number;
 }
 
+/** How far behind his aim a prone soldier's middle is, in meters. */
+const PRONE_MIDDLE = 0.3;
 const TRACER_MS = 110;
 /** (07-c) The reticle's ring radius when exact (world units), and how big it may grow. */
 const RETICLE_BASE_R = 8;
@@ -268,6 +273,14 @@ export class WorldRenderer {
   private readonly effectImages: FreeList<Phaser.GameObjects.Sprite>;
   private readonly projectiles: KeyedPool<Img>;
   private readonly vehicleTurrets: KeyedPool<Img>;
+  /** Body parts and dropped guns. */
+  private readonly remains: KeyedPool<Img>;
+  /** Blood on the ground, under the bodies, and in the air. */
+  private readonly stains: KeyedPool<Img>;
+  /** How long each of the dead has lain in a moment when time stood still, in ms. */
+  private readonly still = new Map<string, number>();
+  private stillAt = { tick: 0, now: 0, passed: 0, back: false };
+  private readonly goreGfx: Phaser.GameObjects.Graphics;
 
   private readonly overlayGfx: Phaser.GameObjects.Graphics;
   private readonly tracerGfx: Phaser.GameObjects.Graphics;
@@ -319,6 +332,10 @@ export class WorldRenderer {
     this.soldierArt = SoldierArt.of(scene.textures);
     this.projectiles = new KeyedPool(img(DEPTH.effects - 0.5));
     this.vehicleTurrets = new KeyedPool(img(DEPTH.echoes));
+    this.remains = new KeyedPool(img(DEPTH.corpses));
+    ensureBloodTextures(scene);
+    this.stains = new KeyedPool(img(DEPTH.corpses - 0.2));
+    this.goreGfx = scene.add.graphics().setDepth(DEPTH.effects - 0.05);
     this.miniatureShadows = new KeyedPool(img(DEPTH.echoes));
     this.liveMarkers = new KeyedPool(img(DEPTH.liveMarker));
     this.shields = new KeyedPool(img(DEPTH.shield));
@@ -353,6 +370,8 @@ export class WorldRenderer {
     this.allPools = [
       this.projectiles,
       this.vehicleTurrets,
+      this.remains,
+      this.stains,
       this.soldiers,
       this.upperBodies,
       this.miniatureShadows,
@@ -734,6 +753,7 @@ export class WorldRenderer {
     this.flushCues(f.nowMs, tick);
     for (const p of this.allPools) p.begin();
     this.overlayGfx.clear();
+    this.goreGfx.clear();
     this.hpGfx.clear();
     this.livePos = null;
 
@@ -1508,6 +1528,14 @@ export class WorldRenderer {
       size: Number(soldierSize),
     });
     const drawnTick = this.prev.tick + (this.cur.tick - this.prev.tick) * a;
+    const shownTick = f.scarTick ?? drawnTick;
+    const was = this.stillAt;
+    this.stillAt = {
+      tick: shownTick,
+      now: f.nowMs,
+      passed: shownTick === was.tick ? Math.min(100, Math.max(0, f.nowMs - was.now)) : 0,
+      back: shownTick < was.tick,
+    };
     for (let i = 0; i < soldiers.length; i++) {
       let s = soldiers[i]!;
       const prev = nearById(prevSoldiers, i, s.id);
@@ -1586,6 +1614,20 @@ export class WorldRenderer {
       const figureX = pose?.x ?? px;
       const figureY = (pose?.y ?? py) - (pose?.height ?? 0);
       const figureFacing = pose?.facing ?? facing;
+      if (s.alive) this.still.delete(s.id);
+      const look = mini ? soldierLook(s.roleId) : null;
+      const death = look && this.soldierArt.death(look, this.uniform(s));
+      if (pose && look && death) {
+        this.drawDeath(death, look, s, {
+          x: px,
+          y: py,
+          tick: shownTick,
+          depth: v.depth,
+          opacity,
+          now,
+        });
+        continue;
+      }
       if (pose?.severity === 3) {
         const center =
           s.blastRemains?.tick === s.deathTick
@@ -1636,8 +1678,7 @@ export class WorldRenderer {
             .setDepth(v.depth - 0.2);
         }
       }
-      const look = mini && !scattered ? soldierLook(s.roleId) : null;
-      const baked = look && this.soldierArt.figure(look, this.uniform(s), s.sidearm);
+      const baked = look && !scattered && this.soldierArt.figure(look, this.uniform(s), s.sidearm);
       if (rolling)
         this.drawVehicle(rolling, rig.vehicle, s, {
           tick: drawnTick,
@@ -1660,7 +1701,7 @@ export class WorldRenderer {
           moment: pose ? null : this.moment(s, prev, { tick: drawnTick, x: px, y: py, facing }),
         });
       else {
-        const spr = this.soldiers.get(s.id);
+        const spr = this.soldiers.get(s.id).setFlipY(false);
         // (06-c) Only touch what changed: most soldiers in a crowd (corpses, statics, waiting
         // echoes) are still, and each setter call stores fresh numbers on the sprite.
         spr.setTexture(texture).setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
@@ -1792,7 +1833,7 @@ export class WorldRenderer {
     },
   ): void {
     const put = (sprite: Img, atlas: SoldierFigure['legs'], frame: string, depth: number): void => {
-      sprite.setTexture(atlas.key, frame).setDepth(depth);
+      sprite.setTexture(atlas.key, frame).setDepth(depth).setFlipY(false);
       if (sprite.x !== at.x || sprite.y !== at.y) sprite.setPosition(at.x, at.y);
       if (sprite.rotation !== at.facing) sprite.setRotation(at.facing);
       if (sprite.scaleX !== scale || sprite.scaleY !== scale) sprite.setScale(scale);
@@ -1806,6 +1847,98 @@ export class WorldRenderer {
       return put(lower, arms, frameName(arms, body.over ?? body.whole), at.depth);
     put(lower, legs, frameName(legs, body.legs), at.depth);
     put(this.upperBodies.get(s.id), arms, frameName(arms, body.arms), at.depth + 0.05);
+  }
+
+  /** A dead 3D soldier: a recorded fall, a body thrown by a blast, or what is left of it. */
+  private drawDeath(
+    { falls, pieces, guns, scale }: SoldierDeath,
+    look: SoldierLook,
+    s: SoldierView,
+    at: { x: number; y: number; tick: number; depth: number; opacity: number; now: number },
+  ): void {
+    // Time stops at the player's death: let him finish falling all the same.
+    const { passed, back } = this.stillAt;
+    const still = back ? 0 : Math.min(3000, (this.still.get(s.id) ?? 0) + passed);
+    this.still.set(s.id, still);
+    const tick = at.tick + (still / 1000) * TICKS_PER_SECOND;
+    const pose = casualtyPose(s, at.x, at.y, this.opts.spriteRadius, tick);
+    const depth = pose.height ? DEPTH.effects - 0.1 : at.depth;
+    const put = (
+      sprite: Img,
+      atlas: SoldierDeath['falls'],
+      shown: ShownPicture,
+      to: { x: number; y: number; turn: number; depth: number; size?: number; flip?: boolean },
+    ): void => {
+      sprite
+        .setTexture(atlas.key, frameName(atlas, shown))
+        .setPosition(to.x, to.y)
+        .setRotation(to.turn)
+        .setScale(scale * (to.size ?? 1))
+        .setFlipY(!!to.flip)
+        .setAlpha(at.opacity)
+        .setDepth(to.depth);
+      if (!this.applyHitFlash(sprite, s.id, at.now)) this.clearTint(sprite);
+    };
+    if (look.gun !== 'mortar') {
+      const gun = droppedGun(s, tick);
+      const lying = { ...gun, depth: DEPTH.corpses - 0.1 };
+      put(this.remains.get(`${s.id}:gun`), guns, { move: `gun.${look.gun}`, at: 0 }, lying);
+    }
+    const body = this.soldiers;
+    if (pose.severity >= 2 && s.blastRemains) {
+      const whole = { ...s, blastRemains: undefined };
+      const from =
+        s.blastRemains.tick === s.deathTick
+          ? { x: at.x, y: at.y }
+          : casualtyPose(whole, at.x, at.y, this.opts.spriteRadius, tick);
+      const ids = piecesOf(s);
+      ids.forEach((id, i) => {
+        const part = blastPartPose(s, from.x, from.y, tick, i, ids.length);
+        const { falling, strip, pool } = bleed(s, from, part, tick, i, ids.length);
+        this.stains
+          .get(`${s.id}:${i}`)
+          .setTexture(stripKey(strip.look))
+          .setPosition((from.x + part.x) / 2, (from.y + part.y) / 2)
+          .setRotation(strip.turn)
+          .setScale(strip.length / STRIP.width, strip.width / STRIP.height)
+          .setAlpha(0.8 * at.opacity);
+        if (pool)
+          this.stains
+            .get(`${s.id}:${i}:pool`)
+            .setTexture(poolKey(strip.look))
+            .setPosition(part.x, part.y)
+            .setRotation(strip.look)
+            .setScale((pool * 2) / POOL_PX)
+            .setAlpha(0.8 * at.opacity);
+        for (const d of falling)
+          this.goreGfx.fillStyle(0xa8121c, at.opacity).fillCircle(d.x, d.y - d.height, d.size);
+        const high = part.height > 1;
+        const to = {
+          x: part.x,
+          y: part.y - part.height,
+          turn: part.rotation,
+          depth: high ? DEPTH.effects - 0.1 : DEPTH.corpses,
+          // Nearer the camera on the way up.
+          size: 1 + part.height / 260,
+        };
+        put(this.remains.get(`${s.id}:${i}`), pieces, { move: `piece.${id}`, at: 0 }, to);
+      });
+      return;
+    }
+    const { fall, flip } = fallOf(s);
+    if (s.blastRemains) {
+      const to = { x: pose.x, y: pose.y - pose.height, turn: pose.facing, depth, flip };
+      return put(body.get(s.id), falls, { move: `lying.${fall}`, at: 0 }, to);
+    }
+    if (this.motions.get(s.id)?.lying) {
+      // Shot lying down: he only goes limp. His middle is a little behind where he aims from.
+      const back = PRONE_MIDDLE * UNITS_PER_METER;
+      const [x, y] = [at.x - Math.cos(s.facing) * back, at.y - Math.sin(s.facing) * back];
+      const to = { x, y, turn: s.facing, depth, flip };
+      return put(body.get(s.id), falls, { move: 'lying.faceDown', at: 0 }, to);
+    }
+    const to = { x: at.x, y: at.y, turn: s.facing, depth, flip };
+    put(body.get(s.id), falls, { move: `fall.${fall}`, at: fallProgress(s, tick) }, to);
   }
 
   /** A 3D vehicle: the hull, and its gun turning on its mount; or the wreck. */
@@ -1827,6 +1960,7 @@ export class WorldRenderer {
     const put = (sprite: Img, shown: ShownPicture, pos: Vec2, turn: number, depth: number) => {
       sprite
         .setTexture(atlas.key, frameName(atlas, shown))
+        .setFlipY(false)
         .setPosition(pos.x, pos.y)
         .setRotation(turn)
         .setScale(scale)

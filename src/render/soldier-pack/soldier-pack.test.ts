@@ -61,7 +61,7 @@ describe('the baked files', () => {
       for (const gun of [look.gun, look.sidearm])
         if (gun)
           for (const layers of Object.values({ ...legsPictures(look), ...armsPictures(look, gun) }))
-            for (const { sheet, set } of layers)
+            for (const { sheet, set } of layers ?? [])
               expect(index.sheets[sheet]?.sets[set]?.length, `${id}: ${set}`).toBeTruthy();
     };
     for (const c of CLASSES)
