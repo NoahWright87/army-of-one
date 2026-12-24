@@ -4,6 +4,7 @@
  * there is to do. Signs with choices carry buttons; picking a skirmish or a campaign opens a gate
  * you walk out of.
  */
+import { editFlag } from '../ui/flags/editor';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
@@ -244,21 +245,22 @@ export function startHub(deps: HubDeps): void {
         };
       }
       case 'campaign': {
+        const flagButton = { label: str('flag.title'), run: editFlag };
         const on = readCampaign() !== null;
         if (campaign) {
           return {
             text: str('hub.sign.campaignPicked', {
               what: str(campaign === 'new' ? 'hub.btn.new' : 'hub.btn.continue'),
             }),
-            ...(party?.guest
-              ? {}
-              : { buttons: [loadoutsButton(campaign === 'new' ? null : readCampaign())] }),
+            buttons: party?.guest
+              ? [flagButton]
+              : [loadoutsButton(campaign === 'new' ? null : readCampaign()), flagButton],
           };
         }
         return {
           text: str(on ? 'hub.sign.campaignOn' : 'hub.sign.campaignNew'),
           buttons: party?.guest
-            ? []
+            ? [flagButton]
             : [
                 ...(on
                   ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
@@ -271,6 +273,7 @@ export function startHub(deps: HubDeps): void {
                   },
                 },
                 loadoutsButton(readCampaign()),
+                flagButton,
                 {
                   label: str('autopilot.tune.title'),
                   run: () =>

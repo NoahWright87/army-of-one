@@ -4,6 +4,7 @@
  * timeline JSON panel). Placeholder look, same palette as the HUD and respawn screen. They know
  * nothing about the sim; app/main.ts wires them to the game controller.
  */
+import { editFlag } from '../flags/editor';
 import { str, strDynamic } from '../../content/strings';
 import { formatBattleTime, type Tick } from '../../sim/core/time';
 import { el, injectStyle, setText } from '../dom';
@@ -219,7 +220,9 @@ export class TitleScreen {
     if (camp) {
       const open = el('button', '', str(camp.inProgress ? 'campaign.continue' : 'campaign.start'));
       open.onclick = () => camp.onOpen();
-      card.append(open);
+      const flag = el('button', 'secondary', str('flag.title'));
+      flag.onclick = editFlag;
+      card.append(open, flag);
       first = open;
       if (camp.inProgress) {
         const again = el('button', 'secondary', str('campaign.new'));

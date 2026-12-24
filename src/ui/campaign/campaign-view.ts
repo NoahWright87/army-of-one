@@ -2,6 +2,7 @@
  * (PHASE13-d) The campaign map ([D106]): the world board with the levels you hold, the ones you
  * can attack and the ones still locked. Pick a level, see what's in it, attack. Placeholder look.
  */
+import { flagCanvas } from '../flags/flag';
 import { BLOCK_CELLS } from '../../content/ground';
 import { str, strDynamic } from '../../content/strings';
 import type { WeatherKind } from '../../sim/world/map';
@@ -333,9 +334,11 @@ export class CampaignView {
       ctx.fillRect(x - width / 2, y - 12, width, 24);
       ctx.fillStyle = lv.index === this.selected ? '#ffd34d' : '#e7e9ec';
       ctx.fillText(label, x, y);
+      if (m.taken.includes(lv.index)) ctx.drawImage(this.banner, x - 15, y - 33, 30, 20);
     }
   }
 
+  private readonly banner = flagCanvas();
   private markers(lv: WorldLevel): { icon: string; label: string }[] {
     const m = this.m!;
     const taken = m.taken.includes(lv.index);

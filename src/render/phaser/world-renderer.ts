@@ -1,3 +1,4 @@
+import { flagCanvas } from '../../ui/flags/flag';
 import { vehicleOf } from '../../content/loadouts';
 import type { SoldierView } from '../../sim/view';
 import { aimWithinVehicleArc, driveOf } from '../../sim/entities/soldier';
@@ -329,6 +330,8 @@ export class WorldRenderer {
     private readonly sounds: SoundBank,
     private readonly opts: RendererOptions,
   ) {
+    if (!scene.textures.exists('army-banner'))
+      scene.textures.addCanvas('army-banner', flagCanvas());
     this.cur = initialView;
     this.prev = initialView;
     this.groundScars = new GroundScarLayer(scene, map);
@@ -2380,7 +2383,7 @@ export class WorldRenderer {
       const antiAir = this.map.capturePoints?.find((point) => point.id === c.id)?.antiAirTurrets;
       if (!antiAir) {
         // Pole + flags. The pole's foot sits at the point's centre.
-        const poleH = 72;
+        const poleH = 87;
         const foot = c.y;
         this.flagPoles
           .get(c.id)
@@ -2389,7 +2392,7 @@ export class WorldRenderer {
           .setPosition(c.x, foot)
           .setScale(poleH / 96);
         const h = flagHeights(c.stage, c.progress);
-        const flagKey = h.enemy > 0 ? 'flag_enemy' : h.ours > 0 ? 'flag_ours' : null;
+        const flagKey = h.enemy > 0 ? 'flag_enemy' : h.ours > 0 ? 'army-banner' : null;
         if (flagKey) {
           const lift = h.enemy > 0 ? h.enemy : h.ours;
           const wave = 1 + Math.sin(nowMs / 180) * 0.06;
@@ -2397,8 +2400,8 @@ export class WorldRenderer {
             .get(c.id)
             .setTexture(flagKey)
             .setOrigin(0, 0)
-            .setPosition(c.x + 1, foot - 14 - lift * (poleH - 22))
-            .setScale(0.7 * wave, 0.7);
+            .setPosition(c.x + 1, foot - 32 - lift * (poleH - 40))
+            .setDisplaySize(51 * wave, 34);
         }
       }
       // Contributor highlight.
