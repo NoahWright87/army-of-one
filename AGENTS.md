@@ -131,7 +131,7 @@ npm run arena            # arena scenarios headless: win rates vs what should ha
                           # --tac k=v,field.k=v: tactics knobs to try, comma-separated in one flag; --map file|id: an arena map)
 npm run check:art                  # checks the miniature art in assets/miniatures/ (docs/art/; --sheets, --priority N, --require)
 npm run render:soldiers            # 3D soldier -> sprite layers in art-source/soldiers/ (needs Chrome; docs/art/SOLDIER-LAB.md)
-npm run bake:soldiers              # 3D soldier -> the game's sprites in assets/soldiers/ (needs Chrome; --only, --preview)
+npm run bake:soldiers              # 3D soldier -> the game's sprites in assets/soldiers/ (needs Chrome; --only, --preview, --points: only re-measure muzzles and joints)
 npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission-03; --hitscan: bullets off)
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
 ```

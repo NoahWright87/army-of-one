@@ -75,76 +75,57 @@ export const FALLS_BY_WAY: Record<FallWay, readonly FallId[]> = {
   side: ['sideways', 'spin', 'crumple'],
 };
 
-/** What comes apart, by the joints that go with it, and which end was torn (joint names). */
+/** What comes apart, by the bones that go with it. */
 export interface PieceDef {
   bones: readonly string[];
   /** The way the piece lies: from this joint to that one, along the sprite's +x. */
   along: readonly [from: string, to: string];
-  torn: readonly string[];
-  /** How wide the wound is, in meters. */
-  wound: number;
+  /** Where other pieces hang on: the bake notes where these end up in the picture. */
+  joints: readonly string[];
 }
-const TRUNK = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r'] as const;
-const limb = (side: 'l' | 'r') => ({
+const limb = (side: 'l' | 'r'): Record<string, PieceDef> => ({
   [`upperArm_${side}`]: {
     bones: [`upperarm_${side}`],
     along: [`upperarm_${side}`, `lowerarm_${side}`],
-    torn: [`upperarm_${side}`, `lowerarm_${side}`],
-    wound: 0.05,
+    joints: [`upperarm_${side}`, `lowerarm_${side}`],
   },
   [`foreArm_${side}`]: {
     bones: [`lowerarm_${side}`],
     along: [`lowerarm_${side}`, `hand_${side}`],
-    torn: [`lowerarm_${side}`],
-    wound: 0.045,
+    joints: [`lowerarm_${side}`],
   },
   [`thigh_${side}`]: {
     bones: [`thigh_${side}`],
     along: [`thigh_${side}`, `calf_${side}`],
-    torn: [`thigh_${side}`, `calf_${side}`],
-    wound: 0.075,
+    joints: [`thigh_${side}`, `calf_${side}`],
   },
   [`shin_${side}`]: {
     bones: [`calf_${side}`],
     along: [`calf_${side}`, `foot_${side}`],
-    torn: [`calf_${side}`],
-    wound: 0.06,
-  },
-  [`leg_${side}`]: {
-    bones: [`thigh_${side}`, `calf_${side}`],
-    along: [`thigh_${side}`, `foot_${side}`],
-    torn: [`thigh_${side}`],
-    wound: 0.08,
+    joints: [`calf_${side}`],
   },
 });
 export const PIECES: Record<string, PieceDef> = {
   chest: {
     bones: ['spine_02', 'spine_03', 'clavicle_l', 'clavicle_r'],
     along: ['spine_02', 'neck_01'],
-    torn: ['spine_02', 'neck_01', 'upperarm_l', 'upperarm_r'],
-    wound: 0.075,
+    joints: ['spine_02', 'neck_01', 'upperarm_l', 'upperarm_r'],
   },
   hips: {
     bones: ['pelvis', 'spine_01'],
     along: ['pelvis', 'spine_02'],
-    torn: ['spine_02', 'thigh_l', 'thigh_r'],
-    wound: 0.085,
+    joints: ['spine_02', 'thigh_l', 'thigh_r'],
   },
-  head: { bones: ['neck_01', 'Head'], along: ['neck_01', 'Head'], torn: ['neck_01'], wound: 0.05 },
-  /** All of him but the limbs. */
-  trunk: {
-    bones: [...TRUNK, 'neck_01', 'Head'],
-    along: ['pelvis', 'Head'],
-    torn: ['thigh_l', 'thigh_r', 'upperarm_l'],
-    wound: 0.08,
-  },
+  head: { bones: ['neck_01', 'Head'], along: ['neck_01', 'Head'], joints: ['neck_01', 'Head'] },
   ...limb('l'),
   ...limb('r'),
-} as Record<string, PieceDef>;
+};
 export type PieceId = string;
 export const PIECE_IDS: readonly PieceId[] = Object.keys(PIECES);
 /** Rolls away on its own. */
 export const HELMET_PIECE = 'helmet';
+/** A raw end, bone pointing along +x. Goes under a piece wherever something tore. */
+export const STUMP_PIECE = 'stump';
 
 export const deathSheet = (armor: PackArmor): string => `death_${armor}`;
 /** Apart from the falls, so blood gets colors of its own. */

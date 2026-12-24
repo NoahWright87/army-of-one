@@ -3,7 +3,7 @@ import { LOADOUT_ARMORS } from '../content/soldier-gear';
 import { SOLDIER_POSE_IDS } from '../content/soldier-poses';
 import { SoldierRig } from '../render/soldier3d/rig';
 import type { RawFrame } from '../render/soldier-pack/encode';
-import { bakeSheet, sheetIds } from '../ui/soldierlab/bake';
+import { BLANK, bakeSheet, sheetIds } from '../ui/soldierlab/bake';
 import {
   SoldierLab,
   soldierLabLoading,
@@ -23,6 +23,8 @@ declare global {
       exportSheets(look: Partial<Look>): Promise<{ files: Files; info: SheetFacts }>;
       /** For `npm run bake:soldiers`: a baked sheet's frames, pixels as base64. */
       bake(sheet: string): BakedFrame[];
+      /** Only where its muzzles and joints are, without rendering. */
+      points(sheet: string): Pick<RawFrame, 'set' | 'muzzle' | 'joints'>[];
       sheetIds(): string[];
     };
   }
@@ -51,6 +53,10 @@ export async function startSoldierLab(root: HTMLElement): Promise<void> {
           bare: base64(f.bare),
           mask: base64(f.mask),
         })),
+      ),
+    points: (sheet) =>
+      lab.withRig((r) =>
+        bakeSheet(r, BLANK, sheet).map(({ set, muzzle, joints }) => ({ set, muzzle, joints })),
       ),
     exportAll: () =>
       encode(

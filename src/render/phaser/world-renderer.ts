@@ -82,7 +82,17 @@ import { UNITS_PER_METER } from '../../content/units';
 import { ARMY_PRESETS, type ArmyColors } from '../../content/army-colors';
 import { classOf } from '../../content/class-colors';
 import { classColors } from '../../ui/settings/class-colors-store';
-import { bleed, droppedGun, fallOf, fallProgress, piecesOf } from '../soldier-pack/death';
+import { droppedGun, fallOf, fallProgress } from '../soldier-pack/death';
+import { bleed, flight, lumpsOf, messRadius, place } from '../soldier-pack/dismember';
+import {
+  along,
+  barrelOf,
+  behindBarrel,
+  mountReach,
+  shotSeen,
+  type Barrel,
+  type Leaving,
+} from '../soldier-pack/barrel';
 import { POOL_PX, STRIP, ensureBloodTextures, poolKey, stripKey } from '../soldier-pack/blood';
 import { frameName, type ShownPicture } from '../soldier-pack/atlas';
 import { SoldierArt, type SoldierDeath, type SoldierFigure } from '../soldier-pack/soldier-art';
@@ -151,6 +161,8 @@ interface Effect {
   grow: number;
   animated?: boolean;
   bloodTick?: number;
+  /** A muzzle flash: whose gun it stays on. */
+  gunOf?: string;
 }
 
 interface Tracer {
@@ -162,6 +174,8 @@ interface Tracer {
   startMs: number;
 }
 
+/** The flash is centered this far past the muzzle. */
+const FLASH_AHEAD = 7; // TUNE
 /** How far behind his aim a prone soldier's middle is, in meters. */
 const PRONE_MIDDLE = 0.3;
 const TRACER_MS = 110;
@@ -242,6 +256,13 @@ export class WorldRenderer {
   private readonly upperBodies: KeyedPool<Img>;
   private readonly motions = new Map<string, SoldierMotion>();
   private readonly drives = new Map<string, VehicleMotion>();
+  /** How everyone on foot held his gun when last drawn. */
+  private readonly barrels = new Map<string, Barrel>();
+  /** Where each gun's muzzle is on screen right now, and where it points. */
+  private readonly gunTips = new Map<string, Vec2 & { angle: number }>();
+  /** Each one's last shot, and the shots in the air, by id. null: drawn where the game has it. */
+  private readonly muzzles = new Map<string, Leaving & { tick: number }>();
+  private readonly leaving = new Map<string, Leaving | null>();
   readonly soldierArt: SoldierArt;
   private readonly miniatureShadows: KeyedPool<Img>;
   private readonly liveMarkers: KeyedPool<Img>;
@@ -671,8 +692,13 @@ export class WorldRenderer {
   /** Shots and reloads, for the soldiers' arms and the vehicles' guns. */
   private noteShots(cur: WorldView): void {
     for (const e of cur.events) {
-      if (e.kind === 'shotFired' || e.kind === 'rocketLaunched')
+      if (e.kind === 'shotFired' || e.kind === 'rocketLaunched') {
         this.drives.get(e.by)?.fired(e.tick);
+        const muzzle = this.muzzleOf(e.by, e.angle);
+        const from = { x: e.fromX, y: e.fromY };
+        if (muzzle) this.muzzles.set(e.by, { from, muzzle, tick: e.tick });
+        else this.muzzles.delete(e.by);
+      }
       if (e.kind === 'shotFired' || e.kind === 'flameSprayed') this.motion(e.by).fired(e.tick);
       else if (e.kind === 'rocketLaunched') {
         this.motion(e.by).fired(e.tick);
@@ -773,9 +799,13 @@ export class WorldRenderer {
     this.drawFog(a);
     this.drawRain(a);
     this.drawSmoke(a);
-    this.fire.render(this.cur, f.nowMs, (id) =>
-      // Flames don't give away an enemy nobody sees.
-      this.fog && this.isHidden(id) ? null : (this.soldierRenderPos(id, a) ?? null),
+    this.fire.render(
+      this.cur,
+      f.nowMs,
+      (id) =>
+        // Flames don't give away an enemy nobody sees.
+        this.fog && this.isHidden(id) ? null : (this.soldierRenderPos(id, a) ?? null),
+      (id) => this.gunTips.get(id),
     );
     this.drawSoldiers(a, f);
     this.drawCoverAndThrows(f);
@@ -912,9 +942,11 @@ export class WorldRenderer {
     for (let i = 0; i < bullets.length; i++) {
       const b = bullets[i]!;
       const p = nearById(prevB, i, b.id);
-      const x = p ? lerp(p.x, b.x, a) : b.x;
-      const y = p ? lerp(p.y, b.y, a) : b.y;
       const id = `bullet:${b.id}`;
+      const real = { x: p ? lerp(p.x, b.x, a) : b.x, y: p ? lerp(p.y, b.y, a) : b.y };
+      const seen = this.shotAt(id, b.by, real, b.angle);
+      if (!seen) continue;
+      const { x, y } = seen;
       const style = projectileStyle(b.hostile, b.by, f.liveId);
       const alpha = style.alpha * (style.alpha < 1 && this.settings.dimEchoes ? 0.7 : 1);
       this.drawProjectile(id, bulletArt(b.weapon), x, y, b.angle, b.hostile).setAlpha(alpha);
@@ -925,9 +957,11 @@ export class WorldRenderer {
     const prevR = this.prev.rockets ?? [];
     for (const r of this.cur.rockets ?? []) {
       const p = prevR.find((x) => x.id === r.id);
-      const x = p ? lerp(p.x, r.x, a) : r.x;
-      const y = p ? lerp(p.y, r.y, a) : r.y;
       const id = `rocket:${r.id}`;
+      const real = { x: p ? lerp(p.x, r.x, a) : r.x, y: p ? lerp(p.y, r.y, a) : r.y };
+      const seen = this.shotAt(id, r.by, real, r.angle);
+      if (!seen) continue;
+      const { x, y } = seen;
       const style = projectileStyle(r.hostile ?? false, r.by, f.liveId);
       const alpha = style.alpha * (style.alpha < 1 && this.settings.dimEchoes ? 0.7 : 1);
       this.drawProjectile(
@@ -1071,17 +1105,20 @@ export class WorldRenderer {
           }
           break;
         case 'muzzle': {
-          const off = c.hostile ? 30 : r * 1.7;
+          const { muzzle } = this.muzzles.get(c.byId) ?? {};
+          const off = muzzle ? FLASH_AHEAD : c.hostile ? 30 : r * 1.7;
+          const flash = along(muzzle ?? c, c.angle, off);
           this.spawnEffect(
             'muzzle_flash',
-            c.x + Math.cos(c.angle) * off,
-            c.y + Math.sin(c.angle) * off,
+            flash.x,
+            flash.y,
             nowMs,
             70,
             c.hostile ? 1.2 : 0.8,
             0.2,
             c.angle,
           );
+          if (muzzle) this.effects.at(-1)!.gunOf = c.byId;
           break;
         }
         case 'impact': {
@@ -1219,6 +1256,11 @@ export class WorldRenderer {
       ) {
         this.retireEffect(i);
         continue;
+      }
+      const tip = e.gunOf === undefined ? undefined : this.gunTips.get(e.gunOf);
+      if (tip) {
+        const { x, y } = along(tip, tip.angle, FLASH_AHEAD);
+        e.obj.setPosition(x, y).setRotation(tip.angle);
       }
       if (!e.animated) e.obj.setAlpha(1 - t * t).setScale(e.baseScale * (1 + e.grow * t));
     }
@@ -1841,8 +1883,17 @@ export class WorldRenderer {
       if (!this.applyHitFlash(sprite, s.id, at.now)) this.clearTint(sprite);
     };
     const lower = this.soldiers.get(s.id);
+    this.gunTips.delete(s.id);
     if (!at.moment) return put(lower, arms, 'fallen:0', at.depth);
-    const body = this.motion(s.id).step(at.moment);
+    const motion = this.motion(s.id);
+    const body = motion.step(at.moment);
+    const barrel = barrelOf(arms, motion.prone);
+    this.barrels.set(s.id, barrel);
+    this.gunTips.set(s.id, { ...along(at, at.facing, barrel.ahead), angle: at.facing });
+    const spot = behindBarrel(at, at.facing, barrel);
+    const shadow = this.miniatureShadows.get(s.id);
+    shadow.setPosition(shadow.x + spot.x - at.x, shadow.y + spot.y - at.y);
+    Object.assign(at, spot);
     if ('whole' in body)
       return put(lower, arms, frameName(arms, body.over ?? body.whole), at.depth);
     put(lower, legs, frameName(legs, body.legs), at.depth);
@@ -1861,8 +1912,6 @@ export class WorldRenderer {
     const still = back ? 0 : Math.min(3000, (this.still.get(s.id) ?? 0) + passed);
     this.still.set(s.id, still);
     const tick = at.tick + (still / 1000) * TICKS_PER_SECOND;
-    const pose = casualtyPose(s, at.x, at.y, this.opts.spriteRadius, tick);
-    const depth = pose.height ? DEPTH.effects - 0.1 : at.depth;
     const put = (
       sprite: Img,
       atlas: SoldierDeath['falls'],
@@ -1884,52 +1933,10 @@ export class WorldRenderer {
       const lying = { ...gun, depth: DEPTH.corpses - 0.1 };
       put(this.remains.get(`${s.id}:gun`), guns, { move: `gun.${look.gun}`, at: 0 }, lying);
     }
-    const body = this.soldiers;
-    if (pose.severity >= 2 && s.blastRemains) {
-      const whole = { ...s, blastRemains: undefined };
-      const from =
-        s.blastRemains.tick === s.deathTick
-          ? { x: at.x, y: at.y }
-          : casualtyPose(whole, at.x, at.y, this.opts.spriteRadius, tick);
-      const ids = piecesOf(s);
-      ids.forEach((id, i) => {
-        const part = blastPartPose(s, from.x, from.y, tick, i, ids.length);
-        const { falling, strip, pool } = bleed(s, from, part, tick, i, ids.length);
-        this.stains
-          .get(`${s.id}:${i}`)
-          .setTexture(stripKey(strip.look))
-          .setPosition((from.x + part.x) / 2, (from.y + part.y) / 2)
-          .setRotation(strip.turn)
-          .setScale(strip.length / STRIP.width, strip.width / STRIP.height)
-          .setAlpha(0.8 * at.opacity);
-        if (pool)
-          this.stains
-            .get(`${s.id}:${i}:pool`)
-            .setTexture(poolKey(strip.look))
-            .setPosition(part.x, part.y)
-            .setRotation(strip.look)
-            .setScale((pool * 2) / POOL_PX)
-            .setAlpha(0.8 * at.opacity);
-        for (const d of falling)
-          this.goreGfx.fillStyle(0xa8121c, at.opacity).fillCircle(d.x, d.y - d.height, d.size);
-        const high = part.height > 1;
-        const to = {
-          x: part.x,
-          y: part.y - part.height,
-          turn: part.rotation,
-          depth: high ? DEPTH.effects - 0.1 : DEPTH.corpses,
-          // Nearer the camera on the way up.
-          size: 1 + part.height / 260,
-        };
-        put(this.remains.get(`${s.id}:${i}`), pieces, { move: `piece.${id}`, at: 0 }, to);
-      });
-      return;
-    }
+    if (s.blastRemains) return this.drawBlown(pieces, s, { ...at, tick }, put);
     const { fall, flip } = fallOf(s);
-    if (s.blastRemains) {
-      const to = { x: pose.x, y: pose.y - pose.height, turn: pose.facing, depth, flip };
-      return put(body.get(s.id), falls, { move: `lying.${fall}`, at: 0 }, to);
-    }
+    const depth = at.depth;
+    const body = this.soldiers;
     if (this.motions.get(s.id)?.lying) {
       // Shot lying down: he only goes limp. His middle is a little behind where he aims from.
       const back = PRONE_MIDDLE * UNITS_PER_METER;
@@ -1937,8 +1944,109 @@ export class WorldRenderer {
       const to = { x, y, turn: s.facing, depth, flip };
       return put(body.get(s.id), falls, { move: 'lying.faceDown', at: 0 }, to);
     }
-    const to = { x: at.x, y: at.y, turn: s.facing, depth, flip };
+    const start = this.barrels.get(s.id);
+    const spot = start ? behindBarrel(at, s.facing, start) : at;
+    const to = { x: spot.x, y: spot.y, turn: s.facing, depth, flip };
     put(body.get(s.id), falls, { move: `fall.${fall}`, at: fallProgress(s, tick) }, to);
+  }
+
+  /** A body a blast got to: whole and limp, or in however many lumps are left. */
+  private drawBlown(
+    pieces: SoldierDeath['pieces'],
+    s: SoldierView,
+    at: { x: number; y: number; tick: number; opacity: number },
+    put: (
+      sprite: Img,
+      atlas: SoldierDeath['pieces'],
+      shown: ShownPicture,
+      to: { x: number; y: number; turn: number; depth: number; size?: number },
+    ) => void,
+  ): void {
+    const { tick } = at;
+    const from =
+      s.blastRemains!.tick === s.deathTick
+        ? { x: at.x, y: at.y }
+        : casualtyPose({ ...s, blastRemains: undefined }, at.x, at.y, this.opts.spriteRadius, tick);
+    const pool = (key: string, x: number, y: number, radius: number, look: number): void => {
+      this.stains
+        .get(`${s.id}:${key}`)
+        .setTexture(poolKey(look))
+        .setPosition(x, y)
+        .setRotation(look)
+        .setScale((radius * 2) / POOL_PX)
+        .setAlpha(0.8 * at.opacity);
+    };
+    const mess = messRadius(s);
+    if (mess) pool('mess', from.x, from.y, mess, s.blastRemains!.tick);
+    for (const lump of lumpsOf(s)) {
+      const id = lump.pieces[0]!;
+      const seen = flight(s, from, lump, tick);
+      const { pieces: placed, wounds } = place(s, lump, seen, tick, pieces.joints);
+      if (lump.gone || wounds.length) {
+        const { falling, strip, pools } = bleed(s, from, lump, seen, tick);
+        this.stains
+          .get(`${s.id}:${id}`)
+          .setTexture(stripKey(strip.look))
+          .setPosition((from.x + seen.x) / 2, (from.y + seen.y) / 2)
+          .setRotation(strip.turn)
+          .setScale(strip.length / STRIP.width, strip.width / STRIP.height)
+          .setAlpha(0.8 * at.opacity);
+        pools.forEach((p, n) => pool(`${id}:${n}`, p.x, p.y, p.radius, p.look));
+        for (const d of falling)
+          this.goreGfx.fillStyle(0xa8121c, at.opacity).fillCircle(d.x, d.y - d.height, d.size);
+      }
+      if (lump.gone) continue;
+      const depth = seen.t < 1 ? DEPTH.effects - 0.1 : DEPTH.corpses;
+      for (const { piece, layer, ...to } of placed)
+        put(
+          this.remains.get(`${s.id}:${piece}`),
+          pieces,
+          { move: `piece.${piece}`, at: 0 },
+          {
+            ...to,
+            depth: depth + layer / 1000,
+          },
+        );
+      wounds.forEach(({ layer, ...to }, n) =>
+        put(
+          this.remains.get(`${s.id}:${id}:${n}`),
+          pieces,
+          { move: 'piece.stump', at: 0 },
+          {
+            ...to,
+            depth: depth + layer / 1000,
+          },
+        ),
+      );
+    }
+  }
+
+  /** Where the gun ends of someone drawn in 3D, with his barrel on the aim line; null: unknown. */
+  private muzzleOf(id: string, angle: number): Vec2 | null {
+    const s = this.cur.soldiers.find((o) => o.id === id);
+    if (!s?.alive) return null;
+    const rig = vehicleRig(s.roleId);
+    if (rig) {
+      const art = this.soldierArt.vehicle(rig, this.uniform(s));
+      const aim = s.turret ?? s.facing;
+      return art && along(mountPoint(rig.vehicle, s, s.facing), aim, mountReach(art.arms));
+    }
+    const barrel = this.barrels.get(id);
+    return barrel
+      ? along(s, Math.cos(angle - s.facing) > 0.5 ? s.facing : angle, barrel.ahead)
+      : null;
+  }
+
+  /** Where to draw a shot, so that it is seen to come out of the gun; null: not out yet. */
+  private shotAt(id: string, by: string | undefined, at: Vec2, angle: number): Vec2 | null {
+    if (this.leaving.size > 2000) this.leaving.clear();
+    let leaving = this.leaving.get(id);
+    if (leaving === undefined) {
+      const last = by === undefined ? undefined : this.muzzles.get(by);
+      const fresh = last && Math.abs(this.cur.tick - last.tick) <= 3;
+      this.leaving.set(id, (leaving = fresh ? last : null));
+    }
+    return leaving ? shotSeen(leaving, at, angle) : at;
   }
 
   /** A 3D vehicle: the hull, and its gun turning on its mount; or the wreck. */
@@ -1969,12 +2077,14 @@ export class WorldRenderer {
       if (!this.applyHitFlash(sprite, s.id, at.now)) this.clearTint(sprite);
     };
     const hull = this.soldiers.get(s.id);
+    this.gunTips.delete(s.id);
     if (!s.alive) return put(hull, { move: 'wreck', at: 0 }, at, at.facing, at.depth);
     let drive = this.drives.get(s.id);
     if (!drive) this.drives.set(s.id, (drive = new VehicleMotion()));
     const shown = drive.step(id, at);
     put(hull, shown.hull, at, at.facing, at.depth);
     const mount = mountPoint(id, at, at.facing);
+    this.gunTips.set(s.id, { ...along(mount, at.aim, mountReach(atlas)), angle: at.aim });
     put(this.vehicleTurrets.get(s.id), shown.gun, mount, at.aim, at.depth + 0.1);
   }
 

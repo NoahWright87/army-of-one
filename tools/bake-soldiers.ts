@@ -4,6 +4,8 @@
  *
  *   npm run bake:soldiers [-- --only arms_medium_rifle,wear_medium] [--preview dir]
  *
+ * `--points` renders nothing: it only updates where muzzles and joints are, in seconds.
+ *
  * Takes minutes without a graphics card. `--preview` also writes each sheet in color, for looking
  * at. Needs Chrome (set CHROME_PATH if it isn't found).
  */
@@ -15,12 +17,12 @@ import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { ARMY_PRESETS, paintArmy } from '../src/content/army-colors';
 import { INDEX_STEP, PACK_COLORS, type PackIndex } from '../src/content/soldier-pack';
-import { encodeSheet, type EncodedSheet } from '../src/render/soldier-pack/encode';
+import { encodeSheet, points, type EncodedSheet } from '../src/render/soldier-pack/encode';
 
 const OUT = 'assets/soldiers';
 const INDEX = join(OUT, 'pack.json');
 const { values } = parseArgs({
-  options: { only: { type: 'string' }, preview: { type: 'string' } },
+  options: { only: { type: 'string' }, preview: { type: 'string' }, points: { type: 'boolean' } },
 });
 
 const server = await createServer({ server: { port: 0, hmr: false }, logLevel: 'error' });
@@ -53,7 +55,16 @@ try {
     writeFileSync(INDEX, `{"sheets":{\n${lines.join(',\n')}\n}}\n`);
   };
 
-  const queue = [...wanted];
+  if (values.points) {
+    for (const id of wanted) {
+      const raw = await first.evaluate((sheet) => window.__soldierLab!.points(sheet), id);
+      const { palette, frames, sets } = sheets[id]!;
+      sheets[id] = { palette, frames, sets, ...points(raw) };
+    }
+    save();
+    console.log(`Muzzles and joints of ${wanted.length} sheets`);
+  }
+  const queue = values.points ? [] : [...wanted];
   let bytes = 0;
   const work = async (page: typeof first): Promise<void> => {
     for (let id = queue.shift(); id; id = queue.shift()) {
@@ -83,7 +94,8 @@ try {
     }
   };
   await Promise.all([work(first), open().then(work)]);
-  console.log(`${wanted.length} sheets, ${Math.round(bytes / 1024)} KB of images`);
+  if (!values.points)
+    console.log(`${wanted.length} sheets, ${Math.round(bytes / 1024)} KB of images`);
 } finally {
   await browser.close();
   await server.close();

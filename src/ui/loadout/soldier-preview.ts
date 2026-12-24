@@ -10,7 +10,8 @@ import {
 } from '../../content/army-colors';
 import { classOf, sameColors } from '../../content/class-colors';
 import { CLASSES, VEHICLES, vehicleOf, type Rig } from '../../content/loadouts';
-import { VEHICLE_LOOKS, vehicleRig } from '../../content/vehicle-pack';
+import { vehicleRig } from '../../content/vehicle-pack';
+import { along, barrelOf, behindBarrel, mountReach } from '../../render/soldier-pack/barrel';
 import { VehicleMotion, mountPoint } from '../../render/soldier-pack/vehicle-motion';
 import { soldierLook } from '../../content/soldier-pack';
 import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
@@ -69,8 +70,6 @@ const PX_PER_UNIT_VEHICLE = 1.55; // TUNE
 const STANDS_AT = 0.4; // TUNE
 const STRIPE = 220; // world units; `LAP` is a multiple of it
 const FLASH_SECONDS = 0.05;
-/** Where a soldier's barrel ends. World units. */
-const MUZZLE = { ahead: 23, right: 6 }; // TUNE
 
 interface Drawn {
   /** For a vehicle this has everything. */
@@ -247,19 +246,19 @@ export function createSoldierPreview(
     flashes = flashes.filter((f) => (f.left -= 1 / TICKS_PER_SECOND) > 0);
   };
 
-  /** Shots start from the shooter's middle; the flash belongs where the barrel ends. */
+  /** The end of the barrel, along `angle`. */
   const muzzle = ({ fromX, fromY, angle }: { fromX: number; fromY: number; angle: number }) => {
-    const rig = vehicleRig(model?.roleId);
-    let from = { x: fromX, y: fromY };
-    let { ahead, right }: { ahead: number; right: number } = MUZZLE;
-    if (rig && model) {
-      from = mountPoint(rig.vehicle, model.soldier, model.soldier.facing);
-      ahead = VEHICLE_LOOKS[rig.vehicle].muzzle[rig.weapon]! * UNITS_PER_METER;
-      right = 0;
-    }
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    return { x: from.x + ahead * cos - right * sin, y: from.y + ahead * sin + right * cos };
+    const from = { x: fromX, y: fromY };
+    if (!model || !drawn) return from;
+    if (drawn.rig)
+      return along(
+        mountPoint(drawn.rig.vehicle, model.soldier, model.soldier.facing),
+        angle,
+        mountReach(drawn.legs),
+      );
+    return along(from, angle, barrelOf(inHand(drawn), motion.prone).ahead);
   };
+  const inHand = (d: Drawn): Made => (model?.soldier.sidearm && d.sidearm) || d.gun;
 
   const ctx = canvas.getContext('2d')!;
   const draw = (): void => {
@@ -353,9 +352,10 @@ export function createSoldierPreview(
         ctx.restore();
       }
     } else if (drawn && !drawn.rig && !rolling) {
-      const held = (s.sidearm && drawn.sidearm) || drawn.gun;
+      const held = inHand(drawn);
+      const spot = behindBarrel(s, s.facing, barrelOf(held, motion.prone));
       ctx.save();
-      ctx.translate(s.x, s.y);
+      ctx.translate(spot.x, spot.y);
       ctx.fillStyle = '#0003';
       ctx.beginPath();
       ctx.ellipse(1, 2, 13, 13, 0, 0, Math.PI * 2);

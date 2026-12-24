@@ -22,6 +22,7 @@ import { classColors } from '../../ui/settings/class-colors-store';
 import { frameName } from '../soldier-pack/atlas';
 import { SoldierArt } from '../soldier-pack/soldier-art';
 import { SoldierMotion } from '../soldier-pack/motion';
+import { barrelOf, behindBarrel } from '../soldier-pack/barrel';
 import { VehicleMotion, mountPoint } from '../soldier-pack/vehicle-motion';
 import { vehicleRig } from '../../content/vehicle-pack';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
@@ -295,6 +296,7 @@ export class ArrivalSprites {
         prone: false,
       });
       if ('whole' in body) return;
+      const spot = behindBarrel(figure, at.facing, barrelOf(baked.arms));
       for (const [suffix, atlas, picture, z] of [
         ['legs', baked.legs, body.legs, depth],
         ['arms', baked.arms, body.arms, depth + 0.05],
@@ -307,7 +309,7 @@ export class ArrivalSprites {
           .setTexture(atlas.key, frameName(atlas, picture))
           .setDepth(z)
           .setScale(baked.scale)
-          .setPosition(figure.x, figure.y)
+          .setPosition(spot.x, spot.y)
           .setRotation(at.facing);
       }
       return;

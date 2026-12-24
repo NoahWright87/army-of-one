@@ -38,6 +38,8 @@ interface Atlas {
   used: number;
   bytes: number;
   counts: Counts;
+  muzzles: Made['muzzles'];
+  joints: Made['joints'];
 }
 
 /** A look, ready to draw. */
@@ -243,7 +245,10 @@ export class SoldierArt {
     return null;
   }
 
-  private upload(key: string, { canvas, counts, names, boxes, spots }: Made): Atlas {
+  private upload(
+    key: string,
+    { canvas, counts, names, boxes, spots, muzzles, joints }: Made,
+  ): Atlas {
     const field = FIELD * this.options!.size;
     const texture = this.textures.addCanvas(key, canvas);
     if (!texture) throw new Error('The browser gave no texture');
@@ -254,6 +259,7 @@ export class SoldierArt {
         .add(name, 0, x, y, box.w, box.h)
         ?.setTrim(field, field, field / 2 + box.x, field / 2 + box.y, box.w, box.h);
     }
-    return { key, used: this.frame, bytes: canvas.width * canvas.height * 4, counts };
+    const bytes = canvas.width * canvas.height * 4;
+    return { key, used: this.frame, bytes, counts, muzzles, joints };
   }
 }

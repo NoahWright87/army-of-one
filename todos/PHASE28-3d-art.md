@@ -51,12 +51,11 @@ Stand-ins are in (2026-12): Gun truck, Tank and sidecar motorcycle, each with bo
 weapons and a wreck, in army colors, in battle and on the loadout screen's Vehicles tab.
 
 - [ ] **Better models.** They are boxes and cylinders in `src/render/soldier3d/vehicles.ts`. A real
-      model needs a hull per body and a gun per weapon, with the gun's pivot at the origin; the mount,
-      muzzle and tread length are in `src/content/vehicle-pack.ts`. Then
+      model needs a hull per body and a gun per weapon, with the gun's pivot at the origin; the mount
+      and tread length are in `src/content/vehicle-pack.ts`, the muzzle in `mountMuzzle`. Then
       `npm run bake:soldiers -- --only vehicle_tank`.
 - [ ] Crew: the posed soldier, seated. Now simple dolls in the vehicle's colors.
 - [ ] Damaged versions, short of a wreck.
-- [ ] The battle's muzzle flash comes from the vehicle's edge, not the barrel (the old art too).
 - [ ] The arrival truck and boat are still painted images.
 
 ## Props

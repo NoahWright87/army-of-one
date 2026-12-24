@@ -27,13 +27,11 @@ export const VEHICLE_LOOKS: Record<
     rollMeters: number;
     /** Where the gun mount turns: meters ahead and to the right of the vehicle's middle. */
     mount: readonly [ahead: number, right: number];
-    /** How far the muzzles are from the mount, for the preview's flash. */
-    muzzle: Partial<Record<VehicleWeaponId, number>>;
   }
 > = {
-  truck: { rollMeters: 0.12, mount: [-0.12, 0], muzzle: { mg: 0.76, lmg: 0.68 } },
-  tank: { rollMeters: 0.14, mount: [-0.05, 0], muzzle: { cannon: 1.28, lightCannon: 1.02 } },
-  sidecar: { rollMeters: 0.1, mount: [-0.08, 0.24], muzzle: { mg: 0.76, lmg: 0.68 } },
+  truck: { rollMeters: 0.12, mount: [-0.12, 0] },
+  tank: { rollMeters: 0.14, mount: [-0.05, 0] },
+  sidecar: { rollMeters: 0.1, mount: [-0.08, 0.24] },
 };
 
 export const vehicleSheet = (id: VehicleRoleId): string => `vehicle_${id}`;

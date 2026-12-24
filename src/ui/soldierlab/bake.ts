@@ -22,7 +22,8 @@ import {
   type PackMove,
 } from '../../content/soldier-pack';
 import { actionSeconds } from '../../content/soldier-actions';
-import { SOLDIER_POSES, type SoldierLayer } from '../../content/soldier-poses';
+import { STUMP } from '../../render/soldier-pack/dismember';
+import { SOLDIER_POSES, SPRITE_PX_PER_METER, type SoldierLayer } from '../../content/soldier-poses';
 import {
   DROPPED_SHEET,
   FALLS,
@@ -32,6 +33,7 @@ import {
   HELMET_PIECE,
   PIECES,
   PIECE_IDS,
+  STUMP_PIECE,
   deathSheet,
   piecesSheet,
   fallSet,
@@ -49,10 +51,23 @@ import {
   vehicleSheet,
   wreckSet,
 } from '../../content/vehicle-pack';
-import { buildHull, buildMount, buildWreck } from '../../render/soldier3d/vehicles';
+import { buildHull, buildMount, buildWreck, mountMuzzle } from '../../render/soldier3d/vehicles';
 import type { SoldierRig } from '../../render/soldier3d/rig';
 import type { SoldierSpriteRenderer } from '../../render/soldier3d/sprite-renderer';
 import type { RawFrame } from '../../render/soldier-pack/encode';
+
+/** What the bake needs of a renderer. */
+export type Shooter = Pick<SoldierSpriteRenderer, 'layer' | 'worn' | 'whole' | 'thing'>;
+
+/** Renders one dot, for when only the places in the pictures matter. */
+export const BLANK: Shooter = (() => {
+  const shoot = (): { bare: ImageData; mask: ImageData } => {
+    const dot = new ImageData(3, 3);
+    dot.data[4 * 4 + 3] = 255;
+    return { bare: dot, mask: new ImageData(3, 3) };
+  };
+  return { layer: shoot, worn: shoot, whole: shoot, thing: shoot } as unknown as Shooter;
+})();
 
 /** Every sheet there is to bake. */
 export function sheetIds(): string[] {
@@ -67,7 +82,7 @@ export function sheetIds(): string[] {
   ];
 }
 
-export function bakeSheet(rig: SoldierRig, sprites: SoldierSpriteRenderer, id: string): RawFrame[] {
+export function bakeSheet(rig: SoldierRig, sprites: Shooter, id: string): RawFrame[] {
   const bake = (name: string, move: PackMove, layer: SoldierLayer | 'worn'): RawFrame[] =>
     bakeMove(rig, sprites, name, move, layer);
   const arms = packArms().find(({ armor, gun }) => armsSheet(armor, gun) === id);
@@ -104,7 +119,7 @@ export function bakeSheet(rig: SoldierRig, sprites: SoldierSpriteRenderer, id: s
 const CLOTHES = ['body', 'vest', 'weapon', 'helmet'] as const;
 
 /** Every fall from a ragdoll, and how he lies after it. */
-function bakeDeaths(rig: SoldierRig, sprites: SoldierSpriteRenderer, armor: PackArmor): RawFrame[] {
+function bakeDeaths(rig: SoldierRig, sprites: Shooter, armor: PackArmor): RawFrame[] {
   dress(rig, armor, 'rifle');
   return FALL_IDS.flatMap((id) => {
     const { shoves, stiff } = FALLS[id];
@@ -122,15 +137,24 @@ function bakeDeaths(rig: SoldierRig, sprites: SoldierSpriteRenderer, armor: Pack
 }
 
 /** What a blast leaves of him. */
-function bakePieces(rig: SoldierRig, sprites: SoldierSpriteRenderer, armor: PackArmor): RawFrame[] {
+function bakePieces(rig: SoldierRig, sprites: Shooter, armor: PackArmor): RawFrame[] {
   dress(rig, armor, 'rifle');
-  const pieces = PIECE_IDS.map((id) => shootThing(sprites, pieceSet(id), rig.piece(PIECES[id]!)));
+  const px = ([x, y]: [number, number]): [number, number] => [
+    x * SPRITE_PX_PER_METER,
+    y * SPRITE_PX_PER_METER,
+  ];
+  const pieces = PIECE_IDS.map((id) => {
+    const { thing, joints } = rig.piece(PIECES[id]!);
+    const spots = Object.entries(joints).map(([joint, at]) => [joint, px(at)] as const);
+    return { ...shootThing(sprites, pieceSet(id), thing), joints: Object.fromEntries(spots) };
+  });
+  const stump = shootThing(sprites, pieceSet(STUMP_PIECE), rig.stump(STUMP));
   const helmet = shootThing(sprites, pieceSet(HELMET_PIECE), rig.loose('helmet'));
-  return [...pieces, helmet];
+  return [...pieces, helmet, stump];
 }
 
 /** All of him at once, in the smallest picture he fits in. */
-function shootSoldier(sprites: SoldierSpriteRenderer, set: string): RawFrame {
+function shootSoldier(sprites: Shooter, set: string): RawFrame {
   for (const canvas of SHEET_FRAME_SIZES) {
     if (canvas < 192) continue;
     const { bare, mask } = sprites.whole({ canvas, pivot: [0, 0] }, CLOTHES, false);
@@ -140,7 +164,7 @@ function shootSoldier(sprites: SoldierSpriteRenderer, set: string): RawFrame {
   throw new Error(`${set} does not fit any picture`);
 }
 
-function shootThing(sprites: SoldierSpriteRenderer, set: string, thing: Group): RawFrame {
+function shootThing(sprites: Shooter, set: string, thing: Group): RawFrame {
   for (const canvas of SHEET_FRAME_SIZES) {
     const { bare, mask } = sprites.thing({ canvas, pivot: [0, 0] }, thing);
     const cut = trim(bare, mask);
@@ -149,7 +173,7 @@ function shootThing(sprites: SoldierSpriteRenderer, set: string, thing: Group): 
   throw new Error(`${set} does not fit any picture`);
 }
 
-function bakeVehicle(sprites: SoldierSpriteRenderer, { id, weapons }: VehicleDef): RawFrame[] {
+function bakeVehicle(sprites: Shooter, { id, weapons }: VehicleDef): RawFrame[] {
   const frame = { canvas: 384, pivot: [0, 0] as const };
   const shoot = (set: string, thing: Group): RawFrame => {
     const { bare, mask } = sprites.thing(frame, thing);
@@ -180,11 +204,16 @@ function bakeVehicle(sprites: SoldierSpriteRenderer, { id, weapons }: VehicleDef
       frames(RECOIL_FRAMES, (i) => {
         // Back at once, then slowly home; the last picture is the gun at rest.
         const recoil = 1 - i / (RECOIL_FRAMES - 1);
-        return shoot(gunSet(weapon), buildMount(id, weapon, recoil));
+        const mount = buildMount(id, weapon, recoil);
+        const muzzle: [number, number] = [mountMuzzle(id, weapon, recoil) * SPRITE_PX_PER_METER, 0];
+        return { ...shoot(gunSet(weapon), mount), muzzle };
       }),
     ),
   ];
 }
+
+/** Moves with the gun up. */
+const AIMED: readonly PackMove[] = ['stand', 'fire', 'prone', 'proneFire'];
 
 function dress(rig: SoldierRig, armor: PackArmor, gun: GunId): void {
   rig.setArmor(armor);
@@ -194,7 +223,7 @@ function dress(rig: SoldierRig, armor: PackArmor, gun: GunId): void {
 
 function bakeMove(
   rig: SoldierRig,
-  sprites: SoldierSpriteRenderer,
+  sprites: Shooter,
   name: string,
   move: PackMove,
   layer: SoldierLayer | 'worn',
@@ -204,6 +233,7 @@ function bakeMove(
   const loops = move === 'walk' || move === 'jog' || move === 'sprint' || move === 'crawl';
   const long = move === 'drop' || move === 'crawl' || move.startsWith('prone') || move === 'fallen';
   const smallest = long ? 256 : 128;
+  const aimed = layer === 'weapon' && AIMED.includes(move);
   return Array.from({ length: count }, (_, i) => {
     const part = i / (loops ? count : Math.max(1, count - 1));
     const action = def.action && { id: def.action, at: part * actionSeconds(def.action) };
@@ -223,7 +253,9 @@ function bakeMove(
       const cut = trim(bare, mask);
       if (!cut) continue;
       rig.standUpright();
-      return { set: `${name}.${move}`, ...cut };
+      const [ahead, right] = aimed ? rig.muzzle() : [0, 0];
+      const muzzle: [number, number] = [ahead * SPRITE_PX_PER_METER, right * SPRITE_PX_PER_METER];
+      return { set: `${name}.${move}`, ...cut, ...(aimed ? { muzzle } : {}) };
     }
     throw new Error(`${name}.${move} does not fit any picture`);
   });

@@ -213,6 +213,10 @@ export interface PackSheet {
   frames: readonly (readonly number[])[];
   /** `layer.move` to frame numbers. */
   sets: Record<string, readonly number[]>;
+  /** Where the muzzle is in each frame of a set with a gun in it: px ahead and to the right. */
+  muzzles?: Record<string, readonly (readonly [number, number])[]>;
+  /** Where a body part's joints are: px ahead and to the right of its middle. */
+  joints?: Record<string, Record<string, readonly [number, number]>>;
 }
 /** The images hold color numbers as greys this far apart, to survive any rounding on the way. */
 export const INDEX_STEP = 8;

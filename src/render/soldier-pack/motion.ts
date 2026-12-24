@@ -57,7 +57,12 @@ export class SoldierMotion {
 
   /** Was he down when last seen? */
   get lying(): boolean {
-    return (this.down ?? 0) > 0.5;
+    return this.prone > 0.5;
+  }
+
+  /** 0 standing to 1 prone, when last seen. */
+  get prone(): number {
+    return this.down ?? 0;
   }
 
   fired(tick: number): void {

@@ -89,9 +89,16 @@ each sheet is. **Run it again after changing a pose, the gear or an action.**
   physics runs in the game. To add one, add a line there, put it in `FALLS_BY_WAY` and rebake with
   `--only death_light,death_medium,death_heavy,death_ghillie`. `death.ts` picks by the shot's
   direction and the soldier's id, so replays match, and may mirror it.
-- **Blasts.** `pieces_<armor>` has the body in 14 pieces and the helmet. How near the blast was decides
-  (`BLAST_CASUALTY` in tuning): thrown whole, limbs off, or in pieces. The sim only labels it; who
-  dies doesn't change.
+- **Blasts.** `pieces_<armor>` has the body in 11 pieces, the helmet and a stump, and `pack.json` says
+  where each piece's joints are. `dismember.ts` hangs them together like a paper doll. The blast's
+  `havoc` (0 to 1: damage to spare, how near, how big; `BLAST_CASUALTY.havoc` in tuning) decides how
+  many joints snap and how much is only blood. What still hangs together flies as one and flops. The
+  sim only labels it; who dies doesn't change.
+- **Muzzles.** The bake measures every gun's muzzle on the model and stores it in `pack.json`. The
+  game fires from a soldier's middle along his aim, but he holds his gun 17 cm to the right, so
+  `barrel.ts` shifts the drawing to put the barrel on the aim line: he turns around his gun. Shots,
+  flashes and flames start at the muzzle. Hits and cover are unchanged. `npm run bake:soldiers --
+  --points` measures muzzles and joints again in seconds, without rendering.
 - **Vehicles.** `src/content/vehicle-pack.ts` lists them; the stand-in models are in
   `src/render/soldier3d/vehicles.ts`. One sheet each: hull per body (tracks and wheels as a loop paced
   by distance, `vehicle-motion.ts`), gun per weapon (a short recoil), and wrecks. The gun turns on

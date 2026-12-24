@@ -11,6 +11,30 @@ export interface RawFrame {
   /** RGBA. */
   bare: Uint8Array;
   mask: Uint8Array;
+  /** See `PackSheet`. */
+  muzzle?: [number, number];
+  joints?: Record<string, [number, number]>;
+}
+
+/** The places on the pictures that the model knows and the pixels don't. */
+export function points(
+  raw: readonly Pick<RawFrame, 'set' | 'muzzle' | 'joints'>[],
+): Pick<PackSheet, 'muzzles' | 'joints'> {
+  const round = ([x, y]: [number, number]): [number, number] => [
+    Math.round(x * 10) / 10,
+    Math.round(y * 10) / 10,
+  ];
+  const muzzles: Record<string, [number, number][]> = {};
+  const joints: Record<string, Record<string, [number, number]>> = {};
+  for (const f of raw) {
+    if (f.muzzle) (muzzles[f.set] ??= []).push(round(f.muzzle));
+    if (f.joints)
+      joints[f.set] = Object.fromEntries(Object.entries(f.joints).map(([id, p]) => [id, round(p)]));
+  }
+  return {
+    ...(Object.keys(muzzles).length ? { muzzles } : {}),
+    ...(Object.keys(joints).length ? { joints } : {}),
+  };
 }
 
 export interface EncodedSheet {
@@ -51,7 +75,7 @@ export function encodeSheet(raw: readonly RawFrame[], colors: number): EncodedSh
         pixels[(y + row) * SHEET_WIDTH + x + col] = f.data[row * f.w + col]! * INDEX_STEP;
   });
   const frames = unique.map((f, n) => [...spots[n]!, f.w, f.h, f.x, f.y]);
-  return { info: { palette, frames, sets }, width: SHEET_WIDTH, height, pixels };
+  return { info: { palette, frames, sets, ...points(raw) }, width: SHEET_WIDTH, height, pixels };
 }
 
 /** Tallest first, in rows, with a clear pixel between neighbours. */

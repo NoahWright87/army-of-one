@@ -9,6 +9,7 @@ import {
   FALL_IDS,
   HELMET_PIECE,
   PIECE_IDS,
+  STUMP_PIECE,
   deathSheet,
   fallSet,
   lyingSet,
@@ -35,6 +36,7 @@ import type { Rig } from '../../content/loadouts';
 import { gunSet, hullSet, vehicleSheet, wreckSet } from '../../content/vehicle-pack';
 import type { SoldierLayer } from '../../content/soldier-poses';
 import { SOLDIER_PACK_URL, soldierSheetUrl } from '../assets/asset-urls';
+import type { PieceJoints } from './dismember';
 import { shelve } from './encode';
 
 const ATLAS_WIDTH = 1024;
@@ -90,6 +92,8 @@ export async function makeAtlas(
   const { sheets } = await (packIndex ??= loadIndex());
   const every = Math.max(1, Math.round(PACK_FPS / fps));
   const counts: Counts = {};
+  const muzzles: Made['muzzles'] = {};
+  const joints: PieceJoints = {};
   const names: { name: string; at: number }[] = [];
   const boxes: { parts: Part[]; x: number; y: number; w: number; h: number }[] = [];
   const seen = new Map<string, number>();
@@ -118,6 +122,11 @@ export async function makeAtlas(
       names.push({ name: `${move}:${count++}`, at });
     }
     counts[move] = count;
+    for (const { sheet, set } of layers) {
+      const { muzzles: ends, joints: spots } = sheets[sheet]!;
+      if (ends?.[set]) muzzles[move] = ends[set].filter((_, n) => n % every === 0);
+      if (spots?.[set]) joints[move.replace('piece.', '')] = spots[set];
+    }
   }
 
   const ready = new Map<string, HTMLCanvasElement>();
@@ -146,7 +155,7 @@ export async function makeAtlas(
     }
   });
   const at = new Map(names.map((n) => [n.name, n.at]));
-  return { canvas, counts, names, boxes, spots, at };
+  return { canvas, counts, names, boxes, spots, at, muzzles, joints };
 }
 
 type PictureLayers = { sheet: string; set: string }[];
@@ -158,6 +167,9 @@ export interface Made {
   /** Around the soldier, in texture px. */
   boxes: { x: number; y: number; w: number; h: number }[];
   spots: [number, number][];
+  /** Where the gun ends in each picture that has one: px ahead and to the right, at full size. */
+  muzzles: Partial<Record<PictureId, (readonly [number, number])[]>>;
+  joints: PieceJoints;
   /** Picture name to its place in `boxes` and `spots`. */
   at: Map<string, number>;
 }
@@ -233,7 +245,10 @@ export function fallPictures(armor: PackArmor): Pictures {
 export function piecePictures(armor: PackArmor): Pictures {
   const sheet = piecesSheet(armor);
   return Object.fromEntries(
-    [...PIECE_IDS, HELMET_PIECE].map((id) => [pieceSet(id), [{ sheet, set: pieceSet(id) }]]),
+    [...PIECE_IDS, HELMET_PIECE, STUMP_PIECE].map((id) => [
+      pieceSet(id),
+      [{ sheet, set: pieceSet(id) }],
+    ]),
   );
 }
 

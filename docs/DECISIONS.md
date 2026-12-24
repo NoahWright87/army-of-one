@@ -1459,9 +1459,11 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   Scout and Medic light, Sniper ghillie, the rest medium; (3) colors are per class for
   us and one set for the enemy, and soldiers without a class dress as Infantry; (4) the loadout screen's preview only does what the class can do in the game, so only
   Recon lies down; (5) a Mortar on foot has the sidearm out, and the mortar only once set up; (6) each kind of
-  vehicle has its own colors, crew included, instead of a class's; (7) a blast within 1.1 m leaves
-  pieces and within 1.8 m takes limbs off, whatever its strength (looks only); there is no setting to
-  turn the gore down yet.
+  vehicle has its own colors, crew included, instead of a class's; (7) the
+  nearer and bigger a blast and the more damage to spare, the more limbs come off, and at worst about
+  half of them are only blood (looks only); pieces fly further than is realistic, to read from above;
+  there is no setting to turn the gore down yet; (8) soldiers are drawn with the gun, not the head, on
+  the aim line, so the body sits about 17 cm left of the spot that gets hit (9 cm when prone).
 - **[Q77] Loadout details for the owner (PHASE27).** Built as first guesses:
   (1) who may carry which weapon and gear (`src/content/loadouts.ts`);
   (2) all class, armor and gear numbers (`tuning.loadout`) and magazine sizes (`tuning.magazine`);

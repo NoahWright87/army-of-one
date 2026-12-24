@@ -625,7 +625,10 @@ export class SoldierRig {
   }
 
   /** A part of him torn off: a copy lying on the ground along +x, what's left of him unchanged. */
-  piece({ bones, along, torn, wound }: PieceDef): Group {
+  piece({ bones, along, joints }: PieceDef): {
+    thing: Group;
+    joints: Record<string, [number, number]>;
+  } {
     this.reset();
     const mine = (o: Object3D | null): boolean => {
       for (let at = o; at; at = at.parent)
@@ -652,19 +655,6 @@ export class SoldierRig {
         });
       }
     }
-    // Raw ends, with the bone showing.
-    for (const joint of torn)
-      for (const [size, paint] of [
-        [wound, WOUND],
-        [wound * 0.45, BONE],
-      ] as const) {
-        const end = painted(new SphereGeometry(size, 14, 10), paint);
-        end.position.copy(this.at(joint));
-        const middle = this.at(along[0]).add(this.at(along[1])).multiplyScalar(0.5);
-        const outward = this.at(joint).sub(middle).normalize();
-        end.position.addScaledVector(outward, paint === BONE ? wound * 0.75 : 0.012);
-        out.add(end);
-      }
     const [from, to] = [this.at(along[0]), this.at(along[1])];
     const lying = new Group();
     const middle = from.clone().add(to).multiplyScalar(0.5);
@@ -675,7 +665,32 @@ export class SoldierRig {
     out.quaternion.copy(turn(dir, sky, FORWARD, UP));
     out.position.y = 0.3;
     lying.add(out);
-    return lying;
+    const spots = joints.map((joint): [string, [number, number]] => {
+      const { x, z } = this.at(joint).sub(middle).applyQuaternion(out.quaternion);
+      return [joint, [x, z]];
+    });
+    return { thing: lying, joints: Object.fromEntries(spots) };
+  }
+
+  /** A raw end, with the bone showing. */
+  stump(radius: number): Group {
+    const out = new Group();
+    const bone = painted(new SphereGeometry(radius * 0.45, 14, 10), BONE);
+    bone.position.x = radius * 0.75;
+    out.add(painted(new SphereGeometry(radius, 14, 10), WOUND), bone);
+    out.position.y = 0.3;
+    return out;
+  }
+
+  /** Where the muzzle is: meters ahead and to the right. Throws if it doesn't point ahead. */
+  muzzle(): [number, number] {
+    const { object, muzzle } = this.gun;
+    const [back, front] = [0, muzzle].map((x) =>
+      new Vector3(x, 0, 0).applyMatrix4(object.matrixWorld),
+    );
+    const off = Math.atan2(front!.z - back!.z, front!.x - back!.x);
+    if (Math.abs(off) > 0.02) throw new Error(`The gun points ${off.toFixed(2)} rad off ahead`);
+    return [front!.x, front!.z];
   }
 
   /** His helmet, upside down or not, and a gun on its side: things that fly off. */

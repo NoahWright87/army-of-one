@@ -147,6 +147,8 @@ function tubeAcross(radius: number, length: number, at: Triple, p: Paint): Mesh 
   return mesh;
 }
 
+const CANNON_REACH: Partial<Record<VehicleWeaponId, number>> = { cannon: 1.28, lightCannon: 1.02 };
+
 function cannon(weapon: VehicleWeaponId, recoil: number): (Mesh | Group)[] {
   const big = weapon === 'cannon';
   const size = big ? 0.4 : 0.32;
@@ -155,7 +157,7 @@ function cannon(weapon: VehicleWeaponId, recoil: number): (Mesh | Group)[] {
   const roof = can(size * 0.84, 0.03, [0, 0.94, 0], RAISED, 8);
   roof.rotation.y = Math.PI / 8;
   const gun = new Group();
-  const muzzle = VEHICLE_LOOKS.tank.muzzle[weapon]!;
+  const muzzle = CANNON_REACH[weapon]!;
   if (big)
     gun.add(
       tube(0.062, 0.25, 0.75, 0.82, HULL),
@@ -169,7 +171,7 @@ function cannon(weapon: VehicleWeaponId, recoil: number): (Mesh | Group)[] {
       tube(0.027, 0.5, muzzle, 0.82, PAINT.gunmetal),
       tube(0.036, muzzle - 0.07, muzzle, 0.82, PAINT.black),
     );
-  gun.position.x = -recoil * (big ? 0.16 : 0.09);
+  gun.position.x = -recoil * cannonRecoil(weapon);
   return [
     gun,
     turret,
@@ -251,10 +253,26 @@ function truckHull(body: BodyId, roll: number): Mesh[] {
   return mesh;
 }
 
+/** How far ahead of the post its trigger is, and how far it kicks back. */
+const MOUNTED = 0.15;
+const MG_RECOIL = 0.04;
+const cannonRecoil = (weapon: VehicleWeaponId): number => (weapon === 'cannon' ? 0.16 : 0.09);
+
+/** Meters from the mount to the end of the barrel. */
+export function mountMuzzle(
+  vehicle: VehicleRoleId,
+  weapon: VehicleWeaponId,
+  recoil: number,
+): number {
+  if (vehicle === 'tank') return CANNON_REACH[weapon]! - recoil * cannonRecoil(weapon);
+  const { muzzle } = weapon === 'mg' ? buildMachineGun() : buildLightMachineGun();
+  return MOUNTED + muzzle - recoil * MG_RECOIL;
+}
+
 /** A machine gun on its post, and whoever fires it. */
 function machineGun(weapon: VehicleWeaponId, recoil: number, height: number): (Mesh | Group)[] {
   const gun = (weapon === 'mg' ? buildMachineGun() : buildLightMachineGun()).object;
-  gun.position.set(0.15 - recoil * 0.04, height, 0);
+  gun.position.set(MOUNTED - recoil * MG_RECOIL, height, 0);
   return [
     can(0.05, 0.5, [0.17, height - 0.28, 0], PAINT.steel),
     gun,
