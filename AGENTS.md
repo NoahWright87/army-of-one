@@ -288,17 +288,17 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
 - Real floor plans: `src/gen/floorplan.ts` turns a plan traced in feet (walls, doors, windows,
   furniture; `src/content/floorplans/*.json`) into ordinary block items (`tuning`:
   `BLOCK_TUNING.floorPlan`). Try it: `?mission=suburb&go=1` (`src/content/maps/suburb.ts`, three
-  houses on a street, [Q80]). Don't commit the drawings themselves.
+  houses on a street, [Q81]). Don't commit the drawings themselves.
   `npm run gen:buildings` (`tools/gen-buildings.ts`) turns the plans into campaign blocks
-  ([D242]–[D246]): lots with half a road along their edge (`house-*`, `street-*`, [D244]), `warehouse`, and `depot-*` / `base-depot-*`, 15-tile
+  ([D248]–[D252]): lots with half a road along their edge (`house-*`, `street-*`, [D250]), `warehouse`, and `depot-*` / `base-depot-*`, 15-tile
   chunks of one hall whose open ends (`GXC…CXG`) only match each other. It overwrites those JSON
   files. Under a roof, a tile counts as walkable for carving unless solids fill half of it
   (`boardTiles`), so `src/gen/__tests__/buildings.test.ts` walks into every room.
-- Props ([D245]): `src/content/props.ts` names every piece of furniture (size in feet, front at the
+- Props ([D251]): `src/content/props.ts` names every piece of furniture (size in feet, front at the
   picture's bottom edge, how it plays). A block's wall, cover or bush item takes `prop` and `facing`.
   Add one there, run `npm run gen:placeholders`: it makes the labelled placeholder and
   `docs/art/PROPS.md`, the list of models to find.
-- Roofs ([D247]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight.
+- Roofs ([D253]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight.
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances
