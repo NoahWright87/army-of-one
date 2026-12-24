@@ -1,0 +1,73 @@
+import { Box3, Group, Mesh, Vector3 } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { SoldierSpriteRenderer } from '../src/render/soldier3d/sprite-renderer';
+import { SoldierRig } from '../src/render/soldier3d/rig';
+import { SPRITE_PX_PER_METER } from '../src/content/soldier-poses';
+import { propPixels } from '../src/content/props';
+import { recipes, source } from './prop-recipes';
+// Offline turn around the front ground edge. The frame origin stays at the standing anchor.
+function topple(renderer: SoldierSpriteRenderer, root: Group, depth: number, frames = 6) {
+  const hinge = new Group();
+  hinge.position.z = (depth - 5) / 2 / SPRITE_PX_PER_METER;
+  root.position.z = -hinge.position.z;
+  hinge.add(root);
+  const strip = document.createElement('canvas');
+  const side = 144;
+  strip.width = frames * side;
+  strip.height = side;
+  for (let i = 0; i < frames; i++) {
+    hinge.rotation.x = (Math.PI / 2) * (i / (frames - 1)) ** 2;
+    strip
+      .getContext('2d')!
+      .putImageData(renderer.thing({ canvas: side, pivot: [0, 0] }, hinge).bare, i * side, 0);
+  }
+  return strip.toDataURL();
+}
+async function bake() {
+  const renderer = new SoldierSpriteRenderer(await SoldierRig.load());
+  const loader = new GLTFLoader();
+  const output: Record<string, string> = {};
+  for (const key of Object.keys(recipes) as (keyof typeof recipes)[]) {
+    const { w, h } = propPixels(key);
+    const root = new Group();
+    for (const p of recipes[key]) {
+      const obj = (await loader.loadAsync('../assets/models/' + source(p.model))).scene;
+      obj.traverse((o) => {
+        if (o instanceof Mesh) {
+          o.userData.paint = {};
+          if (p.model.endsWith('_pillows')) o.material.color.set(0xa7b996);
+        }
+      });
+      const holder = new Group();
+      holder.add(obj);
+      obj.rotation.y += (p.turn * Math.PI) / 2;
+      const bounds = new Box3().setFromObject(obj);
+      const size = bounds.getSize(new Vector3());
+      obj.position.sub(bounds.min);
+      holder.scale.set(p.w / size.x, p.height / size.y, p.h / size.z);
+      holder.position.set(p.x - w / 2, p.base, p.y - h / 2);
+      root.add(holder);
+    }
+    // Leave room for the soldier lab's ink around the silhouette.
+    root.scale.set(
+      (1 - 5 / w) / SPRITE_PX_PER_METER,
+      1 / SPRITE_PX_PER_METER,
+      (1 - 5 / h) / SPRITE_PX_PER_METER,
+    );
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const side = Math.max(w, h);
+    canvas
+      .getContext('2d')!
+      .putImageData(
+        renderer.thing({ canvas: side, pivot: [0, 0] }, root).bare,
+        (w - side) / 2,
+        (h - side) / 2,
+      );
+    output[key] = canvas.toDataURL();
+    if (key === 'sofa' || key === 'armchair') output[key + '-topple'] = topple(renderer, root, h);
+  }
+  return output;
+}
+Object.assign(window, { bake });

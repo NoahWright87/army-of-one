@@ -24,7 +24,8 @@
     "gen": "tsx tools/gen-cli.ts",
     "arena": "tsx tools/arena-cli.ts",
     "bake:soldiers": "tsx tools/bake-soldiers.ts",
-    "render:soldiers": "tsx tools/render-soldiers.ts"
+    "render:soldiers": "tsx tools/render-soldiers.ts",
+    "render:props": "tsx tools/render-props.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

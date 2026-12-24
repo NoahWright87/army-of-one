@@ -1,4 +1,5 @@
 /** Painted cover, debris and fixed turrets: ?scene=gallery&props=1. */
+import { propPixels } from '../../content/props';
 import type { CoverDef, MapDef } from '../../sim/world/map';
 import type { WorldView } from '../../sim/view';
 import { terrainGalleryView } from './terrain-gallery';
@@ -32,18 +33,38 @@ const cover: CoverDef[] = materials.flatMap((material, i) => {
   ];
 });
 
+// Check baked furniture in the real cover renderer, including a quarter turn.
+for (const [i, prop] of (
+  ['sofa', 'bed', 'desk', 'meeting_table', 'pallet_stack', 'park_bench'] as const
+).entries()) {
+  const { w, h } = propPixels(prop);
+  const vertical = prop === 'desk';
+  cover.push({
+    id: prop,
+    prop,
+    material: 'furniture',
+    facing: vertical ? 0 : 90,
+    rect: {
+      x: 60 + i * 200,
+      y: 870 - (vertical ? w : h) / 2,
+      w: vertical ? h : w,
+      h: vertical ? w : h,
+    },
+  });
+}
+
 export const PROPS_GALLERY_MAP: MapDef = {
   id: 'props-gallery',
   nameKey: 'map.gallery.name',
   width: 1216,
-  height: 896,
+  height: 960,
   walls: [],
   water: [],
   spawnPoints: [],
   cover,
   ground: {
     cellSize: 64,
-    rows: Array.from({ length: 14 }, (_, y) => (y < 7 ? 'G' : 'C').repeat(19)),
+    rows: Array.from({ length: 15 }, (_, y) => (y < 7 ? 'G' : 'C').repeat(19)),
   },
 };
 export const PROPS_CAPTIONS = [
