@@ -1,4 +1,4 @@
-import { Box3, Group, Mesh, Vector3 } from 'three';
+import { Box3, Color, Group, Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { SoldierSpriteRenderer } from '../src/render/soldier3d/sprite-renderer';
 import { SoldierRig } from '../src/render/soldier3d/rig';
@@ -36,11 +36,16 @@ async function bake() {
         if (o instanceof Mesh) {
           o.userData.paint = {};
           if (p.model.endsWith('_pillows')) o.material.color.set(0xa7b996);
+          if (p.tint !== 0xffffff) {
+            o.material = o.material.clone();
+            o.material.color.multiply(new Color(p.tint));
+          }
         }
       });
       const holder = new Group();
       holder.add(obj);
       obj.rotation.y += (p.turn * Math.PI) / 2;
+      obj.rotateOnWorldAxis(new Vector3(1, 0, 0), (p.pitch * Math.PI) / 180);
       const bounds = new Box3().setFromObject(obj);
       const size = bounds.getSize(new Vector3());
       obj.position.sub(bounds.min);

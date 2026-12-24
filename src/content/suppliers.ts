@@ -10,4 +10,5 @@ export const suppliers = {
     url: 'https://kaylousberg.itch.io/',
     work: 'Furniture',
   },
+  kenney: { name: 'Kenney', url: 'https://kenney.nl/', work: 'Interiors, buildings & trucks' },
 };

@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { PNG } from 'pngjs';
@@ -35,5 +36,24 @@ it('ships one centered transparent sprite per recipe at the authored size', () =
     expect(alpha.includes(255), k).toBe(true);
     expect(alpha[0], k).toBe(0);
     expect(alpha[Math.floor(h / 2) * w + Math.floor(w / 2)], k).toBeGreaterThan(0);
+  }
+});
+
+it('records external buffers and textures beside each GLB', () => {
+  for (const asset of manifest) {
+    for (const path of asset.files.filter((f) => f.endsWith('.glb'))) {
+      const bytes = readFileSync(path);
+      // glTF 2.0 binary header followed by the JSON chunk.
+      expect(bytes.toString('ascii', 0, 4)).toBe('glTF');
+      expect(bytes.toString('ascii', 16, 20)).toBe('JSON');
+      const doc = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as {
+        images?: { uri?: string }[];
+        buffers?: { uri?: string }[];
+      };
+      for (const { uri } of [...(doc.images ?? []), ...(doc.buffers ?? [])]) {
+        if (uri && !uri.startsWith('data:'))
+          expect(asset.files, path).toContain(posix.join(posix.dirname(path), uri));
+      }
+    }
   }
 });
