@@ -2972,8 +2972,8 @@ export const NPC_LIFE = {
 
 /** [D256] The HQ overview board. */
 export const HQ_OVERVIEW = {
-  /** How far past the screen the board may run (× the fitted size) before it stops growing. */
-  maxOverflow: 3, // TUNE
+  /** Black border kept round the board, CSS px (the whole base always fits, like the campaign map). */
+  margin: 16, // TUNE
 } as const;
 
 export const CAMPAIGN_CAMERA = {

@@ -31,8 +31,7 @@ export function areaMap(area: HqArea): MapDef {
 const CSS = `
 .aoo-hq { position: fixed; inset: 0; background: #0d1014; color: #e7e9ec;
   font: 14px/1.4 system-ui, sans-serif; overflow: hidden; user-select: none; }
-.aoo-hq .stage { position: absolute; inset: var(--hq-head) 0 0 0; overflow: auto;
-  -webkit-overflow-scrolling: touch; }
+.aoo-hq .stage { position: absolute; inset: var(--hq-head) 0 0 0; overflow: hidden; }
 .aoo-hq canvas.board { display: block; cursor: pointer; touch-action: pan-x pan-y; }
 .aoo-hq { --hq-head: calc(64px + env(safe-area-inset-top)); }
 .aoo-hq header.logo { position: absolute; left: 0; right: 0; top: 0; height: var(--hq-head);
@@ -40,10 +39,6 @@ const CSS = `
   align-items: center; justify-content: center; background: #0d1014;
   border-bottom: 1px solid #262c33; }
 .aoo-hq header.logo img { height: 52px; max-width: calc(100% - 24px); object-fit: contain; }
-.aoo-hq .edge { position: absolute; top: 50%; transform: translateY(-50%); min-height: 44px;
-  padding: 0 12px; border-radius: 8px; border: 1px solid #39414a; background: #0d1014e8;
-  color: #e7e9ec; font: 800 13px system-ui, sans-serif; cursor: pointer; }
-.aoo-hq .edge.left { left: 8px; } .aoo-hq .edge.right { right: 8px; }
 .aoo-hq .info { position: absolute; right: 16px; bottom: 16px; width: min(320px, calc(100% - 32px));
   background: #161a1f; border: 1px solid #39414a; border-radius: 10px; padding: 14px 16px;
   box-shadow: 0 8px 30px #000a; box-sizing: border-box; }
@@ -83,15 +78,12 @@ function homeUrl(): string {
 }
 
 /**
- * Board scale (CSS px per world unit) for a `w` × `h` screen: fill it, like the campaign map. The
- * board may run past one side (the page scrolls), but never more than `HQ_OVERVIEW.maxOverflow`
- * times the screen, so a phone shows most of the base at once.
+ * Board scale (CSS px per world unit) for a `w` × `h` screen, like the campaign map: the whole
+ * board fits inside with a small black border (`HQ_OVERVIEW.margin`) and never scrolls.
  */
 export function boardScale(w: number, h: number): number {
-  const fitW = w / HQ_BOARD.w;
-  const fitH = h / HQ_BOARD.h;
-  const cover = Math.max(fitW, fitH);
-  return Math.min(cover, Math.min(fitW, fitH) * HQ_OVERVIEW.maxOverflow);
+  const m = HQ_OVERVIEW.margin * 2;
+  return Math.max(0.01, Math.min((w - m) / HQ_BOARD.w, (h - m) / HQ_BOARD.h));
 }
 
 /** Where `area`'s map lies on the board picture, for the campaign flight. */
@@ -149,14 +141,7 @@ export function startHqOverview(host: HTMLElement): void {
     b.addEventListener('click', () => pick(area));
     list.append(b);
   }
-  // Areas off the side of a phone's screen: a chip at that edge scrolls to them.
-  const edges = (['left', 'right'] as const).map((side) => {
-    const b = el('button', `edge ${side}`);
-    b.type = 'button';
-    b.hidden = true;
-    return b;
-  });
-  root.append(stage, title, ...edges, list, info);
+  root.append(stage, title, list, info);
   host.append(style, root);
 
   const maps = new Map(HQ_AREAS.map((a) => [a.id, areaMap(a)]));
@@ -165,21 +150,13 @@ export function startHqOverview(host: HTMLElement): void {
   let hover: HqArea | null = null;
 
   function layout(): void {
-    const first = !canvas.style.width;
-    const centre = {
-      x: (stage.scrollLeft + stage.clientWidth / 2) / Math.max(k, 1e-9),
-      y: (stage.scrollTop + stage.clientHeight / 2) / Math.max(k, 1e-9),
-    };
     k = boardScale(stage.clientWidth, stage.clientHeight);
     const w = HQ_BOARD.w * k;
     const h = HQ_BOARD.h * k;
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
-    // Centred when it fits; otherwise start on the middle of the base and keep the view on resize.
+    // Always fits: centred, with a black border.
     canvas.style.margin = `${Math.max(0, (stage.clientHeight - h) / 2)}px ${Math.max(0, (stage.clientWidth - w) / 2)}px`;
-    const at = first ? { x: HQ_BOARD.w / 2, y: HQ_BOARD.h / 2 } : centre;
-    stage.scrollLeft = at.x * k - stage.clientWidth / 2;
-    stage.scrollTop = at.y * k - stage.clientHeight / 2;
     const dpr = Math.min(2, devicePixelRatio || 1);
     for (const c of [canvas, terrain]) {
       c.width = Math.ceil(w * dpr);
@@ -196,39 +173,7 @@ export function startHqOverview(host: HTMLElement): void {
       t.restore();
     }
     paint();
-    updateEdges();
   }
-
-  /** Show a chip at each edge for the nearest area hidden past it. */
-  function updateEdges(): void {
-    const left = stage.scrollLeft / k;
-    const right = (stage.scrollLeft + stage.clientWidth) / k;
-    const [lb, rb] = edges as [HTMLButtonElement, HTMLButtonElement];
-    const off = (side: 'left' | 'right') =>
-      HQ_AREAS.filter((a) =>
-        side === 'left' ? a.rect.x + a.rect.w / 2 < left : a.rect.x + a.rect.w / 2 > right,
-      ).sort((a, b) => (side === 'left' ? b.rect.x - a.rect.x : a.rect.x - b.rect.x))[0];
-    for (const [b, side] of [
-      [lb, 'left'],
-      [rb, 'right'],
-    ] as const) {
-      const area = off(side);
-      b.hidden = !area;
-      if (!area) continue;
-      b.textContent =
-        side === 'left'
-          ? `◀ ${area.icon} ${str(area.shortKey)}`
-          : `${area.icon} ${str(area.shortKey)} ▶`;
-      b.onclick = () => {
-        stage.scrollTo({
-          left: (area.rect.x + area.rect.w / 2) * k - stage.clientWidth / 2,
-          behavior: 'smooth',
-        });
-        pick(area);
-      };
-    }
-  }
-  stage.addEventListener('scroll', updateEdges, { passive: true });
 
   /** The board: the terrain, each area's outline and name; the picked one glows. */
   function paint(): void {
