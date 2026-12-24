@@ -1,0 +1,34 @@
+{
+  "v": 4,
+  "id": "street-end",
+  "name": "End of a street",
+  "maxCount": 20,
+  "ground": [
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGG",
+    "RRRRRRRRRGGGGGG",
+    "RRRRRRRRRGGGGGG"
+  ],
+  "items": [
+    {"id":"entrance-1","kind":"entrance","at":[0.5,14],"priority":0,"arrival":{"kind":"road","width":2}},
+    {"id":"entrance-2","kind":"entrance","at":[7.5,0.5],"priority":0},
+    {"id":"tree_trunk-3","rect":[3.6875,3.6875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"tree_trunk-4","rect":[11.0875,5.6875,0.625,0.625],"priority":0,"prop":"tree_trunk","facing":90,"kind":"cover","material":"tree"},
+    {"id":"hedge-5","rect":[10.5,10.1,1,3],"priority":0,"prop":"hedge","facing":0,"kind":"bush"},
+    {"id":"trash_bins-6","rect":[2.4375,11.31875,1.125,0.5625],"priority":0,"prop":"trash_bins","facing":90,"kind":"cover","material":"furniture"},
+    {"id":"park_bench-7","rect":[6.65,11.15,1.5,0.5],"priority":0,"prop":"park_bench","facing":90,"kind":"cover","material":"furniture"},
+    {"id":"hedge-8","rect":[2.75,7.5,4.5,1],"priority":0,"prop":"hedge","facing":90,"kind":"bush"}
+  ],
+  "groups": []
+}

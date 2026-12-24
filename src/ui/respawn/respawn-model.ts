@@ -3,7 +3,7 @@
  * keyboard cycling, the scrubber's dimmed range. The DOM layer (respawn-screen.ts) only renders
  * what these functions return. No DOM, no sim knowledge beyond the shared contracts.
  */
-import { str, strDynamic } from '../../content/strings';
+import { str, strDynamic, type StringKey } from '../../content/strings';
 import type {
   CaptureChange,
   CaptureTruth,
@@ -22,7 +22,8 @@ import type {
 import { compareIds } from '../../sim/core/ids';
 import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
 import type { MapDef } from '../../sim/world/map';
-import { ROLES } from '../../content/roles';
+import { pickerRoster, roleDef } from '../../content/roles';
+import { arrivalOf, canArriveAs } from '../../sim/world/arrivals';
 import {
   availableAt,
   balanceAt,
@@ -524,6 +525,21 @@ export interface RoleMoney {
   reserves: number;
 }
 
+/**
+ * (PHASE25, [D212]) Why a role can't arrive at this option's spawn point: no vehicles by
+ * parachute, no Tank by boat. Null: it can (or it's a resume).
+ */
+export function roleCantArrive(
+  p: Pick<RespawnProps, 'map'>,
+  o: SpawnOption | null,
+  roleId: RoleId,
+): StringKey | null {
+  if (o?.kind !== 'new') return null;
+  const sp = p.map.spawnPoints.find((x) => x.id === o.spawnPointId);
+  if (!sp || canArriveAs(sp, roleId)) return null;
+  return arrivalOf(sp).kind === 'parachute' ? 'role.card.noAirdrop' : 'role.card.noLanding';
+}
+
 /** (PHASE14) A role not open in this mission ([D120]). */
 export function roleLocked(p: Pick<RespawnProps, 'roles'>, roleId: RoleId): boolean {
   return !!p.roles && !p.roles.includes(roleId);
@@ -533,10 +549,14 @@ export function roleLocked(p: Pick<RespawnProps, 'roles'>, roleId: RoleId): bool
  * Each role's price, and whether a new soldier at the selected option can afford it. A role
  * with campaign reserves left is free ([D117]).
  */
-export function roleMoney(o: SpawnOption | null, p: Pick<RespawnProps, 'economy'>): RoleMoney[] {
+export function roleMoney(
+  o: SpawnOption | null,
+  p: Pick<RespawnProps, 'economy' | 'roles'>,
+): RoleMoney[] {
   const l = shownEconomy(p);
   if (!l) return [];
-  return ROLES.map((r) => {
+  return pickerRoster(p.roles).map((id) => {
+    const r = roleDef(id);
     const cost = r.cost; // the economy is on here (shownEconomy)
     const reserves = reservesLeft(l, r.id);
     if (reserves > 0) {
@@ -560,7 +580,7 @@ export function roleMoney(o: SpawnOption | null, p: Pick<RespawnProps, 'economy'
 export function cantAffordText(
   o: SpawnOption | null,
   roleId: RoleId,
-  p: Pick<RespawnProps, 'economy'>,
+  p: Pick<RespawnProps, 'economy' | 'roles'>,
 ): string | null {
   const l = shownEconomy(p);
   if (!l || o?.kind !== 'new') return null;

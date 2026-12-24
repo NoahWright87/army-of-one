@@ -1,5 +1,5 @@
 /**
- * [D211] HQ stations: the furniture you use in the HQ areas (the campaign table, the mission
+ * [D256] HQ stations: the furniture you use in the HQ areas (the campaign table, the mission
  * table, the projector, the records and stats desks, the lab's terminal, the truck). They are a
  * map piece (`kind: 'station'` in the editor's Props tab), so the areas' maps are laid out by hand.
  * Each one you walk up to opens like a sign; the app fills in its text and buttons.

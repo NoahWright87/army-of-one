@@ -10,7 +10,8 @@
  *
  * Plain data + pure functions (no randomness: everything is hashed from the id).
  */
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, RoleId } from '../contracts/mission';
+import { lookRole } from './roles';
 
 export interface Rank {
   full: string;
@@ -32,7 +33,7 @@ export const RANKS = {
 export type RankId = keyof typeof RANKS;
 
 /** Ranks each role is drawn from (repeats weight the pick), like a real unit's make-up. */
-export const ROLE_RANKS: Record<RoleId, readonly RankId[]> = {
+export const ROLE_RANKS: Record<BaseRoleId, readonly RankId[]> = {
   rifleman: ['pvt', 'pvt', 'pvt', 'spc', 'cpl'],
   smg: ['pvt', 'pvt', 'spc'],
   scout: ['pvt', 'spc', 'cpl'],
@@ -45,6 +46,8 @@ export const ROLE_RANKS: Record<RoleId, readonly RankId[]> = {
   shield: ['sgt', 'ssg'],
   shotgun: ['pvt', 'cpl'],
   bazooka: ['spc', 'cpl'],
+  molotov: ['pvt', 'spc'],
+  flamethrower: ['cpl', 'sgt'],
   sidecar: ['pvt', 'cpl'],
   truck: ['cpl', 'sgt'],
   tank: ['sgt', 'lt', 'cpt'],
@@ -82,7 +85,7 @@ export function soldierIdentity(
   salt = '',
 ): SoldierIdentity {
   const h = hashString(salt + '|' + id);
-  const ranks = ROLE_RANKS[roleId] ?? ROLE_RANKS.rifleman;
+  const ranks = ROLE_RANKS[lookRole(roleId)] ?? ROLE_RANKS.rifleman;
   const rankId = ranks[(h >>> 16) % ranks.length]!;
   return { name: SURNAMES[h % SURNAMES.length]!, rank: RANKS[rankId] };
 }

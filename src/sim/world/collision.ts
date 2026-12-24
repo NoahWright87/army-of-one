@@ -1,6 +1,7 @@
 import type { Vec2 } from '../core/vec';
 import type { Rect } from './map';
 import { simPerf } from '../perf';
+import { wallGrid } from './rect-grid';
 
 /** Penetration resolution for a circle against an AABB. Returns the push-out vector (0,0 if none). */
 export function circleRectPush(center: Vec2, radius: number, r: Rect): Vec2 {
@@ -59,18 +60,35 @@ export function moveCircle(
   const y1 = Math.max(start.y, start.y + delta.y) + BROAD_SLACK;
   // Candidates: every rect within `radius` of the safe box [x0, x1] × [y0, y1].
   const cand: Rect[] = [];
-  for (const r of solids) {
-    if (
-      r.x - radius < x1 &&
-      r.x + r.w + radius > x0 &&
-      r.y - radius < y1 &&
-      r.y + r.h + radius > y0
-    )
-      cand.push(r);
-  }
+  const consider = (list: readonly Rect[]) => {
+    for (const r of list) {
+      if (
+        r.x - radius < x1 &&
+        r.x + r.w + radius > x0 &&
+        r.y - radius < y1 &&
+        r.y + r.h + radius > y0
+      )
+        cand.push(r);
+    }
+  };
+  // ([D254]) Of what never moves, only the squares round the move.
+  const parts = partsOf.get(solids);
+  if (parts) {
+    consider(wallGrid(parts.fixed).inBox(x0 - radius, y0 - radius, x1 + radius, y1 + radius));
+    consider(parts.rest);
+  } else consider(solids);
   const box = { x0, x1, y0, y1 };
   const res = moveCircleIn(start, delta, radius, cand, box);
   return res ?? moveCircleIn(start, delta, radius, solids, null)!;
+}
+
+const partsOf = new WeakMap<readonly Rect[], { fixed: readonly Rect[]; rest: readonly Rect[] }>();
+
+/** One list of solids that `moveCircle` can look up by place: what never moves, then the rest. */
+export function solidList(fixed: readonly Rect[], rest: readonly Rect[]): Rect[] {
+  const all = [...fixed, ...rest];
+  partsOf.set(all, { fixed, rest });
+  return all;
 }
 
 /** How far (beyond the move itself) the broadphase box reaches. */
@@ -126,48 +144,30 @@ function moveCircleIn(
  * misses. A ray starting inside the rect hits at 0.
  */
 export function rayRect(o: Vec2, d: Vec2, r: Rect): number | null {
-  let tMin = 0;
-  let tMax = Infinity;
-  const axes: [number, number, number, number][] = [
-    [o.x, d.x, r.x, r.x + r.w],
-    [o.y, d.y, r.y, r.y + r.h],
-  ];
-  for (const [p, dir, lo, hi] of axes) {
-    if (dir === 0) {
-      if (p < lo || p > hi) return null;
-      continue;
-    }
-    let t1 = (lo - p) / dir;
-    let t2 = (hi - p) / dir;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    tMin = Math.max(tMin, t1);
-    tMax = Math.min(tMax, t2);
-    if (tMin > tMax) return null;
-  }
-  return tMin;
+  return meetsRect(o, d, r) ? enters : null;
 }
 
 /** Where a ray (unit direction) enters and leaves `r`: [t0, t1], or null if it misses. */
 export function rayRectSpan(o: Vec2, d: Vec2, r: Rect): [number, number] | null {
-  let tMin = 0;
-  let tMax = Infinity;
-  const axes: [number, number, number, number][] = [
-    [o.x, d.x, r.x, r.x + r.w],
-    [o.y, d.y, r.y, r.y + r.h],
-  ];
-  for (const [p, dir, lo, hi] of axes) {
-    if (dir === 0) {
-      if (p < lo || p > hi) return null;
-      continue;
-    }
-    let t1 = (lo - p) / dir;
-    let t2 = (hi - p) / dir;
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    tMin = Math.max(tMin, t1);
-    tMax = Math.min(tMax, t2);
-    if (tMin > tMax) return null;
-  }
-  return [tMin, tMax];
+  return meetsRect(o, d, r) ? [enters, leaves] : null;
+}
+
+/** Of the last `meetsRect` that hit (asked thousands of times a tick: it allocates nothing). */
+let enters = 0;
+let leaves = 0;
+function meetsRect(o: Vec2, d: Vec2, r: Rect): boolean {
+  enters = 0;
+  leaves = Infinity;
+  return axis(o.x, d.x, r.x, r.x + r.w) && axis(o.y, d.y, r.y, r.y + r.h);
+}
+
+function axis(p: number, dir: number, lo: number, hi: number): boolean {
+  if (dir === 0) return p >= lo && p <= hi;
+  const a = (lo - p) / dir;
+  const b = (hi - p) / dir;
+  enters = Math.max(enters, Math.min(a, b));
+  leaves = Math.min(leaves, Math.max(a, b));
+  return enters <= leaves;
 }
 
 /**

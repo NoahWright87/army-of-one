@@ -1,6 +1,7 @@
+import type { PropKey } from '../../content/props';
 import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
-import type { RoleId } from '../../contracts/mission';
+import type { RoleId, RosterKey } from '../../contracts/mission';
 import type { ImageKey } from '../../content/assets';
 import type { Tuning } from '../../content/tuning';
 
@@ -30,13 +31,36 @@ export interface SpawnPointDef {
   capturePointId?: string;
   /** Enemy entrances omit player deployment markers. */
   team?: 'enemy';
-  /**
-   * (PHASE13-d) Where a new soldier runs in from during the lead-in countdown, ending here
-   * ([D112]): for show only, the sim never reads it. May start off the map.
-   */
-  approach?: Vec2[];
   /** Authored transport route. Its final waypoint is the vehicle's drop-off. */
   transport?: { kind: 'truck' | 'boat'; path: Vec2[]; gateId?: string };
+  /**
+   * (PHASE25, [D210]) How reinforcements arrive here. Absent: `transport` if set (road for a
+   * truck, beach for a boat), else a parachute drop. See `arrivalOf`.
+   */
+  arrival?: SpawnArrival;
+}
+
+/** (PHASE25, [D210]) The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat). */
+export type ArrivalKind = 'parachute' | 'run' | 'road' | 'beach';
+
+/** (PHASE25) An entrance's arrival settings. Times in seconds, lengths in world units. */
+export interface SpawnArrival {
+  kind: ArrivalKind;
+  /**
+   * The entry line, from where they come from to where it ends (not including the spawn point
+   * itself): trucks and boats drive it and stop at its last point; run-ins follow it, then on to
+   * the spawn. May start off the map. Absent: a straight line in from behind the spawn's facing
+   * (rides stop just short of the spawn).
+   */
+  path?: Vec2[];
+  /** Drop circle radius (parachute) or lane width (the rest). Absent: `ARRIVAL` defaults. */
+  width?: number;
+  /** Gap between new soldiers for parachutes and run-ins. Absent: `tuning.spawn.intervalSeconds`. */
+  intervalSeconds?: number;
+  /** [D211] Gap between rides (trucks, boats, vehicles driving in). */
+  vehicleGapSeconds?: number;
+  /** [D211] Gap between soldiers getting off one ride. */
+  disembarkSeconds?: number;
 }
 
 /** (05-a) Capture stages ([D11]): lower the enemy flag → neutral; raise ours → ours. */
@@ -172,9 +196,31 @@ export interface CoverDef {
   lobbed?: number;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
+  /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
+  prop?: PropKey;
+  facing?: number;
 }
 
-export type CoverMaterial = 'fence' | 'sandbags' | 'halfWall' | 'window' | 'bunkerWindow' | 'crate';
+export interface PropPicture {
+  prop: PropKey;
+  rect: Rect;
+  /** Where its front points, degrees clockwise from east. */
+  facing: number;
+}
+
+export type CoverMaterial =
+  | 'fence'
+  | 'sandbags'
+  | 'halfWall'
+  | 'window'
+  | 'bunkerWindow'
+  | 'crate'
+  /** (PHASE26, [D226]) Oil drums: cover until something sets them off. */
+  | 'drum'
+  /** ([D251]) Neighborhoods: wooden pickets, tree trunks, household furniture. */
+  | 'picketFence'
+  | 'tree'
+  | 'furniture';
 
 export interface ConcealmentArea {
   id: string;
@@ -211,6 +257,8 @@ export interface SquadDef {
   team?: 'player';
   /** (PHASE17) AI skill on top of `tuning.ai` (the arena's HUMAN / CPU presets). */
   skill?: Partial<Tuning['ai']>;
+  /** Arena squad uses the player autopilot's tactical policy. */
+  autopilot?: boolean;
   /** (PHASE18) Members never move from their posts: they turn, aim and fire (a gun nest). */
   hold?: true;
   /**
@@ -234,8 +282,10 @@ export interface LadderDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
-  /** [D211] HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
+  /** [D256] HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
   stations?: { id: string; station: string; rect: Rect }[];
+  /** ([D251]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
+  props?: PropPicture[];
   ladders?: LadderDef[];
   /** Walkable elevated surfaces, with a movement-only barrier at their perimeter. */
   raisedGround?: Rect[];
@@ -296,7 +346,7 @@ export interface MapDef {
      * (PHASE14) Campaign reserves ([D117]): free spawns per role. The first ones of a role to
      * spawn (by tick) cost nothing.
      */
-    reserves?: Partial<Record<RoleId, number>>;
+    reserves?: Partial<Record<RosterKey, number>>;
   };
   /** (PHASE17) The mission is also won by killing every enemy soldier ([D139]). */
   winByKillAll?: boolean;

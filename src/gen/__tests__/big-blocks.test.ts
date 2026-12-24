@@ -171,7 +171,7 @@ describe('big blocks (PHASE22)', () => {
       }
       expect(checked).toBeGreaterThan(0);
     }
-  });
+  }, 30_000); // two whole boards
 
   it('play as one block in a random level: one squad, the lever still opens its gate', () => {
     const level = generateLevel([...OFFICIAL_BLOCKS, base('big-base', 1)], {

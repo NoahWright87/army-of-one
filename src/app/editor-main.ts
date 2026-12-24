@@ -54,7 +54,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   // The old scenario editor's single draft joins My blocks & scenarios (once).
   if (migrateScenarioDraft(lib)) writeLibrary(lib);
   // (2026-12, [D209]) Official arena maps open like official blocks.
-  // [D211] The HQ areas' maps too.
+  // [D256] The HQ areas' maps too.
   const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS, ...OFFICIAL_HQ];
   const officialIds = new Set(OFFICIAL.map((b) => b.id));
   const official = (id: string) => OFFICIAL.find((b) => b.id === id);

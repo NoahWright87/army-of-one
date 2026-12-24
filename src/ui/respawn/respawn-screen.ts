@@ -11,7 +11,7 @@
  *   screen.destroy();
  */
 import { str, type StringKey } from '../../content/strings';
-import { DEFAULT_ROLE, ROLES, isRoleId, roleDef } from '../../content/roles';
+import { DEFAULT_ROLE, isRoleId, pickerRoster, roleDef } from '../../content/roles';
 import type {
   RoleId,
   LaneChange,
@@ -46,6 +46,7 @@ import {
   type RespawnUpdate,
   moneyTip,
   optionMoney,
+  roleCantArrive,
   roleLocked,
   roleMoney,
   shownEconomy,
@@ -244,6 +245,7 @@ export class RespawnScreen {
   pickRole(roleId: RoleId): void {
     this.previewId = null;
     if (roleLocked(this.props, roleId)) return; // (PHASE14) [D120]
+    if (roleCantArrive(this.props, this.selectedOption(), roleId)) return; // (PHASE25) [D212]
     this.props = { ...this.props, roleId };
     this.props.onRole?.(roleId);
     this.renderOptions();
@@ -410,10 +412,13 @@ export class RespawnScreen {
       if (t && (t.closest('input, select, textarea') || t.closest('.aoo-settings'))) return;
       const n = Number(e.key);
       // (PHASE24) 1–9, then 0 for the tenth role.
-      const role = Number.isInteger(n) && e.key.length === 1 ? ROLES[(n + 9) % 10] : undefined;
+      const role =
+        Number.isInteger(n) && e.key.length === 1
+          ? pickerRoster(this.props.roles)[(n + 9) % 10]
+          : undefined;
       if (role) {
         e.preventDefault();
-        this.pickRole(role.id);
+        this.pickRole(role);
       }
     };
     window.addEventListener('keydown', onRoleKey);
@@ -752,12 +757,14 @@ export class RespawnScreen {
     if (locked) this.toggleRoleMenu(false);
     if (this.roleMenu.hidden) return;
     const avail = o ? optionMoney(o, this.props) : null;
-    const items = ROLES.map((r, i) => {
+    const items = pickerRoster(this.props.roles).map((id, i) => {
+      const r = roleDef(id);
       const rm = money.find((x) => x.roleId === r.id);
       const shut = roleLocked(this.props, r.id); // (PHASE14) [D120]
-      const off = shut || (!!rm && !rm.affordable);
+      const away = roleCantArrive(this.props, o, r.id); // (PHASE25) [D212]
+      const off = shut || !!away || (!!rm && !rm.affordable);
       const sel = r.id === (this.previewId ?? roleId);
-      const tip = shut ? str('respawn.roleLocked') : str(r.blurbKey);
+      const tip = shut ? str('respawn.roleLocked') : away ? str(away) : str(r.blurbKey);
       return (
         `<button type="button" class="rs-rm-item${sel ? ' sel' : ''}${off ? ' poor off' : ''}" data-role="${esc(r.id)}"` +
         ` title="${esc(tip)}">` +
@@ -784,6 +791,8 @@ export class RespawnScreen {
     const id = this.previewId;
     if (!id || this.roleMenu.hidden) return null;
     if (roleLocked(this.props, id)) return 'role.card.locked';
+    const away = roleCantArrive(this.props, this.selectedOption(), id);
+    if (away) return away;
     const rm = roleMoney(this.selectedOption(), this.props).find((x) => x.roleId === id);
     return rm && !rm.affordable ? 'role.card.tooPricey' : null;
   }

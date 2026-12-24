@@ -1,5 +1,5 @@
 /**
- * The HQ overview ([D210], [D211]): the landing page is one military base seen from far above,
+ * The HQ overview ([D255], [D256]): the landing page is one military base seen from far above,
  * like the campaign map. Each area is its own map, laid side by side with roads between:
  *
  *    ┌──────────┐  ┌─────────────────┐  ┌──────────┐

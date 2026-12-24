@@ -229,6 +229,42 @@ describe('BarkDirector', () => {
     });
   });
 
+  describe('reloading ([D235])', () => {
+    const v = view(
+      [sol('me', 0, 0), sol('mate', 900, 0), sol('e', 1200, 0, { role: 'enemy' })],
+      [
+        { kind: 'reloading', tick: 0, by: 'me', empty: true },
+        { kind: 'reloading', tick: 0, by: 'mate', empty: true },
+      ],
+    );
+    const fight = view(v.soldiers as SoldierView[], [
+      { kind: 'nearMiss', tick: 0, target: 'e', by: 'me' } as unknown as SimEvent,
+      { kind: 'damaged', tick: 0, target: 'e', amount: 1, by: 'me' } as SimEvent,
+      ...v.events,
+    ]);
+    const said = (d: BarkDirector, x: WorldView, ms: number, more: Partial<BarkFrame> = {}) =>
+      d
+        .step(frame(x, ms, { liveId: 'me', ...more }))
+        .filter((r) => r.category === 'reloadEmpty')
+        .map((r) => r.speakerId);
+
+    it('your soldier says so nearly every time, even in a fight with the screen full', () => {
+      const d = director(() => 0.85);
+      expect(said(d, v, 0)).toEqual(['me']); // the mate's chance is much lower
+      expect(said(d, fight, 4000, { activeLines: 9 })).toEqual(['me']);
+      expect(said(d, fight, 8000)).toEqual(['me']);
+      expect(said(d, v, 12000, { isSpeaking: (id) => id === 'me' })).toEqual([]);
+    });
+
+    it('others keep to the usual spacing', () => {
+      const d = director(() => 0);
+      expect(said(d, v, 0)).toContain('mate');
+      expect(said(d, v, 3000)).toEqual(['me']);
+      expect(said(d, v, 20000)).toContain('mate');
+      expect(said(d, v, 40000, { activeLines: 9 })).toEqual(['me']);
+    });
+  });
+
   describe('more chatter (PHASE21)', () => {
     it('a friend nearby says someone is hit; the one hit and the player do not', () => {
       const d = director();

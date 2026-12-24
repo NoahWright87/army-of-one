@@ -5,11 +5,13 @@
  * PHASE01 implements soldiers. The other entity views are defined now so PHASE02-b can render
  * them while PHASE02-a implements them. Changes should be additive.
  */
+import type { VariantId } from '../content/loadouts';
 import type { Tick } from './core/time';
 import type { BridgeState, SimEvent } from './events';
 import type { CaptureStage, Rect } from './world/map';
 import type { CoverArc } from './world/cover';
 import type { SightSettings, SmokeView } from './world/concealment';
+import type { FireView } from './world/fire-view';
 import type { RoleId } from '../contracts/mission';
 
 /** (PHASE20) What the live soldier's stance and weapon icons show ([D160]). */
@@ -36,9 +38,21 @@ export interface LoadoutView {
     | 'rocket'
     | 'cannon'
     | 'sandbags'
-    | 'mortar';
+    | 'mortar'
+    | 'molotov'
+    | 'flame';
   /** Time left until it can fire again, 0..1 (1 = just fired); absent when ready. */
   cooldown?: number;
+  /** (PHASE27) Rounds in the magazine and its size; absent: this weapon has none. */
+  rounds?: { left: number; size: number };
+  /** (PHASE27) Reloading the magazine: 0..1; absent otherwise. */
+  reloading?: number;
+  /** (PHASE27) Carries frag grenades: 0 ready … 1 just thrown. */
+  frag?: number;
+  /** ([D234]) Carries Molotovs: the same. */
+  molotov?: number;
+  /** ([D233]) The gun in hand is this variant (its name). */
+  variant?: VariantId | 'lightCannon';
   /** Swapping weapons: 0..1; absent otherwise. */
   swapping?: number;
   /** The weapon button swaps guns (a Sniper's), or an Engineer's gun and sandbags. */
@@ -77,7 +91,13 @@ export interface SoldierView {
   /** Presentation only: corpse falls along this direction, away from the lethal hit. */
   deathDirection?: number;
   deathTick?: Tick;
-  blastRemains?: { tick: Tick; direction: number; force?: number; severity?: 1 | 2 | 3 };
+  blastRemains?: {
+    tick: Tick;
+    direction: number;
+    force?: number;
+    severity?: 1 | 2 | 3;
+    havoc?: number;
+  };
   /** (07-c) Role ([D36]); absent = 'rifleman'. */
   roleId?: RoleId;
   /**
@@ -87,6 +107,16 @@ export interface SoldierView {
   alert?: 1 | 2 | 3;
   /** (PHASE24, [D185]) A Medic's aura is healing it right now (a faint ring and pluses). */
   healing?: boolean;
+  /** (PHASE26) On fire, 0..1; absent: not. */
+  burning?: number;
+  /** Lying down, or on the way there (any soldier; presentation only). */
+  prone?: true;
+  /** (PHASE28) Any soldier, for his pose: braced on cover, or a Machine Gunner set up. */
+  kneeling?: true;
+  /** His own gun is put away for the sidearm (any soldier; presentation only). */
+  sidearm?: true;
+  /** Changing magazines: 0..1 (any soldier but an echo, whose reload is only an event). */
+  reloading?: number;
   /** (07-c) Grenadier winding up a throw: 0..1 of the ring ([D37]). */
   windup?: number;
   /** (07-c) While winding up: the aimed throw distance (where the ring's throw would land). */
@@ -97,7 +127,9 @@ export interface SoldierView {
    * (PHASE12-a) Live soldier: the weapon in hand now (a Sniper's pistol or rifle, [D59]). The
    * camera looks further ahead with the rifle up; auto-aim uses its reach.
    */
-  gun?: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell';
+  gun?: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun' | 'rocket' | 'shell' | 'flame';
+  /** Live gun's full-damage reach in its current direction, including stance and cover. */
+  maxDamageRange?: number;
   /** (PHASE12-b) A vehicle's turret angle (its `facing` is the hull) ([D63]). */
   turret?: number;
   /** (07-c) Live Machine Gunner: mount progress 0..1 while braced on cover ([D40]). */
@@ -143,6 +175,8 @@ export interface GrenadeView {
   z: number;
   /** 0 at the throw … 1 when it explodes. */
   fuse: number;
+  /** (PHASE26) A Molotov, its rag alight. */
+  molotov?: true;
 }
 
 export type TurretState = 'idle' | 'tracking' | 'windup' | 'destroyed';
@@ -281,6 +315,8 @@ export interface WorldView {
   tick: Tick;
   soldiers: SoldierView[];
   smoke?: SmokeView[];
+  /** (PHASE26) What's burning, and what has burnt away. Absent: nothing ever did. */
+  fire?: FireView;
   /** Same sight settings used by the simulation, for views without access to tuning. */
   sight?: SightSettings;
   turrets: TurretView[];
@@ -309,6 +345,11 @@ export interface WorldView {
     by?: string;
     weapon?: string;
   }[];
+  /**
+   * (PHASE26) Burning fuel in the air: `flown` is how far along its flight it is (0..1); `splash`
+   * is a broken Molotov's (it arcs), the rest a Flamethrower's stream. Absent: none.
+   */
+  fireGlobs?: { id: string; x: number; y: number; flown: number; splash?: true }[];
   /** (PHASE12-b) Ids of destroyed cover pieces ([Q40]). */
   coverDestroyed?: string[];
   /**

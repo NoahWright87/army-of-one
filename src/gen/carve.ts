@@ -57,23 +57,42 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
       if (isGroundKind(g) && GROUND[g].passable) open[y * w + x] = 1;
     }
   }
-  // Placed walls and cover block too (cover stops movement like a wall, [D32]).
-  for (let br = 0; br < rows; br++) {
-    for (let bc = 0; bc < cols; bc++) {
-      for (const it of grid[br]![bc]!.placed.items) {
-        if ((it.kind !== 'wall' && it.kind !== 'cover') || !isRectItem(it)) continue;
-        const [x0, y0, ww, hh] = it.rect;
-        for (let y = Math.floor(y0); y < Math.ceil(y0 + hh); y++) {
-          for (let x = Math.floor(x0); x < Math.ceil(x0 + ww); x++) {
-            // (PHASE22) A big block's slice may hang a wall over the next slot: board coords.
-            const gx = bc * n + x;
-            const gy = br * n + y;
-            if (gx >= 0 && gy >= 0 && gx < w && gy < h) open[gy * w + gx] = 0;
+  // Placed walls and cover block too (cover stops movement like a wall, [D32]). Outdoors anything
+  // touching a tile closes it. Under a roof ([D249]) rooms and doors are finer than tiles, so a
+  // tile closes only when solids fill most of it: every room of a building counts as joined on
+  // (`buildings.test.ts` walks into each one).
+  const indoors = new Uint8Array(w * h);
+  const filled = new Float32Array(w * h);
+  /** Each board tile a slice's item touches, with the share of the tile it covers. */
+  const eachTile = (kinds: readonly string[], visit: (i: number, share: number) => void) => {
+    for (let br = 0; br < rows; br++) {
+      for (let bc = 0; bc < cols; bc++) {
+        for (const it of grid[br]![bc]!.placed.items) {
+          if (!kinds.includes(it.kind) || !isRectItem(it)) continue;
+          const [x0, y0, ww, hh] = it.rect;
+          for (let y = Math.floor(y0); y < Math.ceil(y0 + hh); y++) {
+            for (let x = Math.floor(x0); x < Math.ceil(x0 + ww); x++) {
+              // (PHASE22) A big block's slice may hang a wall over the next slot: board coords.
+              const gx = bc * n + x;
+              const gy = br * n + y;
+              if (gx < 0 || gy < 0 || gx >= w || gy >= h) continue;
+              const cover =
+                (Math.min(x0 + ww, x + 1) - Math.max(x0, x)) *
+                (Math.min(y0 + hh, y + 1) - Math.max(y0, y));
+              visit(gy * w + gx, cover);
+            }
           }
         }
       }
     }
-  }
+  };
+  eachTile(['roof'], (i, share) => {
+    if (share > 0.5) indoors[i] = 1;
+  });
+  eachTile(['wall', 'cover'], (i, share) => {
+    filled[i]! += share;
+    if (!indoors[i] || filled[i]! > 0.5) open[i] = 0;
+  });
   // (PHASE23) Near a block's entrance: where seams (ways between levels) go ([D171]).
   const entrance = new Uint8Array(w * h);
   const reach = BLOCK_TUNING.carve.entranceReach;
@@ -91,24 +110,29 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
       }
     }
   }
-  // Joined to the start: flood from the walkable south edge.
+  // Joined to the start: flood from the walkable south edge. An island that only touches that
+  // edge isn't (you couldn't leave it); `bridgeIslands` may still join it.
   const walk = new Uint8Array(w * h);
-  const queue: number[] = [];
+  const parts: number[][] = [];
   for (let x = 0; x < w; x++) {
     const i = (h - 1) * w + x;
-    if (open[i]) {
-      walk[i] = 1;
-      queue.push(i);
-    }
-  }
-  for (let head = 0; head < queue.length; head++) {
-    const i = queue[head]!;
-    for (const j of neighbours4(i, w, h)) {
-      if (open[j] && !walk[j]) {
-        walk[j] = 1;
-        queue.push(j);
+    if (!open[i] || walk[i]) continue;
+    const part = [i];
+    walk[i] = 1;
+    for (const at of part) {
+      for (const j of neighbours4(at, w, h)) {
+        if (open[j] && !walk[j]) {
+          walk[j] = 1;
+          part.push(j);
+        }
       }
     }
+    parts.push(part);
+  }
+  const mainland = Math.max(0, ...parts.map((p) => p.length));
+  for (const part of parts) {
+    if (part.length === mainland) continue;
+    for (const i of part) walk[i] = 0;
   }
   return { w, h, ground, walk, open, entrance };
 }

@@ -486,8 +486,8 @@ objectives.
 - **[D107] Campaign battles keep the board's orientation (owner, 2026-11-23).** Attack zooms into
   toward the opening spawn while battle loads. Flat tiles and textured terrain stay aligned while
   the detail fades in. Back to the campaign ends the replay and reverses the zoom from its current
-  view. An active campaign battle saved under the earlier screen-fitting rule keeps its recorded
-  orientation. The map fills the screen, with Attack or Resume above the selected territory.
+  view. (Owner, 2026-12:) maps never rotate, not even in the world playtester; the rotation code is
+  gone, and old saves with a rotated (`-r<q>`) mission id are dropped. The map fills the screen, with Attack or Resume above the selected territory.
   Level symbols are explained by the info button. Campaign management is under the gear.
 - **[D108] Every exit is an objective; entries are spawns.** A crossing into ground you don't hold
   is a capture point, and the level is won when every one is ours. A crossing from ground you hold
@@ -563,7 +563,7 @@ strength and surviving soldiers carry over, and the world map tells the story be
   Each level's enemy budget moves from its own starting budget toward its full budget as it
   grows, so late levels are full. Replaces `budgetGrowthPerLevel` (per level taken). Quick wins
   mean weaker enemies later.
-- **[D120] Starting roster: Rifleman, Grenadier, Machine Gunner and Shield.** The other roles
+- **[D120] (Superseded by [D227].) Starting roster: Rifleman, Grenadier, Machine Gunner and Shield.** The other roles
   (Sniper, Shotgunner, Bazooka, Gun truck, Tank) are unlocked by taking levels that offer them.
   Every role must be unlockable in every world.
 - **[D121] Level tags stay simple.** Enemies are all budget based, so the only threat tag is
@@ -658,7 +658,7 @@ buy. The echo loop only matters when one soldier can't win alone.
 - **[D140] The objective HUD is icons.** A row of flags that turn green when taken, and a 🪖×N
   counter of enemies left that becomes single helmets once ~10 are left. Glanceable while
   fighting; less text everywhere.
-- **[D141] Tech points buy roles.** A secondary currency, a reward for taking a level (more for
+- **[D141] (Role buying superseded by [D230].) Tech points buy roles.** A secondary currency, a reward for taking a level (more for
   dead ends and harder levels). On the world map, the roles you don't have are greyed icons you
   buy with tech points. Replaces level unlocks ([D120]'s unlocks, [D121]'s "Unlocks:" tag).
   Money carries over in full; it must be worth spending (every soldier worth its cost; the free
@@ -876,8 +876,13 @@ like one, built from in-world text. Short, glanceable, never in the way of the a
     (`aoo:auto-stance`, `aoo:auto-weapon`). Auto is the old behaviour: still by cover (a Sniper
     anywhere) settles in, moving lets go; the Sniper carries the rifle while settled. The AI and
     scripted inputs are auto for now.
-  - **Touch**: braced or deployed can't walk, so the first finger is the reticle (aims, fires while
-    held) and swings across the cover when you settle; the stance icon is how you leave.
+  - **Touch, twin sticks** (owner, 2026-12): walking lets go of braced and deployed, like on a
+    keyboard, but "only if you tilt it significantly" (`TWIN.walkOffTilt`); a slighter tilt does
+    nothing. Also in auto, and in the HQ, so walking away from a sign closes it.
+  - **Touch, the older one-finger schemes**: braced or deployed can't walk, so the first finger is
+    the reticle (aims, fires while held) and swings across the cover when you settle; the stance
+    icon is how you leave. In auto (the icon does nothing) and in the HQ (an open sign hides it)
+    a real push of the stick lets go there too.
   - Echoes replay the stance (a `stance` action in the recording) so range and who-hits-whom match.
 - **[D161] Enemies sense, they don't read minds** (owner, 2026-11): "It's like shooting at
   Spider-Man: they dodge before anybody realistically could react." Reacting to a bullet isn't
@@ -1229,7 +1234,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   saved ones are listed in the arena as *My arena maps*. Ones the owner hands over go in
   `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
 
-- **[D210] The HQ is an overview of areas you zoom into** (owner, 2026-12). `/` lands on the
+- **[D255] The HQ is an overview of areas you zoom into** (owner, 2026-12). `/` lands on the
   title and a board of the base's real maps, drawn like the campaign map (you see each map's
   outline before going in), split into areas: **Basic training**, the **Firing range**, the
   **Command post** (indoor HQ: launch skirmishes and campaigns) and the **Workshop** (map editor).
@@ -1238,9 +1243,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   first frame lines up with the board), and "← HQ" flies back out. The first
   visit still goes straight to basic training. Areas are data (`src/content/hq-areas.ts`); the page
   is `src/app/hq-main.ts`. For now the range and the command post are two entrances of the PHASE18
-  HQ map; [D211] replaced that with one map per area.
+  HQ map; [D256] replaced that with one map per area.
 
-- **[D211] The HQ is one base of five maps** (owner, 2026-12; answers [Q74]). The overview board
+- **[D256] The HQ is one base of five maps** (owner, 2026-12). The overview board
   is one military base, with roads between its areas: **Basic Training** (left, tall), the
   **Firing Range** (right, tall), and down the middle **Mission Command**, **Records** and the
   **R&D Lab**. Each area is its own map, and you swap maps by going back to the board. The maps
@@ -1267,6 +1272,214 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     phone it scrolls sideways, and a chip at the edge points to the areas off screen.
   - Ladder ends must sit clear of raised edges; the editor's problem list says so.
   - The PHASE18 walk-around HQ stays reachable at `?scene=hub&old=1`.
+
+## Arrivals (owner session 2026-12, PHASE25)
+
+- **[D210] Entrances say how reinforcements arrive** (owner, 2026-12). Each entrance in the map
+  editor has a type: **parachute** (the default), **run in**, **road** or **beach landing**, an
+  **entry line** (where they come from; it may run off the block, which means the map's edge, not
+  enemy ground) and a **width** (the drop circle's radius for parachutes, the lane's width
+  otherwise). Campaign spawns are the blocks' entrances with these settings; a captured exit
+  uses the settings of the entrance it sits on. Supersedes [D112]'s "parachute when there is no
+  authored entrance": the unlocks it describes (supply door, AA, beachhead) stay as built on
+  mission 5 and are not extended here. The old **objective** item is retired: capture points
+  make spawns; destroyable objectives come later.
+- **[D211] Rides run on two gaps** (owner, 2026-12). Each entrance has a **vehicle gap** (between
+  trucks, boats and vehicles driving in) and a **disembark gap** (between soldiers getting off
+  one ride). A soldier joins the earliest ride that still has a seat, filling it front to back;
+  otherwise a new ride comes at the next vehicle slot. Example (2 s, 0.5 s): a Tank at 0:00; a
+  soldier → truck at 0:02, off at 0:02; another → same truck, off 0:02.5; a sidecar at 0:04;
+  another soldier → the same truck, off 0:03. A ride leaves after its last seat's turn, filled
+  or not. Echoes never move: new soldiers fit around them. The plain spawn gap stays per
+  entrance (default as before) for parachutes and run-ins.
+- **[D212] Who can arrive how** (owner, 2026-12). Parachute: infantry only; vehicles are greyed
+  out there ("Not available for airdrop"). Run in: soldiers on foot, vehicles drive themselves.
+  Road: soldiers by truck (4 seats), vehicles drive themselves. Beach: soldiers by boat (6
+  seats); a Gun truck or sidecar takes a boat to itself; a Tank can't land by boat. Control
+  starts when the soldier is off the ride (or lands, or ends the run).
+- **[D213] Arrivals spread out** (owner, 2026-12). Soldiers no longer all appear on one spot:
+  parachutists land around the drop circle, run-ins and vehicles spread across the lane, and
+  each new boat lands at its own place along the beach, then backs out.
+- **[D214] Spread in a planned order** (owner, 2026-12). Spots are taken in a fixed order that
+  jumps back and forth across the width (a 10-wide beach: 0, 7, 4, 1, 8, …), so it looks random
+  but two arrivals close in time never share a spot and replays always match.
+- **[D215] No enemy reinforcements** (owner, 2026-12). Arrival rules are for the player's side;
+  battles don't respawn enemies (the HQ drill is a demo that will go).
+
+## Twin-stick touch aiming (owner, 2026-12, issue #79)
+
+- **[D216] Twin sticks are the default touch scheme** (owner, 2026-12). An option (F2 →
+  Controls → Touch aiming: **Twin sticks**, the default; tap mode ([D158]) and the old aim stick
+  stay as choices). The move stick floats on the left; the aim stick floats to a touch near the
+  bottom-right corner. Inner ring: aim (the camera follows) without firing; outer ring: fire;
+  a quick tap: one shot at the auto-aim target; letting go hands back to auto-aim. Auto-aim no
+  longer fires by itself by default (`input.autoFire` defaults to "while you hold fire").
+  Sprint and fire: whichever you started last wins (input-side, so [D49]'s "no firing while
+  sprinting" still holds in the sim).
+  A tap with an automatic gun fires a **burst** (owner: "so that quickly tapping lets you shoot
+  quickly without needing one tap per shot"): 3 shots for the SMG, 5 for MGs (Machine Gunner,
+  Gun truck, sidecar), `TAP_BURST` in `src/content/touch.ts`; a tap mid-burst adds another.
+- **[D244] The aim stick always shows, faintly, and is as big as the move stick** (owner, 2026-12:
+  "so you have a good idea of where to tap 'fire'"; "larger so we can aim more gradually"). It rests
+  bottom right; a touch near it still centres it on the thumb. As big as the move stick with
+  its sprint ring (it was a third smaller). Hidden in scope mode.
+- **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12):
+  "assume that'll change. We're laying the foundations." One button per throwable
+  (`THROWABLES` in `src/content/touch.ts`) above the aim stick: drag to aim (the camera centres
+  on you and zooms out to the throw range; the target is clamped to it), release to throw; a
+  tap throws at the auto-aim target, else along the last throw, else straight ahead (half the
+  range out, the way the soldier faces; owner, was [Q74]). Unlimited, with a cooldown
+  (the weapon's reload, [D159]) shown as a dial on the button.
+- **[D218] The scope (👁️) is its own button, by the weapon icon** (owner, 2026-12). Sniper and
+  Mortar (the Mortar keeps its pistol off the scope). Pressing it settles the soldier (prone,
+  or set up; next to cover a Sniper braces, also still) and takes the rifle; the sticks go;
+  dragging the field moves the reticle (relative drag) and a tap fires at it. Pressing it again
+  stands up and brings the sticks back. Through a Sniper's scope everything outside a cone from
+  the soldier is dimmed; the cone is as wide as a circle round the reticle (a fixed world size
+  per scope, `SCOPE_RADIUS`, so it narrows the farther you aim) and runs on past it to the edge of
+  the view (owner: through the magnification you see down the line, not round it).
+  Outside the cone is also **blurred** (owner: "an option that can be disabled on poorly
+  performing devices"): F2 → Display → "Blur outside the sniper scope", on by default, WebGL
+  only. It turns itself off for the session if the frame rate stays under
+  `SCOPE_LOOK.blurMinFps` while scoped. It's one extra filter pass over the camera's picture
+  (blurred copy, masked to outside the cone), not a second draw of the world.
+
+## Fog of war (owner, 2026-12)
+
+- **[D219] You only see what your soldiers see** (owner, 2026-12: "right now you can see through
+  walls and around corners"). While you play:
+  - A 50° cone in front of you, out to your sight range, is **clear**. A 90° cone reaching 20%
+    further is **dim** (40% dark): the corner of your eye, and the distance.
+  - What an **ally** sees is dim too, and so is the ground within 1.5 m of any of our soldiers.
+  - Ground seen before but not now is **80% dark**: terrain, buildings, turrets, bodies and mines
+    show; living enemies and moving vehicles don't. Ground never seen is **black**.
+  - Walls, closed gates, raised bridges and wrecks block sight; partial cover cuts it ([D33]);
+    bushes, smoke, mist, fog, rain and snow shorten it. The sight range is the class's sight, and
+    never less than its weapon's range.
+  - The minimap's enemies and touch auto-aim follow the same rule. What earlier lives saw stays
+    known. Basic training's painted instructions, chevrons and signs stay lit.
+  - **Picking a spawn has fog too** (owner, 2026-12: "as is you can see *everything* before
+    spawning"). It shows what our recorded soldiers see at the moment on the timeline (dim), what
+    they ever saw (80% dark), and a small lit patch at each starting spawn; the rest is black.
+  - Replays, the arena and the HQ have no fog.
+  - Numbers: `tuning.vision` (what is seen), `src/content/fog.ts` (how it looks). F2 → Display →
+    "Fog of war" turns the display off; it doesn't change what enemies see.
+- **[D220] Enemies see the same way** (owner, 2026-12: "if a soldier is facing east, I should be
+  able to sneak up from the west and surprise him"). Same cones, same walls. Something at the
+  dim edge takes them twice as long to react to, they lose you once you're behind a wall, and
+  only noise ([D161]), a hit, a near miss or coming within 1.5 m gives you away from behind.
+- **[D221] Enemy infantry turn fast, not instantly** (owner, 2026-12: "right now an enemy facing
+  due east can suddenly face west"). 360° a second (`ai.turnDegreesPerSecond`), so half a second
+  to turn right round; they don't shoot until they're round, and their sight turns with them.
+  The same for AI soldiers on our side in the arena. Vehicles and set-up machine guns and
+  snipers keep their own turn speeds. A sleeping guard looks the way the map put it (it used to
+  face east). Your own soldier still turns at once: aiming follows the mouse or stick.
+
+- **[D242] The fog is soft and comes back slowly** (owner, 2026-12: "instead of the east
+  immediately going dark, it could fade to dark and sighted enemies would slowly fade out of
+  view"). Light comes on in 0.15 s and fades out over about 1.2 s, enemies with it; its edges are
+  blurred. Display only: auto-aim, the minimap and what enemies see follow [D219] as before.
+  Numbers: `src/content/fog.ts`.
+- **[D243] You hear what you can't see** (owner, 2026-12: "we should be able to hear better").
+  Noises in the fog make rings, drawn only over the fog, sized by how loud they are (a walker's
+  hardly show, a tank's are big), as far as `tuning.senses.sounds` says they carry. Explosions and
+  rocket or shell launches, anyone's, send a faint wide wave that travels to you, from up to 140 m
+  (the far side of the map). F2 → Display → "Show sounds in the fog" turns it off.
+
+- **[D245] Distant blasts are heard when their wave arrives** (owner, 2026-12: "only when the
+  soundwave hits us"; "anything close enough to be visible should make sound immediately"). On
+  screen: at once, as before. Off screen: explosions and rocket or shell launches sound muffled,
+  deeper and quieter, when the wave ([D243]) reaches your soldier (40 m a second), from up to 140 m.
+  Even with the fog or its rings turned off. Replays, the arena and the HQ are unchanged.
+
+## Fire (owner, 2026-12, PHASE26)
+
+- **[D222] Two fire classes, mainly to bring fire into the game** (owner). The **Molotov**
+  throws a bottle that breaks into a pool of fire; the **Flamethrower** sprays a short cone while
+  fire is held. Both make a LOT of fire. After playing it (owner, 2026-12):
+  - The Flamethrower's stream is thinner and longer: half the angle, 30% more range, 25% fewer
+    bursts. Its fuel flies at different speeds, so some lands close and some far, and it lights the
+    ground only where it lands or hits something.
+  - A Molotov makes less fire: a small spot where it breaks, and burning fuel thrown outward in
+    random directions. It must look like fire blowing out from the impact, not a sudden circle.
+- **[D223] How fire behaves** (owner). It lights the ground and adds up from several sources, to a
+  maximum. It dies down by itself; road, concrete and sand hardly burn, grass and dry ground do.
+  Flammable objects (bushes, crates; sandbags a little) feed it, can make it grow, and take
+  damage; rock and concrete don't. Every so often it spreads at random to a neighbour: the better
+  that burns the likelier, and what moves over is taken from where it came from. Soldiers catch
+  fire: sprinting through a small one is fairly safe, standing in a blaze is deadly. Tanks stamp
+  out what they roll over. Rain and snow put it out fast.
+- **[D224] Existing explosions leave small bits of fire** (owner): grenades, mortars, rockets,
+  shells, mines.
+- **[D225] Fire gives light** (owner): it cancels some of the fog, rain and snow around it.
+- **[D226] Oil drums explode if they take too much fire damage** (owner: "we could add").
+  Some missions have them (owner): Breach, Compound and Armored Push.
+
+## Classes and loadouts (owner, 2026-12, issue #83, PHASE27)
+
+- **[D227] Six classes replace the specialists** in the spawn picker: Infantry, Heavy, Support,
+  Engineer, Demolitions, Recon, plus the vehicles. Each carries a loadout: weapon, sidearm (only
+  for weapons that need one), armor, gear. (Existing guns only at first; new ones
+  since [D233].) Basic training and
+  the enemies keep the old roles. (Supersedes [D120]'s starting roster.)
+- **[D228] A soldier's loadout is part of who they are.** Recordings keep it, so an echo or a
+  resumed soldier always has what it had.
+- **[D229] Armor decides the gear slots:** light 3, medium 2, heavy fewer (1 for now). Recon wears
+  a ghillie suit instead of heavy armor.
+- **[D230] Flat cost per class;** some weapons or gear may add to it for balance (now: Shield +$5,
+  Bazooka +$15). Infantry is free whatever it carries. Tech points buy nothing for now: upgrades
+  to get during a campaign come later. (Supersedes [D141]'s role buying.)
+- **[D231] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too.
+- **[D232] Loadouts are locked per campaign:** picked before the first attack, then fixed.
+- **[D233] New guns that work like the old ones with other stats:** LMG, anti-tank rifle, revolver
+  and silenced pistol (owner's examples), and in the same way the assault rifle, carbine, scoped
+  rifle and silenced sniper from issue #83. Placeholder art; the owner is having visuals made.
+- **[D234] The Flamethrower and Molotovs are in the loadouts:** the first a weapon (Heavy,
+  Demolitions), the second gear with its own button and cooldown, like frags.
+- **[D235] Soldiers say so when they reload** ("I'm out!", "Reloading...", "Changing mags"): your
+  own soldier nearly always, the others now and then, within the chatter's usual spacing.
+- **[D236] The HQ's skirmish and campaign signs have a Loadouts button** too. For a campaign that
+  has started it shows the locked loadouts.
+- **[D237] Silencers hide the muzzle flash,** and silenced bullets generate less danger for the AI,
+  in flight and where they land (`silencer` in `tuning.loadout.variants`).
+- **[D238] A weapon lab for the owner's tuning:** a dev tool on the HQ's range to try every weapon,
+  change its stats and copy the changes as JSON. The JSON the owner sends back becomes the official
+  numbers in `tuning.ts`.
+- **[D239] Vehicles have loadouts too:** the loadout screen has a Soldiers and a Vehicles tab (room
+  for six vehicles, like the six classes). A vehicle picks a **body**, Light or Heavy (speed against
+  armor), and a **weapon**: the machine gun or a weaker, more accurate LMG on the gun truck and the
+  motorcycle; the cannon or a weaker, faster-firing one on the tank. No new graphics for now;
+  more choices can come later. Saved and locked per campaign like the classes ([D232]).
+- **[D240] The autopilot plays the whole roster:** it deploys every class and vehicle as configured
+  (whatever it can afford and the spawn allows) and uses their gear, frag grenades and Molotovs
+  included.
+- **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a
+  stand-in until loadouts shape enemy composition properly ([Q79]). Grenadiers still throw most.
+- **[D248] Houses are part of the campaign, on their street.** (Owner, 2026-12.) Each floor plan is
+  a map piece that includes a straight road along the front of the house, so houses turn up along
+  roads and you fight through neighborhoods. Bigger pieces go in first and small ones fill in, as
+  before ([D163]). The 4 × 4 limit on pieces may be raised if a building needs it (none has yet).
+- **[D249] Military buildings come from the Air Force's standard designs, in chunks.** (Owner,
+  2026-12.) Where it makes sense a building is cut into pieces whose edges line up, so random maps
+  sometimes grow a huge one. An open end only fits another open end of the same hall.
+- **[D250] Neighborhoods come from the edges, not from a rule.** (Owner, 2026-12; replaces [D248]'s
+  "straight road" detail.) The road in front of a house is off-centre, along the block's edge, so
+  lots only line up with other lots; transition pieces turn or T it into the ordinary centre road.
+  Some lots have a hedge up the side that only matches another hedged lot.
+- **[D251] Things in buildings are named placeholders** (owner, 2026-12): a box with "Desk" or
+  "Sofa" on it. The owner finds models in asset packs and the 3D pipeline turns them into sprites.
+  The list to shop from is `docs/art/PROPS.md`.
+- **[D252] Neighborhoods have their own cover** (owner, 2026-12): picket fences stop less than
+  sandbags and more than chain link, hedges hide you, tree trunks stop bullets.
+- **[D253] You see into buildings.** (Owner, 2026-12.) A roof is cut away wherever your line of sight
+  reaches under it: through a door, and partly through a window. The rest of the roof shows, in the
+  fog, until you're inside. Being under a roof hides nobody by itself any more, on either side:
+  walls and windows do.
+- **[D254] Enemies nowhere near you just patrol, dumbly.** (Owner, 2026-12: "enemies in a house
+  nowhere near any player character shouldn't be wasting many cycles".) Past `ai.sleepRadius` of
+  every soldier of ours (echoes too) and not worked up by a noise, they walk their rounds: no
+  looking, no thinking, no covering fire. They still go round mines and fire. It goes by where our
+  soldiers are, never by the camera, so replays agree.
 
 ## Platform & process
 
@@ -1328,6 +1541,71 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 ## Open questions
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
+
+- **[Q78] 3D soldiers in battle (2026-12).** Resolved by the owner: these are the way forward, and on
+  by default for everyone (F2 → Soldiers still has the old art). Open, built as first guesses: (1) a prone or fallen soldier is drawn at his true
+  size, about twice as long as the old art; hits are unchanged; (2) enemies' armor by role
+  (`ROLE_LOOK` in `src/content/soldier-pack.ts`): Machine Gunner, Flamethrower and Shield heavy, SMG,
+  Scout and Medic light, Sniper ghillie, the rest medium; (3) colors are per class for
+  us and one set for the enemy, and soldiers without a class dress as Infantry; (4) the loadout screen's preview only does what the class can do in the game, so only
+  Recon lies down; (5) a Mortar on foot has the sidearm out, and the mortar only once set up; (6) each kind of
+  vehicle has its own colors, crew included, instead of a class's; (7) the
+  nearer and bigger a blast and the more damage to spare, the more limbs come off, and at worst about
+  half of them are only blood (looks only); pieces fly further than is realistic, to read from above;
+  there is no setting to turn the gore down yet; (8) soldiers are drawn with the gun, not the head, on
+  the aim line, so the body sits about 17 cm left of the spot that gets hit (9 cm when prone).
+- **[Q77] Loadout details for the owner (PHASE27).** Built as first guesses:
+  (1) who may carry which weapon and gear (`src/content/loadouts.ts`);
+  (2) all class, armor and gear numbers (`tuning.loadout`) and magazine sizes (`tuning.magazine`);
+  (3) vehicles are open from the start of a campaign, since tech points no longer buy them;
+  (4) tech points are hidden but still counted, for the upgrades to come;
+  (5) magazines also fill up by themselves after 2 s without firing, and vehicles have none;
+  (6) skirmishes use the same loadouts, changeable any time at the HQ's gun rack;
+  (7) in co-op campaigns the host's loadouts count for both players;
+  (8) the new guns' numbers (`tuning.loadout.variants`), who gets them, and +$15 for the
+  anti-tank rifle; the silenced pistol is Recon's only;
+  (9) (Resolved: [D237].) A silenced bullet whizzing right past an enemy still alerts them;
+  (10) Infantry, Heavy, Engineer and Demolitions can take Molotovs; one throw every 14 s;
+  (11) echoes shout that they're reloading but, as before, never stop to do it;
+  (12) vehicles ([D239]) start as today's, which is the Light body for the truck and motorcycle and
+  the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
+  `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
+- **[Q78] (Resolved: [D241].)** Should ordinary enemies carry grenades?
+- **[Q81] Buildings from real floor plans: details ([D248], [D249]).** First guesses: rooms about
+  20 % larger than life with doors at least 4 ft wide, doors always open, stairs and closets solid,
+  furniture softer than sandbags. Open: (1) house floors need art (plain concrete now); (2) should doors
+  open and shut? (3) how common should buildings be? Copies per campaign are capped: 3–4 of each big
+  house, 6 of each small one, 2 big warehouses; depot halls are as likely as any small piece. (4) New blocks change what an existing campaign
+  seed grows into. (5) Found on the way: campaign levels used to lose every piece of placed cover
+  (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
+  play with more cover than before: is the difficulty still right?
+  (6) Enemies now see out of and into buildings by the same rule ([D253]).
+- **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
+  properly later; until then [D241] stands in for it.
+  The arena's side of this is issue #90.
+- **[Q75] Fog of war details ([D219], [D220]), built as first guesses.** (1) (Resolved:
+  picking a spawn has fog, [D219].) (2) Everyone notices what is within 1.5 m,
+  even behind them (`vision.nearRadius`): keep it, or allow a sneak right up to touching? (3)
+  Turrets still watch all round. (4) The Engineer still spots mines all round. (5) The minimap's
+  terrain still fills in by distance, not by line of sight. (6) Muzzle flashes and bullets in the
+  dark are drawn, 80% darkened, and can hint at an unseen shooter.
+- **[Q80] Soft fog and sound rings ([D242], [D243]), built as first guesses.** (1) A fading enemy
+  keeps moving while it fades, so you can follow it for about a second after losing sight; or
+  should it fade where it was last seen? (2) Known ground that only smoke hides is 60% dark, not
+  80%; enemies there stay hidden. (3) Rings are exactly where the noise is, though enemies only get
+  a rough direction ([D161]). (4) Our own side's gunfire and footsteps make no rings, only its
+  explosions and launches. (5) Only the soldier you control hears: no rings while picking a spawn.
+- **[Q76] Fire details for the owner (PHASE26).** Built as first guesses, all in `tuning.fire`,
+  `tuning.molotov`, `tuning.flame`: (1) Sandbags smoulder: they feed fire a little and slowly
+  lose HP. Or not at all? (2) Bullets and blasts set off oil drums too, not just fire. (3) The
+  Flamethrower never runs out of fuel. (4) Fire hurts everyone, your own soldiers, echoes and
+  yourself included. (5) A burnt bush stays burnt for the rest of the attempt and hides nobody.
+  (6) Drums are in the three missions, not in the campaign's blocks yet: which blocks
+  get them? (7) Prices ($30 / $45) and tech (2 / 3); Elite levels now give 2 tech points instead of
+  1, so a campaign can still unlock every role. (8) Bushes burn; the trees of [D252] don't yet;
+  ammo buckets aren't built. (9) In random and campaign levels, enemies' squads don't include the
+  two classes unless a block's roster names them. (10) Firelight sees through weather, bounded by
+  the fog of war ([D219]): a fire beyond your sight range doesn't light up its surroundings for you.
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and
@@ -1646,7 +1924,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the timeline, lettered A/B/C (Alpha, Bravo, Charlie), stacked at the same time, the last used
   highlighted; no big redeploy button; R / Space slide to the last spawn. Deploying glides back
   into the lead-in. The death slow motion stops at what's recorded. Fog of war while picking:
-  deferred. Built behind `flow.inWorldRespawn` (on).
+  built, [D219]. Built behind `flow.inWorldRespawn` (on).
 - **[Q65] The battle tape is truth (PHASE19, owner 2026-11-21, to promote).** What played is
   recorded (every unit, human and AI) and is what replays and rewinding show; the past before
   the player takes control can't change; the lead-in is a replay for everyone and the sim takes
@@ -1670,4 +1948,5 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q69] Basic training teaches the old auto mounting (PHASE20).** R5/R7 still work (training
   players are manual now, so they must press Z to mount); the lessons need rewriting for stances
   ([D160]: "we'll fix it later").
-- **[Q70] A prone soldier looks standing (PHASE20).** The sprite doesn't change with stance yet.
+- **[Q70] A prone soldier looks standing (PHASE20).** The old sprite doesn't change with stance; the
+  3D one ([Q78]) lies down.

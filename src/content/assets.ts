@@ -14,7 +14,9 @@ import { EXPLOSION_SHEETS, type ExplosionSize } from './explosions';
 import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
 import { MINIATURE_ATLAS } from './miniature-atlas';
 import { BATTLEFIELD_FILES, type BattlefieldArtKey } from './battlefield-art';
+import { PROP_KEYS, PROPS, propImage, propPixels, type PropKey } from './props';
 import { FINISHED_ART } from './finished-art';
+import { GEAR_ICONS, type GearIcon } from './gear-icons';
 
 export type AssetStatus = 'placeholder' | 'final';
 
@@ -188,7 +190,35 @@ function battlefieldImage(key: BattlefieldArtKey): ImageAssetDef {
   };
 }
 
+/** ([D251]) Named props: labelled boxes until their sprites come out of the 3D pipeline. */
+const propImages = Object.fromEntries(
+  PROP_KEYS.map((k) => {
+    const p = PROPS[k];
+    const { w, h } = propPixels(k);
+    const represents = `Prop (${p.where}): ${p.label.toLowerCase()}, ${p.size[0]} × ${p.size[1]} ft.`;
+    return [
+      propImage(k),
+      img(propImage(k), w, h, represents, `${TOPDOWN}, front at the bottom edge. ${p.brief}`),
+    ];
+  }),
+) as { [K in PropKey as `prop_${K}`]: ImageAssetDef & { status: 'placeholder' } };
+
+const gearIcons = Object.fromEntries(
+  Object.entries(GEAR_ICONS).map(([id, what]): [string, ImageAssetDef & { status: 'final' }] => [
+    `ui_gear_${id}`,
+    {
+      kind: 'image',
+      file: `gear/${id}.png`,
+      size: { w: 64, h: 64 },
+      represents: `Loadout and throw button icon: ${what}.`,
+      replacementBrief: `${what}. Flat muted shapes, bold dark outline, no text, transparent.`,
+      status: 'final',
+    },
+  ]),
+) as Record<`ui_gear_${GearIcon}`, ImageAssetDef & { status: 'final' }>;
+
 export const IMAGE_ASSETS = {
+  ...gearIcons,
   ui_title_background: img(
     'ui_title_background',
     1536,
@@ -445,6 +475,7 @@ export const IMAGE_ASSETS = {
     'Lane ends alive / resumable (timeline O).',
     'Bold green O ring, 32×32, readable at 16 px.',
   ),
+  ...propImages,
   turret_base: battlefieldImage('turret_base'),
   turret_gun: battlefieldImage('turret_gun'),
   turret_wreck: battlefieldImage('turret_wreck'),
@@ -455,6 +486,13 @@ export const IMAGE_ASSETS = {
     32,
     'A triggered landmine counting down its fuse.',
     `${TOPDOWN}. Same mine with a bright red glowing light, 32×32. Blinks in game.`,
+  ),
+  oil_drum: img(
+    'oil_drum',
+    64,
+    64,
+    'An oil drum: cover that explodes when it is shot up or burnt.',
+    `${TOPDOWN}. The lid of a red steel oil drum, rolled rim, bung hole, a flame hazard mark, 64×64.`,
   ),
   mine_scorch: img(
     'mine_scorch',
@@ -728,7 +766,7 @@ export const IMAGE_ASSETS = {
     'A trophy case in the HQ: read it to see your records.',
     `${TOPDOWN}. A glass trophy case with medals and cups, 64×64, transparent background.`,
   ),
-  // [D211] HQ stations (`src/content/hq-stations.ts`). Placeholders are plain boxes.
+  // [D256] HQ stations (`src/content/hq-stations.ts`). Placeholders are plain boxes.
   campaign_table: img(
     'campaign_table',
     192,
@@ -871,6 +909,19 @@ export const SOUND_ASSETS = {
     'An explosion.',
     'Boomy explosion with rumble tail, under 1 s.',
   ),
+  sfx_molotov: snd(
+    'sfx_molotov',
+    700,
+    'A Molotov breaks and its fuel catches.',
+    'Bottle smash, then a soft whoomph of fuel igniting.',
+  ),
+  sfx_flame: snd(
+    'sfx_flame',
+    450,
+    'A burst from a flamethrower.',
+    'Rushing roar of pressurised flame; overlaps with itself while held.',
+  ),
+  sfx_fire: snd('sfx_fire', 2000, 'Fire burning nearby.', 'Seamless crackling fire loop.', true),
   sfx_lever: snd('sfx_lever', 120, 'A lever is pulled.', 'Metal lever clunk-click.'),
   sfx_gate: snd(
     'sfx_gate',

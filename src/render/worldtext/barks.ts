@@ -38,7 +38,10 @@ export type BarkCategory =
   | 'allyHit'
   | 'rocketWarn'
   | 'mineBoom'
-  | 'coverBlown';
+  | 'coverBlown'
+  // ([D235]) Changing magazines: run dry, or topping up.
+  | 'reloadEmpty'
+  | 'reload';
 
 interface CategoryRule {
   /** A warning: always allowed (within the on-screen limit), wherever the speaker is. */
@@ -51,6 +54,11 @@ interface CategoryRule {
   cooldownMs?: number;
   /** Said even if this soldier spoke a moment ago (the end of a fight). */
   anySpeaker?: boolean;
+  /**
+   * ([D235]) For the player's own soldier: its own chance and cooldown, in a fight too, whoever
+   * else is talking (it still won't talk over itself).
+   */
+  own?: { chance: number; cooldownMs: number };
 }
 
 export const CATEGORY_RULES: Record<BarkCategory, CategoryRule> = {
@@ -77,6 +85,9 @@ export const CATEGORY_RULES: Record<BarkCategory, CategoryRule> = {
   rocketWarn: { info: true, cooldownMs: 1000 },
   mineBoom: { chance: 0.8, cooldownMs: 2500 },
   coverBlown: { chance: 0.5, cooldownMs: 4000 },
+  // ([D235]) The player's own soldier nearly always says it; the rest now and then.
+  reloadEmpty: { chance: 0.3, cooldownMs: 5000, own: { chance: 0.95, cooldownMs: 1500 } },
+  reload: { chance: 0.15, cooldownMs: 5000, own: { chance: 0.9, cooldownMs: 1500 } },
 };
 
 export interface BarkRequest {
@@ -110,6 +121,8 @@ export const defaultLines = (c: BarkCategory): string[] => stringsWithPrefix(`ba
 export class BarkDirector {
   private readonly lastSpoke = new Map<string, number>();
   private readonly lastCategory = new Map<BarkCategory, number>();
+  /** When the player's soldier last said one of the `own` lines. */
+  private lastOwn = -Infinity;
   private readonly lastLine = new Map<BarkCategory, number>();
   /** Recent hits / near misses per soldier (ms), for "pinned". */
   private readonly pressure = new Map<string, number[]>();
@@ -278,6 +291,9 @@ export class BarkDirector {
           else want('kill', killer.id);
           break;
         }
+        case 'reloading':
+          want(e.empty ? 'reloadEmpty' : 'reload', e.by);
+          break;
         case 'soldierSpawned': {
           const s = soldiers.get(e.id);
           if (!s) break;
@@ -343,6 +359,14 @@ export class BarkDirector {
       const rule = CATEGORY_RULES[w.category];
       const sp = soldiers.get(w.speakerId);
       if (!sp || !sp.alive || taken.has(sp.id)) continue;
+      if (rule.own && sp.id === f.liveId) {
+        if (f.isSpeaking(sp.id) || f.nowMs - this.lastOwn < rule.own.cooldownMs) continue;
+        if (this.rand() >= rule.own.chance) continue;
+        taken.add(sp.id);
+        this.lastOwn = f.nowMs;
+        out.push(w);
+        continue;
+      }
       // Warnings interrupt the speaker and get one slot over the limit.
       if (!rule.info && f.isSpeaking(sp.id)) continue;
       if (active >= cap + (rule.info ? 1 : 0)) continue;

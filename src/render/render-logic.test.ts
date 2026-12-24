@@ -296,6 +296,12 @@ describe('event cues', () => {
     expect(snd).toMatchObject({ key: 'sfx_turret_shot' });
   });
 
+  it('a silenced shot has no muzzle flash ([D237])', () => {
+    const types = eventCues([shot({ loudness: 0.2 })], ctx).map((c) => c.type);
+    expect(types).not.toContain('muzzle');
+    expect(types).toContain('sound');
+  });
+
   it('damage to the live soldier flashes, shakes and reports', () => {
     const cues = eventCues([{ kind: 'damaged', tick: 1, target: 'S1', amount: 10 }], ctx);
     expect(cues.map((c) => c.type)).toEqual(

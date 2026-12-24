@@ -1,10 +1,12 @@
 import type Phaser from 'phaser';
-import type { RoleId } from '../../contracts/mission';
+import type { ArrivalTicket, RoleId } from '../../contracts/mission';
+import type { RideView } from '../run-in';
 import type { Vec2 } from '../../sim/core/vec';
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierId, World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
 import type { GroundEvent } from '../../sim/events';
+import type { Beacon } from '../fog/fog-layer';
 import type { CountdownOverlay } from '../../ui/hud/countdown-overlay';
 import type { EmoteOverlay } from '../../ui/hud/emote-overlay';
 import type { PauseOverlay } from '../../ui/hud/pause-overlay';
@@ -31,14 +33,22 @@ export interface BattleSession {
   driver?: SessionDriver;
   /** Scars in the recorded past and during pre-deployment fast-forward. */
   groundHistory?: { events: readonly GroundEvent[]; liveFrom: number };
+  /** ([D219]) Moments of earlier lives on this battlefield: what was seen then stays known. */
+  seenBefore?: () => Iterable<WorldView>;
   /** A shared battle clock keeps running while either player is away. */
   sharedClock?: boolean;
+  /** Local party participants must also run at the same battle speed. */
+  partyClock?: boolean;
+  /** A local Autopilot keeps running when focus leaves the game; manual pause still works. */
+  backgroundPlay?: boolean;
   /** Nothing can hurt you here (the HQ): no pausing, by key, button or looking away. */
   noPause?: boolean;
   /** This session has the standard game toolbar. */
   partyMenu?: boolean;
   /** (PHASE18) Extra things drawn over the world (the HQ's signs and labels). */
   overlay?: SessionOverlay;
+  /** ([D219]) Painted instructions and signs: lit even where nobody looks. */
+  beacons?: readonly Beacon[];
   /** (PHASE18) While true the look-ahead holds still (an HQ sign is open: its buttons mustn't slide). */
   holdLookAhead?: () => boolean;
   cameraFrame?: () => { x: number; y: number; width: number; height: number } | null;
@@ -75,10 +85,15 @@ export interface PendingArrival {
   team?: 'enemy';
   position?: Vec2;
   passenger?: number;
+  /** (PHASE25) Their arrival ticket: drawn on their ride / at their spot by tick. */
+  arrival?: ArrivalTicket;
 }
 
 /** What the scene needs from a driven battle (app/live-run.ts implements it). */
 export interface SessionDriver {
+  /** The input used by a synthetic pilot, when it controls this life. */
+  readonly drivenInput?: SoldierInput | null;
+  readonly drivenPointer?: Vec2 | null;
   /** One fixed step with the input read this tick. Returns true if the world advanced. */
   step(input: SoldierInput): boolean;
   view(): WorldView;
@@ -92,6 +107,10 @@ export interface SessionDriver {
   readonly cameraHome: Vec2;
   /** Units still to spawn: their entrances are rendered before they become interactive. */
   arrivals?: () => readonly PendingArrival[];
+  /** (PHASE25) Every truck and boat ride at the spawn points ([D211]). */
+  rides?: () => readonly RideView[];
+  /** (PHASE25) The live soldier's arrival while they're still on the way. */
+  liveArrival?: () => { spawnPointId: string; entryTick: number; arrival: ArrivalTicket } | null;
   /** Selected infantry sculpt for the live pre-spawn run-in. */
   readonly previewRoleId?: RoleId;
   /** (PHASE11) Money for the HUD; absent/null = not shown. */
@@ -133,6 +152,7 @@ export interface BattlePerf {
   simFrameMs: number;
   renderMs: number;
   sprites: number;
+  soldierArt?: { looks: number; bytes: number };
   culled: number;
   counts: Record<string, number>;
   /** (06-c) Mean frame interval / JS update ms per frame. */

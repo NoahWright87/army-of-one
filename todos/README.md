@@ -96,12 +96,17 @@ the player wants**. Combat is deliberately simple. Polish waits.
 | [15](PHASE15.md) | Sharing: weekly seed, leaderboards, replays, async co-op | 13, 14 | — | Sketch |
 | [16 art](PHASE16-miniatures.md) | **Miniature pieces**: layered gold/silver-base soldiers and vehicles ([A116]–[A127]); art brief in `docs/art/` | 12-b | art delivery | All 49 files delivered; layers integrated; combat/terrain/UI continuation in docs/art/COMBAT-ENVIRONMENT.md |
 | [16](PHASE16.md) | **Pacing & difficulty**: shorter levels, weaker AI, regen, Easy/Normal/Hard, pacing benchmark ([D127]–[D135]) | 14-a | 14-b, 14-c | Planned |
+| [Campaign autopilot](CAMPAIGN-AUTOPILOT.md) | Watch the existing soldier AI play through the campaign in the normal browser flow | 14 | — | Built |
 | [17](PHASE17.md) | **Making fights matter**: aggressive AI, dev arena, win rule, icon HUD, tech points, touch, flying bullets ([D137]–[D145]) | 16 | — | Built |
 | [18](PHASE18.md) | HQ, basic training, words in the world, touch and look rework ([D147]–[D159]) | 17 | — | Built |
 | [19](PHASE19-tape.md) | Battle tape and one continuous view (in-world respawn) | 18 | — | Built |
 | [20](PHASE20-stances.md) | **Stances and the weapon swap**: manual braced / prone / deployed, weapon icon ([D160]) | 19 | — | Built |
 | [21](PHASE21-senses.md) | **Enemy senses**: noise, hearing, heat, reaction delays, visible chatter ([D161]) | 17 | — | Steps 1–4 built (first pass); more chatter and a debug overlay open |
 | [24](PHASE24-units.md) | **More units**: rifle/SMG split, Shotgunner and Grenadier buffs (built); step out, Scout, Engineer, Mortar, Medic ([D178]–[D186]) | 20, 21 | — | 24-a built; 24-b…e planned |
+| [25](PHASE25-arrivals.md) | **Arrivals**: entrance types (parachute, run in, road, beach), rides with seats and gaps, spread-out landings ([D210]–[D215]) | 23 | — | built |
+| [26](PHASE26-fire.md) | **Fire**: Molotov and Flamethrower, spreading fire, burning objects and soldiers, oil drums, firelight ([D222]–[D226]) | 24 | — | built |
+| [27](PHASE27-loadouts.md) | **Classes and loadouts**: six classes, weapon / armor / gear picked before a campaign, magazines ([D222]–[D227]) | 24 | — | built |
+| [28](PHASE28-3d-art.md) | **Everything drawn from 3D**: soldiers (built); strafing, better models, vehicles, props, textures | 27 | — | Soldiers built; the rest planned |
 
 Later phases are intentionally thin. Flesh out phase N+1 when phase N lands, using its
 "Notes from implementation".

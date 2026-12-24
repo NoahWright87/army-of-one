@@ -24,6 +24,8 @@ import type { BlockDef } from '../../gen/block';
 import { ARENA_SCENARIOS, judgeScenario, type ArenaScenario } from '../../gen/arena-scenarios';
 import type { RoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
+import { autopilotTuningPanel } from '../autopilot-tuning';
+import { CAMPAIGN_AUTOPILOT } from '../../content/tuning';
 import { TUNING_CSS, TuningTab } from './tuning-tab';
 
 /** (2026-12, [D202]) What the 🌡 draws: one side's danger, opportunity, or the edge between them. */
@@ -63,6 +65,7 @@ const BARRIERS: readonly {
   { kind: 'fence', icon: '🚧', key: 'arena.tool.fence' },
   { kind: 'halfWall', icon: '🧱', key: 'arena.tool.halfWall' },
   { kind: 'rock', icon: '🪨', key: 'arena.tool.rock' },
+  { kind: 'drum', icon: '🛢️', key: 'arena.tool.drum' },
 ];
 
 /** What each side setting looks like on its button. */
@@ -124,7 +127,7 @@ export class ArenaPanel {
   /** Whose battlefield field is drawn (a view setting, not part of the fight). */
   private heatView: HeatView | null = null;
   /** (2026-12) Setup (sides, ground, GO) or the Tuning tab (the AI's numbers, live). */
-  private page: 'setup' | 'tuning' = 'setup';
+  private page: 'setup' | 'tuning' | 'autopilot' = 'setup';
   private readonly tuning = new TuningTab(
     () => this.cfg,
     (tune) => {
@@ -185,7 +188,7 @@ export class ArenaPanel {
     }
     r.append(nav);
     const pages = el('div', 'tabs top');
-    for (const pg of ['setup', 'tuning'] as const) {
+    for (const pg of ['setup', 'tuning', 'autopilot'] as const) {
       const b = el('button', pg === this.page ? 'on' : '', str(`arena.page.${pg}`));
       b.onclick = () => {
         this.page = pg;
@@ -194,6 +197,24 @@ export class ArenaPanel {
       pages.append(b);
     }
     r.append(pages);
+    if (this.page === 'autopilot') {
+      r.append(
+        this.heatRow(),
+        autopilotTuningPanel(
+          this.cfg.autopilot ?? CAMPAIGN_AUTOPILOT,
+          (tuning) => {
+            this.cfg.autopilot = tuning;
+            this.actions.tune(this.cfg);
+          },
+          true,
+        ),
+        this.playRow(),
+        this.scoreEl,
+        this.tallyEl,
+      );
+      this.batchRow(r);
+      return;
+    }
     if (this.page === 'tuning') {
       // The fight keeps running and drawing (🌡 too): GO, speed and the score stay at hand.
       r.append(this.heatRow(), this.tuning.render(), this.playRow(), this.scoreEl, this.tallyEl);
@@ -417,7 +438,8 @@ export class ArenaPanel {
     sel.onchange = () => {
       const sc = ARENA_SCENARIOS.find((x) => x.id === sel.value);
       if (!sc) return;
-      this.cfg = structuredClone(sc.cfg);
+      const autopilot = this.cfg.autopilot;
+      this.cfg = { ...structuredClone(sc.cfg), autopilot };
       this.actions.change(this.cfg);
       this.scenario = sc;
       this.batchEl.textContent = '';

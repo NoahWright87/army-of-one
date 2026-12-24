@@ -22,6 +22,7 @@ import {
   detonateMine,
 } from '../combat/damage';
 import { emit, type World } from '../state';
+import { blastFire } from '../world/fire';
 import { addSmoke, markFired } from '../world/concealment';
 import { circleOverlapsRect } from '../world/collision';
 import { blastCover } from '../world/cover';
@@ -36,6 +37,8 @@ export interface RocketEntity {
   team: 'player' | 'enemy';
   /** (PHASE12-b) A Bazooka rocket, or a tank shell ([D63]); stats from `tuning.rocket` / `.shell`. */
   kind?: 'shell';
+  /** ([D239]) From a light cannon: `tuning.loadout.vehicles.lightCannon`. */
+  light?: true;
   x: number;
   y: number;
   angle: number;
@@ -55,6 +58,7 @@ export function launchRocket(
   angle: number,
   team: 'player' | 'enemy' = 'player',
   kind: 'rocket' | 'shell' = 'rocket',
+  light = false,
 ): RocketEntity {
   const st = world.state;
   const r: RocketEntity = {
@@ -62,6 +66,7 @@ export function launchRocket(
     by,
     team,
     ...(kind === 'shell' ? { kind: 'shell' as const } : {}),
+    ...(light ? { light: true as const } : {}),
     x: from.x,
     y: from.y,
     angle,
@@ -120,6 +125,7 @@ export function stepRockets(world: World): void {
 
 /** (PHASE12-b) Rocket or shell numbers. */
 function statsOf(world: World, r: RocketEntity) {
+  if (r.light) return world.tuning.loadout.vehicles.lightCannon;
   return r.kind === 'shell' ? world.tuning.shell : world.tuning.rocket;
 }
 
@@ -161,6 +167,7 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
       damageObjective(world, i, rt.hazardDamage, r.by);
     }
   });
+  blastFire(world, cause, r.id, c, rt.blastRadius, r.by);
   // Turrets, mines and bridge charges are the enemy's: only our rockets damage them.
   if (r.team !== 'player') return;
   (map.turrets ?? []).forEach((def, i) => {

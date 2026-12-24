@@ -1,0 +1,345 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_TUNING } from '../../content/tuning';
+import { TWIN } from '../../content/touch';
+import { PressLatch } from './input-math';
+import type { TouchControls } from '../../ui/touch/touch-controls';
+import type { WorldView } from '../../sim/view';
+import { TouchInput } from './touch-input';
+import {
+  aimRing,
+  burstTicks,
+  aimStickOrigin,
+  dragReticle,
+  isTap,
+  scopeCone,
+  scopeConeAngle,
+  scopeDimQuads,
+  SprintFireOrder,
+  tapThrowOffset,
+  throwOffset,
+} from './twin-aim';
+
+describe('twin-stick rules (#79)', () => {
+  it('inner ring aims, outer ring fires', () => {
+    expect(aimRing(0.05)).toBe('none');
+    expect(aimRing(0.5)).toBe('inner');
+    expect(aimRing(TWIN.fireRing)).toBe('outer');
+  });
+
+  it('taps are quick and short', () => {
+    expect(isTap(0, 100, 3)).toBe(true);
+    expect(isTap(0, 600, 3)).toBe(false);
+    expect(isTap(0, 100, 60)).toBe(false);
+  });
+
+  it('the aim stick floats to a touch near its home, not elsewhere', () => {
+    const home = { x: 1000, y: 600 };
+    expect(aimStickOrigin({ x: 960, y: 640 }, home)).toEqual({ x: 960, y: 640 });
+    expect(aimStickOrigin({ x: 700, y: 200 }, home)).toBeNull();
+  });
+
+  it('a burst holds the trigger for one shot now and one per cooldown', () => {
+    expect(burstTicks(1, 0.1)).toBe(1);
+    expect(burstTicks(3, 0.1)).toBe(13);
+    expect(burstTicks(5, 0.07)).toBe(Math.ceil(4 * 0.07 * 60) + 1);
+  });
+
+  it('sprint and fire: the most recent wins, in both orders', () => {
+    const o = new SprintFireOrder();
+    expect(o.resolve(true, false)).toEqual({ sprint: true, fire: false });
+    expect(o.resolve(true, true)).toEqual({ sprint: false, fire: true }); // fire after sprint
+    o.reset();
+    expect(o.resolve(false, true)).toEqual({ sprint: false, fire: true });
+    expect(o.resolve(true, true)).toEqual({ sprint: true, fire: false }); // sprint after fire
+    expect(o.resolve(true, false)).toEqual({ sprint: true, fire: false });
+  });
+
+  it('a throw drag is clamped to the throw range', () => {
+    const r = throwOffset({ x: 1000, y: 0 }, 2, 300);
+    expect(r).toEqual({ x: 300, y: 0 });
+    expect(throwOffset({ x: 50, y: 0 }, 2, 300)).toEqual({ x: 100, y: 0 });
+  });
+
+  it('tap-to-throw: the target in range, else the last throw, else nothing', () => {
+    const me = { x: 0, y: 0 };
+    expect(tapThrowOffset(me, { x: 100, y: 0 }, null, 300)).toEqual({ x: 100, y: 0 });
+    // Out of range or hidden: again along the last throw.
+    expect(tapThrowOffset(me, { x: 900, y: 0 }, { x: 0, y: -200 }, 300)).toEqual({
+      x: 0,
+      y: -200,
+    });
+    expect(tapThrowOffset(me, null, { x: 0, y: -200 }, 300)).toEqual({ x: 0, y: -200 });
+    expect(tapThrowOffset(me, null, null, 300)).toBeNull();
+    // Nothing at all: ahead, the way the soldier faces.
+    const ahead = tapThrowOffset(me, null, null, 300, Math.PI / 2, 0.5)!;
+    expect(ahead.x).toBeCloseTo(0);
+    expect(ahead.y).toBeCloseTo(150);
+  });
+
+  it('scope drag moves the reticle and stays in range', () => {
+    const me = { x: 0, y: 0 };
+    expect(dragReticle({ x: 0, y: -100 }, me, { x: 10, y: -10 }, 500)).toEqual({ x: 10, y: -110 });
+    const far = dragReticle({ x: 0, y: -490 }, me, { x: 0, y: -100 }, 500);
+    expect(Math.hypot(far.x, far.y)).toBeCloseTo(500);
+  });
+
+  it('the scope cone narrows with distance and runs on past the circle', () => {
+    const r = 120;
+    expect(scopeConeAngle(1000, r)).toBeLessThan(scopeConeAngle(300, r));
+    const me = { x: 0, y: 0 };
+    for (const d of [300, 1000]) {
+      const pts = scopeCone(me, { x: d, y: 0 }, r, 3000);
+      expect(pts[0]).toEqual(me);
+      // The far edge is past the circle, out to the reach, and as wide as the circle allows.
+      expect(Math.max(...pts.map((p) => p.x))).toBeGreaterThan(d + r);
+      const half = Math.max(...pts.map((p) => Math.abs(Math.atan2(p.y, p.x))));
+      expect(half).toBeCloseTo(Math.asin(r / d));
+    }
+    // A wider scope sees more.
+    expect(scopeConeAngle(600, 200)).toBeGreaterThan(scopeConeAngle(600, 100));
+  });
+
+  it('the dim layer: one quad per cone edge, reaching far out', () => {
+    const cone = scopeCone({ x: 0, y: 0 }, { x: 300, y: 0 }, 50, 1000);
+    const quads = scopeDimQuads(cone, 5000);
+    expect(quads.length).toBe(cone.length);
+    for (const q of quads) expect(Math.hypot(q[2]!.x, q[2]!.y)).toBeGreaterThan(4000);
+  });
+});
+
+// ---- TouchInput in twin mode, with fake controls ----
+
+function fakeControls() {
+  return {
+    move: { x: 0, y: 0 },
+    aim: null as { x: number; y: number } | null,
+    tap: null,
+    fireHeld: false,
+    sprintHeld: false,
+    interactLatch: new PressLatch(),
+    aimTapLatch: new PressLatch(),
+    scopeLatch: new PressLatch(),
+    scopeTapLatch: new PressLatch(),
+    throws: [] as { id: string; drag: { x: number; y: number } | null }[],
+    throwDrag: null as { id: string; drag: { x: number; y: number } } | null,
+    scopeMode: false,
+    scopeDrag: { x: 0, y: 0 },
+    consumeScopeDrag() {
+      const d = this.scopeDrag;
+      this.scopeDrag = { x: 0, y: 0 };
+      return d;
+    },
+    setScopeMode(on: boolean) {
+      this.scopeMode = on;
+    },
+    setAimFiring: () => {},
+    setInteractVisible: () => {},
+    setAimOnly: () => {},
+    setThrowables: () => {},
+    setThrowCooldown: () => {},
+    scopeAvailable: false,
+    setScopeAvailable(on: boolean) {
+      this.scopeAvailable = on;
+    },
+    resetGestures: () => {},
+  };
+}
+
+function viewOf(roleId: string, loadout: Record<string, unknown> = {}): WorldView {
+  return {
+    soldiers: [
+      {
+        id: 'me',
+        role: 'live',
+        roleId,
+        alive: true,
+        x: 0,
+        y: 0,
+        facing: -Math.PI / 2,
+        loadout: { stance: 'standing', weapon: 'rifle', canSwap: false, ...loadout },
+      },
+    ],
+    levers: [],
+  } as unknown as WorldView;
+}
+
+function twin(c: ReturnType<typeof fakeControls>, target: { x: number; y: number } | null = null) {
+  return new TouchInput(c as unknown as TouchControls, {
+    tuning: DEFAULT_TUNING,
+    toWorld: (x, y) => ({ x: x * 2, y: y * 2 }),
+    twin: true,
+    autoTarget: () => target,
+  });
+}
+
+describe('TouchInput, twin sticks (#79)', () => {
+  const me = { x: 0, y: 0 };
+
+  it('inner ring aims without firing (manual aim); outer fires; letting go hands back to auto-aim', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    t.observe(viewOf('rifleman'));
+    c.aim = { x: 0.5, y: 0 };
+    let r = t.read(me);
+    expect(r.fire).toBe(false);
+    expect(r.aim).toBeCloseTo(0);
+    expect(t.manualAim()).toBe(true);
+    c.aim = { x: 0, y: 0.95 };
+    r = t.read(me);
+    expect(r.fire).toBe(true);
+    expect(r.aim).toBeCloseTo(Math.PI / 2);
+    c.aim = null;
+    r = t.read(me);
+    expect(r.fire).toBe(false);
+    expect(t.manualAim()).toBe(false);
+  });
+
+  it('a tap on the aim stick fires once, leaving the aim to auto-aim', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    t.observe(viewOf('rifleman'));
+    // The thumb down for the tap (dead centre) doesn't take the aim from auto-aim.
+    c.aim = { x: 0.05, y: 0 };
+    t.read(me);
+    expect(t.manualAim()).toBe(false);
+    c.aim = null;
+    c.aimTapLatch.press();
+    expect(t.read(me).fire).toBe(true);
+    expect(t.manualAim()).toBe(false);
+    expect(t.read(me).fire).toBe(false);
+  });
+
+  it('a tap with an automatic gun fires a burst (SMG 3, MG 5); quick taps add up', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    const v = viewOf('smg');
+    (v.soldiers[0] as { gun?: string }).gun = 'smg';
+    t.observe(v);
+    const held = () => {
+      let n = 0;
+      for (let i = 0; i < 300; i++) if (t.read(me).fire) n++;
+      return n;
+    };
+    c.aimTapLatch.press();
+    const one = held();
+    expect(one).toBe(burstTicks(3, DEFAULT_TUNING.smg.cooldownSeconds));
+    expect(t.manualAim()).toBe(false);
+    c.aimTapLatch.press();
+    t.read(me);
+    c.aimTapLatch.press(); // a second tap mid-burst
+    expect(held() + 1).toBe(2 * one);
+    // A rifle: one tick, one shot.
+    const r = twin(c);
+    r.observe(viewOf('rifleman'));
+    c.aimTapLatch.press();
+    expect(r.read(me).fire).toBe(true);
+    expect(r.read(me).fire).toBe(false);
+  });
+
+  it('moving while firing from the outer ring: the newer of sprint and fire wins', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    t.observe(viewOf('rifleman'));
+    c.move = { x: 1, y: 0 };
+    c.sprintHeld = true;
+    expect(t.read(me).sprint).toBe(true);
+    c.aim = { x: 0.95, y: 0 };
+    let r = t.read(me);
+    expect(r.fire).toBe(true);
+    expect(r.sprint).toBeUndefined();
+    // Let go of both, then fire first and sprint after.
+    c.aim = null;
+    c.sprintHeld = false;
+    t.read(me);
+    c.aim = { x: 0.95, y: 0 };
+    t.read(me);
+    c.sprintHeld = true;
+    r = t.read(me);
+    expect(r.sprint).toBe(true);
+    expect(r.fire).toBe(false);
+  });
+
+  it('throw drag aims and zooms out (no throw); release throws, clamped to range', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    t.observe(viewOf('grenadier', { weapon: 'grenade' }));
+    c.throwDrag = { id: 'grenade', drag: { x: 0, y: -50 } }; // 2 world units per px: 100 up
+    let r = t.read(me);
+    expect(r.fire).toBe(false);
+    expect(r.aimDistance).toBeCloseTo(100);
+    expect(t.cameraHint()).not.toBeNull();
+    expect(t.pointerWorld()).toEqual({ x: 0, y: -100 });
+    c.throwDrag = null;
+    c.throws.push({ id: 'grenade', drag: { x: 0, y: -5000 } });
+    r = t.read(me);
+    expect(r.fire).toBe(true);
+    expect(r.aimDistance).toBeCloseTo(DEFAULT_TUNING.grenade.maxRange);
+    expect(t.cameraHint()).toBeNull();
+  });
+
+  it('tap-to-throw: ahead at first, then at the target, then along the last throw once it is gone', () => {
+    const c = fakeControls();
+    let target: { x: number; y: number } | null = null;
+    const t = new TouchInput(c as unknown as TouchControls, {
+      tuning: DEFAULT_TUNING,
+      toWorld: (x, y) => ({ x, y }),
+      twin: true,
+      autoTarget: () => target,
+    });
+    t.observe(viewOf('grenadier', { weapon: 'grenade' }));
+    c.throws.push({ id: 'grenade', drag: null });
+    const first = t.read(me); // no target, nothing thrown yet: straight ahead
+    expect(first.fire).toBe(true);
+    expect(first.aim).toBeCloseTo(-Math.PI / 2);
+    target = { x: 200, y: 0 };
+    c.throws.push({ id: 'grenade', drag: null });
+    let r = t.read(me);
+    expect(r.fire).toBe(true);
+    expect(r.aim).toBeCloseTo(0);
+    target = null;
+    c.throws.push({ id: 'grenade', drag: null });
+    r = t.read(me);
+    expect(r.fire).toBe(true);
+    expect(r.aimDistance).toBeCloseTo(200);
+  });
+
+  it('scope (rifle only): enter settles the soldier; no walking; drag moves, tap fires; exit stands', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    t.observe(viewOf('sniper', { weapon: 'pistol', canSwap: true }));
+    expect(c.scopeAvailable).toBe(false); // the pistol has no scope
+    t.observe(viewOf('sniper', { weapon: 'sniper', canSwap: true }));
+    expect(c.scopeAvailable).toBe(true);
+    c.scopeLatch.press();
+    let r = t.read(me);
+    expect(r.stance).toBe(true);
+    expect(t.scope).toBe(true);
+    expect(c.scopeMode).toBe(true);
+    t.observe(viewOf('sniper', { weapon: 'sniper', stance: 'prone' }));
+    c.move = { x: 1, y: 0 };
+    const before = t.pointerWorld()!;
+    c.scopeDrag = { x: 10, y: 0 }; // 20 world units
+    r = t.read(me);
+    expect(r.move).toEqual({ x: 0, y: 0 });
+    expect(r.fire).toBe(false);
+    expect(t.pointerWorld()!.x).toBeCloseTo(before.x + 20);
+    c.scopeTapLatch.press();
+    expect(t.read(me).fire).toBe(true);
+    c.scopeLatch.press();
+    r = t.read(me);
+    expect(r.stance).toBe(true); // stand up
+    expect(t.scope).toBe(false);
+    expect(c.scopeMode).toBe(false);
+  });
+
+  it('the Mortar gets the scope toggle too; a new life starts without it', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    t.observe(viewOf('mortar', { weapon: 'pistol' }));
+    c.scopeLatch.press();
+    t.read(me);
+    expect(t.scope).toBe(true);
+    // Death/redeploy: a fresh input source, not scoped.
+    expect(twin(c).scope).toBe(false);
+  });
+});

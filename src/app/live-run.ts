@@ -7,7 +7,9 @@
  * Countdown: `hold + attempt.leadInTicksLeft()` ticks; it reaches 0 exactly when the next step
  * applies input, so the input held at that moment acts on that very tick.
  */
-import type { SoldierId, SpawnOption, RoleId } from '../contracts/mission';
+import type { ArrivalTicket, SoldierId, SpawnOption, RoleId } from '../contracts/mission';
+import type { PendingEchoArrival } from '../sim/recording/echo-controller';
+import type { RideView } from '../render/run-in';
 import type { Attempt } from '../sim/attempt';
 import { damageSoldier } from '../sim/combat/damage';
 import { TICKS_PER_SECOND, type Tick } from '../sim/core/time';
@@ -39,10 +41,39 @@ export class LiveRun {
   private cached: WorldView | null = null;
   /** (PHASE11) The money at the current tick, for the HUD; null/absent = economy off. */
   money?: () => { balance: number; rate: number } | null;
+  /** Optional controller for this live input stream. Null requests the normal Step out action. */
+  drive?: (run: LiveRun) => SoldierInput | null;
+  drivenInput: SoldierInput | null = null;
+  drivenPointer: Vec2 | null = null;
 
   /** (PHASE13-d) Echoes still to spawn, for their run-ins ([D112]). */
-  arrivals(): readonly { id: string; spawnPointId: string; spawnTick: number; roleId?: RoleId }[] {
+  arrivals(): readonly PendingEchoArrival[] {
     return this.attempt.echoes.pendingArrivals();
+  }
+
+  /** (PHASE25) Every ride at the spawn points, the live soldier's too ([D211]). */
+  rides(): RideView[] {
+    const out: RideView[] = this.attempt.echoes.rides();
+    const mine = this.liveArrival();
+    const t = mine?.arrival;
+    if (mine && t?.ride !== undefined) {
+      const ride = {
+        spawnPointId: mine.spawnPointId,
+        ride: t.ride,
+        rideTick: t.rideTick ?? mine.entryTick,
+        ...(t.seat === undefined ? { vehicleRoleId: this.previewRoleId } : {}),
+      };
+      if (!out.some((r) => r.spawnPointId === ride.spawnPointId && r.ride === ride.ride))
+        out.push(ride);
+    }
+    return out;
+  }
+
+  /** (PHASE25) The live soldier's arrival ticket, if they're a new soldier with one. */
+  liveArrival(): { spawnPointId: string; entryTick: number; arrival: ArrivalTicket } | null {
+    const live = this.attempt.live;
+    if (live?.mode !== 'new' || !live.arrival) return null;
+    return { spawnPointId: live.spawnPointId, entryTick: live.entryTick, arrival: live.arrival };
   }
 
   /** Selected sculpt for the pre-spawn run-in; no simulation behavior changes. */
@@ -127,6 +158,11 @@ export class LiveRun {
       const s = this.attempt.liveSoldier();
       if (s?.alive) damageSoldier(this.attempt.world, s, s.hp + 1000, undefined, 'dev');
     }
+    if (this.willHonorInput && this.drive) {
+      const next = this.drive(this);
+      if (next === null && this.stepOut()) return false;
+      if (next) input = this.drivenInput = next;
+    }
     if (this.willHonorInput) this.deployment?.input(this.tick, input);
     const r = this.attempt.step(input);
     this.cached = null;
@@ -146,7 +182,9 @@ export class LiveRun {
     const v = this.attempt.view();
     if (this.holdLeft > 0 && this.option.kind === 'new') {
       v.soldiers = v.soldiers.filter(
-        (s) => s.id !== this.liveId && !(this.deployment?.together && s.teammate),
+        (s) =>
+          s.id !== this.liveId &&
+          !((this.deployment?.together || this.attempt.localLives.length > 0) && s.teammate),
       );
     }
     this.cached = v;

@@ -2,14 +2,15 @@ import type { ImageKey } from '../content/assets';
 import type { RoleId } from '../contracts/mission';
 import { ENTRANCE } from '../content/tuning';
 import type { SoldierRole } from '../sim/view';
-import { isVehicleRole } from '../sim/entities/soldier';
+import { vehicleOf } from '../content/loadouts';
 /** Pure layer selection; hull heading and turret aim are applied independently by the renderer. */
 export function vehicleMiniature(
-  role: RoleId | undefined,
+  roleId: RoleId | undefined,
   state: SoldierRole,
   alive: boolean,
 ): { hull: ImageKey; turret: ImageKey | null; shadow: ImageKey; wreckTint?: number } | null {
-  if (!isVehicleRole(role)) return null;
+  const role = vehicleOf(roleId);
+  if (!role) return null;
   const faction = state === 'enemy' ? 'enemy' : 'ally';
   if (role === 'sidecar') {
     return {
@@ -29,6 +30,6 @@ export function vehicleMiniature(
 /** World-space art size shared by the hull, turret, and deployment preview. */
 export function vehicleArtSize(bodyRadius: number, role: RoleId | undefined): number {
   // The painted sidecar seat reads at infantry scale with a slightly larger art footprint.
-  const scale = role === 'sidecar' ? 2.65 : ENTRANCE.vehicleArtScale;
+  const scale = vehicleOf(role) === 'sidecar' ? 2.65 : ENTRANCE.vehicleArtScale;
   return bodyRadius * 2 * scale;
 }

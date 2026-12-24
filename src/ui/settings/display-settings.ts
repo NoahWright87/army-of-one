@@ -3,6 +3,7 @@
  * (product owner). Defaults are our best guess; the F2 panel changes and persists them.
  */
 import { str } from '../../content/strings';
+import { ARMY_PRESET_IDS, type ArmyPresetId } from '../../content/army-colors';
 import type { SettingDef, SettingsStore } from './registry';
 
 export type ShowMode = 'off' | 'active' | 'always';
@@ -45,10 +46,23 @@ export interface DisplaySettings {
   maxCatchUpSteps: number;
   /** (06-c) WebGL antialiasing (MSAA). Off saves GPU work on weak laptops. Applies on reload. */
   antialias: boolean;
+  /** (#79) Blur (not just dim) what's outside the Sniper's scope cone. Off on slow devices. */
+  scopeBlur: boolean;
+  /** ([D219]) Darken what our soldiers don't see, and hide the enemies there. */
+  fogOfWar: boolean;
+  /** ([D243]) Rings round noises in the fog. */
+  fogSounds: boolean;
   /** (06-a) Camera look-ahead: off / up / aim / upAim (see render/camera-look-ahead.ts). */
   cameraLookAhead: string;
   /** (06-a) How far ahead the camera looks, in world units. */
   cameraLookAheadDistance: number;
+  /** 'baked': soldiers rendered from the 3D model (src/render/soldier-pack). 'painted': the old art. */
+  soldierArt: string;
+  /** Pictures per second in their animations ('24', '12', '8'): fewer take less memory. */
+  soldierFps: string;
+  /** Size of those pictures ('1' or '0.5'). */
+  soldierSize: string;
+  soldierTheirs: ArmyPresetId;
 }
 
 export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
@@ -78,8 +92,15 @@ export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
   renderScale: 'display.renderScale',
   maxCatchUpSteps: 'debug.maxCatchUpSteps',
   antialias: 'display.antialias',
+  scopeBlur: 'display.scopeBlur',
+  fogOfWar: 'display.fogOfWar',
+  fogSounds: 'display.fogSounds',
   cameraLookAhead: 'display.cameraLookAhead',
   cameraLookAheadDistance: 'display.cameraLookAheadDistance',
+  soldierArt: 'soldiers.art',
+  soldierFps: 'soldiers.fps',
+  soldierSize: 'soldiers.size',
+  soldierTheirs: 'soldiers.theirs',
 };
 
 const showOptions = [
@@ -89,6 +110,60 @@ const showOptions = [
 ];
 
 export function displaySettingDefs(): SettingDef[] {
+  return [...soldierSettingDefs(), ...otherSettingDefs()];
+}
+
+/** On their own for the campaign map, whose loadout screen shows a soldier. */
+export function soldierSettingDefs(): SettingDef[] {
+  const S = 'settings.group.soldiers';
+  const id = SETTING_IDS;
+  const armies = ARMY_PRESET_IDS.map((a) => ({ value: a, label: str(`soldierLab.colors.${a}`) }));
+  return [
+    {
+      id: id.soldierArt,
+      group: S,
+      label: str('settings.soldierArt'),
+      type: 'choice',
+      default: 'baked',
+      options: (['baked', 'painted'] as const).map((v) => ({
+        value: v,
+        label: str(`settings.soldierArt.${v}`),
+      })),
+    },
+    {
+      id: id.soldierFps,
+      group: S,
+      label: str('settings.soldierFps'),
+      type: 'choice',
+      default: '12',
+      options: ['24', '12', '8'].map((v) => ({
+        value: v,
+        label: str('settings.soldierFps.x', { x: v }),
+      })),
+    },
+    {
+      id: id.soldierSize,
+      group: S,
+      label: str('settings.soldierSize'),
+      type: 'choice',
+      default: '1',
+      options: (['1', '0.5'] as const).map((v) => ({
+        value: v,
+        label: str(`settings.soldierSize.${v}`),
+      })),
+    },
+    {
+      id: id.soldierTheirs,
+      group: S,
+      label: str('settings.soldierTheirs'),
+      type: 'choice',
+      default: 'grey',
+      options: armies,
+    },
+  ];
+}
+
+function otherSettingDefs(): SettingDef[] {
   const D = 'settings.group.display';
   const C = 'settings.group.camera';
   const A = 'settings.group.audio';
@@ -298,6 +373,27 @@ export function displaySettingDefs(): SettingDef[] {
       id: id.antialias,
       group: D,
       label: str('settings.antialias'),
+      type: 'boolean',
+      default: true,
+    },
+    {
+      id: id.fogOfWar,
+      group: D,
+      label: str('settings.fogOfWar'),
+      type: 'boolean',
+      default: true,
+    },
+    {
+      id: id.fogSounds,
+      group: D,
+      label: str('settings.fogSounds'),
+      type: 'boolean',
+      default: true,
+    },
+    {
+      id: id.scopeBlur,
+      group: D,
+      label: str('settings.scopeBlur'),
       type: 'boolean',
       default: true,
     },

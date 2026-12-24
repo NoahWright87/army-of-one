@@ -1,7 +1,9 @@
+import { hasLightCannon } from '../../content/gun-stats';
 import { HUB_H, HUB_W } from '../../content/hub';
 import { isRoleId } from '../../content/roles';
 import type { EmoteId, ShotWeapon } from '../../contracts/mission';
 import { fireGun } from '../../sim/combat/guns';
+import { sprayFlame } from '../../sim/combat/flame';
 import { lerp, wrapAngle } from '../../sim/core/vec';
 import { throwGrenade } from '../../sim/entities/grenade';
 import { launchRocket } from '../../sim/entities/rocket';
@@ -23,6 +25,7 @@ const WEAPONS: readonly ShotWeapon[] = [
   'shotgun',
   'rocket',
   'shell',
+  'flame',
 ];
 
 type Pose = Pick<
@@ -32,7 +35,7 @@ type Pose = Pick<
 
 export type HqAction =
   | { kind: 'shot'; x: number; y: number; angle: number; weapon: ShotWeapon }
-  | { kind: 'throw'; x: number; y: number; angle: number; distance: number }
+  | { kind: 'throw'; x: number; y: number; angle: number; distance: number; molotov?: true }
   | { kind: 'emote'; emote: EmoteId };
 
 interface Sample {
@@ -54,6 +57,9 @@ export function hqSample(view: WorldView, own: SoldierView): Sample {
         weapon:
           event.kind === 'shotFired' ? (event.weapon ?? 'rifle') : event.shell ? 'shell' : 'rocket',
       });
+    } else if (event.kind === 'flameSprayed') {
+      const { fromX, fromY, angle } = event;
+      actions.push({ kind: 'shot', x: fromX, y: fromY, angle, weapon: 'flame' });
     } else if (event.kind === 'grenadeThrown') {
       actions.push({
         kind: 'throw',
@@ -61,6 +67,7 @@ export function hqSample(view: WorldView, own: SoldierView): Sample {
         y: event.fromY,
         angle: event.angle,
         distance: event.distance,
+        ...(event.molotov ? { molotov: true as const } : {}),
       });
     } else if (event.kind === 'emote') {
       actions.push({ kind: 'emote', emote: event.emote });
@@ -190,9 +197,22 @@ export function playHqActions(world: World, actions: readonly HqAction[]): void 
         emote: action.emote,
       });
     } else if (action.kind === 'throw') {
-      throwGrenade(world, HQ_TEAMMATE_ID, action, action.angle, action.distance);
+      const kind = action.molotov === true ? 'molotov' : 'grenade';
+      throwGrenade(world, HQ_TEAMMATE_ID, action, action.angle, action.distance, kind);
+    } else if (action.weapon === 'flame') {
+      const mate = world.state.soldiers.find((s) => s.id === HQ_TEAMMATE_ID);
+      if (mate) sprayFlame(world, mate, action.angle);
     } else if (action.weapon === 'rocket' || action.weapon === 'shell') {
-      launchRocket(world, HQ_TEAMMATE_ID, action, action.angle, 'player', action.weapon);
+      const mate = world.state.soldiers.find((s) => s.id === HQ_TEAMMATE_ID);
+      launchRocket(
+        world,
+        HQ_TEAMMATE_ID,
+        action,
+        action.angle,
+        'player',
+        action.weapon,
+        hasLightCannon(mate?.roleId),
+      );
     } else {
       fireGun(
         world,
@@ -202,6 +222,7 @@ export function playHqActions(world: World, actions: readonly HqAction[]): void 
         action.weapon,
         'player',
         action.weapon === 'shotgun' ? pellet++ : undefined,
+        world.state.soldiers.find((s) => s.id === HQ_TEAMMATE_ID),
       );
     }
   }

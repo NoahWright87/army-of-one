@@ -5,6 +5,9 @@
  * you walk out of.
  */
 import { pageWindow } from './campaign-frame';
+import { editFlag } from '../ui/flags/editor';
+import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
+import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
 import type Phaser from 'phaser';
 import { fitPx } from '../content/assets';
@@ -17,11 +20,15 @@ import {
   type HubSignId,
 } from '../content/hub';
 import { MISSIONS } from '../content/maps';
-import { ROLES } from '../content/roles';
+import { rosterKey } from '../content/loadouts';
+import { isRoleId, roleDef, rosterOf } from '../content/roles';
+import { openLoadouts } from '../ui/loadout/loadout-screen';
+import { readLoadouts, writeLoadouts } from './loadout-storage';
 import type { SignDef } from '../content/sign-styles';
 import { str, strDynamic } from '../content/strings';
 import type { Tuning } from '../content/tuning';
 import { cloneWorldText } from '../content/world-text';
+import { campaignLoadouts, loadoutsOpen, type CampaignState } from '../gen/campaign';
 import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
 import { formatBattleTime } from '../sim/core/time';
 import type { SoldierView, WorldView } from '../sim/view';
@@ -34,6 +41,9 @@ import {
   type SignButton,
   type SignContent,
 } from '../render/worldtext/signpost-layer';
+import type { StatChanges } from '../ui/weapon-lab/weapon-lab-model';
+import type { SettingsStore } from '../ui/settings/registry';
+import { WeaponLab } from '../ui/weapon-lab/weapon-lab-panel';
 import { parseBests } from '../ui/results/results-model';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
 import { coordinatePartyHq } from './multiplayer/hq';
@@ -43,6 +53,7 @@ import { readLibrary, type LibraryEntry } from './replay-library';
 
 export interface HubDeps {
   game: Phaser.Game;
+  settings: SettingsStore;
   tuning: Tuning;
   uiRoot: HTMLElement;
   partyMenu?: PartyMenu;
@@ -50,6 +61,10 @@ export interface HubDeps {
   makeInput(scene: Phaser.Scene, liveId: string): InputSource;
   /** The HUD (and the stance and weapon icons) is shown, except while a sign is open. */
   setHudVisible(on: boolean): void;
+  /** ([D238]) The weapon lab's changed numbers: keeps them and gives back what to run on. */
+  tuneWeapons(changes: StatChanges): Tuning;
+  /** Opens the weapon lab at once (`?scene=weapons`). */
+  openLab?: boolean;
   /** Mission name key for a library entry (null: unknown mission). */
   missionNameKey(missionId: string): string | null;
 }
@@ -79,7 +94,12 @@ export function startHub(deps: HubDeps): void {
   let skirmish: { id: string; label: string } | null = null;
   let campaign: 'continue' | 'new' | null = null;
   const savedRole = storage()?.getItem(ROLE_KEY);
-  const role = ROLES.find((r) => r.id === savedRole)?.id ?? 'rifleman';
+  /** (PHASE27) The class (or vehicle) you were, with the loadout it has now. */
+  const asNow = (id: unknown) => {
+    const key = rosterKey(isRoleId(id) ? id : undefined);
+    return rosterOf(readLoadouts()).find((r) => rosterKey(r) === key)!;
+  };
+  const role = asNow(savedRole);
 
   const leave = (id: HubExitId) => {
     if (party?.arrive(id)) return;
@@ -115,7 +135,12 @@ export function startHub(deps: HubDeps): void {
         },
         (choice, state) => {
           if (choice.mission) {
-            go({ mission: choice.mission, go: '1', partyBattle: choice.id });
+            go({
+              mission: choice.mission,
+              go: '1',
+              partyBattle: choice.id,
+              partyBots: String(choice.autopilots ?? 0),
+            });
           } else {
             if (state) writeCampaign(state);
             openCampaignMap();
@@ -149,6 +174,49 @@ export function startHub(deps: HubDeps): void {
       ];
     });
 
+  /** ([D238]) The weapon lab, on the range. */
+  let lab: WeaponLab | null = null;
+  let labTuning = deps.tuning;
+  const openLab = () => {
+    if (lab) return;
+    driver.goToLab();
+    const b = buildInfo();
+    lab = new WeaponLab(deps.uiRoot, {
+      tuning: () => labTuning,
+      apply: (changes) => {
+        labTuning = deps.tuneWeapons(changes);
+        driver.retune(labTuning);
+      },
+      take: (item) => driver.tryWeapon(item.roleId, item.sidearm),
+      targets: (kind) => driver.setTargets(kind),
+      build: `${b.version} ${b.sha}`,
+      onClose: () => {
+        lab = null;
+        driver.setTargets('soldier');
+      },
+    });
+  };
+
+  /** ([D236]) The loadout screen: your own six, or a look at a started campaign's locked ones. */
+  const loadoutsButton = (campaignState: CampaignState | null = null): SignButton => {
+    const locked = campaignState !== null && !loadoutsOpen(campaignState);
+    return {
+      label: str('hub.btn.loadouts'),
+      run: () =>
+        openLoadouts(deps.uiRoot, {
+          set: locked ? campaignLoadouts(campaignState) : readLoadouts(),
+          locked,
+          settings: deps.settings,
+          tuning: labTuning,
+          onChange: writeLoadouts,
+          onClose: () => {
+            if (locked) return;
+            driver.setRole(asNow(driver.roleId));
+            setTimeout(() => signs?.rebuild(), 50);
+          },
+        }),
+    };
+  };
   const content = (def: SignDef): SignContent | null => {
     const id = def.id as HubSignId;
     const library = readLibrary(storage());
@@ -173,6 +241,7 @@ export function startHub(deps: HubDeps): void {
                       str('hub.btn.random'),
                     ),
                 },
+                loadoutsButton(),
               ],
         };
       case 'skirmishTv':
@@ -186,18 +255,22 @@ export function startHub(deps: HubDeps): void {
         };
       }
       case 'campaign': {
+        const flagButton = { label: str('flag.title'), run: editFlag };
         const on = readCampaign() !== null;
         if (campaign) {
           return {
             text: str('hub.sign.campaignPicked', {
               what: str(campaign === 'new' ? 'hub.btn.new' : 'hub.btn.continue'),
             }),
+            buttons: party?.guest
+              ? [flagButton]
+              : [loadoutsButton(campaign === 'new' ? null : readCampaign()), flagButton],
           };
         }
         return {
           text: str(on ? 'hub.sign.campaignOn' : 'hub.sign.campaignNew'),
           buttons: party?.guest
-            ? []
+            ? [flagButton]
             : [
                 ...(on
                   ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
@@ -208,6 +281,13 @@ export function startHub(deps: HubDeps): void {
                     if (on && !window.confirm(str('title.newConfirm'))) return;
                     pickCampaign('new');
                   },
+                },
+                loadoutsButton(readCampaign()),
+                flagButton,
+                {
+                  label: str('autopilot.tune.title'),
+                  run: () =>
+                    openAutopilotTuning(deps.uiRoot, readAutopilotTuning(), writeAutopilotTuning),
                 },
               ],
         };
@@ -235,20 +315,23 @@ export function startHub(deps: HubDeps): void {
       case 'guns':
         return {
           text: `${str('hub.sign.guns')}\n[small][gold]${strDynamic(
-            ROLES.find((r) => r.id === driver.roleId)?.nameKey ?? 'role.rifleman',
+            roleDef(driver.roleId).nameKey,
           )}[/][/]`,
-          buttons: ROLES.map((r) => ({
-            label: strDynamic(r.nameKey),
-            run: () => {
-              driver.setRole(r.id);
-              try {
-                storage()?.setItem(ROLE_KEY, r.id);
-              } catch {
-                // just this visit
-              }
-              setTimeout(() => signs?.rebuild(), 50);
-            },
-          })),
+          buttons: [
+            loadoutsButton(),
+            ...rosterOf(readLoadouts()).map((id) => ({
+              label: strDynamic(roleDef(id).nameKey),
+              run: () => {
+                driver.setRole(id);
+                try {
+                  storage()?.setItem(ROLE_KEY, id);
+                } catch {
+                  // just this visit
+                }
+                setTimeout(() => signs?.rebuild(), 50);
+              },
+            })),
+          ],
         };
       case 'arrivals':
         return {
@@ -273,7 +356,9 @@ export function startHub(deps: HubDeps): void {
         return {
           text: str('hub.sign.dev'),
           buttons: [
+            { label: str('hub.btn.weapons'), run: () => openLab() },
             { label: str('hub.btn.arena'), run: () => go({ scene: 'arena' }) },
+            { label: str('hub.btn.soldierlab'), run: () => go({ scene: 'soldier-lab' }) },
             { label: str('hub.btn.textlab'), run: () => go({ scene: 'textlab' }) },
             { label: str('hub.btn.editor'), run: () => go({ scene: 'editor' }) },
             { label: str('hub.btn.world'), run: () => go({ scene: 'world' }) },
@@ -349,7 +434,7 @@ export function startHub(deps: HubDeps): void {
           ...base,
           read: (pos) => {
             const input = base.read(pos);
-            return signs?.blocksFire() ? { ...input, fire: false } : input;
+            return signs?.blocksFire() || lab?.blocksFire() ? { ...input, fire: false } : input;
           },
           pointerWorld: () => base.pointerWorld(),
           destroy: () => base.destroy(),
@@ -400,6 +485,14 @@ export function startHub(deps: HubDeps): void {
             content,
             domRoot: deps.uiRoot,
           });
+          if (deps.openLab) openLab();
+        },
+        onStep: (view) => {
+          if (!lab) return;
+          for (const e of view.events) {
+            if (e.kind !== 'damaged' || e.by !== driver.liveId) continue;
+            if (driver.targets.some((t) => t.id === e.target)) lab.hit(e.amount, e.tick);
+          }
         },
         update: (nowMs, live, input) => {
           signs?.update(nowMs, live, input.fire);

@@ -29,7 +29,7 @@ async function boot(): Promise<void> {
       !params.has('stress') &&
       !window.location.hash.includes('replay='));
   if (landing) {
-    // [D210] The HQ overview: pick an area of the base and zoom into it. Plain DOM, no Phaser.
+    // [D255] The HQ overview: pick an area of the base and zoom into it. Plain DOM, no Phaser.
     const m = await import('./hq-main');
     m.startHqOverview(document.getElementById('ui-root') ?? document.body);
   } else if (params.get('scene') === 'campaign' || campaignBattle) {
@@ -47,6 +47,10 @@ async function boot(): Promise<void> {
     // (PHASE18) The drill sergeant's script editor: plain DOM, no Phaser.
     const m = await import('./sarge-editor-main');
     m.startSargeEditor(document.getElementById('ui-root') ?? document.body, params);
+  } else if (params.get('scene') === 'soldier-lab') {
+    // 3D soldiers that sprites are rendered from: three.js, no Phaser.
+    const m = await import('./soldier-lab-main');
+    await m.startSoldierLab(document.getElementById('ui-root') ?? document.body);
   } else if (
     params.get('scene') === 'editor' ||
     params.get('scene') === 'scenario' ||

@@ -4,7 +4,7 @@
  * expectation; the arena's Scenario menu loads one to watch. A failing scenario is a finding (AI,
  * balance or level design), not a broken build. Pure data.
  */
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId } from '../contracts/mission';
 import type { ArenaConfig, ArenaPreset } from './arena';
 
 export type ArenaExpect =
@@ -26,7 +26,7 @@ export interface ArenaScenario {
   cfg: ArenaConfig;
 }
 
-type Units = Partial<Record<RoleId, number>>;
+type Units = Partial<Record<BaseRoleId, number>>;
 
 function fight(
   left: Units,

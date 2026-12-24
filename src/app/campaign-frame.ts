@@ -7,8 +7,9 @@ export interface BattleProjection {
 
 export interface CampaignBattleFrame extends HTMLIFrameElement {
   campaign: {
-    /** 'hq': a page of the HQ overview ([D210]); leaving it for elsewhere navigates the top page. */
+    /** 'hq': a page of the HQ overview ([D255]); leaving it for elsewhere navigates the top page. */
     kind?: 'campaign' | 'hq';
+    autopilot?: { stop(): void };
     ready(projection: BattleProjection | null, resume: () => void): void;
     returnToMap(projection: BattleProjection | null, save?: Promise<void>): void;
     failed(): void;
@@ -19,7 +20,7 @@ export function campaignFrame(): CampaignBattleFrame['campaign'] | undefined {
   return (window.frameElement as CampaignBattleFrame | null)?.campaign;
 }
 
-/** [D210] Running as an area of the HQ overview (an iframe it zooms into). */
+/** [D255] Running as an area of the HQ overview (an iframe it zooms into). */
 export function hqFrame(): CampaignBattleFrame['campaign'] | undefined {
   const frame = campaignFrame();
   return frame?.kind === 'hq' ? frame : undefined;

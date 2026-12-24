@@ -3,9 +3,11 @@ import type {
   CaptureTruth,
   LaneTruth,
   LossTruth,
+  RoleId,
   SoldierRecord,
   SpawnOption,
 } from '../contracts/mission';
+import { planArrival } from './arrivals';
 import { pointLostAfter } from './losses';
 import { oursTicks } from './captures';
 import { compareIds } from '../sim/core/ids';
@@ -56,7 +58,7 @@ export function spawnPointOpenTick(
 export function nextEntryTick(
   openTick: Tick,
   spawnPointId: string,
-  soldiers: readonly SoldierRecord[],
+  soldiers: readonly Pick<SoldierRecord, 'spawnPointId' | 'spawnTick'>[],
   rules: SpawnRules,
 ): Tick {
   let n = 0;
@@ -91,13 +93,22 @@ export function deriveSpawnOptions(
     // These reinforcements start their approach once the gate opens or the AA is down.
     const stagingTicks =
       p.kind === 'capture' && (p.transport || capture?.antiAirTurrets) ? rules.leadInTicks : 0;
-    const entryTick = nextEntryTick(openTick + stagingTicks, p.id, soldiers, rules);
+    // (PHASE25) The next infantry arrival; a role's own plan comes from `planArrival`.
+    const plan = planArrival(p, openTick + stagingTicks, soldiers, rules.spawnIntervalTicks);
+    if (!plan) continue;
+    const entryTick = plan.entryTick;
     // (PHASE11, [Q25]) A forward point lost to enemy soldiers closes from that tick on.
     if (p.kind === 'capture' && p.capturePointId !== undefined) {
       const lost = pointLostAfter(losses, p.capturePointId, openTick);
       if (lost !== null && entryTick >= lost) continue;
     }
-    options.push({ kind: 'new', spawnPointId: p.id, entryTick });
+    options.push({
+      kind: 'new',
+      spawnPointId: p.id,
+      entryTick,
+      // Hand-built points without arrival settings: everyone on the one spot, as before.
+      ...(p.arrival || p.transport ? { arrival: plan.arrival } : {}),
+    });
   }
 
   // (PHASE12-d) Too hurt to be worth resuming ([D76]): not offered.
@@ -121,4 +132,31 @@ export function deriveSpawnOptions(
 export function leadInStart(option: SpawnOption, rules: SpawnRules): Tick {
   const controlTick = option.kind === 'resume' ? option.resumeTick : option.entryTick;
   return controlTick - rules.leadInTicks;
+}
+
+/**
+ * (PHASE25, [D211], [D212]) A new soldier's option as `roleId`: when they'd be in control and
+ * their arrival ticket, or null if that role can't arrive at this spawn point.
+ */
+export function optionForRole(
+  map: MapDef,
+  option: Extract<SpawnOption, { kind: 'new' }>,
+  soldiers: readonly SoldierRecord[],
+  rules: SpawnRules,
+  roleId: RoleId | undefined,
+  captures: readonly CaptureTruth[] = [],
+): Extract<SpawnOption, { kind: 'new' }> | null {
+  const p = map.spawnPoints.find((sp) => sp.id === option.spawnPointId);
+  const openTick = spawnPointOpenTick(map, option.spawnPointId, captures);
+  if (!p || openTick === null) return option;
+  const capture = map.capturePoints?.find((cp) => cp.id === p.capturePointId);
+  const stagingTicks =
+    p.kind === 'capture' && (p.transport || capture?.antiAirTurrets) ? rules.leadInTicks : 0;
+  const plan = planArrival(p, openTick + stagingTicks, soldiers, rules.spawnIntervalTicks, roleId);
+  if (!plan) return null;
+  return {
+    ...option,
+    entryTick: plan.entryTick,
+    ...(p.arrival || p.transport ? { arrival: plan.arrival } : {}),
+  };
 }

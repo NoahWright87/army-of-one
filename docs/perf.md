@@ -374,3 +374,49 @@ recovery. Exception/rejection/context-loss checks retain the existing IndexedDB 
 An actual campaign Attack, reload into its active level, and recovery back to the campaign map
 also pass with delayed images. All 736 tests, lint, purity checks and the production build pass.
 This is an emulated viewport and software GPU, not a physical-phone Safari test.
+
+## Fog of war (2026-12, [D242])
+
+`FogLayer.render`, mean CPU ms per frame at a simulated 60 fps, Breach, iPhone 13 landscape
+viewport, CPU throttled 4× (headless Chromium, a crowd of N allies round the player):
+
+| Allies | Before | Before, all turning | Now | Now, all turning |
+|---:|---:|---:|---:|---:|
+| 0 | 3.1 | 3.5 | 2.6 | 2.6 |
+| 30 | 6.7 | 7.9 | 4.2 | 4.7 |
+| 100 | 14.2 | 23.8 | 7.7 | 9.4 |
+
+Each look costs a bit more than before (reading the picture back to fade it), but there are only
+about 30 a second (`FOG_LOOK.everyMs`). Below 30 fps every frame gets one. Sound rings are capped
+(`SOUND_RIPPLES.maxRings`, `maxWaves`) and aren't in these numbers.
+
+## Neighborhoods (2026-12, [D254])
+
+Houses made big levels heavy. What it was, worst first:
+
+1. **Drawing: bushes.** Every bush cell is about 50 circles, drawn as Phaser shapes, and Phaser cuts
+   shapes into triangles again every frame, on screen or not. The hedges between lots were two
+   thirds of all frame time. Now `FoliageLayer` paints them into pictures, one 512-unit patch at a
+   time, near the camera. **Don't leave static `Graphics` with curves on the display list.**
+2. **Drawing: things off screen.** Phaser goes through its whole list. `StaticCull` leaves out
+   ground strips, walls, shadows, furniture and trees away from the camera.
+3. **Sim: asking the whole map.** "What cover am I at", shots, sight lines, blasts, walking and the
+   heat map tried every wall and every piece of cover. `RectGrid` (`src/sim/world/rect-grid.ts`)
+   looks at the squares nearby. Same results, bit for bit (`simPerf.rectGrid`,
+   `perf-equivalence.test.ts`). Use `coverGrid(standingCover(world))` and `wallGrid(map.walls)` for
+   anything new that asks about one place.
+4. **Sim: sleeping enemies** ran the whole aiming routine. Now they `stroll` (`brain.ts`).
+5. **A 100–200 ms hitch at the first explosion**: the map of what burns tried every rect on every
+   cell. Now it goes rect by rect (under 10 ms).
+
+Sim, mean ms per tick over 25 s (Node, one live soldier; the soldier ends up in the same place):
+
+| Level | Enemies | Before | Now | Worst tick before | Now |
+|---|---:|---:|---:|---:|---:|
+| world-1-4 | 40 | 2.3 | 1.1 | 204 | 13 |
+| world-5-3 | 36 | 2.5 | 1.0 | 215 | 15 |
+| world-8-11 | 35 | 2.1 | 1.1 | 214 | 11 |
+
+Browser, `world-8-10` in battle (headless Chromium with a software GPU, iPhone 13 landscape):
+7 → 33 fps; Phaser's step (sim and drawing calls) 89 → 8 ms a frame. Most of what's left there is
+the software GPU. Not measured on a real phone.

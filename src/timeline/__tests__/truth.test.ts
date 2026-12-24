@@ -22,9 +22,21 @@ it('starts the road and AA lead-ins after capture', () => {
     observedInAttempt: 1,
   }));
   const options = deriveSpawnOptions(MISSION_05, [], [], rules, captures);
-  expect(options).toContainEqual({ kind: 'new', spawnPointId: 'checkpoint', entryTick: 320 });
+  // (PHASE25) Truck and boat spawns carry their first ride's ticket.
+  const ride = { spot: 0, ride: 0, rideTick: 320, seat: 0 };
+  expect(options).toContainEqual({
+    kind: 'new',
+    spawnPointId: 'checkpoint',
+    entryTick: 320,
+    arrival: ride,
+  });
   expect(options).toContainEqual({ kind: 'new', spawnPointId: 'fuel', entryTick: 320 });
-  expect(options).toContainEqual({ kind: 'new', spawnPointId: 'beachhead', entryTick: 320 });
+  expect(options).toContainEqual({
+    kind: 'new',
+    spawnPointId: 'beachhead',
+    entryTick: 320,
+    arrival: ride,
+  });
   expect(options).toContainEqual({ kind: 'new', spawnPointId: 'crossroads', entryTick: 200 });
 });
 

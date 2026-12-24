@@ -23,6 +23,7 @@ describe('display settings', () => {
   it('reads defaults as a typed object', () => {
     const d = readDisplaySettings(make());
     expect(d.echoLabels).toBe(true);
+    expect(d.soldierArt).toBe('baked');
     expect(d.hpBars).toBe('damaged');
     expect(d.timeScale).toBe('1');
   });

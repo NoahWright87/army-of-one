@@ -11,6 +11,7 @@
  *
  * Pure sim code: deterministic (integer ticks, hashed rolls, stable id order), no randomness.
  */
+import { vehicleOf } from '../../content/loadouts';
 import { roofAt, weatherHearing } from '../world/atmosphere';
 import { roleDef } from '../../content/roles';
 import { meters, toMeters } from '../../content/units';
@@ -32,6 +33,7 @@ export type SoundKind =
   | 'shotgun'
   | 'rocket'
   | 'shell'
+  | 'flame'
   | 'explosion'
   | 'impact'
   | 'shout'
@@ -47,6 +49,7 @@ export const SOUND_KINDS: readonly SoundKind[] = [
   'shotgun',
   'rocket',
   'shell',
+  'flame',
   'explosion',
   'impact',
   'shout',
@@ -111,9 +114,16 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
         const by = soldier(e.by);
         // The weapon it was actually fired with (a Sniper's pistol is quieter than its rifle).
         const w = e.weapon ?? (by ? roleDef(by.roleId).weapon : 'rifle');
-        const kind: SoundKind = w === 'grenade' ? 'rifle' : w;
+        const kind: SoundKind = w === 'grenade' || w === 'molotov' ? 'rifle' : w;
         if (kind === 'rocket' || kind === 'shell') break; // the launch has its own event
-        out.push({ kind, x: e.fromX, y: e.fromY, by: e.by, team: teamOfShooter(e.by) });
+        out.push({
+          kind,
+          x: e.fromX,
+          y: e.fromY,
+          by: e.by,
+          team: teamOfShooter(e.by),
+          ...(e.loudness !== undefined ? { loud: e.loudness } : {}),
+        });
         break;
       }
       case 'rocketLaunched':
@@ -125,6 +135,9 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
           team: teamOfShooter(e.by),
         });
         break;
+      case 'flameSprayed':
+        out.push({ kind: 'flame', x: e.fromX, y: e.fromY, by: e.by, team: teamOfShooter(e.by) });
+        break;
       case 'bulletStopped': {
         // The crack and the thud give the line it came along: the shooter, not the wall it hit.
         const shooter = soldier(e.by);
@@ -135,11 +148,13 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
           by: e.by,
           team: teamOfShooter(e.by),
           ...(shooter ? { source: { x: shooter.x, y: shooter.y } } : {}),
+          ...(e.loudness !== undefined ? { loud: e.loudness } : {}),
         });
         break;
       }
       case 'grenadeExploded':
       case 'rocketExploded':
+      case 'drumExploded':
         out.push({ kind: 'explosion', x: e.x, y: e.y, by: e.by, team: teamOfShooter(e.by) });
         break;
       case 'mineDetonated':
@@ -199,7 +214,7 @@ export function engines(world: World): Sound[] {
   for (const s of world.state.soldiers) {
     if (!s.alive || !s.drive) continue;
     const moving = Math.abs(s.drive.speed) > 1;
-    const loud = (s.roleId === 'truck' ? e.truckShare : 1) * (moving ? 1 : e.idleShare);
+    const loud = (vehicleOf(s.roleId) === 'truck' ? e.truckShare : 1) * (moving ? 1 : e.idleShare);
     out.push({ kind: 'engine', x: s.x, y: s.y, by: s.id, team: teamOf(s), loud });
   }
   return out;

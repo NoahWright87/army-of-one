@@ -1,7 +1,7 @@
 /**
- * The HQ overview ([D210]): `/` with nothing else asked for. No Phaser. The title over a board of
+ * The HQ overview ([D255]): `/` with nothing else asked for. No Phaser. The title over a board of
  * the base's real maps (basic training, Mission Command, Records, the R&D Lab, the firing range,
- * [D211]), drawn like
+ * [D256]), drawn like
  * the campaign map. Clicking an area shows what it is; its button flies into the area's own map
  * with the campaign's camera flight (`CampaignFlight`) and the page takes over in place. Leaving
  * it ("← HQ") flies back out.

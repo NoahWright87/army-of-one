@@ -11,8 +11,11 @@ import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
 import { dynamicBlockers, type Blocker } from '../world/blockers';
 import { cornerClip, rayCircle, rayRect, rayRectSpan } from '../world/collision';
+import { wallGrid } from '../world/rect-grid';
 import { coverCrossings, coverStops, damageCover, standingCover } from '../world/cover';
 import { markFired, trenchAt, trenchExitDistance } from '../world/concealment';
+import { fireScapeOf } from '../world/fire-state';
+import { bushLeftBetween } from '../world/fire-view';
 import { rectContains } from '../world/map';
 import { hash01 } from '../core/hash';
 import { allocateId } from '../core/ids';
@@ -66,6 +69,8 @@ export interface RayOptions {
    * (sight past cover is `seesThroughCover`'s job).
    */
   coverKey?: string;
+  /** ([D233]) Each piece of partial cover stops it this share as often (default 1). */
+  coverShare?: number;
   /** Original launch position, even when casting one segment of a flying bullet. */
   bulletOrigin?: Vec2;
   /** (07-c) Default true: ignore cover the origin can fire over. Fragments pass false. */
@@ -103,22 +108,23 @@ export function castRay(
 
   const origin = opts.fireOverFrom ?? opts.bulletOrigin ?? from;
   const corner = tuning.cover.corner;
-  map.walls.forEach((w, wi) => {
-    if (w.fireOverFrom && rectContains(w.fireOverFrom, origin)) return;
+  for (const w of wallGrid(map.walls).along(from, dir, range)) {
+    if (w.fireOverFrom && rectContains(w.fireOverFrom, origin)) continue;
     const span = rayRectSpan(from, dir, w);
-    if (!span || span[0] >= best) return;
+    if (!span || span[0] >= best) continue;
     // (2026-12, [D194]) Only clipping a corner: one standing at it fires (and sees) past it; for
     // anyone else's shot it's cover (`corner.bullet`); sight goes round it.
     const clip = corner.reach > 0 ? cornerClip(from, dir, w, span, corner.reach) : null;
     if (clip) {
       const ox = origin.x - clip.at.x;
       const oy = origin.y - clip.at.y;
-      if (ox * ox + oy * oy <= corner.standReach * corner.standReach) return;
-      if (opts.coverKey === undefined) return;
-      if (!coverStops(opts.coverKey, `w${wi}c${clip.index}`, corner.bullet)) return;
+      if (ox * ox + oy * oy <= corner.standReach * corner.standReach) continue;
+      if (opts.coverKey === undefined) continue;
+      const key = `w${map.walls.indexOf(w)}c${clip.index}`;
+      if (!coverStops(opts.coverKey, key, corner.bullet)) continue;
     }
     consider(span[0], { kind: 'wall' });
-  });
+  }
   if (opts.coverKey !== undefined) {
     for (const c of coverCrossings(
       standingCover(world),
@@ -131,7 +137,7 @@ export function castRay(
       opts.fireOverFrom,
     )) {
       if (c.distance >= best) break;
-      if (coverStops(opts.coverKey, c.piece.id, c.piece.bullet)) {
+      if (coverStops(opts.coverKey, c.piece.id, c.piece.bullet * (opts.coverShare ?? 1))) {
         consider(c.distance, {
           kind: 'cover',
           id: c.piece.id,
@@ -149,6 +155,11 @@ export function castRay(
       if (
         entry !== null &&
         entry < best &&
+        (kind !== 'bush' ||
+          bushLeftBetween(fireScapeOf(world), rect, from, {
+            x: from.x + dir.x * best,
+            y: from.y + dir.y * best,
+          })) &&
         coverStops(opts.coverKey, id, tuning.concealment[kind].bullet)
       ) {
         consider(entry, { kind: 'cover', id });
@@ -283,6 +294,10 @@ export interface ShotParams {
   weapon?: ShotWeapon;
   /** (PHASE12-b) Damage kind for armor pierce (default `cause`). */
   damageKind?: string;
+  /** ([D237]) A silenced shot: no flash, quieter, its bullets less alarming (`GunVariant`). */
+  silencer?: { loudness: number; danger: number };
+  /** ([D233]) Partial cover stops this share of what it usually would. */
+  coverShare?: number;
   /** (PHASE12-a) Damage falls off linearly to this share at full range (the shotgun, [D61]). */
   falloffTo?: number;
   /**
@@ -332,7 +347,7 @@ function metalImpact(world: World, target: RayTarget | null): boolean {
 
 /** Resolves one hitscan shot: ray cast, `shotFired` event, then damage to an opposing target. */
 export function fireShot(world: World, p: ShotParams): ShotResult {
-  if (!p.silent) markFired(world, p.by);
+  if (!p.silent) markFired(world, p.by, !p.silencer);
   // (PHASE17) A flying bullet ([D145]): announced now, resolved when it hits.
   if (p.speed && p.speed > 0) {
     const st = world.state;
@@ -348,6 +363,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
         hitX: p.from.x + end.x,
         hitY: p.from.y + end.y,
         flying: true,
+        ...(p.silencer ? { loudness: p.silencer.loudness } : {}),
         ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
       });
     const list = (st.bullets ??= []);
@@ -367,6 +383,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
   const hit = castRay(world, p.from, p.angle, p.range, p.team, {
     ignoreId: p.ignoreId ?? p.by,
     coverKey: p.coverKey ?? `${p.by}@${world.state.tick}`,
+    ...(p.coverShare !== undefined ? { coverShare: p.coverShare } : {}),
     ...(p.damageKind !== 'fragment' ? { bulletOrigin: p.from } : {}),
     ...(p.fireOver === false ? { fireOver: false } : {}),
   });
@@ -384,8 +401,10 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
       angle: p.angle,
       hitX: result.hitX,
       hitY: result.hitY,
+      accuracyHit: !!tgt && 'id' in tgt && tgt.kind !== 'cover',
       ...(hitId !== undefined ? { hitId } : {}),
       ...(metalImpact(world, tgt) ? { metal: true as const } : {}),
+      ...(p.silencer ? { loudness: p.silencer.loudness } : {}),
       ...(p.weapon !== undefined ? { weapon: p.weapon } : {}),
     });
   if (tgt) applyShotHit(world, p, tgt, hit.distance);
@@ -502,6 +521,7 @@ export function stepBullets(world: World): void {
     const hit = castRay(world, b, p.angle, stepLen, p.team, {
       ignoreId: p.ignoreId ?? p.by,
       coverKey: p.coverKey!,
+      ...(p.coverShare !== undefined ? { coverShare: p.coverShare } : {}),
       ...(p.damageKind !== 'fragment' ? { bulletOrigin: p.from } : {}),
       ...(p.fireOver === false ? { fireOver: false } : { fireOverFrom: p.from }),
     });
@@ -521,6 +541,8 @@ export function stepBullets(world: World): void {
         by: p.by,
         x: b.x,
         y: b.y,
+        ...(p.silencer ? { loudness: p.silencer.danger } : {}),
+        ...(!p.silent ? { accuracyHit: 'id' in tgt && tgt.kind !== 'cover' } : {}),
         ...(metal ? { metal: true as const } : {}),
       });
       continue;
@@ -536,12 +558,25 @@ export function stepBullets(world: World): void {
           by: p.by,
           x: b.x,
           y: b.y,
+          ...(p.silencer ? { loudness: p.silencer.danger } : {}),
           landed: true,
+          ...(!p.silent ? { accuracyHit: false } : {}),
         });
         continue;
       }
       keep.push(b);
     } else if (b.travelled < p.range - 1e-6) keep.push(b);
+    else
+      emit(world, {
+        kind: 'bulletStopped',
+        tick: st.tick,
+        by: p.by,
+        x: b.x,
+        y: b.y,
+        ...(p.silencer ? { loudness: p.silencer.danger } : {}),
+        landed: true,
+        ...(!p.silent ? { accuracyHit: false } : {}),
+      });
   }
   world.state.bullets = keep;
 }

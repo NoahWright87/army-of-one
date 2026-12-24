@@ -18,6 +18,7 @@ import {
   friendlyInBlast,
   leadPoint,
   autoAimRange,
+  autoAimRetainRange,
   pickTarget,
   rankTargets,
   RETICLE_SHORT_OF_TARGET,
@@ -48,6 +49,19 @@ function viewWith(mut?: (v: WorldView) => void): {
 }
 
 describe('auto-aim picker ([D41])', () => {
+  it('uses the deployed mortar range and ignores targets too close for a shell', () => {
+    const world = createWorld(map, T);
+    const live = spawnSoldier(world, 'a', { roleId: 'mortar' });
+    const me = getSoldier(world, live)!;
+    me.stance = me.settled = 'deployed';
+    const base: InputSource = { read: () => idle(), pointerWorld: () => null, destroy() {} };
+    const input = new AutoAimInput(base, { map, tuning: T, liveId: live, fireMode: () => 'auto' });
+    input.observe(getView(world));
+    const aimed = input.read(me);
+    expect(input.currentTarget?.id).toBe('far');
+    expect(aimed.aimDistance).toBeCloseTo(450);
+    expect(aimed.fire).toBe(true);
+  });
   it('ranks turrets in range with a clear line, nearest first, objectives last', () => {
     const { view, me } = viewWith();
     const ids = rankTargets(view, map, me, 520).map((c) => c.id);
@@ -110,6 +124,49 @@ describe('auto-aim picker ([D41])', () => {
   it('nothing in range → null', () => {
     const { view, me } = viewWith();
     expect(pickTarget(view, map, me, 50, null)).toBeNull();
+  });
+
+  it('retains only a target already being fired at, until its bullets lose power', () => {
+    const terrain = { ...arena(), walls: [], width: 2000 };
+    const world = createWorld(terrain, T);
+    const live = spawnSoldier(world, 'a');
+    const me = getSoldier(world, live)!;
+    const enemy = spawnSoldier(world, 'a', {
+      team: 'enemy',
+      position: { x: me.x + T.rifle.range + 10, y: me.y },
+    });
+    const foe = getSoldier(world, enemy)!;
+    let fire = true;
+    const base: InputSource = {
+      read: () => ({ ...idle(), fire }),
+      pointerWorld: () => null,
+      destroy() {},
+    };
+    const input = new AutoAimInput(base, {
+      map: terrain,
+      tuning: T,
+      liveId: live,
+      fireMode: () => 'hold',
+    });
+    const readAt = (distance: number) => {
+      foe.x = me.x + distance;
+      input.observe(getView(world));
+      input.read(me);
+      return input.currentTarget?.id;
+    };
+    const retained = autoAimRetainRange(T, T.rifle.range, 'rifle');
+    expect(retained).toBeCloseTo(
+      T.rifle.range + (T.bullets.speed.rifle / T.bullets.drag.rifle) * 0.6,
+    );
+    expect(readAt(T.rifle.range + 10)).toBeUndefined();
+    expect(readAt(T.rifle.range - 10)).toBe(enemy);
+    expect(readAt(retained - 10)).toBe(enemy);
+    expect(readAt(retained + 10)).toBeUndefined();
+    expect(readAt(T.rifle.range + 10)).toBeUndefined();
+    expect(readAt(T.rifle.range - 10)).toBe(enemy);
+    fire = false;
+    expect(readAt(T.rifle.range + 10)).toBeUndefined();
+    expect(autoAimRetainRange(T, T.rocket.range, 'rocket')).toBe(T.rocket.range);
   });
 
   it('range follows the role', () => {

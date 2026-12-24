@@ -14,12 +14,18 @@ import { SCENARIO_PREVIEW_ID } from './scenario-route';
 import { loadScenarioPreview } from './scenario-storage';
 import { recordedTo } from '../sim/recording/records';
 import { str, strDynamic } from '../content/strings';
-import type { SpawnOption } from '../contracts/mission';
-import { formatBattleTime, TICKS_PER_SECOND } from '../sim/core/time';
+import type { SoldierRecord, SpawnOption } from '../contracts/mission';
+import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
-import { DEFAULT_TUNING, withTuning } from '../content/tuning';
+import { DEFAULT_TUNING, mergeDeep, withTuning } from '../content/tuning';
+import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weapon-lab-model';
+import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
+import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
+import { meters } from '../content/units';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BattleScene } from '../render/phaser/battle-scene';
+import { tapeMoments } from '../render/fog/fog-model';
+import { FOG_LOOK } from '../content/fog';
 import { GalleryScene } from '../render/phaser/gallery-scene';
 import { ArenaScene } from '../render/phaser/arena-scene';
 import { TextLabScene } from '../render/phaser/textlab-scene';
@@ -36,13 +42,14 @@ import {
   BT_SENT_KEY,
   type BtHint,
 } from './basic-training';
-import { basicTrainingOverlay } from './basic-training-overlay';
+import { basicTrainingOverlay, BT_BEACONS } from './basic-training-overlay';
 import { BASIC_TRAINING, BASIC_TRAINING_ID } from '../content/maps/basic-training';
 import { applyGateDelays, applyStation, btStation } from '../content/maps/basic-training-stations';
 import { loadScript } from './sarge-script-store';
 import { Coach, firstVisible, type CoachStep } from '../ui/coach/coach';
 import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
+import { withRoster } from './loadout-storage';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
 import { AudioPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
@@ -65,6 +72,8 @@ import {
 import { CountdownOverlay } from '../ui/hud/countdown-overlay';
 import { EmoteOverlay } from '../ui/hud/emote-overlay';
 import { PauseOverlay } from '../ui/hud/pause-overlay';
+import { showSoldierPerformance } from '../ui/hud/soldier-performance';
+import { soldierPerformance } from '../sim/tape/soldier-performance';
 import { DebugOverlay, Hud } from '../ui/hud/hud';
 import { Minimap } from '../ui/minimap/minimap';
 import {
@@ -101,11 +110,14 @@ import {
 import { addToLibrary, readLibrary } from './replay-library';
 import { offerLink, packedFromHash, packRun, shareUrl, unpackRun, type SharedRun } from './share';
 import { Autopilot } from './autoplay';
+import { CampaignAutopilot } from './campaign-autopilot';
 import { AUTO_LIVES, parseAutoplay } from './autoplay-lives';
 import { createDefaultSession } from './battle-setup';
 import { BattleParty, rebuildPartyHistory } from './multiplayer/battle';
-import { multiplayerAvailable, partyCode, partyRoom } from './multiplayer/room';
+import { partyCode, partyRoom } from './multiplayer/room';
 import { PartyMenu } from './multiplayer/menu';
+import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
+import { LocalAutopilotSquad } from './multiplayer/local-squad';
 import {
   GameController,
   type BattleHost,
@@ -180,6 +192,7 @@ const sceneParam = params.get('scene') === 'multiplayer' ? 'hub' : params.get('s
  */
 const wantsHub =
   sceneParam === 'hub' ||
+  sceneParam === 'weapons' || // ([D238]) the HQ with the weapon lab open
   (sceneParam === null &&
     !params.has('mission') &&
     !params.has('autoplay') &&
@@ -229,7 +242,7 @@ if (params.get('mission') === EDITOR_PREVIEW_ID) {
 const scenarioMap =
   params.get('mission') === SCENARIO_PREVIEW_ID ? loadScenarioPreview() : undefined;
 if (scenarioMap) registerMap(scenarioMap);
-/** [D211] The HQ's firing range: a mission with a spawn screen, every class free, no echoes. */
+/** [D256] The HQ's firing range: a mission with a spawn screen, every class free, no echoes. */
 const rangeMap =
   params.get('mission') === HQ_MISSION_ID.range
     ? regenTargets(scenarioContent(HQ_DOCS.range, HQ_MISSION_ID.range, 'hq.area.range'))
@@ -241,7 +254,15 @@ function regenTargets(map: MapDef): MapDef {
   return objectives ? { ...map, objectives } : map;
 }
 const onRange = Boolean(rangeMap);
-const MISSION = missionOrDefault(params.get('mission') ?? readStoredMission());
+const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
+/**
+ * (PHASE27) You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
+ * training's). Scripted dev lives keep the plain built-in roles they were written for.
+ */
+const MISSION =
+  PICKED.id === BASIC_TRAINING_ID || params.has('autoplay') || params.has('stress')
+    ? PICKED
+    : withRoster(PICKED);
 /** (PHASE18) Basic training ([D155]): its drill sergeant and its progress (unlocks, hints). */
 const loadedScript = MISSION.id === BASIC_TRAINING_ID ? loadScript(safeLocalStorage()) : null;
 const training = loadedScript ? new BasicTraining(safeLocalStorage(), loadedScript.script) : null;
@@ -283,7 +304,7 @@ function openHub(): void {
   } catch {
     // fine
   }
-  // [D210] An area of the HQ overview: fly back out to it.
+  // [D255] An area of the HQ overview: fly back out to it.
   const hq = hqFrame();
   if (hq) {
     const projection = campaignProjection();
@@ -395,7 +416,10 @@ function gameTuning() {
   const base = campaignBattle
     ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
     : DEFAULT_TUNING;
-  const t = effectiveTuning(settings, base);
+  const t = {
+    ...withStats(effectiveTuning(settings, base), readWeaponStats()),
+    autopilot: readAutopilotTuning(),
+  };
   const flag = params.get('enemies');
   const off = flag === '0' || (params.has('autoplay') && flag !== '1');
   return off ? withTuning(t, { ai: { enabled: false } }) : t;
@@ -407,9 +431,7 @@ const hud = new Hud(uiRoot);
 const countdown = new CountdownOverlay(uiRoot);
 const pauseUi = new PauseOverlay(uiRoot);
 const emoteUi = new EmoteOverlay(uiRoot);
-const partyUi = multiplayerAvailable()
-  ? new PartyMenu(uiRoot, mode === 'hub', openPartyHq, params.get('partyMenu') === '1')
-  : undefined;
+const partyUi = new PartyMenu(uiRoot, mode === 'hub', openPartyHq, params.get('partyMenu') === '1');
 const leadInHint = new LeadInHint(uiRoot);
 const debug = new DebugOverlay(uiRoot);
 const caption = new Caption(uiRoot);
@@ -546,9 +568,13 @@ function makeControls(
   const sc = scheme();
   // (PHASE12-d) Touch aiming: tap-to-aim (touch the field; also overrides auto-aim while held),
   // or the old aim stick when auto-aim is off.
-  const tap = settings.getString(INPUT_SETTING_IDS.touchAim) !== 'stick';
+  // (#79) Twin sticks, the default: a floating aim stick bottom right, throw buttons, a scope.
+  const aimMode = settings.getString(INPUT_SETTING_IDS.touchAim);
+  const twin = aimMode !== 'stick' && aimMode !== 'tap';
+  const tap = aimMode === 'tap';
   touchControls.setTapAim(tap);
-  touchControls.setAimStick(!tap && !sc.autoAim);
+  touchControls.setTwin(twin);
+  touchControls.setAimStick(!tap && !twin && !sc.autoAim);
   touchControls.setVisible(sc.touch);
   const toWorld = (cx: number, cy: number) => {
     const canvas = scene.game.canvas;
@@ -560,12 +586,20 @@ function makeControls(
     );
     return { x: p.x, y: p.y };
   };
+  let auto: InputSource | null = null;
   const base: InputSource = sc.touch
-    ? new TouchInput(touchControls, { tuning, toWorld })
+    ? new TouchInput(touchControls, {
+        tuning,
+        toWorld,
+        twin,
+        autoTarget: () => auto?.aimTarget?.() ?? null,
+        walksOff: () => mode === 'hub' || (scene instanceof BattleScene && scene.autoStance),
+      })
     : new KeyboardMouseInput(scene);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source =
     !sc.autoAim || opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
+  if (source !== base) auto = source;
   // (PHASE18) Tap mode grabs the reticle where it's drawn ([D158]).
   touchControls.reticle = () => {
     const w = source.pointerWorld();
@@ -583,14 +617,23 @@ function makeControls(
   return source;
 }
 
+/** (#79) Touch controls in the twin-stick scheme. */
+function twinSticks(): boolean {
+  const m = settings.getString(INPUT_SETTING_IDS.touchAim);
+  return scheme().touch && m !== 'stick' && m !== 'tap';
+}
+
 function autoAimed(base: InputSource, map: MapDef, tuning: Tuning, liveId: string): InputSource {
   return new AutoAimInput(base, {
     map,
     tuning,
     liveId,
-    fireMode: () => settings.getString(INPUT_SETTING_IDS.autoFire) as AutoFireMode,
+    // (#79) Twin sticks: auto-aim aims, and only fires when you tap or push the aim stick.
+    fireMode: () =>
+      twinSticks() ? 'hold' : (settings.getString(INPUT_SETTING_IDS.autoFire) as AutoFireMode),
     // (PHASE12-d) Auto-aim per role.
     enabledFor: (r) => settings.getBool(autoAimRoleSetting(r ?? 'rifleman')),
+    inSight: (id) => (game.scene.getScene('battle') as BattleScene).enemyInSight(id) !== false,
   });
 }
 // (06-b) In-game minimap ([D29]).
@@ -712,7 +755,7 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
   u.searchParams.set('go', '1');
   window.location.replace(u.toString());
 } else if (mode === 'hub') {
-  // [D210] Shown inside the HQ overview: the first painted frame lines up with its board, and a
+  // [D255] Shown inside the HQ overview: the first painted frame lines up with its board, and a
   // way back out.
   const hq = hqFrame();
   if (hq) {
@@ -726,23 +769,36 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
     game.events.on(Phaser.Core.Events.POST_RENDER, firstHubFrame);
   }
   hud.quiet = true;
-  // [D211] Every area has a way back to the overview.
+  // [D256] Every area has a way back to the overview.
   const back = el('button', undefined, str('hq.exit'));
   back.style.cssText =
     'position:fixed;z-index:21;top:72px;left:12px;font:bold 14px system-ui,sans-serif;color:#e7e9ec;background:#181c21;border:1px solid #59626e;border-radius:4px;padding:5px 12px;cursor:pointer;min-height:44px;touch-action:manipulation';
   back.onclick = openHub;
   uiRoot.append(back);
-  // [D211] An HQ area (Mission Command by default); `&old=1` is the PHASE18 walk-around HQ.
+  // [D256] An HQ area (Mission Command by default); `&old=1` is the PHASE18 walk-around HQ.
   const area = params.get('area');
-  if (params.get('old') === '1') {
+  if (params.get('old') === '1' || sceneParam === 'weapons') {
+    const controlsTuning = gameTuning();
     startHub({
       game,
+      settings,
       tuning: gameTuning(),
+      // ([D238]) What F2 changed and the lab didn't keep goes back to the official number.
+      tuneWeapons: (changes) => {
+        const f2 = changedStats(effectiveTuning(settings, DEFAULT_TUNING));
+        const official = Object.fromEntries(
+          Object.keys(f2).map((p) => [p, readPath(DEFAULT_TUNING, p)!]),
+        );
+        writeWeaponStats({ ...official, ...changes });
+        // In place: the controls read the same numbers as the world.
+        return Object.assign(controlsTuning, gameTuning());
+      },
+      openLab: sceneParam === 'weapons',
       uiRoot,
       partyMenu: partyUi,
       assetsReady,
       makeInput: (scene, liveId) =>
-        makeControls(scene, HUB_MAP, gameTuning(), liveId, { autoAim: false }),
+        makeControls(scene, HUB_MAP, controlsTuning, liveId, { autoAim: false }),
       setHudVisible: (on) => hud.setVisible(on),
       missionNameKey: libraryNameKey,
     });
@@ -851,23 +907,88 @@ async function startGame(): Promise<void> {
   hud.setVisible(false);
   const partyScope = params.get('partyBattle');
   const shared = Boolean(partyScope && partyCode());
+  const pilotSettings = partyAutopilots();
+  const botCount = training
+    ? 0
+    : autopilotCount(
+        params.has('partyBots')
+          ? Number(params.get('partyBots'))
+          : shared && partyRoom().seat === 'guest'
+            ? 0
+            : pilotSettings.count,
+        shared ? 2 : 1,
+      );
+  const scope = partyScope ?? 'local-autopilot';
+  const localSquad =
+    botCount && (!shared || partyRoom().seat === 'host')
+      ? new LocalAutopilotSquad(MISSION, botCount, (index, reason) => {
+          const message = str('duo.autopilotStopped', { seat: String(index), reason });
+          console.warn(message);
+          const error = el('div', '', message);
+          error.setAttribute('role', 'alert');
+          error.style.cssText =
+            'position:fixed;z-index:100;top:12px;left:12px;max-width:80vw;padding:10px;background:#522;color:white';
+          uiRoot.append(error);
+        })
+      : null;
   const tuningForMission = () =>
     onRange
       ? withTuning(gameTuning(), { ai: { enabled: false }, economy: { enabled: false } })
       : shared
-        ? campaignBattle
-          ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
-          : DEFAULT_TUNING
+        ? {
+            ...(campaignBattle
+              ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
+              : DEFAULT_TUNING),
+            autopilot: readAutopilotTuning(),
+          }
         : gameTuning();
   const resolver = makeResolver(shared);
   const party = shared
-    ? new BattleParty(partyRoom(), partyScope!, MISSION, tuningForMission(), resolver)
+    ? new BattleParty(partyRoom(), scope, MISSION, tuningForMission(), resolver)
     : null;
   countdown.setPlacement('upper');
   const store = scenarioMap || party || onRange ? new MemoryStore() : await openBestStore();
 
   const frame = campaignBattle ? campaignFrame() : hqFrame();
+  let campaignReady = !frame;
+  let campaignTimer: ReturnType<typeof setTimeout> | undefined;
+  const campaignPilot =
+    !training &&
+    (frame?.autopilot || params.get('pilot') === '1' || (!frame && pilotSettings.primary))
+      ? new CampaignAutopilot(MISSION, (detail) => {
+          frame?.autopilot?.stop();
+          const message = str('campaign.autopilotStopped', { mission: MISSION.id, reason: detail });
+          const error = el('div', '', message);
+          error.setAttribute('role', 'alert');
+          error.style.cssText =
+            'position:fixed;z-index:100;top:12px;left:12px;max-width:80vw;padding:10px;background:#522;color:white';
+          uiRoot.append(error);
+          console.warn(message);
+          console.table(soldierPerformance(controller.performanceFrames()));
+        })
+      : null;
+  function scheduleCampaignDeploy(): void {
+    if (!campaignReady || !campaignPilot || campaignPilot.stopped) return;
+    clearTimeout(campaignTimer);
+    campaignTimer = setTimeout(() => {
+      if (party && controller.flow.kind === 'respawn' && !controller.canAutopilotDeploy) {
+        scheduleCampaignDeploy();
+        return;
+      }
+      void campaignPilot
+        .deploy(controller)
+        .catch((error: unknown) => campaignPilot.stop(String(error)))
+        .finally(() => {
+          if (party && controller.flow.kind === 'respawn') scheduleCampaignDeploy();
+        });
+    }, readAutopilotTuning().respawnMs);
+  }
+  function readyCampaign(): void {
+    campaignReady = true;
+    scheduleCampaignDeploy();
+  }
   function returnToCampaign(): void {
+    clearTimeout(campaignTimer);
     if (!frame) {
       openCampaignMap();
       return;
@@ -912,7 +1033,7 @@ async function startGame(): Promise<void> {
     hud.root.append(button);
     if (onRange) {
       hud.quiet = true;
-      // [D211] Back to the spawn screen: another class, another range.
+      // [D256] Back to the spawn screen: another class, another range.
       const respawnButton = el('button', 'scenario-back', str('hq.respawn'));
       respawnButton.style.top = '96px';
       respawnButton.onclick = () => void controller.newMission({ deploy: false });
@@ -927,14 +1048,26 @@ async function startGame(): Promise<void> {
     openingCamera = false;
     game.events.off(Phaser.Core.Events.POST_RENDER, firstFrame);
     game.loop.sleep();
-    frame?.ready(projection, wakeLoop);
+    frame?.ready(projection, () => {
+      wakeLoop();
+      readyCampaign();
+    });
   };
   if (frame) game.events.on(Phaser.Core.Events.POST_RENDER, firstFrame);
   const showWithoutBattle = () => {
     openingCamera = false;
     game.events.off(Phaser.Core.Events.POST_RENDER, firstFrame);
-    frame?.ready(null, () => {});
+    frame?.ready(null, readyCampaign);
   };
+  const startHiddenCampaign = () => {
+    if (openingCamera && campaignPilot && document.hidden) showWithoutBattle();
+  };
+  document.addEventListener('visibilitychange', startHiddenCampaign);
+  window.addEventListener(
+    'pagehide',
+    () => document.removeEventListener('visibilitychange', startHiddenCampaign),
+    { once: true },
+  );
 
   // Respawn screen + "History shifted" notice.
   let respawn: RespawnScreen | null = null;
@@ -948,7 +1081,7 @@ async function startGame(): Promise<void> {
     showTitle: (p) => {
       // (PHASE13-d) A campaign battle goes straight in (or carries on where you left it).
       // (PHASE18) So does a skirmish picked in the HQ.
-      if (campaignBattle || fromHub || training || scenarioMap) {
+      if (campaignBattle || fromHub || training || scenarioMap || campaignPilot) {
         // (PHASE18) Basic training from the start (the HQ's "again", or nothing saved yet).
         // Only a reload in the middle of it carries on; loading it any other way starts over.
         let midway = false;
@@ -1040,6 +1173,7 @@ async function startGame(): Promise<void> {
       };
     },
     showComplete: (stats, onPlayAgain, extra) => {
+      if (campaignPilot) console.table(soldierPerformance(controller.performanceFrames()));
       stopBattleScene();
       if (training) {
         // (PHASE18) Graduated: from now on the front door is the HQ.
@@ -1062,7 +1196,21 @@ async function startGame(): Promise<void> {
           showResults(extra, returnToCampaign, {
             title: str('campaign.levelWon'),
             playLabel: str('campaign.backToMap'),
+            autopilot: !!campaignPilot && !campaignPilot.stopped,
           });
+        }
+        if (
+          campaignPilot &&
+          !campaignPilot.stopped &&
+          readCampaign()?.active?.missionId === MISSION.id
+        ) {
+          campaignPilot.stop(str('campaign.autopilotWinSaveFailed'));
+        } else if (campaignPilot && !campaignPilot.stopped) {
+          clearTimeout(campaignTimer);
+          campaignTimer = setTimeout(
+            extra ? () => results.clickPrimary() : returnToCampaign,
+            readAutopilotTuning().resultsMs,
+          );
         }
         return;
       }
@@ -1141,7 +1289,7 @@ async function startGame(): Promise<void> {
   const showResults = (
     r: CompleteResults,
     onPlayAgain: () => void,
-    labels: { title?: string; playLabel?: string } = {},
+    labels: { title?: string; playLabel?: string; autopilot?: boolean } = {},
   ) => {
     const m = r.mission;
     const endTick = (m.completed?.tick ?? 0) + 2 * 60;
@@ -1210,7 +1358,7 @@ async function startGame(): Promise<void> {
         },
       },
     );
-    playReplay(r.map, player, (c) => (controls = c));
+    playReplay(r.map, player, (c) => (controls = c), m.soldiers);
   };
 
   /** Starts the replay scene for `player` under the results card. */
@@ -1218,6 +1366,7 @@ async function startGame(): Promise<void> {
     map: MapDef,
     player: ReplaySource,
     onControls: (c: ReplayControls) => void,
+    soldiers?: readonly SoldierRecord[],
   ) => {
     void assetsReady
       .then(() => {
@@ -1225,6 +1374,7 @@ async function startGame(): Promise<void> {
         wakeLoop();
         game.scene.start('replay', {
           player,
+          ...(soldiers ? { soldiers } : {}),
           objectives: (map.objectives ?? []).map((o) => ({ x: o.position.x, y: o.position.y })),
           insets: () => results.insets(),
           onReady: (c: ReplayControls) => {
@@ -1255,13 +1405,16 @@ async function startGame(): Promise<void> {
       destroy: () => {},
     }),
     // (PHASE18) Basic training's Sarge is there from the first screen (he says what to do).
-    ...(training ? { overlay: basicTrainingOverlay(training) } : {}),
+    ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
   });
 
   const respawnLook = (on: boolean) => {
     const c = game.canvas;
     c.style.transition = 'filter .5s ease';
-    c.style.filter = on ? 'saturate(.45) brightness(.92)' : '';
+    // ([D219]) The fog already darkens the field: lift it here, so known ground stays readable.
+    const fog = settings.getBool(SETTING_IDS.fogOfWar) && controller.tuning.vision.enabled;
+    const look = fog ? FOG_LOOK.pickingFilter : 'saturate(.45) brightness(.92)';
+    c.style.filter = on ? look : '';
   };
 
   const showInWorldRespawn = (
@@ -1374,8 +1527,13 @@ async function startGame(): Promise<void> {
       },
       view: () => c.currentView,
       liveId: '',
+      inSight: (id) => battleScene().enemyInSight(id),
       camera: () => c.viewport(),
       onLook: (x, y) => c.focus(x, y),
+      enemySight: {
+        range: controller.tuning.reveal.enemySight,
+        fadeTicks: secondsToTicks(controller.tuning.reveal.enemyFadeSeconds),
+      },
       // Bigger on wide screens; a phone keeps the usual corner map.
       big: window.innerWidth > 760,
     });
@@ -1389,7 +1547,10 @@ async function startGame(): Promise<void> {
 
   // ---------- (PHASE12-e) Shareable replays and the replay library ([D79]) ----------
 
-  const currentOverrides = () => tuningOverrides(settings, DEFAULT_TUNING);
+  const currentOverrides = () => ({
+    ...mergeDeep(tuningOverrides(settings, DEFAULT_TUNING), nested(readWeaponStats())),
+    autopilot: readAutopilotTuning(),
+  });
 
   const shareLink = async (packed: string) => {
     const res = await offerLink(shareUrl(packed), str('title.name'));
@@ -1448,7 +1609,7 @@ async function startGame(): Promise<void> {
         onPlayAgain: () => void (done ? pickMission(run.missionId) : continueFrom(run)),
       },
     );
-    playReplay(map, player, (c) => (controls = c));
+    playReplay(map, player, (c) => (controls = c), m.soldiers);
   };
 
   /** Adopts a shared in-progress run as this browser's save for its mission, then plays it. */
@@ -1541,13 +1702,16 @@ async function startGame(): Promise<void> {
           ...run.attempt.preparedGroundEvents.filter((event) => event.tick >= liveFrom),
         ],
       },
-      sharedClock: !!party,
+      ...(tape ? { seenBefore: () => tapeMoments(tape) } : {}),
+      sharedClock: shared,
+      partyClock: !!party || !!localSquad,
+      backgroundPlay: !!campaignPilot || !!party || !!localSquad,
       partyMenu: true,
       makeInput: (scene: Phaser.Scene) =>
         autopilot.inputFor(run) ??
         makeControls(scene, run.attempt.world.map, run.attempt.world.tuning, run.liveId),
       // (PHASE18) Basic training's drill sergeant and signs.
-      ...(training ? { overlay: basicTrainingOverlay(training) } : {}),
+      ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
     };
     // (PHASE19) Already on the battlefield (respawn mode): the run carries on in the same scene.
     const scene = battleScene();
@@ -1600,6 +1764,11 @@ async function startGame(): Promise<void> {
       known: () => knownThings(MISSION, grid, soldiers, lanes, captures),
       view: () => run.view(),
       liveId: run.liveId,
+      inSight: (id) => battleScene().enemyInSight(id),
+      enemySight: {
+        range: controller.tuning.reveal.enemySight,
+        fadeTicks: secondsToTicks(controller.tuning.reveal.enemyFadeSeconds),
+      },
       camera: () => {
         const scene = game.scene.getScene('battle');
         const cam = scene?.cameras?.main;
@@ -1611,20 +1780,21 @@ async function startGame(): Promise<void> {
   let partyTimer: number | undefined;
   const battle: BattleHost = {
     start(run) {
+      if (campaignPilot && !campaignPilot.stopped) campaignPilot.attach(run);
       (autopilot.playHeadless ? headless : phaserHost).start(run);
-      if (!party) return;
+      if (!party && !campaignPilot && !localSquad) return;
       window.clearInterval(partyTimer);
       let last = performance.now();
       const stepMs = 1000 / TICKS_PER_SECOND;
       partyTimer = window.setInterval(() => {
         const now = performance.now();
-        if (!document.hidden || run.ended) {
+        if (!document.hidden || run.ended || battleScene().manuallyPaused) {
           last = now;
           return;
         }
         const ticks = Math.min(TICKS_PER_SECOND, Math.floor((now - last) / stepMs));
         if (!ticks) return;
-        last = now;
+        last += ticks * stepMs;
         const idle = { ...IDLE_INPUT, aim: run.attempt.liveSoldier()?.facing ?? 0 };
         for (let i = 0; i < ticks && !run.ended; i++) run.step(idle);
       }, 50);
@@ -1646,6 +1816,9 @@ async function startGame(): Promise<void> {
     clock,
     resolver,
     ...(party ? { party } : {}),
+    ...(localSquad
+      ? { localCompanions: (game, live, deployment) => localSquad.plan(game, live, deployment) }
+      : {}),
     options: {
       resolvePace: (span) => resolvePace(settings, span),
       resumeOnReload: settings.getBool(GAME_SETTING_IDS.resumeOnReload),
@@ -1656,16 +1829,42 @@ async function startGame(): Promise<void> {
         !party &&
         !onRange &&
         (Boolean(scenarioMap) ||
-          (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) && !autopilot.active && !training)),
+          (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) &&
+            !autopilot.active &&
+            !campaignPilot &&
+            !training)),
       spinnerThresholdMs: () => settings.getNumber(GAME_SETTING_IDS.spinnerThresholdMs),
     },
     onEvent: (e) => {
       if (e.type === 'flow' && e.state.kind === 'deathBeat') {
         diedAt = performance.now();
-        // [D211] On the range nobody replays: falling starts over at the spawn screen.
+        // [D256] On the range nobody replays: falling starts over at the spawn screen.
         if (onRange) setTimeout(() => void controller.newMission({ deploy: false }), 700);
       }
       autopilot.onEvent(e);
+      if (campaignPilot && e.type === 'attemptEnded' && e.observation.live) {
+        const life = e.observation.live;
+        const frames = controller.tape.all().filter((frame) => frame.tick >= life.controlFromTick);
+        const row = soldierPerformance(frames, life.soldierId)[0];
+        if (row)
+          console.info('[autopilot] deployment', {
+            attempt: e.observation.attempt,
+            mode: life.mode,
+            reason: e.observation.endReason,
+            ...row,
+            distanceMetres: row.distance / meters(1),
+            accuracy: row.resolvedShots ? row.hits / row.resolvedShots : null,
+          });
+      }
+      if (e.type === 'resolveFailed') {
+        campaignPilot?.stop(str('campaign.autopilotResolveFailed', { message: e.message }));
+      }
+      if (
+        e.type === 'respawnShown' ||
+        (e.type === 'resolveProgress' && e.done && controller.flow.kind === 'respawn')
+      ) {
+        scheduleCampaignDeploy();
+      }
       refreshDev();
     },
     log: (m) => console.warn(`[game] ${m}`),
@@ -1673,6 +1872,8 @@ async function startGame(): Promise<void> {
   autopilot.attach(controller);
   // (PHASE24, [D181]) X / the pause card's Step out: leave the live soldier alive.
   services.commands.stepOut = () => controller.stepOut();
+  pauseUi.onDetails = () =>
+    showSoldierPerformance(uiRoot, soldierPerformance(controller.performanceFrames()));
   // (07-b) Tapping the quick-redeploy hint redeploys (the touch death beat's big button).
   quickHint.onTap = () => {
     if (!quickHint.visible) return;
@@ -1797,6 +1998,8 @@ async function startGame(): Promise<void> {
         }
       },
     });
+    startHiddenCampaign();
+    scheduleCampaignDeploy();
     window.addEventListener('pagehide', () => party.dispose(), { once: true });
     return;
   }
@@ -1825,6 +2028,7 @@ async function startGame(): Promise<void> {
     return;
   }
   await controller.boot();
+  startHiddenCampaign();
   // (PHASE12-e) Opened from a shared link: watch it over the title screen ([D79]).
   const packed = packedFromHash(window.location.hash);
   if (packed) {
@@ -1938,6 +2142,7 @@ async function startArena(): Promise<void> {
   } catch {
     // defaults
   }
+  cfg.autopilot = readAutopilotTuning();
   let seed = 1;
   const base = new URL(window.location.href);
   const href = (scene: string | null) => {
@@ -1966,6 +2171,7 @@ async function startArena(): Promise<void> {
       speed: (x) => arenaScene.setSpeed(x),
       heat: (view) => arenaScene.setHeat(view),
       tune: (c) => {
+        if (c.autopilot) writeAutopilotTuning(c.autopilot);
         try {
           window.localStorage.setItem(KEY, JSON.stringify(c));
         } catch {
@@ -2000,6 +2206,7 @@ async function startArena(): Promise<void> {
       { label: str('dev.world'), href: href('world') },
       { label: str('dev.gallery'), href: href('gallery') },
       { label: str('dev.textlab'), href: href('textlab') },
+      { label: str('soldierLab.title'), href: href('soldier-lab') },
       { label: str('dev.menu'), href: href(null) },
     ],
   );
@@ -2075,6 +2282,7 @@ async function startTextLab(): Promise<void> {
     },
     [
       { label: str('dev.textlab'), href: href('textlab'), here: true },
+      { label: str('soldierLab.title'), href: href('soldier-lab') },
       { label: str('dev.arena'), href: href('arena') },
       { label: str('dev.gallery'), href: href('gallery') },
       { label: str('dev.menu'), href: href(null) },

@@ -62,7 +62,7 @@ export class Hud {
   private readonly moneyNum = el('span', 'num');
   private readonly moneyRate = el('span', 'rate');
   private readonly obj = el('div', 'obj');
-  /** [D211] No objective line (HQ areas and the range have none to give). */
+  /** [D256] No objective line (HQ areas and the range have none to give). */
   quiet = false;
   /** (PHASE17) Flags and helmets instead of words ([D140]). */
   private readonly icons = el('div', 'icons');

@@ -27,20 +27,29 @@
  * team's radio. Both layers live in `WorldState.heat`, so snapshots carry them and a resumed run
  * plays exactly like the re-simulation. Reading never changes them (the renderer reads too).
  */
-import { roleDef } from '../../content/roles';
-import type { AiTactics, Gradient } from '../../content/tuning';
+import { gunStats, isGun, shellStats } from '../../content/gun-stats';
+import { baseRole, roleDef } from '../../content/roles';
+import { CAMPAIGN_AUTOPILOT, type AiTactics, type Gradient } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { secondsToTicks, type Tick } from '../core/time';
 import { distance, type Vec2 } from '../core/vec';
 import { mineHidden } from '../entities/mine';
-import { soldierMaxHp, teamOf, type SoldierState, type SoldierTeam } from '../entities/soldier';
+import {
+  sightShare,
+  soldierMaxHp,
+  teamOf,
+  type SoldierState,
+  type SoldierTeam,
+} from '../entities/soldier';
 import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
 import { obscuredShare, placeVisibility, trenchAt } from '../world/concealment';
-import { canFireOver, coverCrossings, standingCover } from '../world/cover';
+import { canFireOver, coverCrossings, coverGrid, standingCover } from '../world/cover';
+import { wallGrid } from '../world/rect-grid';
 import { isWalkable } from '../world/nav';
 import { atmosphericTransmission, weatherSight } from '../world/atmosphere';
+import { fireScapeOf } from '../world/fire-state';
 import { engines, footsteps, soundsOf } from './senses';
 
 export type FieldTuning = AiTactics['field'];
@@ -94,24 +103,20 @@ export interface Field {
 /** A soldier's weapon reach, world units (vehicles: the cannon / MG). */
 export function reachOf(world: World, s: SoldierState): number {
   const t = world.tuning;
-  if (s.roleId === 'mortar') return t.mortar.maxRange;
-  switch (roleDef(s.roleId).weapon) {
-    case 'smg':
-      return t.smg.range;
-    case 'mg':
-      return t.mg.range;
+  if (baseRole(s.roleId) === 'mortar') return t.mortar.maxRange;
+  const w = roleDef(s.roleId).weapon;
+  if (isGun(w)) return gunStats(t, w, s.roleId).range;
+  switch (w) {
     case 'grenade':
       return t.grenade.maxRange;
-    case 'sniper':
-      return t.sniper.range;
-    case 'pistol':
-      return t.pistol.range;
-    case 'shotgun':
-      return t.shotgun.range;
+    case 'molotov':
+      return t.molotov.maxRange;
+    case 'flame':
+      return t.flame.range;
     case 'rocket':
       return t.rocket.range;
     case 'shell':
-      return t.shell.range;
+      return shellStats(t, s.roleId).range;
     default:
       return t.rifle.range;
   }
@@ -120,8 +125,8 @@ export function reachOf(world: World, s: SoldierState): number {
 /** The reach class a soldier fights at. */
 export function reachClass(s: SoldierState): ReachClass {
   const w = roleDef(s.roleId).weapon;
-  if (w === 'shotgun' || w === 'smg' || w === 'pistol') return 0;
-  if (w === 'sniper' || s.roleId === 'mortar') return 2;
+  if (w === 'shotgun' || w === 'smg' || w === 'pistol' || w === 'flame') return 0;
+  if (w === 'sniper' || baseRole(s.roleId) === 'mortar') return 2;
   return 1;
 }
 
@@ -142,7 +147,7 @@ function reaches(world: World): [number, number, number] {
 
 /** How far a soldier senses its team's map (its class sees and hears further or not). */
 export function senseRadius(world: World, s: SoldierState): number {
-  return world.tuning.ai.sightRange * (roleDef(s.roleId).ai.sight ?? 1);
+  return world.tuning.ai.sightRange * sightShare(world.tuning, s.roleId);
 }
 
 // ---------- the layers ----------
@@ -152,6 +157,15 @@ function newLayer(n: number): HeatLayer {
 }
 
 /** The maps, made the first time (teams with AI soldiers get one). */
+const pilotFields = new WeakSet<World>();
+
+/** Live pilots share the player team field without assigning enemy AI to player soldiers. */
+export function enablePilotField(world: World): void {
+  if (pilotFields.has(world) && world.state.heat?.teams.player) return;
+  pilotFields.add(world);
+  mapsOf(world);
+}
+
 function mapsOf(world: World): HeatMaps {
   let h = world.state.heat;
   if (!h) {
@@ -159,6 +173,13 @@ function mapsOf(world: World): HeatMaps {
     const cols = Math.max(1, Math.ceil(world.map.width / cell));
     const rows = Math.max(1, Math.ceil(world.map.height / cell));
     h = world.state.heat = { cell, cols, rows, teams: {} };
+  }
+  if (pilotFields.has(world)) {
+    h.teams.player ??= {
+      world: newLayer(h.cols * h.rows),
+      shared: newLayer(h.cols * h.rows),
+      spotted: {},
+    };
   }
   for (const s of world.state.soldiers) {
     if (!s.ai || !s.alive) continue;
@@ -241,7 +262,8 @@ export function stepField(world: World, events: readonly SimEvent[]): void {
     const p = b.shot;
     const full = p.speed ?? 0;
     const v = b.v ?? full;
-    const dmg = p.damage * (full > 0 ? v / full : 1);
+    // ([D237]) A silenced bullet worries them less.
+    const dmg = p.damage * (full > 0 ? v / full : 1) * (p.silencer?.danger ?? 1);
     if (dmg <= 0) continue;
     const step = Math.min(b.travelled, v / 60);
     const ux = Math.cos(p.angle);
@@ -365,12 +387,20 @@ function friendly(
   scale: number,
   ft: FieldTuning,
 ): void {
-  const a = ft.auras?.[s.roleId ?? 'rifleman'];
+  const a = ft.auras?.[baseRole(s.roleId)];
   if (!a) return;
   const tick = world.state.tick;
   const [kd, ko] = keeps(ft);
   gradient(h, layer, s, a.danger, tick, kd, ko, scale, 0);
-  gradient(h, layer, s, a.opportunity, tick, kd, ko, scale, 1);
+  const pilot =
+    (teamOf(s) === 'player' && pilotFields.has(world)) ||
+    world.map.squads?.some((q) => q.autopilot && (q.team ?? 'enemy') === teamOf(s))
+      ? (world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT).tactics
+      : undefined;
+  const opportunity = pilot
+    ? { ...a.opportunity, inner: a.opportunity.inner + pilot.allyOpportunityBase }
+    : a.opportunity;
+  gradient(h, layer, s, opportunity, tick, kd, ko, scale * (pilot?.allyOpportunityScale ?? 1), 1);
 }
 
 /**
@@ -445,10 +475,10 @@ function emit(
   const d0 = danger * threat;
   const o0 = opportunity * seen;
   const R = Math.max(own, ...reach);
-  const walls = world.map.walls;
+  const walls = wallGrid(world.map.walls);
   const cover = standingCover(world);
   const near2 = t.cover.fireOverDistance + h.cell * 0.5;
-  const shield = e.roleId === 'shield' && !e.drive;
+  const shield = baseRole(e.roleId) === 'shield' && !e.drive;
   // A trench: bullets pass overhead (`concealment.trench.dodge`), and its rim is a brace.
   const areas = world.map.concealment;
   const dodge = t.concealment.trench.dodge;
@@ -464,7 +494,7 @@ function emit(
       if (d > R || d < 1) continue;
       const dir = { x: (e.x - p.x) / d, y: (e.y - p.y) / d };
       let blocked = false;
-      for (const w of walls) {
+      for (const w of walls.along(p, dir, d)) {
         const hit = rayRect(p, dir, w);
         if (hit !== null && hit < d) {
           blocked = true;
@@ -561,10 +591,9 @@ export function noteFoe(world: World, s: SoldierState, o: SoldierState): void {
   const len = reachOf(world, o);
   const ux = Math.cos(gun.aim);
   const uy = Math.sin(gun.aim);
-  const walls = world.map.walls;
   // Stops at the first wall in the way.
   let end = len;
-  for (const r of walls) {
+  for (const r of wallGrid(world.map.walls).along(o, { x: ux, y: uy }, len)) {
     const hit = rayRect(o, { x: ux, y: uy }, r);
     if (hit !== null && hit < end) end = hit;
   }
@@ -671,7 +700,7 @@ function concealAt(f: View, i: number, p: Vec2): number {
     const ft = teamTuning(world, f.side);
     const len = meters(ft.concealMeters);
     const t = world.tuning.concealment;
-    const atm = { map, tick: world.state.tick };
+    const atm = { map, tick: world.state.tick, fire: fireScapeOf(world) };
     if (f.threat === undefined) f.threat = teamThreat(world, f.side);
     const th = f.threat;
     const d = th ? distance(p, th) : 0;
@@ -706,7 +735,7 @@ function coverShare(world: World, p: Vec2, toward?: Vec2 | null): number {
   const reach = t.cover.fireOverDistance + meters(t.ai.tactics.field.cellMeters) * 0.5;
   let best = 0;
   if (toward === undefined) {
-    for (const piece of standingCover(world)) {
+    for (const piece of coverGrid(standingCover(world)).near(p, reach)) {
       if (piece.bullet >= t.cover.fireOverBelow || piece.bullet <= best) continue;
       const r = piece.rect;
       const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));
@@ -986,7 +1015,7 @@ function openPoint(world: World, cell: number, cols: number, i: number): Vec2 | 
 }
 
 function squadSkill(world: World, s: SoldierState): Partial<FieldTuning> | undefined {
-  const sq = (world.map.squads ?? []).find((q) => q.id === s.ai!.squad);
+  const sq = (world.map.squads ?? []).find((q) => q.id === s.ai?.squad);
   return sq?.skill?.tactics?.field as Partial<FieldTuning> | undefined;
 }
 
@@ -1058,10 +1087,10 @@ export function bestSpot(
     const w = roleDef(o.roleId).weapon;
     return (
       (w === 'sniper' || w === 'mg' || w === 'rocket' || w === 'shell') &&
-      tick - (o.lastFiredTick ?? -1e9) <= revealedFor
+      tick - (o.lastFlashTick ?? -1e9) <= revealedFor
     );
   });
-  const shields = allies.filter((o) => o.roleId === 'shield');
+  const shields = allies.filter((o) => baseRole(o.roleId) === 'shield');
   // Falling back means away: a safe spot must be farther from the nearest sensed foe than here.
   const known = sensedFoes(world, s);
   const nearestFoe = (p: Vec2) => {

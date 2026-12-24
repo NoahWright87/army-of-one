@@ -2,9 +2,10 @@
  * Tactical role silhouettes on a shared 16 × 16 grid in `currentColor`.
  * Kept as native vectors for crisp campaign, deployment and in-world UI at every scale.
  */
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, RoleId } from '../contracts/mission';
+import { lookRole } from './roles';
 
-const ICONS: Record<RoleId, string> = {
+const ICONS: Record<BaseRoleId, string> = {
   // A single rifle bullet, pointing up.
   rifleman:
     '<path d="M8 1c1.7 1.6 2.4 3.4 2.4 5.4V12H5.6V6.4C5.6 4.4 6.3 2.6 8 1z"/><path d="M5 12.8h6v2H5z" opacity=".55"/>',
@@ -38,6 +39,12 @@ const ICONS: Record<RoleId, string> = {
   // A rocket: nose, body, fins.
   bazooka:
     '<path d="M8 .8c1.7 1.5 2.3 3.3 2.3 5.2v5H5.7V6C5.7 4.1 6.3 2.3 8 .8z"/><path d="M5.7 8.5L3 12.5v2l2.7-1.5zM10.3 8.5l2.7 4v2l-2.7-1.5z"/>',
+  // (PHASE26) A bottle with a burning rag.
+  molotov:
+    '<path d="M6.4 6h3.2v2l1.6 2v4a1 1 0 01-1 1H5.8a1 1 0 01-1-1v-4l1.6-2z"/><path d="M8 .6c1.5 1.3 2 2.3 2 3.2a2 2 0 01-4 0c0-.9.5-1.9 2-3.2z" opacity=".65"/>',
+  // (PHASE26) A flame.
+  flamethrower:
+    '<path fill-rule="evenodd" d="M8.5.8c.4 2.6 4.5 4.6 4.5 8.9a5 5 0 01-10 0c0-2.2 1.1-3.5 2.1-4.700.2 1.2.7 1.9 1.400 2.2C6.3 4.8 6.9 2.5 8.5.8zM8 9c-1 1.1-1.6 1.8-1.6 2.8a1.6 1.6 0 003.2 0C9.6 10.8 9 10.1 8 9z"/>',
   sidecar:
     '<rect x="3" y="1" width="3" height="14" rx="1.4"/><rect x="6" y="6" width="7" height="7" rx="2"/><path d="M4.5 3.5H8m3 3V3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>',
   // Overhead gun truck: cab, open bed, ring mount and wheels.
@@ -51,7 +58,7 @@ const ICONS: Record<RoleId, string> = {
 export function roleIconSvg(roleId: RoleId | undefined, size = 16, cls = 'rs-ricon'): string {
   return (
     `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">` +
-    ICONS[roleId ?? 'rifleman'] +
+    ICONS[lookRole(roleId)] +
     `</svg>`
   );
 }
@@ -59,7 +66,7 @@ export function roleIconSvg(roleId: RoleId | undefined, size = 16, cls = 'rs-ric
 /** The same icon as a <g> inside an existing SVG, scaled to `size` px at (x, y). */
 export function roleIconG(roleId: RoleId | undefined, x: number, y: number, size: number): string {
   const s = size / 16;
-  return `<g class="rs-ricon" transform="translate(${x} ${y}) scale(${s})">${ICONS[roleId ?? 'rifleman']}</g>`;
+  return `<g class="rs-ricon" transform="translate(${x} ${y}) scale(${s})">${ICONS[lookRole(roleId)]}</g>`;
 }
 
 /**
@@ -70,10 +77,10 @@ export function roleIconDocument(roleId: RoleId, px: number, color: string): str
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="-1 -1 18 18" ` +
     `fill="${color}" color="${color}" stroke="#101418" stroke-width="0.9" paint-order="stroke">` +
-    ICONS[roleId] +
+    ICONS[lookRole(roleId)] +
     `</svg>`
   );
 }
 
 /** Every role that has an icon. */
-export const ICON_ROLES = Object.keys(ICONS) as RoleId[];
+export const ICON_ROLES = Object.keys(ICONS) as BaseRoleId[];

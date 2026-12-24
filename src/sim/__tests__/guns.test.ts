@@ -27,7 +27,7 @@ const bags: CoverDef = {
 
 describe('spread and recoil ([D39])', () => {
   it('a standing rifleman tapping is exact; holding fire blooms within the recoil cap', () => {
-    const w = world(arena());
+    const w = world(arena(), { magazine: { enabled: false } });
     const id = soldierAt(w, { x: 100, y: 200 });
     // Taps: one shot, then wait long enough to recover.
     for (let i = 0; i < 3; i++) {

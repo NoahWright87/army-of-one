@@ -96,7 +96,7 @@ describe('winter weather and roofs', () => {
     expect(hear(true)).toBeGreaterThan(0);
   });
 
-  it('shelters vision from precipitation and lightning and hides targets under roofs', () => {
+  it('shelters vision from precipitation and lightning and lets you look in under a roof', () => {
     const storm = { kind: 'thunderstorm', seed: 'test', openingStrikeTick: 90 } as const;
     const outside = { x: 80, y: 500 };
     const near = { x: 150, y: 500 };
@@ -112,7 +112,7 @@ describe('winter weather and roofs', () => {
         map: { weather, roofs },
         tick,
       });
-    expect(sight(outside, near, storm)).toBe(0);
+    expect(sight(outside, near, storm)).toBeGreaterThan(0); // [D253]: only walls hide
     expect(sight(near, far, storm)).toBe(1);
     const fog = { kind: 'fog', banks: [{ x: 270, y: 500, radius: 240 }] } as const;
     const fogWeather = { ...fog, banks: [...fog.banks] };

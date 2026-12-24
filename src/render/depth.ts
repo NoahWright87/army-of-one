@@ -16,6 +16,7 @@ export const DEPTH = {
   vehicles: 20,
   turrets: 22,
   overlays: 25, // ranges, telegraphs, lever links
+  arrivals: 26, // boats and trucks bringing reinforcements in (above the ground and rings, under soldiers)
   static: 30,
   echoes: 31,
   interrupted: 32,
@@ -27,8 +28,11 @@ export const DEPTH = {
   effects: 50,
   tracers: 55,
   hpBars: 60,
+  fog: 62, // the fog of war: over everything on the field, under words and the reticle
+  ripples: 63, // sounds in the fog
   signs: 64, // signposts' read ring and open frames
   speech: 66, // words over soldiers' heads
   prompts: 70,
+  roofs: 71, // buildings' roofs, cut open where we see in
   reticle: 80,
 } as const;

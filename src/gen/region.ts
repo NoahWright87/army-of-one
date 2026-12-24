@@ -12,12 +12,20 @@
  *
  * Pure and deterministic.
  */
+import { repairCaptureArrivals } from '../sim/world/spawn-points';
 import { ingressPoints } from './ingress';
 import { generateWeather } from './weather';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
-import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
+import { BLOCK_TUNING } from '../content/tuning';
+import type { Rect } from '../sim/world/map';
 import type { Vec2 } from '../sim/core/vec';
-import { borderWalls, type MapDef, type SpawnPointDef, type WeatherKind } from '../sim/world/map';
+import {
+  borderWalls,
+  type MapDef,
+  type SpawnArrival,
+  type SpawnPointDef,
+  type WeatherKind,
+} from '../sim/world/map';
 import {
   addBlockContent,
   emptyContent,
@@ -33,7 +41,7 @@ import {
   type Content,
   type PlacedBlock,
 } from './assemble';
-import { isRectItem, type BlockDef, type BlockItem } from './block';
+import { entranceSpawnArrival, isRectItem, type BlockDef, type BlockItem } from './block';
 import { blockTotalCost, spendBudget } from './budget';
 import { fillGaps, type Crossing } from './carve';
 import type { GrownCell } from './grow';
@@ -44,6 +52,9 @@ import type { GeneratedWorld, WorldLevel } from './world';
  * A block's content that lies in level `index` (by the tile each thing sits on). Walls and gates
  * stay whole if any of their tiles is the level's. Squads keep only their rally points in the
  * level, and go if none is. Null if nothing's left.
+ *
+ * Walls and cover close their own tiles, so no level owns those: they go by `filled` (`fillGaps`
+ * of the owners), which gives small gaps to the level around them.
  */
 export function clipBlock(
   grid: readonly (readonly GrownCell[])[],
@@ -52,15 +63,16 @@ export function clipBlock(
   br: number,
   bc: number,
   index: number,
+  filled: Int16Array,
 ): BlockDef | null {
   const n = BLOCK_CELLS;
   const block = grid[br]![bc]!.placed;
   // Board coords: a big block's slice may hang a thing over the next slot (PHASE22).
   const H = Math.floor(owner.length / w);
-  const mine = (x: number, y: number) => {
+  const mine = (x: number, y: number, of = owner) => {
     const gx = Math.min(w - 1, Math.max(0, bc * n + Math.floor(x)));
     const gy = Math.min(H - 1, Math.max(0, br * n + Math.floor(y)));
-    return owner[gy * w + gx] === index;
+    return of[gy * w + gx] === index;
   };
   let any = false;
   for (let y = 0; y < n && !any; y++) for (let x = 0; x < n && !any; x++) any = mine(x, y);
@@ -68,9 +80,10 @@ export function clipBlock(
   const keep = (it: BlockItem) => {
     if (isRectItem(it)) {
       const [x, y, ww, hh] = it.rect;
-      if (it.kind === 'cover') return mine(x + ww / 2, y + hh / 2);
+      if (it.kind === 'cover') return mine(x + ww / 2, y + hh / 2, filled);
       for (let yy = Math.floor(y); yy < Math.ceil(y + hh); yy++) {
-        for (let xx = Math.floor(x); xx < Math.ceil(x + ww); xx++) if (mine(xx, yy)) return true;
+        for (let xx = Math.floor(x); xx < Math.ceil(x + ww); xx++)
+          if (mine(xx, yy, filled)) return true;
       }
       return false;
     }
@@ -131,9 +144,6 @@ export function worldLevelMap(
   const { w: W, h: H, ground } = world.tiles;
   const owner = world.owner;
   const pad = BLOCK_TUNING.carve.mapMargin;
-  const runTiles = Math.round(
-    (DEFAULT_TUNING.spawn.leadInSeconds * DEFAULT_TUNING.soldier.speed) / BLOCK_TUNING.cellSize,
-  );
   const { x: x0, y: y0 } = worldLevelOrigin(lv);
   const x1 = Math.min(W, lv.box.x + lv.box.w + pad);
   // A level on the start edge gets a strip of ground beyond the board to run in across ([D112]).
@@ -193,7 +203,7 @@ export function worldLevelMap(
   for (let br = Math.floor(y0 / n); br <= Math.floor((Math.min(y1, H) - 1) / n); br++) {
     for (let bc = Math.floor(x0 / n); bc <= Math.floor((x1 - 1) / n); bc++) {
       const clipped = keepClear(
-        clipBlock(world.grid, owner, W, br, bc, index),
+        clipBlock(world.grid, owner, W, br, bc, index, filled),
         br * n,
         bc * n,
         entries.map(ourTile),
@@ -289,40 +299,105 @@ export function worldLevelMap(
     const p = centre(oy, ox);
     return { x: p.x + (ox - tx) * by * cs, y: p.y + (oy - ty) * by * cs };
   };
+  /**
+   * ([D249]) A place to stand near `p`: a way in can run right along a building's wall or a
+   * river, and a step inward from it would land in it. The nearest clear spot of this level's
+   * ground within a few tiles, or `p` itself.
+   */
+  const solids: readonly Rect[] = [
+    ...content.walls,
+    ...content.water,
+    ...content.cover.map((c) => c.rect),
+    ...content.gates.map((g) => g.rect),
+    ...content.turrets.map(({ position: t }) => ({
+      x: t.x - cs / 2,
+      y: t.y - cs / 2,
+      w: cs,
+      h: cs,
+    })),
+    ...waterRects(rows, cs),
+    ...bounds,
+  ];
+  const standable = (p: Vec2) => {
+    const tile = Math.floor(p.y / cs) * w + Math.floor(p.x / cs);
+    const margin = BLOCK_TUNING.carve.wayClearance;
+    return (
+      far[tile]! >= 0 &&
+      !solids.some(
+        (r) =>
+          p.x > r.x - margin &&
+          p.x < r.x + r.w + margin &&
+          p.y > r.y - margin &&
+          p.y < r.y + r.h + margin,
+      )
+    );
+  };
+  const clearSpot = (p: Vec2): Vec2 => {
+    if (standable(p)) return p;
+    const step = cs / 2;
+    let best = p;
+    let bestD = Infinity;
+    for (let dy = -12; dy <= 12; dy++) {
+      for (let dx = -12; dx <= 12; dx++) {
+        const d = dx * dx + dy * dy;
+        const q = { x: p.x + dx * step, y: p.y + dy * step };
+        if (d >= bestD || q.x < 0 || q.y < 0 || q.x >= w * cs || q.y >= h * cs) continue;
+        if (standable(q)) [best, bestD] = [q, d];
+      }
+    }
+    return best;
+  };
   const side = (c: Crossing) => {
     const [oy, ox] = ourTile(c);
     const [ty, tx] = theirTile(c);
     return ty > oy ? 'south' : ty < oy ? 'north' : tx > ox ? 'east' : 'west';
   };
   /**
-   * The run in through a crossing ([D112]): board tiles from about a lead-in's run away on the
-   * far side up to it, along walkable ground (straight in from beyond the board's edge at the
-   * start).
+   * (PHASE25, [D210]) The arrival settings of the block entrance a crossing goes through (the
+   * nearest within reach on either side), in this level's units. None: a parachute drop.
    */
-  const runIn = (c: Crossing): [number, number][] => {
-    const [ty, tx] = theirTile(c);
-    if (ty >= H) {
-      const out: [number, number][] = [];
-      for (let d = runTiles; d >= 0; d--) out.push([H + d, tx]);
-      return out;
+  const reach = BLOCK_TUNING.carve.entranceReach + 1;
+  const entranceArrival = (c: Crossing): SpawnArrival => {
+    let best: { d: number; arrival: SpawnArrival } | null = null;
+    for (const [ty, tx] of [c.atA, c.atB]) {
+      for (let br = Math.floor((ty - reach) / n); br <= Math.floor((ty + reach) / n); br++) {
+        for (let bc = Math.floor((tx - reach) / n); bc <= Math.floor((tx + reach) / n); bc++) {
+          for (const it of world.grid[br]?.[bc]?.placed.items ?? []) {
+            if (it.kind !== 'entrance') continue;
+            const d = Math.max(
+              Math.abs(bc * n + Math.floor(it.at[0]) - tx),
+              Math.abs(br * n + Math.floor(it.at[1]) - ty),
+            );
+            if (d > reach || (best && best.d <= d)) continue;
+            best = {
+              d,
+              arrival: entranceSpawnArrival(
+                it,
+                ([x, y]) => ({ x: (bc * n + x - x0) * cs, y: (br * n + y - y0) * cs }),
+                cs,
+              ),
+            };
+          }
+        }
+      }
     }
-    return approachPath(world, index, [ty, tx], runTiles);
+    return best?.arrival ?? { kind: 'parachute' };
   };
   const spawns: SpawnPointDef[] = entries.map((c, k) => {
     const [oy, ox] = ourTile(c);
     const [ty, tx] = theirTile(c);
-    const position = inward(c, 1);
+    const position = clearSpot(inward(c, 1));
     return {
       id: `entry-${k}`,
       nameKey: `spawn.cross.${side(c)}`,
       position,
       facing: Math.atan2(oy - ty, ox - tx),
       kind: 'initial' as const,
-      approach: [...runIn(c).map(([y, x]) => centre(y, x)), position],
+      arrival: entranceArrival(c),
     };
   });
   const flags: { pos: Vec2; key: string }[] = exits.map((c) => ({
-    pos: inward(c, 1.5),
+    pos: clearSpot(inward(c, 1.5)),
     key: 'capture.cross.exit',
   }));
   if (index === world.hq) {
@@ -354,7 +429,7 @@ export function worldLevelMap(
     if (!c) return;
     const [oy, ox] = ourTile(c);
     const [ty, tx] = theirTile(c);
-    const position = inward(c, 3);
+    const position = clearSpot(inward(c, 3));
     content.spawnPoints.push({
       id: `exit-spawn-${k}`,
       nameKey: `spawn.exit.${side(c)}`,
@@ -362,7 +437,8 @@ export function worldLevelMap(
       facing: Math.atan2(ty - oy, tx - ox),
       kind: 'capture',
       capturePointId: `exit-${k}`,
-      approach: [...runIn(c).map(([y, x]) => centre(y, x)), position],
+      // (PHASE25) A captured exit takes its entrance's way in, coming from behind (our side).
+      arrival: (({ path: _p, ...rest }) => (void _p, rest))(entranceArrival(c)),
     });
   });
   // (PHASE17) Entries you hold start as green flags ([D139]): yours, but enemies can retake them.
@@ -370,7 +446,7 @@ export function worldLevelMap(
     content.capturePoints.push({
       id: `entry-${k}`,
       nameKey: 'capture.cross.entry',
-      position: inward(c, 1.5),
+      position: clearSpot(inward(c, 1.5)),
       objective: true,
       initialStage: 'ours',
     });
@@ -448,20 +524,6 @@ export function worldLevelMap(
   });
   // Block spawns (forward posts at block capture points) stay; entries go first.
   content.spawnPoints.unshift(...spawns);
-  // Spawns inside the level (forward posts, outposts): run in along the way from the entries.
-  for (const sp of content.spawnPoints) {
-    if (sp.approach) continue;
-    const tx = Math.floor(sp.position.x / cs);
-    const ty = Math.floor(sp.position.y / cs);
-    const back = downhill(far, w, h, tx, ty, runTiles);
-    if (back.length > 1) {
-      sp.approach = [
-        ...back.reverse().map(([y, x]) => ({ x: (x + 0.5) * cs, y: (y + 0.5) * cs })),
-        sp.position,
-      ];
-    }
-  }
-
   if (rows.some((row) => row.includes('U'))) {
     addPaintedBushes(
       maskRects(w, h, cs, (x, y) => inside(x, y) && rows[y]?.[x] === 'U'),
@@ -520,6 +582,7 @@ export function worldLevelMap(
     // (PHASE17) Take every objective, or kill every enemy soldier ([D139]).
     winByKillAll: true,
   };
+  repairCaptureArrivals(map);
   return {
     map,
     spent,
@@ -528,26 +591,6 @@ export function worldLevelMap(
     exits,
     blocks: placed.map((p) => p.pb.block.id),
   };
-}
-
-/**
- * Which side of the level its main way in is on (the widest entry), given what's held: for
- * turning the map to fit the screen ([D107]).
- */
-export function mainEntrySide(
-  world: GeneratedWorld,
-  index: number,
-  held?: ReadonlySet<number>,
-): 'south' | 'north' | 'east' | 'west' {
-  const touching = world.crossings.filter((c) => c.a === index || c.b === index);
-  const other = (c: Crossing) => (c.a === index ? c.b : c.a);
-  const h = held ?? new Set(touching.map(other).filter((o) => o >= 0 && o < index));
-  const entries = touching.filter((c) => other(c) === -1 || h.has(other(c)));
-  if (entries.length === 0) return 'south';
-  const c = entries.reduce((m, x) => (x.width > m.width ? x : m));
-  const [oy, ox] = c.a === index ? c.atA : c.atB;
-  const [ty, tx] = c.a === index ? c.atB : c.atA;
-  return ty > oy ? 'south' : ty < oy ? 'north' : tx > ox ? 'east' : 'west';
 }
 
 /** The HQ block's objective slot (else its centre), in board units. */
@@ -589,39 +632,6 @@ function keepClear(
     items.some((it) => it.kind === 'rally' && it.group === g.id),
   );
   return { ...block, items, groups };
-}
-
-/**
- * Board tiles from about `run` tiles away on the far side of a crossing up to `from` (the far
- * side's tile), over walkable ground that isn't this level: where a soldier runs in from.
- */
-function approachPath(
-  world: GeneratedWorld,
-  index: number,
-  from: [number, number],
-  run: number,
-): [number, number][] {
-  const { w, h, open } = world.tiles;
-  const start = from[0] * w + from[1];
-  const prev = new Map<number, number>([[start, -1]]);
-  let front = [start];
-  let last = start;
-  for (let d = 0; d < run && front.length; d++) {
-    const next: number[] = [];
-    for (const i of front) {
-      const x = i % w;
-      for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-        if (j < 0 || j >= w * h || prev.has(j) || !open[j] || world.owner[j] === index) continue;
-        prev.set(j, i);
-        next.push(j);
-      }
-    }
-    if (next.length) last = next[0]!;
-    front = next;
-  }
-  const out: [number, number][] = [];
-  for (let i = last; i >= 0; i = prev.get(i)!) out.push([Math.floor(i / w), i % w]);
-  return out;
 }
 
 /**

@@ -1,5 +1,5 @@
 /**
- * [D211] Starts an HQ area you walk around (`?scene=hub&area=command|records|lab`): its map is
+ * [D256] Starts an HQ area you walk around (`?scene=hub&area=command|records|lab`): its map is
  * an editor scenario, it runs on the battle scene like the PHASE18 HQ did, and its stations open
  * like signs. Mission Command's tables open the door to the truck; climbing in drives you off
  * north, then the mission or campaign loads. Records has the projector (replays), the records

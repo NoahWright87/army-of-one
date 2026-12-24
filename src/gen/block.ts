@@ -15,12 +15,13 @@
  * Blocks are plain JSON (`BLOCK_VERSION`), so they can be downloaded, shared and committed as
  * official blocks. Pure TS: no DOM, no Phaser.
  */
+import { isPropKey, type PropKey } from '../content/props';
 import type { RoleId } from '../contracts/mission';
 import { isImageKey, type ImageKey } from '../content/assets';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
 import { STATION_IDS, type StationId } from '../content/hq-stations';
-import type { CoverMaterial } from '../sim/world/map';
+import type { ArrivalKind, CoverMaterial, SpawnArrival } from '../sim/world/map';
 
 /**
  * 4: blocks and scenarios share one format: any size, `kind`, the scenario editor's pieces
@@ -74,19 +75,26 @@ export interface BlockGroup {
   units: GroupUnit[];
 }
 
+/** ([D251]) What a wall, cover or bush piece is a picture of, and where its front points (degrees). */
+interface PropLook {
+  prop?: PropKey;
+  facing?: number;
+}
+
 export type BlockItem =
   /** `firingSurface`: the id of a `raised` item soldiers fire over this from. */
-  | (ItemBase & { kind: 'wall'; rect: CellRect; firingSurface?: string })
-  | (ItemBase & {
-      kind: 'cover';
-      rect: CellRect;
-      material: CoverMaterial;
-      firingSurface?: string;
-      /** Overrides of the material's share of stopped shots / lobbed things (0..1). */
-      bullet?: number;
-      lobbed?: number;
-    })
-  | (ItemBase & { kind: 'bush' | 'trench'; rect: CellRect })
+  | (ItemBase & PropLook & { kind: 'wall'; rect: CellRect; firingSurface?: string })
+  | (ItemBase &
+      PropLook & {
+        kind: 'cover';
+        rect: CellRect;
+        material: CoverMaterial;
+        firingSurface?: string;
+        /** Overrides of the material's share of stopped shots / lobbed things (0..1). */
+        bullet?: number;
+        lobbed?: number;
+      })
+  | (ItemBase & PropLook & { kind: 'bush' | 'trench'; rect: CellRect })
   /** A roof: hides what's under it from above until you're inside. */
   | (ItemBase & { kind: 'roof'; rect: CellRect })
   /** Exact areas (painted tiles cover most needs): walkable raised ground, water, ground mist. */
@@ -95,7 +103,7 @@ export type BlockItem =
   | (ItemBase & { kind: 'ladder'; rect: CellRect; bottom: CellPoint; top: CellPoint })
   /** Scenery: a picture drawn over `rect`. */
   | (ItemBase & { kind: 'prop'; rect: CellRect; image: ImageKey })
-  /** [D211] HQ furniture you use (campaign table, projector…): `STATIONS` in content. */
+  /** [D256] HQ furniture you use (campaign table, projector…): `STATIONS` in content. */
   | (ItemBase & { kind: 'station'; rect: CellRect; station: StationId })
   /** A practice target: shot down, never part of winning. */
   | (ItemBase & { kind: 'target'; rect: CellRect; hp?: number })
@@ -105,7 +113,7 @@ export type BlockItem =
    * (PHASE23) A way into the block from the edge it's next to ([D171]): where you deploy when
    * you play the block, and where campaign levels' seams (ways in and out) go.
    */
-  | (ItemBase & { kind: 'entrance'; at: CellPoint })
+  | (ItemBase & { kind: 'entrance'; at: CellPoint; arrival?: EntranceArrival })
   | (ItemBase & { kind: 'gate'; rect: CellRect; open?: boolean })
   | (ItemBase & { kind: 'lever'; at: CellPoint; target: string })
   | (ItemBase & { kind: 'turret'; at: CellPoint; facing: number })
@@ -115,6 +123,63 @@ export type BlockItem =
   | (ItemBase & { kind: 'capture'; at: CellPoint })
   /** Where a level objective may go ([D90]). The generator picks one; Play uses the first. */
   | (ItemBase & { kind: 'objective'; at: CellPoint });
+
+/**
+ * (PHASE25, [D210]) How reinforcements come in through an entrance. Absent: by parachute. The
+ * entry `line` runs from where they come from toward the entrance (cells, in the block's frame;
+ * it may run off the block: that's the map's edge). `width` is in cells: the drop circle's
+ * radius for parachutes, the lane's width for the rest. Gaps are seconds.
+ */
+export interface EntranceArrival {
+  kind: ArrivalKind;
+  line?: CellPoint[];
+  width?: number;
+  intervalSeconds?: number;
+  vehicleGapSeconds?: number;
+  disembarkSeconds?: number;
+}
+
+export const ARRIVAL_KINDS: readonly ArrivalKind[] = ['parachute', 'run', 'road', 'beach'];
+
+/** (PHASE25) A stored entrance arrival, checked; anything off is dropped (parachute). */
+export function sanitizeArrival(v: unknown): EntranceArrival | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const a = v as Record<string, unknown>;
+  if (!ARRIVAL_KINDS.includes(a.kind as ArrivalKind)) return undefined;
+  const num = (x: unknown) =>
+    typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : undefined;
+  const out: EntranceArrival = { kind: a.kind as ArrivalKind };
+  if (Array.isArray(a.line)) {
+    const line = a.line.filter((p): p is CellPoint => validTuple(p, 2));
+    if (line.length) out.line = line;
+  }
+  for (const k of ['width', 'intervalSeconds', 'vehicleGapSeconds', 'disembarkSeconds'] as const) {
+    const n = num(a[k]);
+    if (n !== undefined) out[k] = n;
+  }
+  return out;
+}
+
+/**
+ * (PHASE25) An entrance's arrival as a spawn point's (`SpawnPointDef.arrival`): cells → world
+ * units through `toWorld` (block cell → map position). No settings: a parachute drop.
+ */
+export function entranceSpawnArrival(
+  item: Extract<BlockItem, { kind: 'entrance' }>,
+  toWorld: (p: CellPoint) => { x: number; y: number },
+  cellSize: number,
+): SpawnArrival {
+  const a = item.arrival;
+  if (!a) return { kind: 'parachute' };
+  return {
+    kind: a.kind,
+    ...(a.line?.length ? { path: a.line.map(toWorld) } : {}),
+    ...(a.width !== undefined ? { width: a.width * cellSize } : {}),
+    ...(a.intervalSeconds !== undefined ? { intervalSeconds: a.intervalSeconds } : {}),
+    ...(a.vehicleGapSeconds !== undefined ? { vehicleGapSeconds: a.vehicleGapSeconds } : {}),
+    ...(a.disembarkSeconds !== undefined ? { disembarkSeconds: a.disembarkSeconds } : {}),
+  };
+}
 
 export type ItemKind = BlockItem['kind'];
 export type RectItem = Extract<BlockItem, { rect: CellRect }>;
@@ -577,6 +642,20 @@ export function parseBlockObject(raw: unknown): ParseResult {
   // Versions 1 and 2 had edge tags; their edges were painted to match, so the paint is enough.
   const { edges: _edges, ...rest } = b as Partial<BlockDef> & { edges?: unknown };
   void _edges;
+  // (PHASE25) Entrances' arrival settings: keep what's valid.
+  rest.items = (rest.items ?? []).map((i) => {
+    // ([D251]) An unknown prop is drawn as its material.
+    if ('prop' in i && !isPropKey(i.prop)) {
+      const { prop: _p, facing: _f, ...plain } = i as typeof i & { facing?: unknown };
+      void [_p, _f];
+      return plain as BlockItem;
+    }
+    if (i.kind !== 'entrance' || !('arrival' in i)) return i;
+    const arrival = sanitizeArrival((i as { arrival?: unknown }).arrival);
+    const { arrival: _a, ...plain } = i as typeof i & { arrival?: unknown };
+    void _a;
+    return arrival ? { ...plain, arrival } : plain;
+  });
   const named: BlockDef = {
     ...(rest as BlockDef),
     v: BLOCK_VERSION,

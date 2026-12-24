@@ -19,6 +19,7 @@ import type { RoleId } from '../../contracts/mission';
 import { addPaintedTrenches, maskRects } from '../../gen/assemble';
 import {
   ALWAYS_KINDS,
+  ARRIVAL_KINDS,
   MAX_CELLS,
   MAX_SLOTS,
   MAX_MIST_COATS,
@@ -41,6 +42,7 @@ import {
   type BlockItem,
   type CellPoint,
   type CellRect,
+  type EntranceArrival,
   type ItemKind,
   type Priority,
   type Side,
@@ -59,7 +61,9 @@ import {
 import { canvasConcealmentPainter } from '../../render/terrain/concealment-canvas';
 import { buildTerrainAtlas, loadTerrainImages } from '../../render/terrain/transition-atlas';
 import type { Vec2 } from '../../sim/core/vec';
-import type { ConcealmentArea, CoverMaterial, Rect } from '../../sim/world/map';
+import type { ArrivalKind, ConcealmentArea, CoverMaterial, Rect } from '../../sim/world/map';
+import { ARRIVAL, BLOCK_TUNING } from '../../content/tuning';
+import { meters } from '../../content/units';
 import { el, injectStyle } from '../dom';
 import { defaultItem, snap, type EditorModel } from './editor-model';
 import {
@@ -222,7 +226,15 @@ type Tab = (typeof TABS)[number];
 type Layer = Exclude<Tab, 'file'>;
 
 /** Tools: `draw` drags out a rect thing (`drawKind`), `place` taps down a point thing. */
-type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place';
+/** (PHASE25) Colours of the ways in, in the editor. */
+const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
+  parachute: '#e9f1ff',
+  run: '#ffe28a',
+  road: '#ffb35c',
+  beach: '#7fd3ff',
+};
+
+type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place' | 'line';
 type DrawKind = Extract<BlockItem, { rect: CellRect }>['kind'];
 type PlaceKind = Extract<BlockItem, { at: CellPoint }>['kind'];
 
@@ -262,6 +274,10 @@ function itemLayer(kind: ItemKind): Layer {
 const MATERIALS: readonly CoverMaterial[] = [
   'sandbags',
   'crate',
+  'drum',
+  'picketFence',
+  'tree',
+  'furniture',
   'halfWall',
   'fence',
   'window',
@@ -336,6 +352,8 @@ export class EditorView {
   private brushSize = 1;
   private hoverCell: Vec2 | null = null;
   private stroke: Gesture | null = null;
+  /** (PHASE25) The entrance whose entry line the line tool is drawing. */
+  private lineFor: string | null = null;
   private zoom = 1;
   private pan = { x: 0, y: 0 };
   private grid = { x: 0, y: 0, size: 1 };
@@ -569,7 +587,7 @@ export class EditorView {
       );
       propGrid.append(button);
     }
-    // [D211] HQ stations: furniture you use in the HQ areas.
+    // [D256] HQ stations: furniture you use in the HQ areas.
     const stationGrid = el('div', 'prop-grid');
     for (const st of STATIONS) {
       const button = this.button(st.labelKey, () => {
@@ -608,7 +626,8 @@ export class EditorView {
 
     // Logic: where you start, what you capture, what opens gates.
     const logic = el('div', 'row');
-    for (const kind of ['entrance', 'spawn', 'capture', 'objective', 'lever'] as const) {
+    // (PHASE25, [D210]) Objectives are retired: capture points make spawns.
+    for (const kind of ['entrance', 'spawn', 'capture', 'lever'] as const) {
       const b = this.placeButton(kind);
       if (kind === 'spawn') this.onlyFor.set(b, 'scenario');
       if (kind === 'entrance') this.onlyFor.set(b, 'block');
@@ -736,6 +755,7 @@ export class EditorView {
         ),
       );
     }
+    if (it.kind === 'entrance') box.append(this.entranceSettings(it));
     if (it.kind === 'turret') {
       box.append(
         field(
@@ -811,6 +831,77 @@ export class EditorView {
       this.button('editor.delete', () => m.deleteSelected()),
     );
     box.append(row);
+  }
+
+  /**
+   * (PHASE25, [D210]) How reinforcements come in through an entrance: the type, the width (drop
+   * circle radius or lane width, in tiles), the gaps, and the entry line (tap its far end, then
+   * any bends, toward the entrance; it may run off the block: that's the map's edge).
+   */
+  private entranceSettings(it: Extract<BlockItem, { kind: 'entrance' }>): HTMLElement {
+    const m = this.model;
+    const box = el('div');
+    const a: EntranceArrival = it.arrival ?? { kind: 'parachute' };
+    const set = (patch: Partial<EntranceArrival>) => {
+      const next: EntranceArrival = { ...a, ...patch };
+      for (const k of Object.keys(next) as (keyof EntranceArrival)[])
+        if (next[k] === undefined) delete next[k];
+      const plain = next.kind === 'parachute' && Object.keys(next).length === 1;
+      m.updateItem(it.id, { arrival: plain ? undefined : next } as Partial<BlockItem>);
+    };
+    const optional = (label: StringKey, value: number | undefined, key: keyof EntranceArrival) => {
+      const inputEl = numberInput(value ?? NaN, (v) =>
+        set({ [key]: Number.isFinite(v) && v >= 0 ? v : undefined }),
+      );
+      inputEl.placeholder = str('editor.arrival.default');
+      if (value === undefined) inputEl.value = '';
+      return field(str(label), inputEl);
+    };
+    box.append(
+      field(
+        str('editor.arrival.kind'),
+        select(
+          ARRIVAL_KINDS.map((k) => [k, strDynamic(`editor.arrival.${k}`)]),
+          a.kind,
+          (v) => set({ kind: v as ArrivalKind }),
+        ),
+      ),
+      optional(
+        a.kind === 'parachute' ? 'editor.arrival.radius' : 'editor.arrival.width',
+        a.width,
+        'width',
+      ),
+    );
+    if (a.kind === 'road' || a.kind === 'beach') {
+      box.append(
+        optional('editor.arrival.vehicleGap', a.vehicleGapSeconds, 'vehicleGapSeconds'),
+        optional('editor.arrival.disembark', a.disembarkSeconds, 'disembarkSeconds'),
+      );
+    } else {
+      box.append(optional('editor.arrival.interval', a.intervalSeconds, 'intervalSeconds'));
+    }
+    if (a.kind === 'parachute' && !Object.keys(a).some((k) => k === 'line')) {
+      box.append(el('div', 'hint', str('editor.arrival.parachuteHint')));
+    } else {
+      const row = el('div', 'row');
+      const drawing = this.tool === 'line' && this.lineFor === it.id;
+      row.append(
+        this.button(drawing ? 'editor.arrival.lineDone' : 'editor.arrival.lineDraw', () => {
+          if (drawing) {
+            this.lineFor = null;
+            this.tool = 'select';
+          } else {
+            this.lineFor = it.id;
+            this.tool = 'line';
+            if (a.line?.length) set({ line: undefined });
+          }
+          this.refresh();
+        }),
+        this.button('editor.arrival.lineClear', () => set({ line: undefined })),
+      );
+      box.append(row, el('div', 'hint', str('editor.arrival.lineHint')));
+    }
+    return box;
   }
 
   /** A rally point's squad ([Q54]): which squad it belongs to. */
@@ -1670,6 +1761,22 @@ export class EditorView {
     const m = this.model;
     const p = this.point(event);
     const world = this.world;
+    if (this.tool === 'line') {
+      // (PHASE25) Each tap adds a point to the entrance's entry line (it may be off the block).
+      const ent = this.lineFor ? m.item(this.lineFor) : undefined;
+      if (ent?.kind !== 'entrance') {
+        this.tool = 'select';
+        this.lineFor = null;
+        return;
+      }
+      const arrival: EntranceArrival = ent.arrival ?? { kind: 'run' };
+      const pt: CellPoint = [Math.round(p.x * 2) / 2, Math.round(p.y * 2) / 2];
+      m.updateItem(ent.id, {
+        arrival: { ...arrival, line: [...(arrival.line ?? []), pt] },
+      } as Partial<BlockItem>);
+      m.select(ent.id);
+      return;
+    }
     if (p.x < 0 || p.y < 0 || p.x > world.x || p.y > world.y) {
       if (this.tool === 'select') m.select(null);
       return;
@@ -2151,8 +2258,11 @@ export class EditorView {
     const rect = { x, y, w, h };
     const px = 1 / this.grid.size;
     let image: CanvasImageSource | undefined;
-    if (it.kind === 'cover') {
-      const art = coverArtLayout({ id: '', rect, material: it.material }, false);
+    const prop = 'prop' in it ? it.prop : undefined;
+    if (it.kind === 'cover' || (prop && (it.kind === 'wall' || it.kind === 'bush'))) {
+      const material = it.kind === 'cover' ? it.material : 'halfWall';
+      const facing = 'facing' in it ? it.facing : undefined;
+      const art = coverArtLayout({ id: '', rect, material, prop, facing }, false);
       const tex = this.art(art.key);
       if (tex) {
         ctx.save();
@@ -2169,7 +2279,7 @@ export class EditorView {
           ctx.fillRect(-art.width / 2, -art.height / 2, art.width, art.height);
         }
         ctx.restore();
-      } else image = this.coverStamps.get(it.material);
+      } else image = this.coverStamps.get(material);
     } else if (it.kind === 'bush' || it.kind === 'trench') {
       ctx.save();
       ctx.scale(1 / cs, 1 / cs);
@@ -2214,6 +2324,58 @@ export class EditorView {
     ctx.strokeRect(x, y, w, h);
   }
 
+  /** (PHASE25) An entrance's way in, in cells: its line and its circle or lane. */
+  private drawEntranceArrival(
+    it: Extract<BlockItem, { kind: 'entrance' }>,
+    selected: boolean,
+  ): void {
+    const ctx = this.ctx;
+    const px = 1 / this.grid.size;
+    const a = it.arrival ?? { kind: 'parachute' as const };
+    const cs = BLOCK_TUNING.cellSize;
+    const width =
+      a.width ??
+      (a.kind === 'parachute' ? meters(ARRIVAL.parachuteRadiusM) : meters(ARRIVAL.laneWidthM)) / cs;
+    const [x, y] = it.at;
+    ctx.save();
+    ctx.globalAlpha = selected ? 0.9 : 0.55;
+    ctx.strokeStyle = ARRIVAL_COLOURS[a.kind];
+    ctx.fillStyle = ARRIVAL_COLOURS[a.kind];
+    if (a.kind === 'parachute') {
+      ctx.setLineDash([4 * px, 3 * px]);
+      ctx.lineWidth = 2 * px;
+      ctx.beginPath();
+      ctx.arc(x, y, width, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const line = a.line ?? [];
+    if (line.length || a.kind !== 'parachute') {
+      const pts: CellPoint[] = line.length ? [...line, it.at] : [];
+      if (pts.length >= 2) {
+        // The lane: wide translucent band, then the centre line.
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = selected ? 0.25 : 0.15;
+        ctx.lineWidth = a.kind === 'parachute' ? 4 * px : width;
+        ctx.beginPath();
+        pts.forEach(([px_, py], i) => (i ? ctx.lineTo(px_, py) : ctx.moveTo(px_, py)));
+        ctx.stroke();
+        ctx.globalAlpha = selected ? 0.9 : 0.6;
+        ctx.lineWidth = 2 * px;
+        ctx.beginPath();
+        pts.forEach(([px_, py], i) => (i ? ctx.lineTo(px_, py) : ctx.moveTo(px_, py)));
+        ctx.stroke();
+        for (const [qx, qy] of line) {
+          ctx.beginPath();
+          ctx.arc(qx, qy, 4 * px, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    ctx.restore();
+  }
+
   private drawPoint(it: Extract<BlockItem, { at: CellPoint }>, selected: boolean): void {
     const ctx = this.ctx;
     const [x, y] = it.at;
@@ -2222,6 +2384,8 @@ export class EditorView {
     ctx.lineWidth = 2 * px;
     switch (it.kind) {
       case 'entrance': {
+        // (PHASE25) Its way in: the entry line and the drop circle or lane width.
+        if (it.arrival || selected) this.drawEntranceArrival(it, selected);
         // An arrow pointing into the block from the edge it's at.
         const side = nearestSide(this.model.block, it.at);
         const turn = { n: Math.PI / 2, s: -Math.PI / 2, w: 0, e: Math.PI }[side];

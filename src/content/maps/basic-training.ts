@@ -277,8 +277,8 @@ export const BASIC_TRAINING: MapDef = {
   // 4: R7's guns spread out behind a minefield; 5: concealment in R3, R4 and R7;
   // 6: R1's sandbags run wall to wall, targets behind other cover; 7: three range stalls
   // (open field, sandbag lane, live fire) south of the flag room; 8: the range zig-zags east,
-  // north, west across a wider map.
-  rev: 8,
+  // north, west across a wider map; 9: scrub behind R5's sandbags.
+  rev: 9,
   width: BT_W,
   height: BT_H,
   walls: [
@@ -317,6 +317,8 @@ export const BASIC_TRAINING: MapDef = {
     // R1C: bushes along the concrete wall: you're hard to see, so the guns miss.
     { id: 'bt-c-bushes', kind: 'bush', rect: { x: 560, y: 3844, w: 1380, h: 80 } },
     { id: 'bt-ambush-bush', kind: 'bush', rect: { x: 1210, y: 1870, w: 100, h: 84 } },
+    // R5: scrub behind the sandbags: they can't make you out there until you shoot ([D219]).
+    { id: 'bt-r5-bush', kind: 'bush', rect: { x: 596, y: 1030, w: 94, h: 260 } },
     { id: 'bt-r7-trench', kind: 'trench', rect: { x: 1305, y: 43, w: 53, h: 349 } },
   ],
   groundMist: [{ x: CHUTE_X, y: 2030, w: 300, h: 515 }],

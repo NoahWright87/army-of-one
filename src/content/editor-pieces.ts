@@ -14,6 +14,10 @@ export const LINE_THICKNESS = {
   cover: {
     sandbags: 0.5, // TUNE
     crate: 0.75, // TUNE (square crates, a row of them)
+    drum: 0.5, // TUNE (round drums, a row of them)
+    picketFence: 0.2, // TUNE
+    tree: 0.6, // TUNE (a row of trunks)
+    furniture: 0.6, // TUNE
     halfWall: 0.5, // TUNE
     fence: 0.5, // TUNE
     window: 0.5, // TUNE

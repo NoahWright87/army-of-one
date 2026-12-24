@@ -66,8 +66,17 @@ export function orientBlock(block: BlockDef, o: Orientation): BlockDef {
       };
       return { ...it, rect, bottom: end(it.bottom), top: end(it.top) };
     }
-    if (isRectItem(it)) return { ...it, rect: orientRect_(it.rect) };
+    if (isRectItem(it)) {
+      const turned = { ...it, rect: orientRect_(it.rect) };
+      return 'facing' in turned && turned.facing !== undefined
+        ? { ...turned, facing: orientFacing(turned.facing, o) }
+        : turned;
+    }
     const at = orientPoint_(it.at);
+    if (it.kind === 'entrance' && it.arrival?.line) {
+      // (PHASE25) The entry line turns with the block.
+      return { ...it, at, arrival: { ...it.arrival, line: it.arrival.line.map(orientPoint_) } };
+    }
     return 'facing' in it ? { ...it, at, facing: orientFacing(it.facing, o) } : { ...it, at };
   });
   return {

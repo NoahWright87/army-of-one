@@ -7,7 +7,8 @@
 import type { Vec2 } from '../core/vec';
 import { isEligible, type SoldierState } from '../entities/soldier';
 import { emit, type World } from '../state';
-import { standingCover } from '../world/cover';
+import { coverGrid, standingCover } from '../world/cover';
+import { wallGrid } from '../world/rect-grid';
 import type { Rect } from '../world/map';
 
 export interface BlastReach {
@@ -63,11 +64,12 @@ export function blastReach(
   const edge = edgeShare ?? world.tuning.blast.edgeShare;
   let share = 1 - (1 - edge) * (radius > 0 ? d / radius : 0);
   if (d < 1) return { share, sheltered: false };
-  for (const w of world.map.walls) {
+  const dir = { x: dx / d, y: dy / d };
+  for (const w of wallGrid(world.map.walls).along(c, dir, d)) {
     if (crossesRect(c, dx, dy, w)) return { share: 0, sheltered: true };
   }
   let sheltered = false;
-  for (const piece of standingCover(world)) {
+  for (const piece of coverGrid(standingCover(world)).along(c, dir, d)) {
     if (crossesRect(c, dx, dy, piece.rect)) {
       share *= 1 - Math.min(1, Math.max(0, piece.bullet));
       sheltered = true;

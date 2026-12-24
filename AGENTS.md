@@ -118,7 +118,8 @@ npm run test              # Vitest (headless)
 npm run lint              # ESLint + Prettier check (Markdown is not Prettier-formatted)
 npm run lint:purity       # proves the pure-module lint rules still fire
 npm run format            # Prettier write
-npm run gen:placeholders  # regenerate placeholder PNG/WAV + assets/ASSETS.md from the manifest
+npm run gen:placeholders  # regenerate placeholder PNG/WAV + assets/ASSETS.md + docs/art/PROPS.md
+npm run gen:buildings     # floor plans -> src/content/blocks/{house,street,warehouse,depot,base-depot}*.json
 npm run sim -- --ticks N  # headless sim CLI (tools/sim-cli.ts)
 npm run sim -- --script breach-naive  # scripted scenario on mission-03, prints events (--list)
 npm run sim -- --scenario rescue   # PHASE03-a: X → rescue → O → resume chain (also: chain, bench)
@@ -130,11 +131,13 @@ npm run arena            # arena scenarios headless: win rates vs what should ha
                           # --tactics left|right|none, --ab: squad-tactics AI vs the old one; custom: --left rifleman:5 --right ...;
                           # --tac k=v,field.k=v: tactics knobs to try, comma-separated in one flag; --map file|id: an arena map)
 npm run check:art                  # checks the miniature art in assets/miniatures/ (docs/art/; --sheets, --priority N, --require)
+npm run render:soldiers            # 3D soldier -> sprite layers in art-source/soldiers/ (needs Chrome; docs/art/SOLDIER-LAB.md)
+npm run bake:soldiers              # 3D soldier -> the game's sprites in assets/soldiers/ (needs Chrome; --only, --preview, --points: only re-measure muzzles and joints)
 npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission-03; --hitscan: bullets off)
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
 ```
 
-In the browser: `/` is the HQ overview ([D210], [D211]): one base drawn from above. Basic training
+In the browser: `/` is the HQ overview ([D255], [D256]): one base drawn from above. Basic training
 is on the left, the firing range on the right, and Mission Command, Records and the R&D Lab run down
 the middle. You click an area and fly into it with the campaign's camera flight (pages load in an
 iframe, `&from=hq`, `hqFrame()`; `src/app/hq-main.ts`, `src/content/hq-areas.ts`). The areas' maps
@@ -195,7 +198,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `stepStance` in `src/sim/combat/guns.ts`, tuning `tuning.stance`/`brace`, the recorded `stance`
   action; UI: `src/ui/hud/loadout-hud.ts`, `src/render/input/loadout-controls.ts`.
 - Cover and roles (PHASE07-c): partial cover is `map.cover` (materials in `tuning.cover`);
-  roles are picked on the respawn screen (keys 1–9, then 0; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
+  roles are picked on the respawn screen (keys 1–9, then 0; since PHASE27 as six classes, below; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
   Shotgunner and Bazooka; PHASE12-b the Gun truck and Tank). The Grenadier throws at the cursor;
   grenades, rockets and shells fire at once, then reload ([D159]). Guns have spread + recoil (`src/sim/combat/guns.ts`); the
   reticle grows with the current cone. The Machine Gunner deploys by choice ([D160]; auto mode mounts by standing still at cover).
@@ -213,6 +216,42 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `tuning.economy`, role `cost` in `roles.ts`). The respawn screen shows a money strip and what
   each spawn can spend; the HUD shows the balance. F2 → Sim tuning → `economy.enabled` turns it
   off.
+- Classes and loadouts (PHASE27, [D227]–[D237], `todos/PHASE27-loadouts.md`): the player deploys
+  six classes with a loadout. **A loadout is a role id** (`kit:recon/sniper/pistol/ghillie/boots`),
+  so use `baseRole` / `lookRole` / `hasGear` / `roleDef` (`src/content/roles.ts`) instead of comparing
+  `roleId` to a role name. Data and rules: `src/content/loadouts.ts` (`PLANNED_EQUIPMENT`: not built
+  yet); numbers: `tuning.loadout`, `tuning.magazine`. The screen (`src/ui/loadout/`) opens from the
+  campaign map (locked after the first attack) and the HQ's gun rack, skirmish and campaign signs; picks are in localStorage
+  `army-of-one.loadouts.v1`. **R** reloads (or tap the weapon icon), **G** throws a frag grenade,
+  **T** a Molotov. An LMG, a revolver, a silenced pistol… is a **variant** of a basic gun
+  (`tuning.loadout.variants`): the sim and recordings still say `mg` or `pistol`, so get a gun's
+  numbers with `gunStats(tuning, gun, roleId)` (`src/content/gun-stats.ts`), never `tuning.mg`.
+  A vehicle has one too ([D239]): `kit:tank/lightCannon/light` (`parseRig`; use `vehicleOf(id)`,
+  `driveOf` and `shellStats`, never `roleId === 'tank'`), numbers in `tuning.loadout.vehicles`.
+  Enemies, the editor, the arena, basic training, `?autoplay=` and `?stress=` use the old roles.
+- Weapon lab ([D238]): the HQ's DEV sign, or `?scene=weapons`: every weapon on the range, its
+  numbers changed live (`src/ui/weapon-lab/`; which numbers are whose: `weapon-lab-model.ts`), and
+  **Copy JSON**. Changes are kept in localStorage (`army-of-one.weapon-stats.v1`) and count in every
+  battle on that device except co-op ones and the arena. **When the owner sends that JSON:** each
+  entry of `changes` is a path into `DEFAULT_TUNING` (`src/content/tuning.ts`), already in its units.
+  Set it to `now`; if the number there isn't `was` any more, ask. A new weapon needs a row in
+  `armor.pierce` and `loadout.weaponSpeed`; a non-gun one also in the lab's `OTHER_WEAPONS`.
+- Twin-stick touch aiming (issue #79, [D216]–[D218]), the default touch scheme: aim stick bottom
+  right (inner ring aims, outer fires, tap fires at the auto-aim target), throw buttons
+  (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in
+  `src/content/touch.ts`, rules in `src/render/input/twin-aim.ts`, wiring in `touch-input.ts` /
+  `src/ui/touch/touch-controls.ts`. Nothing new is recorded: it all becomes aim/fire/stance/swap.
+- Fog of war and sight cones ([D219], [D220]): `src/sim/world/vision.ts` is what a soldier sees
+  (50° clear, 90° dim and 20% further, `tuning.vision`; walls, cover, smoke and weather count), for
+  the AI (`perceive` in `brain.ts`) and the player's fog alike. `src/render/fog/` keeps who sees what
+  (`fog-model.ts`) and draws the dark (`fog-layer.ts`, look in `src/content/fog.ts`); only the battle
+  scene uses it (the respawn view included), not replays, the arena or the HQ. F2 → Display → "Fog of war" turns the
+  drawing off. The dark fades in slowly on a small CPU grid pinned to the world (`fog-grid.ts`,
+  [D242]), looked at ~30 times a second; noises in the dark draw rings (`sound-ripples.ts`,
+  `ripple-layer.ts`, `SOUND_RIPPLES` in `src/content/fog.ts`, [D243]); blasts off screen sound
+  muffled when their wave arrives (`src/render/distant-sounds.ts`, [D245]). A map's enemies need a sensible `facing`: they no longer see behind them, and turn
+  at `ai.turnDegreesPerSecond` ([D221]). Words the
+  player must read on the floor go in the session's `beacons`.
 - Controls (PHASE07-b): touch devices get on-screen controls + auto-aim by default; F2 → Controls
   switches scheme/auto-aim/auto-fire, touch aiming (tap-to-aim or stick, PHASE12-d) and
   auto-aim per role. Emulate a phone in Playwright with `devices['iPhone 13']`. PHASE18 [D158]:
@@ -244,6 +283,37 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   as 15×15 slices (`src/gen/big.ts`, `GrownCell.big`) sharing one id prefix; items keep their full
   size and may hang over a slice edge (read in board coordinates). Carving keeps a big block in
   one level (`carveBoard`'s `bigs`).
+- Arrivals (PHASE25, [D210]–[D215], `todos/PHASE25-arrivals.md`): an entrance's inspector in the
+  editor picks parachute (default) / run in / road / beach, a width and gaps, and an entry line.
+  Spawn points carry it as `arrival`; rides seat 4 (truck) / 6 (boat), fill front to back and come
+  a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
+  (greyed out on the respawn screen). Try it: `?mission=arrivals&go=1` (one spawn of each kind, no enemies, shoot the bunker to win), or Play the river mouth block (beach). Hand-built maps
+  without `arrival` are unchanged.
+- Fire (PHASE26, [D222]–[D226], `todos/PHASE26-fire.md`): Molotov and Flamethrower; heat on a
+  32-unit grid (`src/sim/world/fire.ts`, state in `fire-state.ts`, what the view and sight rules
+  read in `fire-view.ts`), burning fuel in flight in `src/sim/entities/fire-glob.ts`, numbers in
+  `tuning.fire` / `molotov` / `flame`. Oil drums are the
+  `drum` cover material (`src/sim/entities/drum.ts`). Drawn by `src/render/phaser/fire-layer.ts`.
+  Try it: `?mission=fire-range&go=1` (`&enemies=0` to just burn things).
+- Real floor plans: `src/gen/floorplan.ts` turns a plan traced in feet (walls, doors, windows,
+  furniture; `src/content/floorplans/*.json`) into ordinary block items (`tuning`:
+  `BLOCK_TUNING.floorPlan`). Try it: `?mission=suburb&go=1` (`src/content/maps/suburb.ts`, three
+  houses on a street, [Q81]). Don't commit the drawings themselves.
+  `npm run gen:buildings` (`tools/gen-buildings.ts`) turns the plans into campaign blocks
+  ([D248]–[D252]): lots with half a road along their edge (`house-*`, `street-*`, [D250]), `warehouse`, and `depot-*` / `base-depot-*`, 15-tile
+  chunks of one hall whose open ends (`GXC…CXG`) only match each other. It overwrites those JSON
+  files. Under a roof, a tile counts as walkable for carving unless solids fill half of it
+  (`boardTiles`), so `src/gen/__tests__/buildings.test.ts` walks into every room.
+- Props ([D251]): `src/content/props.ts` names every piece of furniture (size in feet, front at the
+  picture's bottom edge, how it plays). A block's wall, cover or bush item takes `prop` and `facing`.
+  Add one there, run `npm run gen:placeholders`: it makes the labelled placeholder and
+  `docs/art/PROPS.md`, the list of models to find.
+- Roofs ([D253]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight.
+- Big maps stay quick ([D254], `docs/perf.md` → Neighborhoods): ask the grid about one place
+  (`coverGrid(standingCover(world))`, `wallGrid(map.walls)`; `src/sim/world/rect-grid.ts`), never loop
+  over every wall. Static art goes in `drawStatic` (skipped off screen by `static-cull.ts`), leafy
+  shapes in `foliage-layer.ts` as pictures: Phaser re-cuts `Graphics` curves every frame. Enemies far
+  from all our soldiers only `stroll`.
 - Entrances and capture points (PHASE23, [D171]–[D173], `todos/PHASE23-entrances.md`): every
   walkable block has `entrance` points on its edges (Logic tab). Playing a block (and a random
   level's bottom row) deploys you there. In the campaign, seams are cut through entrances
@@ -270,12 +340,11 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `src/gen/region.ts`. Attack opens
   `?mission=world-<seed>-<level>-<budget>-h<held…>&from=campaign` (`h`: neighbours held).
   The camera moves from the board to the battle's spawn view without rotating ([D107]).
-  "Back to the campaign" ends the replay and zooms out. Old active missions can still have
-  an `r` suffix for their saved orientation. Your saved blocks are only used with `pool=mine`.
+  "Back to the campaign" ends the replay and zooms out. Maps never rotate (old `-r` ids are dropped). Your saved blocks are only used with `pool=mine`.
   PHASE14 ([D116]–[D126]): one level at a time (the active level, Resume only); money,
-  income, reserves (survivors as free spawns) and unlocked roles carry over
+  income and reserves (survivors as free spawns, by class) carry over
   (`src/gen/campaign-result.ts`, `applyLevelSettings` in `src/app/campaign-storage.ts`); level
-  tags (Elite enemies, Unlocks, Income+) and enemy funds that grow with battle time.
+  tags (Elite enemies, Income+) and enemy funds that grow with battle time.
   PHASE16 ([D127]–[D135]): shorter levels (`carve.levelBlocks`), a level is won by a majority of
   its exits (`map.objectiveGroups`), regeneration (`soldier.regen`), and Easy/Normal/Hard per
   campaign (`src/content/difficulty.ts`, picked on the campaign map before the first attack).
@@ -285,8 +354,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   PHASE17 ([D137]–[D145]): enemies rush when they outnumber you and flee when outnumbered,
   heal and regroup (`tuning.ai`); a level is won by every exit + a key position (entries you
   hold start green) or by killing every enemy (`map.winByKillAll`); flag/helmet icons on the
-  HUD; walled bases are breached into play (`breachPockets`); tech points buy roles
-  (`buyRole`, the map's role bar); soldiers' bullets fly (`tuning.bullets`, `stepBullets`), slow
+  HUD; walled bases are breached into play (`breachPockets`); tech points (hidden, buy
+  nothing since [D230]); soldiers' bullets fly (`tuning.bullets`, `stepBullets`), slow
   and weaken past their range and land ([D146]); near misses alert the AI, who lay down covering
   fire (`ai.suppress*`).
   PHASE21 ([D161], `todos/PHASE21-senses.md`): enemies react to hits and near misses after a
@@ -306,6 +375,14 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `src/render/worldtext/`, tuning in `src/content/world-text.ts`, names in
   `src/content/soldier-names.ts`, lines in strings.ts (`bark.*`, `sign.*`). Chatter runs in every
   battle (F2 → Display turns it off); it is not recorded.
+- Soldier lab: `?scene=soldier-lab` (dev nav in the arena and text lab): the posable 3D soldier that
+  sprites are rendered from, its gear and its sprite layers (`docs/art/SOLDIER-LAB.md`). three.js is
+  only loaded there. Other people's work we use is listed in `src/content/credits.ts`.
+- 3D soldiers in battle ([Q78], `docs/art/SOLDIER-LAB.md` → In the game): F2 → Soldiers. What is baked
+  and who wears what: `src/content/soldier-pack.ts`; drawing: `src/render/soldier-pack/`. Rebake after
+  changing a pose, gear or action. Vehicles: `src/content/vehicle-pack.ts`, models in
+  `src/render/soldier3d/vehicles.ts`. Falls (a recorded ragdoll) and body parts:
+  `src/content/soldier-deaths.ts`. What's left (strafing, better models, props): `todos/PHASE28-3d-art.md`.
 - Dev arena (PHASE17, [D142]): the title screen's "Dev" link, or `?scene=arena`: soldiers per
   side by role, HUMAN / CPU presets, barrier buttons (each kind off / left / right / both halves,
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for
@@ -319,8 +396,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   red danger and blue opportunity in stripes; rings on picked spots), a 🎛 Tuning tab that changes the tactics AI's numbers (heat map, cover and concealment as multipliers ([D208], `placeVisibility`), per-role auras, courage, spots, out of combat; distances in metres) live, for one side or both (`src/ui/arena/tuning-tab.ts`, `ArenaConfig.tune`, `retuneArenaWorld`; [D206], [D207]), and a 🧪 Scenario menu of set-ups where one side should win (`src/gen/arena-scenarios.ts`;
   `npm run arena` plays them all; findings in `docs/ai-arena-report.md`). No arena-only AI: both squads share an X of 9 rally points (corners,
   arm midpoints, middle) and each soldier starts at a random one on its half. The AI can drive either side (`SquadDef.team`, `SquadDef.skill`).
-  Spawn points carry an `approach` path: new soldiers and echoes run in along it during the
-  lead-in (`src/render/run-in.ts`, drawn by the battle scene; for show only, [D112]).
+  Spawn points carry an `arrival` (PHASE25): new soldiers and echoes come in by parachute, on
+  foot, by truck or by boat during the lead-in (`src/render/run-in.ts`, drawn by the battle scene).
 - World map generator (PHASE13-c): `?scene=world[&seed=N]` (title-screen link). The whole board
   (`src/gen/world.ts`), regenerate at will (R, ◀ ▶), click a block or level for details, a budget
   slider, a sketch and **Playtest** (`?mission=world-<seed>-<level>[-<budget>]`). Overlays are

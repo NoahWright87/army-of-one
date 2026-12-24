@@ -2,6 +2,7 @@
  * (PHASE13-d) The campaign map ([D106]): the world board with the levels you hold, the ones you
  * can attack and the ones still locked. Pick a level, see what's in it, attack. Placeholder look.
  */
+import { flagCanvas } from '../flags/flag';
 import { BLOCK_CELLS } from '../../content/ground';
 import { str, strDynamic } from '../../content/strings';
 import type { WeatherKind } from '../../sim/world/map';
@@ -9,11 +10,14 @@ import { orientedSlot } from '../../gen/grow';
 import type { orientBlock } from '../../gen/transform';
 import { BLOCK_SETS, type BlockSet, type LevelTag, type RoleCounts } from '../../gen/campaign';
 import type { GeneratedWorld, WorldLevel } from '../../gen/world';
-import { ROLES } from '../../content/roles';
+import { rosterKey } from '../../content/loadouts';
+import type { RosterKey } from '../../contracts/mission';
+import { roleDef } from '../../content/roles';
 import { roleIconSvg } from '../../content/role-icons';
 import { DIFFICULTIES, DIFFICULTY, type Difficulty } from '../../content/difficulty';
 import type { RoleId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
+import { kitLine } from '../loadout/loadout-model';
 import {
   drawBoardGround,
   displayOwner,
@@ -31,6 +35,7 @@ const WEATHER_ICONS = {
 } as const;
 
 export interface CampaignViewModel {
+  autopilot?: boolean;
   weather: readonly { kind?: WeatherKind; ice?: boolean }[];
   world: GeneratedWorld;
   taken: readonly number[];
@@ -41,13 +46,12 @@ export interface CampaignViewModel {
   strength: number;
   /** (PHASE14) The level being fought ([D122]), or null. */
   active: number | null;
+  /** (PHASE27) Co-op guest before the first attack: the loadouts are the host's to pick. */
+  loadoutsShut: boolean;
   /** (PHASE14) What carries into the next level ([D117], [D118], [D120]). */
   carry: { money: number; income: number; reserves: RoleCounts; roles: readonly RoleId[] };
   /** (PHASE14) Each level's tags ([D121]). */
   tags: readonly (readonly LevelTag[])[];
-  /** (PHASE17) Tech points, and what each locked role costs ([D141]). */
-  tech: number;
-  roleCosts: Partial<Record<RoleId, number>>;
   /** (PHASE16) The campaign's difficulty, and whether it can still change ([D134]). */
   difficulty: Difficulty;
   difficultyOpen: boolean;
@@ -59,6 +63,8 @@ export interface CampaignViewModel {
 }
 
 export interface CampaignViewActions {
+  setAutopilot?(enabled: boolean): void;
+  tuneAutopilot?(): void;
   /** A level at this campaign's budget: the budget, its map and how many enemies it holds. */
   levelInfo(index: number): { budget: number; enemies: number };
   attack(index: number): void;
@@ -68,8 +74,9 @@ export interface CampaignViewActions {
   setDifficulty(d: Difficulty): void;
   /** (PHASE23) Before the first attack only ([D177]): a new world from the same seed. */
   setBlockSet(set: BlockSet): void;
-  /** (PHASE17) Buy a locked role with tech points ([D141]). */
-  buyRole(role: RoleId): void;
+  /** (PHASE27, [D232]) Pick the classes' loadouts; only a look once the campaign has started. */
+  /** `at`: the class or vehicle to show first. */
+  openLoadouts(at?: RosterKey): void;
 }
 
 const css = `
@@ -84,6 +91,8 @@ const css = `
   transform: translate(-50%, -100%); }
 .aoo-cp .level-actions button, .aoo-cp .campaign-toolbar button { width: auto; margin: 0; }
 .aoo-cp .level-actions button.info { min-width: 44px; min-height: 44px; font-size: 20px; }
+.aoo-cp .autopilot { display: flex; align-items: center; gap: 5px; min-height: 44px;
+  padding: 0 8px; border-radius: 6px; background: #161a1f; cursor: pointer; }
 .aoo-cp aside { position: absolute; right: 16px; top: 68px; width: min(344px, calc(100% - 32px));
   max-height: calc(100% - 84px); overflow: auto; box-sizing: border-box; padding: 16px;
   background: #161a1f; border: 1px solid #39414a; border-radius: 10px;
@@ -107,9 +116,7 @@ const css = `
   font-weight: 700; font-size: 14px; white-space: nowrap; }
 .aoo-cp .rolebar { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 10px; }
 .aoo-cp .rolebar button.role { display: flex; width: auto; margin: 0; padding: 4px 6px; gap: 3px;
-  align-items: center; opacity: .35; filter: grayscale(1); font-size: 12px; }
-.aoo-cp .rolebar button.role.open { opacity: 1; filter: none; }
-.aoo-cp .rolebar button.role.buy { opacity: .85; filter: none; border-color: #ffd34d; }
+  align-items: center; font-size: 12px; color: inherit; }
 .aoo-cp .rolebar .n { font-size: 11px; }
 .aoo-cp p { margin: 6px 0; color: #b4c0cc; }
 .aoo-cp .won { color: #8be28b; font-weight: 700; }
@@ -327,9 +334,11 @@ export class CampaignView {
       ctx.fillRect(x - width / 2, y - 12, width, 24);
       ctx.fillStyle = lv.index === this.selected ? '#ffd34d' : '#e7e9ec';
       ctx.fillText(label, x, y);
+      if (m.taken.includes(lv.index)) ctx.drawImage(this.banner, x - 15, y - 33, 30, 20);
     }
   }
 
+  private readonly banner = flagCanvas();
   private markers(lv: WorldLevel): { icon: string; label: string }[] {
     const m = this.m!;
     const taken = m.taken.includes(lv.index);
@@ -355,6 +364,7 @@ export class CampaignView {
     markers.push({ icon: WEATHER_ICONS[weather], label: str(`campaign.${weather}`) });
     if (conditions?.ice) markers.push({ icon: '🧊', label: str('campaign.ice') });
     for (const tag of m.tags[lv.index] ?? []) {
+      if (tag.kind === 'tech') continue; // ([D230]) they buy nothing yet: don't promise anything
       markers.push({ icon: tagIcon(tag), label: tagText(tag) });
     }
     return markers;
@@ -395,6 +405,16 @@ export class CampaignView {
       this.toolbar.querySelector('button')?.focus({ preventScroll: true });
     };
     this.toolbar.append(settings);
+    const kits = el('button', '', str('campaign.loadouts'));
+    kits.dataset['action'] = 'loadouts';
+    kits.disabled = m.loadoutsShut;
+    kits.onclick = () => this.actions.openLoadouts();
+    this.toolbar.append(kits);
+    if (this.actions.tuneAutopilot) {
+      const tune = el('button', '', str('autopilot.tune.title'));
+      tune.onclick = () => this.actions.tuneAutopilot?.();
+      this.toolbar.append(tune);
+    }
 
     const lv = this.selected !== null ? m.world.levels[this.selected] : undefined;
     if (lv) {
@@ -402,10 +422,28 @@ export class CampaignView {
         const go = el(
           'button',
           'go',
-          str(m.active === lv.index ? 'campaign.resume' : 'campaign.attack'),
+          str(
+            m.autopilot
+              ? 'campaign.startAutopilot'
+              : m.active === lv.index
+                ? 'campaign.resume'
+                : 'campaign.attack',
+          ),
         );
         go.onclick = () => this.actions.attack(lv.index);
         this.actionsBar.append(go);
+        if (m.autopilot !== undefined) {
+          const label = el('label', 'autopilot');
+          const checkbox = el('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = m.autopilot;
+          checkbox.onchange = () => {
+            this.actions.setAutopilot?.(checkbox.checked);
+            this.actionsBar.querySelector('input')?.focus({ preventScroll: true });
+          };
+          label.append(checkbox, str('campaign.autopilot'));
+          this.actionsBar.append(label);
+        }
       }
       const info = el('button', 'info', 'ℹ');
       info.setAttribute('aria-label', str('campaign.levelInfo'));
@@ -473,27 +511,18 @@ export class CampaignView {
     chip('🏴', String(m.taken.length), str('campaign.taken'));
     chip('💰', `$${m.carry.money}`, str('campaign.money'));
     chip('📈', `$${m.carry.income}/s`, str('campaign.income'));
-    chip('🔬', String(m.tech), str('campaign.tech'));
     chip('⚔️', `${Math.round(m.strength * 100)}%`, str('campaign.strength'));
     box.append(strip);
 
-    // Roles: open ones bright, the rest greyed with their tech price; tap to buy ([D141]).
+    // (PHASE27) Who you can deploy, and how many wait in reserve. Tap for the loadouts.
     const roles = el('div', 'rolebar');
-    for (const r of ROLES) {
-      const open = m.carry.roles.includes(r.id);
-      const cost = m.roleCosts[r.id] ?? 0;
-      const can = !open && cost > 0 && m.tech >= cost;
-      const b = el('button', `role${open ? ' open' : can ? ' buy' : ''}`);
-      b.innerHTML =
-        roleIconSvg(r.id, 26) +
-        (open
-          ? m.carry.reserves[r.id]
-            ? `<span class="n">×${m.carry.reserves[r.id]}</span>`
-            : ''
-          : `<span class="n">🔬${cost}</span>`);
-      b.title = open ? str(r.nameKey) : str('campaign.buyRole', { role: str(r.nameKey), n: cost });
-      b.disabled = !can;
-      b.onclick = () => this.actions.buyRole(r.id);
+    for (const id of m.carry.roles) {
+      const n = m.carry.reserves[rosterKey(id)];
+      const b = el('button', 'role');
+      b.innerHTML = roleIconSvg(id, 26) + (n ? `<span class="n">×${n}</span>` : '');
+      b.title = [str(roleDef(id).nameKey), kitLine(id)].filter(Boolean).join(' · ');
+      b.disabled = m.loadoutsShut;
+      b.onclick = () => this.actions.openLoadouts(rosterKey(id));
       roles.append(b);
     }
     box.append(roles);
@@ -549,13 +578,14 @@ export class CampaignView {
   }
 }
 
+type ShownTag = Exclude<LevelTag, { kind: 'tech' }>;
+
 /** A level tag's words (tooltips) ([D121]). */
-function tagText(t: LevelTag): string {
-  if (t.kind === 'tech') return str('campaign.tag.tech', { n: t.n });
+function tagText(t: ShownTag): string {
   return str(t.kind === 'elite' ? 'campaign.tag.elite' : 'campaign.tag.income');
 }
 
 /** (PHASE17) A level tag as an icon ([D140]). */
-function tagIcon(t: LevelTag): string {
-  return t.kind === 'elite' ? '💀' : t.kind === 'income' ? '💰' : `🔬${t.n}`;
+function tagIcon(t: ShownTag): string {
+  return t.kind === 'elite' ? '💀' : '💰';
 }

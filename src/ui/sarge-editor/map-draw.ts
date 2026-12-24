@@ -31,6 +31,10 @@ const COVER_COLORS: Record<CoverMaterial, string> = {
   window: '#6d8fa0',
   bunkerWindow: '#566d78',
   crate: '#8a6a43',
+  drum: '#a8402c',
+  picketFence: '#e8e4d8',
+  tree: '#5d4630',
+  furniture: '#9a7350',
 };
 
 /** Draws the map's own things (ground, rooms, walls, cover, gates, flags, spawns, targets, foes). */

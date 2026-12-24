@@ -1,5 +1,7 @@
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, ClassId, VehicleRoleId } from '../contracts/mission';
+import type { ArmorId, BodyId, VariantId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
+import type { GroundKind } from './ground';
 import { meters } from './units';
 
 /**
@@ -227,7 +229,7 @@ export interface AiTactics {
      * role: danger (a crowd is a target) and opportunity ("it's got my back": a Sniper's wide
      * ring, a Shield's tight one). See `Aura`.
      */
-    auras: Record<RoleId, Aura>;
+    auras: Record<BaseRoleId, Aura>;
     /** Near a Shield, this share of the danger is gone. */
     shieldShare: number;
     /** Near an ally who just fired a loud weapon (Sniper, MG, rocket, shell): more danger. */
@@ -364,7 +366,119 @@ export interface AiTactics {
  * Units: distances in world units (≈ px at zoom 1), speeds in units/second, times in seconds
  * unless the name says Ticks, angles in radians.
  */
+/**
+ * (PHASE26, [D223]–[D225]) Fire is heat (0..`maxHeat`) on a grid of small cells. It adds up, dies
+ * down (slower on what burns well), is fed by burnable objects while they last, and hops to a
+ * neighbouring cell now and then. Flammability is 0 (never catches) to 1 (tinder).
+ */
+export interface FireTuning {
+  enabled: boolean;
+  /** Cell size, world units (two to a ground tile). */
+  cell: number;
+  maxHeat: number;
+  /** Below this a cell goes out. */
+  outBelow: number;
+  /** How often the fire moves on (heat, damage, stamping). */
+  pulseSeconds: number;
+  /** Heat lost per second on ground that doesn't burn, and on tinder. */
+  decay: { bare: number; tinder: number };
+  /** Extra heat lost per second out in the wet. */
+  wet: { rain: number; snow: number; spreadShare: number };
+  spread: {
+    /** Each burning cell tries one random neighbour this often. */
+    seconds: number;
+    minHeat: number;
+    /** Chance to tinder from a full blaze (× flammability, less from a smaller fire). */
+    chance: number;
+    /** Share of its heat that moves over. */
+    share: number;
+  };
+  ground: Record<GroundKind, number>;
+  /** Under a roof (no painted floor), and burnt-out bush. */
+  indoor: number;
+  ash: number;
+  /** A burning object adds this much heat per second at flammability 1. */
+  feedPerSecond: number;
+  /** How well a bush burns. */
+  bush: number;
+  /** Seconds of full blaze that burn a patch of bush away. */
+  bushFuelSeconds: number;
+  /** Cover: how well it burns, and the damage per second a full blaze does to it. */
+  cover: Record<CoverMaterial, { flammability: number; damagePerSecond: number }>;
+  /** To turrets, objectives, charges and traffic standing in a full blaze. */
+  hazardDamagePerSecond: number;
+  soldier: {
+    /** Standing in a full blaze. */
+    damagePerSecond: number;
+    /** On fire (burning level 1), wherever they are. */
+    burnPerSecond: number;
+    /** How fast a full blaze sets them alight, and how fast they go out after. */
+    catchPerSecond: number;
+    fadePerSecond: number;
+    /** They go out this much faster in rain or snow. */
+    wetFade: number;
+    /** Vehicles take this share (before armor) and never catch fire. */
+    vehicleShare: number;
+    /** Added to a soldier's visibility while fully alight. */
+    visibilityBonus: number;
+    damageEverySeconds: number;
+  };
+  light: {
+    /** How far a full blaze lights, world units. */
+    radius: number;
+    /** Share of fog, mist, rain and snow a well-lit target shows through. */
+    clears: number;
+    /** Cells per side of the patches light is worked out from. */
+    patch: number;
+    /** Heat (in full-blaze cells) that makes a patch shine at full strength. */
+    fullCells: number;
+  };
+  /** Ordinary explosions leave a few small flames: how many, and how hot on tinder. */
+  blast: Record<'grenade' | 'mortar' | 'rocket' | 'shell' | 'mine', { bits: number; heat: number }>;
+  /** An oil drum going up ([D226]). */
+  drum: {
+    fuseSeconds: number;
+    blastRadius: number;
+    blastDamage: number;
+    hazardDamage: number;
+    poolRadius: number;
+    poolHeat: number;
+  };
+  /** AI soldiers steer clear of heat above this. */
+  aiAvoidHeat: number;
+}
+
+/** ([D233]) A basic gun's numbers, replaced: `tuning.loadout.variants`. */
+export interface GunVariant extends GunSpread {
+  damage: number;
+  range: number;
+  cooldownSeconds: number;
+  rounds: number;
+  reloadSeconds: number;
+  /**
+   * ([D237]) A silencer: no muzzle flash, the shot is heard from `loudness` of the basic gun's
+   * distance, and its bullets (in flight and landing) put `danger` × as much on the AI's heat map.
+   */
+  silencer?: { loudness: number; danger: number };
+  /** Partial cover stops this share of what it stops of other bullets. Default 1. */
+  coverShare?: number;
+}
+
+export interface ShellTuning extends GunSpread {
+  speed: number;
+  range: number;
+  cooldownSeconds: number;
+  directDamage: number;
+  blastRadius: number;
+  blastDamage: number;
+  hazardDamage: number;
+  vehicleDamage: number;
+  soldierAimError: number;
+}
+
 export interface Tuning {
+  /** Optional player-pilot policy, carried with the battle settings. */
+  autopilot?: AutopilotTuning;
   /**
    * (PHASE17) Soldiers' gun shots fly as bullets ([D145]) at these speeds (units/s) instead of
    * hitting at once, so they can be dodged. Off: hitscan (the scripted tests' world).
@@ -417,6 +531,55 @@ export interface Tuning {
      * or throw while sprinting.
      */
     sprintMultiplier: number;
+  };
+  /**
+   * (PHASE27, [D231]) Magazines: every gun on foot, ours and theirs, fires `rounds` and then
+   * reloads for `reloadSeconds`. Ammunition itself is unlimited. Rockets, shells and grenades
+   * already reload after each shot; vehicles' belts don't run out.
+   */
+  magazine: {
+    enabled: boolean;
+    guns: Record<
+      'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun',
+      { rounds: number; reloadSeconds: number }
+    >;
+    /** The Infantry's SMG takes a drum. */
+    drumRounds: number;
+    /** A part-used magazine is topped up by itself after this long without firing. 0: never. */
+    idleReloadSeconds: number;
+  };
+  /**
+   * (PHASE27, [D227]–[D229]) What the pieces of a loadout do (`content/loadouts.ts` says who may
+   * take what). HP and speed multiply; armor shares combine like layers (0.3 over 0.1 lets
+   * 0.7 × 0.9 through).
+   */
+  loadout: {
+    classes: Record<ClassId, { hp: number; speed: number; armor: number }>;
+    /** ([D233]) Guns that are a basic gun with other numbers. */
+    variants: Record<VariantId, GunVariant>;
+    /** Walking speed × this: heavy weapons slow you down. */
+    weaponSpeed: Record<WeaponId, number>;
+    /** `visibility`: how visible you are × this (the ghillie suit). */
+    armor: Record<ArmorId, { armor: number; speed: number; visibility: number }>;
+    gear: {
+      frag: { cooldownSeconds: number };
+      molotov: { cooldownSeconds: number };
+      /** Every reload × this: magazines, rockets, mortar shells. */
+      bandolier: { reloadMultiplier: number };
+      boots: { speed: number };
+      /** See this much further, and through this share of concealment; reveals for the team. */
+      binoculars: { sight: number; pierce: number };
+    };
+    /**
+     * ([D239]) What a vehicle's loadout changes. The other choice of each is the plain vehicle
+     * (`drive`, `armor.roles`, `mg`, `shell`), which is also what enemies drive.
+     */
+    vehicles: {
+      /** `speed`: driving speed and acceleration × this. `armor`: added on every side. */
+      bodies: Record<VehicleRoleId, Record<BodyId, { speed: number; armor: number }>>;
+      lmg: GunSpread & { damage: number; range: number; cooldownSeconds: number };
+      lightCannon: ShellTuning;
+    };
   };
   /** The soldier's hitscan rifle. (07-c) Spread and recoil: see `GunSpread` ([D39]). */
   rifle: {
@@ -521,7 +684,7 @@ export interface Tuning {
    */
   armor: {
     roles: Record<
-      RoleId,
+      BaseRoleId,
       { front: number; side: number; rear: number; frontArc: number; rearArc: number }
     >;
     pierce: Record<string, number>;
@@ -530,17 +693,7 @@ export interface Tuning {
    * (PHASE12-b) The Tank's cannon ([D63], [D72]): like the Bazooka (fire, then reload),
    * slow to reload so there's a window to kill the tank.
    */
-  shell: {
-    speed: number;
-    range: number;
-    cooldownSeconds: number;
-    directDamage: number;
-    blastRadius: number;
-    blastDamage: number;
-    hazardDamage: number;
-    vehicleDamage: number;
-    soldierAimError: number;
-  } & GunSpread;
+  shell: ShellTuning;
   /**
    * (PHASE12-b) Vehicles ([D63]–[D68]): one unit you drive. Compass controls: the stick says
    * which way to go; the vehicle turns to face it first ([D64]). Pulling within `reverseArc`/2
@@ -564,7 +717,7 @@ export interface Tuning {
     sidecar: VehicleDrive;
   };
   /** (PHASE12-a) Per-role HP and walking-speed multipliers (sprint multiplies on top). */
-  roleStats: Record<RoleId, { hp: number; speed: number }>;
+  roleStats: Record<BaseRoleId, { hp: number; speed: number }>;
   ladder: {
     reach: number;
     visibility: number;
@@ -576,7 +729,7 @@ export interface Tuning {
      * trenches, smoke, mist and fog would hide that this role still sees through. A bush that
      * hides XX from everyone hides (1 − pierce) × XX from this role.
      */
-    pierce: Partial<Record<RoleId, number>>;
+    pierce: Partial<Record<BaseRoleId, number>>;
     /** (PHASE24, [D182]) What a Scout sees, its whole team sees, out to `ai.sightRange` × this. */
     scoutRevealRange: number;
     minVisibility: number;
@@ -606,7 +759,7 @@ export interface Tuning {
   brace: {
     seconds: number;
     /** (PHASE20) Per-class override of `seconds` ([D160]). */
-    secondsByRole: Partial<Record<RoleId, number>>;
+    secondsByRole: Partial<Record<BaseRoleId, number>>;
     /** Base spread and kick × this. */
     spreadMultiplier: number;
     /** Fire counts as "across the cover" if the aim ray enters the piece this close. */
@@ -618,6 +771,53 @@ export interface Tuning {
    * above; these are the rest.
    */
   /** (PHASE24, [D184], [D190]) The Mortar, set up: lobbed shells that clear cover. */
+  /**
+   * (PHASE26, [D222]) The Molotov: thrown like a grenade, but the bottle breaks where it lands
+   * (or on whatever stops it) and spills burning fuel.
+   */
+  molotov: {
+    throwWhileSprinting: boolean;
+    minRange: number;
+    maxRange: number;
+    cooldownSeconds: number;
+    throwSpeed: number;
+    movingSpread: number;
+    movingDistanceSpread: number;
+    /** The spot it breaks on: radius, the heat at its centre, the share of that at its edge. */
+    centerRadius: number;
+    centerHeat: number;
+    edgeShare: number;
+    /**
+     * Burning globs thrown outward, each in its own direction: how many, how far (from, to), how
+     * long they fly, the heat each lands with, and how much it sets a soldier alight (0..1).
+     */
+    globs: number;
+    globFrom: number;
+    globTo: number;
+    globSeconds: number;
+    globHeat: number;
+    globCatch: number;
+  };
+  /** (PHASE26, [D222]) The Flamethrower: a burst every `cooldownSeconds` while fire is held. */
+  flame: {
+    range: number;
+    /** Half the stream's spread, radians. */
+    halfAngle: number;
+    cooldownSeconds: number;
+    /** Globs of burning fuel per burst, and how long each flies (the far ones are faster). */
+    globs: number;
+    flightSeconds: number;
+    /** The slowest land at this share of the range. */
+    shortestShare: number;
+    /** Per glob: damage and setting alight (0..1) if it hits a soldier; heat where it lands. */
+    globDamage: number;
+    globCatch: number;
+    globHeat: number;
+    /** The AI opens fire within this share of the range: past it, few globs arrive. */
+    aiRangeShare: number;
+  };
+  /** (PHASE26, [D223]–[D225]) How fire behaves (`src/sim/world/fire.ts`). */
+  fire: FireTuning;
   mortar: {
     /** Seconds to set up (deploy) and pack up. */
     setupSeconds: number;
@@ -684,7 +884,7 @@ export interface Tuning {
     arc: { enabled: boolean; degrees: number; mgTurnDegrees: number; proneTurnDegrees: number };
   };
   /** (2026-12, [D196]) The player's auto-aim leads a moving target by this share of its velocity. */
-  aimAssist: { leadShare: number };
+  aimAssist: { leadShare: number; retainDamageShare: number };
   /**
    * (2026-12, [D193]) Blasts (rockets, shells, grenades, mines): damage falls off linearly from the
    * centre to `edgeShare` of it at the edge; cover in the way absorbs its `bullet` share; walls
@@ -761,6 +961,26 @@ export interface Tuning {
     fragmentDamage: number;
   };
   /**
+   * ([D219], [D220]) What a soldier sees: a cone the way it looks, clear in the middle and dim at
+   * the edges. The same rules for enemy soldiers and for the player's fog of war.
+   */
+  vision: {
+    /** Off: everyone sees all round, and there is no fog of war. */
+    enabled: boolean;
+    /** Full width of the clear cone, degrees. */
+    coneDegrees: number;
+    /** Full width of the dim cone (the corner of the eye), degrees. */
+    edgeConeDegrees: number;
+    /** The dim cone (and the far end of the clear one) reaches this × the sight range. */
+    edgeReach: number;
+    /** All round, whichever way it looks, a soldier notices things this close (world units). */
+    nearRadius: number;
+    /** An enemy that spots you only at the edge of its sight reacts this × slower. */
+    edgeReactScale: number;
+    /** Our soldiers' sight range (× the class's `sight`; never less than its weapon's reach). */
+    range: number;
+  };
+  /**
    * (PHASE21, step 2) Enemy hearing and heat ([D161], [Q71]; `src/sim/ai/senses.ts`). Distances
    * here are metres (`src/content/units.ts`). Every sound has an audible range and a heat; a
    * soldier within range gains heat × (1 − distance / range). Heat fades; it wakes sleepers,
@@ -788,6 +1008,7 @@ export interface Tuning {
       | 'shotgun'
       | 'rocket'
       | 'shell'
+      | 'flame'
       | 'explosion'
       | 'impact'
       | 'shout'
@@ -826,8 +1047,25 @@ export interface Tuning {
     thinkSeconds: number;
     /** Max distance it can spot one of ours (cover cuts it further, [D33]). */
     sightRange: number;
+    /** ([D221]) How fast a soldier on foot turns, degrees per second (0: at once). */
+    turnDegreesPerSecond: number;
     /** Remembers a target's last seen position this long. */
     memorySeconds: number;
+    /** ([D240]) Throwing the frag grenades and Molotovs in a loadout: the autopilot and the AI. */
+    gear: {
+      /** Never closer than this: fragments fly far. */
+      minRange: number;
+      /** None of its own side within the blast plus this. */
+      friendMargin: number;
+      /** At where a foe was last seen, if that was this recent. */
+      memorySeconds: number;
+      /** A lone foe moving faster than this share of its speed would walk out of it. */
+      stillFrac: number;
+      /** Between a grenade and a Molotov. */
+      betweenSeconds: number;
+      /** ([D241]) Share of AI Riflemen (enemies; both sides in the arena) who carry frag grenades. */
+      riflemanFragShare: number;
+    };
     /** Clearance (world units) at which an AI vehicle starts easing off for one of ours ahead. */
     vehicleGiveWay: number;
     /**
@@ -1194,6 +1432,13 @@ export interface Tuning {
     occludeByWalls: boolean;
     /** Recordings are sampled every this many ticks (gaps are interpolated). */
     sampleTicks: number;
+    /**
+     * Minimap: an enemy shows (red) only while the live soldier or an ally has it in sight within
+     * this distance (walls and roofs block; concealment applies). World units.
+     */
+    enemySight: number;
+    /** Minimap: seconds an enemy's dot takes to fade after it drops out of sight. */
+    enemyFadeSeconds: number;
   };
   /**
    * (PHASE11) Money on the timeline ([D51]–[D54]). UI and flow only: the sim never reads it.
@@ -1222,6 +1467,8 @@ export interface Tuning {
       shield: number;
       shotgun: number;
       bazooka: number;
+      molotov: number;
+      flamethrower: number;
       truck: number;
       tank: number;
       sidecar: number;
@@ -1255,6 +1502,11 @@ export const BLAST_CASUALTY = {
   fragmentedRatio: 4, // TUNE
   fragmentedDamage: 140, // TUNE
   directShellLaunchScale: 1.5, // TUNE
+  /** A blast this close is a direct hit: it leaves pieces. A little further, it takes limbs off. */
+  directReach: meters(1.1), // TUNE
+  nearReach: meters(1.8), // TUNE: someone who runs over a mine gets about this far
+  /** How each adds to the havoc (0 to 1): the harm beyond what killed, how near, how big. */
+  havoc: { overkill: 0.45, near: 0.45, big: 0.35, bigDamage: 300 }, // TUNE
 };
 
 export const GROUND_MARKS = {
@@ -1291,6 +1543,211 @@ export const DEFAULT_TUNING: Tuning = {
     blockerRadius: 4, // TUNE
     wallRadius: 10, // TUNE
     sprintMultiplier: 1.9, // TUNE [D144]: worth it (was 1.6)
+  },
+  magazine: {
+    enabled: true,
+    guns: {
+      rifle: { rounds: 30, reloadSeconds: 1.4 }, // TUNE: about 4 s of fire; with 10 or 20 the pacing bots lost levels they used to win
+      smg: { rounds: 40, reloadSeconds: 1.6 }, // TUNE
+      mg: { rounds: 100, reloadSeconds: 3.5 }, // TUNE: a belt
+      pistol: { rounds: 12, reloadSeconds: 1.2 }, // TUNE
+      sniper: { rounds: 5, reloadSeconds: 2.2 }, // TUNE
+      shotgun: { rounds: 6, reloadSeconds: 2 }, // TUNE
+    },
+    drumRounds: 60, // TUNE
+    idleReloadSeconds: 2, // TUNE: nobody should have to learn a reload key
+  },
+  loadout: {
+    classes: {
+      infantry: { hp: 1, speed: 1, armor: 0 }, // TUNE
+      heavy: { hp: 1.25, speed: 0.88, armor: 0.1 }, // TUNE: tougher, slower
+      support: { hp: 1.05, speed: 1, armor: 0 }, // TUNE
+      engineer: { hp: 1.1, speed: 1, armor: 0 }, // TUNE
+      demolitions: { hp: 1, speed: 1, armor: 0 }, // TUNE
+      recon: { hp: 0.9, speed: 1.05, armor: 0 }, // TUNE
+    },
+    // Damage, range and spread are in the basic guns' units: compare with `rifle`, `mg`, `pistol`
+    // and `sniper` below. What pierces armor also has a row in `armor.pierce`.
+    variants: {
+      // Between the rifle and the SMG.
+      assaultRifle: {
+        damage: 19, // TUNE
+        range: 420, // TUNE
+        cooldownSeconds: 0.13, // TUNE
+        baseSpread: 0.015, // TUNE
+        movingSpread: 0.11, // TUNE
+        kick: 0.035, // TUNE
+        maxRecoil: 0.16, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 30, // TUNE
+        reloadSeconds: 1.6, // TUNE
+      },
+      // Hits like a rifle, shorter reach, easy on the move.
+      carbine: {
+        damage: 23, // TUNE
+        range: 400, // TUNE
+        cooldownSeconds: 0.24, // TUNE
+        baseSpread: 0.005, // TUNE
+        movingSpread: 0.06, // TUNE
+        kick: 0.035, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.2, // TUNE
+        rounds: 20, // TUNE
+        reloadSeconds: 1.2, // TUNE
+      },
+      // Fires on the move and through some armor; slower and smaller than the MG.
+      lmg: {
+        damage: 16, // TUNE
+        range: 500, // TUNE
+        cooldownSeconds: 0.1, // TUNE
+        baseSpread: 0.03, // TUNE
+        movingSpread: 0.08, // TUNE: the MG's is 0.25
+        kick: 0.04, // TUNE
+        maxRecoil: 0.2, // TUNE
+        recoveryPerSecond: 0.45, // TUNE
+        rounds: 60, // TUNE
+        reloadSeconds: 2.6, // TUNE
+      },
+      // Quick follow-up shots, half a sniper rifle's punch.
+      scopedRifle: {
+        damage: 42, // TUNE
+        range: 760, // TUNE
+        cooldownSeconds: 0.5, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.15, // TUNE
+        kick: 0.04, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.12, // TUNE
+        rounds: 10, // TUNE
+        reloadSeconds: 2, // TUNE
+      },
+      silencedSniper: {
+        damage: 60, // TUNE
+        range: 760, // TUNE
+        cooldownSeconds: 1.5, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.15, // TUNE
+        kick: 0.06, // TUNE
+        maxRecoil: 0.06, // TUNE
+        recoveryPerSecond: 0.08, // TUNE
+        rounds: 5, // TUNE
+        reloadSeconds: 2.4, // TUNE
+        silencer: { loudness: 0.25, danger: 0.3 }, // TUNE
+      },
+      // Through armor (`armor.pierce`) and most cover, but very slow.
+      antiTankRifle: {
+        damage: 130, // TUNE
+        range: 900, // TUNE
+        cooldownSeconds: 2.6, // TUNE
+        baseSpread: 0.025, // TUNE
+        movingSpread: 0.25, // TUNE
+        kick: 0.1, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.08, // TUNE
+        rounds: 3, // TUNE
+        reloadSeconds: 3.2, // TUNE
+        coverShare: 0.35, // TUNE
+      },
+      revolver: {
+        damage: 38, // TUNE
+        range: 360, // TUNE
+        cooldownSeconds: 0.6, // TUNE
+        baseSpread: 0.015, // TUNE
+        movingSpread: 0.12, // TUNE
+        kick: 0.1, // TUNE
+        maxRecoil: 0.2, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 6, // TUNE
+        reloadSeconds: 2.2, // TUNE
+      },
+      silencedPistol: {
+        damage: 13, // TUNE
+        range: 300, // TUNE
+        cooldownSeconds: 0.35, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.12, // TUNE
+        kick: 0.05, // TUNE
+        maxRecoil: 0.15, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 10, // TUNE
+        reloadSeconds: 1.2, // TUNE
+        silencer: { loudness: 0.2, danger: 0.3 }, // TUNE: heard from 4 m, not 20
+      },
+    },
+    weaponSpeed: {
+      rifle: 1, // TUNE
+      assaultRifle: 1, // TUNE
+      carbine: 1, // TUNE
+      smg: 1, // TUNE
+      mg: 1, // TUNE
+      lmg: 1, // TUNE
+      shotgun: 1, // TUNE
+      sniper: 1, // TUNE
+      scopedRifle: 1, // TUNE
+      silencedSniper: 1, // TUNE
+      shield: 0.9, // TUNE
+      bazooka: 0.85, // TUNE
+      mortar: 0.88, // TUNE
+      flamethrower: 0.95, // TUNE: heavy tanks; it still has to get close
+      antiTankRifle: 0.88, // TUNE
+    },
+    armor: {
+      light: { armor: 0, speed: 1.08, visibility: 1 }, // TUNE
+      medium: { armor: 0.12, speed: 1, visibility: 1 }, // TUNE
+      heavy: { armor: 0.35, speed: 0.86, visibility: 1 }, // TUNE
+      ghillie: { armor: 0, speed: 1, visibility: 0.6 }, // TUNE
+    },
+    gear: {
+      frag: { cooldownSeconds: 12 }, // TUNE: the old Grenadier threw all the time
+      molotov: { cooldownSeconds: 14 }, // TUNE
+      bandolier: { reloadMultiplier: 0.65 }, // TUNE
+      boots: { speed: 1.1 }, // TUNE
+      binoculars: { sight: 1.6, pierce: 0.4 }, // TUNE: what the Scout had
+    },
+    vehicles: {
+      bodies: {
+        truck: {
+          light: { speed: 1, armor: 0 }, // the plain Gun truck
+          heavy: { speed: 0.8, armor: 0.15 }, // TUNE: 75 % armor
+        },
+        tank: {
+          light: { speed: 1.3, armor: -0.12 }, // TUNE: 87 / 85 / 78 % armor
+          heavy: { speed: 1, armor: 0 }, // the plain Tank
+        },
+        sidecar: {
+          light: { speed: 1, armor: 0 }, // the plain motorcycle
+          heavy: { speed: 0.8, armor: 0.25 }, // TUNE: 40 % armor
+        },
+      },
+      // Compare with `mg`: about two thirds of its damage, a much tighter cone.
+      lmg: {
+        damage: 13, // TUNE
+        range: 560, // TUNE
+        cooldownSeconds: 0.1, // TUNE
+        baseSpread: 0.012, // TUNE
+        movingSpread: 0.07, // TUNE
+        kick: 0.02, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.45, // TUNE
+      },
+      // Compare with `shell`: about half the punch, nearly twice the shots.
+      lightCannon: {
+        speed: 900, // TUNE
+        range: 800, // TUNE
+        cooldownSeconds: 2.5, // TUNE
+        directDamage: 60, // TUNE
+        blastRadius: 55, // TUNE
+        blastDamage: 45, // TUNE
+        hazardDamage: 120, // TUNE
+        vehicleDamage: 220, // TUNE
+        soldierAimError: 0.05, // TUNE
+        baseSpread: 0.01, // TUNE
+        movingSpread: 0.06, // TUNE
+        kick: 0, // TUNE
+        maxRecoil: 0, // TUNE
+        recoveryPerSecond: 1, // TUNE
+      },
+    },
   },
   rifle: {
     damage: 25, // TUNE
@@ -1401,18 +1858,37 @@ export const DEFAULT_TUNING: Tuning = {
       shield: { front: 0.8, side: 0, rear: 0, frontArc: 135, rearArc: 0 }, // TUNE [D60], [D70]
       shotgun: all(0.3), // TUNE [D70], [D179]: 0.1 → 0.2 → 0.3, a breacher
       bazooka: NONE,
+      molotov: NONE,
+      flamethrower: NONE,
       sidecar: all(0.15), // TUNE [D186]
       truck: all(0.6), // TUNE [D70]: 50–75 %
       // TUNE [D70]; [D197]: side 0.99 → 0.97, a rifle's few hundred hits on its flank do tell
       tank: { front: 0.99, side: 0.97, rear: 0.9, frontArc: 180, rearArc: 90 },
     },
     pierce: {
+      // Every gun has a row, variants too, so the weapon lab can change it ([D238]).
+      rifle: 0, // TUNE
+      assaultRifle: 0, // TUNE
+      carbine: 0, // TUNE
+      smg: 0, // TUNE
+      mg: 0, // TUNE
+      shotgun: 0, // TUNE
+      pistol: 0, // TUNE
+      revolver: 0, // TUNE
+      silencedPistol: 0, // TUNE
       sniper: 0.05, // TUNE [D70]
+      scopedRifle: 0.05, // TUNE
+      silencedSniper: 0.05, // TUNE
+      lmg: 0.15, // TUNE [D233]
+      antiTankRifle: 0.6, // TUNE [D233]
       grenade: 0.5, // TUNE [D71]: the blast itself
       fragment: 0, // TUNE [D71]: shrapnel
       rocket: 0.5, // TUNE [D70]
       shell: 0.5, // TUNE [D70]
       mine: 0.5, // TUNE
+      drum: 0.5, // TUNE
+      fire: 0.1, // TUNE: flames get in a little
+      burn: 1, // cover burning up: `fire.cover` has the real number
       crush: 1, // [D66]: armor doesn't stop being run over
       vehicle: 0, // traffic cars: armor applies (a tank shrugs them off)
       bridgeCollapse: 1,
@@ -1496,6 +1972,8 @@ export const DEFAULT_TUNING: Tuning = {
     shield: { hp: 1.2, speed: 0.9 }, // TUNE: heavy
     shotgun: { hp: 1.8, speed: 1 }, // TUNE [D61], [D179]: was 1.5; it has to survive the run in
     bazooka: { hp: 1, speed: 0.8 }, // TUNE [D62]: bazookas are heavy
+    molotov: { hp: 1, speed: 1 }, // TUNE
+    flamethrower: { hp: 1.4, speed: 0.9 }, // TUNE: heavy tanks, padded; it has to get close
     sidecar: { hp: 1.6, speed: 1 }, // TUNE [D186]
     truck: { hp: 4, speed: 1 }, // TUNE (driving speed is `drive.truck`)
     tank: { hp: 10, speed: 1 }, // TUNE (driving speed is `drive.tank`)
@@ -1546,6 +2024,109 @@ export const DEFAULT_TUNING: Tuning = {
     spreadMultiplier: 0.6, // TUNE
     reach: 60, // TUNE
   },
+  molotov: {
+    throwWhileSprinting: true, // like the Grenadier ([D180])
+    minRange: 60, // TUNE
+    maxRange: meters(9), // TUNE: shorter than a grenade's
+    cooldownSeconds: 2.2, // TUNE
+    throwSpeed: 520, // TUNE: a lazier arc than a grenade
+    movingSpread: 0.08, // TUNE
+    movingDistanceSpread: 0.1, // TUNE
+    centerRadius: meters(0.8), // TUNE
+    centerHeat: 75, // TUNE
+    edgeShare: 0.6, // TUNE
+    globs: 12, // TUNE
+    globFrom: meters(0.8), // TUNE
+    globTo: meters(2.8), // TUNE
+    globSeconds: 0.4, // TUNE
+    globHeat: 45, // TUNE
+    globCatch: 0.25, // TUNE
+  },
+  flame: {
+    range: meters(7.15), // TUNE [D222]: was 5.5 (owner: +30%)
+    halfAngle: 0.1, // TUNE [D222]: was 0.2 (owner: half)
+    cooldownSeconds: 8 / 60, // TUNE [D222]: 7.5 bursts a second, was 10 (owner: -25%)
+    globs: 2, // TUNE
+    flightSeconds: 0.5, // TUNE
+    shortestShare: 0.4, // TUNE
+    globDamage: 4, // TUNE: a burst that all hits does what one did before
+    globCatch: 0.12, // TUNE
+    globHeat: 40, // TUNE
+    aiRangeShare: 0.8, // TUNE
+  },
+  fire: {
+    enabled: true,
+    cell: 32, // TUNE
+    maxHeat: 100, // TUNE
+    outBelow: 3, // TUNE
+    pulseSeconds: 0.1, // TUNE
+    decay: { bare: 20, tinder: 6 }, // TUNE: a full blaze lasts 5 s on concrete, 8 s on grass
+    wet: { rain: 60, snow: 35, spreadShare: 0.15 }, // TUNE
+    spread: { seconds: 1, minHeat: 12, chance: 0.9, share: 0.35 }, // TUNE
+    ground: {
+      G: 0.5, // TUNE: grass
+      H: 0.85, // TUNE: dry ground
+      U: 0.5, // TUNE: under the bush (the bush itself is `bush`)
+      T: 0.15, // TUNE: trench
+      D: 0.12, // TUNE: dirt
+      O: 0.05, // TUNE: broken rock
+      S: 0.03, // TUNE: sand
+      M: 0.03, // TUNE: mud
+      R: 0.02, // TUNE: road
+      C: 0.02, // TUNE: concrete
+      B: 0.6, // TUNE: a plank bridge
+      N: 0.02, // TUNE: snow
+      I: 0, // ice, water, rock and wall never burn
+      W: 0,
+      K: 0,
+      X: 0,
+    },
+    indoor: 0.1, // TUNE
+    ash: 0.03, // TUNE
+    feedPerSecond: 34, // TUNE
+    bushFuelSeconds: 7, // TUNE
+    cover: {
+      crate: { flammability: 0.8, damagePerSecond: 32 }, // TUNE: wood, ~8 s in a blaze
+      sandbags: { flammability: 0.25, damagePerSecond: 20 }, // TUNE [Q76]: they smoulder
+      drum: { flammability: 0.3, damagePerSecond: 60 }, // TUNE: over a second in a blaze
+      fence: { flammability: 0, damagePerSecond: 0 }, // chain link
+      halfWall: { flammability: 0, damagePerSecond: 0 },
+      window: { flammability: 0, damagePerSecond: 0 },
+      bunkerWindow: { flammability: 0, damagePerSecond: 0 },
+      picketFence: { flammability: 0.7, damagePerSecond: 30 }, // TUNE: dry painted wood
+      tree: { flammability: 0, damagePerSecond: 0 }, // TUNE [Q76]: trees don't burn yet
+      furniture: { flammability: 0.7, damagePerSecond: 32 }, // TUNE: wood and cloth
+    },
+    bush: 0.95, // TUNE
+    hazardDamagePerSecond: 45, // TUNE
+    soldier: {
+      damagePerSecond: 50, // TUNE
+      burnPerSecond: 16, // TUNE
+      catchPerSecond: 1.2, // TUNE
+      fadePerSecond: 0.45, // TUNE
+      wetFade: 3, // TUNE
+      vehicleShare: 0.5, // TUNE
+      visibilityBonus: 0.8, // TUNE
+      damageEverySeconds: 0.25, // TUNE
+    },
+    light: { radius: meters(6), clears: 0.8, patch: 4, fullCells: 3 }, // TUNE
+    blast: {
+      grenade: { bits: 3, heat: 24 }, // TUNE
+      mortar: { bits: 4, heat: 28 }, // TUNE
+      rocket: { bits: 5, heat: 30 }, // TUNE
+      shell: { bits: 5, heat: 30 }, // TUNE
+      mine: { bits: 4, heat: 26 }, // TUNE
+    },
+    drum: {
+      fuseSeconds: 0.12, // TUNE: a row of them goes up one after another
+      blastRadius: meters(2.2), // TUNE
+      blastDamage: 110, // TUNE
+      hazardDamage: 150, // TUNE
+      poolRadius: meters(2.4), // TUNE
+      poolHeat: 95, // TUNE
+    },
+    aiAvoidHeat: 12, // TUNE
+  },
   mortar: {
     setupSeconds: 1.2, // TUNE
     minRange: meters(9), // TUNE [D190]
@@ -1585,6 +2166,7 @@ export const DEFAULT_TUNING: Tuning = {
   },
   aimAssist: {
     leadShare: 0.9, // TUNE [D196]: like Hard
+    retainDamageShare: 0.4, // TUNE: keep firing at the same target until bullet power falls to 40%
   },
   blast: {
     edgeShare: 0.35, // TUNE [D193]
@@ -1598,6 +2180,10 @@ export const DEFAULT_TUNING: Tuning = {
       window: { bullet: 0.3, lobbed: 0.4, hp: 0, armor: 1 }, // TUNE: an opening in a wall (frame + sill)
       bunkerWindow: { bullet: 0.9, lobbed: 0.7, hp: 0, armor: 1 }, // TUNE: a narrow armored slit
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
+      drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D226]: three rifle hits set it off
+      picketFence: { bullet: 0.3, lobbed: 0.3, hp: 100, armor: 0.3 }, // TUNE [D251]: between chain link and sandbags
+      tree: { bullet: 1, lobbed: 0.9, hp: 0, armor: 1 }, // TUNE [D251]: the trunk stops bullets
+      furniture: { bullet: 0.4, lobbed: 0.2, hp: 160, armor: 0.5 }, // TUNE: a sofa isn't a sandbag
     },
     fireOverDistance: 30, // TUNE: about a soldier's width from the edge
     corner: { reach: 18, standReach: 34, bullet: 0.8 }, // TUNE [D194]: 80 % cover at a corner
@@ -1629,6 +2215,15 @@ export const DEFAULT_TUNING: Tuning = {
     fragmentRange: 240, // TUNE [D71]: … reaching a lot further …
     fragmentDamage: 18, // TUNE [D71]: … a little damage each, 0 % pierce
   },
+  vision: {
+    enabled: true,
+    coneDegrees: 50, // TUNE [D219]
+    edgeConeDegrees: 90, // TUNE [D219]
+    edgeReach: 1.2, // TUNE [D219]
+    nearRadius: meters(1.5), // TUNE: about an arm's length and a step
+    edgeReactScale: 2, // TUNE [D220]
+    range: 600, // TUNE: like `ai.sightRange` on Normal
+  },
   senses: {
     enabled: true,
     hearingScale: 1, // TUNE
@@ -1648,6 +2243,7 @@ export const DEFAULT_TUNING: Tuning = {
       rocket: { audibleMeters: 60, heat: 0.3 },
       shell: { audibleMeters: 80, heat: 0.35 },
       explosion: { audibleMeters: 70, heat: 0.4 },
+      flame: { audibleMeters: 25, heat: 0.08 }, // TUNE: a roar, ten times a second
       impact: { audibleMeters: 12, heat: 0.04 },
       shout: { audibleMeters: 15, heat: 0.12 },
       // A sprinting soldier is heard three times a second ([D161]): only a runner close by gains more than the heat fades.
@@ -1672,7 +2268,16 @@ export const DEFAULT_TUNING: Tuning = {
     sleepRadius: 1300, // TUNE
     thinkSeconds: 0.25, // TUNE
     sightRange: 600, // TUNE [D137]: past the rifle's 520 again
+    turnDegreesPerSecond: 360, // TUNE [D221]: right round in half a second
     memorySeconds: 4, // TUNE
+    gear: {
+      minRange: meters(5.5), // TUNE: out of its own fragments' reach
+      friendMargin: meters(1), // TUNE
+      memorySeconds: 3, // TUNE
+      stillFrac: 0.35, // TUNE
+      betweenSeconds: 3, // TUNE
+      riflemanFragShare: 0.25, // TUNE [D241]: about 1 in 4
+    },
     vehicleGiveWay: meters(2.5), // TUNE
     reactionSeconds: 0.35, // TUNE: [D47] beatable on purpose; [D137] quicker again
     contactSeconds: 5, // TUNE [D195]
@@ -1805,6 +2410,8 @@ export const DEFAULT_TUNING: Tuning = {
           shield: aura({ innerMeters: 0.5, outerMeters: 2 }),
           shotgun: aura(),
           bazooka: aura(),
+          molotov: aura(),
+          flamethrower: aura(),
           truck: aura({ innerMeters: 3, outerMeters: 6 }, NO_DANGER),
           tank: aura({ innerMeters: 3, outerMeters: 7 }, NO_DANGER),
           sidecar: aura({ innerMeters: 2, outerMeters: 5 }, NO_DANGER),
@@ -1973,6 +2580,8 @@ export const DEFAULT_TUNING: Tuning = {
     cellSize: 64, // TUNE
     occludeByWalls: false, // TUNE
     sampleTicks: 30, // TUNE: 0.5 s; the gaps between samples are interpolated
+    enemySight: meters(13.6), // TUNE: ~ai.sightRange
+    enemyFadeSeconds: 3, // TUNE
   },
   economy: {
     enabled: true,
@@ -1992,6 +2601,8 @@ export const DEFAULT_TUNING: Tuning = {
       shield: 10, // TUNE
       shotgun: 10, // TUNE
       bazooka: 12, // TUNE
+      molotov: 8, // TUNE
+      flamethrower: 12, // TUNE
       sidecar: 24, // TUNE
       truck: 60, // TUNE
       tank: 120, // TUNE
@@ -2038,6 +2649,15 @@ export const BLOCK_TUNING = {
   /** Map edge walls around a played block. */
   borderThickness: 24, // TUNE
   /**
+   * Buildings traced from real floor plans (`src/gen/floorplan.ts`). A little larger than life
+   * (1 ft would be 13.4 units, `UNITS_PER_METER`): rooms sized for furniture are tight to fight in.
+   */
+  floorPlan: {
+    unitsPerFoot: 16, // TUNE: 4 ft to a tile
+    wallFeet: 1, // TUNE
+    minDoorFeet: 4, // TUNE: narrower doors are widened to this
+  },
+  /**
    * (PHASE13-b) What things cost the enemy's budget ([D85], [D86]). Unit prices follow the
    * player's balance, but nothing is free for the enemy (the player's Rifleman is). Priority 0
    * is always free whatever it is.
@@ -2056,6 +2676,8 @@ export const BLOCK_TUNING = {
       shield: 15, // TUNE
       shotgun: 15, // TUNE
       bazooka: 20, // TUNE
+      molotov: 15, // TUNE
+      flamethrower: 20, // TUNE
       sidecar: 24, // TUNE
       truck: 60, // TUNE
       tank: 120, // TUNE
@@ -2069,6 +2691,10 @@ export const BLOCK_TUNING = {
       fence: 1, // TUNE
       window: 0, // TUNE
       bunkerWindow: 0, // TUNE
+      drum: 0, // TUNE: as dangerous to them as to us
+      picketFence: 1, // TUNE
+      tree: 0, // TUNE
+      furniture: 0, // TUNE
     },
   },
   /** (PHASE13-b) A generated level: blocks across and up, and its enemy budget. */
@@ -2103,8 +2729,6 @@ export const BLOCK_TUNING = {
     minutesToFull: 30, // TUNE
     /** "Elite enemies" levels ([D121]): budget × this (capped at full). */
     eliteBudget: 1.5, // TUNE
-    /** Roles you start with ([D120]); the rest are unlocked by levels. */
-    starterRoles: ['rifleman', 'grenadier', 'gunner', 'shield'] as const,
     /** Levels tagged Income+ ([D121], [Q59]) per world. */
     incomeLevels: 3, // TUNE
     /** Base income per second each Income+ level taken adds for the rest of the campaign. */
@@ -2112,25 +2736,11 @@ export const BLOCK_TUNING = {
     /** Extra levels marked Elite at random (besides those holding big rewards), as a share. */
     eliteShare: 0.1, // TUNE
     /** (PHASE17) Tech points for taking a level ([D141]): base, + dead end, + elite. */
-    /** Tech points a new campaign starts with (enough to buy the SMG, or save). */
+    /** Tech points a new campaign starts with. They buy nothing for now ([D230]). */
     techStart: 1, // TUNE
     techBase: 1, // TUNE
     techDeadEnd: 1, // TUNE
-    techElite: 1, // TUNE
-    /** (PHASE17) Tech points each locked role costs ([D141]). */
-    roleTech: {
-      smg: 1,
-      shotgun: 2,
-      scout: 2,
-      engineer: 2,
-      medic: 2,
-      sniper: 3,
-      bazooka: 3,
-      mortar: 3,
-      sidecar: 1, // TUNE
-      truck: 4,
-      tank: 6,
-    }, // TUNE (PHASE24: smg 1, starting tech 1)
+    techElite: 2, // TUNE (PHASE26: was 1; two more roles to unlock)
   },
   /** (PHASE13-d) Carving the world into levels by its terrain ([D107]–[D110], `gen/carve.ts`). */
   carve: {
@@ -2211,6 +2821,8 @@ export const BLOCK_TUNING = {
      * HQ's flag): you don't spawn on top of one, and a level's flags spread through it.
      */
     captureFromWayTiles: 12, // TUNE
+    /** Entries, exits and their flags keep this far from walls and water (world units). */
+    wayClearance: 24, // TUNE: a soldier's radius and a nav cell; still fits a doorway
     /** Crossings between the same two levels within this many tiles are one. */
     mergeCrossings: 24, // TUNE
     /** Border line costs: per tile drawn, and per tile of straying from the nominal line. */
@@ -2280,7 +2892,70 @@ export const PROJECTILE_VISUAL_TUNING = {
   grenadeShadowHeightSpread: 0.1, // TUNE
 } as const;
 
-/** [D211] The HQ overview board. */
+export const CAMPAIGN_AUTOPILOT = {
+  // TUNE: leave enough time to see each screen and its automatic decision.
+  mapMs: 1800,
+  respawnMs: 1200,
+  resultsMs: 3500,
+  // TUNE: recovery limits in battle time, independent of pause and frame rate.
+  stalledSeconds: 22,
+  lifeSeconds: 150,
+  maxDeployments: 120,
+  progressDistance: meters(0.75),
+  safeEnemyDistance: meters(12),
+  safeProjectileDistance: meters(4),
+  safeDamageLookbackSeconds: 2,
+  rallySpacing: meters(8),
+  firstRallySpacing: meters(2.5),
+  rolePriorLives: 2, // TUNE: smooth the first few role performance samples.
+  roleExplorationWeight: 3,
+  rolePerformanceFloor: 0.35,
+  rolePerformanceCeiling: 4,
+  roleKillCredit: 25,
+  roleInteractionCredit: 25,
+  roleSavingsCostMultiple: 3,
+  rallyArrival: meters(1),
+  gunnerRallyArrival: meters(0.3),
+  rallyCoverSearch: meters(3),
+  rallySeconds: 3,
+  rallyWithCompanySeconds: 1.25,
+  supportSeconds: 7,
+  catchUpDistance: meters(9),
+  formationDistance: meters(2),
+  infantryPace: 0.65,
+  formationLeadPace: 0.4,
+  shieldLeadPace: 0.65,
+  freshLivesBetweenResumes: 2,
+  approachThreatMargin: 1,
+  // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
+  fallbackHp: 0.25,
+  regroupHp: 0.65,
+  tactics: {
+    retreatHpScale: 0.6,
+    braveryScale: 2,
+    courageScale: 2.5,
+    allyOpportunityScale: 3,
+    allyOpportunityBase: 0.25, // TUNE: player teammates attract allies even with zero authored aura.
+    rushRatioScale: 0.65,
+    fleeRatioScale: 2.5,
+    healthyRetreatScoreScale: 0.45,
+    preferredRangeScale: 0.75,
+    shieldPreferredRange: 0.18,
+    advanceScore: 1.05,
+    shieldAdvanceScore: 1.45,
+    shieldCourageScale: 2,
+  },
+  livesPerApproach: 3,
+  stalledResumeCooldown: 4,
+  idleAimDistance: meters(3),
+  firingDistanceShares: [0.5, 0.8],
+  firingSampleCount: 12,
+  woundedFocus: 0.8,
+};
+
+export type AutopilotTuning = typeof CAMPAIGN_AUTOPILOT;
+
+/** [D256] The HQ overview board. */
 export const HQ_OVERVIEW = {
   /** How far past the screen the board may run (× the fitted size) before it stops growing. */
   maxOverflow: 3, // TUNE
@@ -2293,6 +2968,28 @@ export const CAMPAIGN_CAMERA = {
   accelerationMs: 115, // TUNE
   registerMs: 320, // TUNE
   blendMs: 160, // TUNE fallback for views without a terrain projection
+} as const;
+
+/**
+ * (PHASE25, [D210]–[D215]) How reinforcements arrive at an entrance: seats, gaps and how far
+ * apart they land. An entrance's own settings (`SpawnPointDef.arrival`) override the defaults.
+ * Distances are metres (`meters()`), times seconds.
+ */
+export const ARRIVAL = {
+  truckSeats: 4, // TUNE [D212]
+  boatSeats: 6, // TUNE [D212]
+  vehicleGapSeconds: 2, // TUNE [D211] default gap between trucks, boats and vehicles
+  disembarkSeconds: 0.5, // TUNE [D211] default gap between soldiers getting off one ride
+  parachuteRadiusM: 2.5, // TUNE [D213] default drop circle
+  laneWidthM: 3, // TUNE [D213] default run-in / road / beach width
+  soldierSpacingM: 1.1, // TUNE [D214] two arrivals are never closer than this
+  vehicleSpacingM: 3.2, // TUNE [D214] between vehicles side by side
+  boatSpacingM: 3.4, // TUNE [D214] between boats landing side by side
+  truckSpacingM: 2.9, // TUNE [D214]
+  stepOutM: 2.6, // TUNE with a drawn entry line: how far ahead of the stopped ride they land
+  dropBackM: 2.5, // TUNE trucks and boats stop this far short of the spawn point
+  pathLengthM: 12, // TUNE default entry line length when an entrance has none drawn
+  departSeconds: 1.6, // TUNE cosmetic: an empty ride pulling away
 } as const;
 
 // TUNE: cosmetic entrance distances and timing within the deploy countdown.

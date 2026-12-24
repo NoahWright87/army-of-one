@@ -4,12 +4,15 @@ import { hash01 } from '../core/hash';
 import { secondsToTicks, TICKS_PER_SECOND, type Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
 import { rayCircle, rayRect } from './collision';
+import { litAt, type FireScape } from './fire-view';
 import { rectContains, type FogBank, type MapDef, type Rect, type Weather } from './map';
 
 /** Lightweight context shared by the renderer, aim assist and the simulation. */
 export interface Atmosphere {
   map: Pick<MapDef, 'mist' | 'weather' | 'roofs'>;
   tick: Tick;
+  /** (PHASE26, [D225]) What's burning: it lights up fog and rain, and burnt bush hides nobody. */
+  fire?: FireScape | undefined;
 }
 
 const fogCache = new WeakMap<Weather, { tick: Tick; banks: readonly FogBank[] }>();
@@ -71,13 +74,6 @@ export function weatherHearing(weather: Weather | undefined, tick: Tick): number
 
 export function roofAt(map: Pick<MapDef, 'roofs'>, point: Vec2): Rect | undefined {
   return map.roofs?.find((roof) => rectContains(roof, point));
-}
-
-export function canSeeUnderRoof(map: Pick<MapDef, 'roofs'>, from: Vec2, to: Vec2): boolean {
-  return (
-    !roofAt(map, to) ||
-    !!map.roofs?.some((roof) => rectContains(roof, from) && rectContains(roof, to))
-  );
 }
 
 export function snowDepth(map: Pick<MapDef, 'weather'>, tick: Tick): number {
@@ -148,5 +144,8 @@ export function atmosphericTransmission(
       attenuation += fogAttenuation * exposed(entry, rayCircle(to, back, bank, bank.radius));
     }
   }
+  // (PHASE26, [D225]) Someone lit up by a fire shows through most of it.
+  const { fire } = atmosphere;
+  if (fire && attenuation > 0) attenuation *= 1 - fire.view.light.clears * litAt(fire, to);
   return Math.exp(-attenuation);
 }

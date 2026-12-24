@@ -1,5 +1,5 @@
 /**
- * [D211] An HQ area you walk around (Mission Command, Records, the R&D Lab): its map is an editor
+ * [D256] An HQ area you walk around (Mission Command, Records, the R&D Lab): its map is an editor
  * scenario (`content/hq/`), you are a basic Rifleman at its spawn, and you get back up where you
  * started. In Mission Command, picking a mission or the campaign opens the door to the truck;
  * climbing into its bed starts a countdown (everyone in a party must be in), stepping out resets

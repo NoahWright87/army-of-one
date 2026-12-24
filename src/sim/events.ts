@@ -29,7 +29,13 @@ export type SimEvent =
        * the bullet is drawn from the view and hits when it gets there.
        */
       flying?: true;
+      /** ([D237]) Silenced: no muzzle flash, heard from this share of the usual distance. */
+      loudness?: number;
+      /** Hit a damageable target immediately (for hitscan accuracy). */
+      accuracyHit?: boolean;
     }
+  /** ([D235]) A soldier started changing magazines (`empty`: it ran dry); for the chatter. */
+  | { kind: 'reloading'; tick: Tick; by: SoldierId; empty?: true }
   /** (PHASE17) A flying bullet stopped: hit something, or `landed` spent ([D146]). */
   | {
       kind: 'bulletStopped';
@@ -39,6 +45,10 @@ export type SimEvent =
       y: number;
       landed?: true;
       metal?: true;
+      /** ([D237]) From a silenced gun: the impact alarms this much less. */
+      loudness?: number;
+      /** Present on new tapes: whether a non-fragment projectile hit a damageable target. */
+      accuracyHit?: boolean;
     }
   /** (PHASE17) A bullet whizzed close past an enemy soldier, fired from (fromX, fromY). */
   | { kind: 'nearMiss'; tick: Tick; target: string; by: string; fromX: number; fromY: number }
@@ -50,6 +60,8 @@ export type SimEvent =
       by?: string;
       /** (PHASE12-b) Armor stopped most of the hit (a ricochet, [D70]). */
       armored?: true;
+      /** (PHASE26) Burning: no blood, no thud. */
+      burn?: true;
       /** Infantry impact at the time it happened, independent of later tape samples. */
       wound?: { x: number; y: number; angle: number; force: number; blast: boolean };
     }
@@ -78,6 +90,38 @@ export type SimEvent =
       distance: number;
       /** (PHASE24, [D184]) A Mortar's shell. */
       mortar?: true;
+      /** (PHASE26) A Molotov. */
+      molotov?: true;
+    }
+  /** (PHASE26) A Molotov broke; its fire flies up to `radius` out. */
+  | {
+      kind: 'molotovBroke';
+      tick: Tick;
+      id: string;
+      by: string;
+      x: number;
+      y: number;
+      radius: number;
+    }
+  /** (PHASE26) One burst of a Flamethrower. Recorders turn this into a `shot` action. */
+  | {
+      kind: 'flameSprayed';
+      tick: Tick;
+      by: string;
+      fromX: number;
+      fromY: number;
+      angle: number;
+    }
+  /** (PHASE26, [D226]) An oil drum went up. */
+  | {
+      kind: 'drumExploded';
+      tick: Tick;
+      id: string;
+      by?: string;
+      x: number;
+      y: number;
+      radius: number;
+      crater?: true;
     }
   | { kind: 'grenadeBounced'; tick: Tick; id: string; x: number; y: number }
   /** (PHASE12-a) A Bazooka launched a rocket ([D62]). Recorders turn this into a `shot` action. */
@@ -183,13 +227,14 @@ export type SimEvent =
 
 export type BlastEvent = Extract<
   SimEvent,
-  { kind: 'grenadeExploded' | 'rocketExploded' | 'mineDetonated' }
+  { kind: 'grenadeExploded' | 'rocketExploded' | 'mineDetonated' | 'drumExploded' }
 >;
 
 export function isBlastEvent(event: SimEvent): event is BlastEvent {
   return (
     event.kind === 'grenadeExploded' ||
     event.kind === 'rocketExploded' ||
+    event.kind === 'drumExploded' ||
     event.kind === 'mineDetonated'
   );
 }

@@ -6,19 +6,30 @@
  *   it starts with (mission id, budget, money, income, reserves, roles); until it's won it's
  *   the only level you can (re)enter.
  * - Winning it ([D117], [D118]): your balance is the next level's starting money; survivors join
- *   the reserves (free spawns); its rewards unlock roles and add income; its battle time makes
+ *   the reserves (free spawns); its rewards add income; its battle time makes
  *   the enemy richer ([D119]).
- * - Level tags ([D121]) are deterministic from the world: Elite enemies, Unlocks: <role>,
- *   Income+.
+ * - Level tags ([D121]) are deterministic from the world: Elite enemies, Income+.
+ * - Loadouts ([D232]): picked before the first attack, then the same for the whole campaign.
  * - The campaign keeps copies of your blocks it was made from ([D126]).
  *
  * Pure: storage and page links live in `src/app/campaign-storage.ts`.
  */
 import { OFFICIAL_BLOCKS } from '../content/blocks';
 import { DIFFICULTY, isDifficulty, type Difficulty } from '../content/difficulty';
-import { ROLES, isRoleId } from '../content/roles';
+import {
+  defaultLoadouts,
+  isRosterKey,
+  kitsOf,
+  parseKit,
+  parseLoadouts,
+  ROSTER_KEYS,
+  rosterKey,
+  type LoadoutSet,
+  parseRig,
+} from '../content/loadouts';
+import { isRoleId, rosterOf } from '../content/roles';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
-import type { RoleId } from '../contracts/mission';
+import type { KitId, RoleId, RosterKey } from '../contracts/mission';
 import { createRng, nextFloat } from '../sim/core/rng';
 import { TICKS_PER_SECOND, type Tick } from '../sim/core/time';
 import { parseBlockObject, type BlockDef } from './block';
@@ -27,8 +38,8 @@ import type { GeneratedWorld } from './world';
 /** 4–5: (PHASE23) entrances, then spaced capture points, reshape the levels; older campaigns no longer match. */
 export const CAMPAIGN_VERSION = 5;
 
-/** A count per role (reserves, survivors). */
-export type RoleCounts = Partial<Record<RoleId, number>>;
+/** A count per class or vehicle (reserves, survivors): what a soldier carries doesn't matter. */
+export type RoleCounts = Partial<Record<RosterKey, number>>;
 
 /** What a level offers or warns about on the campaign map ([D121]). */
 export type LevelTag =
@@ -101,11 +112,14 @@ export interface CampaignState {
   money: number;
   /** Base income per second added by Income+ levels taken ([D118]). */
   incomeBonus: number;
-  /** Roles bought so far, besides the starters ([D120], [D141]). */
-  unlocked: RoleId[];
-  /** (PHASE17) Tech points to buy roles with ([D141]). */
+  /**
+   * (PHASE27, [D232]) The six classes' loadouts, fixed at the first attack; absent until then
+   * (and in campaigns from before loadouts, until their next attack).
+   */
+  loadouts?: KitId[];
+  /** (PHASE17) Tech points. They still add up, but buy nothing for now ([D230]). */
   tech: number;
-  /** Free spawns waiting, by role ([D117]). */
+  /** Free spawns waiting, by class ([D117]). */
   reserves: RoleCounts;
   /** Battle time of the levels taken: the enemy's funds grow with it ([D119]). */
   battleTicks: Tick;
@@ -133,7 +147,6 @@ export function newCampaign(
     taken: [],
     money: DIFFICULTY[difficulty].startMoney,
     incomeBonus: 0,
-    unlocked: [],
     tech: BLOCK_TUNING.campaign.techStart,
     reserves: {},
     battleTicks: 0,
@@ -196,8 +209,10 @@ function parseCounts(v: unknown): RoleCounts | null {
   if (!isObj(v)) return null;
   const out: RoleCounts = {};
   for (const [k, n] of Object.entries(v)) {
-    if (!isRoleId(k) || !isIndex(n)) return null;
-    if (n > 0) out[k] = n;
+    // Saved before PHASE27: counts per role. They move to the role's class.
+    const key = isRosterKey(k) ? k : isRoleId(k) ? rosterKey(k) : null;
+    if (!key || !isIndex(n)) return null;
+    if (n > 0) out[key] = (out[key] ?? 0) + n;
   }
   return out;
 }
@@ -276,9 +291,16 @@ export function parseCampaign(raw: unknown): CampaignState | null {
   const results = o.results.map(parseResult);
   if (results.some((r) => r === null)) return null;
   const reserves = parseCounts(o.reserves);
-  const unlocked = parseRoles(o.unlocked);
   const active = o.active === null ? null : parseSettings(o.active);
-  if (!reserves || !unlocked || (o.active !== null && !active)) return null;
+  if (!reserves || (o.active !== null && !active)) return null;
+  let loadouts = Array.isArray(o.loadouts) ? kitsOf(parseLoadouts(o.loadouts)) : undefined;
+  if (active) {
+    // Started before PHASE27 with the old roles: carry on with the classes as they come.
+    loadouts ??= kitsOf(defaultLoadouts());
+    // Or before vehicles had loadouts ([D239]).
+    if (!active.roles.some((id) => parseKit(id)) || !active.roles.some((id) => parseRig(id)))
+      active.roles = rosterOf(parseLoadouts(loadouts));
+  }
   if (!isNum(o.money) || !isNum(o.incomeBonus) || !isNum(o.battleTicks)) return null;
   return {
     version: CAMPAIGN_VERSION,
@@ -291,7 +313,7 @@ export function parseCampaign(raw: unknown): CampaignState | null {
     taken: [...new Set(o.taken)],
     money: o.money,
     incomeBonus: o.incomeBonus,
-    unlocked,
+    ...(loadouts ? { loadouts } : {}),
     tech: isNum(o.tech) ? o.tech : 0,
     reserves,
     battleTicks: o.battleTicks,
@@ -339,16 +361,24 @@ export function campaignWon(world: GeneratedWorld, state: CampaignState): boolea
   return state.taken.includes(hqLevel(world));
 }
 
-/** Roles open now ([D120]): the starters + every unlocked one, in the roster's order. */
+/** (PHASE27) What you can deploy: the six classes as configured, and every vehicle ([D230]). */
 export function openRoles(state: CampaignState): RoleId[] {
-  const open = new Set<RoleId>([...BLOCK_TUNING.campaign.starterRoles, ...state.unlocked]);
-  return ROLES.map((r) => r.id).filter((id) => open.has(id));
+  return rosterOf(campaignLoadouts(state));
 }
 
-/** Roles a campaign starts without: each is bought with tech points ([D120], [D141]). */
-export function lockedRoles(): RoleId[] {
-  const starters = new Set<RoleId>(BLOCK_TUNING.campaign.starterRoles);
-  return ROLES.filter((r) => !starters.has(r.id)).map((r) => r.id);
+/** (PHASE27) The campaign's loadouts (everything as it comes, until they're fixed). */
+export function campaignLoadouts(state: CampaignState): LoadoutSet {
+  return parseLoadouts(state.loadouts);
+}
+
+/** (PHASE27, [D232]) Whether the loadouts can still be changed: until the first attack. */
+export function loadoutsOpen(state: CampaignState): boolean {
+  return !state.active && !state.loadouts;
+}
+
+/** (PHASE27, [D232]) The campaign with its loadouts fixed; unchanged if they already are. */
+export function withLoadouts(state: CampaignState, set: LoadoutSet): CampaignState {
+  return loadoutsOpen(state) ? { ...state, loadouts: kitsOf(set) } : state;
 }
 
 // ---------- Tags ([D121]) ----------
@@ -527,12 +557,9 @@ export function finishLevel(
     : 0;
   // Reserves: what was waiting, minus those used here, plus everyone who survived.
   const reserves: RoleCounts = {};
-  for (const r of ROLES) {
-    const n =
-      (state.reserves[r.id] ?? 0) -
-      (result.reservesUsed[r.id] ?? 0) +
-      (result.survivors[r.id] ?? 0);
-    if (n > 0) reserves[r.id] = n;
+  for (const k of ROSTER_KEYS) {
+    const n = (state.reserves[k] ?? 0) - (result.reservesUsed[k] ?? 0) + (result.survivors[k] ?? 0);
+    if (n > 0) reserves[k] = n;
   }
   return {
     ...state,
@@ -583,17 +610,4 @@ export function withDifficulty(state: CampaignState, difficulty: Difficulty): Ca
 /** (PHASE16) Whether the difficulty can still be changed ([D134]). */
 export function difficultyOpen(state: CampaignState): boolean {
   return !state.active && state.taken.length === 0;
-}
-
-/** (PHASE17) What a role costs in tech points ([D141]); 0 for the starters. */
-export function roleTechCost(role: RoleId): number {
-  return (BLOCK_TUNING.campaign.roleTech as Partial<Record<RoleId, number>>)[role] ?? 0;
-}
-
-/** (PHASE17) Buys a locked role with tech points ([D141]); unchanged if it can't. */
-export function buyRole(state: CampaignState, role: RoleId): CampaignState {
-  if (openRoles(state).includes(role)) return state;
-  const cost = roleTechCost(role);
-  if (cost <= 0 || state.tech < cost) return state;
-  return { ...state, tech: state.tech - cost, unlocked: [...state.unlocked, role] };
 }

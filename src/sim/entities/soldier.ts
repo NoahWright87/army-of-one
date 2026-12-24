@@ -12,8 +12,9 @@ import {
   type SpawnPointId,
 } from '../world/map';
 import { roofAt, snowDepth } from '../world/atmosphere';
-import type { EmoteId, RoleId, StanceId, VehicleRoleId } from '../../contracts/mission';
-import { roleDef } from '../../content/roles';
+import type { EmoteId, RoleId, StanceId } from '../../contracts/mission';
+import { baseRole, roleDef } from '../../content/roles';
+import { parseKit, parseRig, vehicleOf } from '../../content/loadouts';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
@@ -45,6 +46,12 @@ export interface SoldierInput {
   stance?: boolean;
   /** (PHASE20) The weapon button is held (edge-triggered): a Sniper swaps pistol and rifle. */
   swap?: boolean;
+  /** (PHASE27, [D231]) The reload button is held (edge-triggered): tops up a part-used magazine. */
+  reload?: boolean;
+  /** (PHASE27) Throw a frag grenade (the gear) at the aim point; held, again each time it's ready. */
+  frag?: boolean;
+  /** ([D234]) The same for a Molotov. */
+  molotov?: boolean;
   /**
    * (PHASE20) Stance and weapon choice done for you, the way it always was: stand still by cover
    * (or, a Sniper, anywhere) and you settle in; move and you let go. Absent = auto: the AI and
@@ -122,6 +129,17 @@ export interface SoldierState {
   swapHeld?: boolean;
   /** Earliest tick the rifle may fire again. */
   nextFireTick: Tick;
+  /** (PHASE27, [D231]) Rounds left in a gun's magazine; absent: full. */
+  rounds?: Partial<Record<'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun', number>>;
+  /** (PHASE27) Reloading `gun` until this tick; no shots meanwhile. */
+  reload?: { gun: 'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun'; until: Tick };
+  /** (PHASE27) The last tick this soldier's own gun fired (a pause tops up the magazine). */
+  shotTick?: Tick;
+  reloadHeld?: boolean;
+  /** (PHASE27) Earliest tick the next frag grenade (the gear) can be thrown. */
+  nextFragTick?: Tick;
+  /** ([D234]) …and the next Molotov. */
+  nextMolotovTick?: Tick;
   /**
    * (07-c) How far the soldier moved last movement step, as a fraction of a full-speed step
    * (0..1). Live shots spread more the higher it is ([D35]).
@@ -131,12 +149,17 @@ export interface SoldierState {
   sprinting?: boolean;
   /** Actual shots, throws and launches reveal both controlled soldiers and echoes. */
   lastFiredTick?: Tick;
+  /** ([D237]) The last of those with a muzzle flash (a silencer has none): what gives you away. */
+  lastFlashTick?: Tick;
   trenchClimb?: TrenchClimb;
   ladderClimb?: LadderClimb;
   /** (PHASE16) Last tick this soldier took damage ([D133]: regeneration waits after it). */
   hurtTick?: Tick;
   /** (PHASE24, [D185]) Last tick a Medic's aura healed this soldier (drawn, not used by rules). */
   healTick?: Tick;
+  /** (PHASE26) How much it's on fire (0..1; absent: not), and who did that. */
+  burning?: number;
+  burnedBy?: string;
   /**
    * (PHASE12-b) A vehicle's driving state ([D63], [D64]); absent for soldiers. For a vehicle,
    * `facing` is the hull's heading (what's recorded); the turret aims separately.
@@ -150,7 +173,13 @@ export interface SoldierState {
   /** Presentation only: direction away from the lethal damage source. */
   deathDirection?: number;
   /** Visual state of infantry remains scattered by an explosion. */
-  blastRemains?: { tick: Tick; direction: number; force?: number; severity?: 1 | 2 | 3 };
+  blastRemains?: {
+    tick: Tick;
+    direction: number;
+    force?: number;
+    severity?: 1 | 2 | 3;
+    havoc?: number;
+  };
   /**
    * (03-a) Presentation override for `WorldView.role`. Absent: derived from the flags
    * (controllable → live, interactive → echo, else static). 'live' marks the player's soldier
@@ -237,12 +266,18 @@ export function isEligible(s: SoldierState): boolean {
 }
 
 export function isExplosiveDeath(cause: string | null | undefined): boolean {
-  return cause === 'mine' || cause === 'grenade' || cause === 'rocket' || cause === 'shell';
+  return (
+    cause === 'mine' ||
+    cause === 'grenade' ||
+    cause === 'rocket' ||
+    cause === 'shell' ||
+    cause === 'drum'
+  );
 }
 
 /** (PHASE12-b) Is this role a vehicle ([D63])? */
-export function isVehicleRole(roleId: RoleId | undefined): roleId is VehicleRoleId {
-  return roleId === 'truck' || roleId === 'tank' || roleId === 'sidecar';
+export function isVehicleRole(roleId: RoleId | undefined): boolean {
+  return vehicleOf(roleId) !== null;
 }
 
 /** (PHASE12-b) A vehicle's driving numbers, or null for a soldier. */
@@ -257,7 +292,15 @@ export function aimWithinVehicleArc(
 }
 
 export function driveOf(tuning: Tuning, roleId: RoleId | undefined): VehicleDrive | null {
-  return isVehicleRole(roleId) ? tuning.drive[roleId] : null;
+  const v = vehicleOf(roleId);
+  if (!v) return null;
+  const d = tuning.drive[v];
+  // ([D239]) A lighter or heavier body.
+  const rig = parseRig(roleId);
+  const k = rig ? tuning.loadout.vehicles.bodies[v][rig.body].speed : 1;
+  return k === 1
+    ? d
+    : { ...d, maxSpeed: d.maxSpeed * k, reverseSpeed: d.reverseSpeed * k, accel: d.accel * k };
 }
 
 /** (PHASE12-b) Collision radius against walls (a vehicle's body, else the soldier's). */
@@ -266,7 +309,7 @@ export function wallRadiusOf(tuning: Tuning, s: SoldierState): number {
 }
 
 /** (PHASE12-b) Hit circle radius (a vehicle's body, else the soldier hitbox). */
-export function hitRadiusOf(tuning: Tuning, s: SoldierState): number {
+export function hitRadiusOf(tuning: Tuning, s: Pick<SoldierState, 'roleId'>): number {
   return driveOf(tuning, s.roleId)?.bodyRadius ?? tuning.soldier.hitboxRadius;
 }
 
@@ -280,14 +323,36 @@ export function soldierMaxHp(
   team?: SoldierTeam,
 ): number {
   const scale = team === 'enemy' ? tuning.ai.enemyHpScale : 1;
-  return Math.round(
-    tuning.soldier.maxHp * (tuning.roleStats?.[roleId ?? 'rifleman']?.hp ?? 1) * scale,
-  );
+  return Math.round(tuning.soldier.maxHp * roleStat(tuning, roleId).hp * scale);
 }
 
 /** (PHASE12-a) Walking speed by role ([D62]: the Bazooka is slower). */
 export function soldierSpeed(tuning: Tuning, roleId: RoleId | undefined): number {
-  return tuning.soldier.speed * (tuning.roleStats?.[roleId ?? 'rifleman']?.speed ?? 1);
+  return tuning.soldier.speed * roleStat(tuning, roleId).speed;
+}
+
+/** (PHASE27, [D227]) A role's HP and speed multipliers; a kit's come from its pieces. */
+function roleStat(t: Tuning, roleId: RoleId | undefined): { hp: number; speed: number } {
+  const kit = parseKit(roleId);
+  if (!kit) return t.roleStats?.[baseRole(roleId)] ?? { hp: 1, speed: 1 };
+  const l = t.loadout;
+  const c = l.classes[kit.classId];
+  return {
+    hp: c.hp,
+    speed:
+      c.speed *
+      (l.weaponSpeed[kit.weapon] ?? 1) *
+      l.armor[kit.armor].speed *
+      (kit.gear.includes('boots') ? l.gear.boots.speed : 1),
+  };
+}
+
+/** (PHASE27) How far this soldier sees, × the usual range: its role's eyes, or its binoculars. */
+export function sightShare(t: Tuning, roleId: RoleId | undefined): number {
+  const own = roleDef(roleId).ai.sight ?? 1;
+  return parseKit(roleId)?.gear.includes('binoculars')
+    ? Math.max(own, t.loadout.gear.binoculars.sight)
+    : own;
 }
 
 /** Static geometry that blocks soldier movement. */

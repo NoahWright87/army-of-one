@@ -2,8 +2,10 @@ import type { Vec2 } from '../sim/core/vec';
 import type { SpawnPointDef } from '../sim/world/map';
 
 import { roleDef } from '../content/roles';
-import { ENTRANCE } from '../content/tuning';
-import type { RoleId } from '../contracts/mission';
+import { ARRIVAL, ENTRANCE } from '../content/tuning';
+import { TICKS_PER_SECOND } from '../sim/core/time';
+import { arrivalOf, arrivalSpot, ridePath } from '../sim/world/arrivals';
+import type { ArrivalTicket, RoleId } from '../contracts/mission';
 
 export interface ArrivalPose {
   pos: Vec2;
@@ -11,6 +13,8 @@ export interface ArrivalPose {
   height: number;
   parachute?: { altitude: number; collapse: number };
   visible: boolean;
+  /** Still on the truck or boat: moving, but not walking. */
+  aboard?: true;
   transport?: { kind: 'truck' | 'boat'; pos: Vec2; facing: number; alpha: number };
 }
 
@@ -63,6 +67,7 @@ export function arrivalPose(
     return {
       ...ground,
       pos: alongPath([seat, exit, destination], leaving).pos,
+      ...(leaving === 0 ? { aboard: true as const } : {}),
       height: leaving === 1 ? 0 : Math.sin(jump * Math.PI) * ENTRANCE.truckJumpHeight,
       transport: {
         kind,
@@ -117,4 +122,155 @@ export function spawnAt(spawns: readonly SpawnPointDef[], pos: Vec2): SpawnPoint
 
 function dist(a: Vec2, b: Vec2): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+// ---------- (PHASE25) Rides and arrivals by tick ([D211]–[D213]) ----------
+
+/** A truck or boat in a spawn point's arrivals: numbered per point, at the drop-off at `rideTick`. */
+export interface RideView {
+  spawnPointId: string;
+  ride: number;
+  rideTick: number;
+  /** A vehicle with a ride of its own (driving in, or alone on a boat). */
+  vehicleRoleId?: RoleId;
+}
+
+/** How long a soldier takes to hop off, a vehicle to roll off a boat (ticks). */
+const HOP_TICKS = 24;
+const ROLL_TICKS = 48;
+
+function carrierKind(sp: SpawnPointDef): 'truck' | 'boat' | null {
+  const kind = arrivalOf(sp).kind;
+  return kind === 'road' ? 'truck' : kind === 'beach' ? 'boat' : null;
+}
+
+/** Does this ride show a carrier (a truck or boat), rather than a vehicle driving itself? */
+function hasCarrier(sp: SpawnPointDef, ride: RideView): boolean {
+  const kind = carrierKind(sp);
+  if (!kind) return false;
+  return kind === 'boat' || !ride.vehicleRoleId;
+}
+
+/**
+ * Where a ride's truck or boat is at `tick`: driving in along its lane over the lead-in, waiting
+ * at the drop-off until its last seat's turn has passed, then backing out and fading. Null when
+ * it isn't on screen (or the ride is a vehicle driving itself).
+ */
+export function ridePose(
+  sp: SpawnPointDef,
+  ride: RideView,
+  tick: number,
+  leadTicks: number,
+): { kind: 'truck' | 'boat'; pos: Vec2; facing: number; alpha: number; heading: number } | null {
+  const kind = carrierKind(sp);
+  if (!kind || !hasCarrier(sp, ride)) return null;
+  const a = arrivalOf(sp);
+  const path = ridePath(sp, ride.ride, ride.vehicleRoleId);
+  const waitTicks = ride.vehicleRoleId
+    ? ROLL_TICKS
+    : Math.max(HOP_TICKS, a.seats * a.disembarkSeconds * TICKS_PER_SECOND);
+  const departTicks = ARRIVAL.departSeconds * TICKS_PER_SECOND;
+  const start = ride.rideTick - leadTicks;
+  const leave = ride.rideTick + waitTicks;
+  if (tick < start || tick > leave + departTicks) return null;
+  let f = 1;
+  let alpha = 1;
+  if (tick < ride.rideTick) {
+    const k = (tick - start) / leadTicks;
+    f = 1 - (1 - k) * (1 - k); // ease out: slows into the drop-off
+  } else if (tick > leave) {
+    const g = (tick - leave) / departTicks;
+    f = 1 - g * 0.8;
+    alpha = Math.max(0, 1 - g);
+  }
+  const at = path.length > 1 ? alongPath(path, f) : { pos: path[0]!, facing: sp.facing };
+  const heading = path.length > 1 ? alongPath(path, 1).facing : sp.facing;
+  // Trucks back in, so the troops step out of the back toward the spawn point.
+  return { kind, pos: at.pos, facing: heading + (kind === 'boat' ? 0 : Math.PI), alpha, heading };
+}
+
+/** A passenger's seat on their ride (two abreast, front rows first off). */
+function seatPos(
+  carrier: { kind: 'truck' | 'boat'; pos: Vec2; heading: number },
+  seat: number,
+): Vec2 {
+  const row = Math.floor(seat / 2);
+  const along =
+    carrier.kind === 'boat'
+      ? (0.6 - row) * ENTRANCE.passengerSpacing
+      : (0.4 - row) * ENTRANCE.passengerSpacing * 0.9 + 30;
+  const across = ((seat % 2) - 0.5) * ENTRANCE.passengerSpacing;
+  const h = carrier.heading;
+  return {
+    x: carrier.pos.x + Math.cos(h) * along - Math.sin(h) * across,
+    y: carrier.pos.y + Math.sin(h) * along + Math.cos(h) * across,
+  };
+}
+
+/**
+ * (PHASE25) Where an arriving soldier or vehicle is drawn at `tick`, ending exactly at
+ * `destination` (the spot the sim puts them) at `entryTick`: on their ride then hopping off,
+ * floating down in the drop circle, or running (driving) in along their lane.
+ */
+export function ticketPose(
+  sp: SpawnPointDef,
+  role: RoleId | undefined,
+  ticket: ArrivalTicket,
+  tick: number,
+  entryTick: number,
+  leadTicks: number,
+  destination: Vec2,
+): ArrivalPose {
+  const a = arrivalOf(sp);
+  const facing = arrivalSpot(sp, ticket, role).facing;
+  const ground = { pos: destination, facing, height: 0, visible: true };
+  const vehicle = !!roleDef(role).vehicle;
+  if (ticket.ride !== undefined) {
+    const ride: RideView = {
+      spawnPointId: sp.id,
+      ride: ticket.ride,
+      rideTick: ticket.rideTick ?? entryTick,
+      ...(vehicle && ticket.seat === undefined ? { vehicleRoleId: role! } : {}),
+    };
+    const carrier = ridePose(sp, ride, Math.min(tick, ride.rideTick), leadTicks);
+    if (carrier) {
+      const hop = vehicle ? ROLL_TICKS : HOP_TICKS;
+      const seated = vehicle ? carrier.pos : seatPos(carrier, ticket.seat ?? 0);
+      if (tick < entryTick - hop) {
+        // On board: only the boat's cargo shows (a vehicle sits on the deck).
+        return {
+          ...ground,
+          pos: seated,
+          facing: carrier.heading,
+          aboard: true,
+        };
+      }
+      const k = Math.min(1, Math.max(0, (tick - (entryTick - hop)) / hop));
+      const pos = {
+        x: seated.x + (destination.x - seated.x) * k,
+        y: seated.y + (destination.y - seated.y) * k,
+      };
+      return {
+        ...ground,
+        pos,
+        height: vehicle ? 0 : Math.sin(k * Math.PI) * ENTRANCE.truckJumpHeight,
+      };
+    }
+  }
+  const f = Math.min(1, Math.max(0, 1 - (entryTick - tick) / leadTicks));
+  if (a.kind === 'parachute') {
+    const touchdown = ENTRANCE.parachuteTouchdownFraction;
+    const collapse = Math.max(0, (f - touchdown) / (1 - touchdown));
+    return {
+      ...ground,
+      visible: collapse >= 0.5,
+      parachute: { altitude: Math.max(0, 1 - f / touchdown), collapse },
+    };
+  }
+  // Running (or driving) in along the lane, shifted to end at their own spot.
+  const dx = destination.x - sp.position.x;
+  const dy = destination.y - sp.position.y;
+  const lane = [...a.path.map((p) => ({ x: p.x + dx, y: p.y + dy })), destination];
+  const at = alongPath(lane, f);
+  return { ...ground, pos: at.pos, facing: f >= 1 ? facing : at.facing };
 }

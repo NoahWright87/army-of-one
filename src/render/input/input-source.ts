@@ -20,6 +20,15 @@ export interface InputSource {
   observe?(view: WorldView): void;
   /** (PHASE12-d) The player is aiming by hand right now (touch tap-to-aim): auto-aim yields. */
   manualAim?(): boolean;
+  /** (#79) The camera should frame something else for a moment (a throw's range). */
+  cameraHint?(): CameraHint | null;
+  /** (#79) Touch scope mode is on: the scene masks what the scope can't see. */
+  readonly scope?: boolean;
   /** (07-b) Auto-aim: the current target (present only on auto-aim sources). */
   aimTarget?(): Vec2 | null;
+}
+
+/** (#79) Centre on the soldier and zoom out to fit this many world units each way. */
+export interface CameraHint {
+  fitRange: number;
 }

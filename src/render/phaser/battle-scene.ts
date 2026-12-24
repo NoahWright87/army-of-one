@@ -1,37 +1,37 @@
 import Phaser from 'phaser';
-import type { EmoteId, RoleId } from '../../contracts/mission';
+import type { EmoteId } from '../../contracts/mission';
 import { advance, catchUpCap, createFixedStepper, type FixedStepper } from '../../app/fixed-step';
 import { hashState } from '../../sim/core/hash';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
-import { driveOf, IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
+import { IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
 import { getView, step, type World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
 import { isGroundEvent } from '../../sim/events';
 import { entityCounts, ema } from '../../ui/hud/debug-model';
 import { buildHudModel } from '../../ui/hud/hud-model';
 import { capLookAhead, lookAheadOffset, lookView, phoneFitZoom } from '../camera-look-ahead';
-import { CAMERA, CLASS_LOOK } from '../../content/camera';
-import { roleDef } from '../../content/roles';
+import { CAMERA, classLook } from '../../content/camera';
+import { gunStats, isGun } from '../../content/gun-stats';
+import { baseRole, roleDef } from '../../content/roles';
 import type { Cue } from '../event-cues';
 import type { InputSource } from '../input/input-source';
 import { lerpAngle, smoothFollow } from '../interp';
 import type { BattleSession, SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { LoadoutControls } from '../input/loadout-controls';
-import { WorldRenderer } from './world-renderer';
-import { arrivalPose, spawnAt } from '../run-in';
-import { ENTRANCE } from '../../content/tuning';
+import { scopeCone, scopeDimQuads } from '../input/twin-aim';
+import { SCOPE_LOOK, SCOPE_RADIUS } from '../../content/touch';
+import { tapeMoments } from '../fog/fog-model';
+import { WorldRenderer, type RenderFrame } from './world-renderer';
+import { ArrivalSprites } from './arrival-sprites';
+import { arrivalPose, spawnAt, ticketPose } from '../run-in';
+import { arrivalSpot } from '../../sim/world/arrivals';
 import type { SpawnPointDef } from '../../sim/world/map';
-import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
-import { DEPTH } from '../depth';
 import type { Vec2 } from '../../sim/core/vec';
-import { fitPx, type ImageKey } from '../../content/assets';
-import { pilotMiniature } from '../pilot-miniatures';
 import type { Tape } from '../../sim/tape/tape';
 import { TimeClock } from '../time-clock';
 import { PauseModel } from '../pause-model';
 import type { TimeControls } from '../time-controls';
-import { INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
 
 /** Debug countdown length (PHASE04's lead-in is 5 s too, [D5]). */
 const DEMO_COUNTDOWN_TICKS = 5 * TICKS_PER_SECOND;
@@ -74,6 +74,13 @@ export class BattleScene extends Phaser.Scene {
   private lastInput: SoldierInput = IDLE_INPUT;
   /** (PHASE20) Stance and weapon buttons, and whether they're left to auto ([D160]). */
   private readonly loadout = new LoadoutControls(safeLocalStorage());
+  /** (#79) The scope's dimming (everything but the cone it leaves clear). */
+  private scopeBlur: Phaser.Filters.ParallelFilters | null = null;
+  /** The blur dragged the frame rate down: dimming only, until the page reloads. */
+  private scopeBlurTooSlow = false;
+  private scopeSlowFrames = 0;
+  private scopeMask: Phaser.GameObjects.Graphics | null = null;
+  private scopeShape: Phaser.GameObjects.Graphics | null = null;
   /** (07-b) The aim the camera looks ahead along (eased under auto-aim). */
   private lookAim: number | null = null;
   private ghost!: Phaser.GameObjects.Graphics;
@@ -89,7 +96,7 @@ export class BattleScene extends Phaser.Scene {
   private arrivalSpawn: SpawnPointDef | null = null;
   private runTotal = 1;
   private runnerPos: Vec2 | null = null;
-  private runners = new Map<string, Phaser.GameObjects.Image>();
+  private runners: ArrivalSprites | null = null;
   private frameMs: number | null = null;
   private frameMax = 0;
   private frameMaxWindow = 0;
@@ -110,6 +117,11 @@ export class BattleScene extends Phaser.Scene {
     pinch: number | null;
   } | null = null;
 
+  /** (PHASE20) The stance is left to the game ([D160]). */
+  get autoStance(): boolean {
+    return this.loadout.autoStance;
+  }
+
   constructor(private readonly services: SceneServices) {
     super('battle');
   }
@@ -126,7 +138,11 @@ export class BattleScene extends Phaser.Scene {
     this.sounds = new SoundBank(this, display);
     this.worldRenderer = new WorldRenderer(this, this.world.map, this.view, display, this.sounds, {
       spriteRadius: this.world.tuning.soldier.spriteRadius,
+      // ([D219]) Not in the HQ: nothing there to hide.
+      ...(this.session.noPause ? {} : { fog: this.world.tuning }),
+      ...(this.session.beacons ? { beacons: this.session.beacons } : {}),
     });
+    if (this.session.seenBefore) this.worldRenderer.recallSights(this.session.seenBefore());
     this.worldRenderer.onCue = (c) => this.onCue(c);
     this.cameras.main.setBounds(0, 0, this.world.map.width, this.world.map.height);
     this.ghost = this.add.graphics().setDepth(1000);
@@ -150,6 +166,19 @@ export class BattleScene extends Phaser.Scene {
     };
     this.input.keyboard?.on('keydown-Z', onStance);
     this.input.keyboard?.on('keydown-Q', onSwap);
+    // (PHASE27) R: reload. G: frag grenade. T: Molotov.
+    const onReload = (e: KeyboardEvent) => {
+      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressReload();
+    };
+    const onFrag = (e: KeyboardEvent) => {
+      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressGear('frag');
+    };
+    const onMolotov = (e: KeyboardEvent) => {
+      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressGear('molotov');
+    };
+    this.input.keyboard?.on('keydown-R', onReload);
+    this.input.keyboard?.on('keydown-G', onFrag);
+    this.input.keyboard?.on('keydown-T', onMolotov);
     this.services.countdown.onCue = (cue) =>
       this.sounds.play(
         cue === 'go' ? 'sfx_resume_go' : 'sfx_countdown_tick',
@@ -183,9 +212,12 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ESC', onKey);
     this.input.keyboard?.on('keydown-P', onKey);
     const onHidden = () => {
-      if (document.visibilityState === 'hidden') this.requestPause();
+      if (document.visibilityState === 'hidden' && !this.session.backgroundPlay)
+        this.requestPause();
     };
-    const onAway = () => this.requestPause();
+    const onAway = () => {
+      if (!this.session.backgroundPlay) this.requestPause();
+    };
     document.addEventListener('visibilitychange', onHidden);
     window.addEventListener('pagehide', onAway);
     window.addEventListener('blur', onAway);
@@ -198,6 +230,9 @@ export class BattleScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-P', onKey);
       this.input.keyboard?.off('keydown-Z', onStance);
       this.input.keyboard?.off('keydown-Q', onSwap);
+      this.input.keyboard?.off('keydown-R', onReload);
+      this.input.keyboard?.off('keydown-G', onFrag);
+      this.input.keyboard?.off('keydown-T', onMolotov);
       this.input.keyboard?.off('keydown-X', onStepOutKey);
       this.pauseModel.reset();
       if (pauseUi) {
@@ -213,6 +248,9 @@ export class BattleScene extends Phaser.Scene {
       }
       this.services.partyUi?.setAvailable(false);
       this.source.destroy();
+      this.scopeShape = null;
+      this.scopeBlur = null; // the scene's camera filters and objects go with it
+      this.scopeMask = null;
       this.sounds.destroy();
       this.services.countdown.update(null);
       this.services.leadInHint?.set(false);
@@ -223,6 +261,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** Pauses the live battle (not in the respawn view or after the run ended). */
+  get manuallyPaused(): boolean {
+    return this.pauseModel.holding;
+  }
+
   private requestPause(): void {
     if (
       this.session.sharedClock ||
@@ -296,8 +338,10 @@ export class BattleScene extends Phaser.Scene {
     // Preview a new soldier's arrival during the countdown.
     this.arrivalSpawn = null;
     this.runnerPos = null;
-    for (const img of this.runners.values()) img.destroy();
-    this.runners = new Map();
+    this.runners?.clear();
+    this.runners = new ArrivalSprites(this, this.world.map, this.world.tuning, (sp) =>
+      this.arrivalOpen(sp),
+    );
     const left0 = driver?.countdown() ?? null;
     if (driver && !live && left0 !== null && left0 > 0) {
       const sp = spawnAt(map.spawnPoints, driver.cameraHome);
@@ -338,7 +382,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     // The party's timer drives the attempt while a same-device teammate has focus.
-    if (this.session.sharedClock && document.hidden) return;
+    if ((this.session.sharedClock || this.session.backgroundPlay) && document.hidden) return;
     // Paused (or counting back in): no time passes, the last frame stays drawn.
     const wasHolding = this.pauseModel.holding;
     this.pauseModel.tick(deltaMs);
@@ -347,7 +391,8 @@ export class BattleScene extends Phaser.Scene {
       if (!this.pauseModel.holding) this.stepper.accumulatorMs = 0; // resumed: no burst
     }
     this.services.pauseUi?.render(this.pauseModel.state, this.pauseModel.countdownLabel);
-    const speed = this.session.sharedClock ? 1 : Number(display.timeScale) || 1;
+    const speed =
+      this.session.sharedClock || this.session.partyClock ? 1 : Number(display.timeScale) || 1;
     const { steps, alpha } = advance(
       this.stepper,
       deltaMs,
@@ -361,7 +406,15 @@ export class BattleScene extends Phaser.Scene {
       const live = this.view.soldiers.find((s) => s.id === this.liveId);
       // Read every tick, also during the lead-in (previewed; applied from GO on, [D5]).
       // (PHASE20) Stance and weapon buttons ride along with the move/aim/fire input ([D160]).
-      const input = { ...this.source.read(live ?? this.cam), ...this.loadout.read() };
+      // (#79) The touch scope button presses them too (go prone / swap to the rifle).
+      const own = this.source.read(live ?? this.cam);
+      const lo = this.loadout.read();
+      const input = {
+        ...own,
+        ...lo,
+        stance: !!lo.stance || !!own.stance,
+        swap: !!lo.swap || !!own.swap,
+      };
       const emote = this.pendingEmote;
       this.pendingEmote = undefined;
       const stepInput = emote ? { ...input, emote } : input;
@@ -369,6 +422,7 @@ export class BattleScene extends Phaser.Scene {
       const t0 = performance.now();
       if (driver) {
         if (!driver.step(stepInput)) continue; // frozen pre-battle hold: the world doesn't advance
+        this.lastInput = driver.drivenInput ?? input;
         this.prevView = this.view;
         this.view = driver.view();
       } else {
@@ -412,18 +466,28 @@ export class BattleScene extends Phaser.Scene {
       // (07-b) Auto-aim jumps between targets: ease the look-ahead toward the aim instead of
       // snapping the view ([D43]). Mouse aim follows the hand, so it stays direct.
       const aim = counting ? facing : this.lastInput.aim;
-      if (this.source.aimTarget) {
+      if (this.source.aimTarget || driver?.drivenInput) {
         const k = 1 - Math.exp(-deltaMs / LOOK_AIM_EASE_MS);
         this.lookAim = this.lookAim === null ? aim : lerpAngle(this.lookAim, aim, k);
       } else {
         this.lookAim = aim;
       }
       // Pan toward the cursor in proportion to how far out it is (none in a countdown).
-      const goal = this.lookAhead(
+      let goal = this.lookAhead(
         target,
         this.lookAim,
         counting ? undefined : this.lastInput.aimDistance,
       );
+      // (#79) Dragging a throw: centre on the soldier and zoom out to show the throw's range.
+      const hint = counting ? null : (this.source.cameraHint?.() ?? null);
+      if (hint) {
+        goal = { x: target.x, y: target.y };
+        this.zoomGoal = Math.min(
+          this.zoomGoal,
+          cam.width / (2 * hint.fitRange),
+          cam.height / (2 * hint.fitRange),
+        );
+      }
       this.cam = smoothFollow(this.cam, goal, display.cameraSmoothing, deltaMs);
     } else {
       this.zoomGoal = this.baseZoom;
@@ -446,13 +510,17 @@ export class BattleScene extends Phaser.Scene {
       );
     }
     const r0 = performance.now();
+    const pilot = driver?.drivenInput;
+    const pointer = pilot ? (driver?.drivenPointer ?? null) : this.source.pointerWorld();
     this.worldRenderer.render({
       alpha: frozen ? 1 : alpha,
       nowMs: time,
       liveId: this.liveId,
-      pointer: frozen ? null : this.source.pointerWorld(),
+      pointer: frozen ? null : pointer,
       scarTick: this.view.tick,
+      arriving: this.arrivingEye(driver),
     });
+    this.drawScope(frozen ? null : pointer);
     this.session.overlay?.update(
       time,
       this.worldRenderer.soldierRenderPos(this.liveId, alpha),
@@ -504,6 +572,7 @@ export class BattleScene extends Phaser.Scene {
         renderMs: this.renderMs ?? 0,
         sprites: this.worldRenderer.drawnObjectCount,
         culled: this.worldRenderer.culledSoldiers,
+        soldierArt: this.worldRenderer.soldierArt.usage,
         frameMs: this.frameMs ?? 0,
         frameMaxMs: this.frameMaxShown,
         updateMs: this.updateMs ?? 0,
@@ -522,6 +591,7 @@ export class BattleScene extends Phaser.Scene {
         sprites: this.worldRenderer.drawnObjectCount,
         culled: this.worldRenderer.culledSoldiers,
         counts: entityCounts(this.view),
+        soldierArt: this.worldRenderer.soldierArt.usage,
         frameMs: this.frameMs ?? 0,
         updateMs: this.updateMs ?? 0,
       };
@@ -544,6 +614,10 @@ export class BattleScene extends Phaser.Scene {
     snapCamera?: boolean;
   }): TimeControls {
     const tape = o.tape;
+    // Here the tape is whole: deploying cuts it at the new soldier's start.
+    // An empty one is a mission (re)started.
+    if (tape.end === null) this.worldRenderer.forgetSights();
+    this.worldRenderer.recallSights(tapeMoments(tape));
     this.rs = {
       tape,
       clock: new TimeClock({ min: () => tape.start ?? 0, frontier: o.frontier }, o.start, o.rate),
@@ -564,8 +638,10 @@ export class BattleScene extends Phaser.Scene {
     this.services.leadInHint?.set(false);
     this.ghost.clear();
     this.ghostDrawn = false;
-    for (const img of this.runners.values()) img.destroy();
-    this.runners = new Map();
+    this.runners?.clear();
+    this.runners = new ArrivalSprites(this, this.world.map, this.world.tuning, (sp) =>
+      this.arrivalOpen(sp),
+    );
     this.input.setDefaultCursor('grab');
     // The free camera may look past the map's edge (edge spawns sit above the timeline).
     this.cameras.main.removeBounds();
@@ -613,6 +689,19 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
+  /** ([D219]) Is this enemy in sight of the player's side? Null: no fog of war right now. */
+  enemyInSight(id: string): boolean | null {
+    return this.worldRenderer?.enemyInSight(id) ?? null;
+  }
+
+  /** Where the player's soldier looks from before it's on the field. */
+  private arrivingEye(driver: BattleSession['driver']): RenderFrame['arriving'] {
+    const at = this.runnerPos ?? driver?.cameraHome;
+    if (!at) return null;
+    const roleId = driver?.previewRoleId;
+    return { x: at.x, y: at.y, look: this.homeFacing, ...(roleId ? { roleId } : {}) };
+  }
+
   /** True while the scene is in respawn mode. */
   get inRespawn(): boolean {
     return this.rs !== null;
@@ -627,6 +716,7 @@ export class BattleScene extends Phaser.Scene {
     // The last run's extras (basic training's sergeant, his words, the signs) go with it.
     this.session.overlay?.destroy?.();
     this.session = session;
+    if (session.seenBefore) this.worldRenderer.recallSights(session.seenBefore());
     this.rs = null;
     this.cameras.main.setBounds(0, 0, session.world.map.width, session.world.map.height);
     this.bindSession(true);
@@ -739,6 +829,7 @@ export class BattleScene extends Phaser.Scene {
       liveId: null,
       pointer: null,
       scarTick: t,
+      picking: true,
     });
     this.session.overlay?.respawnUpdate?.(time, cam.worldView);
   }
@@ -756,6 +847,68 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** (06-a) Camera goal for a soldier at `pos` aiming at `aim`: look-ahead, capped on screen. */
+  /**
+   * (#79) The sniper's scope: dim everything outside a cone from the soldier to a circle (fixed
+   * world radius per scope, `SCOPE_RADIUS`) round the reticle. Farther out, a narrower cone.
+   */
+  private drawScope(pointer: { x: number; y: number } | null): void {
+    const live = this.view.soldiers.find((s) => s.id === this.liveId);
+    const radius = live?.roleId ? SCOPE_RADIUS[baseRole(live.roleId)] : undefined;
+    const me = this.worldRenderer.soldierRenderPos(this.liveId, 1);
+    // Touch scope mode, or (any controls) the Sniper's rifle up and settled.
+    const rifleUp = live?.gun === 'sniper' && !!live.steady;
+    const on = (!!this.source.scope || rifleUp) && !!radius && !!pointer && !!me && !!live?.alive;
+    // (#79) Blur too (a blurred copy of the picture, masked to outside the cone): WebGL only.
+    const blur =
+      on &&
+      this.services.display.scopeBlur &&
+      !this.scopeBlurTooSlow &&
+      this.renderer.type === Phaser.WEBGL;
+    // Too slow on this device: back to dimming alone for the rest of the session.
+    if (blur && this.game.loop.actualFps < SCOPE_LOOK.blurMinFps) {
+      this.scopeSlowFrames++;
+      if (this.scopeSlowFrames > SCOPE_LOOK.blurSlowFrames) this.scopeBlurTooSlow = true;
+    } else this.scopeSlowFrames = 0;
+    if (this.scopeBlur) this.scopeBlur.active = blur;
+    if (!on) {
+      this.scopeShape?.setVisible(false);
+      return;
+    }
+    if (!this.scopeShape) this.scopeShape = this.add.graphics().setDepth(9000);
+    const main = this.cameras.main;
+    const v = main.worldView;
+    const pad = 50;
+    const far = Math.hypot(v.width, v.height) + Math.hypot(v.centerX - me!.x, v.centerY - me!.y);
+    const quads = scopeDimQuads(scopeCone(me!, pointer!, radius!, far + pad), 2 * (far + pad)).map(
+      (q) => q.map((p) => new Phaser.Math.Vector2(p.x, p.y)),
+    );
+    const g = this.scopeShape.setVisible(true);
+    g.clear();
+    g.fillStyle(0x000000, blur ? SCOPE_LOOK.dimWithBlur : SCOPE_LOOK.dim);
+    for (const q of quads) g.fillPoints(q, true);
+    if (!blur) return;
+    // One pass over the camera's picture: the top branch blurs it and keeps only what's outside
+    // the cone (the mask), then lays it over the untouched picture. No second draw of the world.
+    if (!this.scopeBlur) {
+      this.scopeMask = this.make.graphics({}, false);
+      const pf = main.filters.internal.addParallelFilters();
+      pf.top.addBlur(
+        SCOPE_LOOK.blurQuality,
+        SCOPE_LOOK.blurStrength,
+        SCOPE_LOOK.blurStrength,
+        1,
+        0xffffff,
+        SCOPE_LOOK.blurSteps,
+      );
+      pf.top.addMask(this.scopeMask, false, main);
+      this.scopeBlur = pf;
+    }
+    const m = this.scopeMask!;
+    m.clear();
+    m.fillStyle(0xffffff, 1);
+    for (const q of quads) m.fillPoints(q, true);
+  }
+
   private lookAhead(
     pos: { x: number; y: number },
     aim: number,
@@ -774,12 +927,22 @@ export class BattleScene extends Phaser.Scene {
       const t = this.world.tuning as unknown as Record<string, { range?: number } | undefined>;
       const weapon = roleDef(live.roleId).weapon;
       const range =
-        (live.gun ? t[live.gun]?.range : undefined) ??
-        (weapon === 'grenade' ? this.world.tuning.grenade.maxRange : CAMERA.minReach);
+        (isGun(live.gun)
+          ? gunStats(this.world.tuning, live.gun, live.roleId).range
+          : live.gun
+            ? t[live.gun]?.range
+            : undefined) ??
+        (weapon === 'grenade' || weapon === 'molotov'
+          ? this.world.tuning[weapon].maxRange
+          : CAMERA.minReach);
       const move = this.lastInput.move;
       const v = lookView({
         range,
-        look: CLASS_LOOK[live.roleId ?? 'rifleman'],
+        // A Sniper's pistol has no scope: no zoom.
+        look:
+          live.gun === 'pistol'
+            ? { ...classLook(live.roleId), maxZoom: 1 }
+            : classLook(live.roleId),
         still: move.x === 0 && move.y === 0,
         // (PHASE20) Any settled stance looks further and zooms its scope ([D160]).
         braced: !!live.steady,
@@ -814,182 +977,53 @@ export class BattleScene extends Phaser.Scene {
     return { x: pos.x + ahead.x, y: pos.y + ahead.y };
   }
 
+  /** Is this spawn's way in open (its supply gate open, its AA-guarded drop zone ours)? */
+  private arrivalOpen(spawn: SpawnPointDef): boolean {
+    const gate = spawn.transport?.gateId;
+    if (gate && !this.view.gates.some((g) => g.id === gate && g.open)) return false;
+    const capture = this.world.map.capturePoints?.find((cp) => cp.id === spawn.capturePointId);
+    return !(
+      capture?.antiAirTurrets &&
+      !this.view.capturePoints.some((cp) => cp.id === capture.id && cp.stage === 'ours')
+    );
+  }
+
   /** Draw arrivals before the simulation activates the soldier. */
   private updateRunners(driver: BattleSession['driver'], alpha: number): void {
-    const seen = new Set<string>();
-    const place = (
-      key: string,
-      team: 'live' | 'echo' | 'enemy',
-      spawn: SpawnPointDef,
-      progress: number,
-      roleId: RoleId = 'rifleman',
-      passenger?: number,
-      destination?: Vec2,
-      carrierKey = key,
-    ) => {
-      const gate = spawn.transport?.gateId;
-      if (gate && !this.view.gates.some((g) => g.id === gate && g.open)) return;
-      const capture = this.world.map.capturePoints?.find((cp) => cp.id === spawn.capturePointId);
-      if (
-        capture?.antiAirTurrets &&
-        !this.view.capturePoints.some((cp) => cp.id === capture.id && cp.stage === 'ours')
-      )
-        return;
-      const at = arrivalPose(spawn, roleId, progress, passenger, destination);
-      const mini = pilotMiniature(roleId, team);
-      const vehicle = vehicleMiniature(roleId, team, true);
-      const depth = team === 'live' ? DEPTH.live : DEPTH.echoes;
-      const diameter = this.world.tuning.soldier.spriteRadius * 2;
-      const layer = (
-        suffix: string,
-        asset: ImageKey,
-        rotation: number,
-        z: number,
-        size = diameter,
-        pos = at.pos,
-        opacity = 1,
-        owner = key,
-      ) => {
-        const id = `${owner}:${suffix}`;
-        seen.add(id);
-        let img = this.runners.get(id);
-        if (!img) {
-          img = this.add.image(0, 0, asset);
-          this.runners.set(id, img);
-        }
-        img
-          .setTexture(asset)
-          .setDepth(z)
-          .setScale(size / fitPx(asset))
-          .setPosition(pos.x, pos.y)
-          .setRotation(rotation)
-          .setAlpha(opacity);
-        return img;
-      };
-      if (at.transport && !seen.has(`${carrierKey}:transport`)) {
-        const { pos, facing, alpha, kind } = at.transport;
-        layer(
-          'transport',
-          kind === 'boat' ? 'arrival_boat' : 'arrival_truck',
-          facing,
-          DEPTH.vehicles,
-          kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength,
-          pos,
-          alpha,
-          carrierKey,
-        );
-      }
-      if (at.parachute) {
-        const { altitude, collapse } = at.parachute;
-        const size = diameter * ENTRANCE.parachuteDiameter;
-        const drift = ENTRANCE.parachuteDrift * altitude;
-        const canopy = { x: at.pos.x - drift, y: at.pos.y + drift * 0.3 };
-        const inflated = Math.max(0, 1 - collapse * 2.5);
-        if (inflated > 0) {
-          const shadowOffset = ENTRANCE.parachuteShadowOffset * altitude;
-          const shadow = { x: canopy.x + shadowOffset, y: canopy.y + shadowOffset * 0.7 };
-          layer(
-            'canopy-shadow',
-            'parachute_open',
-            at.facing,
-            DEPTH.decals,
-            size * (1 - altitude * 0.14),
-            shadow,
-            (0.23 - altitude * 0.11) * inflated,
-          )
-            .setTint(0x172013)
-            .setTintMode(Phaser.TintModes.FILL);
-          layer(
-            'canopy',
-            'parachute_open',
-            at.facing + altitude * 0.18,
-            depth + 0.2,
-            size * (1 + altitude * 0.26 - collapse * 0.3),
-            canopy,
-            inflated,
-          );
-        }
-        if (collapse > 0) {
-          const slide = size * 0.65 * collapse;
-          const fall = { x: at.pos.x - slide, y: at.pos.y + slide * 0.45 };
-          const alpha = Math.min(collapse * 2.5, (1 - collapse) * 4, 1);
-          layer(
-            'canopy-folded',
-            'parachute_folded',
-            at.facing + collapse * 0.55,
-            collapse < 0.5 ? depth + 0.2 : DEPTH.decals,
-            size * (0.89 - collapse * 0.18),
-            fall,
-            alpha,
-          );
-        }
-      }
-      if (!at.visible) return;
-      const drive = driveOf(this.world.tuning, roleId);
-      if (vehicle && drive) {
-        const size = vehicleArtSize(drive.bodyRadius, roleId);
-        layer(
-          'shadow',
-          vehicle.shadow,
-          0,
-          depth - 0.2,
-          (size * fitPx(vehicle.shadow)) / fitPx(vehicle.hull),
-        );
-        layer('figure', vehicle.hull, at.facing, depth, size);
-        if (vehicle.turret) layer('turret', vehicle.turret, at.facing, depth + 0.1, size);
-        return;
-      }
-      const figure = { x: at.pos.x, y: at.pos.y - at.height };
-      if (!mini) {
-        layer(
-          'figure',
-          team === 'live' ? 'soldier_live' : team === 'enemy' ? 'soldier_enemy' : 'soldier_echo',
-          at.facing,
-          depth,
-          diameter,
-          figure,
-        );
-        return;
-      }
-      layer('figure', mini, at.facing, depth, diameter * INFANTRY_FIGURE_SCALE, figure);
-    };
+    const sprites = this.runners;
+    if (!sprites) return;
+    sprites.begin();
+    const lead = this.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
+    // During the countdown, arrivals run on the countdown's clock: in the frozen pre-battle hold
+    // (a deploy at 0:00) the world stands at tick 0 but the boat still has to come in.
+    const mine = driver?.liveArrival?.() ?? null;
+    const left = driver?.countdown() ?? null;
+    const tick =
+      mine && left !== null && left > 0
+        ? Math.min(this.view.tick + alpha, mine.entryTick - left)
+        : this.view.tick + alpha;
+    sprites.rides(driver?.rides?.() ?? [], tick, lead);
     // The live soldier, until it exists.
     this.runnerPos = null;
-    const left = driver?.countdown() ?? null;
     const exists = this.worldRenderer.soldierRenderPos(this.liveId, alpha) !== null;
-    if (this.arrivalSpawn && !exists && left !== null && left > 0) {
+    const mineSp = mine && sprites.spawn(mine.spawnPointId);
+    if (mine && mineSp && !exists && left !== null && left > 0) {
+      const roleId = driver?.previewRoleId;
+      const dest = arrivalSpot(mineSp, mine.arrival, roleId).pos;
+      const at = ticketPose(mineSp, roleId, mine.arrival, tick, mine.entryTick, lead, dest);
+      this.runnerPos = at.pos;
+      sprites.place('live', 'live', mineSp, 0, roleId, undefined, undefined, 'live', at);
+    } else if (this.arrivalSpawn && !exists && left !== null && left > 0) {
       const progress = 1 - left / this.runTotal;
       const at = arrivalPose(this.arrivalSpawn, driver?.previewRoleId, progress);
       this.runnerPos = at.visible ? at.pos : (at.transport?.pos ?? at.pos);
-      place('live', 'live', this.arrivalSpawn, progress, driver?.previewRoleId);
+      sprites.place('live', 'live', this.arrivalSpawn, progress, driver?.previewRoleId);
     } else if (exists) {
       this.arrivalSpawn = null;
     }
     // Echoes about to spawn.
-    const lead = this.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
-    const tick = this.view.tick + alpha;
-    for (const a of driver?.arrivals?.() ?? []) {
-      const ahead = a.spawnTick - tick;
-      if (ahead <= 0 || ahead > lead) continue;
-      const sp = this.world.map.spawnPoints.find((s) => s.id === a.spawnPointId);
-      if (!sp) continue;
-      place(
-        a.id,
-        a.team ?? 'echo',
-        sp,
-        1 - ahead / lead,
-        a.roleId,
-        a.passenger,
-        a.position,
-        `${sp.id}:${a.spawnTick}`,
-      );
-    }
-    for (const [key, img] of this.runners) {
-      if (!seen.has(key)) {
-        img.destroy();
-        this.runners.delete(key);
-      }
-    }
+    sprites.pending(driver?.arrivals?.() ?? [], tick, lead);
+    sprites.end();
   }
 
   /** Lead-in preview: a ghost arrow for the movement being held ([D5]). */

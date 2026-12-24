@@ -8,6 +8,11 @@
  *   finger fires.
  * - Fire: another finger (tap mode), or the pushed aim stick. Interact: the interact button, shown only
  *   while a lever is in reach.
+ * - (#79) Twin sticks (the default): a floating aim stick bottom right (inner ring aims, outer
+ *   fires, a tap fires at the auto-aim target, letting go hands back to auto-aim); throw buttons
+ *   (drag to aim a throw, release to throw; tap: at the target or along the last throw); the
+ *   scope toggle (settles the soldier, then dragging the field moves the reticle and a tap fires).
+ *   Sprint and fire: the one started last wins.
  * Usually wrapped in `AutoAimInput`, which overrides the aim when it has a target.
  */
 import type { Tuning } from '../../content/tuning';
@@ -15,7 +20,28 @@ import type { Vec2 } from '../../sim/core/vec';
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { WorldView } from '../../sim/view';
 import type { TouchControls } from '../../ui/touch/touch-controls';
-import type { InputSource } from './input-source';
+import type { CameraHint, InputSource } from './input-source';
+import { str } from '../../content/strings';
+import { baseRole } from '../../content/roles';
+import { gunStats, isGun } from '../../content/gun-stats';
+import {
+  PRECISION_ROLES,
+  TAP_BURST,
+  throwablesOf,
+  TWIN,
+  type ThrowableDef,
+} from '../../content/touch';
+import type { RoleId } from '../../contracts/mission';
+import { autoAimRange } from './auto-aim';
+import {
+  aimRing,
+  burstTicks,
+  dragReticle,
+  SprintFireOrder,
+  tapThrowOffset,
+  throwCooldown,
+  throwOffset,
+} from './twin-aim';
 
 /** Aim stick pushed this far (0..1) also fires. */
 export const AIM_FIRE = 0.6;
@@ -31,6 +57,19 @@ export class TouchInput implements InputSource {
   private view: WorldView | null = null;
   /** (PHASE20) Settled into a stance last view (so a new one turns the reticle across cover). */
   private wasSteady = false;
+  /** (#79) Twin sticks: auto-aim yields this tick (the aim stick, a throw drag, the scope). */
+  private manual = false;
+  private readonly order = new SprintFireOrder();
+  /** Last throw, as an offset from the thrower (the tap fallback). */
+  private lastThrow: Vec2 | null = null;
+  /** Throw drag in progress: where it would land (offset from the soldier), for the camera. */
+  private throwAim: Vec2 | null = null;
+  /** …and how far that one goes. */
+  private throwRange = 0;
+  private scoped = false;
+  /** Ticks of trigger left from tapping the aim stick (a burst). */
+  private burstLeft = 0;
+  private reticle: Vec2 | null = null;
 
   constructor(
     private readonly controls: TouchControls,
@@ -38,16 +77,40 @@ export class TouchInput implements InputSource {
       tuning: Tuning;
       /** (PHASE12-d) Screen (client px) → world, for tap-to-aim. */
       toWorld?: (clientX: number, clientY: number) => Vec2 | null;
+      /** (#79) Twin sticks. */
+      twin?: boolean;
+      /** (#79) The auto-aim target, if the source is wrapped in auto-aim (tap-to-throw). */
+      autoTarget?: () => Vec2 | null;
+      /**
+       * The older one-finger schemes: walking lets go of cover here, where the stance icon is no
+       * way out ([D160]): with auto stance (it ignores the icon) and in the HQ (signs hide it).
+       * Twin sticks always can.
+       */
+      walksOff?: () => boolean;
     },
   ) {}
 
   /** (PHASE12-d) Aiming by hand (a finger on the field): auto-aim yields. */
   manualAim(): boolean {
+    if (this.opts.twin) return this.manual;
     return this.controls.tap !== null;
   }
 
+  /** (#79) Scope mode is on (the battle scene draws the scope's cone). */
+  get scope(): boolean {
+    return this.scoped;
+  }
+
+  /** (#79) Dragging a throw: the camera zooms out round the soldier to show the throw range. */
+  cameraHint(): CameraHint | null {
+    if (this.throwAim) return { fitRange: this.throwRange * TWIN.throwViewShare };
+    return null;
+  }
+
   read(soldierPos: Vec2): SoldierInput {
+    if (this.opts.twin) return this.readTwin(soldierPos);
     const c = this.controls;
+    const move = this.walk();
     this.lastPos = soldierPos;
     const a = c.aim;
     const aLen = a ? Math.hypot(a.x, a.y) : 0;
@@ -64,15 +127,13 @@ export class TouchInput implements InputSource {
     } else if (aLen > 0.2 && a) {
       this.aim = Math.atan2(a.y, a.x);
       this.aimDistance = Math.max(60, aLen * this.opts.tuning.grenade.maxRange);
-    } else if (Math.hypot(c.move.x, c.move.y) > 0.3) {
-      this.aim = Math.atan2(c.move.y, c.move.x);
+    } else if (Math.hypot(move.x, move.y) > 0.3) {
+      this.aim = Math.atan2(move.y, move.x);
       this.aimDistance = DEFAULT_AIM_DISTANCE;
     }
     this.updateInteract(soldierPos);
-    // (PHASE20) Braced or deployed, a soldier doesn't walk ([D160]).
-    const still = this.holdsStill();
     return {
-      move: still ? { x: 0, y: 0 } : { x: c.move.x, y: c.move.y },
+      move,
       aim: this.aim,
       aimDistance: this.aimDistance,
       fire: c.fireHeld || aLen >= AIM_FIRE,
@@ -81,8 +142,172 @@ export class TouchInput implements InputSource {
     };
   }
 
+  /** (#79) The twin-stick scheme. */
+  private readTwin(me: Vec2): SoldierInput {
+    const c = this.controls;
+    this.lastPos = me;
+    const live = this.liveSoldier();
+    const tuning = this.opts.tuning;
+    let stance = false;
+    // The scope toggle: settle (prone / set up) on the way in; stand on the
+    // way out so the normal controls work again.
+    if (c.scopeLatch.consume() && live) {
+      const lo = live.loadout;
+      this.scoped = !this.scoped;
+      if (this.scoped) {
+        if (lo?.stance === 'standing' || lo?.stance === 'sprinting') stance = true;
+        this.reticle = this.pointerWorld() ?? { x: me.x, y: me.y - 220 };
+      } else if (
+        lo &&
+        (lo.stance === 'prone' || lo.stance === 'deployed' || lo.stance === 'braced')
+      ) {
+        stance = true;
+      }
+      c.setScopeMode(this.scoped);
+    }
+    let fire: boolean;
+    let gear: 'frag' | 'molotov' | undefined;
+    let move = this.walk();
+    let sprint = c.sprintHeld;
+    this.manual = false;
+    if (this.scoped) {
+      // Drag the field: the reticle moves; tap: fire at it. No walking.
+      this.manual = true;
+      move = { x: 0, y: 0 };
+      sprint = false;
+      const d = c.consumeScopeDrag();
+      const k = this.pxToWorld() * TWIN.scopeDragGain;
+      const r = this.reticle ?? { x: me.x, y: me.y - 220 };
+      this.reticle = dragReticle(r, me, { x: d.x * k, y: d.y * k }, this.scopeRange());
+      this.aim = Math.atan2(this.reticle.y - me.y, this.reticle.x - me.x);
+      this.aimDistance = Math.max(30, Math.hypot(this.reticle.x - me.x, this.reticle.y - me.y));
+      fire = c.scopeTapLatch.consume();
+    } else {
+      const a = c.aim;
+      const len = a ? Math.hypot(a.x, a.y) : 0;
+      const ring = aimRing(len);
+      const reach = live ? autoAimRange(tuning, live.roleId, live.gun) : 520;
+      if (a && ring !== 'none') {
+        this.aim = Math.atan2(a.y, a.x);
+        this.aimDistance = Math.max(60, len * reach * TWIN.aimReachShare);
+      } else if (!a && Math.hypot(move.x, move.y) > 0.3) {
+        this.aim = Math.atan2(move.y, move.x);
+        this.aimDistance = DEFAULT_AIM_DISTANCE;
+      }
+      // Only a push past the dead centre aims by hand: a tap keeps auto-aim's target.
+      if (a && ring !== 'none') this.manual = true;
+      fire = ring === 'outer';
+      c.setAimFiring(fire);
+      // A tap on the aim stick: one shot (automatic guns: a burst), auto-aim picks the target.
+      // Another tap mid-burst adds a burst, so quick taps keep the gun going.
+      if (c.aimTapLatch.consume()) this.burstLeft += this.tapBurstTicks(live?.gun);
+      if (this.burstLeft > 0) {
+        this.burstLeft--;
+        if (!a || ring === 'none') {
+          fire = true;
+          this.manual = false;
+        }
+      }
+      const thrown = this.throwing(me, live?.roleId);
+      if (thrown) {
+        if (thrown.def.gear) gear = thrown.fire ? thrown.def.gear : undefined;
+        else fire = fire || thrown.fire;
+        if (thrown.offset) {
+          this.manual = true;
+          this.aim = Math.atan2(thrown.offset.y, thrown.offset.x);
+          this.aimDistance = Math.max(30, Math.hypot(thrown.offset.x, thrown.offset.y));
+        }
+      }
+    }
+    // Sprinting and firing: the most recent wins.
+    const sf = this.order.resolve(sprint, fire);
+    this.updateInteract(me);
+    return {
+      move,
+      aim: this.aim,
+      aimDistance: this.aimDistance,
+      fire: sf.fire,
+      interact: c.interactLatch.consume(),
+      ...(sf.sprint ? { sprint: true } : {}),
+      ...(stance ? { stance: true } : {}),
+      ...(gear ? { [gear]: true } : {}),
+    };
+  }
+
+  /**
+   * (#79) The throw buttons this tick: a drag aims (shown, not thrown), a release or tap throws.
+   * Returns the aim offset to use (drag/throw) and whether to fire.
+   */
+  private throwing(
+    me: Vec2,
+    roleId: RoleId | undefined,
+  ): { def: ThrowableDef; offset: Vec2 | null; fire: boolean } | null {
+    const c = this.controls;
+    const k = this.pxToWorld();
+    const next = c.throws.shift();
+    const id = next?.id ?? c.throwDrag?.id;
+    const def = throwablesOf(roleId).find((t) => t.id === id);
+    this.throwRange = def ? this.opts.tuning[def.weapon].maxRange : 0;
+    if (!def) {
+      this.throwAim = null;
+      return null;
+    }
+    const max = this.throwRange;
+    if (next) {
+      this.throwAim = null;
+      const off =
+        next.drag !== null
+          ? throwOffset(next.drag, k, max)
+          : tapThrowOffset(
+              me,
+              this.opts.autoTarget?.() ?? null,
+              this.lastThrow,
+              max,
+              this.liveSoldier()?.facing,
+              TWIN.throwFacingShare,
+            );
+      if (!off) return null; // no target and nothing thrown before: nowhere to throw
+      this.lastThrow = off;
+      return { def, offset: off, fire: true };
+    }
+    if (c.throwDrag) {
+      this.throwAim = throwOffset(c.throwDrag.drag, k, max);
+      return { def, offset: this.throwAim, fire: false };
+    }
+    this.throwAim = null;
+    return null;
+  }
+
+  /** How long one tap holds the trigger for the gun in hand. */
+  private tapBurstTicks(gun: string | undefined): number {
+    const shots = (gun && TAP_BURST[gun as keyof typeof TAP_BURST]) || 1;
+    const seconds = isGun(gun)
+      ? gunStats(this.opts.tuning, gun, this.liveSoldier()?.roleId).cooldownSeconds
+      : 0;
+    return burstTicks(shots, seconds);
+  }
+
+  /** World units per client px at the camera's current zoom. */
+  private pxToWorld(): number {
+    const a = this.opts.toWorld?.(0, 0);
+    const b = this.opts.toWorld?.(100, 0);
+    return a && b ? Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y) / 100) : 1;
+  }
+
+  /** How far the scope's reticle may go: the Mortar's lob, else the gun's reach (and a bit). */
+  private scopeRange(): number {
+    const live = this.liveSoldier();
+    const t = this.opts.tuning;
+    if (baseRole(live?.roleId) === 'mortar') return t.mortar.maxRange;
+    return live ? autoAimRange(t, live.roleId, live.gun) * 1.2 : 600;
+  }
+
   /** The reticle sits along the aim, at the aim distance. */
   pointerWorld(): Vec2 | null {
+    if (this.scoped && this.reticle) return this.reticle;
+    if (this.throwAim && this.lastPos) {
+      return { x: this.lastPos.x + this.throwAim.x, y: this.lastPos.y + this.throwAim.y };
+    }
     if (!this.lastPos) return null;
     return {
       x: this.lastPos.x + Math.cos(this.aim) * this.aimDistance,
@@ -93,7 +318,11 @@ export class TouchInput implements InputSource {
   observe(view: WorldView): void {
     this.view = view;
     const live = this.liveSoldier();
-    this.controls.setAimOnly(this.holdsStill());
+    if (this.opts.twin) {
+      this.observeTwin(live);
+      return;
+    }
+    this.controls.setAimOnly(this.onCover() && !this.canWalkOff());
     // (PHASE20) Just braced on cover: the reticle swings across it, where you'd be shooting.
     const steady = !!live?.steady;
     if (steady && !this.wasSteady && live?.braceAim !== undefined) {
@@ -103,10 +332,49 @@ export class TouchInput implements InputSource {
     this.wasSteady = steady;
   }
 
-  /** Braced on cover or deployed (settling too): no walking. */
-  private holdsStill(): boolean {
+  /** (#79) Show the class's throw buttons and scope toggle; cooldowns on the buttons. */
+  private observeTwin(live: ReturnType<TouchInput['liveSoldier']>): void {
+    const c = this.controls;
+    c.setAimOnly(false);
+    const role = live?.alive ? (live.roleId ?? 'rifleman') : undefined;
+    const throwables = role ? throwablesOf(role) : [];
+    c.setThrowables(throwables.map((t) => ({ id: t.id, icon: t.icon, label: str(t.labelKey) })));
+    for (const t of throwables) {
+      const lo = live?.loadout;
+      const left = t.gear ? lo?.[t.gear] : lo?.weapon === t.weapon ? lo.cooldown : undefined;
+      c.setThrowCooldown(t.id, left ? throwCooldown(left) : 0);
+    }
+    // The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob.
+    const precise =
+      !!role &&
+      PRECISION_ROLES.includes(baseRole(role)) &&
+      (baseRole(role) !== 'sniper' || live?.loadout?.weapon === 'sniper');
+    c.setScopeAvailable(precise);
+    if (!precise && this.scoped) {
+      this.scoped = false;
+      c.setScopeMode(false);
+    }
+  }
+
+  /**
+   * The move stick, as walking. Braced or deployed, only a real push counts (it lets go of the
+   * cover); a slight tilt neither walks nor turns the soldier, which would drop the brace too.
+   */
+  private walk(): Vec2 {
+    const { x, y } = this.controls.move;
+    const holds = this.onCover() && (!this.canWalkOff() || Math.hypot(x, y) < TWIN.walkOffTilt);
+    return holds ? { x: 0, y: 0 } : { x, y };
+  }
+
+  /** Braced on cover or deployed (settling too). */
+  private onCover(): boolean {
     const st = this.liveSoldier()?.loadout?.stance;
     return st === 'braced' || st === 'deployed';
+  }
+
+  /** Twin sticks always; the older schemes only where the stance icon is no way out. */
+  private canWalkOff(): boolean {
+    return !!this.opts.twin || !!this.opts.walksOff?.();
   }
 
   private liveSoldier() {
@@ -115,6 +383,7 @@ export class TouchInput implements InputSource {
 
   destroy(): void {
     this.controls.setInteractVisible(false);
+    if (this.opts.twin) this.controls.resetGestures();
   }
 
   private updateInteract(p: Vec2): void {

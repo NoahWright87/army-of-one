@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_BLOCKS } from '../../content/blocks';
 import { BLOCK_CELLS } from '../../content/ground';
-import { BLOCK_TUNING } from '../../content/tuning';
+import { BLOCK_TUNING, DEFAULT_TUNING } from '../../content/tuning';
 import { createRng } from '../../sim/core/rng';
+import { movementSolids } from '../../sim/entities/soldier';
+import { circleOverlapsRect } from '../../sim/world/collision';
 import { validateMap } from '../../sim/world/map';
 import { newBlock, type BlockDef } from '../block';
 import { edgesMatch, sideProfiles } from '../edges';
@@ -20,7 +22,7 @@ describe('generateWorld ([D101], [D102])', () => {
     const a = generateWorld(OFFICIAL_BLOCKS, { seed: 4 });
     expect(key(generateWorld(OFFICIAL_BLOCKS, { seed: 4 }))).toBe(key(a));
     expect(key(generateWorld(OFFICIAL_BLOCKS, { seed: 5 }))).not.toBe(key(a));
-  });
+  }, 20_000); // whole worlds: slower on CI
 
   it('grows from the HQ (top row) and the start (bottom row), and carves every block into one level', () => {
     for (let seed = 1; seed <= 6; seed++) {
@@ -58,8 +60,11 @@ describe('generateWorld ([D101], [D102])', () => {
         const up = w.grid[r - 1]?.[c];
         const left = row[c - 1];
         // A seam between two blocks that both fitted exactly must match.
-        if (up?.fit === 'exact') expect(edgesMatch(g.edges.n, up.edges.s)).toBe(true);
-        if (left?.fit === 'exact') expect(edgesMatch(g.edges.w, left.edges.e)).toBe(true);
+        // (Not the seams inside one big block.)
+        const same = (o?: typeof g) => !!g.big && g.big.id === o?.big?.id;
+        if (up?.fit === 'exact' && !same(up)) expect(edgesMatch(g.edges.n, up.edges.s)).toBe(true);
+        if (left?.fit === 'exact' && !same(left))
+          expect(edgesMatch(g.edges.w, left.edges.e)).toBe(true);
       }),
     );
   });
@@ -103,13 +108,12 @@ describe('generateWorld ([D101], [D102])', () => {
     }
   });
 
-  it('entries have a run-in path from outside the level ([D112])', () => {
+  it('every entry and exit spawn says how reinforcements arrive ([D210])', () => {
     const w = generateWorld(OFFICIAL_BLOCKS, { seed: 7 });
     const m = worldLevelMap(w, 0, { id: 'x', nameKey: 'x' }).map;
-    for (const s of m.spawnPoints.filter((sp) => sp.kind === 'initial')) {
-      expect(s.approach!.length).toBeGreaterThan(2);
-      expect(s.approach!.at(-1)).toEqual(s.position);
-    }
+    const ways = m.spawnPoints.filter((sp) => /^(entry|exit-spawn)-/.test(sp.id));
+    expect(ways.length).toBeGreaterThan(0);
+    for (const s of ways) expect(s.arrival?.kind).toBeDefined();
   });
 
   it('budgets rise from the first levels to the base', () => {
@@ -258,7 +262,10 @@ describe('carving by terrain ([D107]–[D110])', () => {
     const before = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x' });
     const held = new Set([
       next,
-      ...w.crossings.filter((c) => c.b === lv.index && c.a >= 0).map((c) => c.a),
+      // Every neighbour met earlier, whichever way round the crossing is written.
+      ...w.crossings
+        .flatMap((c) => (c.a === lv.index ? [c.b] : c.b === lv.index ? [c.a] : []))
+        .filter((o) => o >= 0 && o < lv.index),
     ]);
     const after = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x', held });
     expect(after.entries.length).toBeGreaterThan(before.entries.length);
@@ -267,7 +274,9 @@ describe('carving by terrain ([D107]–[D110])', () => {
 });
 
 describe('islands, pockets, exit spawns ([D108], [D111])', () => {
-  const w = generateWorld(OFFICIAL_BLOCKS, { seed: 774454002 });
+  // The blocks this seed was found with: a bigger pool grows another board.
+  const starters = OFFICIAL_BLOCKS.filter((b) => b.id.startsWith('starter-'));
+  const w = generateWorld(starters, { seed: 774454002 });
 
   it('a walled yard entered from the start edge belongs to a level', () => {
     // Seed 774454002: a base yard on the south edge, walled off from both neighbours.
@@ -397,3 +406,23 @@ describe('entrances and capture points (PHASE23, [D171], [D172])', () => {
     expect(kept).toBeGreaterThan(0);
   });
 });
+
+it.each([
+  [93544281, 0, 410],
+  [111777668, 1, 379],
+])(
+  'keeps captured forward arrivals clear of water and rock for campaign seed %s',
+  (seed, level, budget) => {
+    const world = generateWorld(OFFICIAL_BLOCKS, { seed });
+    const { map } = worldLevelMap(world, level, { id: 'x', nameKey: 'x', budget });
+    const solids = movementSolids(map);
+    for (const point of map.spawnPoints.filter((spawn) => spawn.kind === 'capture')) {
+      expect(
+        solids.some((rect) =>
+          circleOverlapsRect(point.position, DEFAULT_TUNING.soldier.wallRadius, rect),
+        ),
+        point.id,
+      ).toBe(false);
+    }
+  },
+);

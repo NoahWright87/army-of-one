@@ -153,7 +153,11 @@ describe('enemy squads ([D44])', () => {
 
   it('retreats when badly outnumbered', () => {
     const w = createWorld(
-      squadMap([guard('sq', [{ position: { x: 600, y: 500 } }], { fallback: { x: 900, y: 500 } })]),
+      squadMap([
+        guard('sq', [{ position: { x: 600, y: 500 }, facing: Math.PI }], {
+          fallback: { x: 900, y: 500 },
+        }),
+      ]),
       T,
     );
     for (let i = 0; i < 4; i++)

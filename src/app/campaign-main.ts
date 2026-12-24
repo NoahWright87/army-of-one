@@ -2,11 +2,14 @@
  * (PHASE13-d, PHASE14) `?scene=campaign`: the campaign map ([D106], [D122]). No Phaser. Starts a
  * campaign if there's none (a random seed); Attack makes a level the active one and opens its
  * battle (`from=campaign`); while it's active, Resume is the only way in. Winning it brings you
- * back here with the level taken and its money, survivors and unlocks carried over (app/main.ts).
+ * back here with the level taken and its money and survivors carried over (app/main.ts).
  */
 import { BLOCK_TUNING, CAMPAIGN_CAMERA, DEFAULT_TUNING } from '../content/tuning';
 import { worldLevelOrigin } from '../gen/region';
+import { rosterOf } from '../content/roles';
 import { str } from '../content/strings';
+import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
+import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import {
   attackable,
   campaignBudget,
@@ -19,16 +22,16 @@ import {
   heldSet,
   hqLevel,
   levelTags,
-  openRoles,
+  levelGraph,
   withDifficulty,
-  buyRole,
-  lockedRoles,
-  roleTechCost,
+  campaignLoadouts,
+  loadoutsOpen,
   type CampaignState,
 } from '../gen/campaign';
 import { parseWorldMissionId, worldMissionId } from '../gen/mission-id';
 import { worldLevelMap } from '../gen/world';
 import { CampaignView } from '../ui/campaign/campaign-view';
+import { soldierSettingDefs } from '../ui/settings/display-settings';
 import { SEED_TAG_SETTING, seedTagSettingDef, showSeedTag } from '../ui/hud/seed-tag';
 import { SettingsStore } from '../ui/settings/registry';
 import { buildInfo } from './build-info';
@@ -44,7 +47,10 @@ import {
 } from './campaign-storage';
 
 import { partyCode, partyRoom } from './multiplayer/room';
+import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
 import { el, setText } from '../ui/dom';
+import { openLoadouts } from '../ui/loadout/loadout-screen';
+import { readLoadouts, writeLoadouts } from './loadout-storage';
 import { animate, CampaignFlight } from './campaign-flight';
 import type { CampaignBattleFrame } from './campaign-frame';
 
@@ -56,7 +62,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   let state: CampaignState = readCampaign() ?? createCampaign();
   // The seed tag (F2 → Debug): which campaign is this? On by default in preview builds.
   const settings = new SettingsStore(browserStorage(), SETTINGS_STORAGE_KEY);
-  settings.register([seedTagSettingDef(buildInfo().preview)]);
+  settings.register([seedTagSettingDef(buildInfo().preview), ...soldierSettingDefs()]);
   const applySeedTag = () =>
     showSeedTag(
       settings.get(SEED_TAG_SETTING) === true
@@ -66,6 +72,8 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   applySeedTag();
 
   let frame: CampaignBattleFrame | null = null;
+  let autopilot = partyAutopilots().primary;
+  let nextAttack: ReturnType<typeof setTimeout> | undefined;
   const party = partyCode() ? partyRoom() : null;
   let teammateOnMap = false;
   const status = el('div');
@@ -85,6 +93,12 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   mapUrl.hash = '';
 
   const view = new CampaignView(host, {
+    tuneAutopilot: () => {
+      clearTimeout(nextAttack);
+      openAutopilotTuning(host, readAutopilotTuning(), writeAutopilotTuning, () => {
+        if (autopilot && !frame) nextAttack = setTimeout(advance, readAutopilotTuning().mapMs);
+      });
+    },
     levelInfo: (index) => {
       const world = campaignWorld(state);
       const budget =
@@ -99,27 +113,41 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       return { budget, enemies };
     },
     attack: (index) => {
-      if (frame || (party && (party.seat !== 'host' || !teammateOnMap || !party.paired))) return;
-      const url = prepareCampaignBattle(state, index);
-      if (!url) return;
-      if (party) {
-        url.searchParams.set('partyBattle', crypto.randomUUID());
-        party.send('campaign', 'battle', { query: url.search, state: readCampaign() });
-      }
-      enterBattle(url, true);
+      if (autopilot) advance();
+      else attack(index);
+    },
+    setAutopilot: (enabled) => {
+      autopilot = enabled;
+      if (!enabled) clearTimeout(nextAttack);
+      status.hidden = true;
+      show(true);
     },
     newCampaign: () => {
       if (party?.seat === 'guest') return;
+      clearTimeout(nextAttack);
+      autopilot = partyAutopilots().primary;
+      if (!party) status.hidden = true;
       // The same block set as the campaign before.
       state = createCampaign(state.blockSet);
       show();
     },
     menu: openMainMenu,
-    buyRole: (r) => {
-      if (party?.seat === 'guest') return;
-      state = buyRole(state, r);
-      writeCampaign(state);
-      show();
+    openLoadouts: (at) => {
+      const locked = !loadoutsOpen(state);
+      if (!locked && party?.seat === 'guest') return; // the host's loadouts are the campaign's
+      clearTimeout(nextAttack);
+      openLoadouts(host, {
+        set: locked ? campaignLoadouts(state) : readLoadouts(),
+        locked,
+        settings,
+        ...(at ? { at } : {}),
+        onChange: writeLoadouts,
+        onClose: () => {
+          show(true);
+          if (autopilot && !frame && state.taken.length > 0)
+            nextAttack = setTimeout(advance, readAutopilotTuning().mapMs);
+        },
+      });
     },
     setDifficulty: (d) => {
       if (party?.seat === 'guest') return;
@@ -135,6 +163,41 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     },
   });
 
+  function attack(index: number): void {
+    if (frame || (party && (party.seat !== 'host' || !teammateOnMap || !party.paired))) return;
+    const url = prepareCampaignBattle(state, index);
+    if (!url) return;
+    if (party) {
+      url.searchParams.set('partyBattle', crypto.randomUUID());
+      url.searchParams.set('partyBots', String(autopilotCount(partyAutopilots().count, 2)));
+      party.send('campaign', 'battle', { query: url.search, state: readCampaign() });
+    }
+    enterBattle(url, true);
+  }
+
+  function advance(): void {
+    clearTimeout(nextAttack);
+    if (!autopilot || frame || party?.seat === 'guest') return;
+    const world = campaignWorld(state);
+    if (campaignWon(world, state)) return;
+    const choices = attackable(world, state);
+    const index = levelGraph(world).route.find((level) => choices.includes(level)) ?? choices[0];
+    if (index === undefined) {
+      autopilot = false;
+      status.hidden = false;
+      setText(
+        status,
+        str('campaign.autopilotStopped', {
+          mission: String(state.seed),
+          reason: str('campaign.autopilotNoAttack'),
+        }),
+      );
+      show(true);
+      return;
+    }
+    attack(index);
+  }
+
   function show(keepScroll = false): void {
     const world = campaignWorld(state);
     const savedMissions = new Map(
@@ -143,6 +206,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     if (state.active) savedMissions.set(state.active.level, state.active.missionId);
     view.show(
       {
+        ...(party?.seat !== 'guest' ? { autopilot } : {}),
         world,
         weather: world.levels.map(({ index, conditions }) => {
           const saved = parseWorldMissionId(savedMissions.get(index) ?? '');
@@ -160,11 +224,10 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
           money: state.money,
           income: DEFAULT_TUNING.economy.baseIncomePerSecond + state.incomeBonus,
           reserves: state.reserves,
-          roles: openRoles(state),
+          roles: rosterOf(loadoutsOpen(state) ? readLoadouts() : campaignLoadouts(state)),
         },
         tags: levelTags(world),
-        tech: state.tech,
-        roleCosts: Object.fromEntries(lockedRoles().map((r) => [r, roleTechCost(r)])),
+        loadoutsShut: party?.seat === 'guest' && loadoutsOpen(state),
         difficulty: state.difficulty,
         difficultyOpen: difficultyOpen(state),
         blocks: {
@@ -191,6 +254,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     let failed = false;
     let flight: CampaignFlight | null = null;
     const battle = document.createElement('iframe') as CampaignBattleFrame;
+    const takenBeforeBattle = state.taken.length;
     battle.title = str('map.world.name');
     battle.style.cssText =
       'position:fixed;inset:0;width:100%;height:100%;z-index:21;border:0;opacity:0';
@@ -199,7 +263,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     party?.send('campaign', 'away');
     refreshParty();
     view.setInteractive(false);
-    const canFlyIn = flyIn && !mission.turns;
+    const canFlyIn = flyIn;
     view.setLoading(flyIn);
     if (canFlyIn) flight = new CampaignFlight(view.captureBoard(), host);
     // The first crossing estimates the opening camera while the battle renderer starts.
@@ -241,6 +305,15 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       show(true);
     };
     battle.campaign = {
+      ...(autopilot
+        ? {
+            autopilot: {
+              stop: () => {
+                autopilot = false;
+              },
+            },
+          }
+        : {}),
       ready: (projection, resume) => {
         if (entered) return;
         entered = true;
@@ -270,7 +343,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
         void (async () => {
           state = readCampaign() ?? state;
           show(true);
-          if (projection && !mission.turns) {
+          if (projection) {
             flight = new CampaignFlight(view.captureBoard(), host);
             flight.register(projection);
             await Promise.all([flight.move(target(), battle, false), save]);
@@ -284,9 +357,13 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
           cleanup();
           if (flyIn) history.back();
           else history.replaceState(null, '', mapUrl);
+          if (autopilot && state.taken.length > takenBeforeBattle) {
+            nextAttack = setTimeout(advance, readAutopilotTuning().mapMs);
+          }
         })();
       },
       failed: () => {
+        autopilot = false;
         failed = true;
         entered = true;
         flight?.remove();
@@ -305,8 +382,9 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     window.addEventListener('popstate', cleanup);
   }
 
+  status.hidden = true;
+  host.append(status);
   if (party) {
-    host.append(status);
     const unsubscribe = party.subscribe(({ scope, type, data }) => {
       if (scope !== 'campaign') return;
       if (type === 'here' || type === 'ack') {

@@ -1,20 +1,18 @@
+import { baseRole, hasGear } from '../../content/roles';
+import { parseKit, vehicleOf } from '../../content/loadouts';
 import { DEFAULT_TUNING, type Tuning } from '../../content/tuning';
 import { hash01 } from '../core/hash';
 import { POSITION_QUANTUM } from '../../contracts/quantize';
 import { secondsToTicks, type Tick } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
 import { teamOf, type SoldierState } from '../entities/soldier';
-import type { RoleId } from '../../contracts/mission';
+import type { BaseRoleId, RoleId } from '../../contracts/mission';
 import { soldierIndex } from '../soldier-index';
 import type { World } from '../state';
 import { rayCircle, rayRect } from './collision';
-import {
-  atmosphericTransmission,
-  canSeeUnderRoof,
-  roofAt,
-  weatherSight,
-  type Atmosphere,
-} from './atmosphere';
+import { fireScapeOf } from './fire-state';
+import { bushLeftBetween, isBurnt, type FireScape } from './fire-view';
+import { atmosphericTransmission, roofAt, weatherSight, type Atmosphere } from './atmosphere';
 import { rectContains, type ConcealmentArea, type Rect } from './map';
 
 export interface SmokeCloud extends Vec2 {
@@ -63,9 +61,11 @@ export function trenchExitDistance(
   return exit;
 }
 
-export function markFired(world: World, by: string): void {
+export function markFired(world: World, by: string, flash = true): void {
   const soldier = soldierIndex(world.state.soldiers).get(by);
-  if (soldier) soldier.lastFiredTick = world.state.tick;
+  if (!soldier) return;
+  soldier.lastFiredTick = world.state.tick;
+  if (flash) soldier.lastFlashTick = world.state.tick;
 }
 
 export function addSmoke(world: World, id: string, at: Vec2, blastRadius: number): void {
@@ -119,7 +119,7 @@ export function onRaisedGround(world: World, p: Vec2): boolean {
 export function obscuredShare(world: World, s: SoldierState): number {
   const t = world.tuning.concealment;
   let share = 1;
-  if (!s.drive) {
+  if (!s.drive && !isBurnt(fireScapeOf(world), s)) {
     for (const area of world.map.concealment ?? []) {
       if (area.kind !== 'bush') continue;
       const depth = depthInRect(s, area.rect);
@@ -143,14 +143,20 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   let visibility = onRaisedGround(world, s) ? world.tuning.ladder.visibility : 1;
   // (PHASE21) Lying prone is a little harder to see ([D161]); bracing against cover isn't.
   if (s.settled === 'prone') visibility *= t.proneVisibility;
+  // (PHASE27, [D229]) A ghillie suit.
+  const kit = parseKit(s.roleId);
+  if (kit) visibility *= world.tuning.loadout.armor[kit.armor].visibility;
   // (2026-12, [D197]) Vehicles are big: seen from further away.
   if (s.drive)
-    visibility *= s.roleId === 'tank' ? t.vehicleVisibility.tank : t.vehicleVisibility.truck;
+    visibility *=
+      vehicleOf(s.roleId) === 'tank' ? t.vehicleVisibility.tank : t.vehicleVisibility.truck;
   visibility = hiddenAt(world, s, !s.drive, visibility);
-  const age = world.state.tick - (s.lastFiredTick ?? -Infinity);
+  const age = world.state.tick - (s.lastFlashTick ?? -Infinity);
   const revealTicks = secondsToTicks(t.firingSeconds);
   if (age < revealTicks) visibility += t.firingBonus * (1 - age / revealTicks);
   if (s.sprinting) visibility += t.sprintBonus;
+  // (PHASE26) A soldier on fire is hard to miss.
+  if (s.burning) visibility += world.tuning.fire.soldier.visibilityBonus * s.burning;
   return Math.max(t.minVisibility, visibility);
 }
 
@@ -169,6 +175,7 @@ function hiddenAt(world: World, p: Vec2, onFoot: boolean, visibility: number): n
   const t = world.tuning.concealment;
   if (onFoot) {
     if (trenchAt(world.map.concealment, p)) visibility *= t.trench.visibility;
+    const burnt = isBurnt(fireScapeOf(world), p); // (PHASE26) nothing left to hide in
     for (const area of world.map.concealment ?? []) {
       const depth = depthInRect(p, area.rect);
       if (depth < 0) continue;
@@ -176,7 +183,7 @@ function hiddenAt(world: World, p: Vec2, onFoot: boolean, visibility: number): n
         visibility *= t.outcrop.visibility;
         continue;
       }
-      if (area.kind !== 'bush') continue;
+      if (area.kind !== 'bush' || burnt) continue;
       const fullDepth = Math.min(t.bush.entryDepth, area.rect.w / 2, area.rect.h / 2);
       const share = fullDepth > 0 ? Math.min(1, depth / fullDepth) : 1;
       visibility *= 1 - share * (1 - t.bush.visibility);
@@ -197,13 +204,20 @@ export interface SightSettings {
   mistAttenuation: number;
   fogAttenuation: number;
   /** (PHASE24, [D188]) Concealment piercing by observer role (`tuning.concealment.pierce`). */
-  pierce?: Partial<Record<RoleId, number>>;
+  pierce?: Partial<Record<BaseRoleId, number>>;
+  /** (PHASE27) What binoculars pierce, for a kit that has them. */
+  binoculars?: number;
   /** (PHASE24, [D182]) How far a Scout reveals for its team (world units). */
   scoutReach?: number;
 }
 
-export function sightSettings(t: Tuning['concealment'], sightRange?: number): SightSettings {
+export function sightSettings(
+  t: Tuning['concealment'],
+  sightRange?: number,
+  binoculars?: number,
+): SightSettings {
   return {
+    ...(binoculars !== undefined ? { binoculars } : {}),
     pierce: t.pierce,
     ...(sightRange !== undefined ? { scoutReach: sightRange * t.scoutRevealRange } : {}),
     minVisibility: t.minVisibility,
@@ -214,9 +228,21 @@ export function sightSettings(t: Tuning['concealment'], sightRange?: number): Si
   };
 }
 
-const DEFAULT_SIGHT = sightSettings(DEFAULT_TUNING.concealment);
+/** A world's own settings. */
+export function worldSight(t: Tuning): SightSettings {
+  return sightSettings(t.concealment, t.ai.sightRange, t.loadout.gear.binoculars.pierce);
+}
 
-/** Visibility to one observer. A supplied base already includes concealment at the target. */
+const DEFAULT_SIGHT = sightSettings(
+  DEFAULT_TUNING.concealment,
+  undefined,
+  DEFAULT_TUNING.loadout.gear.binoculars.pierce,
+);
+
+/**
+ * Visibility to one observer. A supplied base already includes concealment at the target. A roof
+ * hides nobody ([D253]): the walls under it do, and they are the caller's business.
+ */
 export function visibilityFrom(
   from: Vec2 | undefined,
   to: Vec2,
@@ -228,15 +254,34 @@ export function visibilityFrom(
   /** (PHASE24, [D188]) The observer's concealment piercing (0..1). */
   pierce = 0,
 ): number {
-  if (from && atmosphere && !canSeeUnderRoof(atmosphere.map, from, to)) return 0;
   const across = from
-    ? transmissionBetween(from, to, areas, sight, smoke, base !== undefined) *
+    ? transmissionBetween(from, to, areas, sight, smoke, base !== undefined, atmosphere?.fire) *
       atmosphericTransmission(from, to, atmosphere, sight.mistAttenuation, sight.fogAttenuation) *
       (atmosphere && !roofAt(atmosphere.map, from)
         ? weatherSight(atmosphere.map.weather, atmosphere.tick)
         : 1)
     : 1;
   return Math.max(sight.minVisibility, pierced((base ?? 1) * across, pierce));
+}
+
+/**
+ * ([D219]) The share of sight left at a point of the ground: what bushes, outcrops, smoke, mist,
+ * fog, rain and snow between it and `from` let through (never below the minimum). Weather that
+ * makes everything brighter (lightning) and roofs are the caller's business.
+ */
+export function groundVisibility(
+  from: Vec2,
+  to: Vec2,
+  areas: readonly ConcealmentArea[] | undefined,
+  smoke: readonly SmokeView[] | undefined,
+  sight: SightSettings,
+  atmosphere: Atmosphere | undefined,
+  pierce = 0,
+): number {
+  const across =
+    transmissionBetween(from, to, areas, sight, smoke, false, atmosphere?.fire) *
+    atmosphericTransmission(from, to, atmosphere, sight.mistAttenuation, sight.fogAttenuation);
+  return Math.max(sight.minVisibility, pierced(across, pierce));
 }
 
 /** (PHASE24, [D188]) Sees through `pierce` of what concealment hides: 1 − (1 − v) × (1 − pierce). */
@@ -246,7 +291,11 @@ export function pierced(visibility: number, pierce: number): number {
 
 /** (PHASE24, [D188]) An observer role's concealment piercing. */
 export function pierceFor(sight: SightSettings | undefined, roleId: RoleId | undefined): number {
-  return sight?.pierce?.[roleId ?? 'rifleman'] ?? 0;
+  const own = sight?.pierce?.[baseRole(roleId)] ?? 0;
+  // (PHASE27) A kit's binoculars see through things like the Scout's.
+  return parseKit(roleId)?.gear.includes('binoculars')
+    ? Math.max(own, sight?.binoculars ?? 0)
+    : own;
 }
 
 /** Someone looking: where they are and, for piercing, what they are. */
@@ -301,6 +350,7 @@ function transmissionBetween(
   sight: SightSettings,
   smoke: readonly SmokeView[] | undefined,
   targetAlreadyConcealed: boolean,
+  fire?: FireScape,
 ): number {
   if (!areas?.length && !smoke?.length) return 1;
   const dx = to.x - from.x;
@@ -317,7 +367,7 @@ function transmissionBetween(
     )
       continue;
     const entry = rayRect(from, dir, rect);
-    if (entry !== null && entry < d)
+    if (entry !== null && entry < d && (kind !== 'bush' || bushLeftBetween(fire, rect, from, to)))
       visibility *= kind === 'outcrop' ? sight.outcropVisibility : sight.bushVisibility;
   }
   for (const cloud of smoke ?? []) {
@@ -338,7 +388,7 @@ function scoutsOf(world: World, side: string): readonly SoldierState[] {
   if (!c || c.tick !== world.state.tick) {
     const bySide = new Map<string, SoldierState[]>();
     for (const s of world.state.soldiers) {
-      if (!s.alive || !s.interactive || s.roleId !== 'scout') continue;
+      if (!s.alive || !s.interactive || !hasGear(s.roleId, 'binoculars')) continue;
       const list = bySide.get(teamOf(s)) ?? [];
       list.push(s);
       bySide.set(teamOf(s), list);
@@ -354,7 +404,7 @@ export function viewScouts(
   soldiers: readonly { x: number; y: number; roleId?: RoleId; alive: boolean; role: string }[],
 ): Observer[] {
   return soldiers.filter(
-    (s) => s.alive && s.roleId === 'scout' && s.role !== 'enemy' && s.role !== 'static',
+    (s) => s.alive && hasGear(s.roleId, 'binoculars') && s.role !== 'enemy' && s.role !== 'static',
   );
 }
 
@@ -368,8 +418,8 @@ export function perceivedVisibility(
   to: SoldierState,
 ): number {
   const t = world.tuning;
-  const sight = sightSettings(t.concealment, t.ai.sightRange);
-  const atmosphere = { map: world.map, tick: world.state.tick };
+  const sight = worldSight(t);
+  const atmosphere = { map: world.map, tick: world.state.tick, fire: fireScapeOf(world) };
   const smoke = smokeView(world);
   const base = soldierVisibility(world, to);
   if (!('alive' in from)) {

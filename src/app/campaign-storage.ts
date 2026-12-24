@@ -10,11 +10,13 @@ import {
   newCampaign,
   parseCampaign,
   startLevel,
+  withLoadouts,
   type BlockSet,
   type CampaignState,
   type LevelSettings,
 } from '../gen/campaign';
 import type { BlockDef } from '../gen/block';
+import { readLoadouts } from './loadout-storage';
 import { generateWorld, type GeneratedWorld } from '../gen/world';
 import type { MapDef } from '../sim/world/map';
 import { generationPool, worldFor, worldLevelMissionId } from './editor-storage';
@@ -91,7 +93,7 @@ export function campaignWorld(c: CampaignState): GeneratedWorld {
 
 /**
  * (PHASE14) A campaign level's map with its campaign settings ([D117], [D118], [D120]): the
- * starting money and income it was started with, the reserves and the open roles.
+ * starting money and income it was started with, the reserves and the roster.
  */
 export function applyLevelSettings(map: MapDef, s: LevelSettings): MapDef {
   return {
@@ -135,6 +137,8 @@ export function openCampaignMap(): void {
 export function prepareCampaignBattle(c: CampaignState, level: number): URL | null {
   let state = c;
   if (!state.active) {
+    // (PHASE27, [D232]) The first attack fixes the loadouts for the campaign.
+    state = withLoadouts(state, readLoadouts());
     const world = campaignWorld(state);
     const budget = levelSettings(world, state, level, '').budget;
     const id = worldLevelMissionId(world, level, budget, heldSet(state));

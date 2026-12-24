@@ -56,7 +56,8 @@ describe('alert in the view', () => {
   });
 
   it('is contact while it has a foe in view', () => {
-    const w = createWorld(arena({ width: 4000, height: 1000, squads: [squad] }), {
+    const facing = { ...squad, members: [{ ...squad.members[0]!, facing: Math.PI }] };
+    const w = createWorld(arena({ width: 4000, height: 1000, squads: [facing] }), {
       ...T,
       ai: { ...T.ai, wakeRadius: 900, sleepRadius: 1300 },
     });

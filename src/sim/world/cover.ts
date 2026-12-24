@@ -18,6 +18,7 @@ import { hash01 } from '../core/hash';
 import type { Vec2 } from '../core/vec';
 import { rayRect } from './collision';
 import { builtPieces } from '../entities/sandbags';
+import { gridOver, type RectGrid } from './rect-grid';
 import { rectContains, type CoverDef, type MapDef, type Rect } from './map';
 
 /** A cover piece with its material numbers resolved. */
@@ -111,7 +112,7 @@ export function coverCrossings(
   overFrom: Vec2 = from,
 ): CoverCrossing[] {
   const out: CoverCrossing[] = [];
-  for (const piece of cover) {
+  for (const piece of coverGrid(cover).along(from, dir, range)) {
     const t = rayRect(from, dir, piece.rect);
     if (t === null || t > range) continue;
     if (fireOver && canFireOver(overFrom, piece, piece[value], tuning)) continue;
@@ -202,7 +203,25 @@ export function standingCover(world: World): readonly CoverPiece[] {
   const down = world.state.coverDestroyed;
   const all = allCover(world);
   if (!down || down.length === 0) return all;
-  return all.filter((c) => !down.includes(c.id));
+  const last = standing.get(all);
+  if (last && last.down.length === down.length && last.down.every((id, i) => id === down[i])) {
+    return last.left;
+  }
+  const left = all.filter((c) => !down.includes(c.id));
+  standing.set(all, { down: [...down], left });
+  return left;
+}
+/** The last answer per list: the same list back means its grid is only made once. */
+const standing = new WeakMap<
+  readonly CoverPiece[],
+  { down: readonly string[]; left: readonly CoverPiece[] }
+>();
+
+const rectOfPiece = (c: CoverPiece): Rect => c.rect;
+
+/** Cover pieces near a place or along a ray ([D254]). */
+export function coverGrid(cover: readonly CoverPiece[]): RectGrid<CoverPiece> {
+  return gridOver(cover, rectOfPiece);
 }
 
 /** (PHASE24, [D183]) The map's cover, then Engineers' sandbags in build order. */
@@ -272,7 +291,7 @@ export function blastCover(
   kind: string,
   by: string | undefined,
 ): void {
-  for (const piece of standingCover(world)) {
+  for (const piece of coverGrid(standingCover(world)).near(c, radius)) {
     if (piece.hp > 0 && circleOverlapsRect(c, radius, piece.rect)) {
       damageCover(world, piece.id, amount, kind, by);
     }
