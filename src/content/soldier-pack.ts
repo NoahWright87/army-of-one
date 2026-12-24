@@ -31,6 +31,8 @@ export const PACK_MOVES = {
   /** Legs only. Meters per loop: how far the ground moves, so feet don't slide. */
   walk: { clip: 'Walk_Loop', meters: 1.4 }, // TUNE
   jog: { clip: 'Jog_Fwd_Loop', meters: 4 }, // TUNE
+  /** Legs only: from standing to one knee, behind cover. */
+  kneel: { clip: 'Kneel' },
   /** Arms only. */
   fire: { action: 'fire' },
   reload: { action: 'reload' },
@@ -55,12 +57,12 @@ export function moveFrames(move: PackMove, clipSeconds: (id: SoldierClipId) => n
   if (move === 'fallen') return 1;
   if (def.action) return onceFrames(actionSeconds(def.action));
   if (!def.clip) return 1;
-  return (move === 'drop' ? onceFrames : loopFrames)(clipSeconds(def.clip));
+  return (move === 'drop' || move === 'kneel' ? onceFrames : loopFrames)(clipSeconds(def.clip));
 }
 
 /** Where each piece has pictures of its own. Elsewhere it looks as it does standing. */
 export const WEAR_SETS: Record<SoldierLayer, readonly PackMove[]> = {
-  body: ['stand', 'walk', 'jog', 'sprint', 'drop', 'prone', 'crawl', 'fallen'],
+  body: ['stand', 'walk', 'jog', 'kneel', 'sprint', 'drop', 'prone', 'crawl', 'fallen'],
   vest: ['stand', 'sprint', 'drop', 'prone', 'fallen'],
   helmet: ['stand', 'sprint', 'drop', 'prone', 'fallen'],
   weapon: ['fallen'], // empty hands
@@ -84,7 +86,7 @@ export function armsSets(gun: GunId): readonly PackMove[] {
 /** Where each piece of gear has pictures of its own. Boots move with the legs. */
 export function wornSets(id: WornId): readonly PackMove[] {
   const chest: readonly PackMove[] = ['stand', 'sprint', 'drop', 'prone', 'fallen'];
-  return id === 'boots' ? [...chest, 'walk', 'jog', 'crawl'] : chest;
+  return id === 'boots' ? [...chest, 'walk', 'jog', 'kneel', 'crawl'] : chest;
 }
 
 /** Bottom to top. The gun lies under a prone soldier. */

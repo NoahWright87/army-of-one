@@ -476,6 +476,10 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
         : {}),
       ...(s.alive && s.burning ? { burning: s.burning } : {}),
       ...(s.alive && s.stance === 'prone' ? { prone: true as const } : {}),
+      ...(s.alive &&
+      (s.stance === 'braced' || (s.stance === 'deployed' && roleDef(s.roleId).weapon === 'mg'))
+        ? { kneeling: true as const }
+        : {}),
       ...(s.alive && (s.sidearm || (baseRole(s.roleId) === 'mortar' && s.settled !== 'deployed'))
         ? { sidearm: true as const }
         : {}),

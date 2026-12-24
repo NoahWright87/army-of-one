@@ -5,7 +5,7 @@
  */
 import { actionSeconds } from '../../content/soldier-actions';
 import { PACK_MOVES, type PackMove } from '../../content/soldier-pack';
-import { DROP_SECONDS } from '../../content/soldier-poses';
+import { DROP_SECONDS, KNEEL_SECONDS } from '../../content/soldier-poses';
 import { UNITS_PER_METER } from '../../content/units';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { wrapAngle } from '../../sim/core/vec';
@@ -26,6 +26,8 @@ export interface Moment {
   vx: number;
   vy: number;
   prone: boolean;
+  /** On one knee: braced on cover, or behind a machine gun he has set up. */
+  kneeling?: boolean;
   /** 0..1 while the game says he is reloading. */
   reloading?: number;
 }
@@ -47,6 +49,8 @@ export class SoldierMotion {
   private sideways = false;
   /** 0 standing to 1 prone. */
   private down: number | null = null;
+  /** 0 standing to 1 on one knee. */
+  private knee: number | null = null;
   private firedAt: number | null = null;
   private reloadAt: number | null = null;
   private threwAt: number | null = null;
@@ -77,6 +81,11 @@ export class SoldierMotion {
     const turn = passed / DROP_SECONDS;
     this.down += Math.max(-turn, Math.min(turn, target - this.down));
 
+    const kneel = now.kneeling ? 1 : 0;
+    this.knee ??= kneel;
+    const bend = passed / KNEEL_SECONDS;
+    this.knee += Math.max(-bend, Math.min(bend, kneel - this.knee));
+
     const arms = this.arms(now);
     if (this.down > 0) {
       if (this.down < 1) return { whole: { move: 'drop', at: this.down }, over: null };
@@ -93,6 +102,9 @@ export class SoldierMotion {
 
     const speed = Math.hypot(vx, vy) / UNITS_PER_METER;
     const ahead = speed > 0 ? Math.cos(wrapAngle(Math.atan2(vy, vx) - facing)) : 1;
+    // Snapping to the cover slides him along; his legs stay under him.
+    if (kneel || (this.knee > 0 && speed < PACE.walk))
+      return { legs: { move: 'kneel', at: this.knee }, arms: arms ?? STAND };
     this.sideways = Math.abs(ahead) < (this.sideways ? SIDEWAYS.stop : SIDEWAYS.start);
     if (speed < PACE.walk || this.sideways) return { legs: STAND, arms: arms ?? STAND };
 

@@ -34,6 +34,8 @@ import type { ArmorId, GunId, HelmetId, WornId } from '../../content/soldier-gea
 import { OWN_CLIPS, SOLDIER_CLIPS, type SoldierClipId } from '../../content/soldier-clips';
 import {
   CRAWL_SECONDS,
+  KNEEL_SECONDS,
+  kneelPose,
   DROP_SECONDS,
   SOLDIER_POSES,
   crawlPose,
@@ -339,6 +341,7 @@ export class SoldierRig {
 
   clipSeconds(id: SoldierClipId): number {
     if (id === 'Crawl') return CRAWL_SECONDS;
+    if (id === 'Kneel') return KNEEL_SECONDS;
     if (OWN_CLIPS.includes(id)) return DROP_SECONDS;
     return this.clip(id).seconds;
   }
@@ -357,6 +360,10 @@ export class SoldierRig {
   ): void {
     if (id === 'Crawl') {
       this.apply(crawlPose(seconds / CRAWL_SECONDS), action);
+      return;
+    }
+    if (id === 'Kneel') {
+      this.apply(kneelPose(seconds / KNEEL_SECONDS), action);
       return;
     }
     if (OWN_CLIPS.includes(id)) {

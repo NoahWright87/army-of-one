@@ -1765,6 +1765,7 @@ export class WorldRenderer {
       vx: jumped ? 0 : vx,
       vy: jumped ? 0 : vy,
       prone: !!s.prone,
+      kneeling: !!s.kneeling,
       ...(s.reloading !== undefined ? { reloading: s.reloading } : {}),
     };
   }

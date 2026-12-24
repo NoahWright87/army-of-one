@@ -183,4 +183,20 @@ describe('what a soldier is doing', () => {
     expect(move(motion, 0)(153)).toMatchObject({ whole: { move: 'drop' } });
     expect(move(motion, 0)(100)).toMatchObject({ legs: { move: 'stand' } });
   });
+
+  it('goes down on one knee behind cover, shoots from there, and is up again when he walks off', () => {
+    const motion = new SoldierMotion();
+    const brace = move(motion, 0, 0, { kneeling: true });
+    move(motion, 0)(100);
+    const down = brace(106);
+    expect(down).toMatchObject({ legs: { move: 'kneel' }, arms: { move: 'stand' } });
+    expect('legs' in down && down.legs.at).toBeGreaterThan(0);
+    expect('legs' in down && down.legs.at).toBeLessThan(1);
+    expect(brace(130)).toMatchObject({ legs: { move: 'kneel', at: 1 } });
+    motion.fired(131);
+    expect(brace(133)).toMatchObject({ legs: { move: 'kneel', at: 1 }, arms: { move: 'fire' } });
+    expect(move(motion, 0)(136)).toMatchObject({ legs: { move: 'kneel' } });
+    expect(move(motion, 4)(137)).toMatchObject({ legs: { move: 'jog' } });
+    expect(move(motion, 0)(170)).toMatchObject({ legs: { move: 'stand' } });
+  });
 });

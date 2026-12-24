@@ -105,6 +105,8 @@ export interface SoldierView {
   burning?: number;
   /** Lying down, or on the way there (any soldier; presentation only). */
   prone?: true;
+  /** (PHASE28) Any soldier, for his pose: braced on cover, or a Machine Gunner set up. */
+  kneeling?: true;
   /** His own gun is put away for the sidearm (any soldier; presentation only). */
   sidearm?: true;
   /** Changing magazines: 0..1 (any soldier but an echo, whose reload is only an event). */

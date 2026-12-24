@@ -157,6 +157,7 @@ export function legsPictures(look: SoldierLook): Pictures {
     stand: bodyLayers(look, 'stand'),
     walk: bodyLayers(look, 'walk'),
     jog: bodyLayers(look, 'jog'),
+    kneel: bodyLayers(look, 'kneel'),
   };
 }
 

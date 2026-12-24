@@ -97,6 +97,34 @@ export const SOLDIER_POSES: Record<SoldierPoseId, SoldierPose> = {
   },
 };
 
+/**
+ * Behind cover: one knee down, that boot out behind, the other foot kept off the
+ * sandbags. Chest and hips stay
+ * right above where standing has them, so the standing upper bodies fit.
+ */
+const BRACED: SoldierPose = {
+  ...SOLDIER_POSES.standing,
+  pelvis: { ...SOLDIER_POSES.standing.pelvis, at: [-0.1, 0.46, 0] },
+  gun: { ...SOLDIER_POSES.standing.gun, at: [0.13, 0.92, 0.17] },
+  legs: {
+    left: {
+      ankle: [0.14, 0.09, -0.24],
+      knee: [0.8, 0.6, -0.3],
+      toe: [1, -0.1, -0.1],
+      instep: [0, 1, 0],
+    },
+    right: {
+      ankle: [-0.44, 0.12, 0.2],
+      knee: [0.6, -0.8, 0.2],
+      toe: [-0.8, -0.5, 0.1],
+      instep: [-0.5, 0.8, 0],
+    },
+  },
+};
+/** The pose part way (0 to 1) from standing to kneeling. */
+export const kneelPose = (progress: number): SoldierPose =>
+  blendPose(SOLDIER_POSES.standing, BRACED, progress);
+
 /** Going prone: down on one knee, then forward onto the elbows. Standing up is the same, reversed. */
 const KNEEL: SoldierPose = {
   ...SOLDIER_POSES.standing,
@@ -148,6 +176,8 @@ const DROP: readonly (readonly [at: number, pose: SoldierPose])[] = [
 ];
 /** How long going prone takes when nothing else sets the pace. */
 export const DROP_SECONDS = 0.6; // TUNE
+/** Down behind cover, and up again. */
+export const KNEEL_SECONDS = 0.25; // TUNE
 export const CRAWL_SECONDS = 1; // TUNE: one loop, as the lab plays it
 
 /** The pose part way (0 to 1) from standing to prone. */

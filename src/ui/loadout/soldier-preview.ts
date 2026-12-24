@@ -331,6 +331,7 @@ export function createSoldierPreview(
       vx: Math.abs(s.x - before.x) < 30 ? (s.x - before.x) * TICKS_PER_SECOND : 0,
       vy: 0,
       prone: !!s.prone,
+      kneeling: !!s.kneeling,
       ...(s.reloading !== undefined ? { reloading: s.reloading } : {}),
     });
     const rolling = vehicleOf(model.roleId);
