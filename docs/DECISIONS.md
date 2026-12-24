@@ -1275,6 +1275,10 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   A tap with an automatic gun fires a **burst** (owner: "so that quickly tapping lets you shoot
   quickly without needing one tap per shot"): 3 shots for the SMG, 5 for MGs (Machine Gunner,
   Gun truck, sidecar), `TAP_BURST` in `src/content/touch.ts`; a tap mid-burst adds another.
+- **[D244] The aim stick always shows, faintly, and is as big as the move stick** (owner, 2026-12:
+  "so you have a good idea of where to tap 'fire'"; "larger so we can aim more gradually"). It rests
+  bottom right; a touch near it still centres it on the thumb. As big as the move stick with
+  its sprint ring (it was a third smaller). Hidden in scope mode.
 - **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12):
   "assume that'll change. We're laying the foundations." One button per throwable
   (`THROWABLES` in `src/content/touch.ts`) above the aim stick: drag to aim (the camera centres
