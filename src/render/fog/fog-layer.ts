@@ -1,9 +1,10 @@
 /**
  * Draws the fog of war ([D219]) over the battlefield: a small picture of the screen's darkness,
  * stretched over it. Fully dark where nobody has ever looked; dark where we once did; dim where an
- * ally sees, or you do out of the corner of your eye; clear in front of you.
+ * ally sees, or you do out of the corner of your eye; clear in front of you. Light fades out
+ * slowly ([D242], fog-grid.ts), and noises in the dark make rings ([D243], sound-ripples.ts).
  */
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import { FOG_LOOK, ROOF_LOOK } from '../../content/fog';
 import type { Tuning } from '../../content/tuning';
 import type { Vec2 } from '../../sim/core/vec';
@@ -11,7 +12,11 @@ import type { WorldView } from '../../sim/view';
 import { rectContains, type MapDef } from '../../sim/world/map';
 import type { Eye, SightFan } from '../../sim/world/vision';
 import { DEPTH } from '../depth';
+import { JUMP_TICKS } from '../distant-sounds';
+import { FogGrid, placeGrid } from './fog-grid';
 import { FogModel, type FogLevel } from './fog-model';
+import { RippleLayer } from './ripple-layer';
+import { SoundRipples } from './sound-ripples';
 
 const KEY = 'aoo-fog';
 const ROOFS = 'aoo-roofs';
@@ -34,9 +39,13 @@ export interface FogFrame {
   on: boolean;
   /** Where the player is (or the camera, without one): that building has no roof. */
   viewer: Vec2;
-  /** What the camera shows. */
+  /** Rings round noises in the dark. */
+  sounds: boolean;
+  /** What the camera shows, and `WINDOW_MARGIN` round it. */
   window: { x0: number; y0: number; x1: number; y1: number };
 }
+
+export const WINDOW_MARGIN = 60;
 
 export class FogLayer {
   readonly model: FogModel;
@@ -44,12 +53,21 @@ export class FogLayer {
   strength = 0;
   private started = false;
   private lastMs = 0;
+  private lookedMs = -Infinity;
+  private rippleTick = 0;
+  private readonly grid = new FogGrid();
+  private readonly ripples: SoundRipples;
+  private readonly rippleLayer: RippleLayer;
+  private pixels: ImageData | null = null;
+  private window: FogFrame['window'] = { x0: 0, y0: 0, x1: 0, y1: 0 };
   private readonly alphas = new Map<string, number>();
   private readonly texture: Phaser.Textures.CanvasTexture | null;
   private readonly image: Phaser.GameObjects.Image | null = null;
-  /** Everything ever seen, map-wide; and this frame's dim areas (drawn once, so they don't add up). */
+  /** Everything ever seen, map-wide; this look's dim areas (drawn once, so they don't add up); */
   private readonly memory: CanvasRenderingContext2D;
   private readonly dim: CanvasRenderingContext2D;
+  /** …and how dark it all should be. */
+  private readonly goal: CanvasRenderingContext2D;
   /** Round each starting spawn: what a soldier there would notice close by. */
   private readonly spawnLights: readonly Beacon[];
   private readonly roofTexture: Phaser.Textures.CanvasTexture | null;
@@ -69,6 +87,9 @@ export class FogLayer {
     const cell = FOG_LOOK.memoryCell;
     this.memory = canvas(Math.ceil(map.width / cell), Math.ceil(map.height / cell));
     this.dim = canvas(1, 1);
+    this.goal = canvas(1, 1);
+    this.ripples = new SoundRipples(tuning);
+    this.rippleLayer = new RippleLayer(scene);
     if (scene.textures.exists(KEY)) scene.textures.remove(KEY);
     this.texture = scene.textures.createCanvas(KEY, 1, 1);
     if (this.texture) {
@@ -90,6 +111,9 @@ export class FogLayer {
   /** The mission starts over: everything is dark again. */
   forget(): void {
     this.model.forget();
+    this.grid.reset();
+    this.ripples.clear();
+    this.lookedMs = -Infinity;
     this.alphas.clear();
     const { canvas: c } = this.memory;
     this.memory.setTransform(1, 0, 0, 1, 0, 0);
@@ -101,21 +125,55 @@ export class FogLayer {
     return 1 - this.strength * (1 - (this.alphas.get(id) ?? 0));
   }
 
+  /** Once per sim step: noises our soldier `liveId` hears and can't see the cause of. */
+  hear(prev: WorldView, cur: WorldView, liveId: string, hearing: number): void {
+    if (this.strength < 0.5) return;
+    const at = cur.soldiers.find((s) => s.id === liveId);
+    if (!at?.alive) return;
+    const w = this.window;
+    this.ripples.hear(prev, cur, {
+      at,
+      liveId,
+      hearing,
+      inSight: (p) => this.model.inSight(p),
+      onScreen: (p) => p.x > w.x0 && p.x < w.x1 && p.y > w.y0 && p.y < w.y1,
+    });
+  }
+
   render(f: FogFrame): void {
     const dt = this.started ? Math.max(0, Math.min(0.1, (f.nowMs - this.lastMs) / 1000)) : Infinity;
     this.started = true;
     this.lastMs = f.nowMs;
     this.strength = ease(this.strength, f.on ? 1 : 0, dt / FOG_LOOK.liftSeconds);
+    // Who sees what doesn't need a new look every frame: the picture is pinned to the world, so
+    // it only has to be there in time when the camera moves off it.
+    this.window = f.window;
+    const { x0, y0, x1, y1 } = f.window;
+    const m = WINDOW_MARGIN - 10;
     // Without the fog, roofs still open where we see in.
-    if (f.on || this.roofTexture) {
+    const look =
+      (f.on || !!this.roofTexture) &&
+      (!(f.nowMs >= this.lookedMs && f.nowMs - this.lookedMs < FOG_LOOK.everyMs) ||
+        (f.on && !this.grid.covers({ x0: x0 + m, y0: y0 + m, x1: x1 - m, y1: y1 - m })));
+    if (look) {
       this.model.update(f.view, f.eye, f.liveId);
       this.remember(this.model.fresh);
-      this.easeEnemies(f.view, dt);
     }
+    if (f.on) this.easeEnemies(f.view, dt);
     const showing = this.strength > 0.001;
     this.image?.setVisible(showing).setAlpha(this.strength);
-    this.renderRoofs(f, dt);
-    if (showing && f.on) this.paint(f);
+    if (look) {
+      const since = Math.max(0, Math.min(0.1, (f.nowMs - this.lookedMs) / 1000)) || 0;
+      if (f.on) this.paint(f, since);
+      this.paintRoofs(f, since);
+      this.lookedMs = f.nowMs;
+    }
+    // In battle time, like the sounds the waves bring ([D245]).
+    const ticks = f.view.tick - this.rippleTick;
+    this.rippleTick = f.view.tick;
+    if (!f.sounds || !f.on || f.picking || ticks < 0 || ticks > JUMP_TICKS) this.ripples.clear();
+    else this.ripples.advance(ticks / 60);
+    this.rippleLayer.draw(this.ripples.rings, this.grid, f.window, this.strength);
   }
 
   private easeEnemies(view: WorldView, dt: number): void {
@@ -131,7 +189,7 @@ export class FogLayer {
    * ([D253]) Roofs, darkened like the ground round them, cut open where one of us sees in: through
    * a door, or as far as a window lets. The building you're in has none.
    */
-  private renderRoofs(f: FogFrame, dt: number): void {
+  private paintRoofs(f: FogFrame, dt: number): void {
     const { roofTexture: texture, roofImage: image } = this;
     const { x0, y0, x1, y1 } = f.window;
     const shown = (this.map.roofs ?? []).flatMap((roof, i) => {
@@ -139,7 +197,7 @@ export class FogLayer {
         this.roofDark[i] ?? 1,
         // What's left of a roof is what we can't see past: never brighter than the fog's edge.
         Math.max(FOG_LOOK.dim, DARK[this.model.roofs[i]!]),
-        dt / FOG_LOOK.vanishSeconds,
+        dt / FOG_LOOK.darkenSeconds,
       ));
       const { x, y, w, h } = roof;
       const near = x < x1 && x + w > x0 && y < y1 && y + h > y0;
@@ -202,25 +260,26 @@ export class FogLayer {
     for (const fan of fans) fillSight(g, fan);
   }
 
-  private paint(f: FogFrame): void {
-    const { texture, image, dim } = this;
+  private paint(f: FogFrame, dt: number): void {
+    const { texture, image, dim, grid } = this;
     if (!texture || !image) return;
-    const { x0, y0, x1, y1 } = f.window;
-    const w = x1 - x0;
-    const h = y1 - y0;
-    const k = FOG_LOOK.texels / Math.max(w, h);
-    const cols = Math.max(1, Math.round(w * k));
-    const rows = Math.max(1, Math.round(h * k));
+    grid.moveTo(placeGrid(f.window, FOG_LOOK.texels));
+    const { cell, cx, cy, cols, rows } = grid.place;
+    const x0 = cx * cell;
+    const y0 = cy * cell;
+    const x1 = x0 + cols * cell;
+    const y1 = y0 + rows * cell;
     if (texture.width !== cols || texture.height !== rows) {
       texture.setSize(cols, rows);
       image.setTexture(KEY); // take the new size
     }
-    if (dim.canvas.width !== cols || dim.canvas.height !== rows) {
-      dim.canvas.width = cols;
-      dim.canvas.height = rows;
+    for (const { canvas: c } of [dim, this.goal]) {
+      if (c.width === cols && c.height === rows) continue;
+      c.width = cols;
+      c.height = rows;
     }
-    const kx = cols / w;
-    const ky = rows / h;
+    const kx = 1 / cell;
+    const ky = kx;
 
     // What any of us sees at all.
     dim.setTransform(1, 0, 0, 1, 0, 0);
@@ -228,12 +287,22 @@ export class FogLayer {
     dim.setTransform(kx, 0, 0, ky, -x0 * kx, -y0 * ky);
     dim.fillStyle = '#fff';
     const { live, seen } = this.model;
-    for (const fan of this.model.allyFans()) {
-      const r = fan.edgeRange;
-      const { x, y } = fan.eye;
-      if (x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1) fillSight(dim, fan);
+    const fans = this.model.allyFans().filter(({ edgeRange: r, eye: { x, y } }) => {
+      return x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
+    });
+    if (live) fans.push(live);
+    // Known ground that only smoke hides: half lit, whoever's smoke it is.
+    const smoked = fans.filter((fan) => fan.unsmoked);
+    if (smoked.length > 0) {
+      for (const fan of smoked) fillFan(dim, fan, fan.unsmoked!);
+      dim.globalCompositeOperation = 'destination-in';
+      dim.globalAlpha =
+        (FOG_LOOK.remembered - FOG_LOOK.veiled) / (FOG_LOOK.remembered - FOG_LOOK.dim);
+      dim.drawImage(this.memory.canvas, 0, 0, this.memoryW, this.memoryH);
+      dim.globalAlpha = 1;
+      dim.globalCompositeOperation = 'source-over';
     }
-    if (live) fillSight(dim, live);
+    for (const fan of fans) fillSight(dim, fan);
     for (const b of f.picking ? [...this.beacons, ...this.spawnLights] : this.beacons) {
       dim.lineCap = 'round';
       dim.strokeStyle = '#fff';
@@ -248,7 +317,7 @@ export class FogLayer {
     for (const s of bodies) fillDisc(dim, s.x, s.y, FOG_LOOK.bodyRadius);
 
     // Darkness, then the light cut out of it.
-    const g = texture.context;
+    const g = this.goal;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'copy';
     g.globalAlpha = FOG_LOOK.unseen;
@@ -273,8 +342,25 @@ export class FogLayer {
     }
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
+
+    // Toward that, slowly.
+    grid.fade(
+      g.getImageData(0, 0, cols, rows).data,
+      FOG_LOOK.blur,
+      (dt / FOG_LOOK.darkenSeconds) * FOG_LOOK.remembered,
+      dt / FOG_LOOK.lightSeconds,
+    );
+    if (this.pixels?.width !== cols || this.pixels.height !== rows) {
+      this.pixels = new ImageData(cols, rows);
+      const c = Phaser.Display.Color.HexStringToColor(FOG_LOOK.color);
+      new Uint32Array(this.pixels.data.buffer).fill((c.blue << 16) | (c.green << 8) | c.red);
+    }
+    const { data } = this.pixels;
+    const { dark } = grid;
+    for (let i = 0; i < dark.length; i++) data[4 * i + 3] = dark[i]! * 255 + 0.5;
+    texture.context.putImageData(this.pixels, 0, 0);
     texture.refresh();
-    image.setPosition(x0, y0).setDisplaySize(w, h);
+    image.setPosition(x0, y0).setDisplaySize(cols * cell, rows * cell);
   }
 
   private get memoryW(): number {
@@ -301,7 +387,8 @@ function canvas(w: number, h: number): CanvasRenderingContext2D {
   const c = document.createElement('canvas');
   c.width = Math.max(1, w);
   c.height = Math.max(1, h);
-  return c.getContext('2d')!;
+  // Read back at every look: kept off the GPU.
+  return c.getContext('2d', { willReadFrequently: true })!;
 }
 
 function fillDisc(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
@@ -313,18 +400,24 @@ function fillDisc(g: CanvasRenderingContext2D, x: number, y: number, r: number):
 /** All a soldier sees: its whole cone, and the ring close round it. */
 function fillSight(g: CanvasRenderingContext2D, fan: SightFan): void {
   const { x, y } = fan.eye;
-  g.beginPath();
-  g.moveTo(x, y);
-  for (let i = 0; i < fan.edge.length; i++) {
-    const a = fan.start + i * fan.step;
-    g.lineTo(x + Math.cos(a) * fan.edge[i]!, y + Math.sin(a) * fan.edge[i]!);
-  }
-  g.closePath();
-  g.fill();
+  fillFan(g, fan, fan.edge);
   g.beginPath();
   for (let i = 0; i < fan.near.length; i++) {
     const a = (i * 2 * Math.PI) / fan.near.length;
     g.lineTo(x + Math.cos(a) * fan.near[i]!, y + Math.sin(a) * fan.near[i]!);
+  }
+  g.closePath();
+  g.fill();
+}
+
+/** The cone, as far as `reach` along each ray. */
+function fillFan(g: CanvasRenderingContext2D, fan: SightFan, reach: Float32Array): void {
+  const { x, y } = fan.eye;
+  g.beginPath();
+  g.moveTo(x, y);
+  for (let i = 0; i < reach.length; i++) {
+    const a = fan.start + i * fan.step;
+    g.lineTo(x + Math.cos(a) * reach[i]!, y + Math.sin(a) * reach[i]!);
   }
   g.closePath();
   g.fill();

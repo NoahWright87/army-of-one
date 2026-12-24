@@ -374,3 +374,18 @@ recovery. Exception/rejection/context-loss checks retain the existing IndexedDB 
 An actual campaign Attack, reload into its active level, and recovery back to the campaign map
 also pass with delayed images. All 736 tests, lint, purity checks and the production build pass.
 This is an emulated viewport and software GPU, not a physical-phone Safari test.
+
+## Fog of war (2026-12, [D242])
+
+`FogLayer.render`, mean CPU ms per frame at a simulated 60 fps, Breach, iPhone 13 landscape
+viewport, CPU throttled 4× (headless Chromium, a crowd of N allies round the player):
+
+| Allies | Before | Before, all turning | Now | Now, all turning |
+|---:|---:|---:|---:|---:|
+| 0 | 3.1 | 3.5 | 2.6 | 2.6 |
+| 30 | 6.7 | 7.9 | 4.2 | 4.7 |
+| 100 | 14.2 | 23.8 | 7.7 | 9.4 |
+
+Each look costs a bit more than before (reading the picture back to fade it), but there are only
+about 30 a second (`FOG_LOOK.everyMs`). Below 30 fps every frame gets one. Sound rings are capped
+(`SOUND_RIPPLES.maxRings`, `maxWaves`) and aren't in these numbers.

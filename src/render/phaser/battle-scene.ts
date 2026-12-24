@@ -117,6 +117,11 @@ export class BattleScene extends Phaser.Scene {
     pinch: number | null;
   } | null = null;
 
+  /** (PHASE20) The stance is left to the game ([D160]). */
+  get autoStance(): boolean {
+    return this.loadout.autoStance;
+  }
+
   constructor(private readonly services: SceneServices) {
     super('battle');
   }

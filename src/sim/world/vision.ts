@@ -174,6 +174,8 @@ export interface SightFan {
   clear: Float32Array;
   /** Per ray: how far until something solid (or enough cover) is in the way. */
   open: Float32Array;
+  /** Per ray: how far it would be seen if there were no smoke (absent: smoke hides nothing). */
+  unsmoked?: Float32Array;
   /** The ring: evenly spaced rays from angle 0. */
   near: Float32Array;
 }
@@ -257,13 +259,13 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
     hit.open = Math.min(open, solid);
   };
   /** The furthest ground seen along `dir`, up to `to`, with `range` of sight in clear air. */
-  const through = (to: number, range: number): number => {
+  const through = (to: number, range: number, smokes: readonly SmokeView[] = clouds): number => {
     if (!hazy || to <= 0) return to;
     const p = { x: 0, y: 0 };
     const sees = (d: number) => {
       p.x = eye.x + dir.x * d;
       p.y = eye.y + dir.y * d;
-      return d <= range * groundVisibility(eye, p, areas, clouds, sight, air, pierce);
+      return d <= range * groundVisibility(eye, p, areas, smokes, sight, air, pierce);
     };
     if (sees(to)) return to;
     let lo = 0;
@@ -283,13 +285,19 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
   const edge = new Float32Array(n);
   const clear = new Float32Array(n);
   const open = new Float32Array(n);
+  let unsmoked: Float32Array | undefined;
   for (let i = 0; i < n; i++) {
     const a = start + i * step;
     dir.x = Math.cos(a);
     dir.y = Math.sin(a);
     trace(clearRange, edgeRange, far);
     const face = (d: number) => (d >= hit.solid - 1e-3 ? d + hit.face : d);
-    edge[i] = face(through(hit.edge, edgeRange));
+    const seen = through(hit.edge, edgeRange);
+    edge[i] = face(seen);
+    if (clouds.length > 0 && seen < hit.edge) {
+      unsmoked ??= edge.slice();
+      unsmoked[i] = face(through(hit.edge, edgeRange, []));
+    } else if (unsmoked) unsmoked[i] = edge[i]!;
     clear[i] = Math.min(edge[i]!, face(through(hit.clear, clearRange)));
     open[i] = hit.open;
   }
@@ -303,7 +311,19 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
     ring[i] = Math.min(nearTo, hit.solid + hit.face);
   }
   const clearHalf = Math.min(half, halfAngle(v.coneDegrees));
-  return { eye, clearRange, edgeRange, start, step, clearHalf, edge, clear, open, near: ring };
+  return {
+    eye,
+    clearRange,
+    edgeRange,
+    start,
+    step,
+    clearHalf,
+    edge,
+    clear,
+    open,
+    ...(unsmoked ? { unsmoked } : {}),
+    near: ring,
+  };
 }
 
 /** Entry and exit distances of the last `slab` hit (kept out here so a ray allocates nothing). */

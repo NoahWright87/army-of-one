@@ -650,6 +650,7 @@ export const STRINGS = {
   'settings.renderScale.x': '{x}×',
   'settings.maxCatchUpSteps': 'Max sim catch-up steps per frame',
   'settings.fogOfWar': 'Fog of war (only see what your soldiers see)',
+  'settings.fogSounds': 'Show sounds in the fog (rings round footsteps, engines, blasts)',
   'settings.scopeBlur': 'Blur outside the sniper scope (off for slow devices)',
   'settings.antialias': 'Antialiasing (applies on reload)',
   'debug.frame': 'frame ms',
