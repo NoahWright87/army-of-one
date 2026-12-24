@@ -65,4 +65,26 @@ describe('the fog of war ([D219])', () => {
     for (let i = 0; i < 3; i++) see(w, model, me);
     expect(model.allyFans()).toHaveLength(30);
   });
+
+  it('tells ground only smoke hides from ground behind a wall ([D242])', () => {
+    const walls = [{ x: 600, y: 300, w: 20, h: 100 }];
+    const w = world(arena({ walls }));
+    const me = soldierAt(w, { x: 400, y: 500 }, { facing: EAST });
+    const view = getView(w);
+    const eye = eyeOf(
+      w.tuning,
+      view.soldiers.find((s) => s.id === me)!,
+    );
+    const model = new FogModel(w.map, w.tuning);
+    model.update(view, eye, me);
+    const plain = model.live!;
+    expect(plain.unsmoked).toBeUndefined();
+    const smoke = [{ x: 550, y: 500, radius: 70, density: 1 }] as never;
+    model.update({ ...view, smoke }, eye, me);
+    const fan = model.live!;
+    const mid = (fan.edge.length - 1) / 2;
+    expect(fan.edge[mid]).toBeLessThan(plain.edge[mid]! - 50);
+    // The same as without the smoke, along every ray: walls still stop it.
+    fan.unsmoked!.forEach((d, i) => expect(d).toBeCloseTo(plain.edge[i]!, 0));
+  });
 });

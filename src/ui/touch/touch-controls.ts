@@ -25,6 +25,10 @@ export interface ThrowDrag {
 const STICK: StickConfig = { radius: 56, deadZone: 0.15 };
 /** (PHASE17) Pushing the move stick past this × its radius sprints ([D144]). */
 const SPRINT_RING = 1.45;
+/** ([D244]) The aim stick is as big as the move stick with its sprint ring, for finer aiming. */
+const AIM: StickConfig = { radius: Math.round(STICK.radius * SPRINT_RING), deadZone: 0.15 };
+/** Where on it firing starts (px from the middle), to draw the ring where it really is. */
+const FIRE_RADIUS = Math.round(AIM.radius * (AIM.deadZone + (1 - AIM.deadZone) * TWIN.fireRing));
 /** (PHASE18) A touch this close to the reticle (client px) grabs it. */
 const GRAB_RADIUS = 64; // TUNE
 
@@ -40,7 +44,8 @@ const CSS = `
   border: 2px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.18); pointer-events: none; }
 .aoo-touch .knob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px;
   margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255,255,255,0.45); }
-.aoo-touch .stick.aim { border-color: rgba(255,211,77,0.55); }
+.aoo-touch .stick.aim { width: ${AIM.radius * 2}px; height: ${AIM.radius * 2}px;
+  margin: -${AIM.radius}px 0 0 -${AIM.radius}px; border-color: rgba(255,211,77,0.55); }
 .aoo-touch .stick.aim .knob { background: rgba(255,211,77,0.6); }
 /* (PHASE17) Tap-to-aim ([D144]): the first finger anywhere is the move stick; a second finger
    aims there (hold to fire). Pushing the stick out to its outer ring sprints. */
@@ -68,16 +73,14 @@ body.aoo-touch-mode .aoo-minimap { bottom: auto; top: 64px; transform: scale(0.5
 .aoo-touch .sprint { right: 32px; bottom: 124px; width: 64px; height: 64px; background: rgba(120,190,255,0.8); }
 .aoo-touch .sprint.held { background: rgba(170,215,255,0.95); }
 .aoo-touch.twin .sprint { display: none; }
-/* (#79) Twin sticks: the aim stick's home (a faint ring bottom right), throw buttons above it,
-   and the scope toggle (👁️) by the weapon icon. */
-.aoo-touch .aimhome { position: absolute; width: ${STICK.radius * 2}px; height: ${STICK.radius * 2}px;
-  margin: -${STICK.radius}px 0 0 -${STICK.radius}px; border-radius: 50%; pointer-events: none;
-  border: 2px dashed rgba(255,211,77,0.35); }
-/* Hidden like the move stick: the stick only shows while a thumb is on it. */
-.aoo-touch .aimhome { display: none; }
+/* (#79) Twin sticks: the aim stick's home, throw buttons above it, and the scope toggle (👁️) by
+   the weapon icon. ([D244]) The home always shows, faintly, so you know where to tap; it gives way
+   to the real stick, centred on the thumb. */
+.aoo-touch .stick.aimhome { display: none; opacity: 0.45; }
+.aoo-touch.twin:not(.scoped):not(.aiming) .stick.aimhome { display: block; }
 .aoo-touch .stick.aim .firering { position: absolute; left: 50%; top: 50%;
-  width: ${Math.round(STICK.radius * 2 * TWIN.fireRing)}px; height: ${Math.round(STICK.radius * 2 * TWIN.fireRing)}px;
-  margin: -${Math.round(STICK.radius * TWIN.fireRing)}px 0 0 -${Math.round(STICK.radius * TWIN.fireRing)}px;
+  width: ${FIRE_RADIUS * 2}px; height: ${FIRE_RADIUS * 2}px;
+  margin: -${FIRE_RADIUS}px 0 0 -${FIRE_RADIUS}px; box-sizing: border-box;
   border-radius: 50%; border: 1px solid rgba(255,211,77,0.5); pointer-events: none; }
 .aoo-touch .stick.aim.firing { border-color: rgba(255,110,80,0.95); background: rgba(255,90,60,0.18); }
 .aoo-touch .throw { width: 58px; height: 58px; font-size: 26px; color: #fff;
@@ -147,7 +150,7 @@ export class TouchControls {
   readonly aimTapLatch = new PressLatch();
   private aimDown: { ms: number; travel: number } | null = null;
   /** (#79) The aim stick sits in the outer ring (fires). Set by the input, drawn here. */
-  private readonly aimHome = el('div', 'aimhome');
+  private readonly aimHome = el('div', 'stick aim aimhome');
   private readonly throwBtns = new Map<string, HTMLButtonElement>();
   /** (#79) A throw button being dragged, else null. */
   throwDrag: ThrowDrag | null = null;
@@ -198,6 +201,7 @@ export class TouchControls {
       e.preventDefault();
       this.scopeLatch.press();
     });
+    this.aimHome.append(el('div', 'firering'), el('div', 'knob'));
     this.root.append(leftZone, rightZone, this.aimHome, this.interactBtn, this.sprintBtn);
     this.root.append(this.scopeBtn, gear);
     this.placeAimHome();
@@ -270,7 +274,7 @@ export class TouchControls {
     for (const b of this.throwBtns.values()) {
       // Stacked up the right edge above the aim stick's home.
       b.style.left = `${h.x + STICK.radius - 29 - i * 66}px`;
-      b.style.top = `${h.y - STICK.radius - 80}px`;
+      b.style.top = `${h.y - AIM.radius - 63}px`;
       i++;
     }
   }
@@ -448,6 +452,7 @@ export class TouchControls {
         stick.style.top = `${o.y}px`;
         this.root.append(stick);
         this.right = { pointerId: e.pointerId, origin: o, thumb: o, el: stick };
+        this.root.classList.add('aiming');
         this.aimDown = { ms: performance.now(), travel: 0 };
         this.update('right');
         return;
@@ -560,10 +565,11 @@ export class TouchControls {
   private update(side: 'left' | 'right'): void {
     const a = this[side];
     if (!a) return;
-    const v = stickVector(a.origin, a.thumb, STICK);
+    const v = stickVector(a.origin, a.thumb, side === 'left' ? STICK : AIM);
     // (PHASE17) In tap mode the knob follows the thumb out to the sprint ring ([D144]).
     const ringOn = this.tapAimOn || this.twinOn;
-    const reach = side === 'left' && ringOn ? STICK.radius * SPRINT_RING : STICK.radius;
+    const reach =
+      side === 'right' ? AIM.radius : ringOn ? STICK.radius * SPRINT_RING : STICK.radius;
     const k = knobOffset(a.origin, a.thumb, reach);
     (a.el.lastChild as HTMLElement).style.transform = `translate(${k.x}px, ${k.y}px)`;
     if (side === 'left') {
@@ -583,6 +589,7 @@ export class TouchControls {
     } else {
       this.aim = null;
       this.aimDown = null;
+      this.root.classList.remove('aiming');
     }
   }
 }

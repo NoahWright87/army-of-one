@@ -107,7 +107,8 @@ import { flagHeights } from '../../sim/entities/capture-point';
 import { FreeList, KeyedPool } from './pool';
 import { GroundScarLayer } from './ground-scar-layer';
 import type { SoundBank } from './sound-bank';
-import { FogLayer, type Beacon } from '../fog/fog-layer';
+import { DistantSounds } from '../distant-sounds';
+import { FogLayer, WINDOW_MARGIN, type Beacon } from '../fog/fog-layer';
 import { eyeOf } from '../fog/fog-model';
 import { visionRange, type Eye } from '../../sim/world/vision';
 
@@ -314,6 +315,8 @@ export class WorldRenderer {
   readonly groundScars: GroundScarLayer;
   private lastPointer: Vec2 | null = null;
   private readonly fog: FogLayer | null;
+  /** ([D245]) Blasts whose sound is on its way (battles only). */
+  private readonly distant: DistantSounds | null;
   private recalled = false;
   /** Where the player last looked from (kept through the death beat). */
   private eye: Eye | null = null;
@@ -445,6 +448,7 @@ export class WorldRenderer {
     this.createWinterGround();
     this.createRoofs();
     this.fog = opts.fog?.vision.enabled ? new FogLayer(scene, map, opts.fog, opts.beacons) : null;
+    this.distant = opts.fog ? new DistantSounds(opts.fog) : null;
   }
 
   /** ([D219]) The mission starts over: nothing has been seen yet. */
@@ -492,7 +496,8 @@ export class WorldRenderer {
       liveId,
       nowMs: f.nowMs,
       on,
-      window: this.cameraView(60),
+      sounds: this.settings.fogSounds !== false,
+      window: this.cameraView(WINDOW_MARGIN),
     });
   }
 
@@ -685,6 +690,7 @@ export class WorldRenderer {
         if (!quiet || c.type !== 'blood') this.pendingCues.push(c);
       }
     }
+    if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.sounds.weatherGain);
     this.speech.enabled = this.settings.speech !== false;
     this.speech.onStep(cur, liveId, this.lastPointer, this.now);
   }
@@ -777,6 +783,12 @@ export class WorldRenderer {
     this.sounds.weatherGain = roof ? 1 : weatherHearing(this.map.weather, this.cur.tick);
     const tick = f.scarTick ?? this.cur.tick;
     this.flushCues(f.nowMs, tick);
+    if (this.distant) {
+      const hearing = this.sounds.weatherGain;
+      for (const s of this.distant.arrived(this.cur.tick, viewer, hearing)) {
+        this.sounds.playFar(s.key, s.gain, f.nowMs);
+      }
+    }
     for (const p of this.allPools) p.begin();
     this.overlayGfx.clear();
     this.goreGfx.clear();
@@ -1096,6 +1108,14 @@ export class WorldRenderer {
     const cues = this.pendingCues;
     this.pendingCues = [];
     const r = this.opts.spriteRadius;
+    let shown: Rect | undefined;
+    const screen = () => {
+      if (!shown) {
+        const v = this.cameraView(WINDOW_MARGIN);
+        shown = { x: v.x0, y: v.y0, w: v.x1 - v.x0, h: v.y1 - v.y0 };
+      }
+      return shown;
+    };
     let bloodBounds: ReturnType<WorldRenderer['cameraView']> | undefined;
     for (const c of cues) {
       switch (c.type) {
@@ -1193,6 +1213,15 @@ export class WorldRenderer {
           break;
         case 'sound':
           if (c.key === 'sfx_thunder' && this.weatherListenerSheltered) break;
+          // ([D245]) A blast off screen is heard when its wave gets here.
+          if (this.distant && c.far && c.x !== null && c.y !== null) {
+            const at = { x: c.x, y: c.y };
+            if (!rectContains(screen(), at)) {
+              this.sounds.prepareFar(c.key); // ready before it gets here
+              this.distant.add({ key: c.key, kind: c.far, at, gain: c.gain }, this.cur.tick);
+              break;
+            }
+          }
           this.sounds.play(
             c.key,
             c.gain,
