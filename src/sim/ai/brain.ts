@@ -37,6 +37,7 @@ import { DT, secondsToTicks, type Tick } from '../core/time';
 import { distance, distanceSq, leadPoint, wrapAngle, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
 import { attackKind, currentSpread, gunOf } from '../combat/guns';
+import type { ThrownGear } from '../combat/weapons';
 import { damageShare, WORTH_SHOOTING } from '../combat/armor';
 import {
   aimWithinVehicleArc,
@@ -93,6 +94,7 @@ import {
   tendSpot,
   threatNear,
 } from './tactics';
+import { gearFor, worthThrowing } from './gear';
 import { meters } from '../../content/units';
 
 export type Behavior =
@@ -3187,11 +3189,29 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       }
     }
   }
+  // ([D240]) A grenade or Molotov from its gear: at a foe that's staying put or in company, or at
+  // where one just went out of sight.
+  let gear: ThrownGear | null = null;
+  if (ai.behavior !== 'evade' && ai.behavior !== 'retreat') {
+    const at = live
+      ? tick >= ai.reactAt && worthThrowing(world, live)
+        ? live
+        : null
+      : ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(world.tuning.ai.gear.memorySeconds)
+        ? ai.lastSeen
+        : null;
+    gear = at && gearFor(world, s, at);
+    if (gear && at) {
+      aim = clean = Math.atan2(at.y - s.y, at.x - s.x);
+      aimDistance = distance(s, at);
+    }
+  }
   // ([D221]) On foot it turns at a set speed, and holds fire until it's round.
   if (!pilot) {
     const turned = turnBody(world, s, ai, clean, wrapAngle(aim - clean));
     aim = turned.aim;
     fire &&= turned.round;
+    if (!turned.round) gear = null;
   }
   return {
     move,
@@ -3202,6 +3222,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     ...(aimDistance !== undefined ? { aimDistance } : {}),
     ...(mgManual ? { autoStance: false } : {}),
     ...(stancePress ? { stance: true } : {}),
+    ...(gear ? { [gear]: true } : {}),
   };
 }
 
