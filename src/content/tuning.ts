@@ -1,4 +1,5 @@
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, ClassId, VehicleRoleId } from '../contracts/mission';
+import type { ArmorId, BodyId, VariantId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
 import type { GroundKind } from './ground';
 import { meters } from './units';
@@ -228,7 +229,7 @@ export interface AiTactics {
      * role: danger (a crowd is a target) and opportunity ("it's got my back": a Sniper's wide
      * ring, a Shield's tight one). See `Aura`.
      */
-    auras: Record<RoleId, Aura>;
+    auras: Record<BaseRoleId, Aura>;
     /** Near a Shield, this share of the danger is gone. */
     shieldShare: number;
     /** Near an ally who just fired a loud weapon (Sniper, MG, rocket, shell): more danger. */
@@ -447,6 +448,34 @@ export interface FireTuning {
   aiAvoidHeat: number;
 }
 
+/** ([D233]) A basic gun's numbers, replaced: `tuning.loadout.variants`. */
+export interface GunVariant extends GunSpread {
+  damage: number;
+  range: number;
+  cooldownSeconds: number;
+  rounds: number;
+  reloadSeconds: number;
+  /**
+   * ([D237]) A silencer: no muzzle flash, the shot is heard from `loudness` of the basic gun's
+   * distance, and its bullets (in flight and landing) put `danger` × as much on the AI's heat map.
+   */
+  silencer?: { loudness: number; danger: number };
+  /** Partial cover stops this share of what it stops of other bullets. Default 1. */
+  coverShare?: number;
+}
+
+export interface ShellTuning extends GunSpread {
+  speed: number;
+  range: number;
+  cooldownSeconds: number;
+  directDamage: number;
+  blastRadius: number;
+  blastDamage: number;
+  hazardDamage: number;
+  vehicleDamage: number;
+  soldierAimError: number;
+}
+
 export interface Tuning {
   /** Optional player-pilot policy, carried with the battle settings. */
   autopilot?: AutopilotTuning;
@@ -502,6 +531,55 @@ export interface Tuning {
      * or throw while sprinting.
      */
     sprintMultiplier: number;
+  };
+  /**
+   * (PHASE27, [D231]) Magazines: every gun on foot, ours and theirs, fires `rounds` and then
+   * reloads for `reloadSeconds`. Ammunition itself is unlimited. Rockets, shells and grenades
+   * already reload after each shot; vehicles' belts don't run out.
+   */
+  magazine: {
+    enabled: boolean;
+    guns: Record<
+      'rifle' | 'smg' | 'mg' | 'pistol' | 'sniper' | 'shotgun',
+      { rounds: number; reloadSeconds: number }
+    >;
+    /** The Infantry's SMG takes a drum. */
+    drumRounds: number;
+    /** A part-used magazine is topped up by itself after this long without firing. 0: never. */
+    idleReloadSeconds: number;
+  };
+  /**
+   * (PHASE27, [D227]–[D229]) What the pieces of a loadout do (`content/loadouts.ts` says who may
+   * take what). HP and speed multiply; armor shares combine like layers (0.3 over 0.1 lets
+   * 0.7 × 0.9 through).
+   */
+  loadout: {
+    classes: Record<ClassId, { hp: number; speed: number; armor: number }>;
+    /** ([D233]) Guns that are a basic gun with other numbers. */
+    variants: Record<VariantId, GunVariant>;
+    /** Walking speed × this: heavy weapons slow you down. */
+    weaponSpeed: Record<WeaponId, number>;
+    /** `visibility`: how visible you are × this (the ghillie suit). */
+    armor: Record<ArmorId, { armor: number; speed: number; visibility: number }>;
+    gear: {
+      frag: { cooldownSeconds: number };
+      molotov: { cooldownSeconds: number };
+      /** Every reload × this: magazines, rockets, mortar shells. */
+      bandolier: { reloadMultiplier: number };
+      boots: { speed: number };
+      /** See this much further, and through this share of concealment; reveals for the team. */
+      binoculars: { sight: number; pierce: number };
+    };
+    /**
+     * ([D239]) What a vehicle's loadout changes. The other choice of each is the plain vehicle
+     * (`drive`, `armor.roles`, `mg`, `shell`), which is also what enemies drive.
+     */
+    vehicles: {
+      /** `speed`: driving speed and acceleration × this. `armor`: added on every side. */
+      bodies: Record<VehicleRoleId, Record<BodyId, { speed: number; armor: number }>>;
+      lmg: GunSpread & { damage: number; range: number; cooldownSeconds: number };
+      lightCannon: ShellTuning;
+    };
   };
   /** The soldier's hitscan rifle. (07-c) Spread and recoil: see `GunSpread` ([D39]). */
   rifle: {
@@ -606,7 +684,7 @@ export interface Tuning {
    */
   armor: {
     roles: Record<
-      RoleId,
+      BaseRoleId,
       { front: number; side: number; rear: number; frontArc: number; rearArc: number }
     >;
     pierce: Record<string, number>;
@@ -615,17 +693,7 @@ export interface Tuning {
    * (PHASE12-b) The Tank's cannon ([D63], [D72]): like the Bazooka (fire, then reload),
    * slow to reload so there's a window to kill the tank.
    */
-  shell: {
-    speed: number;
-    range: number;
-    cooldownSeconds: number;
-    directDamage: number;
-    blastRadius: number;
-    blastDamage: number;
-    hazardDamage: number;
-    vehicleDamage: number;
-    soldierAimError: number;
-  } & GunSpread;
+  shell: ShellTuning;
   /**
    * (PHASE12-b) Vehicles ([D63]–[D68]): one unit you drive. Compass controls: the stick says
    * which way to go; the vehicle turns to face it first ([D64]). Pulling within `reverseArc`/2
@@ -649,7 +717,7 @@ export interface Tuning {
     sidecar: VehicleDrive;
   };
   /** (PHASE12-a) Per-role HP and walking-speed multipliers (sprint multiplies on top). */
-  roleStats: Record<RoleId, { hp: number; speed: number }>;
+  roleStats: Record<BaseRoleId, { hp: number; speed: number }>;
   ladder: {
     reach: number;
     visibility: number;
@@ -661,7 +729,7 @@ export interface Tuning {
      * trenches, smoke, mist and fog would hide that this role still sees through. A bush that
      * hides XX from everyone hides (1 − pierce) × XX from this role.
      */
-    pierce: Partial<Record<RoleId, number>>;
+    pierce: Partial<Record<BaseRoleId, number>>;
     /** (PHASE24, [D182]) What a Scout sees, its whole team sees, out to `ai.sightRange` × this. */
     scoutRevealRange: number;
     minVisibility: number;
@@ -691,7 +759,7 @@ export interface Tuning {
   brace: {
     seconds: number;
     /** (PHASE20) Per-class override of `seconds` ([D160]). */
-    secondsByRole: Partial<Record<RoleId, number>>;
+    secondsByRole: Partial<Record<BaseRoleId, number>>;
     /** Base spread and kick × this. */
     spreadMultiplier: number;
     /** Fire counts as "across the cover" if the aim ray enters the piece this close. */
@@ -983,6 +1051,21 @@ export interface Tuning {
     turnDegreesPerSecond: number;
     /** Remembers a target's last seen position this long. */
     memorySeconds: number;
+    /** ([D240]) Throwing the frag grenades and Molotovs in a loadout: the autopilot and the AI. */
+    gear: {
+      /** Never closer than this: fragments fly far. */
+      minRange: number;
+      /** None of its own side within the blast plus this. */
+      friendMargin: number;
+      /** At where a foe was last seen, if that was this recent. */
+      memorySeconds: number;
+      /** A lone foe moving faster than this share of its speed would walk out of it. */
+      stillFrac: number;
+      /** Between a grenade and a Molotov. */
+      betweenSeconds: number;
+      /** ([D241]) Share of AI Riflemen (enemies; both sides in the arena) who carry frag grenades. */
+      riflemanFragShare: number;
+    };
     /** Clearance (world units) at which an AI vehicle starts easing off for one of ours ahead. */
     vehicleGiveWay: number;
     /**
@@ -1454,6 +1537,211 @@ export const DEFAULT_TUNING: Tuning = {
     wallRadius: 10, // TUNE
     sprintMultiplier: 1.9, // TUNE [D144]: worth it (was 1.6)
   },
+  magazine: {
+    enabled: true,
+    guns: {
+      rifle: { rounds: 30, reloadSeconds: 1.4 }, // TUNE: about 4 s of fire; with 10 or 20 the pacing bots lost levels they used to win
+      smg: { rounds: 40, reloadSeconds: 1.6 }, // TUNE
+      mg: { rounds: 100, reloadSeconds: 3.5 }, // TUNE: a belt
+      pistol: { rounds: 12, reloadSeconds: 1.2 }, // TUNE
+      sniper: { rounds: 5, reloadSeconds: 2.2 }, // TUNE
+      shotgun: { rounds: 6, reloadSeconds: 2 }, // TUNE
+    },
+    drumRounds: 60, // TUNE
+    idleReloadSeconds: 2, // TUNE: nobody should have to learn a reload key
+  },
+  loadout: {
+    classes: {
+      infantry: { hp: 1, speed: 1, armor: 0 }, // TUNE
+      heavy: { hp: 1.25, speed: 0.88, armor: 0.1 }, // TUNE: tougher, slower
+      support: { hp: 1.05, speed: 1, armor: 0 }, // TUNE
+      engineer: { hp: 1.1, speed: 1, armor: 0 }, // TUNE
+      demolitions: { hp: 1, speed: 1, armor: 0 }, // TUNE
+      recon: { hp: 0.9, speed: 1.05, armor: 0 }, // TUNE
+    },
+    // Damage, range and spread are in the basic guns' units: compare with `rifle`, `mg`, `pistol`
+    // and `sniper` below. What pierces armor also has a row in `armor.pierce`.
+    variants: {
+      // Between the rifle and the SMG.
+      assaultRifle: {
+        damage: 19, // TUNE
+        range: 420, // TUNE
+        cooldownSeconds: 0.13, // TUNE
+        baseSpread: 0.015, // TUNE
+        movingSpread: 0.11, // TUNE
+        kick: 0.035, // TUNE
+        maxRecoil: 0.16, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 30, // TUNE
+        reloadSeconds: 1.6, // TUNE
+      },
+      // Hits like a rifle, shorter reach, easy on the move.
+      carbine: {
+        damage: 23, // TUNE
+        range: 400, // TUNE
+        cooldownSeconds: 0.24, // TUNE
+        baseSpread: 0.005, // TUNE
+        movingSpread: 0.06, // TUNE
+        kick: 0.035, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.2, // TUNE
+        rounds: 20, // TUNE
+        reloadSeconds: 1.2, // TUNE
+      },
+      // Fires on the move and through some armor; slower and smaller than the MG.
+      lmg: {
+        damage: 16, // TUNE
+        range: 500, // TUNE
+        cooldownSeconds: 0.1, // TUNE
+        baseSpread: 0.03, // TUNE
+        movingSpread: 0.08, // TUNE: the MG's is 0.25
+        kick: 0.04, // TUNE
+        maxRecoil: 0.2, // TUNE
+        recoveryPerSecond: 0.45, // TUNE
+        rounds: 60, // TUNE
+        reloadSeconds: 2.6, // TUNE
+      },
+      // Quick follow-up shots, half a sniper rifle's punch.
+      scopedRifle: {
+        damage: 42, // TUNE
+        range: 760, // TUNE
+        cooldownSeconds: 0.5, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.15, // TUNE
+        kick: 0.04, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.12, // TUNE
+        rounds: 10, // TUNE
+        reloadSeconds: 2, // TUNE
+      },
+      silencedSniper: {
+        damage: 60, // TUNE
+        range: 760, // TUNE
+        cooldownSeconds: 1.5, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.15, // TUNE
+        kick: 0.06, // TUNE
+        maxRecoil: 0.06, // TUNE
+        recoveryPerSecond: 0.08, // TUNE
+        rounds: 5, // TUNE
+        reloadSeconds: 2.4, // TUNE
+        silencer: { loudness: 0.25, danger: 0.3 }, // TUNE
+      },
+      // Through armor (`armor.pierce`) and most cover, but very slow.
+      antiTankRifle: {
+        damage: 130, // TUNE
+        range: 900, // TUNE
+        cooldownSeconds: 2.6, // TUNE
+        baseSpread: 0.025, // TUNE
+        movingSpread: 0.25, // TUNE
+        kick: 0.1, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.08, // TUNE
+        rounds: 3, // TUNE
+        reloadSeconds: 3.2, // TUNE
+        coverShare: 0.35, // TUNE
+      },
+      revolver: {
+        damage: 38, // TUNE
+        range: 360, // TUNE
+        cooldownSeconds: 0.6, // TUNE
+        baseSpread: 0.015, // TUNE
+        movingSpread: 0.12, // TUNE
+        kick: 0.1, // TUNE
+        maxRecoil: 0.2, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 6, // TUNE
+        reloadSeconds: 2.2, // TUNE
+      },
+      silencedPistol: {
+        damage: 13, // TUNE
+        range: 300, // TUNE
+        cooldownSeconds: 0.35, // TUNE
+        baseSpread: 0.02, // TUNE
+        movingSpread: 0.12, // TUNE
+        kick: 0.05, // TUNE
+        maxRecoil: 0.15, // TUNE
+        recoveryPerSecond: 0.3, // TUNE
+        rounds: 10, // TUNE
+        reloadSeconds: 1.2, // TUNE
+        silencer: { loudness: 0.2, danger: 0.3 }, // TUNE: heard from 4 m, not 20
+      },
+    },
+    weaponSpeed: {
+      rifle: 1, // TUNE
+      assaultRifle: 1, // TUNE
+      carbine: 1, // TUNE
+      smg: 1, // TUNE
+      mg: 1, // TUNE
+      lmg: 1, // TUNE
+      shotgun: 1, // TUNE
+      sniper: 1, // TUNE
+      scopedRifle: 1, // TUNE
+      silencedSniper: 1, // TUNE
+      shield: 0.9, // TUNE
+      bazooka: 0.85, // TUNE
+      mortar: 0.88, // TUNE
+      flamethrower: 0.95, // TUNE: heavy tanks; it still has to get close
+      antiTankRifle: 0.88, // TUNE
+    },
+    armor: {
+      light: { armor: 0, speed: 1.08, visibility: 1 }, // TUNE
+      medium: { armor: 0.12, speed: 1, visibility: 1 }, // TUNE
+      heavy: { armor: 0.35, speed: 0.86, visibility: 1 }, // TUNE
+      ghillie: { armor: 0, speed: 1, visibility: 0.6 }, // TUNE
+    },
+    gear: {
+      frag: { cooldownSeconds: 12 }, // TUNE: the old Grenadier threw all the time
+      molotov: { cooldownSeconds: 14 }, // TUNE
+      bandolier: { reloadMultiplier: 0.65 }, // TUNE
+      boots: { speed: 1.1 }, // TUNE
+      binoculars: { sight: 1.6, pierce: 0.4 }, // TUNE: what the Scout had
+    },
+    vehicles: {
+      bodies: {
+        truck: {
+          light: { speed: 1, armor: 0 }, // the plain Gun truck
+          heavy: { speed: 0.8, armor: 0.15 }, // TUNE: 75 % armor
+        },
+        tank: {
+          light: { speed: 1.3, armor: -0.12 }, // TUNE: 87 / 85 / 78 % armor
+          heavy: { speed: 1, armor: 0 }, // the plain Tank
+        },
+        sidecar: {
+          light: { speed: 1, armor: 0 }, // the plain motorcycle
+          heavy: { speed: 0.8, armor: 0.25 }, // TUNE: 40 % armor
+        },
+      },
+      // Compare with `mg`: about two thirds of its damage, a much tighter cone.
+      lmg: {
+        damage: 13, // TUNE
+        range: 560, // TUNE
+        cooldownSeconds: 0.1, // TUNE
+        baseSpread: 0.012, // TUNE
+        movingSpread: 0.07, // TUNE
+        kick: 0.02, // TUNE
+        maxRecoil: 0.1, // TUNE
+        recoveryPerSecond: 0.45, // TUNE
+      },
+      // Compare with `shell`: about half the punch, nearly twice the shots.
+      lightCannon: {
+        speed: 900, // TUNE
+        range: 800, // TUNE
+        cooldownSeconds: 2.5, // TUNE
+        directDamage: 60, // TUNE
+        blastRadius: 55, // TUNE
+        blastDamage: 45, // TUNE
+        hazardDamage: 120, // TUNE
+        vehicleDamage: 220, // TUNE
+        soldierAimError: 0.05, // TUNE
+        baseSpread: 0.01, // TUNE
+        movingSpread: 0.06, // TUNE
+        kick: 0, // TUNE
+        maxRecoil: 0, // TUNE
+        recoveryPerSecond: 1, // TUNE
+      },
+    },
+  },
   rifle: {
     damage: 25, // TUNE
     range: 520, // TUNE
@@ -1571,7 +1859,21 @@ export const DEFAULT_TUNING: Tuning = {
       tank: { front: 0.99, side: 0.97, rear: 0.9, frontArc: 180, rearArc: 90 },
     },
     pierce: {
+      // Every gun has a row, variants too, so the weapon lab can change it ([D238]).
+      rifle: 0, // TUNE
+      assaultRifle: 0, // TUNE
+      carbine: 0, // TUNE
+      smg: 0, // TUNE
+      mg: 0, // TUNE
+      shotgun: 0, // TUNE
+      pistol: 0, // TUNE
+      revolver: 0, // TUNE
+      silencedPistol: 0, // TUNE
       sniper: 0.05, // TUNE [D70]
+      scopedRifle: 0.05, // TUNE
+      silencedSniper: 0.05, // TUNE
+      lmg: 0.15, // TUNE [D233]
+      antiTankRifle: 0.6, // TUNE [D233]
       grenade: 0.5, // TUNE [D71]: the blast itself
       fragment: 0, // TUNE [D71]: shrapnel
       rocket: 0.5, // TUNE [D70]
@@ -1955,6 +2257,14 @@ export const DEFAULT_TUNING: Tuning = {
     sightRange: 600, // TUNE [D137]: past the rifle's 520 again
     turnDegreesPerSecond: 360, // TUNE [D221]: right round in half a second
     memorySeconds: 4, // TUNE
+    gear: {
+      minRange: meters(5.5), // TUNE: out of its own fragments' reach
+      friendMargin: meters(1), // TUNE
+      memorySeconds: 3, // TUNE
+      stillFrac: 0.35, // TUNE
+      betweenSeconds: 3, // TUNE
+      riflemanFragShare: 0.25, // TUNE [D241]: about 1 in 4
+    },
     vehicleGiveWay: meters(2.5), // TUNE
     reactionSeconds: 0.35, // TUNE: [D47] beatable on purpose; [D137] quicker again
     contactSeconds: 5, // TUNE [D195]
@@ -2393,8 +2703,6 @@ export const BLOCK_TUNING = {
     minutesToFull: 30, // TUNE
     /** "Elite enemies" levels ([D121]): budget × this (capped at full). */
     eliteBudget: 1.5, // TUNE
-    /** Roles you start with ([D120]); the rest are unlocked by levels. */
-    starterRoles: ['rifleman', 'grenadier', 'gunner', 'shield'] as const,
     /** Levels tagged Income+ ([D121], [Q59]) per world. */
     incomeLevels: 3, // TUNE
     /** Base income per second each Income+ level taken adds for the rest of the campaign. */
@@ -2402,27 +2710,11 @@ export const BLOCK_TUNING = {
     /** Extra levels marked Elite at random (besides those holding big rewards), as a share. */
     eliteShare: 0.1, // TUNE
     /** (PHASE17) Tech points for taking a level ([D141]): base, + dead end, + elite. */
-    /** Tech points a new campaign starts with (enough to buy the SMG, or save). */
+    /** Tech points a new campaign starts with. They buy nothing for now ([D230]). */
     techStart: 1, // TUNE
     techBase: 1, // TUNE
     techDeadEnd: 1, // TUNE
     techElite: 2, // TUNE (PHASE26: was 1; two more roles to unlock)
-    /** (PHASE17) Tech points each locked role costs ([D141]). */
-    roleTech: {
-      smg: 1,
-      shotgun: 2,
-      scout: 2,
-      engineer: 2,
-      medic: 2,
-      sniper: 3,
-      bazooka: 3,
-      molotov: 2,
-      flamethrower: 3,
-      mortar: 3,
-      sidecar: 1, // TUNE
-      truck: 4,
-      tank: 6,
-    }, // TUNE (PHASE24: smg 1, starting tech 1)
   },
   /** (PHASE13-d) Carving the world into levels by its terrain ([D107]–[D110], `gen/carve.ts`). */
   carve: {

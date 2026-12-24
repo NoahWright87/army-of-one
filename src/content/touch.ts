@@ -2,7 +2,8 @@
  * (Issue #79) Twin-stick touch controls: gesture thresholds, and each scope's field of view.
  * Render/UI-side numbers: the sim never reads them. Plain data only.
  */
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, RoleId } from '../contracts/mission';
+import { baseRole, hasGear } from './roles';
 import type { StringKey } from './strings';
 import { meters } from './units';
 
@@ -34,12 +35,12 @@ export const TWIN = {
  * through it. Per role, so different scopes can see more or less. Roles without one have no scope
  * mask (the Mortar's precision mode has no scope: it lobs over what it can't see).
  */
-export const SCOPE_RADIUS: Partial<Record<RoleId, number>> = {
+export const SCOPE_RADIUS: Partial<Record<BaseRoleId, number>> = {
   sniper: meters(3), // TUNE
 };
 
 /** (#79) Roles with a scope (precision) toggle: it settles them (prone / set up) and aims by drag. */
-export const PRECISION_ROLES: readonly RoleId[] = ['sniper', 'mortar'];
+export const PRECISION_ROLES: readonly BaseRoleId[] = ['sniper', 'mortar'];
 
 /**
  * (#79) Throwables: one button each near the aim stick. Only the Grenadier's grenade today (it
@@ -51,12 +52,25 @@ export interface ThrowableDef {
   icon: string;
   labelKey: StringKey;
   weapon: 'grenade' | 'molotov';
+  /** (PHASE27) Gear with its own button (`SoldierInput`'s of the same name), not the weapon. */
+  gear?: 'frag' | 'molotov';
 }
 
-export const THROWABLES: Partial<Record<RoleId, readonly ThrowableDef[]>> = {
+export const THROWABLES: Partial<Record<BaseRoleId, readonly ThrowableDef[]>> = {
   grenadier: [{ id: 'grenade', icon: '💣', labelKey: 'touch.throw.grenade', weapon: 'grenade' }],
   molotov: [{ id: 'molotov', icon: '🔥', labelKey: 'touch.throw.molotov', weapon: 'molotov' }],
 };
+
+const THROWN_GEAR: readonly ThrowableDef[] = [
+  { id: 'frag', icon: '💣', labelKey: 'gear.frag', weapon: 'grenade', gear: 'frag' },
+  { id: 'molotov', icon: '🔥', labelKey: 'gear.molotov', weapon: 'molotov', gear: 'molotov' },
+];
+
+/** The throw buttons this soldier gets: its class's weapon, or the gear it throws. */
+export function throwablesOf(roleId: RoleId | undefined): readonly ThrowableDef[] {
+  const gear = THROWN_GEAR.filter((t) => hasGear(roleId, t.gear!));
+  return gear.length ? gear : (THROWABLES[baseRole(roleId)] ?? []);
+}
 
 /** (#79) How the scope hides what's outside its cone: dimmed, and (Display option) blurred. */
 export const SCOPE_LOOK = {

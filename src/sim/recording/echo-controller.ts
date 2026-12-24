@@ -18,6 +18,7 @@
  *
  * Controller state (`EchoControllerState`) is plain data and goes into world snapshots.
  */
+import { hasLightCannon, launcherStats } from '../../content/gun-stats';
 import type { Tuning } from '../../content/tuning';
 import type {
   ArrivalTicket,
@@ -26,7 +27,16 @@ import type {
   Waypoint,
   RoleId,
 } from '../../contracts/mission';
-import { fireGun, gunCooldownTicks, gunOf, type GunKind } from '../combat/guns';
+import {
+  fireGun,
+  countEchoRound,
+  gunCooldownTicks,
+  gunOf,
+  reloadScale,
+  type GunKind,
+} from '../combat/guns';
+import { startGearCooldown } from '../combat/weapons';
+import { roleDef } from '../../content/roles';
 import { throwGrenade } from '../entities/grenade';
 import { buildSandbags } from '../entities/sandbags';
 import { launchRocket } from '../entities/rocket';
@@ -537,9 +547,10 @@ export class EchoController {
       if (a.kind === 'shot' && s.drive) s.drive.turret = a.angle;
       if (a.kind === 'shot' && (a.gun === 'rocket' || a.gun === 'shell')) {
         // (PHASE12-a) The same rocket launch ([D62]); (PHASE12-b) or tank shell.
-        launchRocket(world, s.id, s, a.angle, 'player', a.gun);
-        const cd = a.gun === 'shell' ? this.tuning.shell : this.tuning.rocket;
-        s.nextFireTick = t + Math.max(1, secondsToTicks(cd.cooldownSeconds));
+        launchRocket(world, s.id, s, a.angle, 'player', a.gun, hasLightCannon(s.roleId));
+        const cd = launcherStats(this.tuning, a.gun, s.roleId);
+        s.nextFireTick =
+          t + Math.max(1, secondsToTicks(cd.cooldownSeconds * reloadScale(this.tuning, s.roleId)));
       } else if (a.kind === 'shot' && a.gun === 'flame') {
         // (PHASE26) The same burst of flame from where the echo is now.
         sprayFlame(world, s, a.angle);
@@ -561,7 +572,8 @@ export class EchoController {
           gun === 'shotgun' ? pellet++ : undefined,
           s,
         );
-        s.nextFireTick = t + gunCooldownTicks(this.tuning, gun);
+        countEchoRound(world, s, gun);
+        s.nextFireTick = t + gunCooldownTicks(this.tuning, gun, s.roleId);
       } else if (a.kind === 'build') {
         // (PHASE24, [D183]) The same wall from where the echo is now; blocked = diverged.
         if (!buildSandbags(world, s, a.angle))
@@ -570,8 +582,15 @@ export class EchoController {
         // (07-c) Same throw from where the echo is now ([D37]).
         const kind = a.mortar ? 'mortar' : a.molotov ? 'molotov' : 'grenade';
         throwGrenade(world, s.id, s, a.angle, a.distance, kind);
-        const cd = this.tuning[kind];
-        s.nextFireTick = t + Math.max(1, secondsToTicks(cd.cooldownSeconds));
+        if (!a.mortar && roleDef(s.roleId).weapon !== kind) {
+          // (PHASE26) Thrown gear has its own cooldown; the gun stays ready.
+          startGearCooldown(world, s, kind === 'molotov' ? 'molotov' : 'frag');
+        } else {
+          const cd = this.tuning[kind];
+          s.nextFireTick =
+            t +
+            Math.max(1, secondsToTicks(cd.cooldownSeconds * reloadScale(this.tuning, s.roleId)));
+        }
       } else if (
         this.tuning.echo.replayInteract === 'restoreState' &&
         a.on !== undefined &&

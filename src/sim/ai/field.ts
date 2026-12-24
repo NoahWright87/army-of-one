@@ -27,13 +27,20 @@
  * team's radio. Both layers live in `WorldState.heat`, so snapshots carry them and a resumed run
  * plays exactly like the re-simulation. Reading never changes them (the renderer reads too).
  */
-import { roleDef } from '../../content/roles';
+import { gunStats, isGun, shellStats } from '../../content/gun-stats';
+import { baseRole, roleDef } from '../../content/roles';
 import { CAMPAIGN_AUTOPILOT, type AiTactics, type Gradient } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { secondsToTicks, type Tick } from '../core/time';
 import { distance, type Vec2 } from '../core/vec';
 import { mineHidden } from '../entities/mine';
-import { soldierMaxHp, teamOf, type SoldierState, type SoldierTeam } from '../entities/soldier';
+import {
+  sightShare,
+  soldierMaxHp,
+  teamOf,
+  type SoldierState,
+  type SoldierTeam,
+} from '../entities/soldier';
 import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
@@ -95,28 +102,20 @@ export interface Field {
 /** A soldier's weapon reach, world units (vehicles: the cannon / MG). */
 export function reachOf(world: World, s: SoldierState): number {
   const t = world.tuning;
-  if (s.roleId === 'mortar') return t.mortar.maxRange;
-  switch (roleDef(s.roleId).weapon) {
-    case 'smg':
-      return t.smg.range;
-    case 'mg':
-      return t.mg.range;
+  if (baseRole(s.roleId) === 'mortar') return t.mortar.maxRange;
+  const w = roleDef(s.roleId).weapon;
+  if (isGun(w)) return gunStats(t, w, s.roleId).range;
+  switch (w) {
     case 'grenade':
       return t.grenade.maxRange;
     case 'molotov':
       return t.molotov.maxRange;
     case 'flame':
       return t.flame.range;
-    case 'sniper':
-      return t.sniper.range;
-    case 'pistol':
-      return t.pistol.range;
-    case 'shotgun':
-      return t.shotgun.range;
     case 'rocket':
       return t.rocket.range;
     case 'shell':
-      return t.shell.range;
+      return shellStats(t, s.roleId).range;
     default:
       return t.rifle.range;
   }
@@ -126,7 +125,7 @@ export function reachOf(world: World, s: SoldierState): number {
 export function reachClass(s: SoldierState): ReachClass {
   const w = roleDef(s.roleId).weapon;
   if (w === 'shotgun' || w === 'smg' || w === 'pistol' || w === 'flame') return 0;
-  if (w === 'sniper' || s.roleId === 'mortar') return 2;
+  if (w === 'sniper' || baseRole(s.roleId) === 'mortar') return 2;
   return 1;
 }
 
@@ -147,7 +146,7 @@ function reaches(world: World): [number, number, number] {
 
 /** How far a soldier senses its team's map (its class sees and hears further or not). */
 export function senseRadius(world: World, s: SoldierState): number {
-  return world.tuning.ai.sightRange * (roleDef(s.roleId).ai.sight ?? 1);
+  return world.tuning.ai.sightRange * sightShare(world.tuning, s.roleId);
 }
 
 // ---------- the layers ----------
@@ -262,7 +261,8 @@ export function stepField(world: World, events: readonly SimEvent[]): void {
     const p = b.shot;
     const full = p.speed ?? 0;
     const v = b.v ?? full;
-    const dmg = p.damage * (full > 0 ? v / full : 1);
+    // ([D237]) A silenced bullet worries them less.
+    const dmg = p.damage * (full > 0 ? v / full : 1) * (p.silencer?.danger ?? 1);
     if (dmg <= 0) continue;
     const step = Math.min(b.travelled, v / 60);
     const ux = Math.cos(p.angle);
@@ -386,7 +386,7 @@ function friendly(
   scale: number,
   ft: FieldTuning,
 ): void {
-  const a = ft.auras?.[s.roleId ?? 'rifleman'];
+  const a = ft.auras?.[baseRole(s.roleId)];
   if (!a) return;
   const tick = world.state.tick;
   const [kd, ko] = keeps(ft);
@@ -477,7 +477,7 @@ function emit(
   const walls = world.map.walls;
   const cover = standingCover(world);
   const near2 = t.cover.fireOverDistance + h.cell * 0.5;
-  const shield = e.roleId === 'shield' && !e.drive;
+  const shield = baseRole(e.roleId) === 'shield' && !e.drive;
   // A trench: bullets pass overhead (`concealment.trench.dodge`), and its rim is a brace.
   const areas = world.map.concealment;
   const dodge = t.concealment.trench.dodge;
@@ -1087,10 +1087,10 @@ export function bestSpot(
     const w = roleDef(o.roleId).weapon;
     return (
       (w === 'sniper' || w === 'mg' || w === 'rocket' || w === 'shell') &&
-      tick - (o.lastFiredTick ?? -1e9) <= revealedFor
+      tick - (o.lastFlashTick ?? -1e9) <= revealedFor
     );
   });
-  const shields = allies.filter((o) => o.roleId === 'shield');
+  const shields = allies.filter((o) => baseRole(o.roleId) === 'shield');
   // Falling back means away: a safe spot must be farther from the nearest sensed foe than here.
   const known = sensedFoes(world, s);
   const nearestFoe = (p: Vec2) => {

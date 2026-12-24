@@ -138,14 +138,16 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
             style,
           });
         }
-        out.push({
-          type: 'muzzle',
-          x: e.fromX,
-          y: e.fromY,
-          angle: e.angle,
-          hostile: !friendly,
-          byId: e.by,
-        });
+        // ([D237]) A silencer hides the flash.
+        if (e.loudness === undefined)
+          out.push({
+            type: 'muzzle',
+            x: e.fromX,
+            y: e.fromY,
+            angle: e.angle,
+            hostile: !friendly,
+            byId: e.by,
+          });
         // A flying bullet's hitX/hitY is just where its range runs out: its puff comes from
         // `bulletStopped`, where (and when) it really stops.
         if (!e.flying)
@@ -153,7 +155,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         const from = { x: e.fromX, y: e.fromY };
         if (shooterKind === 'turret')
           sound('sfx_turret_shot', from, style === 'incoming' ? 1 : 0.8);
-        else sound('sfx_rifle_shot', from, byLive ? 0.7 : 0.35);
+        else sound('sfx_rifle_shot', from, (byLive ? 0.7 : 0.35) * (e.loudness ?? 1));
         break;
       }
       case 'damaged': {

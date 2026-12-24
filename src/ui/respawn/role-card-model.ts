@@ -9,7 +9,10 @@
  *
  * Soldiers and vehicles use separate scales so the bars compare within a group.
  */
+import { gunStats, isGun, shellStats } from '../../content/gun-stats';
 import { ROLES, roleDef } from '../../content/roles';
+import { roleArmor } from '../../sim/combat/armor';
+import { soldierMaxHp, soldierSpeed, driveOf } from '../../sim/entities/soldier';
 import type { Tuning } from '../../content/tuning';
 import type { RoleId } from '../../contracts/mission';
 
@@ -104,58 +107,19 @@ function gun(
 }
 
 function rawLethality(t: Tuning, roleId: RoleId): Raw {
-  switch (roleDef(roleId).weapon) {
-    case 'rifle':
-      return {
-        ...gun(
-          t.rifle.damage,
-          t.rifle.cooldownSeconds,
-          t.rifle.range,
-          t.rifle.baseSpread,
-          t.rifle.movingSpread,
-        ),
-        explosive: false,
-      };
-    case 'smg':
-      return {
-        ...gun(
-          t.smg.damage,
-          t.smg.cooldownSeconds,
-          t.smg.range,
-          t.smg.baseSpread,
-          t.smg.movingSpread,
-        ),
-        explosive: false,
-      };
-    case 'mg':
-      return {
-        ...gun(t.mg.damage, t.mg.cooldownSeconds, t.mg.range, t.mg.baseSpread, t.mg.movingSpread),
-        explosive: false,
-      };
-    case 'pistol':
-      return {
-        ...gun(
-          t.pistol.damage,
-          t.pistol.cooldownSeconds,
-          t.pistol.range,
-          t.pistol.baseSpread,
-          t.pistol.movingSpread,
-        ),
-        explosive: false,
-      };
-    case 'sniper':
-      return {
-        ...gun(
-          t.sniper.damage,
-          t.sniper.cooldownSeconds,
-          t.sniper.range,
-          // The card shows the Sniper settled (prone), which is what it's for ([D160]).
-          t.sniper.baseSpread *
-            (1 - t.stance.noCoverShare.prone * (1 - t.sniper.coverSpreadMultiplier)),
-          0,
-        ),
-        explosive: false,
-      };
+  const w = roleDef(roleId).weapon;
+  if (isGun(w) && w !== 'shotgun') {
+    const g = gunStats(t, w, roleId);
+    // The card shows the Sniper settled (prone), which is what it's for ([D160]).
+    const prone = 1 - t.stance.noCoverShare.prone * (1 - t.sniper.coverSpreadMultiplier);
+    return {
+      ...(w === 'sniper'
+        ? gun(g.damage, g.cooldownSeconds, g.range, g.baseSpread * prone, 0)
+        : gun(g.damage, g.cooldownSeconds, g.range, g.baseSpread, g.movingSpread)),
+      explosive: false,
+    };
+  }
+  switch (w) {
     case 'shotgun': {
       const s = t.shotgun;
       const full = (s.pellets * s.pelletDamage) / s.cooldownSeconds;
@@ -231,7 +195,7 @@ function rawLethality(t: Tuning, roleId: RoleId): Raw {
       };
     }
     case 'shell': {
-      const s = t.shell;
+      const s = shellStats(t, roleId);
       const soldier = s.directDamage + s.blastDamage;
       return {
         dps: { min: soldier / s.cooldownSeconds, max: s.vehicleDamage / s.cooldownSeconds },
@@ -261,17 +225,9 @@ function spreadOf(t: Tuning, roleId: RoleId): { stand: number; move: number } {
     stand: x.baseSpread,
     move: x.baseSpread + x.movingSpread,
   });
-  switch (roleDef(roleId).weapon) {
-    case 'rifle':
-      return g(t.rifle);
-    case 'smg':
-      return g(t.smg);
-    case 'mg':
-      return g(t.mg);
-    case 'pistol':
-      return g(t.pistol);
-    case 'sniper':
-      return g(t.sniper);
+  const w = roleDef(roleId).weapon;
+  if (isGun(w) && w !== 'shotgun') return g(gunStats(t, w, roleId));
+  switch (w) {
     case 'shotgun':
       return {
         stand: t.shotgun.pelletSpread,
@@ -286,7 +242,7 @@ function spreadOf(t: Tuning, roleId: RoleId): { stand: number; move: number } {
     case 'rocket':
       return g(t.rocket);
     case 'shell':
-      return g(t.shell);
+      return g(shellStats(t, roleId));
   }
 }
 
@@ -305,14 +261,13 @@ interface Base {
 }
 
 function baseOf(t: Tuning, roleId: RoleId): Base {
-  const a = t.armor.roles[roleId];
-  const armor = a ? Math.max(a.front, a.side, a.rear) : 0;
-  const rs = t.roleStats[roleId];
-  const driveRole = roleDef(roleId).vehicle;
-  const vehicle = driveRole !== undefined;
-  const walk = vehicle ? t.drive[driveRole].maxSpeed : t.soldier.speed * rs.speed;
+  const a = roleArmor(t, roleId);
+  const armor = Math.max(a.front, a.side, a.rear);
+  const drive = driveOf(t, roleId);
+  const vehicle = drive !== null;
+  const walk = drive ? drive.maxSpeed : soldierSpeed(t, roleId);
   return {
-    hp: t.soldier.maxHp * rs.hp,
+    hp: soldierMaxHp(t, roleId),
     armor,
     raw: rawLethality(t, roleId),
     walk,
@@ -323,16 +278,16 @@ function baseOf(t: Tuning, roleId: RoleId): Base {
 const max = (xs: number[]): number => Math.max(1e-9, ...xs);
 
 export function roleCard(t: Tuning, roleId: RoleId): RoleCard {
-  const driveRole = roleDef(roleId).vehicle;
-  const vehicle = driveRole !== undefined;
+  const drive = driveOf(t, roleId);
+  const vehicle = drive !== null;
   const group = ROLES.filter((r) => isVehicle(r.id) === vehicle).map((r) => baseOf(t, r.id));
   const b = baseOf(t, roleId);
+  group.push(b); // a kit can be tougher or faster than any built-in role
   const hpMax = max(group.map((g) => g.hp));
   const dpsMax = max(group.map((g) => g.raw.dps.max));
   const rangeMax = max(group.map((g) => g.raw.range.max));
   const speedMax = max(group.map((g) => g.sprint));
   const regen = vehicle ? 0 : Math.max(0, t.soldier.regen.perSecond);
-  const drive = vehicle ? t.drive[driveRole] : undefined;
   return {
     roleId,
     vehicle,

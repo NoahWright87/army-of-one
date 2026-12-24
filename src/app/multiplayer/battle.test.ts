@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { kitId, startLoadout } from '../../content/loadouts';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import type { MissionState, SpawnOption } from '../../contracts/mission';
 import { startAttempt } from '../../sim/attempt';
@@ -236,4 +237,20 @@ it('publishes host-local teammates to a remote guest and records them with the p
     expect(guest.revisions.at(-1)?.soldiers.map((soldier) => soldier.id)).toContain(bot.soldierId),
   );
   expect(guest.revisions.at(-1)?.soldiers.map((soldier) => soldier.id)).toContain(h.live.soldierId);
+});
+
+it('(PHASE27) both sides simulate each soldier with its owner’s loadout; an illegal one deploys as the free class', async () => {
+  const mine = kitId({ ...startLoadout('recon'), armor: 'light', gear: ['boots'] });
+  const cheat = 'kit:infantry/rifle/-/heavy/frag+bandolier+boots' as const;
+  const [host, guest] = pair();
+  await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
+  host.party.choose(west, mine);
+  guest.party.choose(east, cheat);
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(1));
+  const h = host.plans[0]!;
+  const g = guest.plans[0]!;
+  expect(h.live).toMatchObject({ roleId: mine });
+  expect(g.simulation.companions()[0]?.live).toMatchObject({ roleId: mine });
+  expect(g.live).toMatchObject({ roleId: 'rifleman' });
+  expect(h.simulation.companions()[0]?.live).toMatchObject({ roleId: 'rifleman' });
 });

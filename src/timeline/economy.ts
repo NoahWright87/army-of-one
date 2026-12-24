@@ -11,7 +11,8 @@
  * What you can spend at t is the lowest balance from t on ([Q30]), so a purchase never leaves a
  * later one unpaid. Pure; the sim never reads it.
  */
-import { roleDef } from '../content/roles';
+import { rosterKey } from '../content/loadouts';
+import { baseRole, roleDef } from '../content/roles';
 import { str } from '../content/strings';
 import type { Tuning } from '../content/tuning';
 import type {
@@ -20,6 +21,7 @@ import type {
   LaneTruth,
   LossTruth,
   RoleId,
+  RosterKey,
   SoldierId,
   SoldierRecord,
 } from '../contracts/mission';
@@ -64,7 +66,7 @@ export interface Ledger {
   /** Sorted by tick. */
   purchases: Purchase[];
   /** (PHASE14) Campaign reserves left per role after every purchase here ([D117]). */
-  reservesLeft?: Partial<Record<RoleId, number>>;
+  reservesLeft?: Partial<Record<RosterKey, number>>;
 }
 
 export interface LedgerInput {
@@ -85,7 +87,7 @@ export function bountyFor(
 ): number {
   const b = tuning.economy.bounty;
   if (e.kind !== 'soldier') return b[e.kind];
-  return b[e.roleId ?? 'rifleman'];
+  return b[baseRole(e.roleId)];
 }
 
 /** The spawn cost of a role ([D36]). 0 with the economy off. */
@@ -126,12 +128,14 @@ export function buildLedger(input: LedgerInput): Ledger {
     for (const purchase of pending) spawns.push(purchase);
   }
   spawns.sort((a, b) => a.tick - b.tick); // stable: ordinal order within a tick
-  const left: Partial<Record<RoleId, number>> = { ...(map.economy?.reserves ?? {}) };
+  const left: Partial<Record<RosterKey, number>> = { ...(map.economy?.reserves ?? {}) };
   const purchases: Purchase[] = [];
   for (const sp of spawns) {
     const ids = sp.soldierId !== undefined ? { soldierId: sp.soldierId } : {};
-    if ((left[sp.roleId] ?? 0) > 0) {
-      left[sp.roleId] = left[sp.roleId]! - 1;
+    // (PHASE27) Reserves are counted by class, whatever the soldier carries.
+    const key = rosterKey(sp.roleId);
+    if ((left[key] ?? 0) > 0) {
+      left[key] = left[key]! - 1;
       purchases.push({ tick: sp.tick, cost: 0, roleId: sp.roleId, ...ids, reserve: true });
       continue;
     }
@@ -152,7 +156,7 @@ export function buildLedger(input: LedgerInput): Ledger {
 
 /** (PHASE14) Campaign reserves of a role still unused in this ledger ([D117]). */
 export function reservesLeft(l: Ledger, roleId: RoleId): number {
-  return l.reservesLeft?.[roleId] ?? 0;
+  return l.reservesLeft?.[rosterKey(roleId)] ?? 0;
 }
 
 /** Accrued income (base + captures) up to tick t. */

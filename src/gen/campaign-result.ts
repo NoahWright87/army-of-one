@@ -4,6 +4,7 @@
  * and who survived (they become reserves). Pure.
  */
 import type { Tuning } from '../content/tuning';
+import { rosterKey } from '../content/loadouts';
 import type { MissionState, RoleId } from '../contracts/mission';
 import type { MapDef } from '../sim/world/map';
 import { balanceAt, buildLedger } from '../timeline/economy';
@@ -33,8 +34,9 @@ export function levelResult(input: LevelResultInput): LevelResult | null {
   const endMoney = balanceAt(ledger, win);
   const spent = ledger.purchases.filter((p) => p.tick <= win).reduce((s, p) => s + p.cost, 0);
 
-  const add = (c: RoleCounts, r: RoleId) => {
-    c[r] = (c[r] ?? 0) + 1;
+  const add = (c: RoleCounts, r: RoleId | undefined) => {
+    const k = rosterKey(r);
+    c[k] = (c[k] ?? 0) + 1;
   };
   const reservesUsed: RoleCounts = {};
   for (const p of ledger.purchases) if (p.reserve && p.tick <= win) add(reservesUsed, p.roleId);
@@ -49,7 +51,7 @@ export function levelResult(input: LevelResultInput): LevelResult | null {
     if (lane?.end.kind === 'neverSpawned' || s.spawnTick > win) continue;
     spawned++;
     if (lane?.end.kind === 'death' && lane.end.tick <= win) lost++;
-    else add(survivors, s.roleId ?? 'rifleman');
+    else add(survivors, s.roleId);
   }
   return {
     level: input.level,

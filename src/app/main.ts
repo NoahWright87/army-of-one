@@ -17,7 +17,9 @@ import { str, strDynamic } from '../content/strings';
 import type { SoldierRecord, SpawnOption } from '../contracts/mission';
 import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
-import { DEFAULT_TUNING, withTuning } from '../content/tuning';
+import { DEFAULT_TUNING, mergeDeep, withTuning } from '../content/tuning';
+import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weapon-lab-model';
+import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { meters } from '../content/units';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
@@ -43,6 +45,7 @@ import { loadScript } from './sarge-script-store';
 import { Coach, firstVisible, type CoachStep } from '../ui/coach/coach';
 import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
+import { withRoster } from './loadout-storage';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
 import { AudioPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
@@ -185,6 +188,7 @@ const sceneParam = params.get('scene') === 'multiplayer' ? 'hub' : params.get('s
  */
 const wantsHub =
   sceneParam === 'hub' ||
+  sceneParam === 'weapons' || // ([D238]) the HQ with the weapon lab open
   (sceneParam === null &&
     !params.has('mission') &&
     !params.has('autoplay') &&
@@ -234,7 +238,15 @@ if (params.get('mission') === EDITOR_PREVIEW_ID) {
 const scenarioMap =
   params.get('mission') === SCENARIO_PREVIEW_ID ? loadScenarioPreview() : undefined;
 if (scenarioMap) registerMap(scenarioMap);
-const MISSION = missionOrDefault(params.get('mission') ?? readStoredMission());
+const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
+/**
+ * (PHASE27) You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
+ * training's). Scripted dev lives keep the plain built-in roles they were written for.
+ */
+const MISSION =
+  PICKED.id === BASIC_TRAINING_ID || params.has('autoplay') || params.has('stress')
+    ? PICKED
+    : withRoster(PICKED);
 /** (PHASE18) Basic training ([D155]): its drill sergeant and its progress (unlocks, hints). */
 const loadedScript = MISSION.id === BASIC_TRAINING_ID ? loadScript(safeLocalStorage()) : null;
 const training = loadedScript ? new BasicTraining(safeLocalStorage(), loadedScript.script) : null;
@@ -379,7 +391,10 @@ function gameTuning() {
   const base = campaignBattle
     ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
     : DEFAULT_TUNING;
-  const t = { ...effectiveTuning(settings, base), autopilot: readAutopilotTuning() };
+  const t = {
+    ...withStats(effectiveTuning(settings, base), readWeaponStats()),
+    autopilot: readAutopilotTuning(),
+  };
   const flag = params.get('enemies');
   const off = flag === '0' || (params.has('autoplay') && flag !== '1');
   return off ? withTuning(t, { ai: { enabled: false } }) : t;
@@ -714,14 +729,26 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
   u.searchParams.set('go', '1');
   window.location.replace(u.toString());
 } else if (mode === 'hub') {
+  const controlsTuning = gameTuning();
   startHub({
     game,
     tuning: gameTuning(),
+    // ([D238]) What F2 changed and the lab didn't keep goes back to the official number.
+    tuneWeapons: (changes) => {
+      const f2 = changedStats(effectiveTuning(settings, DEFAULT_TUNING));
+      const official = Object.fromEntries(
+        Object.keys(f2).map((p) => [p, readPath(DEFAULT_TUNING, p)!]),
+      );
+      writeWeaponStats({ ...official, ...changes });
+      // In place: the controls read the same numbers as the world.
+      return Object.assign(controlsTuning, gameTuning());
+    },
+    openLab: sceneParam === 'weapons',
     uiRoot,
     partyMenu: partyUi,
     assetsReady,
     makeInput: (scene, liveId) =>
-      makeControls(scene, HUB_MAP, gameTuning(), liveId, { autoAim: false }),
+      makeControls(scene, HUB_MAP, controlsTuning, liveId, { autoAim: false }),
     setHudVisible: (on) => hud.setVisible(on),
     missionNameKey: libraryNameKey,
   });
@@ -1448,7 +1475,7 @@ async function startGame(): Promise<void> {
   // ---------- (PHASE12-e) Shareable replays and the replay library ([D79]) ----------
 
   const currentOverrides = () => ({
-    ...tuningOverrides(settings, DEFAULT_TUNING),
+    ...mergeDeep(tuningOverrides(settings, DEFAULT_TUNING), nested(readWeaponStats())),
     autopilot: readAutopilotTuning(),
   });
 

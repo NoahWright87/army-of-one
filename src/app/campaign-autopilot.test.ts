@@ -18,6 +18,8 @@ import {
   healthyResume,
   safeResume,
 } from './campaign-autopilot';
+import { rosterOf } from '../content/roles';
+import { defaultLoadouts, kitId, startLoadout, vehicleOf } from '../content/loadouts';
 import { createHarness } from './test-harness';
 
 describe('campaign autopilot', () => {
@@ -404,10 +406,17 @@ it('explores affordable roles and favors roles that have performed well in this 
   const affordable = (role: SoldierPerformance['role']) =>
     ['rifleman', 'smg', 'sniper'].includes(role);
   const picks = Array.from({ length: 300 }, (_, i) =>
-    chooseAutopilotRole(String(i), affordable, [
-      ...Array.from({ length: 8 }, () => row('rifleman', 200)),
-      ...Array.from({ length: 8 }, () => row('smg', 10)),
-    ]),
+    chooseAutopilotRole(
+      String(i),
+      affordable,
+      [
+        ...Array.from({ length: 8 }, () => row('rifleman', 200)),
+        ...Array.from({ length: 8 }, () => row('smg', 10)),
+      ],
+      0,
+      undefined,
+      undefined,
+    ),
   );
   expect(picks.filter((role) => role === 'rifleman').length).toBeGreaterThan(
     picks.filter((role) => role === 'smg').length,
@@ -461,4 +470,102 @@ it('uses the configured campaign formation pace for a new battle', async () => {
   for (let step = 0; step < 600 && !run.willHonorInput; step++) run.step(IDLE_INPUT);
   run.step(IDLE_INPUT);
   expect(run.drivenInput?.move.x).toBeCloseTo(0.3);
+});
+
+/** ([D240]) The autopilot on an open field with money to spare and guards ahead. */
+async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute', guards = true) {
+  const map = arena({
+    roles: roles as never,
+    spawnPoints: [
+      {
+        id: 'a',
+        nameKey: 'spawn.a',
+        position: { x: 100, y: 500 },
+        facing: 0,
+        kind: 'initial',
+        arrival: { kind: arrival },
+      },
+    ],
+    squads: guards
+      ? [
+          {
+            id: 'g',
+            order: { kind: 'guard' },
+            members: [460, 500, 540].map((y) => ({ position: { x: 700, y }, facing: Math.PI })),
+          },
+        ]
+      : [],
+    capturePoints: [
+      {
+        id: 'exit',
+        nameKey: 'capture.gallery.name',
+        position: { x: 930, y: 500 },
+        objective: true,
+      },
+    ],
+  });
+  const bot = new CampaignAutopilot(map, () => {});
+  const h = createHarness({
+    map,
+    tuning: { ...DEFAULT_TUNING, economy: { ...DEFAULT_TUNING.economy, enabled: false } },
+    battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+  });
+  await h.game.newMission();
+  return { h, bot };
+}
+
+describe('the whole roster ([D240])', () => {
+  const roster = rosterOf(defaultLoadouts());
+
+  it.each(['road', 'parachute'] as const)('deploys the classes as configured by %s', async (by) => {
+    const { h, bot } = await pilotGame(roster, by);
+    const picks = new Set<string>();
+    for (let life = 0; life < 24; life++) {
+      await bot.deploy(h.game);
+      picks.add(h.game.roleId);
+      const { run } = h.runs.at(-1)!;
+      const id = run.liveId;
+      const fresh = run.option.kind === 'new';
+      // A short life each: what matters is who was sent.
+      for (let i = 0; i < 1200 && !run.ended; i++) {
+        run.step(IDLE_INPUT);
+        const s = run.attempt.liveSoldier();
+        if (s && run.willHonorInput) damageSoldier(run.attempt.world, s, 1e6, undefined, 'test');
+      }
+      await h.settle();
+      const sent = h.game.mission.soldiers.find((s) => s.id === id);
+      if (fresh) expect(sent?.roleId ?? 'rifleman').toBe(h.game.roleId);
+    }
+    expect([...picks].every((role) => (roster as string[]).includes(role))).toBe(true);
+    expect([...picks].filter((r) => !vehicleOf(r as never)).length).toBeGreaterThanOrEqual(5);
+    expect([...picks].some((r) => !!vehicleOf(r as never))).toBe(by === 'road');
+  });
+
+  it.each([
+    ['frag', 'grenadeThrown'],
+    ['molotov', 'grenadeThrown'],
+    ['sandbags', 'coverBuilt'],
+  ] as const)('uses its %s', async (gear, kind) => {
+    const role = kitId({
+      ...startLoadout(gear === 'sandbags' ? 'engineer' : 'infantry'),
+      gear: [gear],
+    });
+    const { h, bot } = await pilotGame([role], 'road', gear !== 'sandbags');
+    let used = 0;
+    for (let life = 0; life < 4 && !used; life++) {
+      await bot.deploy(h.game);
+      const { run } = h.runs.at(-1)!;
+      for (let i = 0; i < 2400 && !run.ended; i++) {
+        run.step(IDLE_INPUT);
+        used += run.attempt.world.state.events.filter(
+          (e) =>
+            e.kind === kind &&
+            e.by === run.liveId &&
+            (e.kind !== 'grenadeThrown' || !!e.molotov === (gear === 'molotov')),
+        ).length;
+      }
+      await h.settle();
+    }
+    expect(used).toBeGreaterThan(0);
+  });
 });

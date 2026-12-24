@@ -14,7 +14,7 @@
  */
 import { str, strDynamic, type StringKey } from '../../content/strings';
 import { roleIconSvg } from '../../content/role-icons';
-import { ROLES } from '../../content/roles';
+import { pickerRoster, roleDef } from '../../content/roles';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { ROLE_CARD_CSS, createRoleCard } from '../respawn/role-card-view';
 import type { RoleId, SpawnOption } from '../../contracts/mission';
@@ -694,7 +694,7 @@ export class InWorldRespawn {
       const m = money.get(id);
       return m && !m.affordable ? 'role.card.tooPricey' : null;
     };
-    for (const r of ROLES) {
+    for (const r of pickerRoster(this.props.roles).map(roleDef)) {
       const m = money.get(r.id);
       const b = el('button', blockOf(r.id) ? 'off' : '');
       b.innerHTML = roleIconSvg(r.id, 22, '');

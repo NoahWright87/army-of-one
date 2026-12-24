@@ -10,7 +10,8 @@
  *
  * Plain data only.
  */
-import type { RoleId } from '../contracts/mission';
+import type { BaseRoleId, RoleId } from '../contracts/mission';
+import { baseRole, hasGear } from './roles';
 
 export interface ClassLook {
   /** × the weapon's range. */
@@ -58,7 +59,7 @@ export const CAMERA = {
 
 const plain: ClassLook = { reach: 1, setUp: 1, maxZoom: 1.05, maxPan: 0.85, keepInView: true };
 
-export const CLASS_LOOK: Record<RoleId, ClassLook> = {
+export const CLASS_LOOK: Record<BaseRoleId, ClassLook> = {
   rifleman: plain,
   smg: plain,
   // (PHASE24, [D182]) The Scout looks far past its pistol's reach.
@@ -79,3 +80,16 @@ export const CLASS_LOOK: Record<RoleId, ClassLook> = {
   truck: plain,
   tank: { ...plain, maxZoom: 1.1 },
 };
+
+/** (PHASE27) How far this soldier's camera looks: its weapon's, and binoculars look like a Scout. */
+export function classLook(roleId: RoleId | undefined): ClassLook {
+  const own = CLASS_LOOK[baseRole(roleId)];
+  if (!hasGear(roleId, 'binoculars')) return own;
+  const far = CLASS_LOOK.scout;
+  return {
+    ...own,
+    reach: Math.max(own.reach, far.reach),
+    maxZoom: Math.max(own.maxZoom, far.maxZoom),
+    maxPan: Math.max(own.maxPan, far.maxPan),
+  };
+}

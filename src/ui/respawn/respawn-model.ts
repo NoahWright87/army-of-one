@@ -22,7 +22,7 @@ import type {
 import { compareIds } from '../../sim/core/ids';
 import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
 import type { MapDef } from '../../sim/world/map';
-import { ROLES } from '../../content/roles';
+import { pickerRoster, roleDef } from '../../content/roles';
 import { arrivalOf, canArriveAs } from '../../sim/world/arrivals';
 import {
   availableAt,
@@ -549,10 +549,14 @@ export function roleLocked(p: Pick<RespawnProps, 'roles'>, roleId: RoleId): bool
  * Each role's price, and whether a new soldier at the selected option can afford it. A role
  * with campaign reserves left is free ([D117]).
  */
-export function roleMoney(o: SpawnOption | null, p: Pick<RespawnProps, 'economy'>): RoleMoney[] {
+export function roleMoney(
+  o: SpawnOption | null,
+  p: Pick<RespawnProps, 'economy' | 'roles'>,
+): RoleMoney[] {
   const l = shownEconomy(p);
   if (!l) return [];
-  return ROLES.map((r) => {
+  return pickerRoster(p.roles).map((id) => {
+    const r = roleDef(id);
     const cost = r.cost; // the economy is on here (shownEconomy)
     const reserves = reservesLeft(l, r.id);
     if (reserves > 0) {
@@ -576,7 +580,7 @@ export function roleMoney(o: SpawnOption | null, p: Pick<RespawnProps, 'economy'
 export function cantAffordText(
   o: SpawnOption | null,
   roleId: RoleId,
-  p: Pick<RespawnProps, 'economy'>,
+  p: Pick<RespawnProps, 'economy' | 'roles'>,
 ): string | null {
   const l = shownEconomy(p);
   if (!l || o?.kind !== 'new') return null;

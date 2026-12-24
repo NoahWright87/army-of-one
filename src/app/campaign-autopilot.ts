@@ -1,8 +1,9 @@
-import { DEFAULT_ROLE, roleDef } from '../content/roles';
+import { gunStats } from '../content/gun-stats';
+import { baseRole, freeRole, hasGear, pickerRoster, roleDef, ROLES } from '../content/roles';
 import { str } from '../content/strings';
 import { CAMPAIGN_AUTOPILOT as defaults, type AutopilotTuning } from '../content/tuning';
 import type { LaneTruth, RoleId, SoldierId, SpawnOption } from '../contracts/mission';
-import { createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
+import { coveredFrom, createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
 import {
   accessRevision,
   accessRoute,
@@ -11,6 +12,9 @@ import {
   type AccessRoute,
 } from '../sim/bots/access-route';
 import { castRay } from '../sim/combat/shots';
+import { gearFor } from '../sim/ai/gear';
+import { canArriveAs } from '../sim/world/arrivals';
+import { buildRecharge, sandbagFits, sandbagRect } from '../sim/entities/sandbags';
 import { gunOf } from '../sim/combat/guns';
 import { AutoAimInput } from '../render/input/auto-aim';
 import { hash01 } from '../sim/core/hash';
@@ -64,8 +68,11 @@ export function chooseAutopilotRole(
   rows: readonly SoldierPerformance[] = [],
   balance = 0,
   limits = defaults,
+  /** (PHASE27) The map's roster: the classes and vehicles as configured. */
+  roles: readonly RoleId[] | undefined,
 ): RoleId {
-  const choices = AUTOPILOT_ROLES.filter(affordable);
+  const roster = pickerRoster(roles);
+  const choices = (roster.length < ROLES.length ? roster : AUTOPILOT_ROLES).filter(affordable);
   const allies = rows.filter((row) => row.team === 'player');
   const impact = (row: SoldierPerformance) =>
     row.damageDone +
@@ -95,7 +102,13 @@ export function chooseAutopilotRole(
     pick -= choice.weight;
     if (pick < 0) return choice.role;
   }
-  return weighted.at(-1)?.role ?? DEFAULT_ROLE;
+  return weighted.at(-1)?.role ?? freeRole(roles);
+}
+
+/** ([D211]) No vehicle by parachute, no Tank by boat: don't pick what would become Infantry. */
+export function canArriveAt(map: MapDef, spawnPointId: string, role: RoleId): boolean {
+  const point = map.spawnPoints.find((p) => p.id === spawnPointId);
+  return !point || canArriveAs(point, role);
 }
 
 export function autopilotPerformance(controller: GameController): SoldierPerformance[] {
@@ -211,7 +224,7 @@ function rallyPoints(path: readonly Vec2[], firstSpacing: number, limits: Autopi
 function shootMine(world: World, soldier: SoldierState, input: SoldierInput): SoldierInput {
   const gun = gunOf(soldier, world.tuning);
   if (!gun || input.sprint) return input;
-  const range = world.tuning[gun].range;
+  const range = gunStats(world.tuning, gun, soldier.roleId).range;
   const visibleRange = Math.min(
     range,
     world.tuning.ai.sightRange * weatherSight(world.map.weather, world.state.tick),
@@ -231,10 +244,17 @@ function shootMine(world: World, soldier: SoldierState, input: SoldierInput): So
       aimDistance: gap,
       fire: true,
       move: { x: 0, y: 0 },
-      ...(soldier.roleId === 'gunner' ? { autoStance: false, stance: !soldier.stance } : {}),
+      ...(baseRole(soldier.roleId) === 'gunner'
+        ? { autoStance: false, stance: !soldier.stance }
+        : {}),
     };
   }
   return input;
+}
+
+function shortRange(s: SoldierState): boolean {
+  const weapon = roleDef(s.roleId).weapon;
+  return weapon === 'shotgun' || weapon === 'flame';
 }
 
 export class CampaignAutopilot {
@@ -310,10 +330,13 @@ export class CampaignAutopilot {
     if (option.kind === 'new') {
       controller.roleId = chooseAutopilotRole(
         `${this.map.id}:${controller.mission.attemptCount}:role${controller.autopilotSeat}`,
-        (role) => controller.affordableRole(option.entryTick, role) === role,
+        (role) =>
+          controller.affordableRole(option.entryTick, role) === role &&
+          canArriveAt(this.map, option.spawnPointId, role),
         autopilotPerformance(controller),
         balanceAt(controller.ledger(), option.entryTick),
         limits,
+        this.map.roles,
       );
       this.newLives++;
       this.freshSinceResume++;
@@ -349,6 +372,30 @@ export class CampaignAutopilot {
     this.deployments++;
     if (mode === 'new') this.newLives++;
     return this.driver(world, id, view);
+  }
+
+  /** An Engineer waiting in the open puts sandbags up toward the enemy, then takes its gun back. */
+  private digIn(
+    world: World,
+    soldier: SoldierState,
+    toward: Vec2,
+    input: SoldierInput,
+  ): SoldierInput {
+    const aim = Math.atan2(toward.y - soldier.y, toward.x - soldier.x);
+    if (
+      buildRecharge(world, soldier) !== null ||
+      coveredFrom(world, soldier, toward) ||
+      !sandbagFits(world, sandbagRect(world, soldier, aim))
+    )
+      return input;
+    return {
+      ...input,
+      aim,
+      move: { x: 0, y: 0 },
+      autoStance: false,
+      autoWeapon: false,
+      ...(soldier.building ? { fire: true } : { fire: false, swap: true }),
+    };
   }
 
   private driver(
@@ -390,6 +437,8 @@ export class CampaignAutopilot {
     let start: Vec2 | undefined;
     let assemblyUntil = 0;
     let assembled = false;
+    /** It knew of a foe last tick. */
+    let contact = false;
     const flags = (this.map.capturePoints ?? []).map((point) => ({
       ...point,
       kind: 'flag' as const,
@@ -452,7 +501,7 @@ export class CampaignAutopilot {
           path && !soldier.drive
             ? rallyPoints(
                 path,
-                soldier.roleId === 'gunner'
+                baseRole(soldier.roleId) === 'gunner'
                   ? limits.rallySpacing
                   : Math.min(limits.firstRallySpacing, limits.rallySpacing),
                 limits,
@@ -476,7 +525,7 @@ export class CampaignAutopilot {
       }
       previousHp = hp;
       const post = posts[postIndex];
-      const gunner = soldier.roleId === 'gunner';
+      const gunner = baseRole(soldier.roleId) === 'gunner';
       const arrival = gunner ? limits.gunnerRallyArrival : limits.rallyArrival;
       const atPost = !!post && distance(soldier, post) <= arrival;
       const allies = world.state.soldiers.filter(
@@ -547,9 +596,11 @@ export class CampaignAutopilot {
         if (!goal) this.stop(str('campaign.autopilotNoWaypoint'));
         return null;
       }
+      // A Shotgunner or Flamethrower does nothing from a rally point: with a foe about, it goes in.
+      const closeIn = contact && !fallback && shortRange(soldier);
       const holding =
-        assemblyHold ||
-        (!fallback && pausedAt !== undefined) ||
+        (assemblyHold && !closeIn) ||
+        (!fallback && !closeIn && pausedAt !== undefined) ||
         (!!fallback && distance(soldier, fallback) <= limits.rallyArrival);
       const objective = goal.position;
       const gap = distance(soldier, objective);
@@ -568,18 +619,20 @@ export class CampaignAutopilot {
           distance(other, objective) > gap + limits.formationDistance
         );
       });
-      const pace = catchingUp
-        ? 1
-        : trailing
-          ? soldier.roleId === 'shield'
-            ? limits.shieldLeadPace
-            : limits.formationLeadPace
-          : limits.infantryPace;
+      const pace =
+        catchingUp || closeIn
+          ? 1
+          : trailing
+            ? baseRole(soldier.roleId) === 'shield'
+              ? limits.shieldLeadPace
+              : limits.formationLeadPace
+            : limits.infantryPace;
       const input = brain(world, soldier, waypoint, {
         ...(holding ? { face: goal.position } : {}),
         fallBack: !!fallback && !holding,
         pace,
       });
+      contact = input.aimDistance !== undefined;
       const open = !fallback && shouldOpenLever(world, soldier, route?.lever);
       tacticalInput = {
         ...input,
@@ -604,6 +657,23 @@ export class CampaignAutopilot {
         }
       } else if (!target && !fallback) {
         combat = shootMine(world, soldier, combat);
+      }
+      // Its hands are full for a moment: a grenade or Molotov from its gear, or a sandbag wall.
+      const emplacement =
+        target && this.map.turrets?.some((t) => t.id === target.id) ? target : undefined;
+      const thrown = emplacement && !fallback ? gearFor(world, soldier, emplacement) : null;
+      if (thrown && emplacement) {
+        combat = {
+          ...combat,
+          fire: false,
+          aim: Math.atan2(emplacement.y - soldier.y, emplacement.x - soldier.x),
+          aimDistance: distance(soldier, emplacement),
+          [thrown]: true,
+        };
+      } else if (input.frag || input.molotov) {
+        combat = { ...combat, fire: false, aim: input.aim, aimDistance: input.aimDistance };
+      } else if (holding && !target && !soldier.stance && hasGear(soldier.roleId, 'sandbags')) {
+        combat = this.digIn(world, soldier, goal.position, combat);
       }
       const reach = combat.aimDistance ?? limits.idleAimDistance;
       idlePointer = {
