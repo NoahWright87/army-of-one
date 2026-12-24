@@ -8,7 +8,8 @@ import { str, type StringKey } from '../../content/strings';
 import type { Tuning } from '../../content/tuning';
 import type { RoleId } from '../../contracts/mission';
 import { el } from '../dom';
-import { kitLine } from '../loadout/loadout-model';
+import { gearIcon } from '../gear-icon';
+import { kitParts } from '../loadout/loadout-model';
 import { roleCard, type RoleCard } from './role-card-model';
 
 const pct = (n: number): string => `${(Math.max(0, Math.min(1, n)) * 100).toFixed(1)}%`;
@@ -151,8 +152,11 @@ export function createRoleCard(): RoleCardEl {
     name.textContent = str(def.nameKey);
     price.textContent = cost ?? '';
     blurb.textContent = str(def.blurbKey);
-    kit.textContent = kitLine(roleId) ?? '';
-    root.classList.toggle('haskit', kit.textContent !== '');
+    const parts = kitParts(roleId);
+    kit.replaceChildren(
+      ...(parts ? [parts.line, ...parts.gear.map((g) => gearIcon(g.icon, 20, g.name))] : []),
+    );
+    root.classList.toggle('haskit', !!parts);
 
     const sv = c.survivability;
     setSpan(slots.surv.a, 0, sv.hpShare);
@@ -188,6 +192,7 @@ export const ROLE_CARD_CSS = `
 .rs-card .h .p { color: #9ee59a; font-weight: 600; }
 .rs-card .blurb { color: #c9d3dc; margin: 2px 0 6px; min-height: 2.6em; }
 .rs-card .kit { color: #ffd34d; }
+.rs-card .kit img { margin: -5px 0 -5px 5px; vertical-align: middle; }
 .rs-card .kit:empty { display: none; }
 .rs-card.haskit .blurb { min-height: 0; }
 .rs-stat { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 0; background: none; border: 0; color: #c9d3dc; cursor: pointer; font: inherit; text-align: left; }

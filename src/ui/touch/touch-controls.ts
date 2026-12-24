@@ -9,7 +9,9 @@
 import { str } from '../../content/strings';
 import type { Vec2 } from '../../sim/core/vec';
 import { PressLatch } from '../../render/input/input-math';
+import type { GearIcon } from '../../content/gear-icons';
 import { el, injectStyle } from '../dom';
+import { gearIcon } from '../gear-icon';
 import { knobOffset, sprintRingReached, stickVector, type StickConfig } from './stick-math';
 import { TWIN } from '../../content/touch';
 import { aimStickOrigin, isTap } from '../../render/input/twin-aim';
@@ -274,13 +276,14 @@ export class TouchControls {
   }
 
   /** (#79) One button per throwable the soldier carries (icon by id). */
-  setThrowables(list: readonly { id: string; icon: string; label: string }[]): void {
+  setThrowables(list: readonly { id: string; icon: GearIcon; label: string }[]): void {
     const same = list.length === this.throwBtns.size && list.every((t) => this.throwBtns.has(t.id));
     if (same) return;
     for (const b of this.throwBtns.values()) b.remove();
     this.throwBtns.clear();
     for (const t of list) {
-      const b = el('button', 'throw', t.icon);
+      const b = el('button', 'throw');
+      b.append(gearIcon(t.icon, 42));
       b.setAttribute('aria-label', t.label);
       this.bindThrow(b, t.id);
       this.throwBtns.set(t.id, b);

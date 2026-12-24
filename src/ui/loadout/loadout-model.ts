@@ -2,6 +2,7 @@
  * (PHASE27, [D227]–[D229], [D232]) What the loadout screen shows and what a tap does. Pure: the
  * DOM is `loadout-screen.ts`. Every tap ends in `legalLoadout`, so there's never an illegal pick.
  */
+import type { GearIcon } from '../../content/gear-icons';
 import {
   ARMORS,
   BODIES,
@@ -43,8 +44,8 @@ export type RowId = 'weapon' | 'sidearm' | 'armor' | 'body' | `gear${number}`;
 export interface Tile {
   id: string;
   nameKey: StringKey;
-  /** A role icon to draw, or an emoji. */
-  icon: { role: ReturnType<typeof weaponDef>['icon'] } | { emoji: string } | { pistol: true };
+  /** A weapon's role icon, or a picture of the gear. */
+  icon: { role: ReturnType<typeof weaponDef>['icon'] } | { gear: GearIcon } | { pistol: true };
   on: boolean;
   /** Gear already in another row: picking it here swaps the two. */
   taken: boolean;
@@ -145,7 +146,7 @@ export function rowsOf(d: LoadoutDraft): Row[] {
     tiles: ARMORS.filter((a) => c.armor.includes(a.id)).map((a) => ({
       id: a.id,
       nameKey: a.nameKey,
-      icon: { emoji: a.icon },
+      icon: { gear: a.icon },
       on: a.id === l.armor,
       taken: false,
     })),
@@ -160,7 +161,7 @@ export function rowsOf(d: LoadoutDraft): Row[] {
       tiles: gearFor(l.classId, l.weapon).map((g) => ({
         id: g.id,
         nameKey: g.nameKey,
-        icon: { emoji: g.icon },
+        icon: { gear: g.icon },
         on: g.id === at,
         taken: g.id !== at && d.slots.slice(0, n).includes(g.id),
       })),
@@ -201,7 +202,7 @@ export function rigRows(r: Rig): Row[] {
       tiles: BODIES.map((b) => ({
         id: b.id,
         nameKey: b.nameKey,
-        icon: { emoji: b.icon },
+        icon: { gear: b.icon },
         on: b.id === r.body,
         taken: false,
       })),
@@ -209,19 +210,33 @@ export function rigRows(r: Rig): Row[] {
   ];
 }
 
-/** "Shotgun · Medium · 🧱 📡": what a kit carries, in one line; null for anything else. */
-export function kitLine(roleId: RoleId | undefined): string | null {
+/** "Shotgun · Medium": a kit's gun and armor, and its gear apart; null for anything else. */
+export function kitParts(
+  roleId: RoleId | undefined,
+): { line: string; gear: { icon: GearIcon; name: string }[] } | null {
   const rig = parseRig(roleId);
   if (rig) {
     const body = BODIES.find((b) => b.id === rig.body)!;
-    return `${str(vehicleWeaponDef(rig.weapon).nameKey)} · ${str(body.nameKey)}`;
+    return {
+      line: `${str(vehicleWeaponDef(rig.weapon).nameKey)} · ${str(body.nameKey)}`,
+      gear: [],
+    };
   }
   const l = parseKit(roleId);
   if (!l) return null;
-  const gear = GEAR.filter((g) => l.gear.includes(g.id)).map((g) => g.icon);
-  return [
-    str(weaponDef(l.weapon).nameKey),
-    str(ARMORS.find((a) => a.id === l.armor)!.nameKey),
-    ...(gear.length ? [gear.join(' ')] : []),
-  ].join(' · ');
+  return {
+    line: `${str(weaponDef(l.weapon).nameKey)} · ${str(ARMORS.find((a) => a.id === l.armor)!.nameKey)}`,
+    gear: GEAR.filter((g) => l.gear.includes(g.id)).map((g) => ({
+      icon: g.icon,
+      name: str(g.nameKey),
+    })),
+  };
+}
+
+/** "Shotgun · Medium · Sandbags, Mine detector": the same, all in words. */
+export function kitLine(roleId: RoleId | undefined): string | null {
+  const kit = kitParts(roleId);
+  if (!kit) return null;
+  const gear = kit.gear.map((g) => g.name).join(', ');
+  return gear ? `${kit.line} · ${gear}` : kit.line;
 }

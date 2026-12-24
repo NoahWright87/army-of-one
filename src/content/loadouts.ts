@@ -10,6 +10,7 @@
  *
  * WHO MAY TAKE WHAT (`classes`, `not`) IS PROVISIONAL: a first guess for the owner ([Q77]).
  */
+import type { GearIcon } from './gear-icons';
 import type {
   BaseRoleId,
   ClassId,
@@ -107,7 +108,7 @@ export interface GearDef {
   id: GearId;
   nameKey: StringKey;
   blurbKey: StringKey;
-  icon: string;
+  icon: GearIcon;
   /** `passive`: always on; `aura`: helps others nearby; `active`: a button and a cooldown. */
   kind: 'passive' | 'aura' | 'active';
   classes: readonly ClassId[];
@@ -324,17 +325,35 @@ export const ARMORS: readonly {
   id: ArmorId;
   nameKey: StringKey;
   blurbKey: StringKey;
-  icon: string;
+  icon: GearIcon;
   slots: number;
 }[] = [
-  { id: 'light', nameKey: 'armor.light', blurbKey: 'armor.light.blurb', icon: '👕', slots: 3 },
-  { id: 'medium', nameKey: 'armor.medium', blurbKey: 'armor.medium.blurb', icon: '🦺', slots: 2 },
-  { id: 'heavy', nameKey: 'armor.heavy', blurbKey: 'armor.heavy.blurb', icon: '🛡️', slots: 1 }, // TUNE
+  {
+    id: 'light',
+    nameKey: 'armor.light',
+    blurbKey: 'armor.light.blurb',
+    icon: 'armor_light',
+    slots: 3,
+  },
+  {
+    id: 'medium',
+    nameKey: 'armor.medium',
+    blurbKey: 'armor.medium.blurb',
+    icon: 'armor_medium',
+    slots: 2,
+  },
+  {
+    id: 'heavy',
+    nameKey: 'armor.heavy',
+    blurbKey: 'armor.heavy.blurb',
+    icon: 'armor_heavy',
+    slots: 1,
+  }, // TUNE
   {
     id: 'ghillie',
     nameKey: 'armor.ghillie',
     blurbKey: 'armor.ghillie.blurb',
-    icon: '🌿',
+    icon: 'armor_ghillie',
     slots: 2,
   }, // TUNE
 ];
@@ -344,7 +363,7 @@ export const GEAR: readonly GearDef[] = [
     id: 'frag',
     nameKey: 'gear.frag',
     blurbKey: 'gear.frag.blurb',
-    icon: '💣',
+    icon: 'frag',
     kind: 'active',
     classes: ['infantry', 'heavy', 'engineer', 'demolitions'],
   },
@@ -352,7 +371,7 @@ export const GEAR: readonly GearDef[] = [
     id: 'molotov',
     nameKey: 'gear.molotov',
     blurbKey: 'gear.molotov.blurb',
-    icon: '🔥',
+    icon: 'molotov',
     kind: 'active',
     classes: ['infantry', 'heavy', 'engineer', 'demolitions'],
   },
@@ -360,7 +379,7 @@ export const GEAR: readonly GearDef[] = [
     id: 'sandbags',
     nameKey: 'gear.sandbags',
     blurbKey: 'gear.sandbags.blurb',
-    icon: '🧱',
+    icon: 'sandbags',
     kind: 'active',
     classes: ['engineer'],
   },
@@ -368,7 +387,7 @@ export const GEAR: readonly GearDef[] = [
     id: 'medkit',
     nameKey: 'gear.medkit',
     blurbKey: 'gear.medkit.blurb',
-    icon: '➕',
+    icon: 'medkit',
     kind: 'aura',
     classes: ['support'],
   },
@@ -376,7 +395,7 @@ export const GEAR: readonly GearDef[] = [
     id: 'mineDetector',
     nameKey: 'gear.mineDetector',
     blurbKey: 'gear.mineDetector.blurb',
-    icon: '📡',
+    icon: 'mineDetector',
     kind: 'passive',
     classes: ['engineer'],
   },
@@ -384,7 +403,7 @@ export const GEAR: readonly GearDef[] = [
     id: 'binoculars',
     nameKey: 'gear.binoculars',
     blurbKey: 'gear.binoculars.blurb',
-    icon: '🔭',
+    icon: 'binoculars',
     kind: 'passive',
     classes: ['support', 'demolitions', 'recon'],
   },
@@ -392,7 +411,7 @@ export const GEAR: readonly GearDef[] = [
     id: 'bandolier',
     nameKey: 'gear.bandolier',
     blurbKey: 'gear.bandolier.blurb',
-    icon: '🎒',
+    icon: 'bandolier',
     kind: 'passive',
     classes: ALL,
     // It has no magazine to change.
@@ -402,7 +421,7 @@ export const GEAR: readonly GearDef[] = [
     id: 'boots',
     nameKey: 'gear.boots',
     blurbKey: 'gear.boots.blurb',
-    icon: '🥾',
+    icon: 'boots',
     kind: 'passive',
     classes: ALL,
   },
@@ -620,10 +639,10 @@ export const BODIES: readonly {
   id: BodyId;
   nameKey: StringKey;
   blurbKey: StringKey;
-  icon: string;
+  icon: GearIcon;
 }[] = [
-  { id: 'light', nameKey: 'armor.light', blurbKey: 'rig.body.light.blurb', icon: '💨' },
-  { id: 'heavy', nameKey: 'armor.heavy', blurbKey: 'rig.body.heavy.blurb', icon: '🛡️' },
+  { id: 'light', nameKey: 'armor.light', blurbKey: 'rig.body.light.blurb', icon: 'body_light' },
+  { id: 'heavy', nameKey: 'armor.heavy', blurbKey: 'rig.body.heavy.blurb', icon: 'body_heavy' },
 ];
 
 export const vehicleDef = (id: VehicleRoleId): VehicleDef => byId(VEHICLES, id)!;
