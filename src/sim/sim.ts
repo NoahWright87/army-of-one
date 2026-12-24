@@ -1,6 +1,6 @@
 import { parseRig } from '../content/loadouts';
 import { variantId, shellStats } from '../content/gun-stats';
-import { recordGroundTracks, terrainSpeed } from './world/ground';
+import { footingOf, recordGroundTracks, terrainSpeed } from './world/ground';
 import type { Tuning } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
 import { ladderEffort } from './world/ladder';
@@ -357,7 +357,8 @@ export function step(
     const s = st.soldiers[i]!;
     if (!s.alive || s.controllable) continue;
     const walk =
-      (soldierSpeed(t, s.roleId) * terrainSpeed(world.map, { x: prevX[i]!, y: prevY[i]! }, false)) /
+      (soldierSpeed(t, s.roleId) *
+        terrainSpeed(world.map, { x: prevX[i]!, y: prevY[i]! }, footingOf(s.roleId))) /
       60;
     const moved = Math.hypot(s.x - prevX[i]!, s.y - prevY[i]!);
     s.moveFrac = Math.min(t.soldier.sprintMultiplier, moved / walk);

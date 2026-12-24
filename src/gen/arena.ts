@@ -34,7 +34,15 @@ import {
 import { generateWeather } from './weather';
 import { isArenaDoc, parseBlockObject, type BlockDef } from './block';
 import { scenarioContent, scenarioExtent } from './scenario';
-import { arenaMines, arenaTerrain, ARENA_TERRAINS, type ArenaTerrain } from './arena-terrain';
+import {
+  ARENA_CELL,
+  arenaMines,
+  arenaTerrain,
+  ARENA_TERRAINS,
+  type ArenaTerrain,
+  type TerrainPieces,
+} from './arena-terrain';
+import { addPaintedOutcrops, maskRects } from './assemble';
 import { coveredFrom, type Behavior } from '../sim/ai/brain';
 import { forgetTeamTuning } from '../sim/ai/field';
 import type { SimEvent } from '../sim/events';
@@ -460,7 +468,7 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
   // (2026-12, [D209]) An editor-made arena map: its own walls (border included), ground and
   // pieces; spawns, squads and objectives in it are the arena's to place.
   const doc = cfg.map ? scenarioContent(cfg.map, 'dev-arena', 'arena.title') : undefined;
-  const terrain = doc
+  const terrain: TerrainPieces = doc
     ? {
         walls: doc.walls,
         cover: doc.cover ?? [],
@@ -471,6 +479,15 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
         formationZone(cfg, 'left'),
         formationZone(cfg, 'right'),
       ]);
+  const painted = terrain.ground;
+  if (painted) {
+    const { length: rows } = painted;
+    const cols = painted[0]!.length;
+    addPaintedOutcrops(
+      maskRects(cols, rows, ARENA_CELL, (x, y) => painted[y]?.[x] === 'O'),
+      terrain.concealment,
+    );
+  }
   const cover: CoverDef[] = [...terrain.cover];
   // Dug-in sides: a line of soldiers behind a line of sandbags.
   const rolesOf = (side: 'left' | 'right'): RoleId[] => {
@@ -556,6 +573,7 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
     water,
     ...(cfg.water === 'frozen' ? { ice: true } : {}),
     ...(roofs.length ? { roofs } : {}),
+    ...(painted ? { ground: { cellSize: ARENA_CELL, rows: painted } } : {}),
     cover,
     ...(terrain.concealment.length ? { concealment: terrain.concealment } : {}),
     ...(mines.length ? { mines } : {}),

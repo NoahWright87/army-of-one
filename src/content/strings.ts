@@ -1069,6 +1069,7 @@ export const STRINGS = {
   'arena.terrain.trenches': '〰️ Trenches',
   'arena.terrain.town': '🏘️ Town',
   'arena.terrain.indoors': '🏢 Indoors',
+  'arena.terrain.roads': '🛣️ Roads and mud',
   'arena.size.small': 'Small field',
   'arena.size.large': 'Large field',
   'arena.tool.sandbags': 'Sandbags',

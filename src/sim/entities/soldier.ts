@@ -1,4 +1,4 @@
-import { terrainSpeed } from '../world/ground';
+import { footingOf, terrainSpeed } from '../world/ground';
 import { WEATHER_TUNING, type Tuning, type VehicleDrive } from '../../content/tuning';
 import { DT, type Tick } from '../core/time';
 import { clampLength, type Vec2 } from '../core/vec';
@@ -398,7 +398,8 @@ export function stepSoldierMovement(
       ? snowDepth(map, tick)
       : 0;
   const drive = driveOf(tuning, s.roleId);
-  const speedScale = terrainSpeed(map, s, !!drive) * (1 - depth * WEATHER_TUNING.snowMaxSlowdown);
+  const speedScale =
+    terrainSpeed(map, s, footingOf(s.roleId)) * (1 - depth * WEATHER_TUNING.snowMaxSlowdown);
   if (drive) {
     stepVehicleMovement(s, input, solids, tuning, drive, speedScale);
     return;

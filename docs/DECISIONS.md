@@ -1532,6 +1532,11 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
 - **[Q82] (Resolved: [D241]; was a second [Q78].)** Should ordinary enemies carry grenades?
+- **[Q83] How rough is rough ground for vehicles (issue #67)?** First guesses, in `TERRAIN_SPEED`
+  (`src/content/tuning.ts`), as a share of a truck's / a tank's speed: road 1.16 / 1.16, grass
+  0.85 / 0.92, mud 0.5 / 0.7, broken rock 0.2 / 0.45. The motorcycle counts as a truck. So a truck
+  *can* crawl over broken rock (solid rocks still stop everyone): should it be stopped instead?
+  Enemy vehicles take the quickest way, so they keep to roads. Try it: the arena's "Roads and mud".
 - **[Q81] Buildings from real floor plans: details ([D248], [D249]).** First guesses: rooms about
   20 % larger than life with doors at least 4 ft wide, doors always open, stairs and closets solid,
   furniture softer than sandbags. Open: (1) house floors need art (plain concrete now); (2) should doors
@@ -1772,7 +1777,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   our own soldiers; only the blast hurts them.
 - **[Q38] Shotgunner "armor" (PHASE12-a).** Implemented as more HP (1.5×), not damage
   reduction. Say if you want armor as its own number (e.g. less damage from pistols/fragments).
-- **[Q39] (Became [D70].)** Unified armor (PHASE12-b) — the first proposal, kept for history. See the PHASE12-b doc.
+- **[Q39] (Became [D70].)** Unified armor (PHASE12-b) — the first proposal, kept for history.
   One rule for everything that takes damage: `damage = max(hit − armor, hit × chip)`, where
   `armor` is a flat number per target (optionally higher in a front arc) and `chip` is a small
   share (e.g. 5 %) that always gets through. Soldiers 0, Shotgunner 3, Shield 20 front, truck

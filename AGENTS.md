@@ -282,6 +282,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
   (greyed out on the respawn screen). Try it: `?mission=arrivals&go=1` (one spawn of each kind, no enemies, shoot the bunker to win), or Play the river mouth block (beach). Hand-built maps
   without `arrival` are unchanged.
+- Ground and speed (issue #67, [Q83]): `TERRAIN_SPEED` in `tuning.ts` is × speed per painted ground,
+  on foot / on wheels / on tracks; `src/sim/world/ground.ts` reads it. `groundCost` makes the AI's
+  vehicles drive the quickest way (`findPath`'s `extra`), not the shortest.
 - Fire (PHASE26, [D222]–[D226], `todos/PHASE26-fire.md`): Molotov and Flamethrower; heat on a
   32-unit grid (`src/sim/world/fire.ts`, state in `fire-state.ts`, what the view and sight rules
   read in `fire-view.ts`), burning fuel in flight in `src/sim/entities/fire-glob.ts`, numbers in
@@ -380,7 +383,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   side by role, HUMAN / CPU presets, barrier buttons (each kind off / left / right / both halves,
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for
   win rates
-  (`src/gen/arena.ts`). It also has terrain layouts (woods, rubble, trenches, town, indoors;
+  (`src/gen/arena.ts`). It also has terrain layouts (woods, rubble, trenches, town, indoors, roads and mud;
   `src/gen/arena-terrain.ts`; [D209]: or an **arena map** drawn in the editor, `kind: 'arena'`,
   `ArenaConfig.map`, `src/gen/arena-doc.ts`; the layouts open there as templates, ✏️ in the arena,
   "Fight on it in the arena" in the editor; official ones in `src/content/arenas/`), a large field, minefields (💣), a per-side ⛺ dig in and 🧠 squad
@@ -414,6 +417,8 @@ manifest) that the headless sim and tools import.
 - Phase docs in `todos/` are your brief. Check off tasks (`- [x]`) as you complete them and add
   short implementation notes under a `## Notes from implementation` heading at the bottom: what
   you changed from the plan and why, plus anything the next phase must know.
+- A finished phase's doc is deleted once its leftovers are in `todos/README.md`; `PHASEnn` in this
+  file and in code is only a label then (git history has the doc).
 - When something lands, update its phase doc's boxes and the "Still open" table in
   `todos/README.md`.
 - If a phase has a **⛔ DECISION GATE**, don't implement the gated part until the gate is

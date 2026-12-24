@@ -1480,18 +1480,25 @@ export interface Tuning {
 const NONE = { front: 0, side: 0, rear: 0, frontArc: 0, rearArc: 0 };
 const all = (a: number) => ({ front: a, side: a, rear: a, frontArc: 360, rearArc: 0 });
 
-// TUNE: terrain speed scales for infantry and vehicles, respectively.
+/**
+ * How fast each kind of ground is (× speed): [on foot, on wheels, on tracks]. Not listed: 1.
+ * Vehicles (issue #67): fast on roads, slower on grass, slower still in mud, very slow on rocks,
+ * where a truck only crawls and a tank grinds through. The AI drives round slow ground
+ * (`groundCost` in `src/sim/world/ground.ts`).
+ */
 export const TERRAIN_SPEED = {
-  indoor: [1.05, 1.05],
-  R: [1.06, 1.16],
-  C: [1.04, 1.08],
-  G: [1, 0.96],
-  U: [0.97, 0.91],
-  O: [0.9, 0.68],
-  M: [0.88, 0.72],
-  N: [0.92, 0.8],
-  S: [0.95, 0.88],
-  I: [0.98, 0.87],
+  indoor: [1.05, 1.05, 1.05], // TUNE
+  R: [1.06, 1.16, 1.16], // TUNE: road
+  C: [1.04, 1.08, 1.08], // TUNE: concrete
+  D: [1, 1, 1], // TUNE: dirt
+  H: [1, 0.95, 0.97], // TUNE: dry ground
+  G: [1, 0.85, 0.92], // TUNE: grass
+  U: [0.97, 0.75, 0.88], // TUNE: under bushes
+  S: [0.95, 0.7, 0.85], // TUNE: sand
+  N: [0.92, 0.7, 0.85], // TUNE: snow
+  I: [0.98, 0.8, 0.85], // TUNE: ice
+  M: [0.88, 0.5, 0.7], // TUNE: mud
+  O: [0.9, 0.2, 0.45], // TUNE: broken rock ([Q83])
 } as const;
 
 export const BLAST_CASUALTY = {
