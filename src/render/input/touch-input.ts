@@ -82,8 +82,9 @@ export class TouchInput implements InputSource {
       /** (#79) The auto-aim target, if the source is wrapped in auto-aim (tap-to-throw). */
       autoTarget?: () => Vec2 | null;
       /**
-       * Walking lets go of cover, like on a keyboard, instead of the stance icon being the only
+       * The older one-finger schemes: walking lets go of cover here, where the stance icon is no
        * way out ([D160]): with auto stance (it ignores the icon) and in the HQ (signs hide it).
+       * Twin sticks always can.
        */
       walksOff?: () => boolean;
     },
@@ -109,6 +110,7 @@ export class TouchInput implements InputSource {
   read(soldierPos: Vec2): SoldierInput {
     if (this.opts.twin) return this.readTwin(soldierPos);
     const c = this.controls;
+    const move = this.walk();
     this.lastPos = soldierPos;
     const a = c.aim;
     const aLen = a ? Math.hypot(a.x, a.y) : 0;
@@ -125,15 +127,13 @@ export class TouchInput implements InputSource {
     } else if (aLen > 0.2 && a) {
       this.aim = Math.atan2(a.y, a.x);
       this.aimDistance = Math.max(60, aLen * this.opts.tuning.grenade.maxRange);
-    } else if (Math.hypot(c.move.x, c.move.y) > 0.3) {
-      this.aim = Math.atan2(c.move.y, c.move.x);
+    } else if (Math.hypot(move.x, move.y) > 0.3) {
+      this.aim = Math.atan2(move.y, move.x);
       this.aimDistance = DEFAULT_AIM_DISTANCE;
     }
     this.updateInteract(soldierPos);
-    // (PHASE20) Braced or deployed, a soldier doesn't walk ([D160]).
-    const still = this.holdsStill();
     return {
-      move: still ? { x: 0, y: 0 } : { x: c.move.x, y: c.move.y },
+      move,
       aim: this.aim,
       aimDistance: this.aimDistance,
       fire: c.fireHeld || aLen >= AIM_FIRE,
@@ -167,7 +167,7 @@ export class TouchInput implements InputSource {
     }
     let fire: boolean;
     let gear: 'frag' | 'molotov' | undefined;
-    let move = { x: c.move.x, y: c.move.y };
+    let move = this.walk();
     let sprint = c.sprintHeld;
     this.manual = false;
     if (this.scoped) {
@@ -190,8 +190,8 @@ export class TouchInput implements InputSource {
       if (a && ring !== 'none') {
         this.aim = Math.atan2(a.y, a.x);
         this.aimDistance = Math.max(60, len * reach * TWIN.aimReachShare);
-      } else if (!a && Math.hypot(c.move.x, c.move.y) > 0.3) {
-        this.aim = Math.atan2(c.move.y, c.move.x);
+      } else if (!a && Math.hypot(move.x, move.y) > 0.3) {
+        this.aim = Math.atan2(move.y, move.x);
         this.aimDistance = DEFAULT_AIM_DISTANCE;
       }
       // Only a push past the dead centre aims by hand: a tap keeps auto-aim's target.
@@ -222,9 +222,8 @@ export class TouchInput implements InputSource {
     // Sprinting and firing: the most recent wins.
     const sf = this.order.resolve(sprint, fire);
     this.updateInteract(me);
-    const still = this.holdsStill() || this.scoped;
     return {
-      move: still ? { x: 0, y: 0 } : move,
+      move,
       aim: this.aim,
       aimDistance: this.aimDistance,
       fire: sf.fire,
@@ -323,7 +322,7 @@ export class TouchInput implements InputSource {
       this.observeTwin(live);
       return;
     }
-    this.controls.setAimOnly(this.holdsStill());
+    this.controls.setAimOnly(this.onCover() && !this.canWalkOff());
     // (PHASE20) Just braced on cover: the reticle swings across it, where you'd be shooting.
     const steady = !!live?.steady;
     if (steady && !this.wasSteady && live?.braceAim !== undefined) {
@@ -357,11 +356,25 @@ export class TouchInput implements InputSource {
     }
   }
 
-  /** Braced on cover or deployed (settling too): no walking, unless walking is the way out. */
-  private holdsStill(): boolean {
-    if (this.opts.walksOff?.()) return false;
+  /**
+   * The move stick, as walking. Braced or deployed, only a real push counts (it lets go of the
+   * cover); a slight tilt neither walks nor turns the soldier, which would drop the brace too.
+   */
+  private walk(): Vec2 {
+    const { x, y } = this.controls.move;
+    const holds = this.onCover() && (!this.canWalkOff() || Math.hypot(x, y) < TWIN.walkOffTilt);
+    return holds ? { x: 0, y: 0 } : { x, y };
+  }
+
+  /** Braced on cover or deployed (settling too). */
+  private onCover(): boolean {
     const st = this.liveSoldier()?.loadout?.stance;
     return st === 'braced' || st === 'deployed';
+  }
+
+  /** Twin sticks always; the older schemes only where the stance icon is no way out. */
+  private canWalkOff(): boolean {
+    return !!this.opts.twin || !!this.opts.walksOff?.();
   }
 
   private liveSoldier() {

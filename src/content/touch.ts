@@ -10,6 +10,11 @@ import { meters } from './units';
 export const TWIN = {
   /** Aim stick output below this (0..1) is the dead centre. */
   aimDeadZone: 0.15, // TUNE
+  /**
+   * Braced or deployed, the move stick must be pushed this far (0..1) to walk off cover; less does
+   * nothing, so a resting or bumped thumb can't pull you out ([D160]).
+   */
+  walkOffTilt: 0.6, // TUNE
   /** Past this (0..1) the thumb is in the outer ring and fires. */
   fireRing: 0.75, // TUNE
   /** A touch shorter than this (ms) that moved less than `tapSlopPx` is a tap. */
