@@ -69,7 +69,7 @@ Built in order; each ends with something to click on. One agent can do all three
 
 - [ ] The level panel shows what matters ([D121]): name/HQ, tags as pills (Elite enemies,
   Unlocks: Sniper, Income+), size in words (small/large), status. No block counts or budgets.
-- [ ] Taken levels get a clear "taken" outline; attackable ones a highlight.
+- [x] Taken levels get a clear "taken" look (blue tint, ✓, your flag); attackable ones a yellow outline.
 - [ ] **Arrows** ([D123]): WW2-style red arrows, one per crossing from held ground (or the
   off-map start edge) into a level you can attack.
 - [ ] A campaign HUD strip: money, income, reserves by role (icons), unlocked roles, battle time.
@@ -77,7 +77,7 @@ Built in order; each ends with something to click on. One agent can do all three
   taken; "+🔫"/"+🛡️" pills float up and fade over enemy levels (how many by how much their
   budget grew); soldier icons pour into the level, the dead turn ☠️, survivors gather at its
   edge; income/money tick up. Driven by the level's stored result, so it can replay on reload.
-- [ ] **One level at a time** ([D122]): while a level is active, the map shows it "In progress"
+- [x] **One level at a time** ([D122]): while a level is active, the map shows it "In progress"
   with **Resume**; other levels' panels show their tags but no Attack (and say why). Arrows only
   point into the active level while one is open.
 

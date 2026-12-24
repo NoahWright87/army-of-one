@@ -76,7 +76,7 @@ src/
   sim/            pure TS simulation (core/, world/, entities/, combat/, recording/, attempt/)
   timeline/       pure TS truth model: lanes, X/O, spawn options
   persistence/    pure TS save/load (versioned schema)
-  contracts/      shared types used across modules (see todos/PHASE03-CONTRACT.md)
+  contracts/      shared types used across modules (mission.ts)
   content/        maps, tuning.ts, strings.ts, asset manifest
   render/phaser/  Phaser scenes, renderer, input adapter
   ui/             DOM/SVG overlays (respawn timeline screen, HUD overlays)
@@ -414,6 +414,8 @@ manifest) that the headless sim and tools import.
 - Phase docs in `todos/` are your brief. Check off tasks (`- [x]`) as you complete them and add
   short implementation notes under a `## Notes from implementation` heading at the bottom: what
   you changed from the plan and why, plus anything the next phase must know.
+- When something lands, update its phase doc's boxes and the "Still open" table in
+  `todos/README.md`.
 - If a phase has a **⛔ DECISION GATE**, don't implement the gated part until the gate is
   resolved in `docs/DECISIONS.md`.
 - Keep commits focused; write descriptive messages. Never include model names in commits or code.

@@ -1531,7 +1531,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (12) vehicles ([D239]) start as today's, which is the Light body for the truck and motorcycle and
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
-- **[Q78] (Resolved: [D241].)** Should ordinary enemies carry grenades?
+- **[Q82] (Resolved: [D241]; was a second [Q78].)** Should ordinary enemies carry grenades?
 - **[Q81] Buildings from real floor plans: details ([D248], [D249]).** First guesses: rooms about
   20 % larger than life with doors at least 4 ft wide, doors always open, stairs and closets solid,
   furniture softer than sandbags. Open: (1) house floors need art (plain concrete now); (2) should doors
@@ -1570,8 +1570,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and
-  vehicles fleeing from riflemen. A prototype is built behind `tuning.ai.tactics.enabled`
-  (**off**: the campaign is unchanged); the arena's 🧠 button turns it on per side. Details and
+  vehicles fleeing from riflemen. A prototype was built behind `tuning.ai.tactics.enabled`
+  (**on by default since [D201]**); the arena's 🧠 button switches a side to the old AI. Details and
   numbers in `docs/ai-arena-report.md`. Questions: (1) turn it on for the campaign, and with which
   per-difficulty knobs (proposal: Easy hunkers but bunches and walks straight in; Normal adds
   1.5 m spacing, some flanking, teamwork; Hard 2.5 m spacing and full flanking)? (2) Spacing
@@ -1903,11 +1903,11 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[AQ60] Resolved** by [A123]: the owner accepted the proposed miniature states.
 - **[Q67] Should enemy AI choose stances (PHASE20)?** For now the AI is on auto ([D160]): it
   settles in by itself when still, as before. A real stance brain (go prone to snipe, deploy at a
-  chokepoint, swap guns) is an Issue.
+  chokepoint, swap guns) is issue #46.
 - **[Q68] The weapon readiness meter on fast guns (PHASE20).** Shown on every weapon ([D160]), so a
   rifle at ~7 shots/s flickers. Owner: wants to see it first; may restrict it to slow weapons.
 - **[Q69] Basic training teaches the old auto mounting (PHASE20).** R5/R7 still work (training
   players are manual now, so they must press Z to mount); the lessons need rewriting for stances
   ([D160]: "we'll fix it later").
-- **[Q70] A prone soldier looks standing (PHASE20).** The old sprite doesn't change with stance; the
-  3D one ([Q78]) lies down.
+- **[Q70] (Resolved by the 3D soldiers, on by default, [Q78].)** A prone soldier looks standing
+  (PHASE20). Only the old art (F2 → Soldiers) still does.

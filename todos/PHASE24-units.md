@@ -45,7 +45,7 @@ only for 24-b.
       Scouts within `ai.sightRange × concealment.scoutRevealRange` of the target
       (`sideVisibility`, `perceivedVisibility`; enemy Scouts share with their side). Scouts
       that stepped out (static) or died don't count. Tests: `scout.test.ts`.
-- [ ] Tank lost its hotkey: 11 roles, keys 1–9 and 0 cover the first 10.
+- [x] Tank lost its hotkey: solved by PHASE27 (six classes and three vehicles fit keys 1–9).
 - [ ] Playtest the Scout as a decoy and spotter (arena, Compound).
 
 ## 24-d Engineer and hidden mines ([D183])

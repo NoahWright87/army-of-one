@@ -32,7 +32,8 @@ layout tweaks in `src/ui/**`, the input/control settings group.
   open button.
 - [x] **Mobile layout pass:** HUD, countdown, minimap and respawn screen at phone sizes in
   portrait (Breach is a tall map, so portrait may be natural). Check landscape too.
-- [ ] Performance on phones: default `display.renderScale` to auto-lower on small/high-DPR
+- [x] (Not needed: the canvas ignores the device pixel ratio, so phones already draw few pixels;
+  `src/render/render-scale.ts`.) Performance on phones: default `display.renderScale` to auto-lower on small/high-DPR
   screens if needed.
 
 ## Tests
