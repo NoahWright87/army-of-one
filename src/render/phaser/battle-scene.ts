@@ -25,6 +25,7 @@ import { LoadoutControls } from '../input/loadout-controls';
 import { scopeCone, scopeDimQuads } from '../input/twin-aim';
 import { SCOPE_LOOK, SCOPE_RADIUS } from '../../content/touch';
 import { tapeMoments } from '../fog/fog-model';
+import { ForecastLayer } from './forecast-layer';
 import { WorldRenderer, type RenderFrame } from './world-renderer';
 import { ArrivalSprites } from './arrival-sprites';
 import { arrivalPose, spawnAt, ticketPose, type RideView } from '../run-in';
@@ -91,6 +92,7 @@ export class BattleScene extends Phaser.Scene {
   /** (07-b) The aim the camera looks ahead along (eased under auto-aim). */
   private lookAim: number | null = null;
   private ghost!: Phaser.GameObjects.Graphics;
+  private forecastLayer!: ForecastLayer;
   /** (06-c) The first update after create: its delta covers scene creation, not play. */
   private firstFrame = true;
   /** (06-c) The view the HUD last showed (it only changes when the sim steps). */
@@ -149,6 +151,7 @@ export class BattleScene extends Phaser.Scene {
     this.worldRenderer.onCue = (c) => this.onCue(c);
     this.cameras.main.setBounds(0, 0, this.world.map.width, this.world.map.height);
     this.ghost = this.add.graphics().setDepth(1000);
+    this.forecastLayer = new ForecastLayer(this);
     this.rs = null;
     this.zoomNow = 0;
     this.setupRespawnInput();
@@ -550,6 +553,7 @@ export class BattleScene extends Phaser.Scene {
       throwing: frozen || pilot ? null : this.throwLook(),
       arriving: this.arrivingEye(driver),
     });
+    this.drawForecast(frozen ? 1 : alpha);
     this.drawScope(frozen ? null : pointer);
     this.session.overlay?.update(
       time,
@@ -676,6 +680,7 @@ export class BattleScene extends Phaser.Scene {
     this.services.leadInHint?.set(false);
     this.ghost.clear();
     this.ghostDrawn = false;
+    this.forecastLayer.clear();
     this.runners?.clear();
     this.runners = new ArrivalSprites(this, this.world.map, this.world.tuning, (sp) =>
       this.arrivalOpen(sp),
@@ -1100,6 +1105,19 @@ export class BattleScene extends Phaser.Scene {
     // Echoes about to spawn.
     sprites.pending(driver?.arrivals?.() ?? [], tick, lead);
     sprites.end();
+  }
+
+  /** ([D267]) Where echoes go next, on the ground (a setting, off unless chosen). */
+  private drawForecast(alpha: number): void {
+    const forecast = this.session.forecast?.();
+    const ticks = this.services.forecastTicks?.() ?? 0;
+    if (!this.services.display.echoPaths || !forecast || ticks <= 0) {
+      this.forecastLayer.clear();
+      return;
+    }
+    this.forecastLayer.draw(forecast, this.view, this.liveId, ticks, (id) =>
+      this.worldRenderer.soldierRenderPos(id, alpha),
+    );
   }
 
   /** Lead-in preview: a ghost arrow for the movement being held ([D5]). */
