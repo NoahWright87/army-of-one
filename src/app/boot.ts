@@ -10,15 +10,16 @@ import {
   installErrorHandling,
   reportFatalError,
   showLoading,
-  watchForStall,
+  watchStartup,
 } from './runtime-errors';
 
 installErrorHandling();
 showLoading(str('loading.opening'));
-const startup = watchForStall('application startup', 60_000);
+const startup = watchStartup();
 const params = new URLSearchParams(window.location.search);
 
 async function boot(): Promise<void> {
+  showLoading(str('loading.orders'), 'boot', 10);
   const campaignBattle = params.get('from') === 'campaign' && !campaignFrame();
   if (params.get('scene') === 'campaign' || campaignBattle) {
     // (PHASE13-d) The campaign map: plain DOM, no Phaser.
