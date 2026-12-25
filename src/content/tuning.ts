@@ -1503,7 +1503,7 @@ export const TERRAIN_SPEED = {
   N: [0.92, 0.7, 0.85], // TUNE: snow
   I: [0.98, 0.8, 0.85], // TUNE: ice
   M: [0.88, 0.5, 0.7], // TUNE: mud
-  O: [0.9, 0.2, 0.45], // TUNE: broken rock ([Q83])
+  O: [0.9, 0.2, 0.45], // TUNE: broken rock ([D266])
 } as const;
 
 export const BLAST_CASUALTY = {

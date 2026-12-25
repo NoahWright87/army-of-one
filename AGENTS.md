@@ -289,7 +289,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
   (greyed out on the respawn screen). Try it: `?mission=arrivals&go=1` (one spawn of each kind, no enemies, shoot the bunker to win), or Play the river mouth block (beach). Hand-built maps
   without `arrival` are unchanged.
-- Ground and speed (issue #67, [Q83]): `TERRAIN_SPEED` in `tuning.ts` is × speed per painted ground,
+- Ground and speed (issue #67, [D266]): `TERRAIN_SPEED` in `tuning.ts` is × speed per painted ground,
   on foot / on wheels / on tracks; `src/sim/world/ground.ts` reads it. `groundCost` makes the AI's
   vehicles drive the quickest way (`findPath`'s `extra`), not the shortest.
 - Fire (PHASE26, [D222]–[D226], `todos/PHASE26-fire.md`): Molotov and Flamethrower; heat on a
@@ -331,7 +331,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   My blocks' **Export all** / **Import…** read and write `blocksToBundle` / `parseBundle`
   (`src/gen/block.ts`). To make a handed-over set official: split it into
   `src/content/blocks/<id>.json` and list them in its `index.ts`.
-- Seed tag ([D176]): preview builds show the campaign seed and level at the bottom of the screen
+- Seed tag ([D176]): preview builds show the campaign seed and level under the pause button
   (`src/ui/hud/seed-tag.ts`; F2 → Debug → "Show seed"; `BuildInfo.preview` from `vite.config.ts`).
 - Generated levels (PHASE13-b): `?mission=gen-<seed>` (or `gen-<seed>-<budget>`) stitches official
   + your valid blocks (`src/gen/level.ts`); the title screen's "Random mission" link and the

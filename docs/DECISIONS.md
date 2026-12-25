@@ -1027,7 +1027,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   `carve.minWaySpread` tiles of each other joins a neighbour; two ways of one level closer than
   `carve.minWayGap` (met at one block's corner) keep only the one to the earlier level.
 - **[D176] The seed tag.** Preview builds show the campaign seed and level (or a random level's
-  seed) at the bottom of the screen, to report exactly which map was played; off in the released
+  seed) under the pause button (moved there 2026-12, clear of the HUD), to report exactly which map was played; off in the released
   game, F2 → Debug → "Show seed" either way.
 - **[D177] A campaign's block set.** Picked on the campaign map before the first attack, like the
   difficulty: **Official**, **Official + mine** or **Only mine** (your saved blocks, copied into
@@ -1489,6 +1489,8 @@ drag, one button for reload and swap, a busy screen.
   clunky for setting basic options"). Pause → Settings: **Aiming** (Manual / Auto-aim / Auto-aim +
   shoot) and **Stance** (Manual / Auto), and they count at once. Later: sound and music levels,
   reduced gore. The long list stays on F2, and behind a small "Dev settings…" in test builds.
+- **[D266] Trucks crawl over broken rock,** they aren't stopped by it (owner: "sounds reasonable to me";
+  was [Q83]). Solid rocks still stop everyone. Numbers: `TERRAIN_SPEED`.
 
 ## Platform & process
 
@@ -1584,7 +1586,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   to tap one; (2) the older touch schemes (F2 → Controls) also walk off cover with a firm push now;
   (3) a full throw is 80 px of drag (`TWIN.throwDragPx`); (4) names: every new life is a new soldier, a
   resumed one keeps its name, and the rank goes by class; (5) should the AI react to the shouts?
-- **[Q83] How rough is rough ground for vehicles (issue #67)?** First guesses, in `TERRAIN_SPEED`
+- **[Q83] (Resolved: [D266].) How rough is rough ground for vehicles (issue #67)?** First guesses, in `TERRAIN_SPEED`
   (`src/content/tuning.ts`), as a share of a truck's / a tank's speed: road 1.16 / 1.16, grass
   0.85 / 0.92, mud 0.5 / 0.7, broken rock 0.2 / 0.45. The motorcycle counts as a truck. So a truck
   *can* crawl over broken rock (solid rocks still stop everyone): should it be stopped instead?
