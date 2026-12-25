@@ -23,7 +23,7 @@ import { rosterKey } from '../content/loadouts';
 import { isRoleId, roleDef, rosterOf } from '../content/roles';
 import { openLoadouts } from '../ui/loadout/loadout-screen';
 import { readLoadouts, writeLoadouts } from './loadout-storage';
-import { suppliers } from '../content/suppliers';
+import { photoSources, suppliers } from '../content/suppliers';
 import type { SignDef } from '../content/sign-styles';
 import { str, strDynamic } from '../content/strings';
 import type { Tuning } from '../content/tuning';
@@ -213,7 +213,7 @@ export function startHub(deps: HubDeps): void {
     const library = readLibrary(storage());
     switch (id) {
       case 'suppliers': {
-        const artists = Object.values(suppliers);
+        const artists = [...Object.values(suppliers), ...Object.values(photoSources)];
         return {
           text: [
             '[gold]' + str('hub.sign.suppliers') + '[/]',

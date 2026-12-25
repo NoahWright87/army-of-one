@@ -1,3 +1,4 @@
+import { CREDITS } from '../src/content/credits';
 import { suppliers } from '../src/content/suppliers';
 import { recipes, source } from './prop-recipes';
 
@@ -108,6 +109,12 @@ export function creditList() {
     '',
     'Thank you to these artists. Please visit their collections and support their work.',
     'Credit implies no affiliation or endorsement. [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) requires no attribution.',
+    '',
+    '## Briefing photos',
+    '',
+    ...CREDITS.filter((c) => c.use.includes('briefing:')).map(
+      (c) => `- [${c.work}](${c.url}) — ${c.by} · ${c.license}`,
+    ),
     '',
     '[Import and bake instructions](PROP-IMPORTS.md) · [Soldier sources and bake](SOLDIER-LAB.md)',
     '',

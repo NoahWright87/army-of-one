@@ -177,6 +177,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   Pegasus Bridge ([D257]–[D259], `?mission=pegasus&go=1`, `src/content/maps/pegasus.ts`) shows how to
   bring enemies in later: `SquadDef.reserve` + `MapTrigger.reinforce`, `order: { kind: 'advance' }`,
   `SquadDef.objective` (must die to win), and the `glider` arrival.
+  Briefings ([D268]): a mission with an entry in `src/content/briefings.ts` opens with one
+  (`src/ui/briefing/`); pictures in `assets/briefing/`, a photo also needs an entry in `credits.ts`
+  naming its file.
   mission-01/02 were removed; `?mission=` with any other id (or an old remembered pick) falls
   back to Breach, and old saves for removed missions are ignored. The title-screen picker only
   shows with more than one mission.

@@ -1464,6 +1464,14 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   with nobody in sight. Somebody in sight comes first, so one soldier can draw a bunker's fire off
   another. Nobody there: they're silent.
 
+- **[D268] Historical missions open with a briefing.** (Owner, 2026-12: "telling the player about the
+  goal of the missions similar to how a real soldier would be briefed".) A manila folder: a few short
+  orders on the left, pictures on the right (real photos, the game, an annotated map), several pages,
+  DEPLOY on the last one. Photos must be free for commercial use and are always credited: "Source: …" in
+  the corner, and in the acknowledgements. The maps say what intelligence suspects, never where the
+  enemy really is. First guesses: it shows on every new start, not when you carry on; DEPLOY leads to
+  the usual choice of class and landing spot; co-op skips it (it's on the pause card).
+
 ## Controls and HUD overhaul (owner, 2026-12)
 
 The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
@@ -1479,7 +1487,7 @@ drag, one button for reload and swap, a busy screen.
 - **[D259] Pegasus Bridge.** (Owner, 2026-12: "So we capture one side of the bridge, they roll tanks
   across to attack us afterwards?? Hell yeah, go for it".) Land by glider at night, take the near
   side of the canal bridge, then stop three tanks coming over it. What is real and what isn't:
-  `docs/history/pegasus-bridge.md`. First guesses: [Q90].
+  `docs/history/pegasus-bridge.md`. First guesses: [Q91].
 - **[D260] Sticks, stance, reload and swap.**
   - Both touch sticks **stay where you let go** of them ("most games let the sticks stay in their
     new location"), between lives too; touching elsewhere brings them to the finger. Turning the
@@ -1656,7 +1664,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   beach until they're silenced? (4) The blown culvert is a ford: should an Engineer bridge it?
   (5) The owner dislikes turrets altogether. Breach, missions 4 and 5 and eleven campaign blocks
   still have them. (Owner: later.)
-- **[Q90] Pegasus Bridge: first guesses ([D259]).** (1) To win you need both bridges' flags and all
+- **[Q91] Pegasus Bridge: first guesses ([D259]).** (1) To win you need both bridges' flags and all
   three tanks dead, in any order. Should the river bridge be optional? (2) The three tanks are weak:
   two rockets each, where a full one takes about seventeen head-on. Is a bazooka too weak against
   tanks everywhere else? (3) The tanks can take the flag back. (4) Taking the river bridge brings a
