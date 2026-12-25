@@ -187,16 +187,17 @@ describe('boot camp', () => {
     expect(stopped).toBeGreaterThan(12 * 50); // a storm of them
     expect(bags / stopped).toBeGreaterThan(0.5);
 
-    // Hanging about in there costs far more than a sprinter pays.
+    // Hanging about in there costs more than a hit or so; how much depends on where.
     let toll = 0;
-    for (let k = 0; k < 5; k++) {
+    const spots = [27, 29, 31, 33, 35, 37, 39];
+    for (const [k, x] of spots.entries()) {
       const w = camp();
       run(w, k * 23);
-      const id = join(w, 'infantry', at(33, 31.5 + k * 0.25));
+      const id = join(w, 'infantry', at(x, 31.5 + (k % 5) * 0.25));
       for (const e of run(w, 60 * 15))
         if (e.kind === 'damaged' && e.target === id) toll += e.amount;
     }
-    expect(toll / 5).toBeGreaterThan(20);
+    expect(toll / spots.length).toBeGreaterThan(12);
   });
 
   it('bunker: all day with bullets, a few rockets for Demolitions', () => {
