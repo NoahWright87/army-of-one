@@ -1515,7 +1515,9 @@ drag, one button for reload and swap, a busy screen.
     stuck off its route and can't be resumed. Where a lane ends within the forecast, the same mark
     is drawn dotted. Dead enemies leave no X.
   - **The same faint line on the ground** is a setting, off by default.
-  - **The minimap zooms in round you** (a setting), with arrows on its edge to objectives.
+  - **The minimap zooms in round you** (a setting), with arrows on its edge to objectives. It is the
+    same square on every map (owner: "a consistent area in the top-right", not "really tall on a tall
+    map"); picking a spawn, the whole map is fitted into that square.
   - **Pausing shows the whole map, large**, with the forecast slider under it.
   - **Picking a spawn, the map stays in its corner** (owner: "every time I die while tapping to shoot
     I end up hitting the minimap and zooming across the battlefield"). It shows the whole map there,
@@ -1632,7 +1634,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q90] Echo forecast: first guesses ([D267]).** (1) In battle only the 8 echoes nearest you get a
   line; the pause and spawn-picking maps draw everyone's. (2) The line is what's on record: it still
   shows the X for someone you are about to save. (3) An echo that hasn't arrived yet has no line.
-  (4) The zoomed minimap shows about 64 m. Numbers: `src/content/forecast.ts`.
+  (4) The zoomed minimap shows about 48 m,
+  more in a very wide window. Numbers: `src/content/forecast.ts`.
 - **[Q89] Normandy: first guesses ([D255]).** (1) It is Utah Beach, because the paratroopers dropped
   right behind it, though Omaha is the famous slaughter; the fire is turned up towards Omaha's.
   (2) All four objectives are needed, in any order: flak, Exit 2, the Brécourt battery,

@@ -2,7 +2,6 @@
  * (06-b) Pure minimap logic: its size for a map, world → minimap transform, and how each soldier
  * is drawn. No DOM (minimap.ts renders).
  */
-import { MINIMAP_SPAN } from '../../content/forecast';
 import type { Vec2 } from '../../sim/core/vec';
 import type { MapDef, Rect } from '../../sim/world/map';
 import type { SoldierView } from '../../sim/view';
@@ -48,34 +47,33 @@ export function fitBox(
   return { w: Math.round(map.width * scale), h: Math.round(map.height * scale), scale };
 }
 
-/** ([D267]) Zoomed in on the ground round you. A map that is no bigger than that shows whole. */
-export function followBox(
+/**
+ * ([D267]) The usual minimap: a square that is the same size on every map. It shows `span` world
+ * units, or (`span` null) the whole map fitted inside.
+ */
+export function squareBox(
   map: Pick<MapDef, 'width' | 'height'>,
   size: MinimapSize,
-  maxW: number,
-  maxH: number,
+  maxSide: number,
+  span: number | null,
 ): MinimapBox {
-  const whole = minimapBox(map, size, maxW, maxH);
-  const px = MINIMAP_PX[size];
-  const scale = px / MINIMAP_SPAN;
-  if (whole.scale >= scale) return whole;
-  return {
-    w: Math.round(Math.min(px, maxW, map.width * scale)),
-    h: Math.round(Math.min(px, maxH, map.height * scale)),
-    scale,
-  };
+  const side = Math.round(Math.min(MINIMAP_PX[size], maxSide));
+  return { w: side, h: side, scale: side / (span ?? Math.max(map.width, map.height)) };
 }
 
-/** The part of the map a box shows, centred on `at` but never past the map's edge. */
+/**
+ * The part of the map a box shows: centred on `at`, never past the map's edge. A side the map
+ * doesn't fill has it in the middle.
+ */
 export function boxWindow(
   map: Pick<MapDef, 'width' | 'height'>,
   box: MinimapBox,
   at: Vec2 | null,
 ): { x: number; y: number; w: number; h: number } {
-  const w = Math.min(map.width, box.w / box.scale);
-  const h = Math.min(map.height, box.h / box.scale);
+  const w = box.w / box.scale;
+  const h = box.h / box.scale;
   const place = (c: number, size: number, max: number) =>
-    Math.max(0, Math.min(max - size, c - size / 2));
+    size >= max ? (max - size) / 2 : Math.max(0, Math.min(max - size, c - size / 2));
   return {
     x: place(at?.x ?? map.width / 2, w, map.width),
     y: place(at?.y ?? map.height / 2, h, map.height),

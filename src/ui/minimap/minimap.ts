@@ -6,7 +6,13 @@
  *
  * It reads a source the app provides; it never touches the sim.
  */
-import { FORECAST_LOOK, MINIMAP_TAP_AGAIN_MS, MINIMAP_TAP_GRACE_MS } from '../../content/forecast';
+import {
+  FORECAST_LOOK,
+  MINIMAP_SPAN,
+  MINIMAP_SPAN_OF_VIEW,
+  MINIMAP_TAP_AGAIN_MS,
+  MINIMAP_TAP_GRACE_MS,
+} from '../../content/forecast';
 import { str } from '../../content/strings';
 import { secondsToTicks } from '../../sim/core/time';
 import type { Vec2 } from '../../sim/core/vec';
@@ -26,8 +32,8 @@ import {
   edgeArrow,
   EnemySightings,
   fitBox,
-  followBox,
   minimapBox,
+  squareBox,
   type DotKind,
   type MinimapBox,
 } from './minimap-model';
@@ -121,10 +127,10 @@ export class Minimap {
       if (!src?.onLook || !this.box) return;
       const r = this.root.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      src.onLook(
-        this.win.x + ((e.clientX - r.left) / r.width) * this.win.w,
-        this.win.y + ((e.clientY - r.top) / r.height) * this.win.h,
-      );
+      const x = this.win.x + ((e.clientX - r.left) / r.width) * this.win.w;
+      const y = this.win.y + ((e.clientY - r.top) / r.height) * this.win.h;
+      const { width, height } = src.map;
+      src.onLook(Math.max(0, Math.min(width, x)), Math.max(0, Math.min(height, y)));
     };
     this.root.addEventListener('pointerdown', (e) => {
       if (!this.src?.onLook) return;
@@ -207,12 +213,17 @@ export class Minimap {
       const { w, h } = this.card.size();
       return fitBox(src.map, w, h);
     }
-    // Picking a spawn takes the whole map.
-    const box = this.settings.follow && !src.onLook ? followBox : minimapBox;
-    return box(
+    const maxW = window.innerWidth * 0.4;
+    if (this.settings.follow) {
+      // The same square either way; picking a spawn takes the whole map.
+      const span = Math.max(MINIMAP_SPAN, window.innerWidth * MINIMAP_SPAN_OF_VIEW);
+      const side = Math.min(maxW, window.innerHeight * 0.45);
+      return squareBox(src.map, this.settings.size, side, src.onLook ? null : span);
+    }
+    return minimapBox(
       src.map,
       src.big ? 'L' : this.settings.size,
-      window.innerWidth * 0.4,
+      maxW,
       window.innerHeight * (src.big ? 0.55 : 0.45),
     );
   }

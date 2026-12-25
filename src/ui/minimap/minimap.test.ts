@@ -1,16 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { SoldierView } from '../../sim/view';
 import { SettingsStore } from '../settings/registry';
-import { MINIMAP_SPAN } from '../../content/forecast';
 import {
   boxWindow,
   clearSight,
   dotKind,
   edgeArrow,
   EnemySightings,
-  followBox,
   MINIMAP_PX,
   minimapBox,
+  squareBox,
 } from './minimap-model';
 import {
   DEFAULT_MINIMAP_SETTINGS,
@@ -48,16 +47,20 @@ describe('minimap model', () => {
     expect(capped.h).toBeLessThanOrEqual(200);
   });
 
-  it('follows you on a big map, up to its edges; a small one shows whole', () => {
-    const map = { width: MINIMAP_SPAN * 3, height: MINIMAP_SPAN * 4 };
-    const b = followBox(map, 'M', 1000, 1000);
-    expect([b.w, b.h]).toEqual([MINIMAP_PX.M, MINIMAP_PX.M]);
-    const mid = boxWindow(map, b, { x: map.width / 2, y: map.height / 2 });
-    expect(mid.x + mid.w / 2).toBeCloseTo(map.width / 2);
-    expect(boxWindow(map, b, { x: 0, y: map.height })).toMatchObject({ x: 0 });
-    expect(boxWindow(map, b, { x: 0, y: map.height }).y).toBeCloseTo(map.height - mid.h);
-    const small = { width: MINIMAP_SPAN / 2, height: MINIMAP_SPAN / 2 };
-    expect(followBox(small, 'M', 1000, 1000)).toEqual(minimapBox(small, 'M', 1000, 1000));
+  it('is the same square on every map, zoomed in round you up to the edges', () => {
+    const tall = { width: 1400, height: 4000 };
+    for (const map of [tall, { width: 9000, height: 3000 }, { width: 500, height: 500 }]) {
+      expect(squareBox(map, 'M', 1000, 2000)).toMatchObject({ w: MINIMAP_PX.M, h: MINIMAP_PX.M });
+      expect(squareBox(map, 'M', 1000, null)).toMatchObject({ w: MINIMAP_PX.M, h: MINIMAP_PX.M });
+    }
+    const near = squareBox(tall, 'M', 1000, 2000);
+    const mid = boxWindow(tall, near, { x: 100, y: 2000 });
+    expect(mid.h).toBeCloseTo(2000);
+    expect(mid.y).toBeCloseTo(1000);
+    expect(mid.x).toBeCloseTo(-300); // narrower than the square: in the middle
+    expect(boxWindow(tall, near, { x: 100, y: 4000 }).y).toBeCloseTo(2000);
+    const whole = boxWindow(tall, squareBox(tall, 'M', 1000, null), null);
+    expect([whole.y, whole.h]).toEqual([0, 4000]);
   });
 
   it('points at what is off the edge', () => {
