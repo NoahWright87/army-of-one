@@ -1439,7 +1439,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D253] You see into buildings.** (Owner, 2026-12.) A roof is cut away wherever your line of sight
   reaches under it: through a door, and partly through a window. The rest of the roof shows, in the
   fog, until you're inside. Being under a roof hides nobody by itself any more, on either side:
-  walls and windows do.
+  walls and windows do. **While you're indoors, every roof is off** (owner, 2026-12), so connected
+  rooms don't disappear one by one; the fog still hides what nobody sees.
 - **[D254] Enemies nowhere near you just patrol, dumbly.** (Owner, 2026-12: "enemies in a house
   nowhere near any player character shouldn't be wasting many cycles".) Past `ai.sleepRadius` of
   every soldier of ours (echoes too) and not worked up by a noise, they walk their rounds: no

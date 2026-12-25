@@ -319,7 +319,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   picture's bottom edge, how it plays). A block's wall, cover or bush item takes `prop` and `facing`.
   Add one there, run `npm run gen:placeholders`: it makes the labelled placeholder and
   `docs/art/PROPS.md`, the list of models to find.
-- Roofs ([D253]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight.
+- Roofs ([D253]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight;
+  while you're under one, they're all off.
 - Big maps stay quick ([D254], `docs/perf.md` → Neighborhoods): ask the grid about one place
   (`coverGrid(standingCover(world))`, `wallGrid(map.walls)`; `src/sim/world/rect-grid.ts`), never loop
   over every wall. Static art goes in `drawStatic` (skipped off screen by `static-cull.ts`), leafy
