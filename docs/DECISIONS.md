@@ -1445,6 +1445,23 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   every soldier of ours (echoes too) and not worked up by a noise, they walk their rounds: no
   looking, no thinking, no covering fire. They still go round mines and fire. It goes by where our
   soldiers are, never by the camera, so replays agree.
+- **[D255] Missions modelled on real battles, Normandy first.** (Owner, 2026-12.) Laid out from
+  historical maps and records: broadly accurate, not exact, and smaller (two or three bunkers for
+  six). Normandy has a beach under machine-gun and mortar fire with tank traps for cover, a very
+  scattered paradrop behind the lines, trenches and anti-aircraft guns to destroy, and a road that
+  lets vehicles in, up to where the battle ended. Missing art is a placeholder. If it works, more
+  famous battles follow. What is real and what isn't: `docs/history/normandy.md`. After playing the
+  first version the owner asked for: **no turrets** there, just Machine Gunners who hold their
+  bunker; paratroopers landing in fields away from the action and fighting their way in; a bigger
+  map with several distinct fights ("don't be afraid of empty space"); a longer beach; and just
+  "Normandy" as its name. You blow your own hole in the sea wall: it is mostly concrete, with some
+  sandbag spots, oil drums behind them, where you're likelier to break through. Mines on the sand, as
+  on the day.
+- **[D256] Guns can keep a piece of ground under fire.** (Owner, 2026-12: the beach's machine guns
+  and mortars should fire nonstop, without AI made for one mission.) Any squad can have a
+  `fireZone`: while one of ours is on it, its Machine Gunners sweep it and its Mortars shell it, even
+  with nobody in sight. Somebody in sight comes first, so one soldier can draw a bunker's fire off
+  another. Nobody there: they're silent.
 
 ## Controls and HUD overhaul (owner, 2026-12)
 
@@ -1600,6 +1617,14 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
   play with more cover than before: is the difficulty still right?
   (6) Enemies now see out of and into buildings by the same rule ([D253]).
+- **[Q89] Normandy: first guesses ([D255]).** (1) It is Utah Beach, because the paratroopers dropped
+  right behind it, though Omaha is the famous slaughter; the fire is turned up towards Omaha's.
+  (2) All four objectives are needed, in any order: flak, Exit 2, the Brécourt battery,
+  Sainte-Marie-du-Mont. Strongpoint WN5 isn't one, but it opens the causeway and lets tanks in.
+  (3) The flak and howitzers don't shoot now that turrets are gone: should the howitzers shell the
+  beach until they're silenced? (4) The blown culvert is a ford: should an Engineer bridge it?
+  (5) The owner dislikes turrets altogether. Breach, missions 4 and 5 and eleven campaign blocks
+  still have them. (Owner: later.)
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.

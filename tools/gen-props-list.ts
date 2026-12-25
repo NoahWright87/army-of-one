@@ -11,6 +11,7 @@ const PLACES: Record<PropDef['where'], string> = {
   yard: 'Yards and streets',
   office: 'Offices',
   depot: 'Warehouses and workshops',
+  battlefield: 'WW2 battlefields',
 };
 
 export function propsMarkdown(): string {

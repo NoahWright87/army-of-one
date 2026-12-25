@@ -2389,10 +2389,18 @@ export class WorldRenderer {
           ? 'objective_destroyed'
           : 'objective';
       const spr = this.objectives.get(o.id);
+      // ([D255]) A gun to blow up looks like one; its picture's front is its bottom edge.
+      const def = this.map.objectives?.find((d) => d.id === o.id);
+      const prop = o.destroyed ? undefined : def?.prop;
       spr
-        .setTexture(key)
+        .setTexture(prop ? propImage(prop) : key)
         .setPosition(o.x, o.y)
-        .setScale((o.radius * 2) / fitPx(key));
+        .setRotation(prop ? (def?.facing ?? Math.PI / 2) - Math.PI / 2 : 0)
+        .setScale(
+          prop
+            ? (PROPS[prop].size[0] * BLOCK_TUNING.floorPlan.unitsPerFoot) / propPixels(prop).w
+            : (o.radius * 2) / fitPx(key),
+        );
       if (!this.applyHitFlash(spr, o.id, this.now)) this.clearTint(spr);
       if (!o.destroyed) this.hpBar(o.x, o.y - o.radius - 12, 56, o.hp, o.maxHp);
     }

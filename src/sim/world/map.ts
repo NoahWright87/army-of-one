@@ -171,6 +171,9 @@ export interface ObjectiveDef {
   radius?: number;
   /** Overrides `tuning.objective.maxHp`. */
   maxHp?: number;
+  /** ([D255]) Drawn as this prop (a gun to blow up), its front toward `facing` (radians). */
+  prop?: PropKey;
+  facing?: number;
   /**
    * (PHASE18) A practice target (basic training): shot down like an objective, but never part
    * of winning the mission. Drawn as a target.
@@ -189,6 +192,8 @@ export interface CoverDef {
   material: CoverMaterial;
   bullet?: number;
   lobbed?: number;
+  /** ([D255]) How much it takes to break it (default: its material's). */
+  hp?: number;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
   /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
@@ -256,6 +261,11 @@ export interface SquadDef {
   autopilot?: boolean;
   /** (PHASE18) Members never move from their posts: they turn, aim and fire (a gun nest). */
   hold?: true;
+  /**
+   * ([D256]) Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
+   * to shoot at, its Machine Gunners sweep it and its Mortars shell it. Someone in sight comes first.
+   */
+  fireZone?: Rect;
   /**
    * (PHASE13) Rally points ([Q54]): idle members wander between them (each role by its
    * `roam` temperament), retreat to the best of them, and chase within their leash of any.

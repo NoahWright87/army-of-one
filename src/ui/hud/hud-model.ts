@@ -11,6 +11,8 @@ export type HudStatus = 'alive' | 'leadIn' | 'dead' | 'none';
 export interface FlagIcon {
   state: 'ours' | 'taking' | 'theirs';
   progress: number;
+  /** ([D255]) A thing to blow up, not a flag to take. */
+  destroy?: true;
 }
 
 /** (PHASE17) Flag icons for the objective capture points ([D140]). */
@@ -28,6 +30,16 @@ export function flagIcons(points: readonly CapturePointView[]): FlagIcon[] {
           : { state: 'theirs', progress: 0 },
     );
 }
+
+/** ([D255]) On a map with flags to take, the things to blow up get icons beside them. */
+export function destroyIcons(objectives: readonly ObjectiveView[]): FlagIcon[] {
+  return objectives
+    .filter((o) => !o.target)
+    .map((o) => ({ state: o.destroyed ? 'ours' : 'theirs', progress: 0, destroy: true }));
+}
+
+const withDestroyIcons = (flags: FlagIcon[], objectives: readonly ObjectiveView[]): FlagIcon[] =>
+  flags.length > 0 ? [...flags, ...destroyIcons(objectives)] : flags;
 
 /** (PHASE17) Enemy soldiers alive, or null if the map never had any ([D140]). */
 export function enemiesLeft(view: WorldView): number | null {
@@ -116,7 +128,7 @@ export function buildHudModel(
     clock: formatBattleTime(view.tick),
     status: soldierStatus(s),
     objective: objectiveText(view.objectives, complete, view.capturePoints),
-    flags: flagIcons(view.capturePoints),
+    flags: withDestroyIcons(flagIcons(view.capturePoints), view.objectives),
     enemiesLeft: enemiesLeft(view),
     missionComplete: complete,
     money: money ? formatMoney(money.balance) : null,

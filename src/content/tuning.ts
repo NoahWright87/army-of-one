@@ -1130,6 +1130,13 @@ export interface Tuning {
      */
     burstSeconds: number;
     burstPauseSeconds: number;
+    /** ([D256]) Raking a squad's `fireZone`: a Machine Gunner's sweep, and its bursts. */
+    zone: {
+      sweepDegrees: number;
+      sweepSeconds: number;
+      burstSeconds: number;
+      pauseSeconds: number;
+    };
     /**
      * (PHASE16) Many weaker enemies ([D136]): enemy soldiers' max HP × this, and the damage
      * they deal to ours × `enemyDamageScale`. Turrets and mines are unchanged.
@@ -2313,6 +2320,7 @@ export const DEFAULT_TUNING: Tuning = {
     distanceAimError: 0.02, // TUNE [D132], [D137]: ±1.1° more at 500 units
     burstSeconds: 1.5, // TUNE [D132]
     burstPauseSeconds: 0.4, // TUNE [D137]
+    zone: { sweepDegrees: 70, sweepSeconds: 5, burstSeconds: 1.6, pauseSeconds: 0.5 }, // TUNE [D256]
     enemyHpScale: 1, // TUNE [D136], [D137]: full strength again
     enemyDamageScale: 1, // TUNE [D136], [D137]
     numbersRadius: 450, // TUNE [D137]
