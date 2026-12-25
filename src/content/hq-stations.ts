@@ -22,7 +22,11 @@ export type StationId =
   | 'truck'
   | 'flag'
   | 'comms'
-  | 'banner';
+  | 'banner'
+  | 'editor'
+  | 'weapons'
+  | 'arena'
+  | 'soldierLab';
 
 export interface StationDef {
   id: StationId;
@@ -91,6 +95,35 @@ export const STATIONS: readonly StationDef[] = [
   { id: 'comms', image: 'comms_desk', sign: 'comms', labelKey: 'station.comms', tiles: [1, 3] },
   // The orders board: what the truck is taking you to, and the room (written on it, not opened).
   { id: 'banner', image: 'hub_banner', sign: null, labelKey: 'station.banner', tiles: [7, 1.5] },
+  // [D259] R&D: one obvious station per tool.
+  {
+    id: 'editor',
+    image: 'editor_table',
+    sign: 'editorTable',
+    labelKey: 'station.editor',
+    tiles: [3, 2],
+  },
+  {
+    id: 'weapons',
+    image: 'weapon_bench',
+    sign: 'weaponBench',
+    labelKey: 'station.weapons',
+    tiles: [3, 1],
+  },
+  {
+    id: 'arena',
+    image: 'arena_table',
+    sign: 'arenaTable',
+    labelKey: 'station.arena',
+    tiles: [3, 2],
+  },
+  {
+    id: 'soldierLab',
+    image: 'mannequin',
+    sign: 'mannequin',
+    labelKey: 'station.soldierLab',
+    tiles: [1, 1],
+  },
   { id: 'build', image: 'sign_plate', sign: 'plate', labelKey: 'station.build', tiles: [1, 1] },
   { id: 'truck', image: 'hq_truck', sign: null, labelKey: 'station.truck', tiles: [2, 4] },
 ];

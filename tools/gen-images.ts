@@ -697,6 +697,10 @@ function signRecipes() {
     armory_rack: (r: Raster) => labelledBox(r, '#4f5a34', 'Armory'),
     flag_stand: (r: Raster) => labelledBox(r, '#5a4a2a', 'Flag'),
     comms_desk: (r: Raster) => labelledBox(r, '#2e4a5a', 'Comms'),
+    editor_table: (r: Raster) => labelledBox(r, '#6a5a3a', 'Map editor'),
+    weapon_bench: (r: Raster) => labelledBox(r, '#4a4f55', 'Weapon lab'),
+    arena_table: (r: Raster) => labelledBox(r, '#5a6a3a', 'Arena'),
+    mannequin: (r: Raster) => labelledBox(r, '#4f6a5a', 'Soldier lab'),
     hq_truck: (r: Raster) => {
       r.shape(box(48, 36, 36, 30, 6), '#4f5a34', OUT, 3);
       r.shape(box(48, 122, 42, 64, 4), '#5d6a3e', OUT, 3);

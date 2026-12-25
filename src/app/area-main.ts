@@ -77,6 +77,18 @@ const SIGN_TEXT: Record<StationId, StringKey> = {
   flag: 'station.flag.text',
   comms: 'station.comms.text',
   banner: 'station.banner',
+  editor: 'station.editor.text',
+  weapons: 'station.weapons.text',
+  arena: 'station.arena.text',
+  soldierLab: 'station.soldierLab.text',
+};
+
+/** [D259] R&D stations that each open one tool. */
+const TOOL_SCENE: Partial<Record<StationId, string>> = {
+  editor: 'editor',
+  weapons: 'weapons',
+  arena: 'arena',
+  soldierLab: 'soldier-lab',
 };
 
 function storage(): Storage | null {
@@ -273,6 +285,23 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
 
   /** [D258] The orders board: where the truck goes, and the room if there is one. */
   const bannerText = (): string => {
+    if (id === 'records') {
+      const best = MISSIONS.flatMap((m) => {
+        const b = parseBests(storage()?.getItem(`aoo:bests:${m.id}`) ?? null);
+        return b.fastestTicks === undefined
+          ? []
+          : [
+              str('hq.banner.recordLine', {
+                mission: strDynamic(m.nameKey),
+                time: formatBattleTime(b.fastestTicks),
+              }),
+            ];
+      });
+      return best.length
+        ? [str('hq.banner.records'), ...best.slice(0, 3)].join('\n')
+        : str('hq.banner.noRecords');
+    }
+    if (id === 'lab') return str('hq.banner.lab', { version: buildInfo().version });
     const lines = [picked ? str('hq.banner.next', { what: picked.label }) : str('hq.banner.none')];
     const room = multiplayerAvailable() ? partyRoom() : null;
     if (room?.code) {
@@ -338,6 +367,14 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
           ],
         };
       }
+      case 'editor':
+      case 'weapons':
+      case 'arena':
+      case 'soldierLab':
+        return {
+          text: str(SIGN_TEXT[station]),
+          buttons: [{ label: str('hq.btn.open'), run: () => go({ scene: TOOL_SCENE[station]! }) }],
+        };
       case 'flag':
         return { text: str('station.flag.text'), buttons: [flagButton] };
       case 'comms': {
@@ -393,10 +430,17 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
         return {
           text: str('station.tools.text'),
           buttons: [
-            { label: str('hub.btn.editor'), run: () => go({ scene: 'editor' }) },
-            { label: str('hub.btn.weapons'), run: () => go({ scene: 'weapons' }) },
-            { label: str('hub.btn.arena'), run: () => go({ scene: 'arena' }) },
-            { label: str('hub.btn.soldierlab'), run: () => go({ scene: 'soldier-lab' }) },
+            // The rest of the toolbox (tools with their own station on this map are there).
+            ...(
+              [
+                ['editor', 'hub.btn.editor'],
+                ['weapons', 'hub.btn.weapons'],
+                ['arena', 'hub.btn.arena'],
+                ['soldierLab', 'hub.btn.soldierlab'],
+              ] as const
+            )
+              .filter(([st]) => ![...stationOf.values()].includes(st))
+              .map(([st, key]) => ({ label: str(key), run: () => go({ scene: TOOL_SCENE[st]! }) })),
             { label: str('hub.btn.world'), run: () => go({ scene: 'world' }) },
             { label: str('hub.btn.textlab'), run: () => go({ scene: 'textlab' }) },
             { label: str('hub.btn.sarge'), run: () => go({ scene: 'sarge' }) },

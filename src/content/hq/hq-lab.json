@@ -4,157 +4,260 @@
   "name": "HQ: R&D Lab",
   "kind": "scenario",
   "ground": [
-    "RRRGGGGGGGGGGGGGGGGGGGGRRR",
-    "RRRGXXXXXXXXXXXXXXXXXXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXXXXXXXCCCCXXXXXXXGRRR",
-    "RRRGGGGGGGGGGGGGGGGGGGGRRR",
+    "DDGGGGGGGGGRRRRGGGGGGGGGDD",
+    "DDGGGGGGGGGRRRRGGGGGGGGGDD",
+    "DDGGXXXXXXXCCCCXXXXXXXGGDD",
+    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDGGXXXXXXXCCCCXXXXXXXGGDD",
+    "DDGGGGGGGGGRRRRGGGGGGGGGDD",
     "RRRRRRRRRRRRRRRRRRRRRRRRRR",
     "RRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "RRRRRRRRRRRRRRRRRRRRRRRRRR"
+    "DDGGGGGGGGGRRRRGGGGGGGGGDD"
   ],
   "items": [
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [1.5, 0],
-      "id": "entrance-1"
+      "id": "entrance-46",
+      "at": [1.5, 0]
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [24.5, 0],
-      "id": "entrance-2"
+      "id": "entrance-47",
+      "at": [13, 0]
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [1.5, 16],
-      "id": "entrance-3"
+      "id": "entrance-48",
+      "at": [24.5, 0]
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [24.5, 16],
-      "id": "entrance-4"
+      "id": "entrance-49",
+      "at": [1.5, 16]
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [0, 14.5],
-      "id": "entrance-5"
+      "id": "entrance-50",
+      "at": [13, 16]
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [26, 14.5],
-      "id": "entrance-6"
+      "id": "entrance-51",
+      "at": [24.5, 16]
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "id": "entrance-52",
+      "at": [0, 13.5]
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "id": "entrance-53",
+      "at": [26, 13.5]
     },
     {
       "priority": 0,
       "kind": "npc",
+      "id": "npc-54",
       "npc": "jogger",
-      "at": [1.5, 0.5],
-      "to": [1.5, 15.5],
-      "id": "npc-7"
+      "at": [1, 0.5],
+      "to": [1, 15.5]
     },
     {
       "priority": 0,
       "kind": "npc",
+      "id": "npc-55",
       "npc": "jogger",
-      "at": [24.5, 15.5],
-      "to": [24.5, 0.5],
-      "id": "npc-8"
-    },
-    {
-      "priority": 0,
-      "kind": "station",
-      "station": "tools",
-      "rect": [12, 5, 2, 1],
-      "id": "lab-terminal"
-    },
-    {
-      "priority": 0,
-      "kind": "station",
-      "station": "build",
-      "rect": [19.5, 9.5, 1, 1],
-      "id": "build-plaque"
-    },
-    {
-      "id": "lab_bench-9",
-      "priority": 0,
-      "kind": "cover",
-      "rect": [6, 2.5, 2, 0.75],
-      "material": "furniture",
-      "prop": "lab_bench"
-    },
-    {
-      "id": "lab_bench-10",
-      "priority": 0,
-      "kind": "cover",
-      "rect": [6, 7.5, 2, 0.75],
-      "material": "furniture",
-      "prop": "lab_bench"
+      "at": [25, 15.5],
+      "to": [25, 0.5]
     },
     {
       "priority": 0,
       "kind": "npc",
-      "npc": "scientist",
-      "at": [7, 4],
-      "facing": 270,
-      "id": "npc-11"
+      "id": "npc-56",
+      "npc": "patrol",
+      "at": [3, 13.5],
+      "to": [23, 13.5]
     },
     {
       "priority": 0,
       "kind": "npc",
-      "npc": "scientist",
-      "at": [8, 9],
-      "to": [5.5, 9],
-      "id": "npc-12"
-    },
-    {
-      "id": "server_rack-13",
-      "priority": 0,
-      "kind": "cover",
-      "rect": [18.5, 2, 0.625, 0.875],
-      "material": "halfWall",
-      "prop": "server_rack"
-    },
-    {
-      "id": "server_rack-14",
-      "priority": 0,
-      "kind": "cover",
-      "rect": [19.5, 2, 0.625, 0.875],
-      "material": "halfWall",
-      "prop": "server_rack"
-    },
-    {
-      "id": "server_rack-15",
-      "priority": 0,
-      "kind": "cover",
-      "rect": [18.5, 3.5, 0.625, 0.875],
-      "material": "halfWall",
-      "prop": "server_rack"
+      "id": "npc-57",
+      "npc": "guard",
+      "at": [10.3, 1.3],
+      "facing": 90
     },
     {
       "priority": 0,
-      "kind": "target",
-      "rect": [16.7, 7.7, 0.6, 0.6],
-      "id": "target-16"
+      "kind": "npc",
+      "id": "npc-58",
+      "npc": "guard",
+      "at": [15.7, 1.3],
+      "facing": 90
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-59",
+      "npc": "guard",
+      "at": [10.3, 12.3],
+      "facing": 270
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-60",
+      "npc": "guard",
+      "at": [15.7, 12.3],
+      "facing": 270
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "id": "prop-61",
+      "image": "prop_flag_pole",
+      "rect": [8.5, 12.2, 0.75, 0.75]
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "id": "prop-62",
+      "image": "prop_flag_pole",
+      "rect": [16.8, 12.2, 0.75, 0.75]
     },
     {
       "priority": 0,
       "kind": "spawn",
-      "at": [13, 10],
-      "id": "spawn"
+      "id": "spawn",
+      "at": [13, 9]
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "id": "lab-board",
+      "station": "banner",
+      "rect": [5.3, 3.1, 5.5, 1.2]
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "id": "map-table",
+      "station": "editor",
+      "rect": [6, 5, 3, 2]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-33",
+      "npc": "officer",
+      "at": [9.6, 6],
+      "facing": 180
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "id": "weapon-bench",
+      "station": "weapons",
+      "rect": [6, 8.8, 3, 0.9]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-35",
+      "npc": "scientist",
+      "at": [9.6, 9.3],
+      "facing": 180
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "id": "war-game-table",
+      "station": "arena",
+      "rect": [16, 3.6, 3, 2]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-37",
+      "npc": "officer",
+      "at": [15.4, 4.6],
+      "facing": 0
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "id": "mannequin",
+      "station": "soldierLab",
+      "rect": [16.2, 7.6, 1, 1]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-39",
+      "npc": "scientist",
+      "at": [15.4, 8.1],
+      "facing": 0
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "id": "terminal",
+      "station": "tools",
+      "rect": [19.2, 8.2, 1.6, 1]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-41",
+      "npc": "scientist",
+      "at": [20, 9.8],
+      "facing": 270
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "id": "build-plaque",
+      "station": "build",
+      "rect": [20, 3.4, 0.8, 0.8]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-43",
+      "material": "furniture",
+      "prop": "server_rack",
+      "rect": [20.2, 5.6, 0.625, 0.875]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-44",
+      "material": "furniture",
+      "prop": "server_rack",
+      "rect": [20.2, 6.6, 0.625, 0.875]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-45",
+      "material": "furniture",
+      "prop": "lab_bench",
+      "rect": [6, 7.4, 2, 0.75]
     }
   ],
   "groups": []

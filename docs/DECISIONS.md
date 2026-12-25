@@ -1308,6 +1308,15 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     asks "Where to, General?"), guards salute you in words, joggers grumble, troopers brag about
     their kit, and the mechanic sees the truck off. Render-only; a salute animation comes later.
 
+- **[D259] Records and R&D in the same style** (owner, 2026-12). Same shell as Mission Command
+  (dirt jogging tracks down the sides, a road through both doors, a cross road to the ranges,
+  guards and flags at the doors).
+  - **Records:** the theatre (screen, chairs, projector, film tech), the records and stats desks
+    with clerks, and a board listing your best times.
+  - **R&D:** one station per tool, each with someone who talks about it: map table (editor),
+    weapon bench (weapon lab), war-game table (arena), mannequin (soldier lab); the terminal keeps
+    the rest; the board shows the build.
+
 ## Arrivals (owner session 2026-12, PHASE25)
 
 - **[D210] Entrances say how reinforcements arrive** (owner, 2026-12). Each entrance in the map
