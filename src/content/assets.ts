@@ -842,6 +842,20 @@ export const IMAGE_ASSETS = {
     'Mission Command: the armory. Walk up to it to change your loadouts and your army flag.',
     `${TOPDOWN}. A long steel rack of rifles, helmets and kit bags, 128×64, transparent background.`,
   ),
+  flag_stand: img(
+    'flag_stand',
+    96,
+    96,
+    'Mission Command: the army flag on its stand indoors. Walk up to it to design your flag; it flies on every pole at the base.',
+    `${TOPDOWN}. A flag on a short pole in a weighted brass stand, the flag left blank (drawn in by the game), 96×96, transparent background.`,
+  ),
+  comms_desk: img(
+    'comms_desk',
+    64,
+    192,
+    'Mission Command: the comms desk (telephones and radios). Walk up to it to host or join a room for co-op.',
+    `${TOPDOWN}. A long desk of field telephones, a radio set with dials and a headset, cables to a server box, 64×192, transparent background.`,
+  ),
   hq_logo: img(
     'hq_logo',
     480,

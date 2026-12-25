@@ -3022,3 +3022,17 @@ export const ENTRANCE = {
   vehicleArtScale: 2.25,
   passengerSpacing: 42,
 } as const;
+
+/** [D258] HQ chatter: NPCs say a line as you walk up to them. Render-only, never in the sim. */
+export const HQ_CHATTER = {
+  /** Come this close and they speak (once per approach). */
+  sayRadius: meters(2.2), // TUNE
+  /** Walk this far away and the next approach counts again. */
+  rearmRadius: meters(3.4), // TUNE
+  /** The same person waits this long before speaking again. */
+  cooldownMs: 6000, // TUNE
+  /** At least this long between any two lines (so a crowd doesn't all talk at once). */
+  minGapMs: 700, // TUNE
+  /** Standing this close to a station, they talk about it (`npcsay.station.<id>.*`). */
+  stationNear: meters(2.6), // TUNE
+} as const;

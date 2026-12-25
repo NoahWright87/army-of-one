@@ -86,6 +86,9 @@ packs allow baked pictures in a game but not passing on the models, so models st
 | [ ] | Barrier | 10 × 2, repeats | 160 × 32 | Concrete jersey barrier, scuffed and stencilled. | `prop_jersey_barrier` |
 | [ ] | Guard booth | 6 × 6 | 96 × 96 | Small sentry booth with windows all round and a flat roof. | `prop_guard_booth` |
 | [ ] | Flag | 3 × 3 | 48 × 48 | Flagpole on a round concrete base, the flag stretched out by the wind. | `prop_flag_pole` |
+| [ ] | Radar | 10 × 10 | 160 × 160 | Radar dish on a lattice mount, angled up at the sky. | `prop_radar_dish` |
+| [ ] | Antenna | 3 × 3 | 48 × 48 | Tall radio mast on a concrete footing, guy wires out to the corners. | `prop_radio_mast` |
+| [ ] | Phones | 6 × 2, repeats | 96 × 32 | Row of olive field telephones and a switchboard on a narrow table. | `prop_phone_bank` |
 | [ ] | Jeep | 6 × 12 | 96 × 192 | Open-top army jeep parked, bonnet at the bottom edge. | `prop_parked_jeep` |
 | [ ] | Tank hulk | 12 × 22 | 192 × 352 | Burnt-out tank used as a gunnery target, hull riddled with holes, front at the bottom. | `prop_tank_hulk` |
 | [ ] | Ammo | 4 × 3, repeats | 64 × 48 | Stack of olive ammunition boxes. | `prop_ammo_crates` |

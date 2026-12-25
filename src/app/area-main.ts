@@ -34,6 +34,9 @@ import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
 import { pageWindow } from './campaign-frame';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
 import { coordinatePartyHq } from './multiplayer/hq';
+import { multiplayerAvailable, partyRoom } from './multiplayer/room';
+import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
+import { HqLife } from './hq-life';
 import { editFlag } from '../ui/flags/editor';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { openAutopilotTuning } from '../ui/autopilot-tuning';
@@ -71,6 +74,9 @@ const SIGN_TEXT: Record<StationId, StringKey> = {
   tools: 'station.tools.text',
   build: 'hub.sign.build',
   truck: 'station.truck',
+  flag: 'station.flag.text',
+  comms: 'station.comms.text',
+  banner: 'station.banner',
 };
 
 function storage(): Storage | null {
@@ -150,7 +156,13 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
   let truck: Phaser.GameObjects.Image | null = null;
   let truckLabel: Phaser.GameObjects.Text | null = null;
   let truckWaiting = false;
-  const drive = (then: () => void) => driver.drive(then);
+  const life = new HqLife(map, readLoadouts());
+  const drive = (then: () => void) => {
+    life.seeOff(performance.now());
+    driver.drive(then);
+  };
+  /** [D258] The one table: missions or the campaign, a tab each. */
+  let tableTab: 'missions' | 'campaign' = readCampaign() ? 'campaign' : 'missions';
 
   const pickMission = (missionId: string, label: string) => {
     picked = {
@@ -245,7 +257,10 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
           locked,
           settings: deps.settings,
           tuning: deps.tuning,
-          onChange: writeLoadouts,
+          onChange: (set) => {
+            writeLoadouts(set);
+            if (!locked) life.setLoadouts(set);
+          },
           onClose: () => setTimeout(() => signs?.rebuild(), 50),
         }),
     };
@@ -256,57 +271,85 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
     run: () => openAutopilotTuning(deps.uiRoot, readAutopilotTuning(), writeAutopilotTuning),
   };
 
+  /** [D258] The orders board: where the truck goes, and the room if there is one. */
+  const bannerText = (): string => {
+    const lines = [picked ? str('hq.banner.next', { what: picked.label }) : str('hq.banner.none')];
+    const room = multiplayerAvailable() ? partyRoom() : null;
+    if (room?.code) {
+      const humans = room.paired ? 2 : 1;
+      const n = humans + autopilotCount(partyAutopilots().count, humans);
+      lines.push(str('hq.banner.room', { code: room.code, n }));
+    }
+    return lines.join('\n');
+  };
   const pickedText = () => (picked ? str('station.picked', { what: picked.label }) : null);
 
   const content = (def: SignDef): SignContent | null => {
     const station = stationOf.get(def.id);
     switch (station) {
-      case 'campaign': {
-        const done = pickedText();
-        if (done) return { text: done };
-        const on = readCampaign() !== null;
-        return {
-          text: str(on ? 'hub.sign.campaignOn' : 'hub.sign.campaignNew'),
-          buttons: party?.guest
-            ? []
-            : [
-                ...(on
-                  ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
-                  : []),
-                {
-                  label: str('hub.btn.new'),
-                  run: () => {
-                    if (on && !window.confirm(str('title.newConfirm'))) return;
-                    pickCampaign('new');
-                  },
-                },
-                loadoutsButton(readCampaign()),
-                autopilotButton,
-              ],
-        };
-      }
+      case 'campaign':
       case 'missions': {
         const done = pickedText();
         if (done) return { text: done };
+        const tabs: SignButton[] = (['missions', 'campaign'] as const).map((t) => {
+          const name = str(t === 'missions' ? 'hq.tab.missions' : 'hq.tab.campaign');
+          return {
+            label: t === tableTab ? str('hq.tab.on', { tab: name }) : name,
+            run: () => {
+              tableTab = t;
+              signs?.rebuild();
+            },
+          };
+        });
+        if (party?.guest) return { text: str('station.table.missions'), buttons: [] };
+        if (tableTab === 'missions') {
+          return {
+            text: str('station.table.missions'),
+            buttons: [
+              ...tabs,
+              ...MISSIONS.map((m) => ({
+                label: strDynamic(m.nameKey),
+                run: () => pickMission(m.id, strDynamic(m.nameKey)),
+              })),
+              {
+                label: str('hub.btn.random'),
+                run: () =>
+                  pickMission(genMissionId(Math.floor(Math.random() * 1e9)), str('hub.btn.random')),
+              },
+            ],
+          };
+        }
+        const on = readCampaign() !== null;
         return {
-          text: str('station.missions.text'),
-          buttons: party?.guest
-            ? []
-            : [
-                ...MISSIONS.map((m) => ({
-                  label: strDynamic(m.nameKey),
-                  run: () => pickMission(m.id, strDynamic(m.nameKey)),
-                })),
-                {
-                  label: str('hub.btn.random'),
-                  run: () =>
-                    pickMission(
-                      genMissionId(Math.floor(Math.random() * 1e9)),
-                      str('hub.btn.random'),
-                    ),
-                },
-                loadoutsButton(),
-              ],
+          text: str(on ? 'hub.sign.campaignOn' : 'hub.sign.campaignNew'),
+          buttons: [
+            ...tabs,
+            ...(on
+              ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
+              : []),
+            {
+              label: str('hub.btn.new'),
+              run: () => {
+                if (on && !window.confirm(str('title.newConfirm'))) return;
+                pickCampaign('new');
+              },
+            },
+            autopilotButton,
+          ],
+        };
+      }
+      case 'flag':
+        return { text: str('station.flag.text'), buttons: [flagButton] };
+      case 'comms': {
+        if (!multiplayerAvailable()) return { text: str('station.comms.offline') };
+        const room = partyRoom();
+        return {
+          text: room.code
+            ? str('station.comms.room', { code: room.code, n: room.paired ? 2 : 1 })
+            : str('station.comms.text'),
+          buttons: deps.partyMenu
+            ? [{ label: str('hq.btn.comms'), run: () => deps.partyMenu?.show() }]
+            : [],
         };
       }
       case 'armory':
@@ -389,7 +432,9 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
         y: s.rect.y + s.rect.h / 2,
         kind: def.sign,
         textKey: SIGN_TEXT[def.id],
-        size: Math.max(s.rect.w, s.rect.h),
+        // Posts scale by their picture's width; a tall desk reads from along its length.
+        size: s.rect.w,
+        ...(s.rect.h > s.rect.w ? { radius: s.rect.h / 2 + 64 } : {}),
       },
     ];
   });
@@ -463,6 +508,7 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
               .setDepth(DEPTH.labels)
               .setVisible(false);
           }
+          life.create(scene);
           signs = new SignpostLayer(scene, signDefs, cloneWorldText(), {
             content,
             domRoot: deps.uiRoot,
@@ -470,6 +516,8 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
         },
         update: (nowMs, live, input) => {
           checkCrossing();
+          const me = driver.view().soldiers.find((x) => x.id === driver.liveId);
+          life.update(nowMs, me?.alive && !driver.boarded ? me : null, bannerText());
           const bed = truckRect(map);
           if (truck && bed) truck.y = bed.y + bed.h / 2 - driver.truckOffset;
           if (truckLabel) {

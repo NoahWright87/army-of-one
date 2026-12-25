@@ -4,28 +4,28 @@
   "name": "HQ: Mission Command",
   "kind": "scenario",
   "ground": [
-    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
-    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
-    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
-    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
-    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
-    "RRRGGGGGGGGRRRRGGGGGGGGRRR",
-    "RRRGXXXXXXXCCCCXXXXXXXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXCCCCCCCCCCCCCCCCXGRRR",
-    "RRRGXXXXXXXCCCCXXXXXXXGRRR",
+    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
+    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
+    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
+    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
+    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
+    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
+    "DDRGXXXXXXXXCCXXXXXXXXGGDD",
+    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
+    "DDRUXCCCCCCCCCCCCCCCCXUGDD",
+    "DDRUXCCCCCCCCCCCCCCCCXUGDD",
+    "DDRUXXXXXXXCCCCXXXXXXXUGDD",
+    "DDRUUUUGGGGCCCCGGGGUUUUGDD",
     "RRRRRRRRRRRRRRRRRRRRRRRRRR",
     "RRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "RRRRRRRRRRRRRRRRRRRRRRRRRR"
+    "RRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "GGGGGGGGGGGRRRRGGGGGGGGGGG"
   ],
   "items": [
     {
@@ -57,15 +57,15 @@
       "kind": "npc",
       "npc": "jogger",
       "at": [1.5, 0.5],
-      "to": [1.5, 21.5],
+      "to": [1.5, 17.5],
       "id": "npc-5"
     },
     {
       "priority": 0,
       "kind": "npc",
       "npc": "jogger",
-      "at": [24.5, 21.5],
-      "to": [24.5, 0.5],
+      "at": [24.5, 17.5],
+      "to": [24.5, 0.75],
       "id": "npc-6"
     },
     {
@@ -79,50 +79,35 @@
       "priority": 0,
       "kind": "station",
       "station": "truck",
-      "rect": [12, 1, 2, 4],
+      "rect": [12, 2, 2, 4],
       "id": "truck"
     },
     {
       "priority": 0,
       "kind": "station",
       "station": "campaign",
-      "rect": [11.5, 10, 3, 2],
+      "rect": [8, 7, 3, 2],
       "id": "campaign-table"
     },
     {
       "priority": 0,
       "kind": "station",
-      "station": "missions",
-      "rect": [6, 12, 2, 1.5],
-      "id": "mission-table"
-    },
-    {
-      "priority": 0,
-      "kind": "station",
       "station": "armory",
-      "rect": [18, 12, 2, 1],
+      "rect": [15, 15, 2, 1],
       "id": "armory"
     },
     {
       "id": "briefing_board-7",
       "priority": 0,
       "kind": "wall",
-      "rect": [16.5, 7.5, 2, 0.25],
+      "rect": [16, 7, 4, 0.25],
       "prop": "briefing_board"
-    },
-    {
-      "id": "weapon_rack-8",
-      "priority": 0,
-      "kind": "cover",
-      "rect": [18.5, 13.5, 1.5, 0.375],
-      "material": "halfWall",
-      "prop": "weapon_rack"
     },
     {
       "id": "desk-9",
       "priority": 0,
       "kind": "cover",
-      "rect": [6.5, 8, 1.5, 0.625],
+      "rect": [18.5, 9.5, 2, 0.625],
       "material": "furniture",
       "prop": "desk"
     },
@@ -130,7 +115,7 @@
       "priority": 0,
       "kind": "npc",
       "npc": "desk_clerk",
-      "at": [7, 8.9],
+      "at": [19.5, 10.5],
       "facing": 270,
       "id": "npc-10"
     },
@@ -138,7 +123,7 @@
       "priority": 0,
       "kind": "npc",
       "npc": "officer",
-      "at": [13, 9.3],
+      "at": [8.5, 9.5],
       "facing": 90,
       "id": "npc-11"
     },
@@ -146,7 +131,7 @@
       "priority": 0,
       "kind": "npc",
       "npc": "guard",
-      "at": [10.3, 19.4],
+      "at": [10.5, 17.5],
       "facing": 90,
       "id": "npc-12"
     },
@@ -154,22 +139,185 @@
       "priority": 0,
       "kind": "npc",
       "npc": "patrol",
-      "at": [4, 20.5],
-      "to": [22, 20.5],
+      "at": [4, 19],
+      "to": [22, 19],
       "id": "npc-13"
     },
     {
       "id": "flag_pole-14",
       "priority": 0,
       "kind": "prop",
-      "rect": [17, 20, 0.75, 0.75],
+      "rect": [17, 17.5, 0.75, 0.75],
       "image": "prop_flag_pole"
     },
     {
       "priority": 0,
       "kind": "spawn",
-      "at": [13, 16],
+      "at": [13, 20.5],
       "id": "spawn"
+    },
+    {
+      "id": "npc-1",
+      "priority": 0,
+      "kind": "npc",
+      "at": [15.5, 17.5],
+      "npc": "guard"
+    },
+    {
+      "id": "tree_trunk-1",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [5, 1, 0.625, 0.625],
+      "material": "tree",
+      "prop": "tree_trunk"
+    },
+    {
+      "id": "tree_trunk-2",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [20, 4, 0.625, 0.625],
+      "material": "tree",
+      "prop": "tree_trunk"
+    },
+    {
+      "id": "tree_canopy-1",
+      "priority": 0,
+      "kind": "prop",
+      "rect": [3.5, 0, 3.5, 3.5],
+      "image": "prop_tree_canopy"
+    },
+    {
+      "id": "tree_canopy-2",
+      "priority": 0,
+      "kind": "prop",
+      "rect": [18.5, 2.5, 3.5, 3.5],
+      "image": "prop_tree_canopy"
+    },
+    {
+      "id": "flag_pole-1",
+      "priority": 0,
+      "kind": "prop",
+      "rect": [8, 17.5, 0.75, 0.75],
+      "image": "prop_flag_pole"
+    },
+    {
+      "id": "npc-2",
+      "priority": 0,
+      "kind": "npc",
+      "at": [17, 12.5],
+      "npc": "trooper"
+    },
+    {
+      "id": "npc-3",
+      "priority": 0,
+      "kind": "npc",
+      "at": [17, 14.5],
+      "npc": "trooper"
+    },
+    {
+      "id": "npc-4",
+      "priority": 0,
+      "kind": "npc",
+      "at": [20, 14.5],
+      "npc": "trooper"
+    },
+    {
+      "id": "npc-7",
+      "priority": 0,
+      "kind": "npc",
+      "at": [20, 12.5],
+      "npc": "trooper"
+    },
+    {
+      "id": "npc-8",
+      "priority": 0,
+      "kind": "npc",
+      "at": [18.5, 14.5],
+      "npc": "trooper"
+    },
+    {
+      "id": "npc-9",
+      "priority": 0,
+      "kind": "npc",
+      "at": [18.5, 12.5],
+      "npc": "trooper"
+    },
+    {
+      "id": "npc-14",
+      "priority": 0,
+      "kind": "npc",
+      "at": [16.5, 10.5],
+      "npc": "desk_clerk"
+    },
+    {
+      "kind": "cover",
+      "rect": [15.5, 9.5, 2, 0.6],
+      "material": "furniture",
+      "id": "another-desk",
+      "priority": 0
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "flag",
+      "rect": [9, 14, 1.5, 1.5],
+      "id": "flag-stand"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "banner",
+      "rect": [14, 7.5, 6.875, 1.71875],
+      "id": "orders-board"
+    },
+    {
+      "id": "npc-15",
+      "priority": 0,
+      "kind": "npc",
+      "at": [8, 15],
+      "npc": "officer"
+    },
+    {
+      "id": "npc-16",
+      "priority": 0,
+      "kind": "npc",
+      "at": [7.5, 11.5],
+      "npc": "comms"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "comms",
+      "rect": [5.4, 9.5, 0.8, 4],
+      "id": "comms-desk"
+    },
+    {
+      "id": "npc-17",
+      "priority": 0,
+      "kind": "npc",
+      "at": [15, 5],
+      "npc": "mechanic"
+    },
+    {
+      "id": "npc-18",
+      "priority": 0,
+      "kind": "npc",
+      "at": [11.5, 7.5],
+      "npc": "officer"
+    },
+    {
+      "id": "radar_dish-1",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [3, 7.75, 1, 1],
+      "prop": "radar_dish"
+    },
+    {
+      "id": "radio_mast-1",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [3.125, 12, 0.75, 0.75],
+      "prop": "radio_mast"
     }
   ],
   "groups": []

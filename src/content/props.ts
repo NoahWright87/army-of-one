@@ -381,6 +381,28 @@ const defs = {
     plays: 'none',
     brief: 'Flagpole on a round concrete base, the flag stretched out by the wind.',
   },
+  radar_dish: {
+    label: 'Radar',
+    where: 'base',
+    size: [10, 10],
+    plays: 'solid',
+    brief: 'Radar dish on a lattice mount, angled up at the sky.',
+  },
+  radio_mast: {
+    label: 'Antenna',
+    where: 'base',
+    size: [3, 3],
+    plays: 'solid',
+    brief: 'Tall radio mast on a concrete footing, guy wires out to the corners.',
+  },
+  phone_bank: {
+    label: 'Phones',
+    where: 'base',
+    size: [6, 2],
+    plays: 'furniture',
+    repeats: true,
+    brief: 'Row of olive field telephones and a switchboard on a narrow table.',
+  },
   parked_jeep: {
     label: 'Jeep',
     where: 'base',

@@ -19,7 +19,10 @@ export type StationId =
   | 'stats'
   | 'tools'
   | 'build'
-  | 'truck';
+  | 'truck'
+  | 'flag'
+  | 'comms'
+  | 'banner';
 
 export interface StationDef {
   id: StationId;
@@ -77,6 +80,17 @@ export const STATIONS: readonly StationDef[] = [
     labelKey: 'station.tools',
     tiles: [2, 1],
   },
+  // [D258] Mission Command.
+  {
+    id: 'flag',
+    image: 'flag_stand',
+    sign: 'flagStand',
+    labelKey: 'station.flag',
+    tiles: [1.5, 1.5],
+  },
+  { id: 'comms', image: 'comms_desk', sign: 'comms', labelKey: 'station.comms', tiles: [1, 3] },
+  // The orders board: what the truck is taking you to, and the room (written on it, not opened).
+  { id: 'banner', image: 'hub_banner', sign: null, labelKey: 'station.banner', tiles: [7, 1.5] },
   { id: 'build', image: 'sign_plate', sign: 'plate', labelKey: 'station.build', tiles: [1, 1] },
   { id: 'truck', image: 'hq_truck', sign: null, labelKey: 'station.truck', tiles: [2, 4] },
 ];

@@ -74,6 +74,8 @@ export const SIGN_KINDS = {
   statsDesk: { post: 'stats_desk', frame: 'clipboard' },
   labTerminal: { post: 'lab_terminal', frame: 'plain' },
   armory: { post: 'armory_rack', frame: 'plain' },
+  flagStand: { post: 'flag_stand', frame: 'plain' },
+  comms: { post: 'comms_desk', frame: 'plain' },
 } as const satisfies Record<string, SignKind>;
 
 export type SignKindId = keyof typeof SIGN_KINDS;

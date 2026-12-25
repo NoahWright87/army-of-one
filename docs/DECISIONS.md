@@ -1293,6 +1293,21 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - **Mission Command's armory** opens the loadouts and the army flag; the campaign table has
     loadouts and the autopilot tuning too, and the R&D terminal lists the weapon and soldier labs.
 
+- **[D258] Mission Command has character: obvious stations, chatty NPCs, you're the general**
+  (owner, 2026-12). The owner's own layout of `hq-command`.
+  - **One table** for missions and the campaign (a tab each). What you pick is written on the
+    **orders board** (station `banner`), with the room code and player count in co-op.
+  - **Comms desk** (station `comms`, beside the comms officer; radar and antenna props outside)
+    opens the room controls: host or join.
+  - **Flag stand** (station `flag`) opens the flag designer; your flag flies on the stand and on
+    every flag pole on the base, and changes as soon as you save.
+  - **Troopers** (NPC `trooper`) stand for your six classes in order (top row first, left to
+    right), labelled with class and weapon; they react when the armory saves a change.
+  - **Chatter** (`src/app/hq-chatter.ts`, lines `npcsay.*`, `tuning HQ_CHATTER`): walk up to
+    someone and they say one line; an NPC by a station talks about it (the officer by the table
+    asks "Where to, General?"), guards salute you in words, joggers grumble, troopers brag about
+    their kit, and the mechanic sees the truck off. Render-only; a salute animation comes later.
+
 ## Arrivals (owner session 2026-12, PHASE25)
 
 - **[D210] Entrances say how reinforcements arrive** (owner, 2026-12). Each entrance in the map

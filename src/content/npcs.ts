@@ -58,6 +58,17 @@ const defs = {
     does: 'stand',
     brief: 'Lab tech in a white coat over fatigues, holding a clipboard.',
   },
+  comms: {
+    label: 'Comms',
+    does: 'stand',
+    brief: 'Comms officer with a headset round the neck, a handset in one hand, by a radio set.',
+  },
+  trooper: {
+    label: 'Trooper',
+    does: 'stand',
+    brief:
+      'One of your classes, kitted out as you set it in the armory (weapon, armor, gear). Stands at ease.',
+  },
   projectionist: {
     label: 'Film tech',
     does: 'sit',

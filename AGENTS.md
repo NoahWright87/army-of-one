@@ -147,7 +147,9 @@ are editor scenarios in `src/content/hq/` (in the editor's library), with **HQ s
 is a walk-around area (`src/app/area.ts`, `area-main.ts`; the truck ride is in `AreaDriver`), and
 `?mission=hq-range&go=1` / `hq-vehicles` are the ranges (spawn screen, every class free, Respawn
 button). Friendly NPCs (`src/content/npcs.ts`, drawn by `npc-pose.ts`) and named props are placeable
-in the editor's Props tab.
+in the editor's Props tab. NPCs talk as you walk up ([D258]: `src/app/hq-chatter.ts`, lines
+`npcsay.<context>.<n>` in strings.ts; an NPC near a station uses `npcsay.station.<id>.*`);
+`src/app/hq-life.ts` draws the chatter, the troopers' classes, your flag and the orders board.
 `?scene=hub&old=1` is the old PHASE18 HQ. `?scene=title` is the old title menu and the game flow (title →
 respawn screen → lead-in → battle → …, PHASE04); `?mission=<id>` also goes to the game
 (`&go=1`: straight in, with a "← HQ" button).

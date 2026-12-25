@@ -695,6 +695,8 @@ function signRecipes() {
     stats_desk: (r: Raster) => labelledBox(r, '#5a4a3a', 'Stats desk'),
     lab_terminal: (r: Raster) => labelledBox(r, '#4c5560', 'Lab terminal'),
     armory_rack: (r: Raster) => labelledBox(r, '#4f5a34', 'Armory'),
+    flag_stand: (r: Raster) => labelledBox(r, '#5a4a2a', 'Flag'),
+    comms_desk: (r: Raster) => labelledBox(r, '#2e4a5a', 'Comms'),
     hq_truck: (r: Raster) => {
       r.shape(box(48, 36, 36, 30, 6), '#4f5a34', OUT, 3);
       r.shape(box(48, 122, 42, 64, 4), '#5d6a3e', OUT, 3);
