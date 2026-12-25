@@ -74,8 +74,11 @@ import { showSoldierPerformance } from '../ui/hud/soldier-performance';
 import { soldierPerformance } from '../sim/tape/soldier-performance';
 import { DebugOverlay, Hud } from '../ui/hud/hud';
 import { Minimap } from '../ui/minimap/minimap';
+import { PauseMap } from '../ui/minimap/pause-map';
+import { Forecast } from '../timeline/forecast';
 import {
   isMinimapSetting,
+  MINIMAP_SETTING_IDS,
   minimapSettingDefs,
   readMinimapSettings,
 } from '../ui/minimap/minimap-settings';
@@ -546,6 +549,15 @@ const options = new PlayerSettingsScreen(
       get: () => (settings.getBool(INPUT_SETTING_IDS.autoStance) ? 'auto' : 'manual'),
       set: (v) => settings.set(INPUT_SETTING_IDS.autoStance, v === 'auto'),
     },
+    {
+      label: str('options.echoPaths'),
+      choices: (['off', 'on'] as const).map((value) => ({
+        value,
+        label: str(`options.echoPaths.${value}`),
+      })),
+      get: () => (settings.getBool(SETTING_IDS.echoPaths) ? 'on' : 'off'),
+      set: (v) => settings.set(SETTING_IDS.echoPaths, v === 'on'),
+    },
   ],
   DEV || buildInfo().preview ? () => panel.toggle(true) : undefined,
 );
@@ -639,10 +651,20 @@ function autoAimed(base: InputSource, map: MapDef, tuning: Tuning, liveId: strin
 }
 // (06-b) In-game minimap ([D29]).
 const minimap = new Minimap(uiRoot);
-minimap.setSettings(readMinimapSettings(settings));
+// ([D267]) … and the big one on the pause card.
+const pauseMap = new PauseMap(pauseUi.mapSlot, minimap, (seconds) =>
+  settings.set(MINIMAP_SETTING_IDS.forecast, seconds),
+);
+pauseUi.onOpen = (open) => pauseMap.show(open);
+const applyMinimapSettings = () => {
+  const s = readMinimapSettings(settings);
+  minimap.setSettings(s);
+  pauseMap.setSettings(s);
+};
+applyMinimapSettings();
 if (mode === 'game') minimap.setLevel(levelLabel(MISSION));
 settings.subscribe((id) => {
-  if (isMinimapSetting(id)) minimap.setSettings(readMinimapSettings(settings));
+  if (isMinimapSetting(id)) applyMinimapSettings();
 });
 debug.setVisible(display.debugOverlay);
 // (06-c) Spinner delay and transition length follow their settings.
@@ -676,6 +698,7 @@ const services: SceneServices = {
   leadInHint,
   leadInPreview: () => settings.getBool(GAME_SETTING_IDS.ghostArrow),
   renderScale: () => renderScale,
+  forecastTicks: () => secondsToTicks(settings.getNumber(MINIMAP_SETTING_IDS.forecast)),
   createSession: () => {
     const tuning = gameTuning();
     const session = createDefaultSession(tuning, () => {
@@ -1476,6 +1499,16 @@ async function startGame(): Promise<void> {
     };
   };
 
+  /** ([D267]) What the recordings say echoes do next; read again when a life is added. */
+  let forecastOf: { soldiers: unknown; lanes: unknown; value: Forecast } | null = null;
+  const forecast = (): Forecast => {
+    const { soldiers, lanes } = controller.mission;
+    if (forecastOf?.soldiers !== soldiers || forecastOf.lanes !== lanes) {
+      forecastOf = { soldiers, lanes, value: new Forecast(soldiers, lanes) };
+    }
+    return forecastOf.value;
+  };
+
   function startRespawnMinimap(c: TimeControls): void {
     const m = controller.mission;
     const grid = new RevealGrid(MISSION, revealOptions(controller.tuning));
@@ -1488,6 +1521,7 @@ async function startGame(): Promise<void> {
         return knownThings(MISSION, grid, state.soldiers, state.lanes, state.captureTruth ?? []);
       },
       view: () => c.currentView,
+      forecast,
       liveId: '',
       inSight: (id) => battleScene().enemyInSight(id),
       camera: () => c.viewport(),
@@ -1664,6 +1698,7 @@ async function startGame(): Promise<void> {
           ...run.attempt.preparedGroundEvents.filter((event) => event.tick >= liveFrom),
         ],
       },
+      forecast,
       ...(tape ? { seenBefore: () => tapeMoments(tape) } : {}),
       sharedClock: shared,
       partyClock: !!party || !!localSquad,
@@ -1725,6 +1760,7 @@ async function startGame(): Promise<void> {
       grid,
       known: () => knownThings(MISSION, grid, soldiers, lanes, captures),
       view: () => run.view(),
+      forecast,
       liveId: run.liveId,
       inSight: (id) => battleScene().enemyInSight(id),
       enemySight: {

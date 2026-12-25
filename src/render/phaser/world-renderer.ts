@@ -817,13 +817,13 @@ export class WorldRenderer {
     const a = this.settings.interpolation ? f.alpha : 1;
     this.now = f.nowMs;
     this.groundScars.render(f.scarTick ?? this.cur.tick);
-    const viewer =
-      (f.liveId && this.cur.soldiers.find((soldier) => soldier.id === f.liveId)) ||
-      this.scene.cameras.main.midPoint;
+    const me = f.liveId ? this.cur.soldiers.find((soldier) => soldier.id === f.liveId) : undefined;
+    const viewer = me ?? this.scene.cameras.main.midPoint;
     const roof = roofAt(this.map, viewer);
     this.weatherListenerSheltered = !!roof;
     for (const { rect, surface } of this.roofSprites) {
-      surface.setVisible(!rectContains(rect, viewer));
+      // ([D253]) Indoors, every roof is off; without a soldier, the one under the camera.
+      surface.setVisible(me ? !roof : !rectContains(rect, viewer));
     }
     this.sounds.weatherGain = roof ? 1 : weatherHearing(this.map.weather, this.cur.tick);
     const tick = f.scarTick ?? this.cur.tick;
