@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { missionOrDefault } from '../../content/maps';
 import { MISSION_NORMANDY as MAP, NORMANDY, NORMANDY_DOC } from '../../content/maps/normandy';
 import { DEFAULT_TUNING } from '../../content/tuning';
+import { meters } from '../../content/units';
 import { validateBlock } from '../../gen/block';
 import { planArrival } from '../../timeline/arrivals';
 import type { SoldierRecord } from '../../contracts/mission';
-import { damageTurret } from '../combat/damage';
+import { damageObjective } from '../combat/damage';
+import { damageCover } from '../world/cover';
 import { hashState } from '../core/hash';
 import { IDLE_INPUT } from '../entities/soldier';
+import type { World } from '../state';
 import { createWorld, spawnSoldier, step } from '../sim';
 import { arrivalPlacement } from '../world/spawn-points';
 import { canArriveAs } from '../world/arrivals';
@@ -16,7 +19,6 @@ import { findPath, isWalkable } from '../world/nav';
 
 const T = DEFAULT_TUNING;
 const spawn = (id: string) => MAP.spawnPoints.find((s) => s.id === id)!;
-const point = (id: string) => MAP.capturePoints!.find((c) => c.id === id)!;
 
 /** The spots `n` soldiers deployed one after another at `id` come down on. */
 function landings(id: string, n: number) {
@@ -35,6 +37,11 @@ function landings(id: string, n: number) {
     return arrivalPlacement(w, id, plan.arrival, 'rifleman').position!;
   });
 }
+/** Shoots one oil drum by the wall and waits for the bang. */
+function blowHole(w: World) {
+  damageCover(w, 'nor-drum-4-2', 500, 'rifle', 'S1');
+  for (let i = 0; i < 30; i++) step(w, new Map());
+}
 const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
 
 describe('normandy', () => {
@@ -47,15 +54,14 @@ describe('normandy', () => {
   it('every enemy, spawn and flag stands on open ground you can reach from the beach', () => {
     const w = createWorld(MAP, T);
     for (const g of w.state.gates) g.open = true;
+    blowHole(w);
     const from = spawn('green').position;
     const spots: [string, { x: number; y: number }][] = [
       ...MAP.squads!.flatMap((s) =>
         s.members.map((m, i): [string, typeof m.position] => [`${s.id}#${i}`, m.position]),
       ),
       ...MAP.spawnPoints.map((s): [string, typeof s.position] => [s.id, s.position]),
-      ...MAP.capturePoints!.filter((c) => !c.antiAirTurrets).map(
-        (c): [string, typeof c.position] => [c.id, c.position],
-      ),
+      ...MAP.capturePoints!.map((c): [string, typeof c.position] => [c.id, c.position]),
     ];
     const bad = spots.filter(([, p]) => {
       const end = findPath(w, from, p)?.at(-1);
@@ -70,10 +76,55 @@ describe('normandy', () => {
     expect(Math.max(...x)).toBeLessThan(Math.min(...landings('green', 48).map((p) => p.x)));
   });
 
-  it('paratroopers scatter over more than two screens', () => {
-    const at = landings('drop', 30);
-    expect(spread(at.map((p) => p.x))).toBeGreaterThan(1000);
-    expect(spread(at.map((p) => p.y))).toBeGreaterThan(1000);
+  it('paratroopers scatter over open fields: no roof, flag or enemy anywhere near', () => {
+    const at = landings('drop', 60);
+    expect(spread(at.map((p) => p.x))).toBeGreaterThan(meters(45));
+    expect(spread(at.map((p) => p.y))).toBeGreaterThan(meters(45));
+    const things = [
+      ...MAP.capturePoints!.map((c) => c.position),
+      ...MAP.squads!.flatMap((s) => [
+        ...s.members.map((m) => m.position),
+        ...(s.order.kind === 'patrol' ? s.order.route : []),
+      ]),
+      ...MAP.roofs!.map((r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })),
+    ];
+    const nearest = Math.min(
+      ...at.flatMap((p) => things.map((q) => Math.hypot(p.x - q.x, p.y - q.y))),
+    );
+    expect(nearest).toBeGreaterThan(T.ai.sightRange);
+  });
+
+  it('keeps its fights apart: each strongpoint is out of sight and earshot of the next', () => {
+    const middle = (id: string) => {
+      const m = MAP.squads!.find((s) => s.id === `nor-sq-${id}`)!.members;
+      return {
+        x: m.reduce((n, p) => n + p.position.x, 0) / m.length,
+        y: m.reduce((n, p) => n + p.position.y, 0) / m.length,
+      };
+    };
+    const at = ['command', 'exit2', 'battery', 'town'].map(middle);
+    for (const [i, a] of at.entries())
+      for (const b of at.slice(i + 1))
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(meters(50));
+  });
+
+  it('has no turrets, and no way through the sea wall until you make one', () => {
+    expect(MAP.turrets ?? []).toEqual([]);
+    // Walks a soldier at the wall by the drums for two seconds: did it get past?
+    const through = (blown: boolean) => {
+      const w = createWorld(MAP, T);
+      if (blown) blowHole(w);
+      const id = spawnSoldier(w, 'green', { position: { x: 4420, y: NORMANDY.wallY + 60 } });
+      const go = new Map([[id, { ...IDLE_INPUT, move: { x: 0, y: -1 } }]]);
+      for (let i = 0; i < 60; i++) step(w, go);
+      return w.state.soldiers.find((s) => s.id === id)!.y < NORMANDY.wallY;
+    };
+    expect(through(false)).toBe(false);
+    expect(through(true)).toBe(true);
+    const wall = MAP.cover!.filter((c) => c.id.startsWith('nor-seawall'));
+    const from = createWorld(MAP, T);
+    expect(findPath(from, spawn('red').position, spawn('beachhead').position)).toBeNull();
+    expect(wall.every((c) => c.material === 'sandbags')).toBe(true);
   });
 
   it('a boatload running up the sand is under fire, and mortared, within seconds', () => {
@@ -94,41 +145,29 @@ describe('normandy', () => {
     expect(mortared).toBe(true);
   });
 
-  it('taking the strongpoint opens the causeway; tanks can come ashore there and only there', () => {
+  it('taking the strongpoint opens both steel gates; tanks can come ashore there and only there', () => {
     const w = createWorld(MAP, T);
-    const gate = w.state.gates[0]!;
-    const blocked = () => {
-      const goal = point('cp-exit2').position;
-      const path = findPath(w, spawn('beachhead').position, goal) ?? [];
-      return !path.length || path.some((p) => p.x < 460 || p.x > 2400);
-    };
-    expect(gate.open).toBe(false);
-    expect(blocked()).toBe(true);
+    expect(w.state.gates.map((g) => g.open)).toEqual([false, false]);
     w.state.capturePoints.find((c) => c.id === 'cp-wn5')!.stage = 'ours';
     step(w, new Map());
-    expect(gate.open).toBe(true);
-    expect(blocked()).toBe(false);
+    expect(w.state.gates.map((g) => g.open)).toEqual([true, true]);
     expect(MAP.spawnPoints.filter((s) => canArriveAs(s, 'tank')).map((s) => s.id)).toEqual([
       'beachhead',
       'exit2',
     ]);
   });
 
-  it('is won by silencing the flak and the battery and holding Exit 2 and the town', () => {
+  it('is won by destroying every gun and holding Exit 2 and the town', () => {
     const w = createWorld(MAP, T);
-    spawnSoldier(w, 'drop');
     const killer = spawnSoldier(w, 'drop');
     for (const id of ['cp-exit2', 'cp-town']) {
       w.state.capturePoints.find((c) => c.id === id)!.stage = 'ours';
     }
-    const guns = w.state.turrets.flatMap((t, i) => (/flak|howitzer/.test(t.id) ? [i] : []));
-    expect(guns).toHaveLength(7);
-    for (const i of guns) {
+    expect(w.state.objectives).toHaveLength(7);
+    for (const [i, o] of w.state.objectives.entries()) {
       expect(w.state.missionComplete).toBeNull();
-      damageTurret(w, i, w.state.turrets[i]!.hp, killer);
-      step(w, new Map());
+      damageObjective(w, i, o.hp, killer);
     }
-    // Without a soldier's name the win would never reach the results screen.
     expect(w.state.missionComplete?.by).toBe(killer);
   });
 

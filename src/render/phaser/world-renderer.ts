@@ -2233,17 +2233,11 @@ export class WorldRenderer {
       const prev = nearById(this.prev.turrets, i, t.id);
       const aim = prev ? lerpAngle(prev.aim, t.aim, a) : t.aim;
       const gun = this.turretGuns.get(t.id);
-      const prop = this.map.turrets?.find((def) => def.id === t.id)?.prop;
       gun
-        .setTexture(prop ? propImage(prop) : 'turret_gun')
+        .setTexture('turret_gun')
         .setPosition(t.x, t.y)
-        // A prop's front is its picture's bottom edge.
-        .setRotation(prop ? aim - Math.PI / 2 : aim)
-        .setScale(
-          prop
-            ? (PROPS[prop].size[0] * BLOCK_TUNING.floorPlan.unitsPerFoot) / propPixels(prop).w
-            : 64 / fitPx('turret_gun'),
-        );
+        .setRotation(aim)
+        .setScale(64 / fitPx('turret_gun'));
       const ranges = this.settings.turretRanges;
       const active = t.state === 'tracking' || t.state === 'windup';
       if (ranges === 'always' || (ranges === 'active' && active)) {
@@ -2395,10 +2389,18 @@ export class WorldRenderer {
           ? 'objective_destroyed'
           : 'objective';
       const spr = this.objectives.get(o.id);
+      // ([D255]) A gun to blow up looks like one; its picture's front is its bottom edge.
+      const def = this.map.objectives?.find((d) => d.id === o.id);
+      const prop = o.destroyed ? undefined : def?.prop;
       spr
-        .setTexture(key)
+        .setTexture(prop ? propImage(prop) : key)
         .setPosition(o.x, o.y)
-        .setScale((o.radius * 2) / fitPx(key));
+        .setRotation(prop ? (def?.facing ?? Math.PI / 2) - Math.PI / 2 : 0)
+        .setScale(
+          prop
+            ? (PROPS[prop].size[0] * BLOCK_TUNING.floorPlan.unitsPerFoot) / propPixels(prop).w
+            : (o.radius * 2) / fitPx(key),
+        );
       if (!this.applyHitFlash(spr, o.id, this.now)) this.clearTint(spr);
       if (!o.destroyed) this.hpBar(o.x, o.y - o.radius - 12, 56, o.hp, o.maxHp);
     }
@@ -2431,8 +2433,7 @@ export class WorldRenderer {
         g.arc(c.x, c.y, c.radius + 6, -Math.PI / 2, -Math.PI / 2 + c.progress * Math.PI * 2);
         g.strokePath();
       }
-      const def = this.map.capturePoints?.find((point) => point.id === c.id);
-      const antiAir = def?.antiAirTurrets;
+      const antiAir = this.map.capturePoints?.find((point) => point.id === c.id)?.antiAirTurrets;
       if (!antiAir) {
         // Pole + flags. The pole's foot sits at the point's centre.
         const poleH = 87;
@@ -2467,9 +2468,7 @@ export class WorldRenderer {
       // Label: name (+ "flag" objectives get the HQ name in caps by their string). (06-c) Text and
       // colour are set only when they change: each change re-renders the label's texture.
       const label = this.captureLabels.get(c.id);
-      const name = strDynamic(
-        antiAir && c.stage !== 'ours' ? (def?.taskKey ?? 'capture.destroyAA') : c.nameKey,
-      );
+      const name = strDynamic(antiAir && c.stage !== 'ours' ? 'capture.destroyAA' : c.nameKey);
       if (label.text !== name) label.setText(name);
       const labelColor =
         c.stage === 'ours' ? '#bff5cf' : c.stage === 'enemy' ? '#ffc2b8' : '#e6e6e6';

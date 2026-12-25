@@ -17,43 +17,46 @@ import type {
 
 /**
  * "Normandy" ([D255]): Utah Beach, 6 June 1944, from the sand to Sainte-Marie-du-Mont. Laid out
- * from the US Army's own maps, much shortened; what is real and what isn't: `docs/history/normandy.md`.
- * Up the screen is inland (west), so right is north.
+ * from the US Army's own maps, about a twentieth of the real distances; what is real and what
+ * isn't: `docs/history/normandy.md`. Up the screen is inland (west), so right is north.
  *
- *   tile   x: 0        10        20        30        40       50
- *   row  0 ┌───────────────────║────────────────────────────────┐
- *        8 │        ┌church┐   ║      . · drop zone C · .        │  parachutes, 32 m across
- *       19 │ ══════ └──────┘ [Ste-Marie] ══════   ┌ Brécourt ┐  │  the crossroads
- *       24 │ ║               ·   ║ ················ manor ······ │
- *       27 │ ║                   ║        ┌ hedges ──────── g4 ┐ │  four howitzers,
- *       38 │ ║                   ║        └─ g1 ── g2 ── g3 ───┘ │  one trench
- *       42 │ ║ Pouppeville   [Exit 2] Houdienville               │
- *       46 │~║~~~~~~~~~~~~~~~~~\\~~~~~~~~~~~~~~~~~~~~~\\~~~~~~~~│  flooded fields
- *       52 │~║~~~~~~~~~~~~~~~~~~~\\ culvert blown~~~~~~\\~~~~~~~│  two causeways, a marsh track
- *       60 │ ║                      [Belgian gates]               │
- *       61 │ ═════════════════ coast road ═══════════════════════ │
- *       64 │      (flak × 3)        ║       (WN5 command bunker)  │  trenches, mortars
- *       71 │ ▄▄▄[■]▄▄  ▄▄▄▄▄▄▄[■]▄▄   ▄▄▄▄▄  ▄▄▄[■]▄▄▄  ▄▄▄▄▄▄▄▄ │  sea wall, three bunkers
- *       76 │   x  /  x   /  x  /  x   x  /  x  /  x   /  x        │  tank traps, stakes, gates
- *       83 │ ~~~~ Uncle Red ~~~~~~~~~~~~~~~~ Tare Green ~~~~~~~~~ │  boats
- *       90 └──────────────────────────────────────────────────────┘
+ * Each fight has room round it: about 40 m or more of fields, floods or sand to the next.
+ *
+ *   tile   x: 0         20         40         60         80       100
+ *   row  3 ┌─────────────────────────────────────────────────────────┐
+ *       24 │                  ·  ·  drop zone C  ·  ·                 │  open fields, 60 m across
+ *       45 │                                                          │
+ *       58 │             (patrol)                        farm         │
+ *       75 │     ┌church┐  ║                          manor           │
+ *       90 │ ════╧══[Ste-Marie]════     ──────── lane ──────────────  │
+ *      100 │  ║            ║                    └─ g1 ─ g2 ─ g3 ┘ g4   │  Brécourt's howitzers
+ *      118 │  ║             ║       fields (patrol)                    │
+ *      138 │  ║ Pouppeville  [Exit 2]                                 │
+ *      150 │~~║~~~~~~~~~~~~~~~~~\\~~~~~~~~~~~~~~~~~~~~~~~~\\~~~~~~~~~│  flooded fields:
+ *      169 │~~║~~~~~~~~~~~~~~~~~~~~\\ culvert blown~~~~~~~\\~~~~~~~~~│  two causeways, a marsh track
+ *      189 │  ║                      [Belgian gates]                  │
+ *      196 │ ══════════════════ coast road ═════════════════════════  │
+ *      204 │        flak × 3            ║     (WN5)       Red House    │  trenches, mortars
+ *      215 │ ▄▄▄▄▄[■]▄▄o▄▄▄▄▄▄▄▄▄[■]▄▄[gate]▄▄o▄▄o▄[■]▄▄▄▄▄o▄▄▄▄▄▄▄▄  │  sandbags, bunkers, drums (o)
+ *          │     x  /  x  =  x  /  x       x  /  x  =  x  /  x        │  37 m of sand
+ *      241 │ ~~~~~~~~ Uncle Red ~~~~~~~~~~~~~~~~ Tare Green ~~~~~~~~  │  boats
+ *      250 └──────────────────────────────────────────────────────────┘
  */
 const CS = BLOCK_TUNING.cellSize;
-const COLS = 50;
-const ROWS = 90;
+const COLS = 100;
+const ROWS = 250;
 export const NORMANDY_W = COLS * CS;
 export const NORMANDY_H = ROWS * CS;
 
 /** Layer y coordinates (world units, top = 0). */
 export const NORMANDY = {
-  townY: 1250,
-  batteryY: 2464,
-  exitY: 2690,
-  floodY: [46 * CS, 60 * CS] as [number, number],
-  gateY: 59 * CS + 18,
-  coastRoadY: 62 * CS,
-  wallY: 4584,
-  shoreY: 83 * CS,
+  townY: 90 * CS,
+  batteryY: 99.5 * CS,
+  exitY: 138 * CS,
+  floodY: [150 * CS, 190 * CS] as [number, number],
+  gateY: 189 * CS + 18,
+  wallY: 13800,
+  shoreY: 241 * CS,
 } as const;
 const WALL_T = 24;
 const FT = BLOCK_TUNING.floorPlan.unitsPerFoot;
@@ -61,79 +64,91 @@ const FT = BLOCK_TUNING.floorPlan.unitsPerFoot;
 // ---------- Ground ----------
 
 /** Middle of the Exit 2 causeway (tiles) at a row: it heads inland and south, as it did. */
-const causewayCol = (row: number) => 26 - ((60 - row) * 7) / 15;
+const causewayCol = (row: number) => 51.5 - ((190 - row) * 12) / 40;
+/** Middle of the road from the causeway up to town. */
+const roadCol = (row: number) => (row <= 104 ? 26 : 26 + ((row - 104) * 13.5) / 46);
 /** Middle of the marsh track the last regiments waded along. */
-const marshCol = (row: number) => (row < 50 ? 43 : row < 55 ? 41 : 43);
+const marshCol = (row: number) => (row < 162 ? 86 : row < 176 ? 83 : 86);
 
 const hedges: CellRect[] = [
-  // The battery's field, ringed with hedgerows, a gateway on each side.
-  [29, 39, 6, 1],
-  [37, 39, 10, 1],
-  [46, 27, 1, 5],
-  [46, 34, 1, 5],
-  [29, 26, 7, 1],
-  [38, 26, 9, 1],
-  [28, 27, 1, 4],
-  [28, 33, 1, 6],
-  // Small fields under the drop zone and round the town.
-  [24, 3, 9, 1],
-  [36, 3, 10, 1],
-  [35, 4, 1, 4],
-  [35, 10, 1, 5],
-  [26, 13, 7, 1],
-  [40, 13, 8, 1],
-  [3, 5, 1, 10],
-  [6, 24, 9, 1],
-  [8, 31, 7, 1],
-  [8, 32, 1, 5],
-  [23, 28, 1, 8],
-  [12, 37, 4, 1],
+  // Round the drop zone, and two field boundaries across it.
+  [26, 4, 1, 14],
+  [26, 24, 1, 20],
+  [74, 6, 1, 16],
+  [74, 28, 1, 18],
+  [30, 48, 14, 1],
+  [52, 48, 20, 1],
+  [38, 26, 10, 1],
+  [60, 14, 1, 10],
+  // Fields between the drop zone and the town.
+  [8, 56, 16, 1],
+  [36, 58, 1, 12],
+  [46, 64, 14, 1],
+  [92, 66, 1, 14],
+  [78, 54, 1, 10],
+  // The battery's field, a gateway on each side.
+  [63, 101, 6, 1],
+  [71, 101, 10, 1],
+  [80, 89, 1, 5],
+  [80, 96, 1, 5],
+  [63, 88, 7, 1],
+  [72, 88, 9, 1],
+  [62, 89, 1, 4],
+  [62, 95, 1, 6],
+  // Fields down to the floods.
+  [12, 114, 12, 1],
+  [46, 108, 1, 14],
+  [54, 120, 16, 1],
+  [76, 110, 1, 14],
+  [84, 126, 12, 1],
+  [58, 136, 12, 1],
+  [18, 126, 8, 1],
 ];
 
 /** The battery's L of trenches: three guns to the east (down), one round the corner. */
 const trenches: CellRect[] = [
-  [31, 37, 13, 1],
-  [43, 29, 1, 8],
-  // The strongpoint: a firing trench behind the sea wall, saps back to the guns.
-  [4, 69, 20, 1],
-  [28, 69, 18, 1],
-  [12, 65, 1, 4],
-  [16, 65, 1, 4],
-  [16, 65, 7, 1],
-  [22, 66, 1, 3],
-  [31, 65, 1, 4],
-  [40, 64, 1, 5],
+  [65, 99, 13, 1],
+  [77, 91, 1, 8],
+  // The strongpoint: a firing trench behind the sandbags, saps back to the guns.
+  [8, 212, 40, 1],
+  [56, 212, 38, 1],
+  [20, 204, 1, 8],
+  [33, 204, 1, 8],
+  [20, 204, 14, 1],
+  [44, 206, 1, 6],
+  [62, 205, 1, 7],
+  [78, 204, 1, 8],
 ];
 
 const inside = ([x, y, w, h]: CellRect, c: number, r: number) =>
   c >= x && c < x + w && r >= y && r < y + h;
 
 function groundAt(c: number, r: number): string {
-  if (r >= 83) return 'W';
-  if (r >= 72) return 'S';
+  if (r >= 241) return 'W';
+  if (r >= 216) return 'S';
   if (trenches.some((t) => inside(t, c, r))) return 'T';
-  if (r >= 61) {
-    if (r <= 62 || (c >= 25 && c <= 27)) return 'R';
-    if (r >= 70) return 'S';
+  if (r >= 190) {
+    if (r === 195 || r === 196 || (c >= 50 && c <= 53)) return 'R';
+    if (r <= 194 && c >= 8 && c <= 10) return 'D';
+    if (r >= 213) return 'S';
     // Dunes: hollows of bare sand in the grass.
-    return Math.sin(c * 0.55 + r * 0.9) + Math.sin(c * 0.31 - r * 0.7) > 0.9 ? 'S' : 'G';
+    return r > 196 && Math.sin(c * 0.55 + r * 0.9) + Math.sin(c * 0.31 - r * 0.7) > 0.9 ? 'S' : 'G';
   }
-  if (r === 60 && Math.abs(c - 26) <= 2) return 'R';
-  if (r === 60) return c >= 4 && c <= 6 ? 'D' : 'G';
-  if (r >= 46 && r <= 59) {
-    if (Math.abs(c - causewayCol(r)) <= 2) return r === 52 || r === 53 ? 'M' : 'R'; // the blown culvert: a muddy ford
-    if (c >= 4 && c <= 6) return 'D'; // Exit 1
-    const m = c - marshCol(r);
-    if (Math.abs(m) <= 1) return 'M';
-    if (Math.abs(m) <= 2) return 'U'; // reeds
+  if (r >= 150) {
+    if (Math.abs(c - causewayCol(r)) <= 2.5) return r >= 168 && r <= 170 ? 'M' : 'R'; // the blown culvert: a muddy ford
+    if (c >= 8 && c <= 10) return 'D'; // Exit 1
+    const m = Math.abs(c - marshCol(r));
+    if (m <= 1) return 'M';
+    if (m <= 2) return 'U'; // reeds
     return 'W';
   }
   if (hedges.some((h) => inside(h, c, r))) return 'U';
-  if (c >= 18 && c <= 20) return 'R'; // from Exit 2 through town and off the map
-  if (r === 19 || r === 20) return c <= 31 ? 'R' : 'G'; // town's cross street
-  if ((c === 5 || c === 4) && r > 20) return 'D'; // up from Exit 1
-  if (r === 24 && c > 20) return 'D'; // the lane between battery and manor
-  if (c >= 14 && c <= 25 && r >= 16 && r <= 23) return 'C'; // the square
+  if (r >= 80 && Math.abs(c - roadCol(r)) <= 1.5) return 'R'; // from Exit 2 up to town
+  if ((r === 89 || r === 90) && c <= 46) return 'R'; // the crossroads, and off the map to les Forges
+  if (c >= 8 && c <= 9 && r > 90) return 'D'; // up from Exit 1
+  if (r === 86 && c >= 44) return 'D'; // the lane between battery and manor
+  if (c >= 44 && c <= 45 && r > 86 && r < 91) return 'D';
+  if (c >= 20 && c <= 32 && r >= 84 && r <= 95) return 'C'; // the square
   return 'G';
 }
 
@@ -245,19 +260,31 @@ const house = (plan: FloorPlan, id: string, x: number, y: number) =>
   floorPlanItems({ ...plan, id }, [x, y]);
 
 const buildings: BlockItem[] = [
-  ...house(church, 'church', 8, 6.5),
-  ...house(cottage, 'town-1', 23.5, 11),
-  ...house(cottage, 'town-2', 23.5, 21.5),
-  ...house(cottage, 'town-3', 9, 21.5),
-  ...house(manor, 'manor', 35, 17.5),
-  ...house(cottage, 'houdienville', 23, 39.5),
-  ...house(cottage, 'pouppeville', 8, 39.5),
-  ...house(cottage, 'red-house', 43, 64),
+  ...house(church, 'church', 13, 76.5),
+  ...house(cottage, 'town-1', 31, 77),
+  ...house(cottage, 'town-2', 30, 93),
+  ...house(cottage, 'town-3', 14, 93),
+  ...house(cottage, 'town-4', 36, 83.5),
+  ...house(manor, 'manor', 69, 78),
+  ...house(cottage, 'farm', 84, 56),
+  ...house(cottage, 'houdienville-1', 41, 133),
+  ...house(cottage, 'houdienville-2', 27, 134),
+  ...house(cottage, 'pouppeville-1', 12, 139),
+  ...house(cottage, 'pouppeville-2', 13, 131),
+  ...house(cottage, 'red-house', 86, 201),
 ];
 
 const ground = Array.from({ length: ROWS }, (_, r) =>
   Array.from({ length: COLS }, (_, c) => groundAt(c, r)).join(''),
 );
+
+/** The two landing beaches of the day, south and north of the Exit 2 road. */
+const BEACHES = [
+  { id: 'red', x: 1900 },
+  { id: 'green', x: 4500 },
+] as const;
+/** Drop Zone C: open fields, well away from anyone. */
+const DROP = { x: 50 * CS, y: 24 * CS };
 
 /** Ground and buildings, as the map editor would write them. */
 export const NORMANDY_DOC: BlockDef = {
@@ -268,9 +295,13 @@ export const NORMANDY_DOC: BlockDef = {
   ground: pave(ground, buildings),
   items: [
     ...buildings,
-    { id: 'red', kind: 'spawn', at: [13.3, 80], priority: 0 },
-    { id: 'green', kind: 'spawn', at: [36.7, 80], priority: 0 },
-    { id: 'drop', kind: 'spawn', at: [29, 12.5], priority: 0 },
+    ...BEACHES.map((b) => ({
+      id: b.id,
+      kind: 'spawn' as const,
+      at: [b.x / CS, 238] as [number, number],
+      priority: 0 as const,
+    })),
+    { id: 'drop', kind: 'spawn', at: [DROP.x / CS, DROP.y / CS], priority: 0 },
   ],
   groups: [],
 };
@@ -294,7 +325,7 @@ function thing(id: string, prop: PropKey, x: number, y: number, facing?: number)
 }
 
 /** Three concrete bunkers in the line of the sea wall, a slit to the sea and a door behind. */
-const BUNKERS = [560, 1360, 2560] as const;
+const BUNKERS = [1500, 3000, 4900] as const;
 const BUNKER = { w: 240, h: 170, t: 28, slit: 130, door: 76 };
 const bunkerY = NORMANDY.wallY + WALL_T - BUNKER.h;
 
@@ -313,73 +344,65 @@ const bunkerWalls = (cx: number): WallDef[] => {
   ];
 };
 
-/** Ways through the sea wall: the road, and the gaps the engineers blew. */
-const WALL_GAPS: [number, number][] = [
-  [860, 990],
-  [25 * CS, 28 * CS],
-  [2130, 2260],
-  [2900, 3010],
-];
+/** Where the Exit 2 road crosses the sea wall: shut by steel gates until WN5 falls. */
+const ROAD = { x: 50 * CS, w: 4 * CS };
 
-/** The sea wall, in lengths short enough that blowing one up opens a gap of your own. */
+/** Oil drums stacked against the sandbags: shoot them and there's your way through. */
+const DRUMS = [980, 2160, 3960, 4420, 5620] as const;
+
+/** The sea wall: sandbags, in lengths short enough that an explosion opens a gap. */
 function seaWall(): CoverDef[] {
   const holes = [
-    ...WALL_GAPS,
-    ...BUNKERS.map((x): [number, number] => [x - BUNKER.w / 2, x + BUNKER.w / 2]),
+    [ROAD.x, ROAD.x + ROAD.w] as const,
+    ...BUNKERS.map((x) => [x - BUNKER.w / 2, x + BUNKER.w / 2] as const),
   ].sort((a, b) => a[0] - b[0]);
   const out: CoverDef[] = [];
   let x = 20;
-  for (const [a, b] of [...holes, [NORMANDY_W - 20, NORMANDY_W] as [number, number]]) {
-    const n = Math.max(1, Math.round((a - x) / 170));
+  for (const [a, b] of [...holes, [NORMANDY_W - 20, NORMANDY_W] as const]) {
+    const n = Math.max(1, Math.round((a - x) / 120));
     for (let i = 0; i < n; i++) {
       const w = (a - x) / n;
-      out.push(
-        cover(`seawall-${out.length + 1}`, 'halfWall', x + i * w, NORMANDY.wallY, w, WALL_T),
-      );
+      out.push({
+        ...cover(`seawall-${out.length + 1}`, 'sandbags', x + i * w, NORMANDY.wallY, w, WALL_T),
+        hp: 160, // TUNE: a stack of drums breaks it, or three grenades
+      });
     }
     x = b;
   }
   return out;
 }
 
-/** The two landing beaches of the day, south and north of the Exit 2 road. */
-const BEACHES = [
-  { id: 'red', x: 850 },
-  { id: 'green', x: 2350 },
-] as const;
-const BEACH_WIDTH = meters(26); // TUNE: eight boats abreast on each beach
+const BEACH_WIDTH = meters(31); // TUNE: ten boats abreast on each beach
 const BOAT = meters(ARRIVAL.boatSpacingM);
 /** Halfway between one boat and the next, across a beach. */
-const BOAT_GAPS = [-3, -2, -1, 0, 1, 2, 3].map((k) => k * BOAT);
+const BOAT_GAPS = [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((k) => k * BOAT);
 
-/** Rows of obstacles between the water and the wall, the traps first: somewhere to dive for
- * a second after the ramp drops. TUNE: spacing. */
+/** `prop`s every `gap` along the sand, a little out of line, clear of the road. */
+const row = (id: string, prop: PropKey, from: number, gap: number, y: number, facing?: number) =>
+  Array.from({ length: Math.ceil((NORMANDY_W - 120 - from) / gap) }, (_, i) => ({
+    x: from + i * gap + ((i * 37) % 60),
+    y: y + ((i * 53) % 90) - 45,
+    i,
+  }))
+    .filter(({ x }) => x < ROAD.x - 90 || x > ROAD.x + ROAD.w + 90)
+    .map(({ x, y: py, i }) => thing(`${id}-${i + 1}`, prop, x, py, facing));
+
+/** Rows of obstacles from the water to the wall, a dash apart. TUNE: spacing. */
 const obstacles: CoverDef[] = [
   // Between the boats' lanes, so straight ahead off the ramp is open sand.
   ...BEACHES.flatMap(({ id, x }) =>
     BOAT_GAPS.map((dx, i) =>
-      thing(`trap-${id}-${i + 1}`, 'tank_trap', x + dx, 5050 - (i % 2) * 24),
+      thing(`trap-${id}-${i + 1}`, 'tank_trap', x + dx, NORMANDY.shoreY - 330 - (i % 2) * 24),
     ),
   ),
-  ...[180, 480, 780, 1080, 1360, 1600, 1980, 2280, 2580, 2860, 3040].map((x, i) =>
-    thing(`stake-${i + 1}`, 'beach_stake', x, 4940 + (i % 3) * 14),
-  ),
-  ...[240, 1000, 1500, 2060, 2660].map((x, i) =>
-    thing(`belgian-${i + 1}`, 'belgian_gate', x, 4850 + (i % 2) * 20, 90),
-  ),
-  ...[440, 720, 1220, 1840, 2380, 2900].map((x, i) =>
-    thing(`trap-top-${i + 1}`, 'tank_trap', x, 4760 + (i % 2) * 24),
-  ),
+  ...row('stake', 'beach_stake', 200, 330, NORMANDY.shoreY - 530),
+  ...row('belgian', 'belgian_gate', 330, 560, NORMANDY.shoreY - 740, 90),
+  ...row('trap-mid', 'tank_trap', 140, 400, NORMANDY.shoreY - 960),
+  ...row('trap-top', 'tank_trap', 360, 480, NORMANDY.shoreY - 1200),
 ];
 
-const wire: CoverDef[] = [
-  [150, 128 * 2],
-  [1060, 128],
-  [1960, 128],
-  [2320, 100],
-  [2720, 128],
-].map(([x, w], i) => ({
-  ...cover(`wire-${i + 1}`, 'fence', x!, 4660, w!, 32),
+const wire: CoverDef[] = [260, 1130, 1840, 2560, 3700, 4180, 5300, 5960].map((x, i) => ({
+  ...cover(`wire-${i + 1}`, 'fence', x, NORMANDY.wallY + 100, 128, 32),
   prop: 'barbed_wire' as const,
   facing: 90,
 }));
@@ -391,22 +414,18 @@ const nest = (id: string, x: number, y: number, w = 120): CoverDef[] => [
   cover(`${id}-right`, 'sandbags', x + w / 2, y - 26, 22, 78),
 ];
 
-const FLAK = [
-  { x: 800, y: 4290 },
-  { x: 1230, y: 4110 },
-  { x: 1480, y: 4250 },
-] as const;
-const MORTARS = [
-  { x: 480, y: 4200 },
-  { x: 2668, y: 4210 },
-] as const;
+/** One tile's centre, in world units. */
+const at = (col: number, row: number) => ({ x: (col + 0.5) * CS, y: (row + 0.5) * CS });
+
+const FLAK = [at(16, 202), at(27, 201), at(40, 203)];
+const MORTARS = [at(29, 208), at(70, 208)];
 /** In the trench: three face the beach, the fourth guards the north flank, as they stood. */
 const HOWITZERS = [
-  { x: 32.5 * CS, y: 37.5 * CS, facing: Math.PI / 2 },
-  { x: 36.5 * CS, y: 37.5 * CS, facing: Math.PI / 2 },
-  { x: 40.5 * CS, y: 37.5 * CS, facing: Math.PI / 2 },
-  { x: 43.5 * CS, y: 31 * CS, facing: 0 },
-] as const;
+  { ...at(66, 99), facing: Math.PI / 2 },
+  { ...at(70, 99), facing: Math.PI / 2 },
+  { ...at(74, 99), facing: Math.PI / 2 },
+  { ...at(77, 93), facing: 0 },
+];
 
 const down = Math.PI / 2;
 const up = -Math.PI / 2;
@@ -432,17 +451,17 @@ const minefield = (id: string, x: number, y: number, cols: number): MineDef[] =>
     position: { x: x + (i % cols) * 120 + (i >= cols ? 60 : 0), y: y + (i >= cols ? 80 : 0) },
   }));
 
-/** One tile's centre, in world units. */
-const at = (col: number, row: number) => ({ x: (col + 0.5) * CS, y: (row + 0.5) * CS });
+/** Squad members by tile. */
+const man = (role: RoleId, col: number, row: number, facing?: number) =>
+  [role, at(col, row).x, at(col, row).y, facing] as [RoleId, number, number, number?];
 
 const base = scenarioContent(NORMANDY_DOC, 'normandy', 'map.normandy.name');
 
-const GATE: Rect = {
-  x: Math.floor(causewayCol(59) - 2) * CS,
-  y: NORMANDY.gateY,
-  w: 6 * CS,
-  h: 28,
-};
+/** Steel gates, both opened by taking WN5: the road through the wall, and onto the causeway. */
+const GATES: Rect[] = [
+  { x: ROAD.x, y: NORMANDY.wallY - 2, w: ROAD.w, h: 28 },
+  { x: 48 * CS, y: NORMANDY.gateY, w: 7 * CS, h: 28 },
+];
 
 const beach = (id: string, x: number) => ({
   id,
@@ -462,9 +481,23 @@ const beach = (id: string, x: number) => ({
   },
 });
 
+/** A gun with its crew gone to ground: it doesn't shoot, it's there to be blown up. */
+const gun = (
+  id: string,
+  prop: PropKey,
+  { x, y, facing }: { x: number; y: number; facing?: number },
+) => ({
+  id: `nor-${id}`,
+  position: { x, y },
+  radius: meters(0.8),
+  maxHp: 240, // TUNE: two grenades, or ten rifle hits
+  prop,
+  facing: facing ?? down,
+});
+
 export const MISSION_NORMANDY: MapDef = {
   ...base,
-  rev: 1,
+  rev: 2,
   economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BUNKERS.flatMap(bunkerWalls)],
   roofs: [
@@ -489,80 +522,83 @@ export const MISSION_NORMANDY: MapDef = {
       ),
     ),
     ...seaWall(),
+    ...DRUMS.flatMap((x, k) =>
+      [-34, 0, 34].map((dx, i) =>
+        cover(`drum-${k + 1}-${i + 1}`, 'drum', x + dx - 15, NORMANDY.wallY - 36, 30, 30),
+      ),
+    ),
     ...obstacles,
     ...wire,
     ...MORTARS.flatMap((m, i) => nest(`mortar-${i + 1}`, m.x, m.y)),
-    ...FLAK.flatMap((m, i) => nest(`flak-${i + 1}`, m.x, m.y, 130)),
+    ...FLAK.flatMap((m, i) => nest(`flak-${i + 1}`, m.x, m.y, 150)),
     // The strongpoint's yard.
-    cover('yard-1', 'sandbags', 1960, 4180, 150, 24),
-    cover('yard-2', 'sandbags', 2330, 4200, 150, 24),
-    cover('yard-3', 'crate', 2060, 4040, 60, 60),
-    cover('yard-4', 'crate', 1880, 4330, 60, 60),
-    cover('yard-5', 'drum', 1130, 4330, 30, 30),
+    cover('yard-1', 'sandbags', 3860, 13140, 150, 24),
+    cover('yard-2', 'sandbags', 4300, 13100, 150, 24),
+    cover('yard-3', 'crate', 3900, 12860, 60, 60),
+    cover('yard-4', 'crate', 4260, 12820, 60, 60),
+    cover('yard-5', 'drum', 4180, 13160, 30, 30),
+    cover('yard-6', 'drum', 1760, 13240, 30, 30),
     // Along the causeway: things to hide behind, or it's a shooting gallery. The tank was knocked
     // out here and pushed off the road.
-    thing('dd-tank', 'wrecked_tank', causewayCol(55) * CS - 130, 55 * CS, 270),
-    cover('cause-1', 'crate', causewayCol(57) * CS + 90, 57 * CS, 56, 56),
-    cover('cause-2', 'sandbags', causewayCol(50) * CS + 30, 50 * CS + 20, 110, 24),
-    thing('cause-3', 'tank_trap', causewayCol(48) * CS - 70, 48 * CS + 20),
+    thing('dd-tank', 'wrecked_tank', causewayCol(172) * CS - 150, 172 * CS, 270),
+    cover('cause-1', 'crate', causewayCol(184) * CS + 60, 184 * CS, 56, 56),
+    cover('cause-2', 'sandbags', causewayCol(178) * CS - 110, 178 * CS, 110, 24),
+    cover('cause-3', 'sandbags', causewayCol(164) * CS + 40, 164 * CS, 110, 24),
+    thing('cause-4', 'tank_trap', causewayCol(158) * CS - 50, 158 * CS),
+    cover('exit1-1', 'crate', 9 * CS, 178 * CS, 56, 56),
+    cover('exit1-2', 'sandbags', 8.6 * CS, 164 * CS, 110, 24),
     // The far bank.
-    cover('bank-1', 'sandbags', 1050, 45.6 * CS, 150, 24),
-    cover('bank-2', 'sandbags', 1500, 45.6 * CS, 150, 24),
-    cover('bank-3', 'sandbags', 2560, 45.6 * CS, 130, 24),
-    cover('exit1-1', 'crate', 270, 53 * CS, 56, 56),
-    cover('exit1-2', 'sandbags', 330, 47 * CS, 110, 24),
+    ...nest('bank-1', at(35, 147).x, at(35, 147).y),
+    cover('bank-2', 'sandbags', 44 * CS, 147 * CS, 150, 24),
+    cover('bank-3', 'sandbags', 84 * CS, 147 * CS, 130, 24),
+    cover('bank-4', 'sandbags', 10.5 * CS, 146 * CS, 130, 24),
     // Machine guns behind the battery, along the lane.
-    ...nest('mg-lane-1', 30.5 * CS, 28 * CS),
-    ...nest('mg-lane-2', 38.5 * CS, 28.5 * CS),
+    ...nest('mg-lane-1', at(64, 90).x, at(64, 90).y),
+    ...nest('mg-lane-2', at(72, 91).x, at(72, 91).y),
     // The square and the churchyard.
-    cover('square-1', 'sandbags', 1010, 1500, 130, 24),
-    cover('square-2', 'sandbags', 1420, 1130, 24, 130),
-    cover('square-3', 'crate', 1000, 1100, 56, 56),
-    cover('square-4', 'sandbags', 1150, 960, 130, 24),
+    cover('square-1', 'sandbags', 22 * CS, 94 * CS, 130, 24),
+    cover('square-2', 'sandbags', 30 * CS, 87 * CS, 24, 130),
+    cover('square-3', 'crate', 22 * CS, 86 * CS, 56, 56),
+    cover('square-4', 'sandbags', 25 * CS, 82 * CS, 130, 24),
     ...[0, 1, 2, 3, 4, 5].map((i) =>
-      thing(`grave-${i + 1}`, 'gravestone', 330 + (i % 3) * 64, 640 + Math.floor(i / 3) * 90),
+      thing(
+        `grave-${i + 1}`,
+        'gravestone',
+        9 * CS + (i % 3) * 64,
+        80 * CS + Math.floor(i / 3) * 90,
+      ),
     ),
   ],
-  gates: [{ id: 'nor-gate-exit2', rect: GATE, initiallyOpen: false }],
-  // Take the strongpoint and the engineers blow the steel gates across the causeway.
-  triggers: [{ id: 'nor-open-exit2', when: { captured: 'cp-wn5' }, openGate: 'nor-gate-exit2' }],
-  turrets: [
-    { id: 'nor-gun-r667', position: { x: 530, y: 4552 }, facing: down },
-    { id: 'nor-gun-north', position: { x: 2590, y: 4552 }, facing: down },
-    { id: 'nor-gun-pak', position: { x: 1290, y: 45 * CS }, facing: down }, // held the causeway
-    ...FLAK.map((p, i) => ({
-      id: `nor-flak-${i + 1}`,
-      position: { ...p },
-      facing: down,
-      prop: 'flak_gun' as const,
-    })),
-    ...HOWITZERS.map(({ facing, ...p }, i) => ({
-      id: `nor-howitzer-${i + 1}`,
-      position: p,
-      facing,
-      prop: 'howitzer' as const,
-    })),
+  gates: GATES.map((rect, i) => ({ id: `nor-gate-${i + 1}`, rect, initiallyOpen: false })),
+  triggers: GATES.map((_, i) => ({
+    id: `nor-open-${i + 1}`,
+    when: { captured: 'cp-wn5' },
+    openGate: `nor-gate-${i + 1}`,
+  })),
+  objectives: [
+    ...FLAK.map((p, i) => gun(`flak-gun-${i + 1}`, 'flak_gun', p)),
+    ...HOWITZERS.map((p, i) => gun(`howitzer-${i + 1}`, 'howitzer', p)),
   ],
   mines: [
-    ...minefield('south', 180, 63.6 * CS, 2),
-    ...minefield('north', 2480, 3990, 2),
-    ...minefield('exit1', 330, 50 * CS, 1),
+    ...minefield('south', 11 * CS, 198 * CS, 3),
+    ...minefield('north', 73 * CS, 199 * CS, 3),
+    ...minefield('exit1', 8.8 * CS, 171 * CS, 1),
   ],
   spawnPoints: [
     ...BEACHES.map(({ id, x }) => beach(id, x)),
     {
       id: 'drop',
       nameKey: 'spawn.normandy.drop',
-      position: { x: 1860, y: 800 },
+      position: DROP,
       facing: down,
       kind: 'initial',
       // TUNE: 10 of the 81 planes found this zone; the rest came down all over.
-      arrival: { kind: 'parachute', width: meters(16) },
+      arrival: { kind: 'parachute', width: meters(30) },
     },
     {
       id: 'beachhead',
       nameKey: 'spawn.normandy.beachhead',
-      position: { x: 26.5 * CS, y: 4120 },
+      position: { x: 52 * CS, y: 201 * CS },
       facing: up,
       kind: 'capture',
       capturePointId: 'cp-wn5',
@@ -570,199 +606,143 @@ export const MISSION_NORMANDY: MapDef = {
       arrival: {
         kind: 'road',
         path: [
-          { x: 26.5 * CS, y: NORMANDY.shoreY },
-          { x: 26.5 * CS, y: 4300 },
+          { x: 52 * CS, y: NORMANDY.shoreY },
+          { x: 52 * CS, y: 204 * CS },
         ],
       },
     },
     {
       id: 'exit2',
       nameKey: 'spawn.normandy.exit2',
-      position: { x: 19.5 * CS, y: 43.5 * CS },
+      position: at(roadCol(144), 144),
       facing: up,
       kind: 'capture',
       capturePointId: 'cp-exit2',
       arrival: {
         kind: 'road',
-        path: [at(causewayCol(58), 58), at(causewayCol(52), 52), at(19, 45)],
+        path: [at(causewayCol(186), 186), at(causewayCol(152), 152), at(roadCol(146), 146)],
       },
+    },
+    {
+      // More of the 101st, once the town can cover them.
+      id: 'town',
+      nameKey: 'spawn.normandy.town',
+      position: at(47, 98),
+      facing: down,
+      kind: 'capture',
+      capturePointId: 'cp-town',
+      arrival: { kind: 'parachute', width: meters(6) },
     },
   ],
   capturePoints: [
-    { id: 'cp-wn5', nameKey: 'capture.normandy.wn5', position: { x: 2150, y: 4110 } },
-    {
-      id: 'cp-flak',
-      nameKey: 'capture.normandy.flak',
-      position: { x: 1040, y: 4200 },
-      antiAirTurrets: FLAK.map((_, i) => `nor-flak-${i + 1}`),
-      objective: true,
-    },
+    { id: 'cp-wn5', nameKey: 'capture.normandy.wn5', position: { x: 4090, y: 12980 } },
     {
       id: 'cp-exit2',
       nameKey: 'capture.normandy.exit2',
-      position: { x: 19.5 * CS, y: NORMANDY.exitY },
-      objective: true,
-    },
-    {
-      id: 'cp-battery',
-      nameKey: 'capture.normandy.battery',
-      taskKey: 'capture.destroyHowitzers',
-      position: { x: 38 * CS, y: 33.5 * CS },
-      antiAirTurrets: HOWITZERS.map((_, i) => `nor-howitzer-${i + 1}`),
+      position: at(roadCol(138), 138),
       objective: true,
     },
     {
       id: 'cp-town',
       nameKey: 'capture.normandy.town',
-      position: { x: 19.5 * CS, y: NORMANDY.townY },
+      position: { x: 26.5 * CS, y: NORMANDY.townY },
       objective: true,
     },
   ],
   squads: [
-    // A machine gun in each bunker, mortars behind: they share what they see.
+    // A machine gun in each bunker, mortars behind: they rake the sand while anyone is on it.
     squad(
       'guns',
       [
-        ['gunner', 600, 4552],
-        ['gunner', 1360, 4552],
-        ['gunner', 2525, 4552],
-        ['mortar', MORTARS[0].x, MORTARS[0].y],
-        ['mortar', MORTARS[1].x, MORTARS[1].y],
+        ...BUNKERS.map((x): [RoleId, number, number] => ['gunner', x, NORMANDY.wallY - 32]),
+        ...MORTARS.map((m): [RoleId, number, number] => ['mortar', m.x, m.y]),
       ],
-      { hold: true },
+      {
+        hold: true,
+        fireZone: {
+          x: 0,
+          y: NORMANDY.wallY + WALL_T,
+          w: NORMANDY_W,
+          h: NORMANDY.shoreY - NORMANDY.wallY,
+        },
+      },
     ),
     squad('trench-south', [
-      ['rifleman', 340, 4450],
-      ['rifleman', 1130, 4450],
-      ['rifleman', 1520, 4450],
+      man('rifleman', 13, 212),
+      man('rifleman', 30, 212),
+      man('rifleman', 41, 212),
     ]),
     squad('trench-north', [
-      ['rifleman', 1880, 4450],
-      ['grenadier', 2420, 4450],
-      ['rifleman', 2840, 4450],
+      man('rifleman', 58, 212),
+      man('grenadier', 72, 212),
+      man('rifleman', 84, 212),
     ]),
     squad(
       'command',
       [
-        ['smg', 2080, 4150],
-        ['rifleman', 2230, 4070],
-        ['shotgun', 2160, 4020],
-        ['rifleman', 2380, 4150],
+        man('smg', 62, 203),
+        man('rifleman', 66, 201),
+        man('shotgun', 60, 199),
+        man('rifleman', 69, 203),
       ],
       { capturePointId: 'cp-wn5' },
     ),
-    squad('flak', [
-      ['rifleman', 900, 4180],
-      ['rifleman', 1110, 4180],
-      ['smg', 1340, 4180],
-    ]),
-    squad(
-      'causeway',
-      [
-        ['gunner', 1575, 2890],
-        ['rifleman', 1110, 2890],
-      ],
-      { hold: true },
-    ),
+    // The guns' crews.
+    squad('flak', [man('rifleman', 18, 200), man('rifleman', 29, 203), man('smg', 38, 201)]),
+    squad('causeway', [man('gunner', 35, 147)], { hold: true }),
     squad(
       'exit2',
       [
-        ['rifleman', 1150, 2660],
-        ['smg', 1340, 2640],
-        ['grenadier', 1240, 2560],
-        ['rifleman', 1390, 2760],
+        man('rifleman', 45, 145),
+        man('smg', 39, 135),
+        man('grenadier', 34, 136),
+        man('rifleman', 40, 141),
       ],
       { capturePointId: 'cp-exit2' },
     ),
     squad(
       'pouppeville',
       [
-        ['rifleman', 340, 2900],
-        ['gunner', 400, 2960],
-        ['rifleman', 450, 2620],
-        ['smg', 300, 2560],
+        man('gunner', 11, 144),
+        man('rifleman', 7, 142),
+        man('rifleman', 10, 134),
+        man('smg', 20, 137),
       ],
-      {
-        rally: [
-          { x: 340, y: 2900 },
-          { x: 440, y: 2560 },
-          { x: 330, y: 2350 },
-        ],
-      },
+      { rally: [at(10, 145), at(10, 136), at(20, 137)] },
     ),
-    squad('marsh', [
-      ['rifleman', 2640, 2840],
-      ['sniper', 2500, 2820],
-    ]),
+    squad('marsh', [man('sniper', 85, 145), man('rifleman', 88, 145)]),
     // Brécourt: the crews in their trench, two machine guns at their backs, more in the manor.
     squad('battery', [
-      ['rifleman', 34.5 * CS, 37.5 * CS],
-      ['rifleman', 38.5 * CS, 37.5 * CS],
-      ['grenadier', 42.3 * CS, 37.5 * CS],
-      ['rifleman', 43.5 * CS, 34 * CS, 0],
-      ['rifleman', 43.5 * CS, 29.6 * CS, 0],
+      man('rifleman', 68, 99),
+      man('rifleman', 72, 99),
+      man('grenadier', 76, 99),
+      man('rifleman', 77, 96, 0),
+      man('rifleman', 77, 91, 0),
     ]),
-    squad(
-      'battery-mg',
-      [
-        ['gunner', 30.5 * CS, 28 * CS],
-        ['gunner', 38.5 * CS, 28.5 * CS],
-      ],
-      { hold: true },
-    ),
-    squad('manor', [
-      ['rifleman', 36 * CS, 22 * CS],
-      ['gunner', 38.2 * CS, 21.6 * CS],
-      ['smg', 43 * CS, 20 * CS],
-    ]),
+    squad('battery-mg', [man('gunner', 64, 90, up), man('gunner', 72, 91, up)], { hold: true }),
+    squad('manor', [man('rifleman', 71, 84, up), man('smg', 74, 80, up)]),
     squad(
       'town',
       [
-        ['rifleman', 1080, 1420],
-        ['rifleman', 1390, 1190, 0],
-        ['smg', 1180, 1330],
-        ['rifleman', 1210, 910, up],
-        ['gunner', 1330, 1420],
-        ['shotgun', 1050, 1200],
-        ['sniper', 720, 520, up],
+        man('rifleman', 22, 95),
+        man('rifleman', 28, 88, up),
+        man('smg', 24, 93),
+        man('rifleman', 25, 83, up),
+        man('gunner', 28, 82, up),
+        man('shotgun', 22, 89),
+        man('sniper', 16, 78, up),
       ],
       { capturePointId: 'cp-town' },
     ),
-    // Two patrols blundering about among the parachutes.
-    squad(
-      'patrol-west',
-      [
-        ['rifleman', 1500, 500],
-        ['rifleman', 1540, 460],
-      ],
-      {
-        order: {
-          kind: 'patrol',
-          route: [
-            { x: 1500, y: 500 },
-            { x: 2160, y: 420 },
-            { x: 2160, y: 1000 },
-            { x: 1500, y: 720 },
-          ],
-        },
-      },
-    ),
-    squad(
-      'patrol-north',
-      [
-        ['rifleman', 2700, 1000],
-        ['smg', 2740, 960],
-      ],
-      {
-        order: {
-          kind: 'patrol',
-          route: [
-            { x: 2700, y: 1000 },
-            { x: 2050, y: 1480 },
-            { x: 2900, y: 1560 },
-          ],
-        },
-      },
-    ),
+    // Two men on each road between, to bump into.
+    squad('patrol-west', [man('rifleman', 20, 62, up), man('rifleman', 21, 63, up)], {
+      order: { kind: 'patrol', route: [at(20, 62), at(33, 64), at(33, 72), at(20, 70)] },
+    }),
+    squad('patrol-north', [man('rifleman', 64, 58, up), man('smg', 65, 59, up)], {
+      order: { kind: 'patrol', route: [at(64, 58), at(82, 63), at(66, 72)] },
+    }),
+    squad('patrol-fields', [man('rifleman', 50, 114), man('rifleman', 51, 115)], {
+      order: { kind: 'patrol', route: [at(50, 114), at(70, 116), at(52, 128)] },
+    }),
   ],
 };

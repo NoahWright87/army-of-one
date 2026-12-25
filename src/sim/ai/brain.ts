@@ -61,7 +61,7 @@ import {
   perceivedVisibility,
   trenchAt,
 } from '../world/concealment';
-import type { SquadDef } from '../world/map';
+import { rectContains, type SquadDef } from '../world/map';
 import { lookAngle, sightZone } from '../world/vision';
 import { footingOf, groundCost } from '../world/ground';
 import { findPath, isWalkable } from '../world/nav';
@@ -393,7 +393,8 @@ function updateDormancy(
   if ((world.state.tick + stagger(salt(world) + s.id, every)) % every !== 0) return;
   const r = ai.awake ? t.sleepRadius : t.wakeRadius;
   const r2 = r * r;
-  const near = ours.some((o) => distanceSq(o, s) <= r2);
+  const zone = squadById(world, ai.origSquad ?? ai.squad)?.fireZone;
+  const near = ours.some((o) => distanceSq(o, s) <= r2 || (zone && rectContains(zone, o)));
   // (PHASE21) Heard something and still worked up: it doesn't go back to sleep yet.
   const worked =
     ai.awake && heatNow(world, ai.heat, world.state.tick) > world.tuning.senses.heat.sleepBelow;
@@ -2790,6 +2791,50 @@ function followPath(s: SoldierState, ai: AiState): Vec2 {
   return { x: dx * k, y: dy * k };
 }
 
+/**
+ * ([D256]) Nobody in sight, but someone in its squad's `fireZone`: where a Machine Gunner's sweep
+ * points now, or where a Mortar's next shell goes (its own spot, a new one every shot).
+ */
+function zoneFire(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+): { aim: number; distance: number; fire: boolean } | null {
+  const zone = squadById(world, ai.origSquad ?? ai.squad)?.fireZone;
+  const mortar = baseRole(s.roleId) === 'mortar';
+  if (!zone || !(mortar || gunOf(s, world.tuning) === 'mg')) return null;
+  if (
+    !world.state.soldiers.some((o) => o.team !== s.team && isEligible(o) && rectContains(zone, o))
+  ) {
+    return null;
+  }
+  const tick = world.state.tick;
+  const t = world.tuning.ai.zone;
+  const arc = (t.sweepDegrees * Math.PI) / 360;
+  const at = (aim: number, d: number) => ({
+    x: s.x + Math.cos(aim) * d,
+    y: s.y + Math.sin(aim) * d,
+  });
+  const roll = (key: string) => hash01(`${salt(world)}${s.id}:${key}`);
+  if (mortar) {
+    const { minRange, maxRange, cooldownSeconds } = world.tuning.mortar;
+    const shot = Math.floor(tick / secondsToTicks(cooldownSeconds));
+    for (let i = 0; i < 6; i++) {
+      const aim = ai.homeFacing + (roll(`zone${shot}/${i}a`) * 2 - 1) * arc;
+      const d = minRange + roll(`zone${shot}/${i}d`) * (maxRange - minRange);
+      if (rectContains(zone, at(aim, d))) return { aim, distance: d, fire: !gunOf(s) };
+    }
+    return null;
+  }
+  const sweep = secondsToTicks(t.sweepSeconds);
+  const phase = tick / sweep + roll('sweep');
+  const aim = ai.homeFacing + Math.sin(phase * Math.PI * 2) * arc;
+  const d = weaponRange(world, s);
+  const cycle = secondsToTicks(t.burstSeconds + t.pauseSeconds);
+  const on = (tick + Math.floor(roll('burst') * cycle)) % cycle < secondsToTicks(t.burstSeconds);
+  return { aim, distance: d, fire: on && rectContains(zone, at(aim, d)) };
+}
+
 function execute(world: World, s: SoldierState, ai: AiState, pilot = false): SoldierInput {
   const tick = world.state.tick;
   const target = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
@@ -2987,6 +3032,15 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       aimDistance = d;
     }
   }
+  const raking =
+    !fire && !live && !pilot && ai.behavior !== 'evade' && ai.behavior !== 'retreat'
+      ? zoneFire(world, s, ai)
+      : null;
+  if (raking) {
+    aim = clean = raking.aim;
+    aimDistance = raking.distance;
+    fire = raking.fire;
+  }
   if (live && tick >= ai.reactAt && ai.behavior !== 'evade') {
     const d = distance(s, live);
     const gun = gunOf(s, world.tuning);
@@ -3182,7 +3236,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     move.x === 0 &&
     move.y === 0 &&
     (ai.behavior === 'engage' || ai.behavior === 'hold' || ai.behavior === 'cover') &&
-    (live || ai.behavior === 'engage')
+    (live || raking || ai.behavior === 'engage')
   ) {
     stancePress = true;
   }

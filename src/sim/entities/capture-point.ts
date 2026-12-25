@@ -103,12 +103,7 @@ export function stepCapturePoints(world: World): void {
           stage: 'ours',
           contributors: [],
         });
-        if (def.objective) {
-          const killers = def.antiAirTurrets.flatMap(
-            (id) => st.turrets.find((turret) => turret.id === id)?.destroyedBy ?? [],
-          );
-          completeIfAllObjectivesDone(world, killers);
-        }
+        if (def.objective) completeIfAllObjectivesDone(world, []);
       }
       continue;
     }
@@ -241,13 +236,7 @@ function completeIfAllObjectivesDone(world: World, contributors: readonly string
     const s = st.soldiers.find((x) => x.id === id);
     return !!s && s.controllable && s.team === undefined;
   });
-  // The win is only told with a soldier's name on it (`observation.ts`), so there must be one, even
-  // if the last gun was blown up by its own side.
-  const ours = st.soldiers.filter((s) => s.team === undefined);
-  const by =
-    live ??
-    contributors.find((id) => ours.some((s) => s.id === id)) ??
-    (ours.find((s) => s.alive) ?? ours[0])?.id;
+  const by = live ?? contributors[0];
   st.missionComplete = { tick: st.tick, ...(by ? { by } : {}) };
 }
 

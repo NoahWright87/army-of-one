@@ -172,7 +172,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   (PHASE07-c, `?mission=mission-04`) is the indoor cover proof of concept ([D38]).
   Normandy ([D255], `?mission=normandy&go=1`, `src/content/maps/normandy.ts`) is the first mission from a
   real battle: `docs/history/normandy.md` has the sources, the liberties taken and how to do another.
-  `TurretDef.prop` gives a gun a picture of its own.
+  `ObjectiveDef.prop` gives a thing to blow up a picture of its own. `SquadDef.fireZone` ([D256]): ground
+  its Machine Gunners and Mortars keep under fire while any of ours is on it. No turrets in new missions.
   mission-01/02 were removed; `?mission=` with any other id (or an old remembered pick) falls
   back to Breach, and old saves for removed missions are ignored. The title-screen picker only
   shows with more than one mission.

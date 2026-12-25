@@ -27,8 +27,6 @@ export interface TurretEntity {
   cooldownTicks: number;
   /** (07-c) Recoil, radians of extra spread ([D39]). Optional for older snapshots. */
   recoil?: number;
-  /** Who destroyed it, on guns that are an objective ([D255]): they can win the battle. */
-  destroyedBy?: string;
 }
 
 export function createTurrets(defs: readonly TurretDef[], tuning: Tuning): TurretEntity[] {
