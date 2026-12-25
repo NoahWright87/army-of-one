@@ -1,3 +1,4 @@
+import { controlGlyph } from '../control-glyph';
 /**
  * The respawn screen ([E5]): a DOM/SVG overlay, independent of Phaser and of the sim. It shows the
  * timeline truth (one row per soldier on a shared battle-time axis), the scrubber ([D23]) and the
@@ -337,6 +338,33 @@ export class RespawnScreen {
     main.append(tl, this.mapPanel.root, dbar);
     this.roleMenu.append(this.roleMoneyEl, this.roleGridEl, this.roleCard.root);
     this.root.append(main, this.roleMenu);
+  }
+
+  gamepadSelect(direction: 1 | -1): void {
+    this.select(cycleSelection(this.props.options, this.selected, direction));
+  }
+
+  gamepadRole(direction: 1 | -1): void {
+    const option = this.selectedOption();
+    if (!this.props.onRole || option?.kind !== 'new') return;
+    const roles = pickerRoster(this.props.roles);
+    if (!roles.length) return;
+    const current = roles.indexOf(this.previewId ?? this.roleFor(option).roleId);
+    const role = roles[(Math.max(0, current) + direction + roles.length) % roles.length];
+    if (!role) return;
+    const money = roleMoney(option, this.props).find((item) => item.roleId === role);
+    if (
+      roleLocked(this.props, role) ||
+      roleCantArrive(this.props, option, role) ||
+      (money && !money.affordable)
+    ) {
+      this.previewId = role;
+      this.renderOptions();
+    } else this.pickRole(role);
+  }
+
+  gamepadConfirm(): void {
+    this.deploy();
   }
 
   // ---------- Input ----------
@@ -726,6 +754,7 @@ export class RespawnScreen {
     this.deployBtn.innerHTML =
       `<span class="go">${esc(str(o.kind === 'new' ? 'respawn.deploy.go' : 'respawn.deploy.redeploy'))}</span>` +
       `<span class="where">${esc(where)}</span>`;
+    this.deployBtn.querySelector('.go')?.prepend(controlGlyph('interact'));
     this.deployBtn.title = lab.deployLabel;
   }
 
@@ -754,6 +783,7 @@ export class RespawnScreen {
     this.roleBtn.innerHTML =
       roleIconSvg(roleId, 28) +
       (locked ? `<span class="lock">🔒</span>` : m ? `<span class="p">${esc(m.price)}</span>` : '');
+    if (!locked) this.roleBtn.append(controlGlyph('frag'), controlGlyph('molotov'));
     if (locked) this.toggleRoleMenu(false);
     if (this.roleMenu.hidden) return;
     const avail = o ? optionMoney(o, this.props) : null;

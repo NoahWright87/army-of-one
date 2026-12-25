@@ -4,6 +4,7 @@
  * the drill sergeant can stay in-universe and never name a button. Plain Phaser drawing.
  */
 import type Phaser from 'phaser';
+import { PAD_LABEL } from '../render/input/gamepad';
 import { DEPTH } from '../render/depth';
 import { str, type StringKey } from '../content/strings';
 
@@ -45,6 +46,7 @@ export function drawGroundPaint(
   scene: Phaser.Scene,
   marks: readonly Paint[] = BT_PAINT,
   touch = isTouchScreen(),
+  gamepad = false,
 ): Phaser.GameObjects.GameObject[] {
   const g = scene.add.graphics().setDepth(DEPTH.decals + 0.5);
   const made: Phaser.GameObjects.GameObject[] = [g];
@@ -69,7 +71,12 @@ export function drawGroundPaint(
   };
   for (const m of marks) {
     const { x, y } = m;
-    if (m.kind === 'move') {
+    if (gamepad) {
+      const action = m.kind === 'brace' ? 'stance' : m.kind;
+      const label = PAD_LABEL[action];
+      key(x, y, 64, 50, label);
+      text(x, y + 62, str(WORD[m.kind]), 34);
+    } else if (m.kind === 'move') {
       if (touch) {
         // A thumbstick: a ring, the knob, and four arrows.
         g.lineStyle(5, PAINT, ALPHA);

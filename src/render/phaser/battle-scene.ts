@@ -130,6 +130,11 @@ export class BattleScene extends Phaser.Scene {
     this.session = data.session ?? this.services.createSession();
   }
 
+  togglePause(): void {
+    if (this.pauseModel.paused) this.requestResume();
+    else this.requestPause();
+  }
+
   create(): void {
     const { display } = this.services;
     this.world = this.session.world;
@@ -205,8 +210,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-X', onStepOutKey);
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (this.pauseModel.paused) this.requestResume();
-      else this.requestPause();
+      this.togglePause();
       e.preventDefault?.();
     };
     this.input.keyboard?.on('keydown-ESC', onKey);
@@ -377,6 +381,7 @@ export class BattleScene extends Phaser.Scene {
     let deltaMs = this.firstFrame ? 0 : rawDelta;
     if (!this.firstFrame) this.trackFrame(rawDelta);
     this.firstFrame = false;
+    this.source.frame?.(!this.rs && !this.pauseModel.holding && !document.hidden);
     if (this.rs) {
       this.updateRespawn(time, deltaMs);
       return;
@@ -857,7 +862,8 @@ export class BattleScene extends Phaser.Scene {
     const me = this.worldRenderer.soldierRenderPos(this.liveId, 1);
     // Touch scope mode, or (any controls) the Sniper's rifle up and settled.
     const rifleUp = live?.gun === 'sniper' && !!live.steady;
-    const on = (!!this.source.scope || rifleUp) && !!radius && !!pointer && !!me && !!live?.alive;
+    const scoped = this.source.scopeOverride ?? (!!this.source.scope || rifleUp);
+    const on = scoped && !!radius && !!pointer && !!me && !!live?.alive;
     // (#79) Blur too (a blurred copy of the picture, masked to outside the cone): WebGL only.
     const blur =
       on &&
@@ -947,7 +953,7 @@ export class BattleScene extends Phaser.Scene {
         // (PHASE20) Any settled stance looks further and zooms its scope ([D160]).
         braced: !!live.steady,
         setUp: !!live.steady,
-        scope: !!live.steady,
+        scope: (this.source.scopeOverride ?? true) && !!live.steady,
         ...(live.braceAim !== undefined ? { braceAim: live.braceAim } : {}),
         aim,
         ...(aimDistance !== undefined ? { aimDistance } : {}),

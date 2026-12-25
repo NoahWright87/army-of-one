@@ -1,3 +1,4 @@
+import { controlGlyph } from '../control-glyph';
 import { str } from '../../content/strings';
 import type { EmoteId } from '../../contracts/mission';
 import { el, injectStyle } from '../dom';
@@ -20,12 +21,13 @@ body.aoo-touch-mode .aoo-emote-options { right: auto; left: 0; }
 export class EmoteOverlay {
   onSelect: (emote: EmoteId) => void = () => {};
   private readonly root = el('div', 'aoo-emote');
-  private readonly toggle = el('button', 'aoo-emote-toggle', '💬');
+  private readonly toggle = el('button', 'aoo-emote-toggle');
   private readonly options = el('div', 'aoo-emote-options');
 
   constructor(parent: HTMLElement) {
     injectStyle('aoo-emote-css', CSS);
     this.options.id = 'aoo-emote-options';
+    this.toggle.append(controlGlyph('callouts', '💬'));
     this.toggle.setAttribute('aria-label', str('emote.button'));
     this.toggle.setAttribute('aria-controls', this.options.id);
     this.root.hidden = true;
@@ -33,6 +35,7 @@ export class EmoteOverlay {
     this.toggle.addEventListener('click', () => this.setOpen(this.options.hasAttribute('hidden')));
     for (const emote of ['countdown', 'ready', 'hold'] as const) {
       const button = el('button', undefined, str(`emote.${emote}`));
+      button.prepend(controlGlyph(emote));
       button.addEventListener('click', () => {
         this.onSelect(emote);
         this.setOpen(false);
@@ -48,6 +51,10 @@ export class EmoteOverlay {
     });
     this.root.append(this.toggle, this.options);
     parent.append(this.root);
+  }
+
+  toggleCallouts(): void {
+    if (!this.root.hidden) this.setOpen(this.options.hasAttribute('hidden'));
   }
 
   setAvailable(available: boolean): void {

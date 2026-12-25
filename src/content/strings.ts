@@ -185,6 +185,13 @@ export const STRINGS = {
 
   // World prompts
   'prompt.interact': '[E] Use',
+  'prompt.interactGamepad': '[A] Use',
+  'gamepad.move': 'Move',
+  'gamepad.aim': 'Aim',
+  'gamepad.fire': 'Fire',
+  'gamepad.sprint': 'Sprint',
+  'gamepad.redeploy': 'Redeploy',
+  'gamepad.redeployAt': 'Redeploy at {spawn} ({time})',
 
   // Maps and spawn points
   'map.testRange.name': 'Test Range',

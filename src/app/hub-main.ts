@@ -446,6 +446,7 @@ export function startHub(deps: HubDeps): void {
             const input = base.read(pos);
             return signs?.blocksFire() || lab?.blocksFire() ? { ...input, fire: false } : input;
           },
+          frame: (enabled) => base.frame?.(enabled),
           pointerWorld: () => base.pointerWorld(),
           destroy: () => base.destroy(),
           ...(base.observe ? { observe: (v: WorldView) => base.observe!(v) } : {}),

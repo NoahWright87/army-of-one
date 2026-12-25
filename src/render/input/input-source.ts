@@ -3,8 +3,7 @@ import type { SoldierInput } from '../../sim/entities/soldier';
 import type { WorldView } from '../../sim/view';
 
 /**
- * Source of per-tick soldier input: keyboard/mouse today; touch, gamepad and auto-aim later
- * (06-b). Called exactly once per sim tick for the live soldier.
+ * Source of per-tick soldier input: keyboard/mouse, touch or gamepad. Called exactly once per sim tick for the live soldier.
  *
  * `read` has no side effects on the sim: the caller decides whether to apply the result. That
  * lets PHASE04's lead-in read (and preview) inputs during the countdown and apply the held
@@ -16,6 +15,8 @@ export interface InputSource {
   /** Cursor position in world space (for the reticle), if this source has one. */
   pointerWorld(): Vec2 | null;
   destroy(): void;
+  /** Sample frame-based input even when this frame has no simulation tick. */
+  frame?(enabled: boolean): void;
   /** (07-b) The scene hands every new view to the source (auto-aim and touch read it). */
   observe?(view: WorldView): void;
   /** (PHASE12-d) The player is aiming by hand right now (touch tap-to-aim): auto-aim yields. */
@@ -24,6 +25,8 @@ export interface InputSource {
   cameraHint?(): CameraHint | null;
   /** (#79) Touch scope mode is on: the scene masks what the scope can't see. */
   readonly scope?: boolean;
+  /** Explicit precision scope toggle, when the current device provides one. */
+  readonly scopeOverride?: boolean | undefined;
   /** (07-b) Auto-aim: the current target (present only on auto-aim sources). */
   aimTarget?(): Vec2 | null;
 }

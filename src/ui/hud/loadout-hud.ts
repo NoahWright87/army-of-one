@@ -18,6 +18,7 @@ import { stanceSvg, weaponSvg } from '../../content/ui-icons';
 import type { LoadoutControls } from '../../render/input/loadout-controls';
 import type { LoadoutView } from '../../sim/view';
 import { el, injectStyle } from '../dom';
+import { controlGlyph } from '../control-glyph';
 import { gearIcon } from '../gear-icon';
 
 const LONG_PRESS_MS = 450;
@@ -60,6 +61,12 @@ body:has(.aoo-touch.twin):not(:has(.aoo-touch[hidden])) .aoo-loadout .thrown { d
 .aoo-loadout .badge { position: absolute; top: -9px; right: -9px; width: 20px; height: 20px; border-radius: 50%;
   background: #ffd34d; color: #111; font: 800 12px/20px system-ui, sans-serif; text-align: center; }
 .aoo-loadout .badge[hidden] { display: none; }
+body:not(.aoo-gamepad) .aoo-loadout .pad-secondary { display: none; }
+.aoo-loadout .key[hidden], .aoo-loadout .key > [hidden] { display: none; }
+.aoo-loadout .weapon .key { display: flex; justify-content: center; width: 100%; left: 0; }
+.aoo-loadout .pad-help { display: none; position: absolute; bottom: 86px; left: 14px;
+  color: #fff; text-shadow: 0 1px 3px #000; font: 700 12px/1.7 system-ui; }
+body.aoo-gamepad .aoo-loadout .pad-help { display: grid; }
 .aoo-loadout .key { position: absolute; left: 4px; bottom: 2px; font: 700 11px/1 system-ui, sans-serif;
   color: rgba(255,255,255,.7); text-shadow: 0 1px 2px #000; }
 body.aoo-touch-mode .aoo-loadout .key { display: none; }
@@ -86,7 +93,11 @@ export class LoadoutHud {
   private readonly stanceBadge = el('span', 'badge', str('loadout.auto'));
   private readonly weaponBtn = el('button', 'weapon');
   private readonly weaponBadge = el('span', 'badge', str('loadout.auto'));
-  private readonly weaponKey = el('span', 'key', 'Q');
+  private readonly weaponKey = el('span', 'key');
+  private readonly swapKey = controlGlyph('swap', 'Q');
+  private readonly reloadKey = controlGlyph('reload', 'R');
+  private readonly weaponThrowKey = el('span');
+  private readonly scopeHint = el('span');
   private readonly wp = el('div', 'wp');
   private readonly base = el('div');
   private readonly fill = el('div', 'fill');
@@ -110,19 +121,24 @@ export class LoadoutHud {
 
   constructor(parent: HTMLElement) {
     injectStyle('aoo-loadout-css', CSS);
+    const stanceKey = el('span', 'key');
+    stanceKey.append(controlGlyph('stance', 'Z'));
     this.stanceBtn.append(
       this.stanceOutline,
       this.stanceBlack,
       this.stanceHealth,
       this.stanceBadge,
-      el('span', 'key', 'Z'),
+      stanceKey,
     );
     this.stanceBadge.textContent = 'A';
     this.weaponBadge.textContent = 'A';
     this.wp.append(this.base, this.fill);
+    this.weaponKey.append(this.swapKey, this.reloadKey, this.weaponThrowKey);
     this.weaponBtn.append(this.wp, this.weaponBadge, this.weaponKey, this.rounds);
     for (const { gear, btn, cool } of this.thrown) {
-      btn.append(gearIcon(gear, 36), cool, el('span', 'key', gear === 'frag' ? 'G' : 'T'));
+      const key = el('span', 'key');
+      key.append(controlGlyph(gear, gear === 'frag' ? 'G' : 'T'));
+      btn.append(gearIcon(gear, 36), cool, key);
       btn.type = 'button';
       btn.title = str(`loadout.${gear}`);
       btn.addEventListener('pointerdown', (e) => {
@@ -134,7 +150,21 @@ export class LoadoutHud {
     }
     this.stanceBtn.type = 'button';
     this.weaponBtn.type = 'button';
-    this.root.append(this.stanceBtn, this.weaponBtn, ...this.thrown.map((t) => t.btn));
+    const help = el('div', 'pad-help');
+    const hint = (action: Parameters<typeof controlGlyph>[0], label: string) => {
+      const node = el('span');
+      node.append(controlGlyph(action), ' ', label);
+      return node;
+    };
+    this.scopeHint.append(hint('scope', str('touch.scope')));
+    help.append(
+      hint('move', str('gamepad.move')),
+      hint('aim', str('gamepad.aim')),
+      hint('fire', str('gamepad.fire')),
+      hint('sprint', str('gamepad.sprint')),
+      this.scopeHint,
+    );
+    this.root.append(this.stanceBtn, this.weaponBtn, help, ...this.thrown.map((t) => t.btn));
     this.root.hidden = true;
     this.bindButton(this.stanceBtn, 'stance');
     this.bindButton(this.weaponBtn, 'weapon');
@@ -267,6 +297,9 @@ export class LoadoutHud {
     // has a lit outline; the stance bonus is the reticle's job, not this icon's.
     if (this.weaponKind !== v.weapon) {
       this.weaponKind = v.weapon;
+      const weaponThrow =
+        v.weapon === 'grenade' ? 'frag' : v.weapon === 'molotov' ? 'molotov' : null;
+      this.weaponThrowKey.replaceChildren(...(weaponThrow ? [controlGlyph(weaponThrow)] : []));
       this.base.innerHTML = weaponSvg(v.weapon, '#000', 'currentColor');
       this.fill.innerHTML = weaponSvg(v.weapon, FIRED);
     }
@@ -281,7 +314,10 @@ export class LoadoutHud {
     }
     this.weaponBtn.className = `weapon${v.swapping !== undefined ? ' swapping' : ''}${v.canSwap || v.rounds ? '' : ' fixed'}`;
     this.canSwap = v.canSwap;
-    this.weaponKey.textContent = v.canSwap ? 'Q' : v.rounds ? 'R' : '';
+    this.swapKey.hidden = !v.canSwap;
+    this.reloadKey.hidden = !v.rounds;
+    this.reloadKey.classList.toggle('pad-secondary', v.canSwap);
+    this.scopeHint.hidden = v.weapon !== 'sniper' && v.weapon !== 'mortar';
     this.rounds.textContent = v.rounds ? String(v.rounds.left) : '';
     this.rounds.className = `rounds${v.reloading !== undefined ? ' reloading' : v.rounds && v.rounds.left <= v.rounds.size * 0.25 ? ' low' : ''}`;
     let first = true;

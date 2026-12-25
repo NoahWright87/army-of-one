@@ -1,3 +1,4 @@
+import { controlGlyph } from '../control-glyph';
 /**
  * Game-flow DOM overlays (PHASE04): title, mission complete, the death-beat caption, the
  * "Preparing…" spinner, the "History shifted" notice, plus dev-only widgets (dev bar, raw
@@ -324,6 +325,7 @@ export class CompleteScreen {
     row(str('complete.rescues'), String(stats.rescues));
     row(str('complete.attempts'), String(stats.attempts));
     const again = el('button', '', str('complete.playAgain'));
+    again.prepend(controlGlyph('interact'));
     again.onclick = () => onPlayAgain();
     card.append(el('h1', '', str('complete.title')), dl, again);
     root.hidden = false;
@@ -400,6 +402,8 @@ export class Busy {
 export class QuickRedeployHint {
   private readonly root = el('div', 'aoo-quick-hint');
   private host: HTMLElement | null = null;
+  private text = '';
+  private padText: string | undefined;
 
   /** (07-b) Tapping/clicking the hint redeploys (set by the app). */
   onTap: (() => void) | null = null;
@@ -418,13 +422,20 @@ export class QuickRedeployHint {
   }
 
   /** `text` null hides it. */
-  set(text: string | null): void {
+  set(text: string | null, padText?: string): void {
     if (text === null) {
       if (!this.root.hidden) this.root.hidden = true;
       return;
     }
     this.place();
-    setText(this.root, text);
+    if (this.text !== text || this.padText !== padText) {
+      this.text = text;
+      this.padText = padText;
+      this.root.replaceChildren(
+        controlGlyph('interact', text),
+        ...(padText ? [el('span', 'aoo-pad-text', padText)] : []),
+      );
+    }
     if (this.root.hidden) this.root.hidden = false;
   }
 

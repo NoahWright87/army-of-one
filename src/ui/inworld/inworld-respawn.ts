@@ -1,3 +1,4 @@
+import { controlGlyph } from '../control-glyph';
 /**
  * (PHASE19) The respawn controls over the battlefield. The battle scene is in respawn mode
  * (`TimeControls`): it plays the tape on a smooth clock; this DOM layer adds:
@@ -262,6 +263,27 @@ export class InWorldRespawn {
     this.select(pref);
   }
 
+  gamepadSelect(direction: 1 | -1): void {
+    if (this.root.classList.contains('on')) this.jump(direction);
+  }
+
+  gamepadConfirm(): void {
+    if (!this.root.classList.contains('on')) return;
+    if (this.open) this.cardLayer.querySelector<HTMLButtonElement>('.go')?.click();
+    else this.quickSelect();
+  }
+
+  gamepadRole(direction: 1 | -1): void {
+    const roles = [...this.cardLayer.querySelectorAll<HTMLButtonElement>('.roles [data-role]')];
+    if (!roles.length || !this.root.classList.contains('on')) return;
+    const current = roles.findIndex((role) => role.classList.contains('on'));
+    roles[(Math.max(0, current) + direction + roles.length) % roles.length]?.click();
+  }
+
+  gamepadBack(): void {
+    this.closeCard();
+  }
+
   // ---------- setup ----------
 
   private rebuild(): void {
@@ -284,6 +306,7 @@ export class InWorldRespawn {
       return b;
     };
     const prev = btn('|◀', 'inworld.prev', () => this.jump(-1));
+    prev.prepend(controlGlyph('hold'));
     const back = btn('◀◀', 'inworld.back', () => this.nudge(-BACK_TICKS));
     this.playBtn.setAttribute('aria-label', str('results.playPause'));
     this.playBtn.onclick = () => this.togglePlay();
@@ -291,6 +314,7 @@ export class InWorldRespawn {
     this.fastBtn.title = str('inworld.fast');
     this.fastBtn.onclick = () => this.toggleFast();
     const next = btn('▶|', 'inworld.next', () => this.jump(1));
+    next.prepend(controlGlyph('ready'));
     this.scrub.append(
       el('div', 'track'),
       this.fill,
@@ -649,6 +673,7 @@ export class InWorldRespawn {
     const head = el('div', 'head');
     head.append(el('span', '', this.optionTitle(o)));
     const x = el('button', 'x', '×');
+    x.prepend(controlGlyph('stance'));
     x.setAttribute('aria-label', str('inworld.close'));
     x.onclick = () => this.closeCard();
     head.append(x);
@@ -659,6 +684,7 @@ export class InWorldRespawn {
       str(o.kind === 'resume' ? 'inworld.resume' : 'inworld.deploy'),
     );
     if (o.kind === 'new' && this.props.onRole) card.append(this.rolePicker(o, go));
+    else go.prepend(controlGlyph('interact'));
     go.onclick = () => {
       const cur = this.props.options.find((x) => optionKeyOf(x) === optionKeyOf(o)) ?? o;
       this.deploy(cur);
@@ -685,7 +711,7 @@ export class InWorldRespawn {
       for (const [rid, b] of buttons) b.classList.toggle('on', rid === shown);
       card.show(this.props.tuning ?? DEFAULT_TUNING, shown, money.get(shown)?.price);
       go.disabled = blocked !== null;
-      go.textContent = blocked ? str(blocked) : goLabel;
+      go.replaceChildren(controlGlyph('interact'), blocked ? str(blocked) : goLabel);
     };
     const blockOf = (id: RoleId): StringKey | null => {
       if (roleLocked(this.props, id)) return 'role.card.locked';
@@ -715,7 +741,9 @@ export class InWorldRespawn {
       wrap.append(b);
     }
     const both = el('div', 'rolepick');
-    both.append(wrap, info);
+    const roleHints = el('span', 'aoo-pad-text');
+    roleHints.append(controlGlyph('frag'), controlGlyph('molotov'));
+    both.append(roleHints, wrap, info);
     refresh(blockOf(shown));
     return both;
   }

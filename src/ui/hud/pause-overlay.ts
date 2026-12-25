@@ -1,3 +1,4 @@
+import { controlGlyph } from '../control-glyph';
 /**
  * Pause button + "Paused" card + resume countdown. Dumb view: the battle scene owns the state
  * (`render/pause-model.ts`) and calls `render`; button presses come back through `onToggle`.
@@ -33,11 +34,11 @@ export class PauseOverlay {
   /** (PHASE24, [D181]) Step out of the live soldier; null hides the button. */
   onStepOut: (() => void) | null = null;
   onDetails: (() => void) | null = null;
-  private readonly btn = el('button', 'aoo-pausebtn', '⏸');
+  private readonly btn = el('button', 'aoo-pausebtn');
   private readonly card = el('div', 'aoo-pause');
   private readonly title = el('div', 't', str('pause.title'));
   private readonly resumeBtn = el('button', undefined, str('pause.resume'));
-  private readonly hint = el('div', 'h', str('pause.hint'));
+  private readonly hint = el('div', 'h');
   private readonly stepOutBtn = el('button', 'so', str('pause.stepOut'));
   private readonly detailsBtn = el('button', 'so', str('performance.title'));
   private readonly num = el('div', 'n');
@@ -45,6 +46,9 @@ export class PauseOverlay {
 
   constructor(parent: HTMLElement) {
     injectStyle('aoo-pause-css', CSS);
+    this.btn.append(controlGlyph('pause', '⏸'));
+    this.hint.append(controlGlyph('pause', str('pause.hint')));
+    this.resumeBtn.prepend(controlGlyph('interact'));
     this.btn.setAttribute('aria-label', str('pause.button'));
     this.btn.hidden = true;
     this.card.hidden = true;

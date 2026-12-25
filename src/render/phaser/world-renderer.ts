@@ -2381,7 +2381,11 @@ export class WorldRenderer {
       }
       if (live && Math.hypot(live.x - l.x, live.y - l.y) <= promptR) {
         const t = this.prompts.get(l.id);
-        const label = str('prompt.interact');
+        const label = str(
+          document.body.classList.contains('aoo-gamepad')
+            ? 'prompt.interactGamepad'
+            : 'prompt.interact',
+        );
         if (t.text !== label) t.setText(label);
         t.setPosition(l.x, l.y - 26);
       }

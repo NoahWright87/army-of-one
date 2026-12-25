@@ -22,6 +22,8 @@ import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weap
 import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { meters } from '../content/units';
+import { GamepadControls, PAD } from '../render/input/gamepad';
+import { GamepadInput } from '../render/input/gamepad-input';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BattleScene } from '../render/phaser/battle-scene';
 import { tapeMoments } from '../render/fog/fog-model';
@@ -403,6 +405,7 @@ function gameTuning() {
 // DOM overlays.
 const uiRoot = document.getElementById('ui-root') ?? document.body;
 const hud = new Hud(uiRoot);
+const gamepad = new GamepadControls();
 const countdown = new CountdownOverlay(uiRoot);
 const pauseUi = new PauseOverlay(uiRoot);
 const emoteUi = new EmoteOverlay(uiRoot);
@@ -520,6 +523,7 @@ const touchDevice = looksLikeTouch({
   maxTouchPoints: navigator.maxTouchPoints ?? 0,
 });
 const touchControls = new TouchControls(uiRoot, () => panel.toggle());
+gamepad.addEventListener('change', () => touchControls.setGamepadActive(gamepad.active));
 const scheme = () =>
   controlScheme(
     settings.getString(INPUT_SETTING_IDS.mode),
@@ -589,7 +593,7 @@ function makeControls(
       y: r.top + (gy * r.height) / scene.scale.height,
     };
   };
-  return source;
+  return new GamepadInput(source, gamepad, tuning, liveId);
 }
 
 /** (#79) Touch controls in the twin-stick scheme. */
@@ -779,6 +783,39 @@ runtimeContext(
     game.sound?.stopAll();
   },
 );
+let handleGamepadMenu: () => boolean = () => false;
+const pollGamepad = () => {
+  gamepad.poll();
+  if (!gamepad.active || panel.visible || handleGamepadMenu()) return;
+  const screen = uiRoot.querySelector<HTMLElement>('.aoo-screen:not([hidden])');
+  if (screen) {
+    const buttons = [
+      ...screen.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]'),
+    ].filter((button) => button.getClientRects().length);
+    const i = buttons.findIndex((button) => button === document.activeElement);
+    const next = gamepad.pressed(PAD.right) || gamepad.pressed(PAD.down);
+    const previous = gamepad.pressed(PAD.left) || gamepad.pressed(PAD.up);
+    if (buttons.length && (next || previous)) {
+      const offset = next || i < 0 ? 1 : -1;
+      buttons[(i + offset + buttons.length) % buttons.length]?.focus();
+    }
+    if (gamepad.pressed(PAD.a)) (buttons[i] ?? buttons[0])?.click();
+    return;
+  }
+  if (!game.scene.isActive('battle')) return;
+  if (gamepad.pressed(PAD.down)) emoteUi.toggleCallouts();
+  const battle = game.scene.getScene('battle') as BattleScene;
+  if (gamepad.pressed(PAD.menu) || (battle.manuallyPaused && gamepad.pressed(PAD.a))) {
+    battle.togglePause();
+  }
+};
+game.events.on(Phaser.Core.Events.PRE_STEP, pollGamepad);
+// The DOM title and respawn screens can put Phaser's render loop to sleep.
+const pollSleepingGame = () => {
+  if (!game.loop.running) pollGamepad();
+  requestAnimationFrame(pollSleepingGame);
+};
+requestAnimationFrame(pollSleepingGame);
 game.events.once(Phaser.Core.Events.READY, () => {
   game.canvas.addEventListener('webglcontextlost', () => {
     reportFatalError(new Error('WebGL graphics context lost. The browser stopped the renderer.'));
@@ -1176,7 +1213,10 @@ async function startGame(): Promise<void> {
         !training &&
         // (PHASE19) No big redeploy button: R / Space select the last spawn on the timeline.
         !unifiedOn();
-      quickHint.set(on ? quickHintText(option, scheme().touch) : null);
+      quickHint.set(
+        on ? quickHintText(option, scheme().touch) : null,
+        on ? quickHintText(option, false, true) : undefined,
+      );
     },
   };
 
@@ -1807,6 +1847,30 @@ async function startGame(): Promise<void> {
     void controller.quickRedeploy();
   };
 
+  handleGamepadMenu = () => {
+    const previous = gamepad.pressed(PAD.left) || gamepad.pressed(PAD.up);
+    const next = gamepad.pressed(PAD.right) || gamepad.pressed(PAD.down);
+    const confirm = gamepad.pressed(PAD.a);
+    const back = gamepad.pressed(PAD.b);
+    const roleStep = gamepad.pressed(PAD.lb) ? -1 : gamepad.pressed(PAD.rb) ? 1 : 0;
+    if (inWorld) {
+      if (previous || next) inWorld.gamepadSelect(next ? 1 : -1);
+      if (roleStep) inWorld.gamepadRole(roleStep);
+      if (confirm) inWorld.gamepadConfirm();
+      if (back) inWorld.gamepadBack();
+      return true;
+    }
+    if (respawn) {
+      if (previous || next) respawn.gamepadSelect(next ? 1 : -1);
+      if (roleStep) respawn.gamepadRole(roleStep);
+      if (confirm) respawn.gamepadConfirm();
+      return true;
+    }
+    if (!quickHint.visible) return false;
+    if (confirm) quickHint.onTap?.();
+    return true;
+  };
+
   // (06-c) Quick redeploy: R / Space on the death beat or the respawn screen. Capture phase, so a
   // focused button doesn't take the Space first. Held keys (auto-fire on Space) repeat and are
   // ignored, and so is a press right after the death (`flow.quickRedeployGuardMs`).
@@ -1992,10 +2056,11 @@ function safeLocalStorage(): Storage | null {
 }
 
 /** (06-c) "R / Space: redeploy at Road (0:04)". */
-function quickHintText(option: SpawnOption, touch = false): string {
-  if (option.kind !== 'new') return touch ? str('touch.redeploy') : str('quick.hintAny');
+function quickHintText(option: SpawnOption, touch = false, pad = false): string {
+  if (option.kind !== 'new')
+    return str(pad ? 'gamepad.redeploy' : touch ? 'touch.redeploy' : 'quick.hintAny');
   const sp = MISSION.spawnPoints.find((p) => p.id === option.spawnPointId);
-  return str(touch ? 'touch.redeployAt' : 'quick.hint', {
+  return str(pad ? 'gamepad.redeployAt' : touch ? 'touch.redeployAt' : 'quick.hint', {
     spawn: sp ? strDynamic(sp.nameKey) : option.spawnPointId,
     time: formatBattleTime(option.entryTick),
   });
