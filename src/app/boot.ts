@@ -6,7 +6,12 @@
 import { str } from '../content/strings';
 import { SCENARIO_PREVIEW_ID } from './scenario-route';
 import { campaignFrame } from './campaign-frame';
-import { installErrorHandling, reportFatalError, showLoading, watchStartup } from './runtime-errors';
+import {
+  installErrorHandling,
+  reportFatalError,
+  showLoading,
+  watchStartup,
+} from './runtime-errors';
 
 installErrorHandling();
 showLoading(str('loading.opening'));
