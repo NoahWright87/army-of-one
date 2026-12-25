@@ -545,7 +545,10 @@ export interface Tuning {
     >;
     /** The Infantry's SMG takes a drum. */
     drumRounds: number;
-    /** A part-used magazine is topped up by itself after this long without firing. 0: never. */
+    /**
+     * The AI and autopilots top up a part-used magazine after this long without firing (0: never);
+     * a player reloads by hand ([D260]).
+     */
     idleReloadSeconds: number;
   };
   /**
@@ -562,6 +565,8 @@ export interface Tuning {
     /** `visibility`: how visible you are × this (the ghillie suit). */
     armor: Record<ArmorId, { armor: number; speed: number; visibility: number }>;
     gear: {
+      /** ([D261]) No shooting for this long after throwing gear. */
+      throwSeconds: number;
       frag: { cooldownSeconds: number };
       molotov: { cooldownSeconds: number };
       /** Every reload × this: magazines, rockets, mortar shells. */
@@ -1560,7 +1565,7 @@ export const DEFAULT_TUNING: Tuning = {
       shotgun: { rounds: 6, reloadSeconds: 2 }, // TUNE
     },
     drumRounds: 60, // TUNE
-    idleReloadSeconds: 2, // TUNE: nobody should have to learn a reload key
+    idleReloadSeconds: 2, // TUNE
   },
   loadout: {
     classes: {
@@ -1703,6 +1708,7 @@ export const DEFAULT_TUNING: Tuning = {
       ghillie: { armor: 0, speed: 1, visibility: 0.6 }, // TUNE
     },
     gear: {
+      throwSeconds: 0.5, // TUNE
       frag: { cooldownSeconds: 12 }, // TUNE: the old Grenadier threw all the time
       molotov: { cooldownSeconds: 14 }, // TUNE
       bandolier: { reloadMultiplier: 0.65 }, // TUNE

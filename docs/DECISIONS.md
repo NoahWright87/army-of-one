@@ -846,7 +846,8 @@ like one, built from in-world text. Short, glanceable, never in the way of the a
   "Snipers and MGs are both severely hampered by a lack of cover… the automatic transition from
   mounted to unmounted or scoped vs pistol is confusing and sometimes frustrating." Manual
   controls replace standing-still-to-mount and standing-still-to-scope ([D40], [D59], [D158]),
-  which stay as an **auto** option.
+  which stay as an **auto** option. *(The controls below changed in [D260]: the icons, Q and
+  long-press; the rules stand.)*
   - **Stance icon (bottom left)**, **Z** or a tap. Always shown: a white outline round a black
     fill that rises (green, orange, red) to your health. The outline turns blue and pulses slightly while cover is in
     reach to brace against, is cyan once settled, blue while settling, and is faint when the
@@ -1282,9 +1283,11 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   Gun truck, sidecar), `TAP_BURST` in `src/content/touch.ts`; a tap mid-burst adds another.
 - **[D244] The aim stick always shows, faintly, and is as big as the move stick** (owner, 2026-12:
   "so you have a good idea of where to tap 'fire'"; "larger so we can aim more gradually"). It rests
-  bottom right; a touch near it still centres it on the thumb. As big as the move stick with
+  bottom right; a touch near it still centres it on the thumb. *(Changed in [D260]: at rest only
+  its knob shows, where you left it.)* As big as the move stick with
   its sprint ring (it was a third smaller). Hidden in scope mode.
-- **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12):
+- **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12; where
+  they sit and how the drag scales: [D261]):
   "assume that'll change. We're laying the foundations." One button per throwable
   (`THROWABLES` in `src/content/touch.ts`) above the aim stick: drag to aim (the camera centres
   on you and zooms out to the throw range; the target is clamped to it), release to throw; a
@@ -1390,7 +1393,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D230] Flat cost per class;** some weapons or gear may add to it for balance (now: Shield +$5,
   Bazooka +$15). Infantry is free whatever it carries. Tech points buy nothing for now: upgrades
   to get during a campaign come later. (Supersedes [D141]'s role buying.)
-- **[D231] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too.
+- **[D231] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too. (When the player's
+  reload: [D260].)
 - **[D232] Loadouts are locked per campaign:** picked before the first attack, then fixed.
 - **[D233] New guns that work like the old ones with other stats:** LMG, anti-tank rifle, revolver
   and silenced pistol (owner's examples), and in the same way the assault rifle, carbine, scoped
@@ -1441,6 +1445,46 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   every soldier of ours (echoes too) and not worked up by a noise, they walk their rounds: no
   looking, no thinking, no covering fire. They still go round mines and fire. It goes by where our
   soldiers are, never by the camera, so replays agree.
+
+## Controls and HUD overhaul (owner, 2026-12)
+
+The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
+drag, one button for reload and swap, a busy screen.
+
+- **[D260] Sticks, stance, reload and swap.**
+  - Both touch sticks **stay where you let go** of them ("most games let the sticks stay in their
+    new location"), between lives too; touching elsewhere brings them to the finger. Turning the
+    phone puts them back home. The rings only show while in use and fade away after; the knobs stay.
+  - **A tap on the move stick is the stance button** (brace, prone, deploy, stand up), the same way
+    a tap on the aim stick fires. It does nothing when there's nothing to do; the knob turns blue
+    and pulses when there's cover to brace on. Keyboard: Z. The silhouette is no button any more.
+    Auto stance and auto weapon swap ([D160]) are settings now (F2 → Controls).
+  - **The player's gun never reloads by itself unless it's empty.** Otherwise press R or tap the gun.
+    Enemies and autopilots still top up in a quiet moment.
+  - **Reload and swap are two buttons**, bottom right: the gun in hand (tap: reload) and, smaller, the
+    other one (tap: swap); the two silhouettes trade places. An Engineer's sandbags use the small
+    spot. The scope's eye ([D218]) sits next to them. Keyboard: 1 and 2 pick the gun.
+- **[D261] Throwing is aimed, and it's throwing or shooting, not both.**
+  - Touch: the throwables sit in an arc left of the aim stick, follow it, and always keep room for a
+    full drag in every direction. They're gone while the aim stick is held. About a thumb's length
+    of drag is the full range. Dragging back to the start cancels; a quick tap still throws at the
+    auto-aim target ([D217]).
+  - Mouse: **hold** G or T, the landing spot and blast show at the mouse, let go to throw,
+    right-click cancels.
+  - No shooting while aiming a throw, nor for half a second after it ("dumb and unfair").
+    It's a rule of the game, so the AI and autopilots have the half second too.
+- **[D262] Switches: the hint is the button.** It pops up over the switch only while you can use it.
+  Mouse and keyboard see the key (E); on touch you tap the hint itself. No separate USE button.
+- **[D263] Where things are on screen.** Top left: pause and money. Top middle: the objective.
+  Top right: clock, minimap, and the level under it in small type ("Level 4" as on the campaign map).
+  Bottom left: your soldier's silhouette, filled by health, with the number on it and its **rank and
+  name** underneath; no more health bar or "Soldier 3". Bottom middle: chat. Bottom right: weapons.
+  Settings, multiplayer and the way back to the HQ or campaign are on the pause card (in the HQ and
+  co-op, where time can't stop, it opens as a menu). On an upright phone the camera keeps
+  your soldier above the bottom row.
+- **[D264] Things to shout (issue #56):** "3 2 1 Go", "Cover me", "Hold here", "MEDIC!!", "Let's move!".
+  Touch: press 💬, slide to one, let go (in the middle: nothing). Keyboard: hold Q, the lines open round
+  your soldier, move the mouse, let go. Words only for now; nobody acts on them.
 
 ## Platform & process
 
@@ -1532,6 +1576,10 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
 - **[Q82] (Resolved: [D241]; was a second [Q78].)** Should ordinary enemies carry grenades?
+- **[Q88] Controls overhaul: first guesses ([D260]–[D264]).** (1) A quick tap on 💬 leaves the lines open
+  to tap one; (2) the older touch schemes (F2 → Controls) also walk off cover with a firm push now;
+  (3) a full throw is 80 px of drag (`TWIN.throwDragPx`); (4) names: every new life is a new soldier, a
+  resumed one keeps its name, and the rank goes by class; (5) should the AI react to the shouts?
 - **[Q83] How rough is rough ground for vehicles (issue #67)?** First guesses, in `TERRAIN_SPEED`
   (`src/content/tuning.ts`), as a share of a truck's / a tank's speed: road 1.16 / 1.16, grass
   0.85 / 0.92, mud 0.5 / 0.7, broken rock 0.2 / 0.45. The motorcycle counts as a truck. So a truck

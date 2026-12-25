@@ -13,7 +13,6 @@ import {
 const CSS = `
 .aoo-party { position: fixed; top: 44px; right: 112px; z-index: 25;
   font: 700 15px system-ui; color: #fff; cursor: auto; pointer-events: auto; }
-body.aoo-touch-mode .aoo-party { right: auto; left: 158px; top: 62px; }
 /* Behind an open deploy card, unless the co-op form itself is open. */
 body.aoo-spawn-card .aoo-party:has(form[hidden]) { z-index: 23; }
 .aoo-party-toggle { width: 44px; height: 44px; border: 0; border-radius: 8px;
@@ -24,7 +23,16 @@ body.aoo-spawn-card .aoo-party:has(form[hidden]) { z-index: 23; }
 .aoo-party form { max-height:calc(100dvh - 125px);overflow:auto;position: absolute; top: 50px; right: -100px; width: min(280px, calc(100vw - 24px));
   box-sizing: border-box; display: grid; gap: 6px; padding: 10px; border: 1px solid #67717c;
   border-radius: 8px; background: #20252c; }
-body.aoo-touch-mode .aoo-party form { right: auto; left: -146px; }
+/* A phone's respawn view: next to the way back, clear of the minimap. */
+@media (pointer: coarse) {
+  .aoo-party { right: auto; left: 128px; top: 10px; }
+  .aoo-party form { right: auto; left: 0; }
+}
+/* ([D263]) In a battle or the HQ it opens from the pause menu, over it. */
+.aoo-party.in-menu { z-index: 31; }
+.aoo-party.in-menu .aoo-party-toggle { display: none; }
+.aoo-party.in-menu form { position: fixed; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%);
+  max-height: calc(100dvh - 24px); }
 .aoo-party [hidden], .aoo-party[hidden] { display: none; }
 .aoo-party form button, .aoo-party input { min-width: 0; min-height: 44px; width: 100%;
   box-sizing: border-box; padding: 0 10px; border-radius: 5px; border: 1px solid #67717c;
@@ -42,7 +50,7 @@ body.aoo-touch-mode .aoo-party form { right: auto; left: -146px; }
 body.aoo-touch-mode .aoo-party .door-status { top: 118px; }
 `;
 
-/** Room controls in the same HUD row as pause and callouts. Doors are managed by the HQ. */
+/** Room controls: a button in the respawn view, else on the pause menu. Doors are managed by the HQ. */
 export class PartyMenu {
   private readonly room = partyRoom();
   private readonly root = el('div', 'aoo-party');
@@ -188,10 +196,20 @@ export class PartyMenu {
     );
   }
 
-  setAvailable(on: boolean): void {
+  /** `inMenu`: no button of its own, the pause menu opens it. */
+  setAvailable(on: boolean, inMenu = false): void {
+    this.root.classList.toggle('in-menu', inMenu);
     if (this.root.hidden === !on) return;
     this.root.hidden = !on;
     if (!on) this.setOpen(false);
+  }
+
+  get available(): boolean {
+    return !this.root.hidden;
+  }
+
+  open(): void {
+    this.setOpen(true);
   }
 
   setDoorWaiting(waiting: boolean): void {

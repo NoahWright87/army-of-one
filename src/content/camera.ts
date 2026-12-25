@@ -44,6 +44,12 @@ export const CAMERA = {
    * half-screen covers at least this many world units.
    */
   minHalfView: 290, // TUNE
+  /**
+   * ([D263]) The soldier stays this far (px) above the screen's bottom edge, clear of the row of
+   * buttons there; on a low screen, at most this share of its height.
+   */
+  bottomRowPx: 104, // TUNE
+  bottomRowShare: 0.27, // TUNE
   /** Without a cursor (touch, auto-aim): look this far out (share of the reach). */
   defaultAim: 0.6, // TUNE
   /** The camera pans at least far enough to keep the aim point this far out (share of half

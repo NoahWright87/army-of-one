@@ -440,6 +440,14 @@ export class AutoAimInput implements InputSource {
     return this.base.cameraHint?.() ?? null;
   }
 
+  aimingThrow() {
+    return this.base.aimingThrow?.() ?? null;
+  }
+
+  cancelThrow(): void {
+    this.base.cancelThrow?.();
+  }
+
   get scope(): boolean {
     return !!this.base.scope;
   }

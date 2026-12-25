@@ -66,7 +66,9 @@ import {
   type TitleLibraryItem,
 } from '../ui/flow/flow-screens';
 import { CountdownOverlay } from '../ui/hud/countdown-overlay';
-import { EmoteOverlay } from '../ui/hud/emote-overlay';
+import { ChatRadial } from '../ui/hud/chat-radial';
+import { levelLabel } from '../ui/hud/hud-model';
+import { InteractHint } from '../ui/hud/interact-hint';
 import { PauseOverlay } from '../ui/hud/pause-overlay';
 import { showSoldierPerformance } from '../ui/hud/soldier-performance';
 import { soldierPerformance } from '../sim/tape/soldier-performance';
@@ -405,7 +407,8 @@ const uiRoot = document.getElementById('ui-root') ?? document.body;
 const hud = new Hud(uiRoot);
 const countdown = new CountdownOverlay(uiRoot);
 const pauseUi = new PauseOverlay(uiRoot);
-const emoteUi = new EmoteOverlay(uiRoot);
+const chat = new ChatRadial(uiRoot);
+const interactHint = new InteractHint(uiRoot);
 const partyUi = new PartyMenu(uiRoot, mode === 'hub', openPartyHq, params.get('partyMenu') === '1');
 const leadInHint = new LeadInHint(uiRoot);
 const debug = new DebugOverlay(uiRoot);
@@ -519,7 +522,15 @@ const touchDevice = looksLikeTouch({
   fine: window.matchMedia?.('(any-pointer: fine)').matches ?? false,
   maxTouchPoints: navigator.maxTouchPoints ?? 0,
 });
-const touchControls = new TouchControls(uiRoot, () => panel.toggle());
+const touchControls = new TouchControls(uiRoot);
+hud.loadout.addTool(touchControls.scopeBtn);
+// ([D263]) What you rarely need is on the pause card.
+pauseUi.addAction({ label: str('pause.settings'), run: () => panel.toggle(true) });
+pauseUi.addAction({
+  label: str('duo.title'),
+  run: () => partyUi.open(),
+  when: () => partyUi.available,
+});
 const scheme = () =>
   controlScheme(
     settings.getString(INPUT_SETTING_IDS.mode),
@@ -568,7 +579,6 @@ function makeControls(
         toWorld,
         twin,
         autoTarget: () => auto?.aimTarget?.() ?? null,
-        walksOff: () => mode === 'hub' || (scene instanceof BattleScene && scene.autoStance),
       })
     : new KeyboardMouseInput(scene);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
@@ -614,6 +624,7 @@ function autoAimed(base: InputSource, map: MapDef, tuning: Tuning, liveId: strin
 // (06-b) In-game minimap ([D29]).
 const minimap = new Minimap(uiRoot);
 minimap.setSettings(readMinimapSettings(settings));
+if (mode === 'game') minimap.setLevel(levelLabel(MISSION));
 settings.subscribe((id) => {
   if (isMinimapSetting(id)) minimap.setSettings(readMinimapSettings(settings));
 });
@@ -637,7 +648,12 @@ const services: SceneServices = {
   hud,
   countdown,
   pauseUi,
-  emoteUi,
+  chat,
+  interactHint,
+  auto: () => ({
+    stance: settings.getBool(INPUT_SETTING_IDS.autoStance),
+    weapon: settings.getBool(INPUT_SETTING_IDS.autoWeapon),
+  }),
   partyUi,
   debug,
   commands: {},
@@ -969,6 +985,7 @@ async function startGame(): Promise<void> {
     button.onclick = backTo.run;
     hud.root.append(button);
   } else if (backTo) panel.addAction(backTo);
+  pauseUi.addAction({ ...(backTo ?? { label: str('hub.back'), run: openHub }), leaves: true });
   // The first painted camera and the campaign tiles line up before play begins.
   let openingCamera = Boolean(frame);
   const firstFrame = () => {

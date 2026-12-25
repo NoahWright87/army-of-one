@@ -22,6 +22,10 @@ export interface InputSource {
   manualAim?(): boolean;
   /** (#79) The camera should frame something else for a moment (a throw's range). */
   cameraHint?(): CameraHint | null;
+  /** ([D261]) Aiming a throw right now (it lands at `pointerWorld`): what's in hand. */
+  aimingThrow?(): 'grenade' | 'molotov' | null;
+  /** ([D261]) Forgets a throw being aimed (paused). */
+  cancelThrow?(): void;
   /** (#79) Touch scope mode is on: the scene masks what the scope can't see. */
   readonly scope?: boolean;
   /** (07-b) Auto-aim: the current target (present only on auto-aim sources). */

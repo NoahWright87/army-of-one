@@ -37,6 +37,15 @@ export const GAME_SETTING_IDS = {
   replaySkipQuiet: 'results.skipQuiet',
 } as const;
 
+/** Picked by long-pressing the icon, before there was a setting for it. */
+function pickedAuto(k: 'autoStance' | 'autoWeapon'): boolean {
+  try {
+    return localStorage.getItem(k === 'autoStance' ? 'aoo:auto-stance' : 'aoo:auto-weapon') === '1';
+  } catch {
+    return false; // no storage (tests, private windows)
+  }
+}
+
 /** (07-b) Controls ([D41]). 'auto' follows the device: touch → touch + auto-aim. */
 export const INPUT_SETTING_IDS = {
   /** 'auto' | 'touch' | 'mouse' */
@@ -47,6 +56,10 @@ export const INPUT_SETTING_IDS = {
   autoFire: 'input.autoFire',
   /** (PHASE12-d) Touch aiming without auto-aim: 'tap' (touch the field) or 'stick'. */
   touchAim: 'input.touchAim',
+  /** ([D260]) Stand still by cover and you settle in, as it was before the stance button. */
+  autoStance: 'input.autoStance',
+  /** ([D260]) A Sniper's rifle and pistol swap by themselves. */
+  autoWeapon: 'input.autoWeapon',
 } as const;
 
 /** (PHASE12-d) Auto-aim per role (on by default for every role); a kit follows its weapon's. */
@@ -104,6 +117,13 @@ export function inputSettingDefs(): SettingDef[] {
         { value: 'stick', label: str('settings.input.touchAim.stick') },
       ],
     },
+    ...(['autoStance', 'autoWeapon'] as const).map((k): SettingDef => ({
+      id: INPUT_SETTING_IDS[k],
+      group: G,
+      label: str(`settings.input.${k}`),
+      type: 'boolean',
+      default: pickedAuto(k),
+    })),
     // (PHASE12-d) Auto-aim per role: turn it off for, say, the Bazooka and aim by hand.
     ...ROLES.map((r): SettingDef => ({
       id: autoAimRoleSetting(r.id),

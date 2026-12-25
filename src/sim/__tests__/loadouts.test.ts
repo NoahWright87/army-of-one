@@ -91,7 +91,7 @@ describe('magazines ([D231])', () => {
     }
   });
 
-  it('the reload button tops up; so does a pause; a bandolier is quicker', () => {
+  it('the reload button tops up; a pause does too for the AI, not a player ([D260]); a bandolier is quicker', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 200, y: 500 }, { roleId: kit('infantry') });
     run(w, 1, { [id]: fire() });
@@ -104,6 +104,8 @@ describe('magazines ([D231])', () => {
 
     run(w, 1, { [id]: fire() });
     const pause = secondsToTicks(T.magazine.idleReloadSeconds + rifle.reloadSeconds) + 5;
+    run(w, pause, { [id]: { ...idle(0), autoReload: false } });
+    expect(loadoutOf(w, id).rounds!.left).toBe(rifle.rounds - 1);
     run(w, pause, { [id]: idle(0) });
     expect(loadoutOf(w, id).rounds!.left).toBe(rifle.rounds);
 
@@ -149,18 +151,33 @@ describe('magazines ([D231])', () => {
 });
 
 describe('gear', () => {
-  it('frag: thrown to the aim point on its own cooldown, the gun stays ready', () => {
+  it('frag: thrown to the aim point on its own cooldown', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 200, y: 500 }, { roleId: kit('infantry', { gear: ['frag'] }) });
     const ev = run(w, 5, { [id]: fire({ frag: true, aimDistance: 200 }) });
     const thrown = ofKind(ev, 'grenadeThrown');
     expect(thrown).toHaveLength(1);
     expect(thrown[0]!.distance).toBeCloseTo(200);
-    expect(ofKind(ev, 'shotFired')).toHaveLength(1);
     expect(loadoutOf(w, id).frag).toBeGreaterThan(0.9);
     const cd = secondsToTicks(T.loadout.gear.frag.cooldownSeconds);
     const more = run(w, cd, { [id]: { ...idle(0), frag: true } });
     expect(ofKind(more, 'grenadeThrown')).toHaveLength(1);
+  });
+
+  it('throwing and shooting are one or the other ([D261])', () => {
+    const w = world(arena());
+    const id = soldierAt(w, { x: 200, y: 500 }, { roleId: kit('infantry', { gear: ['frag'] }) });
+    const shots = (n: number, extra = {}) =>
+      ofKind(run(w, n, { [id]: fire(extra) }), 'shotFired').length;
+    expect(shots(60, { aimingThrow: true })).toBe(0);
+    expect(shots(1)).toBe(1); // let go of the throw: the gun works again
+    // The throw itself, and right after it.
+    const pause = secondsToTicks(T.loadout.gear.throwSeconds);
+    expect(shots(1, { frag: true })).toBe(0);
+    expect(shots(pause - 1)).toBe(0);
+    expect(shots(1)).toBe(1);
+    // A throw that can't happen (still cooling down) doesn't hold up the gun.
+    expect(shots(60, { frag: true })).toBeGreaterThan(1);
   });
 
   it('does nothing without the gear', () => {

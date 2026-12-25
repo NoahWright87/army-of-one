@@ -183,15 +183,20 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   training uses it too (its coach points at the chevrons, the card's classes and DEPLOY).
 - Which build is this? The HQ's **BUILD** sign (dev corner, next to DEV) shows version, commit,
   branch and build time (`vite.config.ts` stamps `__AOO_BUILD__`; `src/app/build-info.ts`).
-- Stances and the weapon swap (PHASE20, [D160]): manual by default. **Z** (stance icon, bottom
-  left) braces on cover / goes prone (Sniper) / deploys (Machine Gunner) / stands up; **Q** (weapon
-  icon, bottom right) swaps a Sniper's pistol and rifle and shows every weapon's reload. Nobody
-  fires while settling or swapping. Right-click or long-press an icon for auto (the old
-  stand-still behaviour, an "A" in its corner; the AI and scripted inputs are auto). Sim:
+- HUD and controls ([D260]–[D264]): bottom left your silhouette (health, rank and name), bottom middle
+  the 💬 chat radial (`src/ui/hud/chat-radial.ts`, options in `chat-model.ts`; keyboard: hold **Q**),
+  bottom right the gun in hand (tap or **R**: reload), the other one (tap, or **1** / **2**: swap) and
+  the scope's eye. Rarely used things are actions on the pause card (`PauseOverlay.addAction`).
+  Switches: `src/ui/hud/interact-hint.ts` (**E**, or tap the hint). Hold **G** / **T** to aim a throw.
+  The player's inputs carry `autoReload: false` (no idle reload) and `aimingThrow` (no shooting).
+- Stances and the weapon swap (PHASE20, [D160]): manual by default. **Z** (touch: tap the move
+  stick) braces on cover / goes prone (Sniper) / deploys (Machine Gunner) / stands up. Nobody
+  fires while settling or swapping. F2 → Controls has auto stance / auto weapon (the old
+  stand-still behaviour, an "A" by the icon; the AI and scripted inputs are auto). Sim:
   `stepStance` in `src/sim/combat/guns.ts`, tuning `tuning.stance`/`brace`, the recorded `stance`
   action; UI: `src/ui/hud/loadout-hud.ts`, `src/render/input/loadout-controls.ts`.
 - Cover and roles (PHASE07-c): partial cover is `map.cover` (materials in `tuning.cover`);
-  roles are picked on the respawn screen (keys 1–9, then 0; since PHASE27 as six classes, below; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
+  roles are picked on the respawn screen (keys 1–9, then 0; since PHASE27 as six classes, below; PHASE24 added the free SMG, the Scout, the Engineer (2: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
   Shotgunner and Bazooka; PHASE12-b the Gun truck and Tank). The Grenadier throws at the cursor;
   grenades, rockets and shells fire at once, then reload ([D159]). Guns have spread + recoil (`src/sim/combat/guns.ts`); the
   reticle grows with the current cone. The Machine Gunner deploys by choice ([D160]; auto mode mounts by standing still at cover).
@@ -215,7 +220,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `roleId` to a role name. Data and rules: `src/content/loadouts.ts` (`PLANNED_EQUIPMENT`: not built
   yet); numbers: `tuning.loadout`, `tuning.magazine`. The screen (`src/ui/loadout/`) opens from the
   campaign map (locked after the first attack) and the HQ's gun rack, skirmish and campaign signs; picks are in localStorage
-  `army-of-one.loadouts.v1`. **R** reloads (or tap the weapon icon), **G** throws a frag grenade,
+  `army-of-one.loadouts.v1`. **R** reloads (or tap the weapon icon); hold **G** to aim a frag grenade,
   **T** a Molotov. An LMG, a revolver, a silenced pistol… is a **variant** of a basic gun
   (`tuning.loadout.variants`): the sim and recordings still say `mg` or `pistol`, so get a gun's
   numbers with `gunStats(tuning, gun, roleId)` (`src/content/gun-stats.ts`), never `tuning.mg`.
@@ -229,9 +234,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   entry of `changes` is a path into `DEFAULT_TUNING` (`src/content/tuning.ts`), already in its units.
   Set it to `now`; if the number there isn't `was` any more, ask. A new weapon needs a row in
   `armor.pierce` and `loadout.weaponSpeed`; a non-gun one also in the lab's `OTHER_WEAPONS`.
-- Twin-stick touch aiming (issue #79, [D216]–[D218]), the default touch scheme: aim stick bottom
-  right (inner ring aims, outer fires, tap fires at the auto-aim target), throw buttons
-  (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in
+- Twin-stick touch aiming (issue #79, [D216]–[D218], [D260], [D261]), the default touch scheme: aim
+  stick bottom right (inner ring aims, outer fires, tap fires at the auto-aim target; sticks stay
+  where you leave them), throw buttons in an arc beside it (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in
   `src/content/touch.ts`, rules in `src/render/input/twin-aim.ts`, wiring in `touch-input.ts` /
   `src/ui/touch/touch-controls.ts`. Nothing new is recorded: it all becomes aim/fire/stance/swap.
 - Fog of war and sight cones ([D219], [D220]): `src/sim/world/vision.ts` is what a soldier sees

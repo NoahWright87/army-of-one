@@ -8,7 +8,10 @@ import { getView, step, type World } from '../../sim/sim';
 import type { WorldView } from '../../sim/view';
 import { isGroundEvent } from '../../sim/events';
 import { entityCounts, ema } from '../../ui/hud/debug-model';
-import { buildHudModel } from '../../ui/hud/hud-model';
+import { buildHudModel, hpFraction } from '../../ui/hud/hud-model';
+import { nearestInReach } from '../../ui/hud/interact-hint';
+import { identityVars } from '../../content/soldier-names';
+import { identityOf } from '../worldtext/world-speech';
 import { capLookAhead, lookAheadOffset, lookView, phoneFitZoom } from '../camera-look-ahead';
 import { CAMERA, classLook } from '../../content/camera';
 import { gunStats, isGun } from '../../content/gun-stats';
@@ -60,6 +63,8 @@ export class BattleScene extends Phaser.Scene {
   private baseZoom = 1;
   private zoomGoal = 1;
   private zoomNow = 0;
+  /** How far past the map's edges the camera may look now (world units). */
+  private edgePad = 0;
   /** The last look-ahead offset (held while the session asks, PHASE18). */
   private ahead = { x: 0, y: 0 };
   /** (06-a) Facing used for the look-ahead before the live soldier appears. */
@@ -73,7 +78,9 @@ export class BattleScene extends Phaser.Scene {
   private pendingEmote: EmoteId | undefined;
   private lastInput: SoldierInput = IDLE_INPUT;
   /** (PHASE20) Stance and weapon buttons, and whether they're left to auto ([D160]). */
-  private readonly loadout = new LoadoutControls(safeLocalStorage());
+  private readonly loadout = new LoadoutControls(
+    () => this.services.auto?.() ?? { stance: false, weapon: false },
+  );
   /** (#79) The scope's dimming (everything but the cone it leaves clear). */
   private scopeBlur: Phaser.Filters.ParallelFilters | null = null;
   /** The blur dragged the frame rate down: dimming only, until the page reloads. */
@@ -117,11 +124,6 @@ export class BattleScene extends Phaser.Scene {
     pinch: number | null;
   } | null = null;
 
-  /** (PHASE20) The stance is left to the game ([D160]). */
-  get autoStance(): boolean {
-    return this.loadout.autoStance;
-  }
-
   constructor(private readonly services: SceneServices) {
     super('battle');
   }
@@ -156,29 +158,34 @@ export class BattleScene extends Phaser.Scene {
     };
     this.services.commands.playCountdown = startCountdown;
     this.input.keyboard?.on('keydown-F4', startCountdown);
-    // (PHASE20) Z: stance. Q: weapon ([D160]).
+    // (PHASE20) Z: stance ([D160]). 1 / 2: the main weapon, the other one ([D260]).
     this.services.hud.loadout.bind(this.loadout);
     const onStance = (e: KeyboardEvent) => {
       if (!e.repeat && !this.pauseModel.holding) this.loadout.pressStance();
     };
-    const onSwap = (e: KeyboardEvent) => {
-      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressSwap();
+    const onSlot = (slot: 1 | 2) => (e: KeyboardEvent) => {
+      if (e.repeat || this.pauseModel.holding) return;
+      const lo = this.view.soldiers.find((s) => s.id === this.liveId)?.loadout;
+      if (lo?.canSwap && lo.slot !== slot) this.loadout.pressSwap();
     };
+    const onMain = onSlot(1);
+    const onOther = onSlot(2);
     this.input.keyboard?.on('keydown-Z', onStance);
-    this.input.keyboard?.on('keydown-Q', onSwap);
-    // (PHASE27) R: reload. G: frag grenade. T: Molotov.
+    this.input.keyboard?.on('keydown-ONE', onMain);
+    this.input.keyboard?.on('keydown-TWO', onOther);
+    // (PHASE27) R: reload. (G and T throw: `KeyboardMouseInput`.)
     const onReload = (e: KeyboardEvent) => {
       if (!e.repeat && !this.pauseModel.holding) this.loadout.pressReload();
     };
-    const onFrag = (e: KeyboardEvent) => {
-      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressGear('frag');
+    // ([D264]) Hold Q: say something.
+    const onChat = (e: KeyboardEvent) => {
+      const at = e.repeat ? null : this.liveOnScreen();
+      if (at) this.services.chat?.openAround(at);
     };
-    const onMolotov = (e: KeyboardEvent) => {
-      if (!e.repeat && !this.pauseModel.holding) this.loadout.pressGear('molotov');
-    };
+    const onChatUp = () => this.services.chat?.releaseAround();
     this.input.keyboard?.on('keydown-R', onReload);
-    this.input.keyboard?.on('keydown-G', onFrag);
-    this.input.keyboard?.on('keydown-T', onMolotov);
+    this.input.keyboard?.on('keydown-Q', onChat);
+    this.input.keyboard?.on('keyup-Q', onChatUp);
     this.services.countdown.onCue = (cue) =>
       this.sounds.play(
         cue === 'go' ? 'sfx_resume_go' : 'sfx_countdown_tick',
@@ -190,8 +197,9 @@ export class BattleScene extends Phaser.Scene {
     // Pause: Esc / P / the on-screen button, and automatically when the player looks away
     // (tab hidden, phone locked, app switched, window loses focus).
     this.pauseModel.reset();
-    const emoteUi = this.services.emoteUi;
-    if (emoteUi) emoteUi.onSelect = (emote) => (this.pendingEmote = emote);
+    const { chat, interactHint } = this.services;
+    if (chat) chat.onSelect = (emote) => (this.pendingEmote = emote);
+    if (interactHint) interactHint.onUse = () => this.loadout.pressInteract();
     const pauseUi = this.services.pauseUi;
     if (pauseUi) {
       pauseUi.onPause = () => this.requestPause();
@@ -205,7 +213,8 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-X', onStepOutKey);
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (this.pauseModel.paused) this.requestResume();
+      if (this.cantPause) pauseUi?.toggleMenu();
+      else if (this.pauseModel.paused) this.requestResume();
       else this.requestPause();
       e.preventDefault?.();
     };
@@ -229,10 +238,11 @@ export class BattleScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-ESC', onKey);
       this.input.keyboard?.off('keydown-P', onKey);
       this.input.keyboard?.off('keydown-Z', onStance);
-      this.input.keyboard?.off('keydown-Q', onSwap);
+      this.input.keyboard?.off('keydown-ONE', onMain);
+      this.input.keyboard?.off('keydown-TWO', onOther);
       this.input.keyboard?.off('keydown-R', onReload);
-      this.input.keyboard?.off('keydown-G', onFrag);
-      this.input.keyboard?.off('keydown-T', onMolotov);
+      this.input.keyboard?.off('keydown-Q', onChat);
+      this.input.keyboard?.off('keyup-Q', onChatUp);
       this.input.keyboard?.off('keydown-X', onStepOutKey);
       this.pauseModel.reset();
       if (pauseUi) {
@@ -242,9 +252,13 @@ export class BattleScene extends Phaser.Scene {
         pauseUi.setAvailable(false);
         pauseUi.render('running', null);
       }
-      if (emoteUi) {
-        emoteUi.setAvailable(false);
-        emoteUi.onSelect = () => {};
+      if (chat) {
+        chat.setAvailable(false);
+        chat.onSelect = () => {};
+      }
+      if (interactHint) {
+        interactHint.update(null);
+        interactHint.onUse = () => {};
       }
       this.services.partyUi?.setAvailable(false);
       this.source.destroy();
@@ -265,17 +279,17 @@ export class BattleScene extends Phaser.Scene {
     return this.pauseModel.holding;
   }
 
+  /** Time goes on whatever you do here (the HQ, co-op): the pause button is just a menu. */
+  private get cantPause(): boolean {
+    return !this.rs && !!(this.session.sharedClock || this.session.noPause);
+  }
+
   private requestPause(): void {
-    if (
-      this.session.sharedClock ||
-      this.session.noPause ||
-      this.rs ||
-      this.session.driver?.ended ||
-      this.pauseModel.holding
-    )
-      return;
+    if (this.cantPause || this.rs || this.session.driver?.ended || this.pauseModel.holding) return;
     this.pauseModel.pause();
-    this.services.emoteUi?.setAvailable(false);
+    this.source.cancelThrow?.();
+    this.services.chat?.setAvailable(false);
+    this.services.interactHint?.update(null);
     this.sound.pauseAll();
     this.input.setDefaultCursor('default');
     this.services.pauseUi?.render('paused', null);
@@ -363,8 +377,8 @@ export class BattleScene extends Phaser.Scene {
     this.input.setDefaultCursor('none');
     this.services.hud.setVisible(true);
     this.session.overlay?.create(this, this.liveId, this.services.display, this.session.world);
-    this.services.pauseUi?.setAvailable(!this.session.sharedClock && !this.session.noPause);
-    this.services.partyUi?.setAvailable(!!this.session.partyMenu);
+    this.services.pauseUi?.setAvailable(true, this.cantPause);
+    this.services.partyUi?.setAvailable(!!this.session.partyMenu, true);
   }
 
   override update(time: number): void {
@@ -414,6 +428,7 @@ export class BattleScene extends Phaser.Scene {
         ...lo,
         stance: !!lo.stance || !!own.stance,
         swap: !!lo.swap || !!own.swap,
+        interact: lo.interact || own.interact,
       };
       const emote = this.pendingEmote;
       this.pendingEmote = undefined;
@@ -488,6 +503,7 @@ export class BattleScene extends Phaser.Scene {
           cam.height / (2 * hint.fitRange),
         );
       }
+      goal = this.aboveBottomRow(goal, target);
       this.cam = smoothFollow(this.cam, goal, display.cameraSmoothing, deltaMs);
     } else {
       this.zoomGoal = this.baseZoom;
@@ -497,18 +513,30 @@ export class BattleScene extends Phaser.Scene {
     this.zoomNow =
       this.zoomNow <= 0 ? this.zoomGoal : this.zoomNow + (this.zoomGoal - this.zoomNow) * ease;
     if (Math.abs(cam.zoom - this.zoomNow) > 1e-4) cam.setZoom(this.zoomNow);
+    // ([D263]) At the map's bottom edge there's room below for the bottom row of buttons.
+    // ([D261]) Aiming a throw, it looks past every edge, so all of the range is on screen.
+    const { width, height } = this.world.map;
+    const throwing = target ? (this.source.cameraHint?.()?.fitRange ?? 0) : 0;
+    this.edgePad += (throwing - this.edgePad) * ease;
+    const pad = this.edgePad;
+    const below = Math.max(pad, this.bottomRow() / this.zoomNow);
+    cam.setBounds(-pad, -pad, width + 2 * pad, height + pad + below);
     cam.centerOn(this.cam.x, this.cam.y);
     this.simFrameMs = ema(this.simFrameMs, simThisFrame, 0.05);
     const frozen = driver?.ended ?? false;
-    const emoteUi = this.services.emoteUi;
-    if (emoteUi) {
-      emoteUi.setAvailable(
-        !frozen &&
-          !this.pauseModel.holding &&
-          (driver?.willHonorInput ?? true) &&
-          this.view.soldiers.some((s) => s.id === this.liveId && s.alive),
-      );
+    const me = this.view.soldiers.find((s) => s.id === this.liveId && s.alive);
+    const inControl =
+      !!me && !frozen && !this.pauseModel.holding && (driver?.willHonorInput ?? true);
+    this.services.chat?.setAvailable(inControl);
+    if (this.services.chat?.around) {
+      const at = this.liveOnScreen();
+      if (at) this.services.chat.follow(at);
     }
+    const near =
+      inControl && !driver?.drivenInput
+        ? nearestInReach(me, this.view.levers, this.world.tuning.interact.reach)
+        : null;
+    this.services.interactHint?.update(near && this.worldToScreen(near.x, near.y));
     const r0 = performance.now();
     const pilot = driver?.drivenInput;
     const pointer = pilot ? (driver?.drivenPointer ?? null) : this.source.pointerWorld();
@@ -518,6 +546,7 @@ export class BattleScene extends Phaser.Scene {
       liveId: this.liveId,
       pointer: frozen ? null : pointer,
       scarTick: this.view.tick,
+      throwing: frozen || pilot ? null : this.throwLook(),
       arriving: this.arrivingEye(driver),
     });
     this.drawScope(frozen ? null : pointer);
@@ -544,7 +573,11 @@ export class BattleScene extends Phaser.Scene {
       const liveView = this.view.soldiers.find((s) => s.id === this.liveId);
       hud.loadout.update(
         liveView?.loadout,
-        liveView ? liveView.hp / Math.max(1, liveView.maxHp) : 1,
+        liveView && {
+          name: identityVars(identityOf(liveView)).full!,
+          hp: liveView.hp,
+          hpFraction: hpFraction(liveView.hp, liveView.maxHp),
+        },
       );
     }
     if (driver) {
@@ -631,7 +664,8 @@ export class BattleScene extends Phaser.Scene {
     this.services.hud.setVisible(false);
     this.services.hud.loadout.update(undefined);
     this.services.pauseUi?.setAvailable(false);
-    this.services.emoteUi?.setAvailable(false);
+    this.services.chat?.setAvailable(false);
+    this.services.interactHint?.update(null);
     this.services.partyUi?.setAvailable(!!this.session.partyMenu);
     this.worldRenderer.speech.resetEmotes();
     this.services.countdown.update(null);
@@ -726,10 +760,45 @@ export class BattleScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const rect = this.game.canvas.getBoundingClientRect();
     const k = rect.width / this.scale.width;
+    // Not `cam.midPoint`: until the camera draws, that ignores the map's edges.
+    const midX = (cam.useBounds ? cam.clampX(cam.scrollX) : cam.scrollX) + cam.width / 2;
+    const midY = (cam.useBounds ? cam.clampY(cam.scrollY) : cam.scrollY) + cam.height / 2;
     return {
-      x: rect.left + ((x - cam.midPoint.x) * cam.zoom + this.scale.width / 2) * k,
-      y: rect.top + ((y - cam.midPoint.y) * cam.zoom + this.scale.height / 2) * k,
+      x: rect.left + ((x - midX) * cam.zoom + this.scale.width / 2) * k,
+      y: rect.top + ((y - midY) * cam.zoom + this.scale.height / 2) * k,
     };
+  }
+
+  /** Where the live soldier is on screen (px). */
+  private liveOnScreen(): { x: number; y: number } | null {
+    const at = this.worldRenderer.soldierRenderPos(this.liveId, 1);
+    return at && this.worldToScreen(at.x, at.y);
+  }
+
+  /** ([D263]) The strip at the bottom of the view that the buttons take (canvas px). */
+  private bottomRow(): number {
+    const { height } = this.cameras.main;
+    const rs = this.services.renderScale?.() ?? 1;
+    return Math.min(CAMERA.bottomRowPx * rs, CAMERA.bottomRowShare * height);
+  }
+
+  /** ([D263]) Moves the camera's goal down if the soldier would sit under the bottom row. */
+  private aboveBottomRow(goal: Vec2, me: Vec2): Vec2 {
+    const live = this.view.soldiers.find((s) => s.id === this.liveId);
+    // A scope may leave the shooter behind.
+    if (live?.steady && live.roleId && !classLook(live.roleId).keepInView) return goal;
+    const below = (this.cameras.main.height / 2 - this.bottomRow()) / (this.zoomGoal || 1);
+    return { x: goal.x, y: Math.max(goal.y, me.y - below) };
+  }
+
+  /** ([D261]) The throw being aimed, to draw. */
+  private throwLook(): RenderFrame['throwing'] {
+    const weapon = this.source.aimingThrow?.() ?? null;
+    if (!weapon) return null;
+    const { grenade, molotov } = this.world.tuning;
+    return weapon === 'grenade'
+      ? { range: grenade.maxRange, blast: grenade.blastRadius }
+      : { range: molotov.maxRange, blast: molotov.globTo };
   }
 
   /** The camera's zoom limits in respawn mode: the whole map in view … close up. */
@@ -1067,14 +1136,5 @@ export class BattleScene extends Phaser.Scene {
     } else if (c.type === 'liveDamaged' && display.incomingFire) {
       hud.flashDamage(Math.min(1, 0.4 + c.amount / 40));
     }
-  }
-}
-
-/** `localStorage` if the browser lets us (private windows and blocked storage throw). */
-function safeLocalStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
   }
 }
