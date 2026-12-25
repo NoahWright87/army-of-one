@@ -32,9 +32,9 @@ the very roads the landing needed. So one map holds the beach, the drop and the 
   | Each landing beach, side to side | 900 m | 73 m (both: 145 m) |
   | Sand to cross, by the tide | next to nothing to 730 m | 37 m |
   | Flooded belt | 1.5–3 km | 58 m |
-  | Beach to Sainte-Marie-du-Mont | 5 km | 180 m |
+  | Beach to Sainte-Marie-du-Mont | 5 km | 220 m |
 
-  So the sand is a tenth to a twentieth of the real thing and the way inland nearer a thirtieth. A
+  So the beaches are about a twelfth of their real width and the way inland about a twentieth. A
   machine gun here reaches about 26 m, not hundreds: 37 m of sand is as deep as the bunkers can
   cover. The fights are 50 m or more apart, out of sight and mostly out of earshot of each other.
 - **The sea wall** was masonry and concrete; it is sandbags here, with oil drums behind it, so that a
