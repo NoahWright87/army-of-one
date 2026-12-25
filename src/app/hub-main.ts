@@ -23,6 +23,7 @@ import { rosterKey } from '../content/loadouts';
 import { isRoleId, roleDef, rosterOf } from '../content/roles';
 import { openLoadouts } from '../ui/loadout/loadout-screen';
 import { readLoadouts, writeLoadouts } from './loadout-storage';
+import { suppliers } from '../content/suppliers';
 import type { SignDef } from '../content/sign-styles';
 import { str, strDynamic } from '../content/strings';
 import type { Tuning } from '../content/tuning';
@@ -211,6 +212,25 @@ export function startHub(deps: HubDeps): void {
     const id = def.id as HubSignId;
     const library = readLibrary(storage());
     switch (id) {
+      case 'suppliers': {
+        const artists = Object.values(suppliers);
+        return {
+          text: [
+            '[gold]' + str('hub.sign.suppliers') + '[/]',
+            '[small]' +
+              artists.map((a) => a.name + ' · ' + a.work).join('\n') +
+              '\n' +
+              str('hub.sign.support') +
+              '[/]',
+          ].join('\n'),
+          buttons: artists.map((a) => ({
+            label: a.name,
+            run: () => {
+              window.open(a.url, '_blank', 'noopener,noreferrer');
+            },
+          })),
+        };
+      }
       case 'skirmish':
         return {
           text: skirmish

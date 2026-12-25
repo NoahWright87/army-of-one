@@ -243,6 +243,7 @@ export const HUB_EXITS: readonly { id: HubExitId; gateId: string; zone: Rect }[]
 
 export type HubSignId =
   | 'welcome'
+  | 'suppliers'
   | 'skirmish'
   | 'skirmishTv'
   | 'campaign'
@@ -256,6 +257,15 @@ export type HubSignId =
   | 'arrivals';
 
 export const HUB_SIGNS: readonly (SignDef & { id: HubSignId })[] = [
+  {
+    id: 'suppliers',
+    x: 1490,
+    y: 1030,
+    kind: 'wood',
+    textKey: 'hub.sign.suppliers',
+    radius: 90,
+    size: 60,
+  },
   { id: 'training', x: 900, y: 1040, kind: 'clipboard', textKey: 'hub.sign.training', size: 44 },
   { id: 'welcome', x: 1200, y: 810, kind: 'wood', textKey: 'hub.sign.welcome', size: 48 },
   { id: 'skirmish', x: 440, y: 380, kind: 'clipboard', textKey: 'hub.sign.skirmish', size: 48 },
@@ -299,6 +309,7 @@ export const HUB_LABELS: readonly { key: StringKey; x: number; y: number; big?: 
   { key: 'hub.label.war', x: 1540, y: 840 },
   { key: 'hub.label.wallWalk', x: 1450, y: 765 },
   { key: 'hub.label.tower', x: 1200, y: 1305 },
+  { key: 'hub.sign.suppliers', x: 1490, y: 1090 },
   { key: 'hub.label.range', x: 1200, y: 1110 },
   { key: 'hub.label.arrivalBeach', x: 960, y: 2100 },
   { key: 'hub.label.arrivalField', x: 1200, y: 2100 },
