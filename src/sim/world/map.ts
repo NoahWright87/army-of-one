@@ -77,6 +77,8 @@ export interface CapturePointDef {
   position: Vec2;
   /** Destroying every listed turret secures this point. */
   antiAirTurrets?: readonly string[];
+  /** With `antiAirTurrets`: the label until it's done (strings.ts; default 'Destroy AA guns'). */
+  taskKey?: string;
   /** Overrides `tuning.capture.radius`. */
   radius?: number;
   /** Default 'enemy'. */
@@ -104,6 +106,8 @@ export interface TurretDef {
   position: Vec2;
   /** Initial aim, radians. */
   facing: number;
+  /** ([D255]) What it is, drawn instead of the plain gun and turned to its aim. Looks only. */
+  prop?: PropKey;
 }
 
 /** A proximity mine ([D15]). Stats come from `tuning.mine`. */

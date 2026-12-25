@@ -170,6 +170,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
 - Missions: mission-03 "Breach" (PHASE06-a) is the default mission ([D31]) and the template
   for new ones: mostly vertical, one direction, contact within seconds. mission-04 "Compound"
   (PHASE07-c, `?mission=mission-04`) is the indoor cover proof of concept ([D38]).
+  Normandy ([D255], `?mission=normandy&go=1`, `src/content/maps/normandy.ts`) is the first mission from a
+  real battle: `docs/history/normandy.md` has the sources, the liberties taken and how to do another.
+  `TurretDef.prop` gives a gun a picture of its own.
   mission-01/02 were removed; `?mission=` with any other id (or an old remembered pick) falls
   back to Breach, and old saves for removed missions are ignored. The title-screen picker only
   shows with more than one mission.

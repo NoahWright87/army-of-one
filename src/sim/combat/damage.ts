@@ -184,6 +184,9 @@ export function damageTurret(world: World, index: number, amount: number, by: st
   if (t.hp === 0) {
     t.mode = 'destroyed';
     t.targetId = null;
+    if (world.map.capturePoints?.some((c) => c.objective && c.antiAirTurrets?.includes(t.id))) {
+      t.destroyedBy = by;
+    }
     emit(world, { kind: 'hazardDestroyed', tick: world.state.tick, id: t.id, by });
   }
 }

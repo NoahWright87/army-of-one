@@ -1441,6 +1441,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   every soldier of ours (echoes too) and not worked up by a noise, they walk their rounds: no
   looking, no thinking, no covering fire. They still go round mines and fire. It goes by where our
   soldiers are, never by the camera, so replays agree.
+- **[D255] Missions modelled on real battles, Normandy first.** (Owner, 2026-12.) Laid out from
+  historical maps and records: broadly accurate, not exact, and smaller (two or three bunkers for
+  six). Normandy has a beach under machine-gun and mortar fire with tank traps for cover, a very
+  scattered paradrop behind the lines, trenches and anti-aircraft guns to destroy, and a road that
+  lets vehicles in, up to where the battle ended. Missing art is a placeholder. If it works, more
+  famous battles follow. What is real and what isn't: `docs/history/normandy.md`.
 
 ## Platform & process
 
@@ -1541,6 +1547,13 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
   play with more cover than before: is the difficulty still right?
   (6) Enemies now see out of and into buildings by the same rule ([D253]).
+- **[Q82] Normandy: first guesses ([D255]).** (1) It is Utah Beach, because the paratroopers dropped
+  right behind it, though Omaha is the famous slaughter; the fire is turned up towards Omaha's.
+  (2) All four objectives are needed, in any order: flak, Exit 2, the Brécourt battery,
+  Sainte-Marie-du-Mont. Strongpoint WN5 isn't one, but it opens the causeway and lets tanks in.
+  (3) The flak and howitzers behave like ordinary gun turrets: should the howitzers shell the beach
+  until they're silenced? (4) The blown culvert is a ford: should an Engineer bridge it? (5) With 30
+  soldiers on the beach a battle tick costs about 2.5 times Mission 5's.
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.
