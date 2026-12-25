@@ -1,5 +1,6 @@
 /** Pure HUD logic: turns a WorldView into the strings/numbers the HUD shows. */
 import { str, strDynamic } from '../../content/strings';
+import { parseWorldMissionId } from '../../gen/mission-id';
 import { formatBattleTime } from '../../sim/core/time';
 import { formatMoney } from '../../timeline/economy';
 import type { CapturePointView, ObjectiveView, SoldierView, WorldView } from '../../sim/view';
@@ -42,10 +43,6 @@ export function enemiesLeft(view: WorldView): number | null {
 
 export interface HudModel {
   clock: string;
-  soldierLabel: string;
-  hpText: string;
-  /** 0..1 for the HP bar. */
-  hpFraction: number;
   status: HudStatus;
   objective: string;
   /**
@@ -68,17 +65,15 @@ export interface HudMoney {
   rate: number;
 }
 
-export function formatHp(hp: number, maxHp: number): string {
-  return `${Math.max(0, Math.ceil(hp))} / ${maxHp}`;
-}
-
 export function hpFraction(hp: number, maxHp: number): number {
   if (maxHp <= 0) return 0;
   return Math.max(0, Math.min(1, hp / maxHp));
 }
 
-export function soldierLabel(ordinal: number): string {
-  return str('hud.soldier', { n: ordinal });
+/** ([D263]) Which level this is, for under the minimap: the campaign map's number, or its name. */
+export function levelLabel(mission: { id: string; nameKey: string }): string {
+  const w = parseWorldMissionId(mission.id);
+  return w ? str('hud.level', { n: w.level + 1 }) : strDynamic(mission.nameKey);
 }
 
 export function objectiveText(
@@ -119,9 +114,6 @@ export function buildHudModel(
   const complete = view.missionComplete !== null;
   return {
     clock: formatBattleTime(view.tick),
-    soldierLabel: s ? soldierLabel(s.ordinal) : '',
-    hpText: s ? (s.alive ? formatHp(s.hp, s.maxHp) : str('hud.kia')) : '',
-    hpFraction: s && s.alive ? hpFraction(s.hp, s.maxHp) : 0,
     status: soldierStatus(s),
     objective: objectiveText(view.objectives, complete, view.capturePoints),
     flags: flagIcons(view.capturePoints),

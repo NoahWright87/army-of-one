@@ -3,6 +3,7 @@ import { TWIN } from '../../content/touch';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import type { TouchControls } from '../../ui/touch/touch-controls';
 import type { WorldView } from '../../sim/view';
+import { PressLatch } from './input-math';
 import { TouchInput } from './touch-input';
 
 function fakeControls() {
@@ -12,8 +13,8 @@ function fakeControls() {
     tap: null as { x: number; y: number } | null,
     fireHeld: false,
     sprintHeld: false,
-    interactLatch: { consume: () => false },
-    setInteractVisible: () => {},
+    stanceTapLatch: new PressLatch(),
+    setStanceCue: () => {},
   };
 }
 
@@ -61,7 +62,7 @@ describe('walking while braced on touch ([D160])', () => {
     soldiers: [{ id: 's', role: 'live', alive: true, loadout: { stance: 'braced' } }],
     levers: [],
   } as unknown as WorldView;
-  const walk = (twin: boolean, walksOff: boolean, tilt = 1) => {
+  const walk = (twin: boolean, tilt = 1) => {
     const c = {
       ...fakeControls(),
       move: { x: tilt, y: 0 },
@@ -69,7 +70,6 @@ describe('walking while braced on touch ([D160])', () => {
       throwDrag: null,
       scopeLatch: { consume: () => false },
       aimTapLatch: { consume: () => false },
-      setAimOnly: () => {},
       setAimFiring: () => {},
       setThrowables: () => {},
       setThrowCooldown: () => {},
@@ -78,30 +78,56 @@ describe('walking while braced on touch ([D160])', () => {
     const input = new TouchInput(c as unknown as TouchControls, {
       tuning: DEFAULT_TUNING,
       twin,
-      walksOff: () => walksOff,
     });
     input.observe(braced);
     return input.read({ x: 0, y: 0 });
   };
 
-  it.each([true, false])(
-    'auto stance and the HQ: the stick walks off (twin sticks: %s)',
-    (twin) => {
-      expect(walk(twin, true).move).toEqual({ x: 1, y: 0 });
-    },
-  );
-
-  it('twin sticks: a real push walks off a chosen stance too', () => {
-    expect(walk(true, false).move).toEqual({ x: 1, y: 0 });
+  it.each([true, false])('a real push walks off it (twin sticks: %s)', (twin) => {
+    expect(walk(twin).move).toEqual({ x: 1, y: 0 });
   });
 
-  it.each([true, false])('a slight tilt neither walks nor turns you (auto or HQ: %s)', (off) => {
-    const input = walk(true, off, TWIN.walkOffTilt - 0.05);
+  it.each([true, false])('a slight tilt neither walks nor turns you (twin sticks: %s)', (twin) => {
+    const input = walk(twin, TWIN.walkOffTilt - 0.05);
     expect(input.move).toEqual({ x: 0, y: 0 });
     expect(input.aim).toBeCloseTo(-Math.PI / 2); // where it was
   });
+});
 
-  it('one-finger aiming: a chosen stance holds until its icon is pressed', () => {
-    expect(walk(false, false).move).toEqual({ x: 0, y: 0 });
+describe('a tap on the move stick ([D260])', () => {
+  const tap = (loadout: Record<string, unknown>) => {
+    const cues: unknown[] = [];
+    const c = { ...fakeControls(), setStanceCue: (cue: unknown) => cues.push(cue) };
+    const input = new TouchInput(c as unknown as TouchControls, { tuning: DEFAULT_TUNING });
+    input.observe({
+      soldiers: [{ id: 's', role: 'live', alive: true, loadout }],
+      levers: [],
+    } as unknown as WorldView);
+    c.stanceTapLatch.press();
+    const first = !!input.read({ x: 0, y: 0 }).stance;
+    return { first, again: !!input.read({ x: 0, y: 0 }).stance, cue: cues[0] };
+  };
+  const ready = { stance: 'standing', stanceEnabled: true };
+
+  it('takes the cover in reach (the knob says so), once', () => {
+    expect(tap({ ...ready, canStance: true, coverNear: true })).toEqual({
+      first: true,
+      again: false,
+      cue: 'cover',
+    });
+  });
+
+  it('stands back up', () => {
+    expect(tap({ ...ready, stance: 'braced', canStance: true, coverNear: true })).toMatchObject({
+      first: true,
+      cue: 'steady',
+    });
+  });
+
+  it('does nothing when there is nothing to do', () => {
+    expect(tap({ ...ready, canStance: false, coverNear: false })).toMatchObject({
+      first: false,
+      cue: null,
+    });
   });
 });

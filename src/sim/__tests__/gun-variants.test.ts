@@ -173,7 +173,7 @@ describe('gun variants ([D233])', () => {
 });
 
 describe('Molotovs as gear ([D234])', () => {
-  it('and frags each have their own cooldown; the gun stays ready', () => {
+  it('and frags each have their own cooldown; the gun waits ([D261])', () => {
     const w = world(arena());
     const id = soldierAt(
       w,
@@ -182,7 +182,7 @@ describe('Molotovs as gear ([D234])', () => {
     );
     const both = run(w, 3, { [id]: fire({ frag: true, molotov: true, aimDistance: 200 }) });
     expect(ofKind(both, 'grenadeThrown').map((e) => !!e.molotov)).toEqual([false, true]);
-    expect(ofKind(both, 'shotFired')).toHaveLength(1);
+    expect(ofKind(both, 'shotFired')).toHaveLength(0);
     const lo = getView(w, id).soldiers[0]!.loadout!;
     expect(lo.frag).toBeGreaterThan(0.9);
     expect(lo.molotov).toBeGreaterThan(0.9);
