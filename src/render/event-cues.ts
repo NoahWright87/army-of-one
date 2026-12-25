@@ -323,6 +323,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         sound('sfx_gate', ctx.positionOf(e.id), 0.9);
         break;
       case 'soldierSpawned':
+      case 'reinforced':
         break;
     }
   }

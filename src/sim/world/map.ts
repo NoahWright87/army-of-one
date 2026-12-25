@@ -40,8 +40,10 @@ export interface SpawnPointDef {
   arrival?: SpawnArrival;
 }
 
-/** (PHASE25, [D210]) The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat). */
-export type ArrivalKind = 'parachute' | 'run' | 'road' | 'beach';
+/** (PHASE25, [D210]) The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat);
+ * ([D257]) glider: many seats, foot soldiers only, and it stays where it slides to a stop.
+ */
+export type ArrivalKind = 'parachute' | 'run' | 'road' | 'beach' | 'glider';
 
 /** (PHASE25) An entrance's arrival settings. Times in seconds, lengths in world units. */
 export interface SpawnArrival {
@@ -248,7 +250,17 @@ export type WeatherKind = Weather['kind'];
 export interface SquadDef {
   id: string;
   members: { role?: RoleId; position: Vec2; facing?: number }[];
-  order: { kind: 'guard' } | { kind: 'patrol'; route: Vec2[] };
+  /**
+   * ([D258]) `advance`: along the route once, fighting on the way, then it guards the end. It never
+   * sleeps on the march, so it comes whoever is near. Keep waypoints under 1000 units apart.
+   */
+  order: { kind: 'guard' } | { kind: 'patrol'; route: Vec2[] } | { kind: 'advance'; route: Vec2[] };
+  /**
+   * ([D258]) Not on the map at first: it appears when a trigger calls it (`MapTrigger.reinforce`).
+   */
+  reserve?: true;
+  /** ([D258]) Every member must die for the mission to be won (icons on the HUD once it's here). */
+  objective?: true;
   /** Retreat / regroup point (default: where the squad starts). */
   fallback?: Vec2;
   /** Hold (and retake) this capture point. */
@@ -375,7 +387,7 @@ export interface MapDef {
   triggers?: MapTrigger[];
 }
 
-/** (PHASE18) "When this happens, open that gate." */
+/** (PHASE18) "When this happens, open that gate." ([D258]) Or: "that reserve squad arrives." */
 export interface MapTrigger {
   id: string;
   when:
@@ -383,8 +395,10 @@ export interface MapTrigger {
     | { destroyed: readonly string[] }
     /** Every soldier of the squad (or of all these squads) is dead. */
     | { squadDead: string | readonly string[] };
-  openGate: string;
-  /** Opens this many seconds after the condition is first met (default at once). */
+  openGate?: string;
+  /** ([D258]) The `reserve` squad that arrives. */
+  reinforce?: string;
+  /** Happens this many seconds after the condition is first met (default at once). */
   delaySeconds?: number;
 }
 
@@ -439,6 +453,17 @@ export function validateMap(map: MapDef): void {
     if (sp.kind !== 'capture') continue;
     if (!(map.capturePoints ?? []).some((c) => c.id === sp.capturePointId)) {
       throw new Error(`${map.id}: capture spawn ${sp.id} needs a known capturePointId`);
+    }
+  }
+  const called = new Set((map.triggers ?? []).flatMap((t) => t.reinforce ?? []));
+  for (const id of called) {
+    if (!(map.squads ?? []).some((q) => q.id === id && q.reserve)) {
+      throw new Error(`${map.id}: a trigger calls ${id}, which is not a reserve squad`);
+    }
+  }
+  for (const q of map.squads ?? []) {
+    if (q.reserve && !called.has(q.id)) {
+      throw new Error(`${map.id}: nothing calls reserve squad ${q.id}`);
     }
   }
   for (const cp of map.capturePoints ?? []) {

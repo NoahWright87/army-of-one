@@ -193,7 +193,8 @@ export function stepCapturePoints(world: World): void {
 }
 
 /**
- * Every objective done: all destroy targets destroyed and every flag point ours ([D17]).
+ * Every objective done: all destroy targets destroyed, every flag point ours ([D17]) and every
+ * `objective` squad come and gone ([D258]; not with enemies off: then there are none).
  * A map with no objectives at all never completes.
  */
 export function allObjectivesDone(world: World): boolean {
@@ -202,8 +203,13 @@ export function allObjectivesDone(world: World): boolean {
   // (PHASE18) Practice targets never count.
   const defs = world.map.objectives ?? [];
   const real = st.objectives.filter((_, i) => !defs[i]?.target);
-  if (real.length === 0 && flags.length === 0) return false;
+  const hunted = world.tuning.ai.enabled ? (world.map.squads ?? []).filter((q) => q.objective) : [];
+  if (real.length === 0 && flags.length === 0 && hunted.length === 0) return false;
   if (!real.every((o) => o.destroyed)) return false;
+  for (const q of hunted) {
+    const here = st.soldiers.filter((s) => s.spawnPointId === q.id);
+    if (here.length < q.members.length || here.some((s) => s.alive)) return false;
+  }
   const ours = (id: string) => st.capturePoints.find((c) => c.id === id)?.stage === 'ours';
   // (PHASE16) Grouped flags need only so many of the group ([D129]); the rest, every one.
   const groups = world.map.objectiveGroups ?? {};

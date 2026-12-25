@@ -238,7 +238,11 @@ const PATH_MAX_LENGTH = 1100;
 /** After being overwhelmed, keeps regrouping this long before re-engaging. */
 const SHAKEN_SECONDS = 4;
 
-/** Spawns every squad's members as enemy soldiers ("E1", "E2", … in map order). */
+/**
+ * Spawns every squad's members as enemy soldiers ("E1", "E2", … in map order), except reserves;
+ * with `only`, that reserve squad's. Reserves' ids are set aside from the start, so everyone's id
+ * is the same whether and whenever they come ([D258]).
+ */
 export function spawnSquads(
   world: World,
   create: (opts: {
@@ -248,12 +252,14 @@ export function spawnSquads(
     position: Vec2;
     facing: number;
   }) => SoldierState,
+  only?: string,
 ): void {
   if (!world.tuning.ai.enabled) return;
-  let n = world.state.ids['E'] ?? 0;
+  let n = 0;
   for (const sq of world.map.squads ?? []) {
     for (const m of sq.members) {
       n += 1;
+      if (only === undefined ? sq.reserve : sq.id !== only) continue;
       const facing = m.facing ?? Math.PI / 2;
       const s = create({
         id: `E${n}`,
@@ -269,7 +275,7 @@ export function spawnSquads(
         homeFacing: facing,
         awake: false,
         nextThink: 0,
-        behavior: sq.rally?.length ? 'roam' : sq.order.kind === 'patrol' ? 'patrol' : 'hold',
+        behavior: sq.rally?.length ? 'roam' : sq.order.kind !== 'guard' ? 'patrol' : 'hold',
         behaviorSince: 0,
         targetId: null,
         lastSeen: null,
@@ -289,7 +295,7 @@ export function spawnSquads(
       };
     }
   }
-  world.state.ids['E'] = n;
+  world.state.ids['E'] = Math.max(n, world.state.ids['E'] ?? 0);
 }
 
 /** Stable per-soldier offset in [0, n). */
@@ -382,6 +388,10 @@ export function stepAi(
   return out;
 }
 
+function routeOf(squad: SquadDef | undefined): readonly Vec2[] {
+  return squad && squad.order.kind !== 'guard' ? squad.order.route : [];
+}
+
 function updateDormancy(
   world: World,
   s: SoldierState,
@@ -394,7 +404,9 @@ function updateDormancy(
   const r = ai.awake ? t.sleepRadius : t.wakeRadius;
   const r2 = r * r;
   const zone = squadById(world, ai.origSquad ?? ai.squad)?.fireZone;
-  const near = ours.some((o) => distanceSq(o, s) <= r2 || (zone && rectContains(zone, o)));
+  const near =
+    squadOf(world, ai)?.order.kind === 'advance' ||
+    ours.some((o) => distanceSq(o, s) <= r2 || (zone && rectContains(zone, o)));
   // (PHASE21) Heard something and still worked up: it doesn't go back to sleep yet.
   const worked =
     ai.awake && heatNow(world, ai.heat, world.state.tick) > world.tuning.senses.heat.sleepBelow;
@@ -662,12 +674,15 @@ function think(
   // squad's, all its rally points.
   const posts: readonly Vec2[] = squad?.rally?.length
     ? squad.rally
-    : squad?.order.kind === 'patrol' && squad.order.route.length > 0
-      ? squad.order.route
+    : routeOf(squad).length > 0
+      ? routeOf(squad)
       : [ai.home];
   const tacC = tacticsOf(world, s)?.chase;
   const lent = tacC ? borrowedRally(world, s, ai, posts, prof.leash, !!p.targetPos, tacC) : null;
+  // ([D258]) An advance is on its way somewhere: no post to stay near, and it never turns back.
+  const marching = squad?.order.kind === 'advance';
   const leashOk = (pt: Vec2) =>
+    (marching && !p.targetPos) ||
     posts.some((h) => distance(pt, h) <= prof.leash + 1) ||
     !!lent?.some((h) => distance(pt, h) <= prof.leash + 1);
   // (2026-12, [D199]) A chase goes this far from home at most.
@@ -732,13 +747,13 @@ function think(
     retreatHp *= pilot.retreatHpScale;
     bravery *= pilot.braveryScale;
   }
-  if (p.danger > bravery) ai.shakenUntil = tick + secondsToTicks(SHAKEN_SECONDS);
+  if (p.danger > bravery && !marching) ai.shakenUntil = tick + secondsToTicks(SHAKEN_SECONDS);
   const shaken = (ai.shakenUntil ?? -1) > tick;
   // (PHASE13) No yo-yo: after being shaken it stays cautious a while (no advancing), and once
   // badly hurt it's wounded for good: it falls back once, then fights from there.
   const cautious =
     ai.shakenUntil !== undefined && tick < ai.shakenUntil + secondsToTicks(t.cautiousSeconds);
-  if (hpFrac < retreatHp) {
+  if (hpFrac < retreatHp && !marching) {
     ai.wounded = true;
     if (waypoint && !p.targetPos && !underFire) ai.fellBack = true;
   }
@@ -1019,7 +1034,7 @@ function think(
       scores.hold = Math.max(scores.hold, 0.45);
     }
   }
-  if (squad?.order.kind === 'patrol' && !p.targetPos) scores.patrol = 0.2;
+  if (squad && squad.order.kind !== 'guard' && !p.targetPos) scores.patrol = 0.2;
   if ((squad?.rally?.length || lent) && !p.targetPos) scores.roam = 0.25;
   // Campaign lives can lead the next reinforcement into the fight, especially with a shield.
   if (assault && !ai.wounded && p.targetPos && threatD > range * preferredRange) {
@@ -1177,11 +1192,16 @@ function think(
       break;
     }
     case 'patrol': {
-      const route = squad?.order.kind === 'patrol' ? squad.order.route : [];
+      const route = routeOf(squad);
+      const once = squad?.order.kind === 'advance';
       if (route.length > 0) {
         let pt = route[ai.patrolIdx % route.length]!;
-        if (distance(s, pt) < arriveRadius(s, 24)) {
-          ai.patrolIdx = (ai.patrolIdx + 1) % route.length;
+        if (distance(s, pt) < arriveRadius(s, once ? 60 : 24)) {
+          // It fights from as far as it got, not from where it set out.
+          if (once) ai.home = { ...pt };
+          ai.patrolIdx = once
+            ? Math.min(ai.patrolIdx + 1, route.length - 1)
+            : (ai.patrolIdx + 1) % route.length;
           pt = route[ai.patrolIdx]!;
         }
         dest = pt;
@@ -1248,7 +1268,7 @@ function think(
     : Infinity;
   ai.courage = brave ? courage : undefined;
   const hotHere = brave ? dangerNear(world, teamOf(s), s) : 0;
-  const afraid = brave && hotHere > courage && best !== 'evade';
+  const afraid = brave && !marching && hotHere > courage && best !== 'evade';
   ai.hunkered = false;
   ai.sprintSafe = false;
   // Short guns (a Shotgunner, an SMG) close in and fall back the old way: spots cost them fights.
@@ -1360,7 +1380,13 @@ function think(
     } else delete ai.spot;
   } else if (ai.spot) delete ai.spot;
   if (tac?.potShots) dest = potShot(world, s, ai, p, best, dest, covered, range, tac);
-  setDest(world, s, ai, dest, waypoint !== undefined && dest === waypoint);
+  setDest(
+    world,
+    s,
+    ai,
+    dest,
+    (waypoint !== undefined && dest === waypoint) || (marching && best === 'patrol'),
+  );
 }
 
 /** Drive the normal live-input stream with the combat brain and private, unrecorded AI memory. */
@@ -2177,6 +2203,7 @@ function checkRouts(world: World): void {
   const strength = squads.map((sq) => ({ sq, ...squadStrength(world, sq) }));
   for (const r of strength) {
     const stay = r.alive.filter((o) => o.ai!.squad === r.sq.id);
+    if (r.sq.order.kind === 'advance') continue; // ([D258]) it comes on, down to the last
     if (stay.length === 0 || r.strength >= t.routStrength) continue;
     const at = centroid(stay);
     let best: { sq: SquadDef; where: Vec2 } | null = null;

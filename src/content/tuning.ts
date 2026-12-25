@@ -2990,6 +2990,8 @@ export const CAMPAIGN_CAMERA = {
 export const ARRIVAL = {
   truckSeats: 4, // TUNE [D212]
   boatSeats: 6, // TUNE [D212]
+  gliderSeats: 28, // TUNE [D257]: a Horsa's
+  gliderRank: 8, // TUNE [D257]: how many places by its door, two by two
   vehicleGapSeconds: 2, // TUNE [D211] default gap between trucks, boats and vehicles
   disembarkSeconds: 0.5, // TUNE [D211] default gap between soldiers getting off one ride
   parachuteRadiusM: 2.5, // TUNE [D213] default drop circle
@@ -3015,6 +3017,10 @@ export const ENTRANCE = {
   boatLength: 240,
   truckJumpHeight: 14,
   truckLength: 220,
+  gliderLength: 600, // [D257] about two thirds of a Horsa's 20 m
+  gliderTouchdown: 0.8, // share of its way in the air; the rest it slides
+  gliderHeight: 260, // how far off its shadow falls when it comes into view
+  gliderZoom: 0.35, // and how much bigger it looks up there
   roadWidth: 120,
   vehicleArtScale: 2.25,
   passengerSpacing: 42,

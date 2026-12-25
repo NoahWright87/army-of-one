@@ -263,6 +263,14 @@ export const IMAGE_ASSETS = {
     'Landing craft used for beach reinforcements.',
     'Directly overhead painted landing craft with an open well and a bow ramp.',
   ),
+  arrival_glider: img(
+    'arrival_glider',
+    300,
+    380,
+    'Assault glider that brings a platoon in and stays where it lands ([D257]).',
+    `${TOPDOWN}. Airspeed Horsa glider seen from straight above, nose to the right: long round plywood fuselage, very wide straight wings, tailplane, olive and dark earth paint with black and white invasion stripes, a little battered from landing. 300×380, transparent.`,
+    300,
+  ),
   parachute_open: img(
     'parachute_open',
     192,

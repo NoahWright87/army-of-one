@@ -22,6 +22,7 @@ import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weap
 import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { meters } from '../content/units';
+import { ridesThatStay } from '../render/recorded-arrivals';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BattleScene } from '../render/phaser/battle-scene';
 import { tapeMoments } from '../render/fog/fog-model';
@@ -1426,6 +1427,7 @@ async function startGame(): Promise<void> {
         rate: died !== null ? 0.25 : 0,
         frontier: () => tape.end ?? end,
         snapCamera: openingCamera && died === null,
+        rides: () => ridesThatStay(MISSION, controller.mission.soldiers),
       });
       // A fresh mission opens on the suggested spawn's card: the winning move is one tap away.
       overlay.attach(controls, died === null);

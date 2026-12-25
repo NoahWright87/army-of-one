@@ -27,7 +27,7 @@ import { SCOPE_LOOK, SCOPE_RADIUS } from '../../content/touch';
 import { tapeMoments } from '../fog/fog-model';
 import { WorldRenderer, type RenderFrame } from './world-renderer';
 import { ArrivalSprites } from './arrival-sprites';
-import { arrivalPose, spawnAt, ticketPose } from '../run-in';
+import { arrivalPose, spawnAt, ticketPose, type RideView } from '../run-in';
 import { arrivalSpot } from '../../sim/world/arrivals';
 import type { SpawnPointDef } from '../../sim/world/map';
 import type { Vec2 } from '../../sim/core/vec';
@@ -122,6 +122,7 @@ export class BattleScene extends Phaser.Scene {
     goal: { x: number; y: number; zoom: number };
     drag: { x: number; y: number } | null;
     pinch: number | null;
+    rides: () => readonly RideView[];
   } | null = null;
 
   constructor(private readonly services: SceneServices) {
@@ -645,6 +646,8 @@ export class BattleScene extends Phaser.Scene {
     rate: number;
     frontier: () => number;
     snapCamera?: boolean;
+    /** ([D257]) Gliders that came in and stayed. */
+    rides?: () => readonly RideView[];
   }): TimeControls {
     const tape = o.tape;
     // Here the tape is whole: deploying cuts it at the new soldier's start.
@@ -660,6 +663,7 @@ export class BattleScene extends Phaser.Scene {
       goal: { x: this.cam.x, y: this.cam.y, zoom: this.zoomNow || this.baseZoom || 1 },
       drag: null,
       pinch: null,
+      rides: o.rides ?? (() => []),
     };
     this.services.hud.setVisible(false);
     this.services.hud.loadout.update(undefined);
@@ -900,6 +904,9 @@ export class BattleScene extends Phaser.Scene {
       scarTick: t,
       picking: true,
     });
+    this.runners?.begin();
+    this.runners?.rides(rs.rides(), t, this.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND);
+    this.runners?.end();
     this.session.overlay?.respawnUpdate?.(time, cam.worldView);
   }
 

@@ -330,6 +330,8 @@ export interface WorldView {
   objectives: ObjectiveView[];
   /** (05-a) */
   capturePoints: CapturePointView[];
+  /** ([D258]) Enemies who must die to win (`SquadDef.objective`), those on the map so far. */
+  targets?: { id: string; vehicle: boolean; dead: boolean }[];
   /** (07-c) Grenades in flight. */
   grenades?: GrenadeView[];
   /** (PHASE12-a) Optional so older fixtures still type-check. */

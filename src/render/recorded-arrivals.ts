@@ -4,6 +4,8 @@
  * `pendingArrivals()` and `rides()`, but for every soldier, whatever happened to them.
  */
 import type { SoldierRecord } from '../contracts/mission';
+import type { MapDef } from '../sim/world/map';
+import { arrivalOf } from '../sim/world/arrivals';
 import type { RideView } from './run-in';
 
 export interface RecordedArrival {
@@ -43,4 +45,13 @@ export function recordedArrivals(soldiers: readonly SoldierRecord[]): {
     });
   }
   return { pending, rides: [...rides.values()] };
+}
+
+/** ([D257]) The rides that stay on the battlefield (gliders), for looking back at a run. */
+export function ridesThatStay(map: MapDef, soldiers: readonly SoldierRecord[]): RideView[] {
+  const stay = new Set(
+    map.spawnPoints.filter((sp) => arrivalOf(sp).kind === 'glider').map((sp) => sp.id),
+  );
+  if (!stay.size) return [];
+  return recordedArrivals(soldiers).rides.filter((r) => stay.has(r.spawnPointId));
 }

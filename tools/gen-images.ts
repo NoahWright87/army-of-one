@@ -244,7 +244,8 @@ type PlaceholderImageKey = Exclude<
   | `fx_${string}`
   | `projectile_${string}`
   | `parachute_${string}`
-  | `arrival_${string}`
+  | 'arrival_truck'
+  | 'arrival_boat'
   | `terrain_${string}`
   | `cover_${string}`
   | `rubble_${string}`
@@ -343,6 +344,20 @@ export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> =
     r.paint(circle(16, 16, 15), hex('#ff2a2a', 0.35));
     r.shape(circle(16, 16, 10), '#3d4436', OUT, 2.5);
     return r.paint(circle(16, 16, 5), '#ff3030');
+  },
+  // ([D257]) Nose to the right: wings, tail, fuselage, invasion stripes.
+  arrival_glider: (r) => {
+    const wood = '#5f6447';
+    r.shape(box(178, 190, 26, 184, 14), wood, OUT, 3);
+    for (const y of [70, 310])
+      for (let i = 0; i < 5; i++)
+        r.paint(box(178, y - 24 + i * 12, 24, 6, 0), i % 2 ? '#23251f' : '#d9d9cf');
+    r.shape(box(30, 190, 14, 62, 8), wood, OUT, 3);
+    r.shape(box(150, 190, 136, 20, 18), '#6b7050', OUT, 3);
+    for (let i = 0; i < 5; i++)
+      r.paint(box(74 + i * 9, 190, 4.5, 18, 0), i % 2 ? '#23251f' : '#d9d9cf');
+    r.paint(box(20, 190, 16, 3, 1), '#3d4130');
+    return r.shape(box(268, 190, 12, 14, 8), '#9fc3cf', OUT, 2);
   },
   oil_drum: (r) => {
     r.shape(circle(32, 32, 28), '#a8402c', OUT, 3);

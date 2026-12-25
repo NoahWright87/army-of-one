@@ -139,8 +139,11 @@ export interface RideView {
 const HOP_TICKS = 24;
 const ROLL_TICKS = 48;
 
-function carrierKind(sp: SpawnPointDef): 'truck' | 'boat' | null {
+export type CarrierKind = 'truck' | 'boat' | 'glider';
+
+function carrierKind(sp: SpawnPointDef): CarrierKind | null {
   const kind = arrivalOf(sp).kind;
+  if (kind === 'glider') return 'glider';
   return kind === 'road' ? 'truck' : kind === 'beach' ? 'boat' : null;
 }
 
@@ -148,20 +151,29 @@ function carrierKind(sp: SpawnPointDef): 'truck' | 'boat' | null {
 function hasCarrier(sp: SpawnPointDef, ride: RideView): boolean {
   const kind = carrierKind(sp);
   if (!kind) return false;
-  return kind === 'boat' || !ride.vehicleRoleId;
+  return kind !== 'truck' || !ride.vehicleRoleId;
 }
 
 /**
  * Where a ride's truck or boat is at `tick`: driving in along its lane over the lead-in, waiting
  * at the drop-off until its last seat's turn has passed, then backing out and fading. Null when
- * it isn't on screen (or the ride is a vehicle driving itself).
+ * it isn't on screen (or the ride is a vehicle driving itself). ([D257]) A glider slides to a stop
+ * and stays there for good.
  */
 export function ridePose(
   sp: SpawnPointDef,
   ride: RideView,
   tick: number,
   leadTicks: number,
-): { kind: 'truck' | 'boat'; pos: Vec2; facing: number; alpha: number; heading: number } | null {
+): {
+  kind: CarrierKind;
+  pos: Vec2;
+  facing: number;
+  alpha: number;
+  heading: number;
+  /** ([D257]) Still in the air: 1 where it comes into view, 0 on the ground. */
+  altitude?: number;
+} | null {
   const kind = carrierKind(sp);
   if (!kind || !hasCarrier(sp, ride)) return null;
   const a = arrivalOf(sp);
@@ -172,13 +184,13 @@ export function ridePose(
   const departTicks = ARRIVAL.departSeconds * TICKS_PER_SECOND;
   const start = ride.rideTick - leadTicks;
   const leave = ride.rideTick + waitTicks;
-  if (tick < start || tick > leave + departTicks) return null;
+  if (tick < start || (kind !== 'glider' && tick > leave + departTicks)) return null;
   let f = 1;
   let alpha = 1;
   if (tick < ride.rideTick) {
     const k = (tick - start) / leadTicks;
     f = 1 - (1 - k) * (1 - k); // ease out: slows into the drop-off
-  } else if (tick > leave) {
+  } else if (tick > leave && kind !== 'glider') {
     const g = (tick - leave) / departTicks;
     f = 1 - g * 0.8;
     alpha = Math.max(0, 1 - g);
@@ -186,17 +198,22 @@ export function ridePose(
   const at = path.length > 1 ? alongPath(path, f) : { pos: path[0]!, facing: sp.facing };
   const heading = path.length > 1 ? alongPath(path, 1).facing : sp.facing;
   // Trucks back in, so the troops step out of the back toward the spawn point.
-  return { kind, pos: at.pos, facing: heading + (kind === 'boat' ? 0 : Math.PI), alpha, heading };
+  return {
+    kind,
+    pos: at.pos,
+    facing: kind === 'glider' ? at.facing : heading + (kind === 'boat' ? 0 : Math.PI),
+    alpha,
+    heading,
+    ...(kind === 'glider' ? { altitude: Math.max(0, 1 - f / ENTRANCE.gliderTouchdown) } : {}),
+  };
 }
 
 /** A passenger's seat on their ride (two abreast, front rows first off). */
-function seatPos(
-  carrier: { kind: 'truck' | 'boat'; pos: Vec2; heading: number },
-  seat: number,
-): Vec2 {
-  const row = Math.floor(seat / 2);
+function seatPos(carrier: { kind: CarrierKind; pos: Vec2; heading: number }, seat: number): Vec2 {
+  // ([D257]) They climb out behind a glider's nose, whatever their seat.
+  const row = carrier.kind === 'glider' ? 0 : Math.floor(seat / 2);
   const along =
-    carrier.kind === 'boat'
+    carrier.kind !== 'truck'
       ? (0.6 - row) * ENTRANCE.passengerSpacing
       : (0.4 - row) * ENTRANCE.passengerSpacing * 0.9 + 30;
   const across = ((seat % 2) - 0.5) * ENTRANCE.passengerSpacing;
@@ -243,6 +260,7 @@ export function ticketPose(
           pos: seated,
           facing: carrier.heading,
           aboard: true,
+          ...(carrier.kind === 'glider' ? { visible: false } : {}),
         };
       }
       const k = Math.min(1, Math.max(0, (tick - (entryTick - hop)) / hop));

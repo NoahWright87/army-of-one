@@ -12,7 +12,14 @@ import type { Tuning } from '../../content/tuning';
 import { ENTRANCE } from '../../content/tuning';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { INFANTRY_FIGURE_SCALE } from '../../content/miniatures';
-import { arrivalPose, ridePose, ticketPose, type ArrivalPose, type RideView } from '../run-in';
+import {
+  arrivalPose,
+  ridePose,
+  ticketPose,
+  type ArrivalPose,
+  type CarrierKind,
+  type RideView,
+} from '../run-in';
 import { vehicleArtSize, vehicleMiniature } from '../vehicle-miniatures';
 import { pilotMiniature } from '../pilot-miniatures';
 import { soldierLook } from '../../content/soldier-pack';
@@ -28,6 +35,12 @@ import { vehicleRig } from '../../content/vehicle-pack';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { DEPTH } from '../depth';
 import type { PendingArrival } from './services';
+
+const CARRIER: Record<CarrierKind, { asset: ImageKey; size: number }> = {
+  truck: { asset: 'arrival_truck', size: ENTRANCE.truckLength },
+  boat: { asset: 'arrival_boat', size: ENTRANCE.boatLength },
+  glider: { asset: 'arrival_glider', size: ENTRANCE.gliderLength },
+};
 
 export class ArrivalSprites {
   private images = new Map<string, Phaser.GameObjects.Image>();
@@ -78,12 +91,15 @@ export class ArrivalSprites {
       const id = `ride:${sp.id}:${r.ride}:transport`;
       this.seen.add(id);
       let img = this.images.get(id);
-      const asset: ImageKey = pose.kind === 'boat' ? 'arrival_boat' : 'arrival_truck';
+      const asset = CARRIER[pose.kind].asset;
       if (!img) {
         img = this.scene.add.image(0, 0, asset);
         this.images.set(id, img);
       }
-      const size = pose.kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength;
+      // ([D257]) Up in the air it looks bigger, and its shadow falls away from it.
+      const up = pose.altitude ?? 0;
+      const size = CARRIER[pose.kind].size * (1 + up * ENTRANCE.gliderZoom);
+      if (up > 0) this.shadow(`${id}:shadow`, asset, size, pose, up * ENTRANCE.gliderHeight);
       img
         .setTexture(asset)
         .setDepth(DEPTH.arrivals)
@@ -92,6 +108,26 @@ export class ArrivalSprites {
         .setRotation(pose.facing)
         .setAlpha(pose.alpha);
     }
+  }
+
+  private shadow(
+    id: string,
+    asset: ImageKey,
+    size: number,
+    { pos, facing }: { pos: Vec2; facing: number },
+    height: number,
+  ): void {
+    this.seen.add(id);
+    let img = this.images.get(id);
+    if (!img) {
+      img = this.scene.add.image(0, 0, asset).setTint(0x0d130c).setAlpha(0.35);
+      this.images.set(id, img);
+    }
+    img
+      .setDepth(DEPTH.decals)
+      .setScale(size / fitPx(asset))
+      .setPosition(pos.x + height, pos.y + height * 0.7)
+      .setRotation(facing);
   }
 
   /** Recorded soldiers (echoes, or everyone in a replay) about to spawn. */
@@ -170,10 +206,10 @@ export class ArrivalSprites {
       const { pos, facing, alpha, kind } = at.transport;
       layer(
         'transport',
-        kind === 'boat' ? 'arrival_boat' : 'arrival_truck',
+        CARRIER[kind].asset,
         facing,
         DEPTH.arrivals,
-        kind === 'boat' ? ENTRANCE.boatLength : ENTRANCE.truckLength,
+        CARRIER[kind].size,
         pos,
         alpha,
         carrierKey,
