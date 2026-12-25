@@ -3,6 +3,7 @@
  * pointer/keys into these calls. Every edit goes through `edit()`, which keeps the undo stack; a
  * drag is one undo step (`beginGesture` … `endGesture`).
  */
+import { defaultFacing } from '../../content/props';
 import { type GroundKind } from '../../content/ground';
 import {
   ALWAYS_KINDS,
@@ -397,7 +398,7 @@ export class EditorModel {
     this.edit({ ...this.block, items: this.block.items.filter((i) => i.id !== id) });
   }
 
-  /** Rects swap width and height around their centre; facings turn 45° clockwise. */
+  /** Rectangles and their pictures turn 90° clockwise together. Turrets turn 45°. */
   rotateSelected(): void {
     const it = this.selectedItem;
     if (!it) return;
@@ -405,7 +406,11 @@ export class EditorModel {
       const [x, y, w, h] = it.rect;
       const cx = x + w / 2;
       const cy = y + h / 2;
-      this.updateItem(it.id, { rect: [cx - h / 2, cy - w / 2, h, w] });
+      const rect: CellRect = [cx - h / 2, cy - w / 2, h, w];
+      if ('prop' in it && it.prop) {
+        const facing = it.facing ?? defaultFacing(it.prop, w, h);
+        this.updateItem(it.id, { rect, facing: (facing + 90) % 360 });
+      } else this.updateItem(it.id, { rect });
     } else if ('facing' in it) {
       this.updateItem(it.id, { facing: (it.facing + 45) % 360 });
     }

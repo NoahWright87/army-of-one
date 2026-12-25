@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newBlock, parseBlock, blockToJson } from '../../gen/block';
 import { blockToPreviewMap } from '../../gen/preview';
 import { orientBlock } from '../../gen/transform';
+import { propArtLayout } from '../../render/cover-art';
 import { EditorModel } from './editor-model';
 
 describe('EditorModel', () => {
@@ -123,6 +124,40 @@ describe('EditorModel', () => {
     m.select(t.id);
     m.rotateSelected();
     expect(m.item(t.id)).toMatchObject({ facing: 135 });
+  });
+
+  it('turns the meeting table and its footprint together without stretching the art', () => {
+    const m = new EditorModel(newBlock());
+    const table = m.addItem({
+      kind: 'cover',
+      material: 'furniture',
+      prop: 'meeting_table',
+      facing: 90,
+      rect: [4, 6, 3, 1],
+    });
+    for (const facing of [180, 270, 0, 90]) {
+      m.rotateSelected();
+      const it = m.item(table.id);
+      if (it?.kind !== 'cover' || !it.prop) throw new Error('Missing table');
+      expect(it.facing).toBe(facing);
+      const [x, y, w, h] = it.rect;
+      expect(propArtLayout({ prop: it.prop, rect: { x, y, w, h }, facing })).toMatchObject({
+        x: 5.5,
+        y: 6.5,
+        width: 3,
+        height: 1,
+      });
+    }
+    expect(m.item(table.id)).toEqual(table);
+    m.undo();
+    expect(m.item(table.id)).toMatchObject({ rect: [5, 5, 1, 3], facing: 0 });
+  });
+
+  it('turns solid props from the facing implied by the original rectangle', () => {
+    const m = new EditorModel(newBlock());
+    const stairs = m.addItem({ kind: 'wall', prop: 'stairs', rect: [4, 6, 3, 1] });
+    m.rotateSelected();
+    expect(m.item(stairs.id)).toMatchObject({ rect: [5, 5, 1, 3], facing: 90 });
   });
 
   it('the budget slider decides what spawns, cached per block and budget', () => {

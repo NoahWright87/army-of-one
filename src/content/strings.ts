@@ -1508,6 +1508,8 @@ export const STRINGS = {
 
   // HQ (the hub, PHASE18). Signs: a glance, a few words.
   'hub.name': 'HQ',
+  'hub.sign.suppliers': 'ALLIED SUPPLIERS',
+  'hub.sign.support': 'Support the artists.\nCredits only. No endorsement.',
   'hub.sign.welcome': 'HQ\n[small]← Skirmish · War room →\nRange ↓[/]',
   'hub.sign.skirmish': 'SKIRMISH\n[small]Pick a mission[/]',
   'hub.sign.skirmishPicked': '[gold]{mission}[/]\n[small]Gate open. Head out ←[/]',

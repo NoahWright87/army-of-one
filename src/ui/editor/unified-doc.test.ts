@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { namedStamps, propStamp, stampRect } from './piece-shapes';
+import { propImage } from '../../content/props';
+import baked from '../../content/baked-props.json';
 import { BLOCK_CELLS } from '../../content/ground';
 import { BLOCK_TUNING, DEFAULT_TUNING, withTuning } from '../../content/tuning';
 import { IDLE_INPUT } from '../../sim/entities/soldier';
@@ -15,6 +18,34 @@ import { orientBlock } from '../../gen/transform';
 const keys = (b: BlockDef) => validateBlock(b).map((p) => p.key);
 
 describe('blocks and scenarios share one document', () => {
+  it('offers the baked props and keeps cover and solid footprints through save and play', () => {
+    expect([...namedStamps].sort()).toEqual([...baked].sort());
+    const m = new EditorModel({ ...newBlock('s', 'S', 15, 15), kind: 'scenario', cellSize: 48 });
+    m.placeKind = 'spawn';
+    m.place(1.5, 1.5);
+    for (const key of ['sofa', 'stairs'] as const) {
+      const image = propImage(key);
+      const rect = stampRect(image, { x: key === 'sofa' ? 5 : 10, y: 7 }, 48, { x: 15, y: 15 });
+      m.addItem(propStamp(image, rect));
+    }
+    const res = parseBlock(blockToJson(m.block));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const map = scenarioMap(res.block, 'draft')!;
+    expect(map.cover).toContainEqual(
+      expect.objectContaining({
+        prop: 'sofa',
+        material: 'furniture',
+        facing: 90,
+        rect: { x: 184, y: 316, w: 112, h: 40 },
+      }),
+    );
+    const stairs = { x: 450, y: 240, w: 60, h: 192 };
+    expect(map.props).toContainEqual({ prop: 'stairs', rect: stairs, facing: 90 });
+    expect(map.walls).toContainEqual(stairs);
+    expect(() => validateMap(map)).not.toThrow();
+  });
+
   it('only blocks must be the level size; scenarios need a spawn instead', () => {
     const odd = newBlock('odd', 'Odd', 20, 9);
     expect(keys(odd)).toContain('editor.problem.groundSize');
