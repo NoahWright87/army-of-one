@@ -17,6 +17,14 @@ const MAX_CONTINUOUS_STEP = 180; // A teleport or respawn is a cut.
 const MAX_BUFFERED_SAMPLES = 32;
 const MAX_ACTION_AGE_MS = 250; // Skip old effects when a background tab wakes.
 const MAX_ACTIONS = 48;
+const EMOTE_IDS: ReadonlySet<string> = new Set<EmoteId>([
+  'countdown',
+  'cover',
+  'hold',
+  'medic',
+  'move',
+  'ready',
+]);
 const WEAPONS: readonly ShotWeapon[] = [
   'rifle',
   'mg',
@@ -87,7 +95,7 @@ function isAction(data: unknown): data is HqAction {
   if (data === null || typeof data !== 'object') return false;
   const action = data as HqAction;
   if (action.kind === 'emote') {
-    return action.emote === 'ready' || action.emote === 'hold' || action.emote === 'countdown';
+    return typeof action.emote === 'string' && EMOTE_IDS.has(action.emote);
   }
   if (action.kind !== 'shot' && action.kind !== 'throw') return false;
   if (!inHq(action.x, action.y) || !Number.isFinite(action.angle)) return false;

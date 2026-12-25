@@ -79,6 +79,10 @@ export interface GroupUnit {
 export interface BlockGroup {
   id: string;
   units: GroupUnit[];
+  /** They never leave their posts (a gun in a bunker): `SquadDef.hold`. */
+  hold?: true;
+  /** Scenarios only: ground its machine guns and mortars keep under fire (`SquadDef.fireZone`). */
+  fireZone?: CellRect;
 }
 
 /** ([D251]) What a wall, cover or bush piece is a picture of, and where its front points (degrees). */
@@ -140,7 +144,7 @@ export type BlockItem =
 
 export type CueFields = Pick<
   CourseCue,
-  'on' | 'of' | 'seconds' | 'say' | 'until' | 'arrows' | 'paint' | 'offer'
+  'on' | 'of' | 'seconds' | 'say' | 'until' | 'arrows' | 'paint' | 'light' | 'offer'
 >;
 export const CUE_MOMENTS: readonly CueMoment[] = [
   'enter',
@@ -149,6 +153,7 @@ export const CUE_MOMENTS: readonly CueMoment[] = [
   'die',
   'respawn',
   'event',
+  'spray',
 ];
 export const CUE_PAINTS = [
   'move',
@@ -476,6 +481,8 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
       out.push({ key: 'editor.problem.badGroupId', params: { group: g.id } });
     }
     groups.add(g.id);
+    if (g.fireZone && !validTuple(g.fireZone, 4))
+      out.push({ key: 'editor.problem.badFireZone', params: { group: g.id } });
     if (g.units.length === 0)
       out.push({ key: 'editor.problem.groupEmpty', params: { group: g.id } });
     if (!block.items.some((i) => i.kind === 'rally' && i.group === g.id)) {
@@ -556,6 +563,7 @@ function validCourseItem(i: BlockItem): boolean {
     strings(i.say) &&
     optional(i.of, (v) => typeof v === 'string') &&
     optional(i.until, (v) => typeof v === 'string') &&
+    optional(i.light, (v) => typeof v === 'string') &&
     optional(i.seconds, seconds) &&
     optional(i.stand, (v) => validTuple(v, 2)) &&
     optional(i.arrows, (v) => v === 'walk' || v === 'sprint') &&
@@ -598,8 +606,11 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
       );
     case 'cue':
       return (
-        (it.on === 'event' ? cueRef(block, it.of) : it.of === undefined) &&
-        (it.until === undefined || cueRef(block, it.until))
+        (it.on === 'event'
+          ? cueRef(block, it.of)
+          : it.of === undefined || (it.on === 'spray' && cueRef(block, it.of))) &&
+        (it.until === undefined || cueRef(block, it.until)) &&
+        (it.light === undefined || cueRef(block, it.light))
       );
     default:
       return true;

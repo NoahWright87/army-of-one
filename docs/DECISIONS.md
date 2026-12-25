@@ -846,7 +846,8 @@ like one, built from in-world text. Short, glanceable, never in the way of the a
   "Snipers and MGs are both severely hampered by a lack of cover… the automatic transition from
   mounted to unmounted or scoped vs pistol is confusing and sometimes frustrating." Manual
   controls replace standing-still-to-mount and standing-still-to-scope ([D40], [D59], [D158]),
-  which stay as an **auto** option.
+  which stay as an **auto** option. *(The controls below changed in [D260]: the icons, Q and
+  long-press; the rules stand.)*
   - **Stance icon (bottom left)**, **Z** or a tap. Always shown: a white outline round a black
     fill that rises (green, orange, red) to your health. The outline turns blue and pulses slightly while cover is in
     reach to brace against, is cyan once settled, blue while settling, and is faint when the
@@ -1026,7 +1027,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   `carve.minWaySpread` tiles of each other joins a neighbour; two ways of one level closer than
   `carve.minWayGap` (met at one block's corner) keep only the one to the earlier level.
 - **[D176] The seed tag.** Preview builds show the campaign seed and level (or a random level's
-  seed) at the bottom of the screen, to report exactly which map was played; off in the released
+  seed) under the pause button (moved there 2026-12, clear of the HUD), to report exactly which map was played; off in the released
   game, F2 → Debug → "Show seed" either way.
 - **[D177] A campaign's block set.** Picked on the campaign map before the first attack, like the
   difficulty: **Official**, **Official + mine** or **Only mine** (your saved blocks, copied into
@@ -1282,9 +1283,11 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   Gun truck, sidecar), `TAP_BURST` in `src/content/touch.ts`; a tap mid-burst adds another.
 - **[D244] The aim stick always shows, faintly, and is as big as the move stick** (owner, 2026-12:
   "so you have a good idea of where to tap 'fire'"; "larger so we can aim more gradually"). It rests
-  bottom right; a touch near it still centres it on the thumb. As big as the move stick with
+  bottom right; a touch near it still centres it on the thumb. *(Changed in [D260]: at rest only
+  its knob shows, where you left it.)* As big as the move stick with
   its sprint ring (it was a third smaller). Hidden in scope mode.
-- **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12):
+- **[D217] Throwables get buttons; the Grenadier's grenade is the first** (owner, 2026-12; where
+  they sit and how the drag scales: [D261]):
   "assume that'll change. We're laying the foundations." One button per throwable
   (`THROWABLES` in `src/content/touch.ts`) above the aim stick: drag to aim (the camera centres
   on you and zooms out to the throw range; the target is clamped to it), release to throw; a
@@ -1390,7 +1393,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D230] Flat cost per class;** some weapons or gear may add to it for balance (now: Shield +$5,
   Bazooka +$15). Infantry is free whatever it carries. Tech points buy nothing for now: upgrades
   to get during a campaign come later. (Supersedes [D141]'s role buying.)
-- **[D231] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too.
+- **[D231] Guns have magazines** and reload. Ammunition is unlimited. Enemies' too. (When the player's
+  reload: [D260].)
 - **[D232] Loadouts are locked per campaign:** picked before the first attack, then fixed.
 - **[D233] New guns that work like the old ones with other stats:** LMG, anti-tank rifle, revolver
   and silenced pistol (owner's examples), and in the same way the assault rifle, carbine, scoped
@@ -1435,16 +1439,97 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D253] You see into buildings.** (Owner, 2026-12.) A roof is cut away wherever your line of sight
   reaches under it: through a door, and partly through a window. The rest of the roof shows, in the
   fog, until you're inside. Being under a roof hides nobody by itself any more, on either side:
-  walls and windows do.
+  walls and windows do. **While you're indoors, every roof is off** (owner, 2026-12), so connected
+  rooms don't disappear one by one; the fog still hides what nobody sees.
 - **[D254] Enemies nowhere near you just patrol, dumbly.** (Owner, 2026-12: "enemies in a house
   nowhere near any player character shouldn't be wasting many cycles".) Past `ai.sleepRadius` of
   every soldier of ours (echoes too) and not worked up by a noise, they walk their rounds: no
   looking, no thinking, no covering fire. They still go round mines and fire. It goes by where our
   soldiers are, never by the camera, so replays agree.
-- **[D255] Fire spreads through trees and buildings.** (Owner, 2026-12: "I want teach that Molotov
+- **[D255] Missions modelled on real battles, Normandy first.** (Owner, 2026-12.) Laid out from
+  historical maps and records: broadly accurate, not exact, and smaller (two or three bunkers for
+  six). Normandy has a beach under machine-gun and mortar fire with tank traps for cover, a very
+  scattered paradrop behind the lines, trenches and anti-aircraft guns to destroy, and a road that
+  lets vehicles in, up to where the battle ended. Missing art is a placeholder. If it works, more
+  famous battles follow. What is real and what isn't: `docs/history/normandy.md`. After playing the
+  first version the owner asked for: **no turrets** there, just Machine Gunners who hold their
+  bunker; paratroopers landing in fields away from the action and fighting their way in; a bigger
+  map with several distinct fights ("don't be afraid of empty space"); a longer beach; and just
+  "Normandy" as its name. You blow your own hole in the sea wall: it is mostly concrete, with some
+  sandbag spots, oil drums behind them, where you're likelier to break through. Mines on the sand, as
+  on the day.
+- **[D256] Guns can keep a piece of ground under fire.** (Owner, 2026-12: the beach's machine guns
+  and mortars should fire nonstop, without AI made for one mission.) Any squad can have a
+  `fireZone`: while one of ours is on it, its Machine Gunners sweep it and its Mortars shell it, even
+  with nobody in sight. Somebody in sight comes first, so one soldier can draw a bunker's fire off
+  another. Nobody there: they're silent.
+
+## Controls and HUD overhaul (owner, 2026-12)
+
+The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
+drag, one button for reload and swap, a busy screen.
+
+- **[D260] Sticks, stance, reload and swap.**
+  - Both touch sticks **stay where you let go** of them ("most games let the sticks stay in their
+    new location"), between lives too; touching elsewhere brings them to the finger. Turning the
+    phone puts them back home. The rings only show while in use and fade away after; the knobs stay.
+  - **A tap on the move stick is the stance button** (brace, prone, deploy, stand up), the same way
+    a tap on the aim stick fires. It does nothing when there's nothing to do; the knob turns blue
+    and pulses when there's cover to brace on. Keyboard: Z. The silhouette is no button any more.
+    Auto stance and auto weapon swap ([D160]) are settings now ([D265]; the weapon's: F2).
+  - **The player's gun never reloads by itself unless it's empty.** Otherwise press R or tap the gun.
+    Enemies and autopilots still top up in a quiet moment.
+  - **Reload and swap are two buttons**, bottom right: the gun in hand (tap: reload) and, smaller, the
+    other one (tap: swap); the two silhouettes trade places. An Engineer's sandbags use the small
+    spot. The scope's eye ([D218]) sits next to them. Keyboard: 1 and 2 pick the gun.
+- **[D261] Throwing is aimed, and it's throwing or shooting, not both.**
+  - Touch: the throwables sit in an arc left of the aim stick, follow it, and always keep room for a
+    full drag in every direction. They're gone while the aim stick is held. About a thumb's length
+    of drag is the full range. Dragging back to the start cancels; a quick tap still throws at the
+    auto-aim target ([D217]).
+  - Mouse: **hold** G or T, the landing spot and blast show at the mouse, let go to throw,
+    right-click cancels.
+  - No shooting while aiming a throw, nor for half a second after it ("dumb and unfair").
+    It's a rule of the game, so the AI and autopilots have the half second too.
+- **[D262] Switches: the hint is the button.** It pops up over the switch only while you can use it.
+  Mouse and keyboard see the key (E); on touch you tap the hint itself. No separate USE button.
+- **[D263] Where things are on screen.** Top left: pause and money. Top middle: the objective.
+  Top right: clock, minimap, and the level under it in small type ("Level 4" as on the campaign map).
+  Bottom left: your soldier's silhouette, filled by health, with the number on it and its **rank and
+  name** underneath; no more health bar or "Soldier 3". Bottom middle: chat. Bottom right: weapons.
+  Settings, multiplayer and the way back to the HQ or campaign are on the pause card (in the HQ and
+  co-op, where time can't stop, it opens as a menu). On an upright phone the camera keeps
+  your soldier above the bottom row.
+- **[D264] Things to shout (issue #56):** "3 2 1 Go", "Cover me", "Hold here", "MEDIC!!", "Let's move!".
+  Touch: press 💬, slide to one, let go (in the middle: nothing). Keyboard: hold Q, the lines open round
+  your soldier, move the mouse, let go. Words only for now; nobody acts on them.
+- **[D265] Players get a small settings screen; the long list is for development** (owner: "WAY too
+  clunky for setting basic options"). Pause → Settings: **Aiming** (Manual / Auto-aim / Auto-aim +
+  shoot) and **Stance** (Manual / Auto), and they count at once. Later: sound and music levels,
+  reduced gore. The long list stays on F2, and behind a small "Dev settings…" in test builds.
+- **[D266] Trucks crawl over broken rock,** they aren't stopped by it (owner: "sounds reasonable to me";
+  was [Q83]). Solid rocks still stop everyone. Numbers: `TERRAIN_SPEED`.
+- **[D267] The minimap shows what your echoes do next** (owner, 2026-12: "help you remember what your
+  echoes are doing and when"). A faint, evenly dotted line ahead of each echo, as long as it gets in
+  the next N seconds: N is the setting (0 = none, 5 by default, up to 30).
+  - **Marks.** A filled dot is moving; an outline has stopped and can be resumed; an X is dead, or
+    stuck off its route and can't be resumed. Where a lane ends within the forecast, the same mark
+    is drawn dotted. Dead enemies leave no X.
+  - **The same faint line on the ground** is a setting, off by default.
+  - **The minimap zooms in round you** (a setting), with arrows on its edge to objectives. It is the
+    same square on every map (owner: "a consistent area in the top-right", not "really tall on a tall
+    map"); picking a spawn, the whole map is fitted into that square.
+  - **Pausing shows the whole map, large**, with the forecast slider under it.
+  - **Picking a spawn, the map stays in its corner** (owner: "every time I die while tapping to shoot
+    I end up hitting the minimap and zooming across the battlefield"). It shows the whole map there,
+    and ignores taps until you've stopped shooting.
+
+## Boot camp (owner, 2026-12)
+
+- **[D268] Fire spreads through trees and buildings.** (Owner, 2026-12: "I want teach that Molotov
   spreads through trees and buildings.") Trees catch fire and burn down (`tuning.fire.cover.tree`),
   in every battle; bushes, picket fences, crates and furniture already did. Brick walls still don't.
-- **[D256] Basic training is a new course, drawn in the scenario editor.** (Owner, 2026-12.) A road
+- **[D269] Basic training is a new course, drawn in the scenario editor.** (Owner, 2026-12.) A road
   in from the east, a lever, a shooting range, flags, a trench under machine guns, stepping out,
   Demolitions against a bunker, close quarters (Support), then a Molotov and a machine gun (Heavy).
   Only starter gear, always. Running past Sarge skips the basics. The layout, what opens each door
@@ -1540,7 +1625,16 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (12) vehicles ([D239]) start as today's, which is the Light body for the truck and motorcycle and
   the Heavy one for the tank; the other body's numbers, the LMG's and the light cannon's are in
   `tuning.loadout.vehicles`; no choice changes the price; enemies always drive the plain vehicles.
-- **[Q78] (Resolved: [D241].)** Should ordinary enemies carry grenades?
+- **[Q82] (Resolved: [D241]; was a second [Q78].)** Should ordinary enemies carry grenades?
+- **[Q88] Controls overhaul: first guesses ([D260]–[D264]).** (1) A quick tap on 💬 leaves the lines open
+  to tap one; (2) the older touch schemes (F2 → Controls) also walk off cover with a firm push now;
+  (3) a full throw is 80 px of drag (`TWIN.throwDragPx`); (4) names: every new life is a new soldier, a
+  resumed one keeps its name, and the rank goes by class; (5) should the AI react to the shouts?
+- **[Q83] (Resolved: [D266].) How rough is rough ground for vehicles (issue #67)?** First guesses, in `TERRAIN_SPEED`
+  (`src/content/tuning.ts`), as a share of a truck's / a tank's speed: road 1.16 / 1.16, grass
+  0.85 / 0.92, mud 0.5 / 0.7, broken rock 0.2 / 0.45. The motorcycle counts as a truck. So a truck
+  *can* crawl over broken rock (solid rocks still stop everyone): should it be stopped instead?
+  Enemy vehicles take the quickest way, so they keep to roads. Try it: the arena's "Roads and mud".
 - **[Q81] Buildings from real floor plans: details ([D248], [D249]).** First guesses: rooms about
   20 % larger than life with doors at least 4 ft wide, doors always open, stairs and closets solid,
   furniture softer than sandbags. Open: (1) house floors need art (plain concrete now); (2) should doors
@@ -1550,6 +1644,19 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
   play with more cover than before: is the difficulty still right?
   (6) Enemies now see out of and into buildings by the same rule ([D253]).
+- **[Q90] Echo forecast: first guesses ([D267]).** (1) In battle only the 8 echoes nearest you get a
+  line; the pause and spawn-picking maps draw everyone's. (2) The line is what's on record: it still
+  shows the X for someone you are about to save. (3) An echo that hasn't arrived yet has no line.
+  (4) The zoomed minimap shows about 48 m,
+  more in a very wide window. Numbers: `src/content/forecast.ts`.
+- **[Q89] Normandy: first guesses ([D255]).** (1) It is Utah Beach, because the paratroopers dropped
+  right behind it, though Omaha is the famous slaughter; the fire is turned up towards Omaha's.
+  (2) All four objectives are needed, in any order: flak, Exit 2, the Brécourt battery,
+  Sainte-Marie-du-Mont. Strongpoint WN5 isn't one, but it opens the causeway and lets tanks in.
+  (3) The flak and howitzers don't shoot now that turrets are gone: should the howitzers shell the
+  beach until they're silenced? (4) The blown culvert is a ford: should an Engineer bridge it?
+  (5) The owner dislikes turrets altogether. Breach, missions 4 and 5 and eleven campaign blocks
+  still have them. (Owner: later.)
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.
@@ -1579,8 +1686,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
 - **[Q73] Enemy AI squad tactics (prototype, 2026-12).** The arena showed the AI retreating
   20–45 % of the time it's in contact, huddling (a squadmate within 1.5 m) 30–80 % of the time, and
-  vehicles fleeing from riflemen. A prototype is built behind `tuning.ai.tactics.enabled`
-  (**off**: the campaign is unchanged); the arena's 🧠 button turns it on per side. Details and
+  vehicles fleeing from riflemen. A prototype was built behind `tuning.ai.tactics.enabled`
+  (**on by default since [D201]**); the arena's 🧠 button switches a side to the old AI. Details and
   numbers in `docs/ai-arena-report.md`. Questions: (1) turn it on for the campaign, and with which
   per-difficulty knobs (proposal: Easy hunkers but bunches and walks straight in; Normal adds
   1.5 m spacing, some flanking, teamwork; Hard 2.5 m spacing and full flanking)? (2) Spacing
@@ -1781,7 +1888,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   our own soldiers; only the blast hurts them.
 - **[Q38] Shotgunner "armor" (PHASE12-a).** Implemented as more HP (1.5×), not damage
   reduction. Say if you want armor as its own number (e.g. less damage from pistols/fragments).
-- **[Q39] (Became [D70].)** Unified armor (PHASE12-b) — the first proposal, kept for history. See the PHASE12-b doc.
+- **[Q39] (Became [D70].)** Unified armor (PHASE12-b) — the first proposal, kept for history.
   One rule for everything that takes damage: `damage = max(hit − armor, hit × chip)`, where
   `armor` is a flat number per target (optionally higher in a front arc) and `chip` is a small
   share (e.g. 5 %) that always gets through. Soldiers 0, Shotgunner 3, Shield 20 front, truck
@@ -1912,15 +2019,15 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[AQ60] Resolved** by [A123]: the owner accepted the proposed miniature states.
 - **[Q67] Should enemy AI choose stances (PHASE20)?** For now the AI is on auto ([D160]): it
   settles in by itself when still, as before. A real stance brain (go prone to snipe, deploy at a
-  chokepoint, swap guns) is an Issue.
+  chokepoint, swap guns) is issue #46.
 - **[Q68] The weapon readiness meter on fast guns (PHASE20).** Shown on every weapon ([D160]), so a
   rifle at ~7 shots/s flickers. Owner: wants to see it first; may restrict it to slow weapons.
 - **[Q69] Basic training teaches the old auto mounting (PHASE20).** R5/R7 still work (training
   players are manual now, so they must press Z to mount); the lessons need rewriting for stances
   ([D160]: "we'll fix it later").
-- **[Q70] A prone soldier looks standing (PHASE20).** The old sprite doesn't change with stance; the
-  3D one ([Q78]) lies down.
-- **[Q84] The Heavy's starter gear is now a Molotov, not a frag grenade (boot camp, [D256]).** The
+- **[Q70] (Resolved by the 3D soldiers, on by default, [Q78].)** A prone soldier looks standing
+  (PHASE20). Only the old art (F2 → Soldiers) still does.
+- **[Q84] The Heavy's starter gear is now a Molotov, not a frag grenade (boot camp, [D269]).** The
   course needs a Molotov and may only use starter gear, so the Heavy's default changed everywhere,
   campaign included. Is that right, or should another class carry it?
 - **[Q85] When does the new course replace the old basic training?** For now it's only at

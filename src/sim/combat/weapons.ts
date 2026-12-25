@@ -83,6 +83,10 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
     stepMagazine(world, s, input);
     if (isSettling(world, s)) input = { ...input, fire: false, frag: false, molotov: false };
     for (const gear of THROWN_GEAR) if (input[gear]) throwGear(world, s, input, gear);
+    // ([D261]) One or the other: no shooting while aiming a throw, nor right after it.
+    if (input.aimingThrow || world.state.tick < (s.throwingUntil ?? 0)) {
+      input = { ...input, fire: false };
+    }
     // (2026-12, [D198]) A set-up MG or prone Sniper fires within its arc; past it, the mount turns.
     const aim = arcAim(world, s, input.aim);
     if (aim !== input.aim) {
@@ -166,6 +170,8 @@ function throwGear(world: World, s: SoldierState, input: SoldierInput, gear: Thr
   if (s.sprinting && !world.tuning[thrown].throwWhileSprinting) return;
   throwAt(world, s, input.aim, aimedThrowDistance(world, input, thrown), thrown);
   startGearCooldown(world, s, gear);
+  s.throwingUntil =
+    world.state.tick + Math.max(1, secondsToTicks(world.tuning.loadout.gear.throwSeconds));
 }
 
 const gearCooldownTicks = (t: Tuning, gear: ThrownGear): Tick =>

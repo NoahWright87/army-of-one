@@ -485,7 +485,8 @@ export class BattleParty {
           input.swap === last.input.swap &&
           input.reload === last.input.reload &&
           input.frag === last.input.frag &&
-          input.molotov === last.input.molotov
+          input.molotov === last.input.molotov &&
+          input.aimingThrow === last.input.aimingThrow
         )
           return;
         last = { tick, input };
@@ -512,7 +513,8 @@ export class BattleParty {
                 input.swap === last.input.swap &&
                 input.reload === last.input.reload &&
                 input.frag === last.input.frag &&
-                input.molotov === last.input.molotov
+                input.molotov === last.input.molotov &&
+                input.aimingThrow === last.input.aimingThrow
               )
                 return;
               this.sampleCompanion(owned, soldierId, sample);

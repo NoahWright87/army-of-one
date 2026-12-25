@@ -545,7 +545,10 @@ export interface Tuning {
     >;
     /** The Infantry's SMG takes a drum. */
     drumRounds: number;
-    /** A part-used magazine is topped up by itself after this long without firing. 0: never. */
+    /**
+     * The AI and autopilots top up a part-used magazine after this long without firing (0: never);
+     * a player reloads by hand ([D260]).
+     */
     idleReloadSeconds: number;
   };
   /**
@@ -562,6 +565,8 @@ export interface Tuning {
     /** `visibility`: how visible you are × this (the ghillie suit). */
     armor: Record<ArmorId, { armor: number; speed: number; visibility: number }>;
     gear: {
+      /** ([D261]) No shooting for this long after throwing gear. */
+      throwSeconds: number;
       frag: { cooldownSeconds: number };
       molotov: { cooldownSeconds: number };
       /** Every reload × this: magazines, rockets, mortar shells. */
@@ -1125,6 +1130,13 @@ export interface Tuning {
      */
     burstSeconds: number;
     burstPauseSeconds: number;
+    /** ([D256]) Raking a squad's `fireZone`: a Machine Gunner's sweep, and its bursts. */
+    zone: {
+      sweepDegrees: number;
+      sweepSeconds: number;
+      burstSeconds: number;
+      pauseSeconds: number;
+    };
     /**
      * (PHASE16) Many weaker enemies ([D136]): enemy soldiers' max HP × this, and the damage
      * they deal to ours × `enemyDamageScale`. Turrets and mines are unchanged.
@@ -1480,18 +1492,25 @@ export interface Tuning {
 const NONE = { front: 0, side: 0, rear: 0, frontArc: 0, rearArc: 0 };
 const all = (a: number) => ({ front: a, side: a, rear: a, frontArc: 360, rearArc: 0 });
 
-// TUNE: terrain speed scales for infantry and vehicles, respectively.
+/**
+ * How fast each kind of ground is (× speed): [on foot, on wheels, on tracks]. Not listed: 1.
+ * Vehicles (issue #67): fast on roads, slower on grass, slower still in mud, very slow on rocks,
+ * where a truck only crawls and a tank grinds through. The AI drives round slow ground
+ * (`groundCost` in `src/sim/world/ground.ts`).
+ */
 export const TERRAIN_SPEED = {
-  indoor: [1.05, 1.05],
-  R: [1.06, 1.16],
-  C: [1.04, 1.08],
-  G: [1, 0.96],
-  U: [0.97, 0.91],
-  O: [0.9, 0.68],
-  M: [0.88, 0.72],
-  N: [0.92, 0.8],
-  S: [0.95, 0.88],
-  I: [0.98, 0.87],
+  indoor: [1.05, 1.05, 1.05], // TUNE
+  R: [1.06, 1.16, 1.16], // TUNE: road
+  C: [1.04, 1.08, 1.08], // TUNE: concrete
+  D: [1, 1, 1], // TUNE: dirt
+  H: [1, 0.95, 0.97], // TUNE: dry ground
+  G: [1, 0.85, 0.92], // TUNE: grass
+  U: [0.97, 0.75, 0.88], // TUNE: under bushes
+  S: [0.95, 0.7, 0.85], // TUNE: sand
+  N: [0.92, 0.7, 0.85], // TUNE: snow
+  I: [0.98, 0.8, 0.85], // TUNE: ice
+  M: [0.88, 0.5, 0.7], // TUNE: mud
+  O: [0.9, 0.2, 0.45], // TUNE: broken rock ([D266])
 } as const;
 
 export const BLAST_CASUALTY = {
@@ -1553,7 +1572,7 @@ export const DEFAULT_TUNING: Tuning = {
       shotgun: { rounds: 6, reloadSeconds: 2 }, // TUNE
     },
     drumRounds: 60, // TUNE
-    idleReloadSeconds: 2, // TUNE: nobody should have to learn a reload key
+    idleReloadSeconds: 2, // TUNE
   },
   loadout: {
     classes: {
@@ -1696,6 +1715,7 @@ export const DEFAULT_TUNING: Tuning = {
       ghillie: { armor: 0, speed: 1, visibility: 0.6 }, // TUNE
     },
     gear: {
+      throwSeconds: 0.5, // TUNE
       frag: { cooldownSeconds: 12 }, // TUNE: the old Grenadier threw all the time
       molotov: { cooldownSeconds: 14 }, // TUNE
       bandolier: { reloadMultiplier: 0.65 }, // TUNE
@@ -2092,7 +2112,7 @@ export const DEFAULT_TUNING: Tuning = {
       window: { flammability: 0, damagePerSecond: 0 },
       bunkerWindow: { flammability: 0, damagePerSecond: 0 },
       picketFence: { flammability: 0.7, damagePerSecond: 30 }, // TUNE: dry painted wood
-      tree: { flammability: 0.6, damagePerSecond: 15 }, // TUNE [D255]: slow to burn through
+      tree: { flammability: 0.6, damagePerSecond: 15 }, // TUNE [D268]: slow to burn through
       furniture: { flammability: 0.7, damagePerSecond: 32 }, // TUNE: wood and cloth
     },
     bush: 0.95, // TUNE
@@ -2180,7 +2200,7 @@ export const DEFAULT_TUNING: Tuning = {
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
       drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D226]: three rifle hits set it off
       picketFence: { bullet: 0.3, lobbed: 0.3, hp: 100, armor: 0.3 }, // TUNE [D251]: between chain link and sandbags
-      // TUNE [D251]: the trunk stops bullets; [D255]: it can burn down
+      // TUNE [D251]: the trunk stops bullets; [D268]: it can burn down
       tree: { bullet: 1, lobbed: 0.9, hp: 150, armor: 1 },
       furniture: { bullet: 0.4, lobbed: 0.2, hp: 160, armor: 0.5 }, // TUNE: a sofa isn't a sandbag
     },
@@ -2301,6 +2321,7 @@ export const DEFAULT_TUNING: Tuning = {
     distanceAimError: 0.02, // TUNE [D132], [D137]: ±1.1° more at 500 units
     burstSeconds: 1.5, // TUNE [D132]
     burstPauseSeconds: 0.4, // TUNE [D137]
+    zone: { sweepDegrees: 70, sweepSeconds: 5, burstSeconds: 1.6, pauseSeconds: 0.5 }, // TUNE [D256]
     enemyHpScale: 1, // TUNE [D136], [D137]: full strength again
     enemyDamageScale: 1, // TUNE [D136], [D137]
     numbersRadius: 450, // TUNE [D137]

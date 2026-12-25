@@ -54,6 +54,9 @@ const FAST = 4;
 /** A starting balance this big means money doesn't matter here (basic training). */
 const UNLIMITED_MONEY = 1_000_000;
 
+/** On `body` while a card is open: floating buttons (co-op) go behind it instead of over it. */
+const CARD_OPEN = 'aoo-spawn-card';
+
 const CSS = `
 .aoo-iw .party-status { color: #9fe1eb; font-weight: 700; }
 .aoo-iw .scrub .teammate { position: absolute; top: 4px; height: 24px;
@@ -102,7 +105,7 @@ const CSS = `
 .aoo-iw .spot.far { opacity: .55; }
 .aoo-iw .spot.sel { border-color: #fff; opacity: 1; }
 @keyframes aoo-iw-pulse { 50% { transform: scale(1.12); } }
-.aoo-iw .card { position: absolute; pointer-events: auto; transform: translate(-50%, 0); background: rgba(12,15,19,.94);
+.aoo-iw .card { position: absolute; z-index: 1; pointer-events: auto; transform: translate(-50%, 0); background: rgba(12,15,19,.94);
   border: 1px solid #39424c; border-radius: 10px; padding: 10px; box-shadow: 0 6px 24px rgba(0,0,0,.6); min-width: 200px; }
 .aoo-iw .card .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; color: #c8d0d8; font-weight: 700; }
 .aoo-iw .card .x { background: none; border: 0; color: #9aa6b2; font-size: 18px; cursor: pointer; }
@@ -243,6 +246,7 @@ export class InWorldRespawn {
 
   destroy(): void {
     this.destroyed = true;
+    document.body.classList.remove(CARD_OPEN);
     cancelAnimationFrame(this.raf);
     window.removeEventListener('keydown', this.onKey, true);
     this.root.remove();
@@ -645,6 +649,7 @@ export class InWorldRespawn {
 
   private openCard(o: SpawnOption): void {
     this.open = o;
+    document.body.classList.add(CARD_OPEN);
     const card = el('div', 'card');
     const head = el('div', 'head');
     head.append(el('span', '', this.optionTitle(o)));
@@ -738,6 +743,7 @@ export class InWorldRespawn {
 
   private closeCard(): void {
     this.open = null;
+    document.body.classList.remove(CARD_OPEN);
     this.cardLayer.replaceChildren();
   }
 }

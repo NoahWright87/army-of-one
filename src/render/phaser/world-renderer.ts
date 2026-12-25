@@ -41,7 +41,7 @@ import { ICON_ROLES, roleIconDocument } from '../../content/role-icons';
 import type { BaseRoleId, RoleId, VehicleRoleId } from '../../contracts/mission';
 import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
-import { str, strDynamic } from '../../content/strings';
+import { strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
 import type { Vec2 } from '../../sim/core/vec';
 import {
@@ -129,7 +129,6 @@ export interface RendererOptions {
   /** tuning.soldier.spriteRadius ([D14]: the largest of the three soldier sizes). */
   spriteRadius: number;
   /** Render-only: how close the live soldier must be to a lever to show the "[E]" prompt. */
-  interactPromptRadius?: number;
   /** Roofs drawn this opaque (default 1). The dev arena sees through them to watch fights inside. */
   roofAlpha?: number;
   /** Draw mines the player's side hasn't spotted (the dev arena shows the whole field). */
@@ -147,6 +146,8 @@ export interface RenderFrame {
   nowMs: number;
   liveId: string | null;
   pointer: Vec2 | null;
+  /** ([D261]) Aiming a throw at the pointer: how far it can go and how big it is. */
+  throwing?: { range: number; blast: number } | null;
   /** The displayed tape tick while scrubbing between two sampled views. */
   scarTick?: number;
   /** ([D219]) Picking a spawn: nobody's eyes but our recorded soldiers', and the spawns lit. */
@@ -291,7 +292,6 @@ export class WorldRenderer {
   private readonly flags: KeyedPool<Img>;
   private readonly captureMarkers: KeyedPool<Img>;
   private readonly captureLabels: KeyedPool<Txt>;
-  private readonly prompts: KeyedPool<Txt>;
   /** (06-c) Lever links as dashed tile sprites: one quad each instead of per-frame Graphics. */
   private readonly links: KeyedPool<Tile>;
   private readonly allPools: { begin(): void; end(): void }[];
@@ -388,7 +388,6 @@ export class WorldRenderer {
     this.flags = new KeyedPool(img(DEPTH.objectives + 0.5));
     this.captureMarkers = new KeyedPool(img(DEPTH.spawnMarkers));
     this.captureLabels = new KeyedPool(text(DEPTH.labels, 12));
-    this.prompts = new KeyedPool(text(DEPTH.prompts, 13));
     ensureDashTexture(scene);
     this.links = new KeyedPool(() =>
       scene.add
@@ -425,7 +424,6 @@ export class WorldRenderer {
       this.flags,
       this.captureMarkers,
       this.captureLabels,
-      this.prompts,
       this.links,
     ];
     this.effectImages = new FreeList(() =>
@@ -819,13 +817,13 @@ export class WorldRenderer {
     const a = this.settings.interpolation ? f.alpha : 1;
     this.now = f.nowMs;
     this.groundScars.render(f.scarTick ?? this.cur.tick);
-    const viewer =
-      (f.liveId && this.cur.soldiers.find((soldier) => soldier.id === f.liveId)) ||
-      this.scene.cameras.main.midPoint;
+    const me = f.liveId ? this.cur.soldiers.find((soldier) => soldier.id === f.liveId) : undefined;
+    const viewer = me ?? this.scene.cameras.main.midPoint;
     const roof = roofAt(this.map, viewer);
     this.weatherListenerSheltered = !!roof;
     for (const { rect, surface } of this.roofSprites) {
-      surface.setVisible(!rectContains(rect, viewer));
+      // ([D253]) Indoors, every roof is off; without a soldier, the one under the camera.
+      surface.setVisible(me ? !roof : !rectContains(rect, viewer));
     }
     this.sounds.weatherGain = roof ? 1 : weatherHearing(this.map.weather, this.cur.tick);
     const tick = f.scarTick ?? this.cur.tick;
@@ -845,7 +843,7 @@ export class WorldRenderer {
     this.renderFog(f, a);
     this.drawBridges(a);
     this.drawGates();
-    this.drawLevers(f);
+    this.drawLevers();
     const mistViewer =
       this.map.groundMist?.length && f.liveId
         ? this.cur.soldiers.find((s) => s.id === f.liveId)
@@ -873,7 +871,8 @@ export class WorldRenderer {
 
     for (const p of this.allPools) p.end();
     this.drawEffects(f.nowMs, tick);
-    this.drawReticle(f.pointer, f.liveId);
+    if (f.throwing) this.drawThrow(f.pointer, f.throwing);
+    else this.drawReticle(f.pointer, f.liveId);
     this.updateLoops();
     this.lastPointer = f.pointer;
     // Words don't give away an enemy nobody sees.
@@ -2366,9 +2365,7 @@ export class WorldRenderer {
     }
   }
 
-  private drawLevers(f: RenderFrame): void {
-    const promptR = this.opts.interactPromptRadius ?? 56;
-    const live = f.liveId ? this.cur.soldiers.find((s) => s.id === f.liveId && s.alive) : undefined;
+  private drawLevers(): void {
     for (const l of this.cur.levers) {
       this.levers
         .get(l.id)
@@ -2378,12 +2375,6 @@ export class WorldRenderer {
       if (this.settings.leverLinks) {
         const target = this.targetCenter(l.targetId);
         if (target) this.drawLink(l.id, l.x, l.y, target.x, target.y, l.on ? 0x40e070 : 0xb0b6bd);
-      }
-      if (live && Math.hypot(live.x - l.x, live.y - l.y) <= promptR) {
-        const t = this.prompts.get(l.id);
-        const label = str('prompt.interact');
-        if (t.text !== label) t.setText(label);
-        t.setPosition(l.x, l.y - 26);
       }
     }
   }
@@ -2399,10 +2390,18 @@ export class WorldRenderer {
             ? 'objective_destroyed'
             : 'objective';
       const spr = this.objectives.get(o.id);
+      // ([D255]) A gun to blow up looks like one; its picture's front is its bottom edge.
+      const def = this.map.objectives?.find((d) => d.id === o.id);
+      const prop = o.destroyed ? undefined : def?.prop;
       spr
-        .setTexture(key)
+        .setTexture(prop ? propImage(prop) : key)
         .setPosition(o.x, o.y)
-        .setScale((o.radius * 2) / fitPx(key));
+        .setRotation(prop ? (def?.facing ?? Math.PI / 2) - Math.PI / 2 : 0)
+        .setScale(
+          prop
+            ? (PROPS[prop].size[0] * BLOCK_TUNING.floorPlan.unitsPerFoot) / propPixels(prop).w
+            : (o.radius * 2) / fitPx(key),
+        );
       if (!this.applyHitFlash(spr, o.id, this.now)) this.clearTint(spr);
       if (!o.destroyed) this.hpBar(o.x, o.y - o.radius - 12, 56, o.hp, o.maxHp);
     }
@@ -2490,6 +2489,22 @@ export class WorldRenderer {
         }
       }
     }
+  }
+
+  /** ([D261]) Aiming a throw: how far it reaches, and what it will hit where. */
+  private drawThrow(to: Vec2 | null, { range, blast }: { range: number; blast: number }): void {
+    const g = this.reticleGfx;
+    g.clear();
+    this.reticle.setVisible(false);
+    const me = this.livePos;
+    if (!me) return;
+    g.lineStyle(2, 0xffffff, 0.3).strokeCircle(me.x, me.y, range);
+    if (!to) return;
+    g.lineStyle(2, 0xffd34d, 0.5).lineBetween(me.x, me.y, to.x, to.y);
+    g.fillStyle(0xffd34d, 0.18).fillCircle(to.x, to.y, blast);
+    g.lineStyle(4, 0x000000, 0.4).strokeCircle(to.x, to.y, blast);
+    g.lineStyle(2, 0xffd34d, 0.95).strokeCircle(to.x, to.y, blast);
+    g.fillStyle(0xffd34d, 1).fillCircle(to.x, to.y, 3);
   }
 
   /**

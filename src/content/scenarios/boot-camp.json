@@ -69,7 +69,7 @@
       "material": "crate",
       "rect": [12, 36.3, 2.25, 0.75]
     },
-    { "priority": 0, "id": "wall-3", "kind": "wall", "rect": [14.75, 21, 0.5, 12] },
+    { "priority": 0, "id": "wall-3", "kind": "wall", "rect": [14.75, 18.75, 0.5, 14.25] },
     { "priority": 0, "id": "wall-4", "kind": "wall", "rect": [14.75, 35, 0.5, 1] },
     {
       "priority": 0,
@@ -108,7 +108,11 @@
       "bullet": 1,
       "lobbed": 0
     },
-    { "priority": 0, "id": "t-far", "kind": "target", "rect": [12.8, 22.8, 1, 1], "hp": 75 },
+    { "priority": 0, "id": "t-far", "kind": "target", "rect": [12.65, 20.35, 0.7, 0.7], "hp": 150 },
+    { "priority": 0, "id": "wall-5", "kind": "wall", "rect": [10.5, 18.75, 4.75, 0.5] },
+    { "priority": 0, "id": "wall-6", "kind": "wall", "rect": [10.5, 19.25, 0.5, 4.75] },
+    { "priority": 0, "id": "wall-7", "kind": "wall", "rect": [10.5, 24, 2.375, 0.5] },
+    { "priority": 0, "id": "wall-8", "kind": "wall", "rect": [13.125, 24, 1.625, 0.5] },
     {
       "priority": 0,
       "id": "door-yard",
@@ -116,8 +120,8 @@
       "rect": [14.75, 33, 0.5, 2],
       "opens": { "when": "targets", "ids": ["t-near", "t-near-2", "t-wall", "t-far"] }
     },
-    { "priority": 0, "id": "wall-5", "kind": "wall", "rect": [23.75, 21, 0.5, 10] },
-    { "priority": 0, "id": "wall-6", "kind": "wall", "rect": [23.75, 33, 0.5, 3] },
+    { "priority": 0, "id": "wall-9", "kind": "wall", "rect": [23.75, 21, 0.5, 10] },
+    { "priority": 0, "id": "wall-10", "kind": "wall", "rect": [23.75, 33, 0.5, 3] },
     { "priority": 0, "id": "flag-yard", "kind": "capture", "at": [19.5, 29] },
     {
       "priority": 0,
@@ -148,17 +152,81 @@
       "material": "sandbags",
       "rect": [25, 33.1, 16, 0.5]
     },
-    { "priority": 0, "id": "wall-7", "kind": "wall", "rect": [24.25, 30.4, 0.75, 0.5] },
-    { "priority": 0, "id": "wall-8", "kind": "wall", "rect": [24.25, 33.1, 0.75, 0.5] },
-    { "priority": 0, "id": "wall-9", "kind": "wall", "rect": [41, 30.4, 0.75, 0.5] },
-    { "priority": 0, "id": "wall-10", "kind": "wall", "rect": [41, 33.1, 0.75, 0.5] },
-    { "priority": 0, "id": "trench-gun-1", "kind": "turret", "at": [31, 30], "facing": 90 },
-    { "priority": 0, "id": "trench-gun-2", "kind": "turret", "at": [36.5, 30], "facing": 90 },
-    { "priority": 0, "id": "wall-11", "kind": "wall", "rect": [41.75, 21, 0.5, 10] },
-    { "priority": 0, "id": "wall-12", "kind": "wall", "rect": [41.75, 33, 0.5, 3] },
-    { "priority": 0, "id": "wall-13", "kind": "wall", "rect": [0, 20.75, 42, 0.5] },
-    { "priority": 0, "id": "wall-14", "kind": "wall", "rect": [42.25, 21.75, 10, 0.5] },
-    { "priority": 0, "id": "wall-15", "kind": "wall", "rect": [55.5, 21.75, 4.5, 0.5] },
+    { "priority": 0, "id": "wall-11", "kind": "wall", "rect": [24.25, 30.4, 0.75, 0.5] },
+    { "priority": 0, "id": "wall-12", "kind": "wall", "rect": [24.25, 33.1, 0.75, 0.5] },
+    { "priority": 0, "id": "wall-13", "kind": "wall", "rect": [41, 30.4, 0.75, 0.5] },
+    { "priority": 0, "id": "wall-14", "kind": "wall", "rect": [41, 33.1, 0.75, 0.5] },
+    { "priority": 0, "id": "wall-15", "kind": "wall", "rect": [25.3, 18, 3.8, 0.45] },
+    { "priority": 0, "id": "wall-16", "kind": "wall", "rect": [25.3, 18.45, 0.45, 2.3] },
+    { "priority": 0, "id": "wall-17", "kind": "wall", "rect": [28.65, 18.45, 0.45, 2.3] },
+    { "priority": 0, "id": "gun-roof-1", "kind": "roof", "rect": [25.75, 18.45, 2.9, 2.3] },
+    {
+      "priority": 0,
+      "id": "gun-slit-1",
+      "kind": "cover",
+      "material": "bunkerWindow",
+      "rect": [26.2, 20.75, 2, 0.5]
+    },
+    {
+      "priority": 0,
+      "id": "gun-1",
+      "kind": "rally",
+      "group": "mg-1",
+      "at": [26.849999999999998, 20.35],
+      "facing": 90
+    },
+    { "priority": 0, "id": "wall-18", "kind": "wall", "rect": [31.1, 18, 3.8, 0.45] },
+    { "priority": 0, "id": "wall-19", "kind": "wall", "rect": [31.1, 18.45, 0.45, 2.3] },
+    { "priority": 0, "id": "wall-20", "kind": "wall", "rect": [34.45, 18.45, 0.45, 2.3] },
+    { "priority": 0, "id": "gun-roof-2", "kind": "roof", "rect": [31.55, 18.45, 2.9, 2.3] },
+    {
+      "priority": 0,
+      "id": "gun-slit-2",
+      "kind": "cover",
+      "material": "bunkerWindow",
+      "rect": [32, 20.75, 2, 0.5]
+    },
+    {
+      "priority": 0,
+      "id": "gun-2",
+      "kind": "rally",
+      "group": "mg-2",
+      "at": [32.65, 20.35],
+      "facing": 90
+    },
+    { "priority": 0, "id": "wall-21", "kind": "wall", "rect": [36.9, 18, 3.8, 0.45] },
+    { "priority": 0, "id": "wall-22", "kind": "wall", "rect": [36.9, 18.45, 0.45, 2.3] },
+    { "priority": 0, "id": "wall-23", "kind": "wall", "rect": [40.25, 18.45, 0.45, 2.3] },
+    {
+      "priority": 0,
+      "id": "gun-roof-3",
+      "kind": "roof",
+      "rect": [37.349999999999994, 18.45, 2.9, 2.3]
+    },
+    {
+      "priority": 0,
+      "id": "gun-slit-3",
+      "kind": "cover",
+      "material": "bunkerWindow",
+      "rect": [37.8, 20.75, 2, 0.5]
+    },
+    {
+      "priority": 0,
+      "id": "gun-3",
+      "kind": "rally",
+      "group": "mg-3",
+      "at": [38.449999999999996, 20.35],
+      "facing": 90
+    },
+    { "priority": 0, "id": "wall-24", "kind": "wall", "rect": [41.75, 21, 0.5, 10] },
+    { "priority": 0, "id": "wall-25", "kind": "wall", "rect": [41.75, 33, 0.5, 3] },
+    { "priority": 0, "id": "wall-26", "kind": "wall", "rect": [0, 20.75, 10.5, 0.5] },
+    { "priority": 0, "id": "wall-27", "kind": "wall", "rect": [15.25, 20.75, 10.95, 0.5] },
+    { "priority": 0, "id": "wall-28", "kind": "wall", "rect": [28.2, 20.75, 3.8, 0.5] },
+    { "priority": 0, "id": "wall-29", "kind": "wall", "rect": [34, 20.75, 3.8, 0.5] },
+    { "priority": 0, "id": "wall-30", "kind": "wall", "rect": [39.8, 20.75, 2.2, 0.5] },
+    { "priority": 0, "id": "wall-31", "kind": "wall", "rect": [42.25, 21.75, 10, 0.5] },
+    { "priority": 0, "id": "wall-32", "kind": "wall", "rect": [55.5, 21.75, 4.5, 0.5] },
     { "priority": 0, "id": "flag-bunker", "kind": "capture", "at": [47, 31] },
     {
       "priority": 0,
@@ -183,13 +251,13 @@
       "material": "crate",
       "rect": [57, 34, 2.25, 0.75]
     },
-    { "priority": 0, "id": "wall-16", "kind": "wall", "rect": [48, 7.75, 0.5, 2] },
-    { "priority": 0, "id": "wall-17", "kind": "wall", "rect": [48, 12.5, 0.5, 2.5] },
-    { "priority": 0, "id": "wall-18", "kind": "wall", "rect": [42.25, 7.75, 17.75, 0.5] },
-    { "priority": 0, "id": "wall-19", "kind": "wall", "rect": [51.5, 14.75, 0.5, 7] },
-    { "priority": 0, "id": "wall-20", "kind": "wall", "rect": [55.75, 14.75, 0.5, 7] },
-    { "priority": 0, "id": "wall-21", "kind": "wall", "rect": [48, 14.75, 4, 0.5] },
-    { "priority": 0, "id": "wall-22", "kind": "wall", "rect": [55.75, 14.75, 4.25, 0.5] },
+    { "priority": 0, "id": "wall-33", "kind": "wall", "rect": [48, 7.75, 0.5, 2] },
+    { "priority": 0, "id": "wall-34", "kind": "wall", "rect": [48, 12.5, 0.5, 2.5] },
+    { "priority": 0, "id": "wall-35", "kind": "wall", "rect": [42.25, 7.75, 17.75, 0.5] },
+    { "priority": 0, "id": "wall-36", "kind": "wall", "rect": [51.5, 14.75, 0.5, 7] },
+    { "priority": 0, "id": "wall-37", "kind": "wall", "rect": [55.75, 14.75, 0.5, 7] },
+    { "priority": 0, "id": "wall-38", "kind": "wall", "rect": [48, 14.75, 4, 0.5] },
+    { "priority": 0, "id": "wall-39", "kind": "wall", "rect": [55.75, 14.75, 4.25, 0.5] },
     { "priority": 0, "id": "cq-roof", "kind": "roof", "rect": [42.25, 8, 17.75, 13.75] },
     {
       "priority": 0,
@@ -222,8 +290,8 @@
       "at": [56.3, 11.5],
       "facing": 90
     },
-    { "priority": 0, "id": "wall-23", "kind": "wall", "rect": [41.75, 0, 0.5, 9.5] },
-    { "priority": 0, "id": "wall-24", "kind": "wall", "rect": [41.75, 12.5, 0.5, 8.5] },
+    { "priority": 0, "id": "wall-40", "kind": "wall", "rect": [41.75, 0, 0.5, 9.5] },
+    { "priority": 0, "id": "wall-41", "kind": "wall", "rect": [41.75, 12.5, 0.5, 8.5] },
     {
       "priority": 0,
       "id": "door-field",
@@ -239,10 +307,10 @@
       "material": "sandbags",
       "rect": [27.5, 9, 0.5, 4]
     },
-    { "priority": 0, "id": "wall-25", "kind": "wall", "rect": [17, 6, 4, 0.4] },
-    { "priority": 0, "id": "wall-26", "kind": "wall", "rect": [17, 13.6, 4, 0.4] },
-    { "priority": 0, "id": "wall-27", "kind": "wall", "rect": [17, 0, 0.4, 8.5] },
-    { "priority": 0, "id": "wall-28", "kind": "wall", "rect": [17, 11.5, 0.4, 9.25] },
+    { "priority": 0, "id": "wall-42", "kind": "wall", "rect": [17, 6, 4, 0.4] },
+    { "priority": 0, "id": "wall-43", "kind": "wall", "rect": [17, 13.6, 4, 0.4] },
+    { "priority": 0, "id": "wall-44", "kind": "wall", "rect": [17, 0, 0.4, 8.5] },
+    { "priority": 0, "id": "wall-45", "kind": "wall", "rect": [17, 11.5, 0.4, 9.25] },
     { "priority": 0, "id": "house-roof", "kind": "roof", "rect": [17, 6, 4, 8] },
     {
       "priority": 0,
@@ -484,9 +552,11 @@
       "rect": [8.4, 32.2, 2.5, 2],
       "say": [
         "One's hiding behind a wall. Bullets don't bend.",
-        "[gold]Grenades[/] go over. [p=200][big]FRAG HIM!"
+        "I'll light him up for you. [p=200][big]FRAG HIM![/] [p=200]Don't mind me."
       ],
       "of": "t-near-2",
+      "light": "t-wall",
+      "stand": [7, 25.4],
       "paint": "grenade",
       "until": "t-wall"
     },
@@ -510,10 +580,12 @@
       "on": "event",
       "rect": [11.6, 32.2, 2.5, 2],
       "say": [
-        "Last one, way out back.",
+        "Last one. Way out back, through that little [gold]slit[/].",
         "Rest your rifle on the [gold]sandbags[/]. [p=200][big]BRACE![/] Then fire."
       ],
       "of": "t-wall",
+      "light": "t-far",
+      "stand": [9.8, 33],
       "paint": "brace",
       "until": "t-far"
     },
@@ -529,6 +601,20 @@
       ],
       "seconds": 7,
       "until": "t-far"
+    },
+    {
+      "priority": 0,
+      "id": "range-spray",
+      "kind": "cue",
+      "on": "spray",
+      "rect": [1, 31.2, 13.5, 4.3],
+      "say": [
+        "[big]Spray and pray[/] ain't gonna work here, kid!",
+        "[big]BRACE![/] [p=200]Up against the [gold]sandbags[/]!"
+      ],
+      "of": "t-wall",
+      "until": "t-far",
+      "seconds": 5
     },
     {
       "priority": 0,
@@ -587,7 +673,7 @@
       "rect": [24.25, 30.9, 3.5, 2.2],
       "say": [
         "[big][shake]MACHINE GUN!",
-        "Trench and sandbags keep you alive. [p=200][big]STAY DOWN AND RUN!"
+        "Hear them hit the [gold]sandbags[/]? [p=200]That could be [red]you[/]. [p=200][big]STAY DOWN AND RUN!"
       ],
       "stand": [44, 32],
       "arrows": "sprint",
@@ -618,7 +704,7 @@
       "on": "enter",
       "rect": [42.3, 28, 5, 7.5],
       "say": [
-        "A few holes in you. [p=200]You will [green]live[/].",
+        "Any holes in you? [p=200]You will [green]live[/].",
         "Stay out of the fight and you [gold]patch yourself up[/].",
         "Now take that flag."
       ],
@@ -817,6 +903,24 @@
         { "role": "smg", "priority": 0 },
         { "role": "smg", "priority": 0 }
       ]
+    },
+    {
+      "id": "mg-1",
+      "units": [{ "role": "gunner", "priority": 0 }],
+      "hold": true,
+      "fireZone": [25, 23, 16, 10]
+    },
+    {
+      "id": "mg-2",
+      "units": [{ "role": "gunner", "priority": 0 }],
+      "hold": true,
+      "fireZone": [25, 23, 16, 10]
+    },
+    {
+      "id": "mg-3",
+      "units": [{ "role": "gunner", "priority": 0 }],
+      "hold": true,
+      "fireZone": [25, 23, 16, 10]
     }
   ]
 }

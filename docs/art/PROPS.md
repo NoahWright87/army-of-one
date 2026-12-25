@@ -70,3 +70,17 @@ packs allow baked pictures in a game but not passing on the models, so models st
 | [x] | Storage rack | 9 × 3, repeats | 144 × 48 | Steel pallet rack loaded with boxes; copies join end to end. | `prop_storage_rack` |
 | [x] | Pallets | 6 × 6, repeats | 96 × 96 | Shrink-wrapped goods stacked on wooden pallets. | `prop_pallet_stack` |
 | [x] | Truck on lift | 6 × 14 | 96 × 224 | Army utility truck on a workshop lift, bonnet up, front at the bottom edge. | `prop_truck_on_lift` |
+
+## WW2 battlefields
+
+| | Prop | Size (ft) | Pixels | What to look for | Key |
+|---|---|---|---|---|---|
+| [ ] | Tank trap | 4.5 × 4.5 | 72 × 72 | Czech hedgehog: three steel beams crossed at the middle, rusty, sand at its feet. | `prop_tank_trap` |
+| [ ] | Belgian gate | 10 × 3 | 160 × 48 | Heavy steel gate frame with bracing behind it, on concrete rollers, seaweed on it. | `prop_belgian_gate` |
+| [ ] | Stake | 1.5 × 5 | 24 × 80 | Thick wooden log driven into sand at a slant, a flat mine tied to its top end. | `prop_beach_stake` |
+| [ ] | Barbed wire | 8 × 2, repeats | 128 × 32 | Coils of barbed wire on short pickets, see-through; copies join end to end. | `prop_barbed_wire` |
+| [ ] | Wrecked tank | 8.5 × 16 | 136 × 256 | Burnt-out Sherman with a collapsed canvas swimming screen, gun at the bottom edge. | `prop_wrecked_tank` |
+| [ ] | Flak | 5 × 6 | 80 × 96 | Light anti-aircraft gun on a round mount with a small shield, barrel at the bottom edge. | `prop_flak_gun` |
+| [ ] | Field gun | 5.5 × 9 | 88 × 144 | German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge. | `prop_howitzer` |
+| [ ] | Pew | 7 × 2 | 112 × 32 | Long wooden church pew, back along the top edge. | `prop_church_pew` |
+| [ ] | Grave | 2.5 × 1.25 | 40 × 20 | Old weathered headstone from above, a little moss. | `prop_gravestone` |

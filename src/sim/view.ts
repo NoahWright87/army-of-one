@@ -57,6 +57,10 @@ export interface LoadoutView {
   swapping?: number;
   /** The weapon button swaps guns (a Sniper's), or an Engineer's gun and sandbags. */
   canSwap: boolean;
+  /** ([D260]) What a swap would put in hand. */
+  other?: LoadoutView['weapon'];
+  /** ([D260]) Which of the two is in hand: 1 the main weapon, 2 the other (keys 1 and 2). */
+  slot?: 1 | 2;
   /** The stance's aim bonus applies right now (the silhouette and reticle turn cyan). */
   bonus: boolean;
 }

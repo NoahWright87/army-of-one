@@ -11,7 +11,7 @@ import type { CoverMaterial } from '../sim/world/map';
 export interface PropDef {
   /** Written on the placeholder. */
   label: string;
-  where: 'house' | 'garage' | 'yard' | 'office' | 'depot';
+  where: 'house' | 'garage' | 'yard' | 'office' | 'depot' | 'battlefield';
   /** Width (along its front) and depth, in feet. */
   size: readonly [number, number];
   /**
@@ -297,6 +297,73 @@ const defs = {
     size: [6, 14],
     plays: 'halfWall',
     brief: 'Army utility truck on a workshop lift, bonnet up, front at the bottom edge.',
+  },
+  // WW2 battlefields (Normandy, [D255])
+  tank_trap: {
+    label: 'Tank trap',
+    where: 'battlefield',
+    size: [4.5, 4.5],
+    plays: 'halfWall',
+    brief: 'Czech hedgehog: three steel beams crossed at the middle, rusty, sand at its feet.',
+  },
+  belgian_gate: {
+    label: 'Belgian gate',
+    where: 'battlefield',
+    size: [10, 3],
+    plays: 'halfWall',
+    brief: 'Heavy steel gate frame with bracing behind it, on concrete rollers, seaweed on it.',
+  },
+  beach_stake: {
+    label: 'Stake',
+    where: 'battlefield',
+    size: [1.5, 5],
+    plays: 'crate',
+    brief: 'Thick wooden log driven into sand at a slant, a flat mine tied to its top end.',
+  },
+  barbed_wire: {
+    label: 'Barbed wire',
+    where: 'battlefield',
+    size: [8, 2],
+    plays: 'fence',
+    repeats: true,
+    brief: 'Coils of barbed wire on short pickets, see-through; copies join end to end.',
+  },
+  wrecked_tank: {
+    label: 'Wrecked tank',
+    where: 'battlefield',
+    size: [8.5, 16],
+    plays: 'halfWall',
+    brief: 'Burnt-out Sherman with a collapsed canvas swimming screen, gun at the bottom edge.',
+  },
+  flak_gun: {
+    label: 'Flak',
+    where: 'battlefield',
+    size: [5, 6],
+    plays: 'none',
+    brief:
+      'Light anti-aircraft gun on a round mount with a small shield, barrel at the bottom edge.',
+  },
+  howitzer: {
+    label: 'Field gun',
+    where: 'battlefield',
+    size: [5.5, 9],
+    plays: 'none',
+    brief:
+      'German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge.',
+  },
+  church_pew: {
+    label: 'Pew',
+    where: 'battlefield',
+    size: [7, 2],
+    plays: 'furniture',
+    brief: 'Long wooden church pew, back along the top edge.',
+  },
+  gravestone: {
+    label: 'Grave',
+    where: 'battlefield',
+    size: [2.5, 1.25],
+    plays: 'halfWall',
+    brief: 'Old weathered headstone from above, a little moss.',
   },
 } as const satisfies Record<string, PropDef>;
 

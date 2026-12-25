@@ -17,6 +17,8 @@ const inRect = (r: Rect, p: { x: number; y: number }) =>
 
 /** Seconds between a `stay` cue's lines when it doesn't say. */
 const STAY_SECONDS = 4; // TUNE
+/** Seconds before a `spray` cue tells you off again when it doesn't say. */
+const SPRAY_SECONDS = 5; // TUNE
 
 export class CourseDirector {
   readonly script = DEFAULT_SARGE_SCRIPT; // his pacing
@@ -32,6 +34,7 @@ export class CourseDirector {
   private readonly resumed = new Set<string>();
   /** Cues whose area your soldier is (or, between lives, ended) in, and since when. */
   private inside = new Map<string, number>();
+  private readonly sprayedAt = new Map<string, number>();
   private standing: CourseCue | null = null;
   /** Cues he's got to so far: their signs on the floor are lit. */
   private readonly reached = new Set<string>();
@@ -52,6 +55,18 @@ export class CourseDirector {
   /** Is this cue's sign on the floor lit: he's got to it, and it isn't done with? */
   lit(c: CourseCue): boolean {
     return this.reached.has(c.id) && !this.over.has(c.id);
+  }
+
+  /** What his cues light up now: things to see through the fog. */
+  get lights(): { x: number; y: number }[] {
+    return this.cues.flatMap((c) => {
+      if (!c.light || !this.lit(c)) return [];
+      const { objectives = [], capturePoints = [], gates = [] } = this.map;
+      const thing = [...objectives, ...capturePoints].find((o) => o.id === c.light);
+      if (thing) return [thing.position];
+      const g = gates.find((o) => o.id === c.light)?.rect;
+      return g ? [{ x: g.x + g.w / 2, y: g.y + g.h / 2 }] : [];
+    });
   }
 
   /** The cue leading the way now: chevrons run from it to where Sarge stands. */
@@ -99,7 +114,10 @@ export class CourseDirector {
     const me = view.soldiers.find((s) => s.id === this.liveId);
     if (!me?.alive) return [];
     if (this.standing?.until && done(view, this.standing.until)) this.standing = null;
-    for (const c of this.cues) if (c.until && done(view, c.until)) this.over.add(c.id);
+    for (const c of this.cues)
+      if ([c.until, c.light].some((id) => id && done(view, id))) this.over.add(c.id);
+    const sprayed =
+      !me.steady && view.events.some((e) => e.kind === 'shotFired' && e.by === this.liveId);
     const out: BtSay[] = [];
     for (const c of this.cues) {
       const was = this.inside.has(c.id);
@@ -127,6 +145,18 @@ export class CourseDirector {
           this.turn.set(c.id, n + 1);
           if (c.say.length) out.push({ id: c.id, text: c.say[n % c.say.length]! });
           this.lastTalkMs = nowMs;
+          break;
+        }
+        case 'spray': {
+          const last = this.sprayedAt.get(c.id) ?? -Infinity;
+          if (!sprayed || nowMs - last < (c.seconds ?? SPRAY_SECONDS) * 1000) break;
+          if (c.of && !done(view, c.of)) break;
+          this.sprayedAt.set(c.id, nowMs);
+          this.reached.add(c.id);
+          this.stand(c);
+          const n = this.turn.get(c.id) ?? 0;
+          this.turn.set(c.id, n + 1);
+          if (c.say.length) out.push({ id: c.id, text: c.say[n % c.say.length]!, urgent: true });
           break;
         }
         case 'respawn':

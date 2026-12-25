@@ -281,6 +281,23 @@ export class EditorModel {
     });
   }
 
+  /** Whether a squad holds its posts, and the ground its guns keep under fire. */
+  setGroupOrders(id: string, orders: { hold?: true; fireZone?: CellRect }): void {
+    this.edit({
+      ...this.block,
+      groups: this.block.groups.map((g) => {
+        if (g.id !== id) return g;
+        const { hold: _hold, fireZone: _zone, ...rest } = g;
+        void [_hold, _zone];
+        return {
+          ...rest,
+          ...(orders.hold ? { hold: true as const } : {}),
+          ...(orders.fireZone ? { fireZone: orders.fireZone } : {}),
+        };
+      }),
+    });
+  }
+
   /** Renames a squad, taking its rally points and held capture point along. */
   renameGroup(id: string, to: string): void {
     if (!to || to === id || this.group(to)) return;
@@ -386,6 +403,7 @@ export class EditorModel {
           ...out,
           ...(out.of === id ? { of: to } : {}),
           ...(out.until === id ? { until: to } : {}),
+          ...(out.light === id ? { light: to } : {}),
         };
       return out;
     });

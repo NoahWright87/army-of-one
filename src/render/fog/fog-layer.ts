@@ -9,6 +9,7 @@ import { FOG_LOOK, ROOF_LOOK } from '../../content/fog';
 import type { Tuning } from '../../content/tuning';
 import type { Vec2 } from '../../sim/core/vec';
 import type { WorldView } from '../../sim/view';
+import { roofAt } from '../../sim/world/atmosphere';
 import { rectContains, type MapDef } from '../../sim/world/map';
 import type { Eye, SightFan } from '../../sim/world/vision';
 import { DEPTH } from '../depth';
@@ -37,7 +38,7 @@ export interface FogFrame {
   picking?: boolean;
   /** False: the fog lifts (the setting turned off). */
   on: boolean;
-  /** Where the player is (or the camera, without one): that building has no roof. */
+  /** Where the player is (or the camera, without one): under a roof, all roofs are off. */
   viewer: Vec2;
   /** Rings round noises in the dark. */
   sounds: boolean;
@@ -73,6 +74,8 @@ export class FogLayer {
   private readonly roofTexture: Phaser.Textures.CanvasTexture | null;
   private readonly roofImage: Phaser.GameObjects.Image | null = null;
   private readonly roofDark: number[] = [];
+  /** 1: roofs on … 0: off, we're indoors. */
+  private roofsOn = 1;
 
   constructor(
     scene: Phaser.Scene,
@@ -168,6 +171,9 @@ export class FogLayer {
       this.paintRoofs(f, since);
       this.lookedMs = f.nowMs;
     }
+    const indoors = !!f.eye && !!roofAt(this.map, f.eye);
+    this.roofsOn = ease(this.roofsOn, indoors ? 0 : 1, dt / ROOF_LOOK.liftSeconds);
+    this.roofImage?.setAlpha(this.roofsOn);
     // In battle time, like the sounds the waves bring ([D245]).
     const ticks = f.view.tick - this.rippleTick;
     this.rippleTick = f.view.tick;
@@ -187,7 +193,8 @@ export class FogLayer {
 
   /**
    * ([D253]) Roofs, darkened like the ground round them, cut open where one of us sees in: through
-   * a door, or as far as a window lets. The building you're in has none.
+   * a door, or as far as a window lets. While you're indoors there are none at all: connected
+   * rooms have a roof each. Without a soldier, only the one under the camera is off.
    */
   private paintRoofs(f: FogFrame, dt: number): void {
     const { roofTexture: texture, roofImage: image } = this;
@@ -201,7 +208,8 @@ export class FogLayer {
       ));
       const { x, y, w, h } = roof;
       const near = x < x1 && x + w > x0 && y < y1 && y + h > y0;
-      return near && !rectContains(roof, f.viewer) ? [{ x, y, w, h, dark }] : [];
+      const open = !f.eye && rectContains(roof, f.viewer);
+      return near && !open ? [{ x, y, w, h, dark }] : [];
     });
     image?.setVisible(shown.length > 0);
     if (!texture || !image || !shown.length) return;

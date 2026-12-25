@@ -118,6 +118,9 @@ export function courseOverlay(
   });
 }
 
+/** How wide a cue's light on a target is (world units). */
+const LIGHT_WIDTH = 210; // TUNE
+
 /** What the fog leaves lit: the signs he's got to and the way to go. */
 export function courseBeacons(director: CourseDirector, map: MapDef): Beacon[] {
   const lead = director.lead;
@@ -125,6 +128,7 @@ export function courseBeacons(director: CourseDirector, map: MapDef): Beacon[] {
     ...coursePaint(map)
       .filter((p) => director.lit(p.cue))
       .map((p) => ({ from: { x: p.x, y: p.y + 25 }, width: 250 })),
+    ...director.lights.map((from) => ({ from, width: LIGHT_WIDTH })),
     ...(lead?.arrows && lead.stand ? [{ from: middle(lead.rect), to: lead.stand, width: 80 }] : []),
   ];
 }

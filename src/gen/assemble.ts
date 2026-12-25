@@ -405,6 +405,7 @@ export function addBlockContent(
             stand,
             of,
             until,
+            light,
             ...cue
           } = it;
           void [_id, _p, _g, _k];
@@ -414,6 +415,7 @@ export function addBlockContent(
             rect: rect(r),
             ...(of ? { of: id(of) } : {}),
             ...(until ? { until: id(until) } : {}),
+            ...(light ? { light: id(light) } : {}),
             ...(stand ? { stand: pt(stand) } : {}),
           });
           break;
@@ -512,11 +514,25 @@ function blockSquads(
       id: id(`sq-${g.id}`),
       members,
       order: { kind: 'guard' },
-      rally,
+      // Holding their posts, they don't roam between points.
+      ...(g.hold ? { hold: true as const } : { rally }),
+      ...(g.fireZone ? { fireZone: zoneRect(g.fireZone, pt) } : {}),
       ...(hold ? { capturePointId: id(hold.id) } : {}),
     });
   }
   return out;
+}
+
+/** A rectangle in cells, by its corners. */
+function zoneRect([x, y, w, h]: CellRect, pt: (p: CellPoint) => Vec2): Rect {
+  const a = pt([x, y]);
+  const b = pt([x + w, y + h]);
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    w: Math.abs(b.x - a.x),
+    h: Math.abs(b.y - a.y),
+  };
 }
 
 export function addPaintedBushes(rects: readonly Rect[], concealment: ConcealmentArea[]): void {

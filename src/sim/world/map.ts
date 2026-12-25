@@ -171,6 +171,9 @@ export interface ObjectiveDef {
   radius?: number;
   /** Overrides `tuning.objective.maxHp`. */
   maxHp?: number;
+  /** ([D255]) Drawn as this prop (a gun to blow up), its front toward `facing` (radians). */
+  prop?: PropKey;
+  facing?: number;
   /**
    * (PHASE18) A practice target (basic training): shot down like an objective, but never part
    * of winning the mission. Drawn as a target.
@@ -192,7 +195,8 @@ export interface CourseCue {
   /**
    * enter: you walk in; stay: you've been in there `seconds` (again and again); hurt: you're
    * wounded in there; die: you die in there; respawn: picking where to go back in after a life that
-   * ended in there; event: the flag, gate or target `of` is taken, opens or is destroyed.
+   * ended in there; event: the flag, gate or target `of` is taken, opens or is destroyed; spray: you
+   * fire without bracing in there (once `of` is done, if given), at most every `seconds`.
    */
   on: CueMoment;
   of?: string;
@@ -207,10 +211,12 @@ export interface CourseCue {
   arrows?: 'walk' | 'sprint';
   /** Controls painted on the floor in the middle of the area. */
   paint?: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'stepOut';
+  /** Shows this flag, gate or target through the fog, from when he gets to this until it's done. */
+  light?: string;
   /** Unlocks this class (its starter kit) and suggests it at the next respawn. */
   offer?: ClassId;
 }
-export type CueMoment = 'enter' | 'stay' | 'hurt' | 'die' | 'respawn' | 'event';
+export type CueMoment = 'enter' | 'stay' | 'hurt' | 'die' | 'respawn' | 'event' | 'spray';
 
 /**
  * (07-c) A piece of partial cover ([D32]): blocks movement like a wall, but only stops a share of
@@ -223,6 +229,8 @@ export interface CoverDef {
   material: CoverMaterial;
   bullet?: number;
   lobbed?: number;
+  /** ([D255]) How much it takes to break it (default: its material's). */
+  hp?: number;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
   /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
@@ -290,6 +298,11 @@ export interface SquadDef {
   autopilot?: boolean;
   /** (PHASE18) Members never move from their posts: they turn, aim and fire (a gun nest). */
   hold?: true;
+  /**
+   * ([D256]) Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
+   * to shoot at, its Machine Gunners sweep it and its Mortars shell it. Someone in sight comes first.
+   */
+  fireZone?: Rect;
   /**
    * (PHASE13) Rally points ([Q54]): idle members wander between them (each role by its
    * `roam` temperament), retreat to the best of them, and chase within their leash of any.

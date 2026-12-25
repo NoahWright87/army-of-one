@@ -3,7 +3,8 @@ import type { Tick } from '../sim/core/time';
 export type SoldierId = string; // "S1", "S2", ... allocated in spawn order
 export type SpawnPointId = string;
 export type MissionId = string;
-export type EmoteId = 'countdown' | 'ready' | 'hold';
+/** What a soldier can call out ([D264]). 'ready' is only in older recordings now. */
+export type EmoteId = 'countdown' | 'cover' | 'hold' | 'medic' | 'move' | 'ready';
 /**
  * (07-c) The built-in roles ([D36]): what enemies, squads, the editor, the arena and basic
  * training use, and what a loadout resolves to for its weapon's behaviour (`baseRole`).

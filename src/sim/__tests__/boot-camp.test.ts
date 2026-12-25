@@ -1,5 +1,5 @@
 /**
- * Boot camp, the new basic training ([D256]): a player who only does the obvious thing gets what
+ * Boot camp, the new basic training ([D269]): a player who only does the obvious thing gets what
  * each station is there to teach. Played headless, station by station, with the starter kits.
  */
 import { describe, expect, it } from 'vitest';
@@ -154,35 +154,49 @@ describe('boot camp', () => {
     expect(gate(w, 'door-trench').open).toBe(true);
   });
 
-  it('trench: sprinting it usually hurts and rarely kills; dawdling in it does', () => {
+  it('trench: bullets hit the sandbags and fly over; a sprinter gets through, a few with holes', () => {
     let hurt = 0;
-    let died = 0;
+    let stopped = 0;
+    let bags = 0;
     for (let k = 0; k < 12; k++) {
       const w = camp();
       open(w, 'door-trench');
-      run(w, k * 3);
+      run(w, k * 23);
       const y = 31.6 + (k % 6) * 0.15;
       const id = join(w, 'infantry', at(22.5, y));
-      if (!go(w, id, at(44, y), { sprint: true })) {
-        died++;
-        continue;
+      for (let t = 0; t < 60 * 15 && getSoldier(w, id)!.x < 43.5 * T; t++) {
+        const s = getSoldier(w, id)!;
+        const events = run(w, 1, {
+          [id]: input(s, { x: 44 * T, y: s.y }, at(50, y), { sprint: true }),
+        });
+        for (const e of events) {
+          if (e.kind !== 'bulletStopped') continue;
+          stopped++;
+          if (e.y > 30 * T && e.y < 34 * T) bags++;
+        }
       }
+      expect(getSoldier(w, id)!.alive).toBe(true);
       const hp = getSoldier(w, id)!.hp;
       if (hp === 100) continue;
       hurt++;
       // Out of the fight, you recover ([D131]).
       run(w, 60 * 12);
-      expect(getSoldier(w, id)!.hp).toBeGreaterThan(hp + 10);
+      expect(getSoldier(w, id)!.hp).toBeGreaterThan(Math.min(99, hp + 10));
     }
-    expect(hurt).toBeGreaterThanOrEqual(6);
-    expect(died).toBeLessThanOrEqual(1);
+    expect(hurt).toBeGreaterThanOrEqual(1);
+    expect(stopped).toBeGreaterThan(12 * 50); // a storm of them
+    expect(bags / stopped).toBeGreaterThan(0.5);
 
-    const slow = camp();
-    open(slow, 'door-trench');
-    const lazy = join(slow, 'infantry', at(22.5, 32));
-    go(slow, lazy, at(34, 32));
-    run(slow, 60 * 30);
-    expect(getSoldier(slow, lazy)!.alive).toBe(false);
+    // Hanging about in there costs far more than a sprinter pays.
+    let toll = 0;
+    for (let k = 0; k < 5; k++) {
+      const w = camp();
+      run(w, k * 23);
+      const id = join(w, 'infantry', at(33, 31.5 + k * 0.25));
+      for (const e of run(w, 60 * 15))
+        if (e.kind === 'damaged' && e.target === id) toll += e.amount;
+    }
+    expect(toll / 5).toBeGreaterThan(20);
   });
 
   it('bunker: all day with bullets, a few rockets for Demolitions', () => {

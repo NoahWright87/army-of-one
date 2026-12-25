@@ -934,18 +934,22 @@ export class EditorView {
         select(
           CUE_MOMENTS.map((k) => [k, str(`editor.cue.on.${k}`)]),
           it.on,
-          (v) => set({ on: v as CueMoment, ...(v === 'event' ? {} : { of: undefined }) }),
+          (v) =>
+            set({
+              on: v as CueMoment,
+              ...(v === 'event' || v === 'spray' ? {} : { of: undefined }),
+            }),
         ),
       ),
     );
-    if (it.on === 'event')
+    if (it.on === 'event' || it.on === 'spray')
       box.append(
         field(
-          str('editor.cue.of'),
+          str(it.on === 'spray' ? 'editor.cue.after' : 'editor.cue.of'),
           select([none, ...refs()], it.of ?? '', (v) => set({ of: v || undefined })),
         ),
       );
-    if (it.on === 'stay')
+    if (it.on === 'stay' || it.on === 'spray')
       box.append(
         this.optionalNumber('editor.cue.seconds', it.seconds, (seconds) => set({ seconds })),
       );
@@ -992,6 +996,10 @@ export class EditorView {
       field(
         str('editor.cue.until'),
         select([none, ...refs()], it.until ?? '', (v) => set({ until: v || undefined })),
+      ),
+      field(
+        str('editor.cue.light'),
+        select([none, ...refs()], it.light ?? '', (v) => set({ light: v || undefined })),
       ),
       field(
         str('editor.cue.offer'),
@@ -1101,6 +1109,51 @@ export class EditorView {
     );
   }
 
+  /** A squad's orders: stay at their posts, and (scenarios) ground to keep under fire. */
+  private squadOrders(g: BlockDef['groups'][number]): HTMLElement {
+    const m = this.model;
+    const box = el('div');
+    box.append(
+      checkbox(str('editor.squad.hold'), !!g.hold, (on) =>
+        m.setGroupOrders(g.id, { ...g, hold: on || undefined }),
+      ),
+    );
+    if (!isScenario(m.block)) return box;
+    box.append(
+      checkbox(str('editor.squad.fireZone'), !!g.fireZone, (on) => {
+        const size = blockSize(m.block);
+        const start: CellRect = [size.w / 4, size.h / 4, size.w / 2, size.h / 2];
+        m.setGroupOrders(g.id, { ...g, fireZone: on ? start : undefined });
+      }),
+    );
+    if (g.fireZone) {
+      const zone = g.fireZone;
+      const row = el('div', 'row4');
+      const labels = [
+        'scenario.x',
+        'scenario.y',
+        'editor.prop.width',
+        'editor.prop.height',
+      ] as const;
+      labels.forEach((label, i) =>
+        row.append(
+          field(
+            str(label),
+            numberInput(zone[i]!, (v) => {
+              if (!Number.isFinite(v) || v < 0 || (i > 1 && v === 0)) return this.refresh();
+              m.setGroupOrders(g.id, {
+                ...g,
+                fireZone: zone.map((n, j) => (j === i ? v : n)) as CellRect,
+              });
+            }),
+          ),
+        ),
+      );
+      box.append(row, el('div', 'hint', str('editor.squad.fireZoneHint')));
+    }
+    return box;
+  }
+
   /**
    * (PHASE13) The squads ([Q54]): rosters, and which one new rally points join. Units spawn at a
    * random rally point of their squad and roam between them.
@@ -1177,6 +1230,7 @@ export class EditorView {
           if (window.confirm(str('editor.squad.deleteConfirm', { name: g.id })))
             m.deleteGroup(g.id);
         });
+        card.append(this.squadOrders(g));
         card.append(
           add,
           el('div', 'hint', str('editor.squad.summary', { n: g.units.length, cost, points })),
@@ -2401,6 +2455,10 @@ export class EditorView {
     }
     ctx.setLineDash([3 * px, 5 * px]);
     for (const g of this.model.block.groups) {
+      if (g.fireZone && this.tab === 'enemies') {
+        ctx.strokeStyle = groupColor(g.id);
+        ctx.strokeRect(...g.fireZone);
+      }
       const pts = items.flatMap((i) => (i.kind === 'rally' && i.group === g.id ? [i.at] : []));
       if (pts.length < 2) continue;
       ctx.strokeStyle = groupColor(g.id);

@@ -74,6 +74,36 @@ describe('course director', () => {
     expect(step(view(50, event({ kind: 'soldierDied', id: 'S1' })))).toEqual(['dead']);
   });
 
+  it('tells you off for firing without bracing, once that lesson has come up', () => {
+    const d = course([cue('spray', 'spray', { say: ['1', '2'], of: 't', seconds: 5 })]);
+    const shot = event({ kind: 'shotFired', by: 'S1' });
+    const down = { objectives: [{ id: 't', destroyed: true }] };
+    const steady = { soldiers: [{ ...view(50).soldiers[0]!, steady: true }] };
+    d.startLife('S1', view(50), 0);
+    const says = (more: object, ms: number) =>
+      d.step(view(50, more as Partial<WorldView>), ms).map((s) => s.text);
+    expect(says(shot, 1000)).toEqual([]); // not that target's turn yet
+    expect(says({ ...down, ...shot, ...steady }, 2000)).toEqual([]);
+    expect(says({ ...down, ...shot }, 3000)).toEqual(['1']);
+    expect(says({ ...down, ...shot }, 4000)).toEqual([]);
+    expect(says({ ...down, ...shot }, 9000)).toEqual(['2']);
+  });
+
+  it('lights a target from when he gets to it until it is down', () => {
+    const map = {
+      ...BOOT_CAMP,
+      objectives: [{ id: 't', position: { x: 7, y: 9 } }],
+      cues: [cue('here', 'event', { of: 'g', light: 't' })],
+    } as unknown as MapDef;
+    const d = new CourseDirector(map);
+    d.startLife('S1', view(50), 0);
+    expect(d.lights).toEqual([]);
+    d.step(view(50, event({ kind: 'gateChanged', id: 'g', open: true })), 1);
+    expect(d.lights).toEqual([{ x: 7, y: 9 }]);
+    d.step(view(50, { objectives: [{ id: 't', destroyed: true }] } as never), 2);
+    expect(d.lights).toEqual([]);
+  });
+
   it('starts with Infantry; an offered class unlocks and is suggested at the newest flag', () => {
     const map = { ...BOOT_CAMP, cues: [cue('respawn', 'respawn', { offer: 'support' })] };
     const d = new CourseDirector(map);
