@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { SoldierView } from '../../sim/view';
 import { SettingsStore } from '../settings/registry';
-import { clearSight, dotKind, EnemySightings, MINIMAP_PX, minimapBox } from './minimap-model';
+import { MINIMAP_SPAN } from '../../content/forecast';
+import {
+  boxWindow,
+  clearSight,
+  dotKind,
+  edgeArrow,
+  EnemySightings,
+  followBox,
+  MINIMAP_PX,
+  minimapBox,
+} from './minimap-model';
 import {
   DEFAULT_MINIMAP_SETTINGS,
   isMinimapSetting,
@@ -38,13 +48,34 @@ describe('minimap model', () => {
     expect(capped.h).toBeLessThanOrEqual(200);
   });
 
-  it('classifies soldiers: you, allies, enemies; dead are not drawn', () => {
+  it('follows you on a big map, up to its edges; a small one shows whole', () => {
+    const map = { width: MINIMAP_SPAN * 3, height: MINIMAP_SPAN * 4 };
+    const b = followBox(map, 'M', 1000, 1000);
+    expect([b.w, b.h]).toEqual([MINIMAP_PX.M, MINIMAP_PX.M]);
+    const mid = boxWindow(map, b, { x: map.width / 2, y: map.height / 2 });
+    expect(mid.x + mid.w / 2).toBeCloseTo(map.width / 2);
+    expect(boxWindow(map, b, { x: 0, y: map.height })).toMatchObject({ x: 0 });
+    expect(boxWindow(map, b, { x: 0, y: map.height }).y).toBeCloseTo(map.height - mid.h);
+    const small = { width: MINIMAP_SPAN / 2, height: MINIMAP_SPAN / 2 };
+    expect(followBox(small, 'M', 1000, 1000)).toEqual(minimapBox(small, 'M', 1000, 1000));
+  });
+
+  it('points at what is off the edge', () => {
+    const win = { x: 0, y: 0, w: 100, h: 100 };
+    expect(edgeArrow(win, { x: 50, y: 20 }, 5)).toBeNull();
+    expect(edgeArrow(win, { x: 50, y: -400 }, 5)).toMatchObject({ x: 50, y: 5 });
+    expect(edgeArrow(win, { x: 900, y: 50 }, 5)).toMatchObject({ x: 95, y: 50, angle: 0 });
+  });
+
+  it('classifies soldiers: you, allies, resumable, lost, enemies; dead enemies are not drawn', () => {
     expect(dotKind(soldier({ id: 'S3' }), 'S3')).toBe('live');
     expect(dotKind(soldier({}), 'S3')).toBe('ally');
-    expect(dotKind(soldier({ role: 'static' }), 'S3')).toBe('ally');
-    expect(dotKind(soldier({ role: 'interrupted' }), 'S3')).toBe('ally');
+    expect(dotKind(soldier({ role: 'static' }), 'S3')).toBe('open');
+    expect(dotKind(soldier({ role: 'interrupted' }), 'S3')).toBe('dead');
     expect(dotKind(soldier({ role: 'enemy' }), 'S3')).toBe('enemy');
-    expect(dotKind(soldier({ alive: false }), 'S3')).toBeNull();
+    expect(dotKind(soldier({ alive: false }), 'S3')).toBe('dead');
+    expect(dotKind(soldier({ alive: false, role: 'live' }), '')).toBe('dead');
+    expect(dotKind(soldier({ alive: false, role: 'enemy' }), 'S3')).toBeNull();
   });
 
   it('walls block sight', () => {

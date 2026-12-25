@@ -193,6 +193,10 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   the scope's eye. Rarely used things are actions on the pause card (`PauseOverlay.addAction`).
   Switches: `src/ui/hud/interact-hint.ts` (**E**, or tap the hint). Hold **G** / **T** to aim a throw.
   The player's inputs carry `autoReload: false` (no idle reload) and `aimingThrow` (no shooting).
+- Minimap and echo forecast ([D267]): `src/timeline/forecast.ts` (pure: the next N seconds of each
+  recording, and how the lane ends), drawn by `src/ui/minimap/` (corner map; `pause-map.ts` is the big
+  one on the pause card) and `src/render/phaser/forecast-layer.ts` (on the ground, off by default).
+  Look and sizes: `src/content/forecast.ts`.
 - Settings ([D265]): players get a small screen from the pause card (`PlayerSettingsScreen`, rows in
   `main.ts`, `src/app/player-settings.ts`); everything else is the dev list on F2 (`SettingsPanel`).
 - Stances and the weapon swap (PHASE20, [D160]): manual by default. **Z** (touch: tap the move

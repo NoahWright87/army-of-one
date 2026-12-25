@@ -11,7 +11,8 @@ import {
 } from './autopilot-room';
 
 const CSS = `
-.aoo-party { position: fixed; top: 44px; right: 112px; z-index: 25;
+/* Next to the way back, clear of the minimap ([D267]). */
+.aoo-party { position: fixed; top: 10px; left: 128px; z-index: 25;
   font: 700 15px system-ui; color: #fff; cursor: auto; pointer-events: auto; }
 /* Behind an open deploy card, unless the co-op form itself is open. */
 body.aoo-spawn-card .aoo-party:has(form[hidden]) { z-index: 23; }
@@ -20,18 +21,13 @@ body.aoo-spawn-card .aoo-party:has(form[hidden]) { z-index: 23; }
 .aoo-party-toggle[data-in-room] { box-shadow: inset 0 -3px #90e3ef; }
 .aoo-party .banners {display:flex;gap:14px}
 .aoo-party .banners canvas{width:42px;height:28px;vertical-align:middle;margin-right:6px}
-.aoo-party form { max-height:calc(100dvh - 125px);overflow:auto;position: absolute; top: 50px; right: -100px; width: min(280px, calc(100vw - 24px));
+.aoo-party form { max-height:calc(100dvh - 125px);overflow:auto;position: absolute; top: 50px; left: 0; width: min(280px, calc(100vw - 24px));
   box-sizing: border-box; display: grid; gap: 6px; padding: 10px; border: 1px solid #67717c;
   border-radius: 8px; background: #20252c; }
-/* A phone's respawn view: next to the way back, clear of the minimap. */
-@media (pointer: coarse) {
-  .aoo-party { right: auto; left: 128px; top: 10px; }
-  .aoo-party form { right: auto; left: 0; }
-}
 /* ([D263]) In a battle or the HQ it opens from the pause menu, over it. */
 .aoo-party.in-menu { z-index: 31; }
 .aoo-party.in-menu .aoo-party-toggle { display: none; }
-.aoo-party.in-menu form { position: fixed; top: 50%; left: 50%; right: auto; transform: translate(-50%, -50%);
+.aoo-party.in-menu form { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
   max-height: calc(100dvh - 24px); }
 .aoo-party [hidden], .aoo-party[hidden] { display: none; }
 .aoo-party form button, .aoo-party input { min-width: 0; min-height: 44px; width: 100%;

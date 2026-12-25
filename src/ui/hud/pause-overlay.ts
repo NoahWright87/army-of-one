@@ -13,9 +13,11 @@ const CSS = `
   border: 0; border-radius: 8px; background: rgba(255,255,255,.25); color: #fff; font: 700 18px system-ui;
   touch-action: none; cursor: pointer; }
 .aoo-pausebtn[hidden], .aoo-pause[hidden], .aoo-pause [hidden] { display: none; }
-.aoo-pause { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; overflow: auto;
-  align-items: center; justify-content: safe center; gap: 14px; padding: 12px; box-sizing: border-box;
+.aoo-pause { position: fixed; inset: 0; z-index: 30; display: flex; overflow: auto;
+  align-items: safe center; justify-content: safe center; gap: 14px 32px; padding: 12px; box-sizing: border-box;
   background: rgba(0,0,0,.6); color: #fff; font-family: system-ui, sans-serif; text-align: center; }
+.aoo-pause .main { display: flex; flex-direction: column; align-items: center; gap: 14px; flex: 0 1 auto; min-width: 0; }
+@media (orientation: portrait) { .aoo-pause { flex-direction: column; } }
 .aoo-pause .t { font-size: min(56px, 13vh); line-height: 1.1; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .aoo-pause button { font: 700 24px system-ui; padding: 14px 40px; border: 0; border-radius: 10px;
   background: #ffd34d; color: #111; cursor: pointer; }
@@ -43,6 +45,10 @@ export class PauseOverlay {
   /** (PHASE24, [D181]) Step out of the live soldier; null hides the button. */
   onStepOut: (() => void) | null = null;
   onDetails: (() => void) | null = null;
+  /** ([D267]) The card opened or closed: fill or empty `mapSlot`. */
+  onOpen: (open: boolean) => void = () => {};
+  /** Beside the buttons (above them on an upright phone): the big map. */
+  readonly mapSlot = el('div', 'map');
   private readonly btn = el('button', 'aoo-pausebtn', '⏸');
   private readonly card = el('div', 'aoo-pause');
   private readonly title = el('div', 't', str('pause.title'));
@@ -59,7 +65,9 @@ export class PauseOverlay {
     this.btn.setAttribute('aria-label', str('pause.button'));
     this.btn.hidden = true;
     this.card.hidden = true;
-    this.card.append(this.title, this.resumeBtn, this.more, this.hint, this.num);
+    const main = el('div', 'main');
+    main.append(this.title, this.resumeBtn, this.more, this.hint, this.num);
+    this.card.append(this.mapSlot, main);
     parent.append(this.btn, this.card);
     // pointerdown, not click: the game also listens for pointers and a touch must not fire a shot.
     this.btn.addEventListener('pointerdown', (e) => {
@@ -120,6 +128,8 @@ export class PauseOverlay {
     this.title.hidden = this.resumeBtn.hidden = this.more.hidden = !open;
     this.hint.hidden = mode !== 'paused';
     this.num.hidden = mode !== 'resuming';
+    this.mapSlot.hidden = !open;
+    this.onOpen(open);
     if (!open) {
       this.resumeBtn.blur();
       return;

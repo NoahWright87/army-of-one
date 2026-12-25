@@ -1508,6 +1508,18 @@ drag, one button for reload and swap, a busy screen.
   reduced gore. The long list stays on F2, and behind a small "Dev settings…" in test builds.
 - **[D266] Trucks crawl over broken rock,** they aren't stopped by it (owner: "sounds reasonable to me";
   was [Q83]). Solid rocks still stop everyone. Numbers: `TERRAIN_SPEED`.
+- **[D267] The minimap shows what your echoes do next** (owner, 2026-12: "help you remember what your
+  echoes are doing and when"). A faint, evenly dotted line ahead of each echo, as long as it gets in
+  the next N seconds: N is the setting (0 = none, 5 by default, up to 30).
+  - **Marks.** A filled dot is moving; an outline has stopped and can be resumed; an X is dead, or
+    stuck off its route and can't be resumed. Where a lane ends within the forecast, the same mark
+    is drawn dotted. Dead enemies leave no X.
+  - **The same faint line on the ground** is a setting, off by default.
+  - **The minimap zooms in round you** (a setting), with arrows on its edge to objectives.
+  - **Pausing shows the whole map, large**, with the forecast slider under it.
+  - **Picking a spawn, the map stays in its corner** (owner: "every time I die while tapping to shoot
+    I end up hitting the minimap and zooming across the battlefield"). It shows the whole map there,
+    and ignores taps until you've stopped shooting.
 
 ## Platform & process
 
@@ -1617,6 +1629,10 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
   play with more cover than before: is the difficulty still right?
   (6) Enemies now see out of and into buildings by the same rule ([D253]).
+- **[Q90] Echo forecast: first guesses ([D267]).** (1) In battle only the 8 echoes nearest you get a
+  line; the pause and spawn-picking maps draw everyone's. (2) The line is what's on record: it still
+  shows the X for someone you are about to save. (3) An echo that hasn't arrived yet has no line.
+  (4) The zoomed minimap shows about 64 m. Numbers: `src/content/forecast.ts`.
 - **[Q89] Normandy: first guesses ([D255]).** (1) It is Utah Beach, because the paratroopers dropped
   right behind it, though Omaha is the famous slaughter; the fire is turned up towards Omaha's.
   (2) All four objectives are needed, in any order: flak, Exit 2, the Brécourt battery,

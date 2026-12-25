@@ -2,6 +2,7 @@
  * (06-b) Pure minimap logic: its size for a map, world → minimap transform, and how each soldier
  * is drawn. No DOM (minimap.ts renders).
  */
+import { MINIMAP_SPAN } from '../../content/forecast';
 import type { Vec2 } from '../../sim/core/vec';
 import type { MapDef, Rect } from '../../sim/world/map';
 import type { SoldierView } from '../../sim/view';
@@ -37,20 +38,90 @@ export function minimapBox(
   return { w: Math.round(map.width * scale), h: Math.round(map.height * scale), scale };
 }
 
-export type DotKind = 'live' | 'ally' | 'enemy';
+/** The whole map, as big as fits (the pause card's). */
+export function fitBox(
+  map: Pick<MapDef, 'width' | 'height'>,
+  maxW: number,
+  maxH: number,
+): MinimapBox {
+  const scale = Math.max(1e-4, Math.min(maxW / map.width, maxH / map.height));
+  return { w: Math.round(map.width * scale), h: Math.round(map.height * scale), scale };
+}
 
-/** How a soldier shows on the minimap (null = not drawn: dead, or not yet on the field). */
+/** ([D267]) Zoomed in on the ground round you. A map that is no bigger than that shows whole. */
+export function followBox(
+  map: Pick<MapDef, 'width' | 'height'>,
+  size: MinimapSize,
+  maxW: number,
+  maxH: number,
+): MinimapBox {
+  const whole = minimapBox(map, size, maxW, maxH);
+  const px = MINIMAP_PX[size];
+  const scale = px / MINIMAP_SPAN;
+  if (whole.scale >= scale) return whole;
+  return {
+    w: Math.round(Math.min(px, maxW, map.width * scale)),
+    h: Math.round(Math.min(px, maxH, map.height * scale)),
+    scale,
+  };
+}
+
+/** The part of the map a box shows, centred on `at` but never past the map's edge. */
+export function boxWindow(
+  map: Pick<MapDef, 'width' | 'height'>,
+  box: MinimapBox,
+  at: Vec2 | null,
+): { x: number; y: number; w: number; h: number } {
+  const w = Math.min(map.width, box.w / box.scale);
+  const h = Math.min(map.height, box.h / box.scale);
+  const place = (c: number, size: number, max: number) =>
+    Math.max(0, Math.min(max - size, c - size / 2));
+  return {
+    x: place(at?.x ?? map.width / 2, w, map.width),
+    y: place(at?.y ?? map.height / 2, h, map.height),
+    w,
+    h,
+  };
+}
+
+/** Where to put the arrow to something outside the window (null: it's inside). */
+export function edgeArrow(
+  win: { x: number; y: number; w: number; h: number },
+  to: Vec2,
+  inset: number,
+): { x: number; y: number; angle: number } | null {
+  if (to.x >= win.x && to.x <= win.x + win.w && to.y >= win.y && to.y <= win.y + win.h) return null;
+  const cx = win.x + win.w / 2;
+  const cy = win.y + win.h / 2;
+  const dx = to.x - cx;
+  const dy = to.y - cy;
+  const k = Math.min(
+    dx ? (win.w / 2 - inset) / Math.abs(dx) : Infinity,
+    dy ? (win.h / 2 - inset) / Math.abs(dy) : Infinity,
+  );
+  return { x: cx + dx * k, y: cy + dy * k, angle: Math.atan2(dy, dx) };
+}
+
+/**
+ * ([D267]) 'open': stopped where their recording ends, resumable (an outline). 'dead': an X, also
+ * for one stuck off their route, who can't be resumed either.
+ */
+export type DotKind = 'live' | 'ally' | 'open' | 'dead' | 'enemy';
+
+/** How a soldier shows on the minimap (null = not drawn: a dead enemy). */
 export function dotKind(s: SoldierView, liveId: string | null): DotKind | null {
-  if (!s.alive) return null;
-  if (s.id === liveId || s.role === 'live') return 'live';
-  if (s.role === 'enemy') return 'enemy';
-  return 'ally';
+  if (s.role === 'enemy') return s.alive ? 'enemy' : null;
+  if (!s.alive || s.role === 'interrupted') return 'dead';
+  if (s.id === liveId) return 'live';
+  return s.role === 'static' ? 'open' : 'ally';
 }
 
 /** Dot radius (CSS px) and colour per kind: you white, allies blue, enemies red. */
 export const DOT_STYLE: Record<DotKind, { r: number; fill: string }> = {
   live: { r: 3.5, fill: '#ffffff' },
   ally: { r: 2, fill: '#4f9dff' },
+  open: { r: 2.4, fill: '#8fc1ff' },
+  dead: { r: 2.2, fill: '#8fc1ff' },
   enemy: { r: 2.2, fill: '#ff3b3b' },
 };
 
