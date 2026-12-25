@@ -1,0 +1,1 @@
+function e(e){return e*44}function t(e){return e/44}export{t as n,e as t};

@@ -1,0 +1,14 @@
+import{i as e}from"./difficulty-DVcOsh--.js";import{t}from"./strings-tkc_-YoZ.js";import{l as n}from"./miniatures-Baf2M0Hw.js";import{n as r,t as i}from"./dom-BcI45D-U.js";var a=`
+.aoo-pilot-tune { color: #e7e9ec; font: 13px/1.4 system-ui, sans-serif; }
+.aoo-pilot-tune .pilot-row { display: grid; grid-template-columns: minmax(0,1fr) 78px 28px; align-items: center; gap: 6px; margin: 4px 0; }
+.aoo-pilot-tune .pilot-row label { overflow-wrap: anywhere; }
+.aoo-pilot-tune input { width: 100%; box-sizing: border-box; color: inherit; background: #20262d; border: 1px solid #39414a; border-radius: 4px; padding: 4px; font: inherit; }
+.aoo-pilot-tune button { font: inherit; color: inherit; background: #20262d; border: 1px solid #525c67; border-radius: 4px; padding: 4px 8px; cursor: pointer; }
+.aoo-pilot-tune .pilot-changed { color: #ffd34d; }
+.aoo-pilot-tune details { margin: 8px 0; }
+.aoo-pilot-tune summary { cursor: pointer; font-weight: 600; margin: 6px 0; }
+.aoo-pilot-tune p { color: #aeb9c4; margin: 4px 0 10px; }
+.aoo-pilot-dialog { background: #161a1f; color: #e7e9ec; border: 1px solid #39414a; border-radius: 10px; width: min(420px, 90vw); max-height: 85vh; z-index: 100; }
+.aoo-pilot-dialog::backdrop { background: #0008; }
+.aoo-pilot-dialog .close { float: right; }
+`;function o(o,s,c=!1){r(`aoo-pilot-tune-css`,a);let l=i(`div`,`aoo-pilot-tune`),u=structuredClone(o),d=i(`p`,``,t(c?`autopilot.tune.arenaHint`:`autopilot.tune.hint`)),f=i(`button`,``,t(`autopilot.tune.reset`));l.append(d,f);let p=[];for(let r of e){let e=i(`details`);e.open=r.id===`combat`,e.append(i(`summary`,``,t(`autopilot.tune.${r.id}`)));for(let a of r.knobs){let r=i(`div`,`pilot-row`),o=i(`label`,``,a.key+(a.unit?` (${a.unit})`:``)),c=i(`input`);c.type=`number`,c.min=String(a.min),c.max=String(a.max),c.step=String(a.step),c.setAttribute(`aria-label`,o.textContent??a.key);let l=i(`button`,``,`↺`);l.title=t(`autopilot.tune.resetValue`),l.setAttribute(`aria-label`,`${l.title} ${a.key}`);let d=a.get(n),f=()=>{let e=a.get(u);c.value=String(Number(e.toFixed(5))),o.classList.toggle(`pilot-changed`,e!==d),l.disabled=e===d},m=e=>{a.set(u,e),s(structuredClone(u)),f()};c.onchange=()=>{!Number.isFinite(c.valueAsNumber)||c.valueAsNumber<a.min||c.valueAsNumber>a.max||a.step===1&&!Number.isInteger(c.valueAsNumber)?f():m(c.valueAsNumber)},l.onclick=()=>m(d),r.append(o,c,l),e.append(r),p.push(f),f()}l.append(e)}return f.onclick=()=>{u=structuredClone(n),s(structuredClone(u)),p.forEach(e=>e())},l}function s(e,n,r,a){let s=i(`dialog`,`aoo-pilot-dialog`);s.addEventListener(`keydown`,e=>e.stopPropagation());let c=i(`button`,`close`,t(`campaign.close`));c.onclick=()=>s.close(),s.append(c,i(`h2`,``,t(`autopilot.tune.title`)),o(n,r)),s.addEventListener(`close`,()=>{s.remove(),a?.()},{once:!0}),e.append(s),s.showModal()}export{s as n,o as t};

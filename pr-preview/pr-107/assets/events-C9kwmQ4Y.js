@@ -1,0 +1,1 @@
+function e(e){return e.kind===`grenadeExploded`||e.kind===`rocketExploded`||e.kind===`drumExploded`||e.kind===`mineDetonated`}function t(e){return e.kind===`groundTrack`}function n(n){return e(n)||t(n)||n.kind===`damaged`&&!!n.wound||n.kind===`shotFired`&&!!n.weapon||n.kind===`rocketLaunched`&&n.shell===!0}export{n,t as r,e as t};
