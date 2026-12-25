@@ -1,0 +1,1 @@
+import{t as e}from"./rolldown-runtime-P3Pd_6ND.js";var t=e({MemoryStore:()=>n}),n=class{data=new Map;async get(e){return this.data.get(e)}async set(e,t){return this.data.set(e,t),{ok:!0}}async remove(e){this.data.delete(e)}async keys(e){return[...this.data.keys()].filter(t=>t.startsWith(e)).sort()}};export{t as n,n as t};

@@ -1,0 +1,1 @@
+import{I as e,V as t,k as n}from"./assemble-DsX2vXXx.js";var r=[].map(r=>{let i=e(r);if(!i.ok||!n(i.block))throw Error(`official arena map: not one`);let a=t(i.block);if(a.length)throw Error(`official arena ${i.block.id}: ${a.map(e=>e.key).join(`, `)}`);return i.block});export{r as OFFICIAL_ARENAS};
