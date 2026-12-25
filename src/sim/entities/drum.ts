@@ -62,6 +62,6 @@ function explode(world: World, d: LitDrum): void {
   );
   if (scatterCorpses(world, d, dt.blastRadius, dt.blastDamage)) blast.crater = true;
   blastCover(world, d, dt.blastRadius, dt.hazardDamage, 'drum', by);
-  damageHazards(world, d, dt.blastRadius, dt.hazardDamage, by);
+  damageHazards(world, d, dt.blastRadius, dt.hazardDamage, by, 'drum');
   pourFire(world, d, { radius: dt.poolRadius, heat: dt.poolHeat, edgeShare: 0.4 }, by);
 }

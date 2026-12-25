@@ -1441,6 +1441,15 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   every soldier of ours (echoes too) and not worked up by a noise, they walk their rounds: no
   looking, no thinking, no covering fire. They still go round mines and fire. It goes by where our
   soldiers are, never by the camera, so replays agree.
+- **[D255] Fire spreads through trees and buildings.** (Owner, 2026-12: "I want teach that Molotov
+  spreads through trees and buildings.") Trees catch fire and burn down (`tuning.fire.cover.tree`),
+  in every battle; bushes, picket fences, crates and furniture already did. Brick walls still don't.
+- **[D256] Basic training is a new course, drawn in the scenario editor.** (Owner, 2026-12.) A road
+  in from the east, a lever, a shooting range, flags, a trench under machine guns, stepping out,
+  Demolitions against a bunker, close quarters (Support), then a Molotov and a machine gun (Heavy).
+  Only starter gear, always. Running past Sarge skips the basics. The layout, what opens each door
+  and every line Sarge says are one scenario file the owner can edit (`boot-camp`). No step-out
+  button here: the UI overhaul is separate.
 
 ## Platform & process
 
@@ -1911,3 +1920,12 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   ([D160]: "we'll fix it later").
 - **[Q70] A prone soldier looks standing (PHASE20).** The old sprite doesn't change with stance; the
   3D one ([Q78]) lies down.
+- **[Q84] The Heavy's starter gear is now a Molotov, not a frag grenade (boot camp, [D256]).** The
+  course needs a Molotov and may only use starter gear, so the Heavy's default changed everywhere,
+  campaign included. Is that right, or should another class carry it?
+- **[Q85] When does the new course replace the old basic training?** For now it's only at
+  `?mission=boot-camp`; first-time visitors still get the old one until the owner has tweaked this.
+- **[Q86] "Bunker" targets (boot camp).** A target can have armor, so bullets barely scratch it and
+  explosives don't care. Only the course uses it. Should campaign levels have them?
+- **[Q87] Must the last house be burned?** Fire opens its boarded front, but a machine gun alone also
+  clears it. Should Sarge's way be the only way (more enemies, or no gun line until it burns)?

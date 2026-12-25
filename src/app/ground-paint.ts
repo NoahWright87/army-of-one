@@ -10,7 +10,7 @@ import { str, type StringKey } from '../content/strings';
 export interface Paint {
   x: number;
   y: number;
-  kind: 'move' | 'sprint' | 'fire' | 'brace';
+  kind: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'stepOut';
 }
 
 /** Where the paint is (world units; the text under each picture is in strings.ts). */
@@ -26,6 +26,9 @@ const WORD: Record<Paint['kind'], StringKey> = {
   sprint: 'bt.paint.sprint',
   fire: 'bt.paint.fire',
   brace: 'bt.paint.brace',
+  grenade: 'bt.paint.grenade',
+  molotov: 'bt.paint.molotov',
+  stepOut: 'bt.paint.stepOut',
 };
 
 const PAINT = 0xf3efe0;
@@ -121,6 +124,20 @@ export function drawGroundPaint(
         key(x, y, 56, 56, 'Z');
       }
       text(x, y + 62, str(WORD.brace), 34);
+    } else if (m.kind !== 'fire') {
+      // One key; on a touch screen the throw button's ring, or the pause button (Step out's on it).
+      if (touch) {
+        g.lineStyle(5, PAINT, ALPHA);
+        g.strokeCircle(x, y, 32);
+        g.fillStyle(PAINT, ALPHA);
+        if (m.kind === 'stepOut') {
+          g.fillRect(x - 11, y - 13, 8, 26);
+          g.fillRect(x + 3, y - 13, 8, 26);
+        } else g.fillCircle(x, y, 11);
+      } else {
+        key(x, y, 56, 56, { grenade: 'G', molotov: 'T', stepOut: 'X' }[m.kind]);
+      }
+      text(x, y + 62, str(WORD[m.kind]), 34);
     } else {
       // Fire: a mouse with its left button filled, or a fingertip.
       g.lineStyle(5, PAINT, ALPHA);

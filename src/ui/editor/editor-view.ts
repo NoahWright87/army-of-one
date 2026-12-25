@@ -19,6 +19,8 @@ import { addPaintedTrenches, maskRects } from '../../gen/assemble';
 import {
   ALWAYS_KINDS,
   ARRIVAL_KINDS,
+  CUE_MOMENTS,
+  CUE_PAINTS,
   MAX_CELLS,
   MAX_SLOTS,
   MAX_MIST_COATS,
@@ -42,6 +44,7 @@ import {
   type CellPoint,
   type CellRect,
   type EntranceArrival,
+  type GateRule,
   type ItemKind,
   type Priority,
   type Side,
@@ -60,7 +63,14 @@ import {
 import { canvasConcealmentPainter } from '../../render/terrain/concealment-canvas';
 import { buildTerrainAtlas, loadTerrainImages } from '../../render/terrain/transition-atlas';
 import type { Vec2 } from '../../sim/core/vec';
-import type { ArrivalKind, ConcealmentArea, CoverMaterial, Rect } from '../../sim/world/map';
+import { CLASSES } from '../../content/loadouts';
+import type {
+  ArrivalKind,
+  ConcealmentArea,
+  CoverMaterial,
+  CueMoment,
+  Rect,
+} from '../../sim/world/map';
 import { ARRIVAL, BLOCK_TUNING } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { el, injectStyle } from '../dom';
@@ -163,6 +173,8 @@ const css = `
 .aoo-ed .stage canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .aoo-ed .stage { position: relative; min-height: 0; }
 .aoo-ed .inspector select { width: 100%; }
+.aoo-ed textarea { font: inherit; color: inherit; background: #232930; border: 1px solid #343c46;
+  padding: 5px; border-radius: 4px; width: 100%; box-sizing: border-box; resize: vertical; }
 .aoo-ed .warning { color: #f0b37e; }
 .aoo-ed .ok { color: #8fd18f; }
 .aoo-ed .problems { padding-left: 16px; margin: 4px 0; }
@@ -233,6 +245,7 @@ const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
   beach: '#7fd3ff',
 };
 
+type RefKind = 'gate' | 'capture' | 'objective' | 'target';
 type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place' | 'line';
 type DrawKind = Extract<BlockItem, { rect: CellRect }>['kind'];
 type PlaceKind = Extract<BlockItem, { at: CellPoint }>['kind'];
@@ -261,6 +274,7 @@ function itemLayer(kind: ItemKind): Layer {
     case 'lever':
     case 'capture':
     case 'objective':
+    case 'cue':
       return 'logic';
     case 'rally':
     case 'turret':
@@ -608,6 +622,9 @@ export class EditorView {
       if (kind === 'entrance') this.onlyFor.set(b, 'block');
       logic.append(b);
     }
+    const cue = this.drawButton('cue', 'editor.kind.cue');
+    this.onlyFor.set(cue, 'scenario');
+    logic.append(cue);
     panel('logic').append(logic, eraser());
 
     // Enemies: squads and their rally points, turrets, mines.
@@ -730,14 +747,37 @@ export class EditorView {
         ),
       );
     }
-    if (it.kind === 'entrance') box.append(this.entranceSettings(it));
-    if (it.kind === 'turret') {
+    if (it.kind === 'cover') {
+      box.append(
+        this.optionalNumber('editor.prop.bullet', it.bullet, (bullet) =>
+          m.updateItem(it.id, { bullet }),
+        ),
+        this.optionalNumber('editor.prop.lobbed', it.lobbed, (lobbed) =>
+          m.updateItem(it.id, { lobbed }),
+        ),
+      );
+    }
+    if (it.kind === 'entrance' || it.kind === 'spawn') box.append(this.entranceSettings(it));
+    if (it.kind === 'cue') box.append(this.cueSettings(it));
+    if (it.kind === 'target') {
+      box.append(
+        checkbox(str('editor.prop.bunker'), !!it.bunker, (on) =>
+          m.updateItem(it.id, { bunker: on || undefined }),
+        ),
+        this.optionalNumber('editor.prop.hp', it.hp, (hp) => m.updateItem(it.id, { hp })),
+        this.optionalNumber('editor.prop.armor', it.armor, (armor) =>
+          m.updateItem(it.id, { armor }),
+        ),
+        el('div', 'hint', str('editor.prop.armorHint')),
+      );
+    }
+    if (it.kind === 'turret' || it.kind === 'rally') {
       box.append(
         field(
           str('editor.prop.facing'),
           select(
             FACINGS.map((d) => [String(d), strDynamic(`editor.facing.${d}`)]),
-            String((((Math.round(it.facing / 45) * 45) % 360) + 360) % 360),
+            String((((Math.round((it.facing ?? 90) / 45) * 45) % 360) + 360) % 360),
             (v) => m.updateItem(it.id, { facing: Number(v) }),
           ),
         ),
@@ -746,6 +786,7 @@ export class EditorView {
     if (it.kind === 'gate') {
       box.append(
         checkbox(str('editor.prop.open'), !!it.open, (on) => m.updateItem(it.id, { open: on })),
+        ...(isScenario(m.block) ? [this.gateRule(it)] : []),
       );
     }
     if (it.kind === 'lever') {
@@ -808,12 +849,163 @@ export class EditorView {
     box.append(row);
   }
 
+  /** A number that may be left empty for the default. */
+  private optionalNumber(
+    label: StringKey,
+    value: number | undefined,
+    set: (v: number | undefined) => void,
+  ): HTMLElement {
+    const box = numberInput(value ?? NaN, (v) => set(Number.isFinite(v) && v >= 0 ? v : undefined));
+    box.placeholder = str('editor.arrival.default');
+    if (value === undefined) box.value = '';
+    return field(str(label), box);
+  }
+
+  /** Everything of these kinds, by id, for a picker. */
+  private refs(...kinds: RefKind[]): [string, string][] {
+    return this.model.block.items.flatMap((i): [string, string][] =>
+      (kinds as string[]).includes(i.kind) ? [[i.id, `${this.itemName(i)} · ${i.id}`]] : [],
+    );
+  }
+
+  /** What opens a gate by itself: targets down, a flag taken or squads dead. */
+  private gateRule(it: Extract<BlockItem, { kind: 'gate' }>): HTMLElement {
+    const m = this.model;
+    const rule = it.opens;
+    const set = (opens: GateRule | undefined) => m.updateItem(it.id, { opens });
+    const box = el('div');
+    box.append(
+      field(
+        str('editor.gate.opens'),
+        select(
+          [
+            ['', str('editor.gate.never')],
+            ['targets', str('editor.gate.targets')],
+            ['flag', str('editor.gate.flag')],
+            ['squads', str('editor.gate.squads')],
+          ],
+          rule?.when ?? '',
+          (v) => set(v ? { when: v as GateRule['when'], ids: [] } : undefined),
+        ),
+      ),
+    );
+    if (!rule) return box;
+    const choices =
+      rule.when === 'squads'
+        ? groupIds(m.block).map((g): [string, string] => [g, g])
+        : rule.when === 'flag'
+          ? this.refs('capture', 'objective')
+          : this.refs('target');
+    for (const [id, label] of choices) {
+      box.append(
+        checkbox(label, rule.ids.includes(id), (on) =>
+          set({ ...rule, ids: on ? [...rule.ids, id] : rule.ids.filter((x) => x !== id) }),
+        ),
+      );
+    }
+    if (!choices.length) box.append(el('div', 'hint warning', str('editor.gate.nothing')));
+    box.append(
+      this.optionalNumber('editor.gate.delay', rule.delay, (delay) => {
+        const next = { ...rule, delay };
+        if (delay === undefined) delete next.delay;
+        set(next);
+      }),
+    );
+    return box;
+  }
+
+  /** What the drill sergeant does at a place: when, what he says, where he goes. */
+  private cueSettings(it: Extract<BlockItem, { kind: 'cue' }>): HTMLElement {
+    const m = this.model;
+    const set = (patch: Partial<typeof it>) => m.updateItem(it.id, patch as Partial<BlockItem>);
+    const none: [string, string] = ['', str('editor.none')];
+    const refs = () => this.refs('gate', 'capture', 'objective', 'target');
+    const box = el('div');
+    box.append(
+      field(
+        str('editor.cue.on'),
+        select(
+          CUE_MOMENTS.map((k) => [k, str(`editor.cue.on.${k}`)]),
+          it.on,
+          (v) => set({ on: v as CueMoment, ...(v === 'event' ? {} : { of: undefined }) }),
+        ),
+      ),
+    );
+    if (it.on === 'event')
+      box.append(
+        field(
+          str('editor.cue.of'),
+          select([none, ...refs()], it.of ?? '', (v) => set({ of: v || undefined })),
+        ),
+      );
+    if (it.on === 'stay')
+      box.append(
+        this.optionalNumber('editor.cue.seconds', it.seconds, (seconds) => set({ seconds })),
+      );
+    const text = el('textarea');
+    text.rows = 5;
+    text.value = it.say.join('\n');
+    text.onchange = () =>
+      set({
+        say: text.value
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean),
+      });
+    const standing = this.tool === 'line' && this.lineFor === it.id;
+    const row = el('div', 'row');
+    row.append(
+      this.button(standing ? 'editor.cue.standTap' : 'editor.cue.standSet', () => {
+        this.lineFor = standing ? null : it.id;
+        this.tool = standing ? 'select' : 'line';
+        this.refresh();
+      }),
+      this.button('editor.cue.standClear', () => set({ stand: undefined })),
+    );
+    box.append(
+      field(str('editor.cue.say'), text),
+      el('div', 'hint', str('editor.cue.sayHint')),
+      row,
+      field(
+        str('editor.cue.arrows'),
+        select(
+          [none, ['walk', str('editor.cue.walk')], ['sprint', str('editor.cue.sprint')]],
+          it.arrows ?? '',
+          (v) => set({ arrows: (v || undefined) as typeof it.arrows }),
+        ),
+      ),
+      field(
+        str('editor.cue.paint'),
+        select(
+          [none, ...CUE_PAINTS.map((k): [string, string] => [k, str(`editor.cue.paint.${k}`)])],
+          it.paint ?? '',
+          (v) => set({ paint: (v || undefined) as typeof it.paint }),
+        ),
+      ),
+      field(
+        str('editor.cue.until'),
+        select([none, ...refs()], it.until ?? '', (v) => set({ until: v || undefined })),
+      ),
+      field(
+        str('editor.cue.offer'),
+        select(
+          [none, ...CLASSES.map((c): [string, string] => [c.id, str(c.nameKey)])],
+          it.offer ?? '',
+          (v) => set({ offer: (v || undefined) as typeof it.offer }),
+        ),
+      ),
+    );
+    if (it.offer && !m.block.training)
+      box.append(el('div', 'hint warning', str('editor.cue.offerHint')));
+    return box;
+  }
+
   /**
    * (PHASE25, [D210]) How reinforcements come in through an entrance: the type, the width (drop
    * circle radius or lane width, in tiles), the gaps, and the entry line (tap its far end, then
    * any bends, toward the entrance; it may run off the block: that's the map's edge).
    */
-  private entranceSettings(it: Extract<BlockItem, { kind: 'entrance' }>): HTMLElement {
+  private entranceSettings(it: Extract<BlockItem, { kind: 'entrance' | 'spawn' }>): HTMLElement {
     const m = this.model;
     const box = el('div');
     const a: EntranceArrival = it.arrival ?? { kind: 'parachute' };
@@ -1040,6 +1232,14 @@ export class EditorView {
         input(b.id, (v) => v.trim() && m.setMeta({ id: v.trim() })),
       ),
     );
+    if (scenario && !isArenaDoc(b)) {
+      box.append(
+        checkbox(str('editor.training'), !!b.training, (on) =>
+          m.setMeta({ training: on || undefined }),
+        ),
+        el('div', 'hint', str('editor.trainingHint')),
+      );
+    }
     if (!scenario) {
       box.append(
         field(
@@ -1178,6 +1378,7 @@ export class EditorView {
     ] as const) {
       templates.append(this.button(title, () => this.actions.openTemplate(id)));
     }
+    templates.append(this.button('map.bootcamp.name', () => this.actions.openBlock('boot-camp')));
     const arenas = el('div', 'row');
     for (const kind of ARENA_TERRAINS) {
       arenas.append(
@@ -1717,7 +1918,8 @@ export class EditorView {
   }
 
   /** Things the current tab edits (in the File tab: everything). */
-  private inLayer = (it: BlockItem) => this.tab === 'file' || itemLayer(it.kind) === this.tab;
+  private inLayer = (it: BlockItem) =>
+    this.tab === 'file' ? it.kind !== 'cue' : itemLayer(it.kind) === this.tab;
 
   private startStroke(event: PointerEvent): void {
     const middle = event.button === 1;
@@ -1739,7 +1941,14 @@ export class EditorView {
     if (this.tool === 'line') {
       // (PHASE25) Each tap adds a point to the entrance's entry line (it may be off the block).
       const ent = this.lineFor ? m.item(this.lineFor) : undefined;
-      if (ent?.kind !== 'entrance') {
+      if (ent?.kind === 'cue') {
+        m.updateItem(ent.id, { stand: [snap(p.x), snap(p.y)] } as Partial<BlockItem>);
+        this.tool = 'select';
+        this.lineFor = null;
+        m.select(ent.id);
+        return;
+      }
+      if (ent?.kind !== 'entrance' && ent?.kind !== 'spawn') {
         this.tool = 'select';
         this.lineFor = null;
         return;
@@ -1910,6 +2119,7 @@ export class EditorView {
           const y1 = Math.min(world.y, Math.max(y0 + 0.5, hi(Math.max(start.y, last.y))));
           rect = [x0, y0, x1 - x0, y1 - y0];
         }
+        if (kind === 'cue') return { kind, rect, on: 'enter', say: [] };
         return { kind: kind as 'raised' | 'water' | 'mist', rect };
       }
     }
@@ -2164,6 +2374,23 @@ export class EditorView {
       ctx.lineTo(gx + gw / 2, gy + gh / 2);
       ctx.stroke();
     }
+    // Gates that open by themselves: a line from each thing they wait for.
+    ctx.strokeStyle = 'rgba(126,224,138,0.8)';
+    for (const gate of items) {
+      if (gate.kind !== 'gate' || !gate.opens) continue;
+      const [gx, gy, gw, gh] = gate.rect;
+      for (const id of gate.opens.ids) {
+        const from = items.find((i) =>
+          gate.opens!.when === 'squads' ? i.kind === 'rally' && i.group === id : i.id === id,
+        );
+        if (!from) continue;
+        const [x, y, w, h] = isRectItem(from) ? from.rect : [...from.at, 0, 0];
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y + h / 2);
+        ctx.lineTo(gx + gw / 2, gy + gh / 2);
+        ctx.stroke();
+      }
+    }
     ctx.setLineDash([3 * px, 5 * px]);
     for (const g of this.model.block.groups) {
       const pts = items.flatMap((i) => (i.kind === 'rally' && i.group === g.id ? [i.at] : []));
@@ -2221,6 +2448,10 @@ export class EditorView {
     const [x, y, w, h] = it.rect;
     const rect = { x, y, w, h };
     const px = 1 / this.grid.size;
+    if (it.kind === 'cue') {
+      this.drawCue(it, selected);
+      return;
+    }
     let image: CanvasImageSource | undefined;
     const prop = 'prop' in it ? it.prop : undefined;
     if (it.kind === 'cover' || (prop && (it.kind === 'wall' || it.kind === 'bush'))) {
@@ -2265,7 +2496,7 @@ export class EditorView {
         ctx.fillRect(x, y, w, h);
       }
     } else if (it.kind === 'prop' || it.kind === 'target') {
-      image = this.art(it.kind === 'prop' ? it.image : 'target_dummy');
+      image = this.art(it.kind === 'prop' ? it.image : it.bunker ? 'objective' : 'target_dummy');
     } else if (it.kind === 'ladder') {
       const a = { x: x + w * it.bottom[0], y: y + h * it.bottom[1] };
       const b = { x: x + w * it.top[0], y: y + h * it.top[1] };
@@ -2286,9 +2517,47 @@ export class EditorView {
     ctx.strokeRect(x, y, w, h);
   }
 
+  /** A cue: its area, where he stands, and what he says first. Faint unless you're on Logic. */
+  private drawCue(it: Extract<BlockItem, { kind: 'cue' }>, selected: boolean): void {
+    const ctx = this.ctx;
+    const px = 1 / this.grid.size;
+    const [x, y, w, h] = it.rect;
+    ctx.save();
+    ctx.globalAlpha = selected ? 1 : this.tab === 'logic' ? 0.75 : 0.25;
+    ctx.fillStyle = selected ? 'rgba(255,211,77,0.22)' : 'rgba(255,211,77,0.08)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = selected ? '#77dfff' : '#ffd34d';
+    ctx.lineWidth = (selected ? 2 : 1) * px;
+    ctx.setLineDash([5 * px, 4 * px]);
+    ctx.strokeRect(x, y, w, h);
+    if (it.stand) {
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y + h / 2);
+      ctx.lineTo(...it.stand);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd34d';
+      ctx.beginPath();
+      ctx.arc(...it.stand, 5 * px, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (this.tab === 'logic') {
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.scale(px, px);
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffe9a6';
+      const said = it.say[0]?.replace(/\[[^\]]*\]/g, '') ?? '';
+      ctx.fillText(`${str(`editor.cue.on.${it.on}`)}: ${said}`, x / px + 4, y / px + 4);
+    }
+    ctx.restore();
+  }
+
   /** (PHASE25) An entrance's way in, in cells: its line and its circle or lane. */
   private drawEntranceArrival(
-    it: Extract<BlockItem, { kind: 'entrance' }>,
+    it: Extract<BlockItem, { kind: 'entrance' | 'spawn' }>,
     selected: boolean,
   ): void {
     const ctx = this.ctx;
@@ -2369,6 +2638,7 @@ export class EditorView {
         break;
       }
       case 'spawn':
+        if (it.arrival) this.drawEntranceArrival(it, selected);
         ctx.fillStyle = spawnBlocked(this.model.block, it.at) ? '#ff8b74' : '#a4e7f9';
         ctx.beginPath();
         ctx.moveTo(x, y - r);

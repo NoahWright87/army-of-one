@@ -1,7 +1,7 @@
 import type { PropKey } from '../../content/props';
 import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
-import type { RoleId, RosterKey } from '../../contracts/mission';
+import type { ClassId, RoleId, RosterKey } from '../../contracts/mission';
 import type { ImageKey } from '../../content/assets';
 import type { Tuning } from '../../content/tuning';
 
@@ -176,7 +176,41 @@ export interface ObjectiveDef {
    * of winning the mission. Drawn as a target.
    */
   target?: true;
+  /** A target drawn as a bunker. */
+  bunker?: true;
+  /** Share of each hit it stops, less the weapon's pierce (`tuning.armor.pierce`). Default 0. */
+  armor?: number;
 }
+
+/**
+ * Something the drill sergeant does at a place on the map: placed and worded in the scenario
+ * editor, run by `src/app/course.ts`. The sim never reads it.
+ */
+export interface CourseCue {
+  id: string;
+  rect: Rect;
+  /**
+   * enter: you walk in; stay: you've been in there `seconds` (again and again); hurt: you're
+   * wounded in there; die: you die in there; respawn: picking where to go back in after a life that
+   * ended in there; event: the flag, gate or target `of` is taken, opens or is destroyed.
+   */
+  on: CueMoment;
+  of?: string;
+  seconds?: number;
+  /** One speech bubble each, in order (a `stay` cue says one a time, in turn). Speech markup. */
+  say: string[];
+  /** Nothing more to say once this flag is taken, gate open or target down. */
+  until?: string;
+  /** Where he runs to and waits. */
+  stand?: Vec2;
+  /** Chevrons on the floor from the middle of the area to where he stands. */
+  arrows?: 'walk' | 'sprint';
+  /** Controls painted on the floor in the middle of the area. */
+  paint?: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'stepOut';
+  /** Unlocks this class (its starter kit) and suggests it at the next respawn. */
+  offer?: ClassId;
+}
+export type CueMoment = 'enter' | 'stay' | 'hurt' | 'die' | 'respawn' | 'event';
 
 /**
  * (07-c) A piece of partial cover ([D32]): blocks movement like a wall, but only stops a share of
@@ -363,6 +397,10 @@ export interface MapDef {
    * again.
    */
   triggers?: MapTrigger[];
+  /** The drill sergeant's cues (a scenario's). */
+  cues?: CourseCue[];
+  /** A training course: starter kits, unlocked by the cues; money is no object. */
+  training?: true;
 }
 
 /** (PHASE18) "When this happens, open that gate." */

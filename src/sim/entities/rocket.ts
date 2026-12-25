@@ -164,7 +164,7 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
   });
   (map.objectives ?? []).forEach((def, i) => {
     if (within(def.position, objectiveRadius(def, tuning))) {
-      damageObjective(world, i, rt.hazardDamage, r.by);
+      damageObjective(world, i, rt.hazardDamage, r.by, cause);
     }
   });
   blastFire(world, cause, r.id, c, rt.blastRadius, r.by);

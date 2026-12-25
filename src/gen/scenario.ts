@@ -20,7 +20,14 @@ import {
   solidRects,
   waterRects,
 } from './assemble';
-import { blockCols, blockRows, spawnBlocked, unitId, type BlockDef } from './block';
+import {
+  blockCols,
+  blockRows,
+  entranceSpawnArrival,
+  spawnBlocked,
+  unitId,
+  type BlockDef,
+} from './block';
 
 export function scenarioCellSize(block: BlockDef): number {
   return block.cellSize ?? (BLOCK_TUNING.cellSize as number);
@@ -41,6 +48,16 @@ export function scenarioMap(
   const spawns = block.items.flatMap((i) => (i.kind === 'spawn' ? [i] : []));
   if (spawns.length === 0 || spawns.some((s) => spawnBlocked(block, s.at))) return undefined;
   return scenarioContent(block, id, nameKey);
+}
+
+/** Which way a spawn faces and how you arrive there: along its entry line, if it has one. */
+function spawnWay(s: Extract<BlockDef['items'][number], { kind: 'spawn' }>, cs: number) {
+  if (!s.arrival) return { facing: -Math.PI / 2 };
+  const from = s.arrival.line?.at(-1);
+  return {
+    facing: from ? Math.atan2(s.at[1] - from[1], s.at[0] - from[0]) : -Math.PI / 2,
+    arrival: entranceSpawnArrival(s, ([x, y]) => ({ x: x * cs, y: y * cs }), cs),
+  };
 }
 
 /** (2026-12, [D209]) The map of a scenario or an arena map, spawns or not. */
@@ -125,12 +142,15 @@ export function scenarioContent(block: BlockDef, id: string, nameKey = 'scenario
     ...some('mines', acc.mines),
     ...some('squads', acc.squads),
     ...some('capturePoints', acc.capturePoints),
+    ...(block.training
+      ? { training: true as const, economy: { startMoney: 9_999_999, baseIncomePerSecond: 0 } }
+      : {}),
     spawnPoints: [
       ...spawns.map((s) => ({
         id: s.id,
         nameKey: 'scenario.spawn',
         position: { x: s.at[0] * cs, y: s.at[1] * cs },
-        facing: -Math.PI / 2,
+        ...spawnWay(s, cs),
         kind: 'initial' as const,
       })),
       ...acc.spawnPoints,

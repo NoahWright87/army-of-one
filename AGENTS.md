@@ -361,6 +361,12 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   that `/` is the HQ; "← HQ" leaves; the HQ lobby's sign runs it again. `?scene=hub` opens the HQ.
   It uses the real game's stats ([D157]): fix a station by level design or a real stat tweak,
   never tutorial-only tuning.
+- Boot camp (PHASE29, [D256], `todos/PHASE29-boot-camp.md`): the new basic training,
+  `?mission=boot-camp&go=1`; not yet the first visit's ([Q85]). It is a scenario file
+  (`src/content/scenarios/boot-camp.json`) edited at `?scene=editor&open=boot-camp`: Sarge's lines are
+  `cue` items, a gate's `opens` rule says what opens it (targets, a flag, a dead squad). Any scenario
+  can use both; `src/app/course.ts` plays them. **When the owner sends its JSON back**, it replaces
+  the file; then run `boot-camp.test.ts`.
 - Map revisions: bump `MapDef.rev` when a layout change would break old recordings; saves from
   another revision are dropped on boot instead of replayed.
 - Words in the world (PHASE18, [D147]–[D152]): `?scene=textlab` (also linked from the arena) to

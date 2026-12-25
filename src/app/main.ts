@@ -38,7 +38,13 @@ import {
   BT_SENT_KEY,
   type BtHint,
 } from './basic-training';
-import { basicTrainingOverlay, BT_BEACONS } from './basic-training-overlay';
+import {
+  basicTrainingOverlay,
+  BT_BEACONS,
+  courseBeacons,
+  courseOverlay,
+} from './basic-training-overlay';
+import { CourseDirector } from './course';
 import { BASIC_TRAINING, BASIC_TRAINING_ID } from '../content/maps/basic-training';
 import { applyGateDelays, applyStation, btStation } from '../content/maps/basic-training-stations';
 import { loadScript } from './sarge-script-store';
@@ -244,12 +250,30 @@ const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
  * training's). Scripted dev lives keep the plain built-in roles they were written for.
  */
 const MISSION =
-  PICKED.id === BASIC_TRAINING_ID || params.has('autoplay') || params.has('stress')
+  PICKED.id === BASIC_TRAINING_ID ||
+  PICKED.training ||
+  params.has('autoplay') ||
+  params.has('stress')
     ? PICKED
     : withRoster(PICKED);
 /** (PHASE18) Basic training ([D155]): its drill sergeant and its progress (unlocks, hints). */
 const loadedScript = MISSION.id === BASIC_TRAINING_ID ? loadScript(safeLocalStorage()) : null;
 const training = loadedScript ? new BasicTraining(safeLocalStorage(), loadedScript.script) : null;
+/** A scenario with a drill sergeant: his cues, and on a training course the classes and hints. */
+const course = MISSION.cues?.length || MISSION.training ? new CourseDirector(MISSION) : null;
+/** Whoever hints what to deploy on the respawn view. */
+const coaching = training ?? course;
+const courseSession = (director: CourseDirector) => {
+  const beacons = courseBeacons(director, MISSION);
+  return { overlay: courseOverlay(director, MISSION, beacons), beacons };
+};
+/** The drill sergeant over the battle, if this mission has one. */
+const sergeant = () =>
+  training
+    ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS }
+    : course
+      ? courseSession(course)
+      : {};
 /** (PHASE18, [D160]) `?station=r3`: the course as it stands at that station (the editor's "start here"). */
 const trainingStation = training ? btStation(params.get('station') ?? '') : undefined;
 if (trainingStation) applyStation(BASIC_TRAINING, trainingStation);
@@ -847,7 +871,7 @@ async function startGame(): Promise<void> {
   const partyScope = params.get('partyBattle');
   const shared = Boolean(partyScope && partyCode());
   const pilotSettings = partyAutopilots();
-  const botCount = training
+  const botCount = coaching
     ? 0
     : autopilotCount(
         params.has('partyBots')
@@ -884,13 +908,14 @@ async function startGame(): Promise<void> {
     ? new BattleParty(partyRoom(), scope, MISSION, tuningForMission(), resolver)
     : null;
   countdown.setPlacement('upper');
-  const store = scenarioMap || party ? new MemoryStore() : await openBestStore();
+  // A course always starts from the start: its unlocks aren't saved.
+  const store = scenarioMap || course || party ? new MemoryStore() : await openBestStore();
 
   const frame = campaignBattle ? campaignFrame() : undefined;
   let campaignReady = !frame;
   let campaignTimer: ReturnType<typeof setTimeout> | undefined;
   const campaignPilot =
-    !training &&
+    !coaching &&
     (frame?.autopilot || params.get('pilot') === '1' || (!frame && pilotSettings.primary))
       ? new CampaignAutopilot(MISSION, (detail) => {
           frame?.autopilot?.stop();
@@ -1010,7 +1035,7 @@ async function startGame(): Promise<void> {
     showTitle: (p) => {
       // (PHASE13-d) A campaign battle goes straight in (or carries on where you left it).
       // (PHASE18) So does a skirmish picked in the HQ.
-      if (campaignBattle || fromHub || training || scenarioMap || campaignPilot) {
+      if (campaignBattle || fromHub || coaching || scenarioMap || campaignPilot) {
         // (PHASE18) Basic training from the start (the HQ's "again", or nothing saved yet).
         // Only a reload in the middle of it carries on; loading it any other way starts over.
         let midway = false;
@@ -1082,7 +1107,7 @@ async function startGame(): Promise<void> {
       respawn = screen;
       showWithoutBattle();
       // (PHASE18) Basic training: the coach points at what to do on this screen.
-      const hint = training?.respawnHint(props.options) ?? null;
+      const hint = coaching?.respawnHint(props.options) ?? null;
       if (hint) coach.show(coachSteps(hint));
       // (PHASE12-c) DEPLOY already is the quick redeploy here (it opens on that choice), so
       // the separate hint stays hidden while the screen is up.
@@ -1096,7 +1121,7 @@ async function startGame(): Promise<void> {
           notice.show(null);
           if (hint) {
             coach.hide();
-            training?.followed(hint);
+            coaching?.followed(hint);
           }
         },
       };
@@ -1173,7 +1198,7 @@ async function startGame(): Promise<void> {
         settings.getBool(GAME_SETTING_IDS.quickRedeploy) &&
         !autopilot.active &&
         // (PHASE18) Basic training: back in through the respawn screen, where the coach points.
-        !training &&
+        !coaching &&
         // (PHASE19) No big redeploy button: R / Space select the last spawn on the timeline.
         !unifiedOn();
       quickHint.set(on ? quickHintText(option, scheme().touch) : null);
@@ -1334,7 +1359,7 @@ async function startGame(): Promise<void> {
       destroy: () => {},
     }),
     // (PHASE18) Basic training's Sarge is there from the first screen (he says what to do).
-    ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
+    ...sergeant(),
   });
 
   const respawnLook = (on: boolean) => {
@@ -1403,11 +1428,12 @@ async function startGame(): Promise<void> {
       // (PHASE18) Basic training: Sarge walks to where to deploy and says what to do (the dimming
       // coach is kept in code, off).
       training?.enterRespawn(hint, died !== null, performance.now());
+      course?.enterRespawn(hint);
       if (hint && BT_COACH_IN_WORLD) coach.show(inWorldCoachSteps(hint, props));
       // A pulsing outline on the control to use next (the class to pick, the spawn, DEPLOY).
       if (hint && !BT_COACH_IN_WORLD) stopPulse = pulseSteps(inWorldCoachSteps(hint, props));
     };
-    const hint = training?.respawnHint(props.options) ?? null;
+    const hint = coaching?.respawnHint(props.options) ?? null;
     void assetsReady
       .then(() => {
         if (!live) return;
@@ -1434,10 +1460,10 @@ async function startGame(): Promise<void> {
         if (inWorld === overlay) inWorld = null;
         notice.show(null);
         respawnLook(false);
-        training?.leaveRespawn();
+        coaching?.leaveRespawn();
         if (hint) {
           if (BT_COACH_IN_WORLD) coach.hide();
-          training?.followed(hint);
+          coaching?.followed(hint);
         }
       },
     };
@@ -1640,7 +1666,7 @@ async function startGame(): Promise<void> {
         autopilot.inputFor(run) ??
         makeControls(scene, run.attempt.world.map, run.attempt.world.tuning, run.liveId),
       // (PHASE18) Basic training's drill sergeant and signs.
-      ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
+      ...sergeant(),
     };
     // (PHASE19) Already on the battlefield (respawn mode): the run carries on in the same scene.
     const scene = battleScene();
@@ -1757,6 +1783,7 @@ async function startGame(): Promise<void> {
       skipEmptyRespawn: () =>
         !party &&
         (Boolean(scenarioMap) ||
+          Boolean(course) ||
           (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) &&
             !autopilot.active &&
             !campaignPilot &&

@@ -2092,7 +2092,7 @@ export const DEFAULT_TUNING: Tuning = {
       window: { flammability: 0, damagePerSecond: 0 },
       bunkerWindow: { flammability: 0, damagePerSecond: 0 },
       picketFence: { flammability: 0.7, damagePerSecond: 30 }, // TUNE: dry painted wood
-      tree: { flammability: 0, damagePerSecond: 0 }, // TUNE [Q76]: trees don't burn yet
+      tree: { flammability: 0.6, damagePerSecond: 15 }, // TUNE [D255]: slow to burn through
       furniture: { flammability: 0.7, damagePerSecond: 32 }, // TUNE: wood and cloth
     },
     bush: 0.95, // TUNE
@@ -2180,7 +2180,8 @@ export const DEFAULT_TUNING: Tuning = {
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
       drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D226]: three rifle hits set it off
       picketFence: { bullet: 0.3, lobbed: 0.3, hp: 100, armor: 0.3 }, // TUNE [D251]: between chain link and sandbags
-      tree: { bullet: 1, lobbed: 0.9, hp: 0, armor: 1 }, // TUNE [D251]: the trunk stops bullets
+      // TUNE [D251]: the trunk stops bullets; [D255]: it can burn down
+      tree: { bullet: 1, lobbed: 0.9, hp: 150, armor: 1 },
       furniture: { bullet: 0.4, lobbed: 0.2, hp: 160, armor: 0.5 }, // TUNE: a sofa isn't a sandbag
     },
     fireOverDistance: 30, // TUNE: about a soldier's width from the edge

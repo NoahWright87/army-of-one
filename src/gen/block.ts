@@ -16,11 +16,18 @@
  * official blocks. Pure TS: no DOM, no Phaser.
  */
 import { isPropKey, type PropKey } from '../content/props';
-import type { RoleId } from '../contracts/mission';
+import type { ClassId, RoleId } from '../contracts/mission';
+import { CLASSES } from '../content/loadouts';
 import { isImageKey, type ImageKey } from '../content/assets';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
 import { BLOCK_TUNING } from '../content/tuning';
-import type { ArrivalKind, CoverMaterial, SpawnArrival } from '../sim/world/map';
+import type {
+  ArrivalKind,
+  CourseCue,
+  CoverMaterial,
+  CueMoment,
+  SpawnArrival,
+} from '../sim/world/map';
 
 /**
  * 4: blocks and scenarios share one format: any size, `kind`, the scenario editor's pieces
@@ -103,23 +110,62 @@ export type BlockItem =
   /** Scenery: a picture drawn over `rect`. */
   | (ItemBase & { kind: 'prop'; rect: CellRect; image: ImageKey })
   /** A practice target: shot down, never part of winning. */
-  | (ItemBase & { kind: 'target'; rect: CellRect; hp?: number })
+  | (ItemBase & {
+      kind: 'target';
+      rect: CellRect;
+      hp?: number;
+      /** Drawn as a bunker; `armor` (0..1) is the share of a bullet it shrugs off. */
+      bunker?: boolean;
+      armor?: number;
+    })
   /** A scenario's starting spawn (the player deploys here). Blocks don't use them. */
-  | (ItemBase & { kind: 'spawn'; at: CellPoint })
+  | (ItemBase & { kind: 'spawn'; at: CellPoint; arrival?: EntranceArrival })
   /**
    * (PHASE23) A way into the block from the edge it's next to ([D171]): where you deploy when
    * you play the block, and where campaign levels' seams (ways in and out) go.
    */
   | (ItemBase & { kind: 'entrance'; at: CellPoint; arrival?: EntranceArrival })
-  | (ItemBase & { kind: 'gate'; rect: CellRect; open?: boolean })
+  | (ItemBase & { kind: 'gate'; rect: CellRect; open?: boolean; opens?: GateRule })
   | (ItemBase & { kind: 'lever'; at: CellPoint; target: string })
   | (ItemBase & { kind: 'turret'; at: CellPoint; facing: number })
   | (ItemBase & { kind: 'mine'; at: CellPoint })
   /** (PHASE13) A rally point of squad `group` ([Q54]). Free, always there. */
-  | (ItemBase & { kind: 'rally'; at: CellPoint; group: string })
+  /** `facing` (degrees; default south): which way whoever starts here looks. */
+  | (ItemBase & { kind: 'rally'; at: CellPoint; group: string; facing?: number })
+  /** The drill sergeant's cue: see `CourseCue`. */
+  | (ItemBase & CueFields & { kind: 'cue'; rect: CellRect; stand?: CellPoint })
   | (ItemBase & { kind: 'capture'; at: CellPoint })
   /** Where a level objective may go ([D90]). The generator picks one; Play uses the first. */
   | (ItemBase & { kind: 'objective'; at: CellPoint });
+
+export type CueFields = Pick<
+  CourseCue,
+  'on' | 'of' | 'seconds' | 'say' | 'until' | 'arrows' | 'paint' | 'offer'
+>;
+export const CUE_MOMENTS: readonly CueMoment[] = [
+  'enter',
+  'stay',
+  'hurt',
+  'die',
+  'respawn',
+  'event',
+];
+export const CUE_PAINTS = [
+  'move',
+  'sprint',
+  'fire',
+  'brace',
+  'grenade',
+  'molotov',
+  'stepOut',
+] as const;
+
+/** Opens a gate by itself: all of these targets down, all of these squads dead, or a flag taken. */
+export interface GateRule {
+  when: 'targets' | 'flag' | 'squads';
+  ids: string[];
+  delay?: number;
+}
 
 /**
  * (PHASE25, [D210]) How reinforcements come in through an entrance. Absent: by parachute. The
@@ -162,7 +208,7 @@ export function sanitizeArrival(v: unknown): EntranceArrival | undefined {
  * units through `toWorld` (block cell → map position). No settings: a parachute drop.
  */
 export function entranceSpawnArrival(
-  item: Extract<BlockItem, { kind: 'entrance' }>,
+  item: Extract<BlockItem, { kind: 'entrance' | 'spawn' }>,
   toWorld: (p: CellPoint) => { x: number; y: number },
   cellSize: number,
 ): SpawnArrival {
@@ -192,6 +238,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'raised', shape: 'rect' },
   { kind: 'water', shape: 'rect' },
   { kind: 'mist', shape: 'rect' },
+  { kind: 'cue', shape: 'rect' },
   { kind: 'ladder', shape: 'rect' },
   { kind: 'prop', shape: 'rect' },
   { kind: 'target', shape: 'rect' },
@@ -220,6 +267,7 @@ export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
   'ladder',
   'prop',
   'target',
+  'cue',
 ]);
 
 /** Placed things that stop movement, so a block's edge tiles must stay clear of them. */
@@ -247,6 +295,8 @@ export interface BlockDef {
   name: string;
   /** A scenario or an arena map; absent for a block. */
   kind?: 'scenario' | 'arena';
+  /** Scenarios: a training course (starter kits, unlocked by the cues; money is no object). */
+  training?: true;
   /** (PHASE13) A player start (levels grow from it) or an enemy HQ (the objective). */
   role?: BlockRole;
   /**
@@ -471,6 +521,49 @@ function inside(it: BlockItem, cols: number, rows: number): boolean {
 const fraction = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
 const unitPoint = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(fraction);
 
+/** Does `id` name something a gate rule of this kind can wait for? */
+function ruleTarget(block: BlockDef, when: GateRule['when'], id: string): boolean {
+  if (when === 'squads') return block.groups.some((g) => g.id === id);
+  const kind = block.items.find((i) => i.id === id)?.kind;
+  return when === 'targets' ? kind === 'target' : kind === 'capture' || kind === 'objective';
+}
+
+/** Does `id` name something a cue can wait for? */
+function cueRef(block: BlockDef, id: string | undefined): boolean {
+  const kind = block.items.find((i) => i.id === id)?.kind;
+  return kind === 'gate' || kind === 'capture' || kind === 'objective' || kind === 'target';
+}
+
+const strings = (v: unknown) => Array.isArray(v) && v.every((s) => typeof s === 'string');
+const optional = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
+const seconds = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+
+/** A gate's rule and a cue's fields have the right shape (the rest is `validDetails`). */
+function validCourseItem(i: BlockItem): boolean {
+  if (i.kind === 'gate') {
+    const r = i.opens as GateRule | undefined | null;
+    return (
+      r === undefined ||
+      (!!r &&
+        ['targets', 'flag', 'squads'].includes(r.when) &&
+        strings(r.ids) &&
+        optional(r.delay, seconds))
+    );
+  }
+  if (i.kind !== 'cue') return true;
+  return (
+    CUE_MOMENTS.includes(i.on) &&
+    strings(i.say) &&
+    optional(i.of, (v) => typeof v === 'string') &&
+    optional(i.until, (v) => typeof v === 'string') &&
+    optional(i.seconds, seconds) &&
+    optional(i.stand, (v) => validTuple(v, 2)) &&
+    optional(i.arrows, (v) => v === 'walk' || v === 'sprint') &&
+    optional(i.paint, (v) => (CUE_PAINTS as readonly unknown[]).includes(v)) &&
+    optional(i.offer, (v) => CLASSES.some((c) => c.id === (v as ClassId)))
+  );
+}
+
 /** Kind-specific fields that a hand-edited file could get wrong. */
 function validDetails(it: BlockItem, block: BlockDef): boolean {
   const surface = (id: string | undefined) =>
@@ -493,7 +586,21 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
     case 'prop':
       return typeof it.image === 'string' && isImageKey(it.image);
     case 'target':
-      return it.hp === undefined || (Number.isFinite(it.hp) && it.hp > 0);
+      return (
+        (it.hp === undefined || (Number.isFinite(it.hp) && it.hp > 0)) &&
+        (it.armor === undefined || fraction(it.armor))
+      );
+    case 'gate':
+      return (
+        !it.opens ||
+        (it.opens.ids.length > 0 &&
+          it.opens.ids.every((id) => ruleTarget(block, it.opens!.when, id)))
+      );
+    case 'cue':
+      return (
+        (it.on === 'event' ? cueRef(block, it.of) : it.of === undefined) &&
+        (it.until === undefined || cueRef(block, it.until))
+      );
     default:
       return true;
   }
@@ -597,7 +704,7 @@ export function parseBlockObject(raw: unknown): ParseResult {
     !b.items.every((i) => {
       if (version === 1 && i?.kind === ('soldier' as string)) return true;
       const def = i && typeof i === 'object' && ITEM_KINDS.find((k) => k.kind === i.kind);
-      if (!def) return false;
+      if (!def || !validCourseItem(i)) return false;
       return def.shape === 'rect'
         ? validTuple((i as { rect?: unknown }).rect, 4)
         : validTuple((i as { at?: unknown }).at, 2);
@@ -616,7 +723,7 @@ export function parseBlockObject(raw: unknown): ParseResult {
       void [_p, _f];
       return plain as BlockItem;
     }
-    if (i.kind !== 'entrance' || !('arrival' in i)) return i;
+    if ((i.kind !== 'entrance' && i.kind !== 'spawn') || !('arrival' in i)) return i;
     const arrival = sanitizeArrival((i as { arrival?: unknown }).arrival);
     const { arrival: _a, ...plain } = i as typeof i & { arrival?: unknown };
     void _a;
@@ -627,6 +734,7 @@ export function parseBlockObject(raw: unknown): ParseResult {
     v: BLOCK_VERSION,
     name: typeof b.name === 'string' ? b.name : b.id,
   };
+  if (named.training !== true) delete named.training;
   if (b.role !== undefined && b.role !== 'start' && b.role !== 'hq') delete named.role;
   if (version === 1) return { ok: true, block: migrateV1(named as unknown as V1Block) };
   if (!Array.isArray(b.groups)) return { ok: false, key: 'editor.load.notBlock' };
@@ -710,6 +818,7 @@ export function blockToJson(block: BlockDef): string {
     `{\n  "v": ${block.v},\n  "id": ${JSON.stringify(block.id)},\n` +
     `  "name": ${JSON.stringify(block.name)},\n` +
     (block.kind ? `  "kind": ${JSON.stringify(block.kind)},\n` : '') +
+    (block.training ? `  "training": true,\n` : '') +
     (block.role ? `  "role": ${JSON.stringify(block.role)},\n` : '') +
     (block.maxCount !== undefined ? `  "maxCount": ${block.maxCount},\n` : '') +
     (block.cellSize ? `  "cellSize": ${block.cellSize},\n` : '') +

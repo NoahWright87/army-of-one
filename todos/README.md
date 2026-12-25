@@ -107,6 +107,7 @@ the player wants**. Combat is deliberately simple. Polish waits.
 | [26](PHASE26-fire.md) | **Fire**: Molotov and Flamethrower, spreading fire, burning objects and soldiers, oil drums, firelight ([D222]–[D226]) | 24 | — | built |
 | [27](PHASE27-loadouts.md) | **Classes and loadouts**: six classes, weapon / armor / gear picked before a campaign, magazines ([D222]–[D227]) | 24 | — | built |
 | [28](PHASE28-3d-art.md) | **Everything drawn from 3D**: soldiers (built); strafing, better models, vehicles, props, textures | 27 | — | Soldiers built; the rest planned |
+| [29](PHASE29-boot-camp.md) | **Boot camp**: basic training for the six classes, drawn in the scenario editor ([D255], [D256]) | 26, 27 | — | built; waiting for the owner's tweaks |
 
 Later phases are intentionally thin. Flesh out phase N+1 when phase N lands, using its
 "Notes from implementation".
