@@ -45,15 +45,23 @@ export interface MinimapSource {
 }
 
 const CSS = `
-.aoo-minimap { position: fixed; right: 12px; bottom: 12px; z-index: 10; pointer-events: none;
+/* ([D263]) Top right, under the clock, with the level's name below it. */
+.aoo-mapcorner { position: fixed; right: 12px; top: 44px; z-index: 10; pointer-events: none;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.aoo-mapcorner .level { color: #e7e9ec; font: 600 12px/1.2 system-ui, sans-serif; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.aoo-mapcorner[hidden], .aoo-mapcorner [hidden] { display: none; }
+/* A phone's is small: it sits right where you aim to the side. */
+body.aoo-touch-mode .aoo-minimap { zoom: .55; }
+.aoo-minimap { position: relative; pointer-events: none;
   border: 1px solid rgba(160, 175, 190, .55); border-radius: 4px; background: #07090c;
   box-shadow: 0 2px 10px rgba(0,0,0,.6); overflow: hidden; }
-.aoo-minimap[hidden] { display: none; }
 .aoo-minimap canvas { position: absolute; left: 0; top: 0; display: block; }
 `;
 
 export class Minimap {
   readonly root: HTMLDivElement;
+  private readonly corner = el('div', 'aoo-mapcorner');
+  private readonly level = el('div', 'level');
   private readonly base: HTMLCanvasElement;
   private readonly top: HTMLCanvasElement;
   private src: MinimapSource | null = null;
@@ -73,7 +81,9 @@ export class Minimap {
     this.base = el('canvas');
     this.top = el('canvas');
     this.root.append(this.base, this.top);
-    parent.appendChild(this.root);
+    this.corner.hidden = true;
+    this.corner.append(this.root, this.level);
+    parent.appendChild(this.corner);
     window.addEventListener('resize', () => this.relayout());
     // (PHASE19) Tap or drag to look (when the source asks for it).
     let down = false;
@@ -98,6 +108,11 @@ export class Minimap {
     this.root.addEventListener('pointercancel', up);
   }
 
+  /** ([D263]) The level's name, shown under the map during a battle. */
+  setLevel(name: string): void {
+    this.level.textContent = name;
+  }
+
   setSettings(s: MinimapSettings): void {
     this.settings = s;
     this.root.style.opacity = String(s.opacity);
@@ -111,8 +126,10 @@ export class Minimap {
     this.root.style.pointerEvents = src.onLook ? 'auto' : '';
     this.root.style.cursor = src.onLook ? 'crosshair' : '';
     // (PHASE19) Above the respawn view's timeline.
-    this.root.style.bottom = src.onLook ? (src.big ? '108px' : '150px') : '';
-    this.root.style.zIndex = src.big ? '23' : '';
+    this.corner.style.top = src.onLook ? 'auto' : '';
+    this.corner.style.bottom = src.onLook ? (src.big ? '108px' : '150px') : '';
+    this.corner.style.zIndex = src.big ? '23' : '';
+    this.level.hidden = !!src.onLook;
     this.drawnVersion = -1;
     this.lastKey = '';
     this.relayout();
@@ -127,6 +144,7 @@ export class Minimap {
 
   private sync(): void {
     const on = !!this.src && this.settings.enabled;
+    this.corner.hidden = !this.src;
     this.root.hidden = !on;
     if (on && !this.raf) this.raf = requestAnimationFrame(() => this.frame());
     if (!on && this.raf) {

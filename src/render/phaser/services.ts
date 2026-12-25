@@ -8,7 +8,9 @@ import type { WorldView } from '../../sim/view';
 import type { GroundEvent } from '../../sim/events';
 import type { Beacon } from '../fog/fog-layer';
 import type { CountdownOverlay } from '../../ui/hud/countdown-overlay';
-import type { EmoteOverlay } from '../../ui/hud/emote-overlay';
+import type { ChatRadial } from '../../ui/hud/chat-radial';
+import type { InteractHint } from '../../ui/hud/interact-hint';
+import type { AutoChoices } from '../input/loadout-controls';
 import type { PauseOverlay } from '../../ui/hud/pause-overlay';
 import type { DebugOverlay, Hud } from '../../ui/hud/hud';
 import type { DisplaySettings } from '../../ui/settings/display-settings';
@@ -135,8 +137,13 @@ export interface SceneServices {
   countdown: CountdownOverlay;
   /** Pause button + card (live battles). */
   pauseUi?: PauseOverlay;
-  emoteUi?: EmoteOverlay;
-  partyUi?: { setAvailable(available: boolean): void };
+  /** ([D264]) What your soldier can shout. */
+  chat?: ChatRadial;
+  /** ([D262]) The hint over a switch in reach. */
+  interactHint?: InteractHint;
+  /** ([D260]) Stance / gun choice left to the game (settings). */
+  auto?: () => AutoChoices;
+  partyUi?: { setAvailable(available: boolean, inMenu?: boolean): void };
   debug: DebugOverlay;
   createSession(): BattleSession;
   commands: SceneCommands;

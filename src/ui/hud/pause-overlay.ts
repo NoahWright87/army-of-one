@@ -1,30 +1,40 @@
 /**
- * Pause button + "Paused" card + resume countdown. Dumb view: the battle scene owns the state
- * (`render/pause-model.ts`) and calls `render`; button presses come back through `onToggle`.
+ * Pause button + "Paused" card + resume countdown. ([D263]) The card is also where everything you
+ * rarely need lives: step out, settings, co-op, the way back to the HQ or the campaign. Where time
+ * can't stop (the HQ, co-op) the same card opens as a plain menu.
+ * Dumb view: the battle scene owns the pause (`render/pause-model.ts`) and calls `render`.
  */
 import { str } from '../../content/strings';
 import { el, injectStyle, setText } from '../dom';
 
 const CSS = `
 /* z-index above the touch controls' overlay (20): its full-screen zone otherwise eats the tap. */
-.aoo-pausebtn { position: fixed; top: 44px; right: 12px; z-index: 25; width: 44px; height: 44px;
+.aoo-pausebtn { position: fixed; top: 10px; left: 10px; z-index: 25; width: 44px; height: 44px;
   border: 0; border-radius: 8px; background: rgba(255,255,255,.25); color: #fff; font: 700 18px system-ui;
   touch-action: none; cursor: pointer; }
-/* Touch: next to the settings gear, clear of the clock and the minimap. */
-body.aoo-touch-mode .aoo-pausebtn { right: auto; left: 58px; top: 62px; }
-.aoo-pausebtn[hidden], .aoo-pause[hidden] { display: none; }
-.aoo-pause { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 14px; background: rgba(0,0,0,.6);
-  color: #fff; font-family: system-ui, sans-serif; text-align: center; }
-.aoo-pause .t { font-size: 56px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.aoo-pausebtn[hidden], .aoo-pause[hidden], .aoo-pause [hidden] { display: none; }
+.aoo-pause { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; overflow: auto;
+  align-items: center; justify-content: safe center; gap: 14px; padding: 12px; box-sizing: border-box;
+  background: rgba(0,0,0,.6); color: #fff; font-family: system-ui, sans-serif; text-align: center; }
+.aoo-pause .t { font-size: min(56px, 13vh); line-height: 1.1; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 .aoo-pause button { font: 700 24px system-ui; padding: 14px 40px; border: 0; border-radius: 10px;
   background: #ffd34d; color: #111; cursor: pointer; }
+.aoo-pause .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 560px; }
+.aoo-pause .more button { background: rgba(255,255,255,.2); color: #fff; font-size: 17px; padding: 0 22px; min-height: 46px; }
 .aoo-pause .h { opacity: .7; font-size: 14px; }
-.aoo-pause button.so { background: rgba(255,255,255,.2); color: #fff; font-size: 18px; padding: 10px 28px; }
-.aoo-pause button.so[hidden] { display: none; }
+body.aoo-touch-mode .aoo-pause .h { display: none; }
 .aoo-pause .n { font-size: 140px; font-weight: 800; line-height: 1; text-shadow: 0 0 24px rgba(53,224,255,.8); }
 .aoo-pause.resuming { background: rgba(0,0,0,.25); pointer-events: none; }
 `;
+
+/** A button on the card; `when` (default always) is asked each time it opens. */
+export interface PauseAction {
+  label: string;
+  run(): void;
+  when?(): boolean;
+  /** Leaves this page's battle: the card goes away first. */
+  leaves?: boolean;
+}
 
 export class PauseOverlay {
   /** Wired by the scene: the button or the card was pressed. */
@@ -38,57 +48,97 @@ export class PauseOverlay {
   private readonly title = el('div', 't', str('pause.title'));
   private readonly resumeBtn = el('button', undefined, str('pause.resume'));
   private readonly hint = el('div', 'h', str('pause.hint'));
-  private readonly stepOutBtn = el('button', 'so', str('pause.stepOut'));
-  private readonly detailsBtn = el('button', 'so', str('performance.title'));
+  private readonly more = el('div', 'more');
   private readonly num = el('div', 'n');
-  private mode: 'running' | 'paused' | 'resuming' = 'running';
+  private readonly actions: PauseAction[] = [];
+  private mode: 'running' | 'paused' | 'resuming' | 'menu' = 'running';
+  private menuOnly = false;
 
   constructor(parent: HTMLElement) {
     injectStyle('aoo-pause-css', CSS);
     this.btn.setAttribute('aria-label', str('pause.button'));
     this.btn.hidden = true;
     this.card.hidden = true;
-    this.stepOutBtn.title = str('pause.stepOutHint');
-    this.card.append(
-      this.title,
-      this.resumeBtn,
-      this.stepOutBtn,
-      this.detailsBtn,
-      this.hint,
-      this.num,
-    );
+    this.card.append(this.title, this.resumeBtn, this.more, this.hint, this.num);
     parent.append(this.btn, this.card);
     // pointerdown, not click: the game also listens for pointers and a touch must not fire a shot.
     this.btn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      this.onPause();
+      if (this.menuOnly) this.toggleMenu();
+      else this.onPause();
     });
-    this.resumeBtn.addEventListener('click', () => this.onResume());
-    this.stepOutBtn.addEventListener('click', () => this.onStepOut?.());
-    this.detailsBtn.addEventListener('click', () => this.onDetails?.());
-    this.detailsBtn.hidden = true;
+    this.resumeBtn.addEventListener('click', () => {
+      if (this.mode === 'menu') this.toggleMenu();
+      else this.onResume();
+    });
+    this.actions.push(
+      {
+        label: str('pause.stepOut'),
+        run: () => this.onStepOut?.(),
+        when: () => this.mode === 'paused' && !!this.onStepOut,
+      },
+      {
+        label: str('performance.title'),
+        run: () => this.onDetails?.(),
+        when: () => !!this.onDetails,
+      },
+    );
   }
 
-  /** Whether the on-screen pause button shows (only in a live battle). */
-  setAvailable(on: boolean): void {
+  addAction(action: PauseAction): void {
+    this.actions.push(action);
+  }
+
+  /**
+   * Whether the on-screen button shows (only in a live battle). `menuOnly`: time can't stop here,
+   * so it opens the card without pausing.
+   */
+  setAvailable(on: boolean, menuOnly = false): void {
     this.btn.hidden = !on;
+    this.menuOnly = menuOnly;
+    setText(this.btn, menuOnly ? '☰' : '⏸');
+    this.btn.setAttribute('aria-label', str(menuOnly ? 'pause.menu' : 'pause.button'));
+    if (this.mode === 'menu' && !(on && menuOnly)) this.show('running');
+  }
+
+  /** The menu where time can't stop. */
+  toggleMenu(): void {
+    this.show(this.mode === 'menu' ? 'running' : 'menu');
   }
 
   render(state: 'running' | 'paused' | 'resuming', countdown: number | null): void {
-    if (state !== this.mode) {
-      this.mode = state;
-      this.card.hidden = state === 'running';
-      this.card.classList.toggle('resuming', state === 'resuming');
-      this.title.hidden = state === 'resuming';
-      this.resumeBtn.hidden = state === 'resuming';
-      this.hint.hidden = state === 'resuming';
-      this.stepOutBtn.hidden = state !== 'paused' || !this.onStepOut;
-      this.detailsBtn.hidden = state !== 'paused' || !this.onDetails;
-      this.num.hidden = state !== 'resuming';
-      if (state === 'paused') this.resumeBtn.focus({ preventScroll: true });
-      else this.resumeBtn.blur();
-    }
+    if (state !== this.mode && !(state === 'running' && this.mode === 'menu')) this.show(state);
     if (countdown !== null) setText(this.num, String(countdown));
+  }
+
+  private show(mode: PauseOverlay['mode']): void {
+    this.mode = mode;
+    const open = mode === 'paused' || mode === 'menu';
+    this.card.hidden = mode === 'running';
+    this.card.classList.toggle('resuming', mode === 'resuming');
+    this.title.hidden = this.resumeBtn.hidden = this.more.hidden = !open;
+    this.hint.hidden = mode !== 'paused';
+    this.num.hidden = mode !== 'resuming';
+    if (!open) {
+      this.resumeBtn.blur();
+      return;
+    }
+    setText(this.title, str(mode === 'menu' ? 'pause.menu' : 'pause.title'));
+    setText(this.resumeBtn, str(mode === 'menu' ? 'pause.close' : 'pause.resume'));
+    this.more.replaceChildren(
+      ...this.actions
+        .filter((a) => a.when?.() ?? true)
+        .map((a) => {
+          const b = el('button', '', a.label);
+          b.type = 'button';
+          b.addEventListener('click', () => {
+            if (a.leaves) this.show('running');
+            a.run();
+          });
+          return b;
+        }),
+    );
+    this.resumeBtn.focus({ preventScroll: true });
   }
 }

@@ -63,6 +63,7 @@ import {
 } from '../world/concealment';
 import type { SquadDef } from '../world/map';
 import { lookAngle, sightZone } from '../world/vision';
+import { footingOf, groundCost } from '../world/ground';
 import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
@@ -1859,8 +1860,10 @@ function pathCost(
   world: World,
   s: SoldierState,
   ai: AiState,
-): { extra?: (p: Vec2) => number; extraCap?: number } {
-  if (s.drive || !fieldOn(world) || !tacticsOf(world, s)) return {};
+): { extra?: (p: Vec2) => number; extraCap?: number; extraFixed?: boolean } {
+  // (Issue #67) A vehicle takes the quickest way, not the shortest: roads, and round rocks.
+  if (s.drive) return groundCost(world.map, footingOf(s.roleId)) ?? {};
+  if (!fieldOn(world) || !tacticsOf(world, s)) return {};
   const ft = sideTuningFor(world, s);
   const w = ft.pathDanger;
   if (!(w > 0) || !world.state.heat?.teams[teamOf(s)]) return {};
