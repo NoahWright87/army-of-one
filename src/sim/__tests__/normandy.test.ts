@@ -8,7 +8,7 @@ import { validateBlock } from '../../gen/block';
 import { planArrival } from '../../timeline/arrivals';
 import type { SoldierRecord } from '../../contracts/mission';
 import { damageObjective } from '../combat/damage';
-import { damageCover } from '../world/cover';
+import { blastCover, damageCover } from '../world/cover';
 import { hashState } from '../core/hash';
 import { IDLE_INPUT } from '../entities/soldier';
 import type { World } from '../state';
@@ -121,10 +121,37 @@ describe('normandy', () => {
     };
     expect(through(false)).toBe(false);
     expect(through(true)).toBe(true);
-    const wall = MAP.cover!.filter((c) => c.id.startsWith('nor-seawall'));
     const from = createWorld(MAP, T);
     expect(findPath(from, spawn('red').position, spawn('beachhead').position)).toBeNull();
-    expect(wall.every((c) => c.material === 'sandbags')).toBe(true);
+  });
+
+  it('the wall is mostly concrete; rockets get through its sandbag weak spots, not the rest', () => {
+    const wall = MAP.cover!.filter((c) => /^nor-(seawall|weak)/.test(c.id));
+    const metres = (material: string) =>
+      wall.filter((c) => c.material === material).reduce((n, c) => n + c.rect.w, 0);
+    expect(metres('halfWall')).toBeGreaterThan(2 * metres('sandbags'));
+    // Rockets on one spot until it breaks (or a dozen don't do it).
+    const rockets = (id: string) => {
+      const w = createWorld(MAP, T);
+      const { rect } = MAP.cover!.find((c) => c.id === id)!;
+      const at = { x: rect.x + rect.w / 2, y: rect.y + rect.h };
+      for (let n = 1; n <= 12; n++) {
+        blastCover(w, at, T.rocket.blastRadius, T.rocket.hazardDamage, 'rocket', 'S1');
+        if (w.state.coverDestroyed?.includes(id)) return n;
+      }
+      return Infinity;
+    };
+    expect(rockets('nor-weak-4300-1')).toBeLessThanOrEqual(3);
+    expect(rockets('nor-seawall-1')).toBeGreaterThan(2 * rockets('nor-weak-4300-1'));
+  });
+
+  it('has a few mines on the sand, each by an obstacle, none where the boats land', () => {
+    const mines = MAP.mines!.filter((m) => m.position.y > NORMANDY.wallY);
+    expect(mines.length).toBeGreaterThan(8);
+    expect(mines.length).toBeLessThan(25);
+    for (const at of [...landings('red', 24), ...landings('green', 24)])
+      for (const m of mines)
+        expect(Math.hypot(at.x - m.position.x, at.y - m.position.y)).toBeGreaterThan(meters(4));
   });
 
   it('a boatload running up the sand is under fire, and mortared, within seconds', () => {

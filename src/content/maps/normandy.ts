@@ -37,7 +37,7 @@ import type {
  *      189 │  ║                      [Belgian gates]                  │
  *      196 │ ══════════════════ coast road ═════════════════════════  │
  *      204 │        flak × 3            ║     (WN5)       Red House    │  trenches, mortars
- *      215 │ ▄▄▄▄▄[■]▄▄o▄▄▄▄▄▄▄▄▄[■]▄▄[gate]▄▄o▄▄o▄[■]▄▄▄▄▄o▄▄▄▄▄▄▄▄  │  sandbags, bunkers, drums (o)
+ *      215 │ ▄▄▄▄▄[■]▄▄o▄▄▄▄▄▄▄▄▄[■]▄▄[gate]▄▄o▄▄o▄[■]▄▄▄▄▄o▄▄▄▄▄▄▄▄  │  concrete, bunkers, weak spots (o)
  *          │     x  /  x  =  x  /  x       x  /  x  =  x  /  x        │  37 m of sand
  *      241 │ ~~~~~~~~ Uncle Red ~~~~~~~~~~~~~~~~ Tare Green ~~~~~~~~  │  boats
  *      250 └──────────────────────────────────────────────────────────┘
@@ -347,24 +347,38 @@ const bunkerWalls = (cx: number): WallDef[] => {
 /** Where the Exit 2 road crosses the sea wall: shut by steel gates until WN5 falls. */
 const ROAD = { x: 50 * CS, w: 4 * CS };
 
-/** Oil drums stacked against the sandbags: shoot them and there's your way through. */
+/** Weak spots in the wall: sandbags with oil drums stacked behind. Shoot them: there's your way in. */
 const DRUMS = [980, 2160, 3960, 4420, 5620] as const;
+const WEAK_W = 240;
 
-/** The sea wall: sandbags, in lengths short enough that an explosion opens a gap. */
+/** The sea wall: concrete, but for the bunkers, the road's gates and the weak spots. */
 function seaWall(): CoverDef[] {
-  const holes = [
-    [ROAD.x, ROAD.x + ROAD.w] as const,
-    ...BUNKERS.map((x) => [x - BUNKER.w / 2, x + BUNKER.w / 2] as const),
-  ].sort((a, b) => a[0] - b[0]);
+  const stops = [
+    { a: ROAD.x, b: ROAD.x + ROAD.w, weak: false },
+    ...BUNKERS.map((x) => ({ a: x - BUNKER.w / 2, b: x + BUNKER.w / 2, weak: false })),
+    ...DRUMS.map((x) => ({ a: x - WEAK_W / 2, b: x + WEAK_W / 2, weak: true })),
+  ].sort((p, q) => p.a - q.a);
   const out: CoverDef[] = [];
   let x = 20;
-  for (const [a, b] of [...holes, [NORMANDY_W - 20, NORMANDY_W] as const]) {
-    const n = Math.max(1, Math.round((a - x) / 120));
+  for (const { a, b, weak } of [...stops, { a: NORMANDY_W - 20, b: NORMANDY_W, weak: false }]) {
+    const n = Math.max(1, Math.round((a - x) / 200));
+    const w = (a - x) / n;
     for (let i = 0; i < n; i++) {
-      const w = (a - x) / n;
+      out.push(
+        cover(`seawall-${out.length + 1}`, 'halfWall', x + i * w, NORMANDY.wallY, w, WALL_T),
+      );
+    }
+    for (let i = 0; weak && i < 2; i++) {
       out.push({
-        ...cover(`seawall-${out.length + 1}`, 'sandbags', x + i * w, NORMANDY.wallY, w, WALL_T),
-        hp: 160, // TUNE: a stack of drums breaks it, or three grenades
+        ...cover(
+          `weak-${a}-${i + 1}`,
+          'sandbags',
+          a + (i * WEAK_W) / 2,
+          NORMANDY.wallY,
+          WEAK_W / 2,
+          WALL_T,
+        ),
+        hp: 160, // TUNE: a stack of drums breaks it, or a few rockets or grenades
       });
     }
     x = b;
@@ -451,6 +465,21 @@ const minefield = (id: string, x: number, y: number, cols: number): MineDef[] =>
     position: { x: x + (i % cols) * 120 + (i >= cols ? 60 : 0), y: y + (i >= cols ? 80 : 0) },
   }));
 
+/**
+ * A few mines on the sand, each beside an obstacle: that's where they were found. None by the row
+ * the boats land behind. TUNE: every third obstacle.
+ */
+const beachMines: MineDef[] = obstacles
+  .filter((o) => !/trap-(red|green)-/.test(o.id))
+  .filter((_, i) => i % 3 === 1)
+  .map(({ rect }, i) => ({
+    id: `nor-mine-beach-${i + 1}`,
+    position: {
+      x: i % 2 ? rect.x - 16 : rect.x + rect.w + 16,
+      y: rect.y + rect.h / 2,
+    },
+  }));
+
 /** Squad members by tile. */
 const man = (role: RoleId, col: number, row: number, facing?: number) =>
   [role, at(col, row).x, at(col, row).y, facing] as [RoleId, number, number, number?];
@@ -497,7 +526,7 @@ const gun = (
 
 export const MISSION_NORMANDY: MapDef = {
   ...base,
-  rev: 2,
+  rev: 3,
   economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BUNKERS.flatMap(bunkerWalls)],
   roofs: [
@@ -580,6 +609,7 @@ export const MISSION_NORMANDY: MapDef = {
     ...HOWITZERS.map((p, i) => gun(`howitzer-${i + 1}`, 'howitzer', p)),
   ],
   mines: [
+    ...beachMines,
     ...minefield('south', 11 * CS, 198 * CS, 3),
     ...minefield('north', 73 * CS, 199 * CS, 3),
     ...minefield('exit1', 8.8 * CS, 171 * CS, 1),

@@ -1453,8 +1453,10 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   famous battles follow. What is real and what isn't: `docs/history/normandy.md`. After playing the
   first version the owner asked for: **no turrets** there, just Machine Gunners who hold their
   bunker; paratroopers landing in fields away from the action and fighting their way in; a bigger
-  map with several distinct fights ("don't be afraid of empty space"); a longer beach; a sandbag sea
-  wall with oil drums behind it, so you blow the hole yourself; and just "Normandy" as its name.
+  map with several distinct fights ("don't be afraid of empty space"); a longer beach; and just
+  "Normandy" as its name. You blow your own hole in the sea wall: it is mostly concrete, with some
+  sandbag spots, oil drums behind them, where you're likelier to break through. Mines on the sand, as
+  on the day.
 - **[D256] Guns can keep a piece of ground under fire.** (Owner, 2026-12: the beach's machine guns
   and mortars should fire nonstop, without AI made for one mission.) Any squad can have a
   `fireZone`: while one of ours is on it, its Machine Gunners sweep it and its Mortars shell it, even
@@ -1622,7 +1624,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (3) The flak and howitzers don't shoot now that turrets are gone: should the howitzers shell the
   beach until they're silenced? (4) The blown culvert is a ford: should an Engineer bridge it?
   (5) The owner dislikes turrets altogether. Breach, missions 4 and 5 and eleven campaign blocks
-  still have them: replace those with Machine Gunners who hold their post too?
+  still have them. (Owner: later.)
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.

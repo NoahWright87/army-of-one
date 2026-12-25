@@ -18,6 +18,7 @@ the very roads the landing needed. So one map holds the beach, the drop and the 
 | No way through the sea wall until you blow one; steel gates across the road that open once WN5 falls | Engineers blew gaps in the wall, and the two Belgian gates at the mouth of Exit 2 |
 | A flooded belt with two causeways and a marsh track | The Germans flooded the fields behind the dunes; only narrow causeways crossed them, and two regiments waded |
 | A muddy ford and a wrecked tank halfway along Exit 2 | The culvert was blown and covered by an anti-tank gun; a knocked-out swimming tank was pushed off the road |
+| A few mines on the sand, beside the obstacles; minefields in the dunes and on Exit 1 | "Only a few mines were found on the beach, attached to the obstacles" (the official history). The minefields were in the dunes and by the strongpoints |
 | Pouppeville and Houdienville at the inland ends | Pouppeville (Exit 1) is where airborne and seaborne troops first met |
 | A wide drop into empty fields beyond the town, and a walk to the fight | Drop Zone C lay in open fields inland of Sainte-Marie-du-Mont; only 10 of 81 planes found it |
 | Four howitzers in an L of trench, machine guns at their backs, a manor beyond a lane | The battery at Brécourt Manor, attacked by a handful of the 101st: three guns facing the beach, one facing north |
@@ -37,8 +38,8 @@ the very roads the landing needed. So one map holds the beach, the drop and the 
   So the beaches are about a twelfth of their real width and the way inland about a twentieth. A
   machine gun here reaches about 26 m, not hundreds: 37 m of sand is as deep as the bunkers can
   cover. The fights are 50 m or more apart, out of sight and mostly out of earshot of each other.
-- **The sea wall** was masonry and concrete; it is sandbags here, with oil drums behind it, so that a
-  few shots open a gap (owner's call).
+- **The sea wall** has five sandbag stretches with oil drums behind them, so that a few shots open a
+  gap (owner's call). The rest is concrete, as it was.
 - **How hard it is.** The real Utah was the lightest of the American beaches (the 4th Division lost
   197 men). The fire here is closer to Omaha's, because that is the scene the owner asked for.
 - **The flak.** Light anti-aircraft guns were found further inland (the battery at
