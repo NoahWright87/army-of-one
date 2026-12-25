@@ -9,6 +9,8 @@
  */
 import { imageAsset, type ImageKey } from '../../content/assets';
 import { DEFAULT_PROP_WIDTH, LINE_THICKNESS, PROP_WIDTH } from '../../content/editor-pieces';
+import { PROP_KEYS, PROPS, propImage, isPropKey } from '../../content/props';
+import { BLOCK_TUNING } from '../../content/tuning';
 import type { BlockItem, CellRect, ItemKind } from '../../gen/block';
 import type { Vec2 } from '../../sim/core/vec';
 import type { CoverMaterial } from '../../sim/world/map';
@@ -69,8 +71,34 @@ export function lineRect(a: Vec2, b: Vec2, thickness: number, world: Vec2): Cell
   return [across(a.x, world.x), y, thickness, len];
 }
 
+export const namedStamps = PROP_KEYS.filter((k) => imageAsset(propImage(k)).status === 'final');
+
+function stampKey(image: ImageKey) {
+  const key = image.slice('prop_'.length);
+  return image.startsWith('prop_') && isPropKey(key) ? key : undefined;
+}
+
+/** Use the same collision and cover rules as generated floor plans. */
+export function propStamp(image: ImageKey, rect: CellRect) {
+  const prop = stampKey(image);
+  if (prop) {
+    const plays = PROPS[prop].plays;
+    const base = { prop, rect, facing: 90 };
+    if (plays === 'solid') return { ...base, kind: 'wall' as const };
+    if (plays === 'hedge') return { ...base, kind: 'bush' as const };
+    if (plays !== 'none') return { ...base, kind: 'cover' as const, material: plays };
+  }
+  return { kind: 'prop' as const, image, rect };
+}
+
 /** A stamp's fixed size in cells: its width in world units over `cellSize`, height by picture. */
 export function stampSize(image: ImageKey, cellSize: number): { w: number; h: number } {
+  const prop = stampKey(image);
+  if (prop) {
+    const [w, h] = PROPS[prop].size;
+    const scale = BLOCK_TUNING.floorPlan.unitsPerFoot / cellSize;
+    return { w: w * scale, h: h * scale };
+  }
   const width = (PROP_WIDTH[image] ?? DEFAULT_PROP_WIDTH) / cellSize;
   const { w, h } = imageAsset(image).size;
   return { w: width, h: (width * h) / w };
