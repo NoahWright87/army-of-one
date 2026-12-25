@@ -454,7 +454,7 @@ function applyShotHit(
       damageVehicle(world, tgt.index, damage, p.by);
       break;
     case 'objective':
-      damageObjective(world, tgt.index, damage, p.by);
+      damageObjective(world, tgt.index, damage, p.by, p.damageKind ?? p.cause);
       break;
     case 'charge':
       damageCharge(world, tgt.index, damage, p.by);

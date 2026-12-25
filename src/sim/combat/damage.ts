@@ -200,10 +200,19 @@ export function damageVehicle(world: World, index: number, amount: number, by: s
   }
 }
 
-export function damageObjective(world: World, index: number, amount: number, by: string): void {
+/** `kind`: the damage kind, for a bunker's armor. */
+export function damageObjective(
+  world: World,
+  index: number,
+  hit: number,
+  by: string,
+  kind: string,
+): void {
   const st = world.state;
   const o = st.objectives[index]!;
   if (o.destroyed) return;
+  const armor = world.map.objectives![index]!.armor;
+  const amount = armor ? hit * throughArmor(armor, pierceOf(world.tuning, kind)) : hit;
   o.hp = Math.max(0, o.hp - amount);
   emit(world, { kind: 'damaged', tick: st.tick, target: o.id, amount, by });
   if (o.hp > 0) return;
@@ -291,7 +300,7 @@ export function detonateMine(world: World, index: number, by: string): void {
     });
     (map.objectives ?? []).forEach((def, i) => {
       if (within(def.position, objectiveRadius(def, tuning))) {
-        damageObjective(world, i, mt.hazardDamage, by);
+        damageObjective(world, i, mt.hazardDamage, by, 'mine');
       }
     });
     (map.bridges ?? []).forEach((def, i) => {
@@ -320,6 +329,7 @@ export function damageHazards(
   radius: number,
   amount: number,
   by: string,
+  kind = 'grenade',
 ): void {
   const { map, state: st, tuning } = world;
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (radius + extra) ** 2;
@@ -334,7 +344,7 @@ export function damageHazards(
   });
   (map.objectives ?? []).forEach((def, i) => {
     if (within(def.position, objectiveRadius(def, tuning))) {
-      damageObjective(world, i, amount, by);
+      damageObjective(world, i, amount, by, kind);
     }
   });
   (map.bridges ?? []).forEach((def, i) => {

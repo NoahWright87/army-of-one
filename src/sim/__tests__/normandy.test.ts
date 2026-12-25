@@ -193,7 +193,7 @@ describe('normandy', () => {
     expect(w.state.objectives).toHaveLength(7);
     for (const [i, o] of w.state.objectives.entries()) {
       expect(w.state.missionComplete).toBeNull();
-      damageObjective(w, i, o.hp, killer);
+      damageObjective(w, i, o.hp, killer, 'grenade');
     }
     expect(w.state.missionComplete?.by).toBe(killer);
   });

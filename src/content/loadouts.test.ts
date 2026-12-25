@@ -141,7 +141,7 @@ describe('sidearms ([D233])', () => {
 
   it('a flamethrower leaves the bandolier behind', () => {
     const l = legalLoadout({ ...startLoadout('heavy'), weapon: 'flamethrower' });
-    expect(l.gear).toEqual(['frag']);
+    expect(l.gear).toEqual(['molotov']);
   });
 });
 

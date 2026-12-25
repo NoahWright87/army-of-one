@@ -10,6 +10,7 @@
  */
 import { OFFICIAL_ARENAS } from '../content/arenas';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
+import { OFFICIAL_SCENARIOS } from '../content/scenarios';
 import { terrainDoc } from '../gen/arena-doc';
 import { ARENA_TERRAINS } from '../gen/arena-terrain';
 import { str, type StringKey } from '../content/strings';
@@ -53,7 +54,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   // The old scenario editor's single draft joins My blocks & scenarios (once).
   if (migrateScenarioDraft(lib)) writeLibrary(lib);
   // (2026-12, [D209]) Official arena maps open like official blocks.
-  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS];
+  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS, ...OFFICIAL_SCENARIOS];
   const officialIds = new Set(OFFICIAL.map((b) => b.id));
   const official = (id: string) => OFFICIAL.find((b) => b.id === id);
   const mine = (id: string) => lib.blocks.find((b) => b.id === id);

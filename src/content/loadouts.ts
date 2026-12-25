@@ -145,7 +145,7 @@ export const CLASSES: readonly ClassDef[] = [
     cost: 50, // TUNE (was the Machine Gunner's)
     weapons: ['mg', 'lmg', 'flamethrower'],
     armor: BODY,
-    start: { weapon: 'mg', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
+    start: { weapon: 'mg', sidearm: null, armor: 'medium', gear: ['molotov', 'bandolier'] },
   },
   {
     id: 'support',

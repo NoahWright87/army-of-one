@@ -33,6 +33,7 @@ export function pieceShape(kind: ItemKind): PieceShape {
     case 'mist':
     case 'bush':
     case 'trench':
+    case 'cue':
       return 'area';
     default:
       return 'point';

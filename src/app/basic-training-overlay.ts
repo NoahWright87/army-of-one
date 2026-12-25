@@ -17,9 +17,13 @@ import { DEPTH } from '../render/depth';
 import type { SessionOverlay } from '../render/phaser/services';
 import { SignpostLayer } from '../render/worldtext/signpost-layer';
 import { SpeechLayer } from '../render/worldtext/speech-layer';
-import type { BasicTraining, BtSay } from './basic-training';
+import type { BasicTraining, BtGuide, BtSay } from './basic-training';
+import type { CourseDirector } from './course';
+import type { CourseCue, MapDef } from '../sim/world/map';
+import type { SignDef } from '../content/sign-styles';
+import type { SargeTiming } from '../content/sarge-script';
 import type { Beacon } from '../render/fog/fog-layer';
-import { BT_PAINT, drawGroundPaint } from './ground-paint';
+import { BT_PAINT, drawGroundPaint, type Paint } from './ground-paint';
 
 const SARGE = 'sarge';
 /** How big he's drawn, and how see-through. */
@@ -36,7 +40,100 @@ const FOLLOW_SLACK = 70; // TUNE
  */
 const sarge = { x: 520, y: 6100 };
 
+/** Who decides what he says and where he stands: basic training's script, or a scenario's cues. */
+interface SargeDirector {
+  readonly script: { timing: SargeTiming };
+  spoke(nowMs: number): void;
+  startLife(liveId: string, view: WorldView, nowMs: number): BtSay[];
+  step(view: WorldView, nowMs: number, sarge: Vec2): BtSay[];
+  guide(view: WorldView, nowMs?: number): BtGuide | null;
+  respawnGuide(): BtGuide | null;
+  respawnSays(nowMs: number): BtSay[];
+}
+
+interface Chevrons {
+  from: Vec2;
+  to: Vec2;
+  sprint?: true;
+}
+
+/** What's on the floor and the walls of the course. */
+interface CourseLook {
+  width: number;
+  height: number;
+  signs: readonly SignDef[];
+  paint: readonly Paint[];
+  chevrons: () => readonly Chevrons[];
+  /** Which paint shows now (default: all of it), looked at every frame. */
+  shown?: (p: Paint) => boolean;
+  onFrame?: () => void;
+}
+
 export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
+  return sergeantOverlay(director, {
+    width: BT_W,
+    height: BT_H,
+    signs: BT_SIGNS,
+    paint: BT_PAINT,
+    chevrons: () => BT_CHEVRONS,
+  });
+}
+
+const middle = (r: { x: number; y: number; w: number; h: number }) => ({
+  x: r.x + r.w / 2,
+  y: r.y + r.h / 2,
+});
+
+const coursePaint = (map: MapDef): (Paint & { cue: CourseCue })[] =>
+  (map.cues ?? []).flatMap((c) => (c.paint ? [{ ...middle(c.rect), kind: c.paint, cue: c }] : []));
+
+/** A scenario's drill sergeant: his cues say it all. */
+export function courseOverlay(
+  director: CourseDirector,
+  map: MapDef,
+  /** The fog's lights: kept to what he's got to so far. */
+  beacons: Beacon[] = [],
+): SessionOverlay {
+  const first = map.cues?.[0];
+  Object.assign(sarge, first?.stand ?? map.spawnPoints[0]!.position);
+  return sergeantOverlay(director, {
+    width: map.width,
+    height: map.height,
+    signs: [],
+    paint: coursePaint(map),
+    shown: (p) => director.lit((p as Paint & { cue: CourseCue }).cue),
+    onFrame: () => beacons.splice(0, beacons.length, ...courseBeacons(director, map)),
+    chevrons: () => {
+      const c = director.lead;
+      return c?.arrows && c.stand
+        ? [
+            {
+              from: middle(c.rect),
+              to: c.stand,
+              ...(c.arrows === 'sprint' ? { sprint: true as const } : {}),
+            },
+          ]
+        : [];
+    },
+  });
+}
+
+/** How wide a cue's light on a target is (world units). */
+const LIGHT_WIDTH = 210; // TUNE
+
+/** What the fog leaves lit: the signs he's got to and the way to go. */
+export function courseBeacons(director: CourseDirector, map: MapDef): Beacon[] {
+  const lead = director.lead;
+  return [
+    ...coursePaint(map)
+      .filter((p) => director.lit(p.cue))
+      .map((p) => ({ from: { x: p.x, y: p.y + 25 }, width: 250 })),
+    ...director.lights.map((from) => ({ from, width: LIGHT_WIDTH })),
+    ...(lead?.arrows && lead.stand ? [{ from: middle(lead.rect), to: lead.stand, width: 80 }] : []),
+  ];
+}
+
+function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOverlay {
   let scene: Phaser.Scene;
   let liveId = '';
   let started = false;
@@ -51,7 +148,7 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
   let quietUntil = 0;
   let livePos: { x: number; y: number } | null = null;
   let lastView: WorldView | null = null;
-  let paint: Phaser.GameObjects.GameObject[] = [];
+  let paint: { mark: Paint; made: Phaser.GameObjects.GameObject[] }[] = [];
   let world: World;
   let look = cloneWorldText();
   /** The way he's running (around walls, like any soldier), and what it was worked out for. */
@@ -109,10 +206,18 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
       routeFor = null;
       if (face !== null) body.setRotation(face);
     }
-    sarge.x = Math.max(60, Math.min(BT_W - 60, sarge.x));
-    sarge.y = Math.max(60, Math.min(BT_H - 60, sarge.y));
+    sarge.x = Math.max(60, Math.min(course.width - 60, sarge.x));
+    sarge.y = Math.max(60, Math.min(course.height - 60, sarge.y));
     body.setPosition(sarge.x, sarge.y);
     tag.setPosition(sarge.x, sarge.y + 28);
+  };
+
+  const showPaint = () => {
+    if (!course.shown) return;
+    for (const p of paint) {
+      const on = course.shown(p.mark);
+      for (const o of p.made) (o as Phaser.GameObjects.Graphics).setVisible(on);
+    }
   };
 
   /** One line at a time. */
@@ -182,9 +287,10 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
       lastFrame = -1;
       look = cloneWorldText();
       speech = new SpeechLayer(scene, look, display);
-      signs = new SignpostLayer(scene, BT_SIGNS, look);
+      signs = new SignpostLayer(scene, course.signs, look);
       floor = scene.add.graphics().setDepth(DEPTH.decals + 1);
-      paint = drawGroundPaint(scene);
+      paint = course.paint.map((mark) => ({ mark, made: drawGroundPaint(scene, [mark]) }));
+      showPaint();
       body = scene.add
         .image(sarge.x, sarge.y, 'npc_sarge')
         .setScale(SARGE_SIZE / fitPx('npc_sarge'))
@@ -212,7 +318,7 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
       body.destroy();
       tag.destroy();
       floor.destroy();
-      for (const o of paint) o.destroy();
+      for (const p of paint) for (const o of p.made) o.destroy();
     },
     onStep(view: WorldView) {
       lastView = view;
@@ -269,7 +375,9 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
       move(nowMs, dt, goal, face);
       talk(nowMs);
       signs.update(nowMs, live, input.fire);
-      drawChevrons(floor, nowMs);
+      drawChevrons(floor, nowMs, course.chevrons());
+      course.onFrame?.();
+      showPaint();
     },
   };
 }
@@ -289,9 +397,13 @@ const CHEVRON_SIZE = 16;
  * Where to go: chevrons on the floor, marching along each path (a brighter pulse runs from start
  * to end). The sprint lane's are bigger and red.
  */
-function drawChevrons(g: Phaser.GameObjects.Graphics, nowMs: number): void {
+function drawChevrons(
+  g: Phaser.GameObjects.Graphics,
+  nowMs: number,
+  chevrons: readonly Chevrons[],
+): void {
   g.clear();
-  for (const c of BT_CHEVRONS) {
+  for (const c of chevrons) {
     const dx = c.to.x - c.from.x;
     const dy = c.to.y - c.from.y;
     const len = Math.hypot(dx, dy);

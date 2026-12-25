@@ -208,11 +208,14 @@ export class EditorModel {
     this.edit({ ...this.block, ground: rows.map((r) => r.join('')) });
   }
 
-  setMeta(patch: Partial<Pick<BlockDef, 'id' | 'name' | 'role' | 'kind' | 'maxCount'>>): void {
+  setMeta(
+    patch: Partial<Pick<BlockDef, 'id' | 'name' | 'role' | 'kind' | 'maxCount' | 'training'>>,
+  ): void {
     const next = { ...this.block, ...patch };
     if (next.maxCount === undefined) delete next.maxCount;
     // Absent, not undefined: keeps saved JSON and the "unsaved changes" check stable.
     if (next.role === undefined) delete next.role;
+    if (next.training === undefined) delete next.training;
     if (next.kind === undefined) delete next.kind;
     this.edit(next);
   }
@@ -278,13 +281,34 @@ export class EditorModel {
     });
   }
 
+  /** Whether a squad holds its posts, and the ground its guns keep under fire. */
+  setGroupOrders(id: string, orders: { hold?: true; fireZone?: CellRect }): void {
+    this.edit({
+      ...this.block,
+      groups: this.block.groups.map((g) => {
+        if (g.id !== id) return g;
+        const { hold: _hold, fireZone: _zone, ...rest } = g;
+        void [_hold, _zone];
+        return {
+          ...rest,
+          ...(orders.hold ? { hold: true as const } : {}),
+          ...(orders.fireZone ? { fireZone: orders.fireZone } : {}),
+        };
+      }),
+    });
+  }
+
   /** Renames a squad, taking its rally points and held capture point along. */
   renameGroup(id: string, to: string): void {
     if (!to || to === id || this.group(to)) return;
     this.edit({
       ...this.block,
       groups: this.block.groups.map((g) => (g.id === id ? { ...g, id: to } : g)),
-      items: this.block.items.map((i) => (i.group === id ? ({ ...i, group: to } as BlockItem) : i)),
+      items: this.block.items.map((i) => {
+        if (i.kind === 'gate' && i.opens?.when === 'squads')
+          return { ...i, opens: { ...i.opens, ids: i.opens.ids.map((x) => (x === id ? to : x)) } };
+        return i.group === id ? ({ ...i, group: to } as BlockItem) : i;
+      }),
     });
     if (this.activeGroup === id) this.activeGroup = to;
   }
@@ -369,6 +393,18 @@ export class EditorModel {
     const items = this.block.items.map((i) => {
       let out = i.id === id ? ({ ...i, id: to } as BlockItem) : i;
       if (out.kind === 'lever' && out.target === id) out = { ...out, target: to };
+      if (out.kind === 'gate' && out.opens && out.opens.when !== 'squads')
+        out = {
+          ...out,
+          opens: { ...out.opens, ids: out.opens.ids.map((x) => (x === id ? to : x)) },
+        };
+      if (out.kind === 'cue')
+        out = {
+          ...out,
+          ...(out.of === id ? { of: to } : {}),
+          ...(out.until === id ? { until: to } : {}),
+          ...(out.light === id ? { light: to } : {}),
+        };
       return out;
     });
     this.edit({ ...this.block, items });
@@ -411,8 +447,8 @@ export class EditorModel {
         const facing = it.facing ?? defaultFacing(it.prop, w, h);
         this.updateItem(it.id, { rect, facing: (facing + 90) % 360 });
       } else this.updateItem(it.id, { rect });
-    } else if ('facing' in it) {
-      this.updateItem(it.id, { facing: (it.facing + 45) % 360 });
+    } else if (it.kind === 'turret' || it.kind === 'rally') {
+      this.updateItem(it.id, { facing: ((it.facing ?? 90) + 45) % 360 });
     }
   }
 
@@ -485,6 +521,8 @@ export function defaultItem(
       return { ...base, priority: 0, kind, rect: rectAround(x, y, 2, 2) };
     case 'target':
       return { ...base, priority: 0, kind, rect: rectAround(x, y, 1, 1) };
+    case 'cue':
+      return { ...base, priority: 0, kind, rect: rectAround(x, y, 4, 4), on: 'enter', say: [] };
     case 'ladder':
       return {
         ...base,
