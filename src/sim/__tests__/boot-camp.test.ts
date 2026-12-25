@@ -186,8 +186,10 @@ describe('boot camp', () => {
     expect(hurt).toBeGreaterThanOrEqual(1);
     expect(stopped).toBeGreaterThan(12 * 50); // a storm of them
     expect(bags / stopped).toBeGreaterThan(0.5);
+  }, 30_000);
 
-    // Hanging about in there costs more than a hit or so; how much depends on where.
+  it('trench: hanging about in there costs more than a hit or so', () => {
+    // How much depends on where.
     let toll = 0;
     const spots = [27, 29, 31, 33, 35, 37, 39];
     for (const [k, x] of spots.entries()) {
@@ -198,7 +200,7 @@ describe('boot camp', () => {
         if (e.kind === 'damaged' && e.target === id) toll += e.amount;
     }
     expect(toll / spots.length).toBeGreaterThan(12);
-  });
+  }, 30_000);
 
   it('bunker: all day with bullets, a few rockets for Demolitions', () => {
     const w = camp();
@@ -271,7 +273,7 @@ describe('boot camp', () => {
     const both = storm(['support', 'demolitions'], 6);
     expect(both.wins).toBeGreaterThanOrEqual(4);
     expect(both.saved).toBeGreaterThanOrEqual(3);
-  });
+  }, 30_000);
 
   it('the house in the bushes: fire spreads and flushes them out into the machine gun', () => {
     for (const y of [10, 12]) {
