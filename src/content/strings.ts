@@ -557,6 +557,16 @@ export const STRINGS = {
   'settings.close': 'Close settings',
   'settings.input.autoStance': 'Take cover by itself when standing still',
   'settings.input.autoWeapon': 'Swap guns by itself',
+  // ([D265]) The player's own, small settings screen.
+  'options.done': 'Done',
+  'options.dev': 'Dev settings…',
+  'options.aim': 'Aiming',
+  'options.aim.manual': 'Manual',
+  'options.aim.auto': 'Auto-aim',
+  'options.aim.shoot': 'Auto-aim + shoot',
+  'options.stance': 'Stance',
+  'options.stance.manual': 'Manual',
+  'options.stance.auto': 'Auto',
   'settings.input.autoAimRole': 'Auto-aim: {role}',
   // (07-a) Results screen + replay ([D42])
   'results.deaths': 'Deaths',

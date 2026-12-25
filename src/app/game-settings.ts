@@ -37,15 +37,6 @@ export const GAME_SETTING_IDS = {
   replaySkipQuiet: 'results.skipQuiet',
 } as const;
 
-/** Picked by long-pressing the icon, before there was a setting for it. */
-function pickedAuto(k: 'autoStance' | 'autoWeapon'): boolean {
-  try {
-    return localStorage.getItem(k === 'autoStance' ? 'aoo:auto-stance' : 'aoo:auto-weapon') === '1';
-  } catch {
-    return false; // no storage (tests, private windows)
-  }
-}
-
 /** (07-b) Controls ([D41]). 'auto' follows the device: touch → touch + auto-aim. */
 export const INPUT_SETTING_IDS = {
   /** 'auto' | 'touch' | 'mouse' */
@@ -122,7 +113,7 @@ export function inputSettingDefs(): SettingDef[] {
       group: G,
       label: str(`settings.input.${k}`),
       type: 'boolean',
-      default: pickedAuto(k),
+      default: false,
     })),
     // (PHASE12-d) Auto-aim per role: turn it off for, say, the Bazooka and aim by hand.
     ...ROLES.map((r): SettingDef => ({

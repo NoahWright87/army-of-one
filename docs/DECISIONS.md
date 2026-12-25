@@ -1458,7 +1458,7 @@ drag, one button for reload and swap, a busy screen.
   - **A tap on the move stick is the stance button** (brace, prone, deploy, stand up), the same way
     a tap on the aim stick fires. It does nothing when there's nothing to do; the knob turns blue
     and pulses when there's cover to brace on. Keyboard: Z. The silhouette is no button any more.
-    Auto stance and auto weapon swap ([D160]) are settings now (F2 → Controls).
+    Auto stance and auto weapon swap ([D160]) are settings now ([D265]; the weapon's: F2).
   - **The player's gun never reloads by itself unless it's empty.** Otherwise press R or tap the gun.
     Enemies and autopilots still top up in a quiet moment.
   - **Reload and swap are two buttons**, bottom right: the gun in hand (tap: reload) and, smaller, the
@@ -1485,6 +1485,10 @@ drag, one button for reload and swap, a busy screen.
 - **[D264] Things to shout (issue #56):** "3 2 1 Go", "Cover me", "Hold here", "MEDIC!!", "Let's move!".
   Touch: press 💬, slide to one, let go (in the middle: nothing). Keyboard: hold Q, the lines open round
   your soldier, move the mouse, let go. Words only for now; nobody acts on them.
+- **[D265] Players get a small settings screen; the long list is for development** (owner: "WAY too
+  clunky for setting basic options"). Pause → Settings: **Aiming** (Manual / Auto-aim / Auto-aim +
+  shoot) and **Stance** (Manual / Auto), and they count at once. Later: sound and music levels,
+  reduced gore. The long list stays on F2, and behind a small "Dev settings…" in test builds.
 
 ## Platform & process
 

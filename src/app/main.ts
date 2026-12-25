@@ -99,6 +99,8 @@ import {
   SETTING_IDS,
 } from '../ui/settings/display-settings';
 import { SettingsStore } from '../ui/settings/registry';
+import { PlayerSettingsScreen } from '../ui/settings/player-settings-screen';
+import { AIM_CHOICES, aimChoice, setAimChoice, type AimChoice } from './player-settings';
 import { SettingsPanel } from '../ui/settings/settings-panel';
 import {
   effectiveTuning,
@@ -525,7 +527,29 @@ const touchDevice = looksLikeTouch({
 const touchControls = new TouchControls(uiRoot);
 hud.loadout.addTool(touchControls.scopeBtn);
 // ([D263]) What you rarely need is on the pause card.
-pauseUi.addAction({ label: str('pause.settings'), run: () => panel.toggle(true) });
+// ([D265]) Players get a handful of choices; the long list is a dev tool.
+const options = new PlayerSettingsScreen(
+  uiRoot,
+  [
+    {
+      label: str('options.aim'),
+      choices: AIM_CHOICES.map((value) => ({ value, label: str(`options.aim.${value}`) })),
+      get: () => aimChoice(settings, touchDevice),
+      set: (v) => setAimChoice(settings, v as AimChoice),
+    },
+    {
+      label: str('options.stance'),
+      choices: (['manual', 'auto'] as const).map((value) => ({
+        value,
+        label: str(`options.stance.${value}`),
+      })),
+      get: () => (settings.getBool(INPUT_SETTING_IDS.autoStance) ? 'auto' : 'manual'),
+      set: (v) => settings.set(INPUT_SETTING_IDS.autoStance, v === 'auto'),
+    },
+  ],
+  DEV || buildInfo().preview ? () => panel.toggle(true) : undefined,
+);
+pauseUi.addAction({ label: str('pause.settings'), run: () => options.open() });
 pauseUi.addAction({
   label: str('duo.title'),
   run: () => partyUi.open(),
@@ -582,8 +606,7 @@ function makeControls(
       })
     : new KeyboardMouseInput(scene);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
-  const source =
-    !sc.autoAim || opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
+  const source = opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
   if (source !== base) auto = source;
   // (PHASE18) Tap mode grabs the reticle where it's drawn ([D158]).
   touchControls.reticle = () => {
@@ -602,22 +625,15 @@ function makeControls(
   return source;
 }
 
-/** (#79) Touch controls in the twin-stick scheme. */
-function twinSticks(): boolean {
-  const m = settings.getString(INPUT_SETTING_IDS.touchAim);
-  return scheme().touch && m !== 'stick' && m !== 'tap';
-}
-
 function autoAimed(base: InputSource, map: MapDef, tuning: Tuning, liveId: string): InputSource {
   return new AutoAimInput(base, {
     map,
     tuning,
     liveId,
-    // (#79) Twin sticks: auto-aim aims, and only fires when you tap or push the aim stick.
-    fireMode: () =>
-      twinSticks() ? 'hold' : (settings.getString(INPUT_SETTING_IDS.autoFire) as AutoFireMode),
+    // ([D265]) Asked every tick, so a change on the pause card counts in this life.
+    fireMode: () => settings.getString(INPUT_SETTING_IDS.autoFire) as AutoFireMode,
     // (PHASE12-d) Auto-aim per role.
-    enabledFor: (r) => settings.getBool(autoAimRoleSetting(r ?? 'rifleman')),
+    enabledFor: (r) => scheme().autoAim && settings.getBool(autoAimRoleSetting(r ?? 'rifleman')),
     inSight: (id) => (game.scene.getScene('battle') as BattleScene).enemyInSight(id) !== false,
   });
 }
