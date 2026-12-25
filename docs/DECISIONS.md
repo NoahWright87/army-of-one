@@ -1606,7 +1606,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (sandbags, crates, half walls) when they were cut out of the board. They keep it now, so levels
   play with more cover than before: is the difficulty still right?
   (6) Enemies now see out of and into buildings by the same rule ([D253]).
-- **[Q82] Normandy: first guesses ([D255]).** (1) It is Utah Beach, because the paratroopers dropped
+- **[Q89] Normandy: first guesses ([D255]).** (1) It is Utah Beach, because the paratroopers dropped
   right behind it, though Omaha is the famous slaughter; the fire is turned up towards Omaha's.
   (2) All four objectives are needed, in any order: flak, Exit 2, the Brécourt battery,
   Sainte-Marie-du-Mont. Strongpoint WN5 isn't one, but it opens the causeway and lets tanks in.
