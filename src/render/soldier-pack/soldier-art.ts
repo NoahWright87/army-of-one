@@ -1,7 +1,7 @@
 /**
  * The 3D soldiers in the game: hands out textures of the baked pieces a soldier needs. Only looks
  * that turn up are loaded, one at a time; until one is ready, `figure` says null and the caller
- * draws the old art.
+ * draws a tactical fallback.
  */
 import type Phaser from 'phaser';
 import { PAINT_SLOTS, type ArmyColors } from '../../content/army-colors';
@@ -9,6 +9,7 @@ import { rigId, type Rig } from '../../content/loadouts';
 import type { SoldierLook } from '../../content/soldier-pack';
 import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
 import { UNITS_PER_METER } from '../../content/units';
+import { paintedMiniaturesReady } from '../assets/painted-miniatures';
 import {
   armsPictures,
   fallPictures,
@@ -144,6 +145,10 @@ export class SoldierArt {
     }
   }
 
+  get paintedReady(): boolean {
+    return this.options?.on === false && paintedMiniaturesReady(this.textures);
+  }
+
   /**
    * Null until it has loaded, or when these soldiers are switched off. `sidearm`: his own gun is
    * put away.
@@ -240,7 +245,7 @@ export class SoldierArt {
         await new Promise((done) => setTimeout(done));
       })
       .catch((e: unknown) =>
-        console.warn(`3D soldier "${id}" didn't load; keeping the old art.`, e),
+        console.warn(`3D soldier "${id}" didn't load; keeping the tactical fallback.`, e),
       );
     return null;
   }

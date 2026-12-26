@@ -1654,6 +1654,7 @@ export class WorldRenderer {
       fps: Number(soldierFps),
       size: Number(soldierSize),
     });
+    const painted = this.soldierArt.paintedReady;
     const drawnTick = this.prev.tick + (this.cur.tick - this.prev.tick) * a;
     const shownTick = f.scarTick ?? drawnTick;
     const was = this.stillAt;
@@ -1715,13 +1716,13 @@ export class WorldRenderer {
         (pose?.severity ?? 0) >= 2 ||
         (!!pose && s.deathTick === undefined && isExplosiveDeath(s.deathCause));
       const vBody = driveOf(DEFAULT_TUNING, s.roleId)?.bodyRadius ?? 0;
-      const texture = scattered
-        ? 'fx_blast_remains'
-        : (vehicle?.hull ??
-          (pose && pose.progress < 0.25 && !s.blastRemains
-            ? pilotMiniature(s.roleId, s.role)
-            : mini) ??
-          v.texture);
+      const hull = vehicle && (painted || !vehicle.hull.startsWith('mini_')) ? vehicle.hull : null;
+      const paintedFigure = painted
+        ? pose && pose.progress < 0.25 && !s.blastRemains
+          ? pilotMiniature(s.roleId, s.role)
+          : mini
+        : null;
+      const texture = scattered ? 'fx_blast_remains' : (hull ?? paintedFigure ?? v.texture);
       const visibility = s.alive
         ? Math.min(
             1,
@@ -1743,7 +1744,9 @@ export class WorldRenderer {
       const figureFacing = pose?.facing ?? facing;
       if (s.alive) this.still.delete(s.id);
       const look = mini ? soldierLook(s.roleId) : null;
-      const death = look && this.soldierArt.death(look, this.uniform(s));
+      const baked = look && !scattered && this.soldierArt.figure(look, this.uniform(s), s.sidearm);
+      // Build the living figure first so casualty art cannot get ahead of its first appearance.
+      const death = look && (pose || baked) && this.soldierArt.death(look, this.uniform(s));
       if (pose && look && death) {
         this.drawDeath(death, look, s, {
           x: px,
@@ -1779,7 +1782,7 @@ export class WorldRenderer {
           .setScale(vehicleScale)
           .setAlpha(opacity)
           .setDepth(v.depth - 0.2);
-        if (vehicle.turret && !rolling) {
+        if (painted && vehicle.turret && !rolling) {
           const turret = this.vehicleTurrets.get(s.id);
           turret
             .setTexture(vehicle.turret)
@@ -1805,7 +1808,6 @@ export class WorldRenderer {
             .setDepth(v.depth - 0.2);
         }
       }
-      const baked = look && !scattered && this.soldierArt.figure(look, this.uniform(s), s.sidearm);
       if (rolling)
         this.drawVehicle(rolling, rig.vehicle, s, {
           tick: drawnTick,
@@ -1834,9 +1836,10 @@ export class WorldRenderer {
         spr.setTexture(texture).setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
         if (spr.x !== figureX || spr.y !== figureY) spr.setPosition(figureX, figureY);
         if (spr.rotation !== figureFacing) spr.setRotation(figureFacing);
-        const scale = vehicle
+        const scale = hull
           ? vehicleScale
-          : ((r * 2) / fitPx(texture)) * (mini ? INFANTRY_FIGURE_SCALE : 1);
+          : ((vehicle ? vehicleArtSize(vBody, s.roleId) : r * 2) / fitPx(texture)) *
+            (painted && mini ? INFANTRY_FIGURE_SCALE : 1);
         const scaleY = scale * (pose?.scaleY ?? 1);
         if (spr.scaleX !== scale || spr.scaleY !== scaleY) spr.setScale(scale, scaleY);
         if (spr.alpha !== opacity) spr.setAlpha(opacity);
