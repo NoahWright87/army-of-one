@@ -194,7 +194,7 @@ export function stepCapturePoints(world: World): void {
 
 /**
  * Every objective done: all destroy targets destroyed, every flag point ours ([D17]) and every
- * `objective` squad come and gone ([D258]; not with enemies off: then there are none).
+ * `objective` squad come and gone ([D272]; not with enemies off: then there are none).
  * A map with no objectives at all never completes.
  */
 export function allObjectivesDone(world: World): boolean {

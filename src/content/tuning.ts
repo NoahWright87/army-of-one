@@ -1324,6 +1324,8 @@ export interface Tuning {
     maxHp: number;
     /** Default radius when the map doesn't give one. */
     radius: number;
+    /** (HQ range) Regenerating practice targets: quiet time, then the refill. */
+    regen: { waitSeconds: number; fillSeconds: number };
   };
   /** (05-a) Battlefield 2-style capture points ([D10]–[D12]). */
   capture: {
@@ -2556,6 +2558,7 @@ export const DEFAULT_TUNING: Tuning = {
   objective: {
     maxHp: 600, // TUNE
     radius: 40, // TUNE
+    regen: { waitSeconds: 2, fillSeconds: 5 }, // TUNE
   },
   capture: {
     radius: 110, // TUNE
@@ -2976,6 +2979,33 @@ export const CAMPAIGN_AUTOPILOT = {
 
 export type AutopilotTuning = typeof CAMPAIGN_AUTOPILOT;
 
+/** [D257] Walking between HQ areas: how close to an entrance starts the crossing, how far in you arrive. */
+export const HQ_WALK = {
+  triggerRadius: 48, // TUNE: world units
+  arriveInset: 112, // TUNE: world units in from the edge
+  /** A signpost this close to a road exit says where it goes. */
+  signReach: meters(7), // TUNE
+  /** [D260] A range's spawn sits this far in from its road's map edge (world units). */
+  runInDepth: 160, // TUNE
+  /** Half a 2-tile road: walking out anywhere across it leaves (world units). */
+  roadHalfWidth: 72, // TUNE
+} as const;
+
+/** [D257] HQ NPCs (looks only): how fast they move and how often the range shooters fire. */
+export const NPC_LIFE = {
+  jogSpeed: meters(2.6), // TUNE: per second
+  walkSpeed: meters(1.3), // TUNE: per second
+  shotEveryMs: 1100, // TUNE
+  shotShowMs: 70, // TUNE: how long the tracer shows
+  size: meters(0.8), // TUNE: drawn across (a bit big, so the placeholder label reads)
+} as const;
+
+/** [D256] The HQ overview board. */
+export const HQ_OVERVIEW = {
+  /** Black border kept round the board, CSS px (the whole base always fits, like the campaign map). */
+  margin: 16, // TUNE
+} as const;
+
 export const CAMPAIGN_CAMERA = {
   minFlightMs: 1700, // TUNE
   msPerDoubling: 440, // TUNE
@@ -2993,8 +3023,8 @@ export const CAMPAIGN_CAMERA = {
 export const ARRIVAL = {
   truckSeats: 4, // TUNE [D212]
   boatSeats: 6, // TUNE [D212]
-  gliderSeats: 28, // TUNE [D257]: a Horsa's
-  gliderRank: 8, // TUNE [D257]: how many places by its door, two by two
+  gliderSeats: 28, // TUNE [D271]: a Horsa's
+  gliderRank: 8, // TUNE [D271]: how many places by its door, two by two
   vehicleGapSeconds: 2, // TUNE [D211] default gap between trucks, boats and vehicles
   disembarkSeconds: 0.5, // TUNE [D211] default gap between soldiers getting off one ride
   parachuteRadiusM: 2.5, // TUNE [D213] default drop circle
@@ -3020,11 +3050,25 @@ export const ENTRANCE = {
   boatLength: 240,
   truckJumpHeight: 14,
   truckLength: 220,
-  gliderLength: 600, // [D257] about two thirds of a Horsa's 20 m
+  gliderLength: 600, // [D271] about two thirds of a Horsa's 20 m
   gliderTouchdown: 0.8, // share of its way in the air; the rest it slides
   gliderHeight: 260, // how far off its shadow falls when it comes into view
   gliderZoom: 0.35, // and how much bigger it looks up there
   roadWidth: 120,
   vehicleArtScale: 2.25,
   passengerSpacing: 42,
+} as const;
+
+/** [D258] HQ chatter: NPCs say a line as you walk up to them. Render-only, never in the sim. */
+export const HQ_CHATTER = {
+  /** Come this close and they speak (once per approach). */
+  sayRadius: meters(2.2), // TUNE
+  /** Walk this far away and the next approach counts again. */
+  rearmRadius: meters(3.4), // TUNE
+  /** The same person waits this long before speaking again. */
+  cooldownMs: 6000, // TUNE
+  /** At least this long between any two lines (so a crowd doesn't all talk at once). */
+  minGapMs: 700, // TUNE
+  /** Standing this close to a station, they talk about it (`npcsay.station.<id>.*`). */
+  stationNear: meters(3.2), // TUNE
 } as const;

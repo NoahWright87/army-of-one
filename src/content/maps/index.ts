@@ -17,7 +17,7 @@ import { SUBURB } from './suburb';
  * mission-01/02 were removed. (07-c) Compound is a proof of concept for indoor cover ([D38]).
  * (PHASE12-b) Armored Push: the long vehicle mission ([D69]). Normandy: Utah Beach, the first
  * mission after a real battle ([D255]). Omaha Beach: the first of the
- * D-Day series ([D270]). Pegasus Bridge: gliders, then tanks ([D259]).
+ * D-Day series ([D270]). Pegasus Bridge: gliders, then tanks ([D273]).
  */
 export const MISSIONS: readonly MapDef[] = [
   MISSION_03,

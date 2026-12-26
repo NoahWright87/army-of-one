@@ -157,7 +157,7 @@ function hasCarrier(sp: SpawnPointDef, ride: RideView): boolean {
 /**
  * Where a ride's truck or boat is at `tick`: driving in along its lane over the lead-in, waiting
  * at the drop-off until its last seat's turn has passed, then backing out and fading. Null when
- * it isn't on screen (or the ride is a vehicle driving itself). ([D257]) A glider slides to a stop
+ * it isn't on screen (or the ride is a vehicle driving itself). ([D271]) A glider slides to a stop
  * and stays there for good.
  */
 export function ridePose(
@@ -171,7 +171,7 @@ export function ridePose(
   facing: number;
   alpha: number;
   heading: number;
-  /** ([D257]) Still in the air: 1 where it comes into view, 0 on the ground. */
+  /** ([D271]) Still in the air: 1 where it comes into view, 0 on the ground. */
   altitude?: number;
 } | null {
   const kind = carrierKind(sp);
@@ -210,7 +210,7 @@ export function ridePose(
 
 /** A passenger's seat on their ride (two abreast, front rows first off). */
 function seatPos(carrier: { kind: CarrierKind; pos: Vec2; heading: number }, seat: number): Vec2 {
-  // ([D257]) They climb out behind a glider's nose, whatever their seat.
+  // ([D271]) They climb out behind a glider's nose, whatever their seat.
   const row = carrier.kind === 'glider' ? 0 : Math.floor(seat / 2);
   const along =
     carrier.kind !== 'truck'

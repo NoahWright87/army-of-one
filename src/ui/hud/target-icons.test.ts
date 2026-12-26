@@ -1,4 +1,4 @@
-/** ([D258]) Icons for whoever has to die. */
+/** ([D272]) Icons for whoever has to die. */
 import { describe, expect, it } from 'vitest';
 import { targetIcons } from './hud-model';
 

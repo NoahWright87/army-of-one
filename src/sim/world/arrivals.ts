@@ -238,7 +238,7 @@ export function arrivalSpot(
         }
       : at(along, across);
   if (vehicle) return from(0, lane);
-  // ([D257]) A glider has more seats than room by its door: they line up in short ranks, again and
+  // ([D271]) A glider has more seats than room by its door: they line up in short ranks, again and
   // again on the same ground (whoever was there has long moved on).
   const seat = (ticket.seat ?? 0) % (a.kind === 'glider' ? ARRIVAL.gliderRank : Infinity);
   return from(Math.floor(seat / 2) * soldier, lane + ((seat % 2) - 0.5) * soldier);

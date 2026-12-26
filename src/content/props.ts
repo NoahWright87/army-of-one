@@ -11,7 +11,7 @@ import type { CoverMaterial } from '../sim/world/map';
 export interface PropDef {
   /** Written on the placeholder. */
   label: string;
-  where: 'house' | 'garage' | 'yard' | 'office' | 'depot' | 'battlefield';
+  where: 'house' | 'garage' | 'yard' | 'office' | 'depot' | 'base' | 'battlefield';
   /** Width (along its front) and depth, in feet. */
   size: readonly [number, number];
   /**
@@ -297,6 +297,140 @@ const defs = {
     size: [6, 14],
     plays: 'halfWall',
     brief: 'Army utility truck on a workshop lift, bonnet up, front at the bottom edge.',
+  },
+  // [D257] Around the HQ base
+  bunk_bed: {
+    label: 'Bunk',
+    where: 'base',
+    size: [3.5, 7],
+    plays: 'furniture',
+    brief: 'Steel army bunk bed, made up tight, pillows at the top edge.',
+  },
+  footlocker: {
+    label: 'Footlocker',
+    where: 'base',
+    size: [3, 1.5],
+    plays: 'crate',
+    brief: 'Olive green footlocker with stencilled lettering.',
+  },
+  weapon_rack: {
+    label: 'Weapon rack',
+    where: 'base',
+    size: [6, 1.5],
+    plays: 'halfWall',
+    repeats: true,
+    brief: 'Wall rack of rifles standing upright, muzzles to the top edge.',
+  },
+  briefing_board: {
+    label: 'Briefing board',
+    where: 'base',
+    size: [8, 1],
+    plays: 'solid',
+    brief: 'Whiteboard on legs covered in a map, pins and arrows, front at the bottom edge.',
+  },
+  projector_screen: {
+    label: 'Screen',
+    where: 'base',
+    size: [10, 1],
+    plays: 'none',
+    brief: 'Pull-down projection screen showing a grainy battle replay.',
+  },
+  film_chairs: {
+    label: 'Chairs',
+    where: 'base',
+    size: [10, 2],
+    plays: 'furniture',
+    repeats: true,
+    brief: 'Row of folding chairs facing the top edge.',
+  },
+  lab_bench: {
+    label: 'Lab bench',
+    where: 'base',
+    size: [8, 3],
+    plays: 'furniture',
+    repeats: true,
+    brief: 'Workbench with a half-built gadget, a soldering iron and a laptop.',
+  },
+  server_rack: {
+    label: 'Servers',
+    where: 'base',
+    size: [2.5, 3.5],
+    plays: 'halfWall',
+    repeats: true,
+    brief: 'Rack of humming computer servers with blinking lights.',
+  },
+  jersey_barrier: {
+    label: 'Barrier',
+    where: 'base',
+    size: [10, 2],
+    plays: 'halfWall',
+    repeats: true,
+    brief: 'Concrete jersey barrier, scuffed and stencilled.',
+  },
+  guard_booth: {
+    label: 'Guard booth',
+    where: 'base',
+    size: [6, 6],
+    plays: 'solid',
+    brief: 'Small sentry booth with windows all round and a flat roof.',
+  },
+  flag_pole: {
+    label: 'Flag',
+    where: 'base',
+    size: [3, 3],
+    plays: 'none',
+    brief: 'Flagpole on a round concrete base, the flag stretched out by the wind.',
+  },
+  radar_dish: {
+    label: 'Radar',
+    where: 'base',
+    size: [10, 10],
+    plays: 'solid',
+    brief: 'Radar dish on a lattice mount, angled up at the sky.',
+  },
+  radio_mast: {
+    label: 'Antenna',
+    where: 'base',
+    size: [3, 3],
+    plays: 'solid',
+    brief: 'Tall radio mast on a concrete footing, guy wires out to the corners.',
+  },
+  phone_bank: {
+    label: 'Phones',
+    where: 'base',
+    size: [6, 2],
+    plays: 'furniture',
+    repeats: true,
+    brief: 'Row of olive field telephones and a switchboard on a narrow table.',
+  },
+  parked_jeep: {
+    label: 'Jeep',
+    where: 'base',
+    size: [6, 12],
+    plays: 'halfWall',
+    brief: 'Open-top army jeep parked, bonnet at the bottom edge.',
+  },
+  tank_hulk: {
+    label: 'Tank hulk',
+    where: 'base',
+    size: [12, 22],
+    plays: 'solid',
+    brief: 'Burnt-out tank used as a gunnery target, hull riddled with holes, front at the bottom.',
+  },
+  ammo_crates: {
+    label: 'Ammo',
+    where: 'base',
+    size: [4, 3],
+    plays: 'crate',
+    repeats: true,
+    brief: 'Stack of olive ammunition boxes.',
+  },
+  pt_bars: {
+    label: 'Pull-up bars',
+    where: 'base',
+    size: [8, 3],
+    plays: 'none',
+    brief: 'Outdoor pull-up and dip bars on a gravel patch.',
   },
   // WW2 battlefields (Normandy, [D255])
   tank_trap: {

@@ -13,7 +13,7 @@ export interface FlagIcon {
   progress: number;
   /** ([D255]) A thing to blow up, not a flag to take. */
   destroy?: true;
-  /** ([D258]) ...and it's a vehicle (or a soldier) that has to die. */
+  /** ([D272]) ...and it's a vehicle (or a soldier) that has to die. */
   target?: 'vehicle' | 'soldier';
 }
 
@@ -40,7 +40,7 @@ export function destroyIcons(objectives: readonly ObjectiveView[]): FlagIcon[] {
     .map((o) => ({ state: o.destroyed ? 'ours' : 'theirs', progress: 0, destroy: true }));
 }
 
-/** ([D258]) Whoever has to die, from the moment they're on the map. */
+/** ([D272]) Whoever has to die, from the moment they're on the map. */
 export function targetIcons(targets: WorldView['targets'] = []): FlagIcon[] {
   return targets.map((t) => ({
     state: t.dead ? 'ours' : 'theirs',

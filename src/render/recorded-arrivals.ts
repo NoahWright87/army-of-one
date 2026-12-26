@@ -47,7 +47,7 @@ export function recordedArrivals(soldiers: readonly SoldierRecord[]): {
   return { pending, rides: [...rides.values()] };
 }
 
-/** ([D257]) The rides that stay on the battlefield (gliders), for looking back at a run. */
+/** ([D271]) The rides that stay on the battlefield (gliders), for looking back at a run. */
 export function ridesThatStay(map: MapDef, soldiers: readonly SoldierRecord[]): RideView[] {
   const stay = new Set(
     map.spawnPoints.filter((sp) => arrivalOf(sp).kind === 'glider').map((sp) => sp.id),

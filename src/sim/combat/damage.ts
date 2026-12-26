@@ -115,7 +115,7 @@ export function damageSoldier(
         st.missionComplete = { tick, ...(by ? { by } : {}) };
       }
     }
-    // ([D258]) The last of a squad that has to die may have been the last objective.
+    // ([D272]) The last of a squad that has to die may have been the last objective.
     if (s.team === 'enemy' && !st.missionComplete) {
       const hunted = (world.map.squads ?? []).some((q) => q.objective && q.id === s.spawnPointId);
       if (hunted && allObjectivesDone(world)) st.missionComplete = { tick, ...(by ? { by } : {}) };
@@ -210,6 +210,7 @@ export function damageObjective(world: World, index: number, amount: number, by:
   const o = st.objectives[index]!;
   if (o.destroyed) return;
   o.hp = Math.max(0, o.hp - amount);
+  if (world.map.objectives?.[index]?.regen) o.hitAt = st.tick;
   emit(world, { kind: 'damaged', tick: st.tick, target: o.id, amount, by });
   if (o.hp > 0) return;
   o.destroyed = true;

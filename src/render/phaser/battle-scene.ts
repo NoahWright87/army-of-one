@@ -650,7 +650,7 @@ export class BattleScene extends Phaser.Scene {
     rate: number;
     frontier: () => number;
     snapCamera?: boolean;
-    /** ([D257]) Gliders that came in and stayed. */
+    /** ([D271]) Gliders that came in and stayed. */
     rides?: () => readonly RideView[];
   }): TimeControls {
     const tape = o.tape;

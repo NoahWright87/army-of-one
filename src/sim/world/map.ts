@@ -41,7 +41,7 @@ export interface SpawnPointDef {
 }
 
 /** (PHASE25, [D210]) The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat);
- * ([D257]) glider: many seats, foot soldiers only, and it stays where it slides to a stop.
+ * ([D271]) glider: many seats, foot soldiers only, and it stays where it slides to a stop.
  */
 export type ArrivalKind = 'parachute' | 'run' | 'road' | 'beach' | 'glider';
 
@@ -183,6 +183,11 @@ export interface ObjectiveDef {
    * of winning the mission. Drawn as a target.
    */
   target?: true;
+  /**
+   * (HQ range) A practice target that comes back: after `tuning.objective.regen.waitSeconds`
+   * without damage it refills over `fillSeconds`, then stands at full health again.
+   */
+  regen?: true;
 }
 
 /**
@@ -258,15 +263,15 @@ export interface SquadDef {
   id: string;
   members: { role?: RoleId; position: Vec2; facing?: number }[];
   /**
-   * ([D258]) `advance`: along the route once, fighting on the way, then it guards the end. It never
+   * ([D272]) `advance`: along the route once, fighting on the way, then it guards the end. It never
    * sleeps on the march, so it comes whoever is near. Keep waypoints under 1000 units apart.
    */
   order: { kind: 'guard' } | { kind: 'patrol'; route: Vec2[] } | { kind: 'advance'; route: Vec2[] };
   /**
-   * ([D258]) Not on the map at first: it appears when a trigger calls it (`MapTrigger.reinforce`).
+   * ([D272]) Not on the map at first: it appears when a trigger calls it (`MapTrigger.reinforce`).
    */
   reserve?: true;
-  /** ([D258]) Every member must die for the mission to be won (icons on the HUD once it's here). */
+  /** ([D272]) Every member must die for the mission to be won (icons on the HUD once it's here). */
   objective?: true;
   /** Retreat / regroup point (default: where the squad starts). */
   fallback?: Vec2;
@@ -306,6 +311,10 @@ export interface LadderDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
+  /** [D256] HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
+  stations?: { id: string; station: string; rect: Rect }[];
+  /** [D257] Friendly NPCs (HQ life): drawn only, never simulated. `to` in world units. */
+  npcs?: { id: string; npc: string; at: Vec2; to?: Vec2; facing: number }[];
   /** ([D251]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
   props?: PropPicture[];
   ladders?: LadderDef[];
@@ -394,7 +403,7 @@ export interface MapDef {
   triggers?: MapTrigger[];
 }
 
-/** (PHASE18) "When this happens, open that gate." ([D258]) Or: "that reserve squad arrives." */
+/** (PHASE18) "When this happens, open that gate." ([D272]) Or: "that reserve squad arrives." */
 export interface MapTrigger {
   id: string;
   when:
@@ -403,7 +412,7 @@ export interface MapTrigger {
     /** Every soldier of the squad (or of all these squads) is dead. */
     | { squadDead: string | readonly string[] };
   openGate?: string;
-  /** ([D258]) The `reserve` squad that arrives. */
+  /** ([D272]) The `reserve` squad that arrives. */
   reinforce?: string;
   /** Happens this many seconds after the condition is first met (default at once). */
   delaySeconds?: number;

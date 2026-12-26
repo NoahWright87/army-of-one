@@ -1,6 +1,6 @@
 /**
  * (PHASE18) Mission rules (`MapDef.triggers`): when a point is captured, targets are shot down or
- * a squad is wiped out, a gate opens or a reserve squad arrives ([D258]). Checked at the end of every tick; each fires once. A
+ * a squad is wiped out, a gate opens or a reserve squad arrives ([D272]). Checked at the end of every tick; each fires once. A
  * replayed life that did the deed does it again, so the gate opens again at the same moment.
  */
 import { emit, type World } from '../state';

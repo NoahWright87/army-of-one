@@ -38,7 +38,7 @@ export type BarkCategory =
   | 'allyHit'
   | 'rocketWarn'
   | 'mineBoom'
-  // ([D258]) Armour has arrived.
+  // ([D272]) Armour has arrived.
   | 'tanks'
   | 'coverBlown'
   // ([D235]) Changing magazines: run dry, or topping up.

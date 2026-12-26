@@ -1,4 +1,4 @@
-/** "Pegasus Bridge" ([D259]): take the near side, then the tanks come over ([D258]). */
+/** "Pegasus Bridge" ([D273]): take the near side, then the tanks come over ([D272]). */
 import { describe, expect, it } from 'vitest';
 import { missionOrDefault } from '../../content/maps';
 import { MISSION_PEGASUS as MAP, PEGASUS, PEGASUS_DOC } from '../../content/maps/pegasus';

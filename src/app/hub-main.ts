@@ -4,6 +4,7 @@
  * there is to do. Signs with choices carry buttons; picking a skirmish or a campaign opens a gate
  * you walk out of.
  */
+import { pageWindow } from './campaign-frame';
 import { editFlag } from '../ui/flags/editor';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { openAutopilotTuning } from '../ui/autopilot-tuning';
@@ -29,8 +30,7 @@ import { str, strDynamic } from '../content/strings';
 import type { Tuning } from '../content/tuning';
 import { cloneWorldText } from '../content/world-text';
 import { campaignLoadouts, loadoutsOpen, type CampaignState } from '../gen/campaign';
-import { GENERATED_MAP_REV } from '../gen/assemble';
-import { genMissionId, parseGenMissionId, parseWorldMissionId } from '../gen/mission-id';
+import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
 import { formatBattleTime } from '../sim/core/time';
 import type { SoldierView, WorldView } from '../sim/view';
 import type { InputSource } from '../render/input/input-source';
@@ -47,10 +47,9 @@ import type { SettingsStore } from '../ui/settings/registry';
 import { WeaponLab } from '../ui/weapon-lab/weapon-lab-panel';
 import { parseBests } from '../ui/results/results-model';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
-import { missionsInProgress } from '../persistence/mission-store';
 import { coordinatePartyHq } from './multiplayer/hq';
+import { readMissionRuns, type MissionRun } from './mission-runs';
 import { partyCode } from './multiplayer/room';
-import { openBestStore } from './storage/indexeddb-store';
 import type { PartyMenu } from './multiplayer/menu';
 import { HubDriver } from './hub';
 import { readLibrary, type LibraryEntry } from './replay-library';
@@ -97,9 +96,9 @@ function pageUrl(params: Record<string, string>, hash = ''): string {
 export function startHub(deps: HubDeps): void {
   let skirmish: { id: string; label: string; fresh: boolean } | null = null;
   /** ([D269]) Missions you can carry on, the last one you played first. */
-  let inProgress: { id: string; label: string }[] = [];
+  let inProgress: MissionRun[] = [];
   /** The one of them you're asked about: continue, or start over? */
-  let asking: { id: string; label: string } | null = null;
+  let asking: MissionRun | null = null;
   let campaign: 'continue' | 'new' | null = null;
   const savedRole = storage()?.getItem(ROLE_KEY);
   /** (PHASE27) The class (or vehicle) you were, with the loadout it has now. */
@@ -117,7 +116,7 @@ export function startHub(deps: HubDeps): void {
       } catch {
         // just this visit
       }
-      window.location.assign(
+      pageWindow().location.assign(
         pageUrl({ mission: skirmish.id, go: '1', ...(skirmish.fresh ? { new: '1' } : {}) }),
       );
     }
@@ -126,7 +125,15 @@ export function startHub(deps: HubDeps): void {
       openCampaignMap();
     }
   };
-  const driver = new HubDriver(deps.tuning, leave, role, (id) => party?.canArrive(id) ?? true);
+  const start =
+    new URLSearchParams(window.location.search).get('area') === 'range' ? 'range' : 'lobby';
+  const driver = new HubDriver(
+    deps.tuning,
+    leave,
+    role,
+    (id) => party?.canArrive(id) ?? true,
+    start,
+  );
   let signs: SignpostLayer | null = null;
   const party = deps.partyMenu
     ? coordinatePartyHq(
@@ -170,7 +177,8 @@ export function startHub(deps: HubDeps): void {
       return [
         {
           label: str('hub.btn.watch', { label }),
-          run: () => window.location.assign(pageUrl({ scene: 'title' }, `#replay=${e.packed}`)),
+          run: () =>
+            pageWindow().location.assign(pageUrl({ scene: 'title' }, `#replay=${e.packed}`)),
         },
       ];
     });
@@ -434,7 +442,7 @@ export function startHub(deps: HubDeps): void {
         return null;
     }
   };
-  const go = (p: Record<string, string>) => window.location.assign(pageUrl(p));
+  const go = (p: Record<string, string>) => pageWindow().location.assign(pageUrl(p));
   const ask = (mission: typeof asking) => {
     asking = mission;
     signs?.rebuild();
@@ -453,23 +461,10 @@ export function startHub(deps: HubDeps): void {
     signs?.rebuild();
   };
 
-  void openBestStore()
-    .then(missionsInProgress)
-    .then((saves) => {
-      const last = storage()?.getItem('army-of-one.mission');
-      const own = (id: string, rev: number) =>
-        saves.some((s) => s.missionId === id && s.mapRev === rev);
-      inProgress = MISSIONS.filter((m) => own(m.id, m.rev ?? 0)).map((m) => ({
-        id: m.id,
-        label: strDynamic(m.nameKey),
-      }));
-      // A random mission isn't on the list, so only the latest one can be carried on.
-      if (last && parseGenMissionId(last) && own(last, GENERATED_MAP_REV)) {
-        inProgress.push({ id: last, label: str('hub.btn.random') });
-      }
-      inProgress.sort((a, b) => Number(b.id === last) - Number(a.id === last));
-      signs?.rebuild();
-    });
+  void readMissionRuns(storage()).then((runs) => {
+    inProgress = runs;
+    signs?.rebuild();
+  });
 
   void deps.assetsReady.then(() => {
     let teammate: SoldierView | null = null;

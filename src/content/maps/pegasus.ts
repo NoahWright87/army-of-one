@@ -18,7 +18,7 @@ import type {
 import { church, cottage } from './norman-buildings';
 
 /**
- * "Pegasus Bridge" ([D259]): the glider assault on the Caen Canal and Orne bridges, just after
+ * "Pegasus Bridge" ([D273]): the glider assault on the Caen Canal and Orne bridges, just after
  * midnight on 6 June 1944. What is real and what isn't: `docs/history/pegasus-bridge.md`. Up the
  * screen is west, so left is south. The canal, the river and both bridges are their real size; the
  * land between is about a third of it.
@@ -553,7 +553,7 @@ export const MISSION_PEGASUS: MapDef = {
         capturePointId: 'cp-horsa',
       },
     ),
-    // ---- What comes when the bridges fall ([D258]) ----
+    // ---- What comes when the bridges fall ([D272]) ----
     ...TANKS.map((_, i) =>
       squad(`tank-${i + 1}`, [['tank', TANK_START, 0]], {
         reserve: true,

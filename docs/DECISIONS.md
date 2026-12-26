@@ -1235,6 +1235,100 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   saved ones are listed in the arena as *My arena maps*. Ones the owner hands over go in
   `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
 
+- **[D255] The HQ is an overview of areas you zoom into** (owner, 2026-12). `/` lands on the
+  title and a board of the base's real maps, drawn like the campaign map (you see each map's
+  outline before going in), split into areas: **Basic training**, the **Firing range**, the
+  **Command post** (indoor HQ: launch skirmishes and campaigns) and the **Workshop** (map editor).
+  Clicking an area shows a card (what it is, one button); the button flies into the area's map
+  with the campaign's own camera flight (`CampaignFlight`; the page loads in an iframe and its
+  first frame lines up with the board), and "← HQ" flies back out. The first
+  visit still goes straight to basic training. Areas are data (`src/content/hq-areas.ts`); the page
+  is `src/app/hq-main.ts`. For now the range and the command post are two entrances of the PHASE18
+  HQ map; [D256] replaced that with one map per area.
+
+- **[D256] The HQ is one base of five maps** (owner, 2026-12). The overview board
+  is one military base, with roads between its areas: **Basic Training** (left, tall), the
+  **Firing Range** (right, tall), and down the middle **Mission Command**, **Records** and the
+  **R&D Lab**. Each area is its own map, and you swap maps by going back to the board. The maps
+  are editor scenarios (`src/content/hq/*.json`) that the owner arranges by hand. They open in
+  the editor's library, and a map must keep its size so it fits its slot on the board.
+  - Every area starts you as a basic Rifleman and has an **EXIT** button back to the board.
+  - **HQ stations** are a new map piece (editor Props tab: campaign table, mission table,
+    projector, records desk, stats desk, lab terminal, build plaque, truck). Walk up to one and it
+    opens like a sign.
+  - **Mission Command:** picking a mission or the campaign opens the door at the top
+    (`mission-door`). Climb into the truck's bed and a **5 s countdown** runs; stepping out
+    resets it. In a party it only runs while everyone is in, and the truck says "1/2 players
+    ready". Then the truck drives north and the mission or campaign loads.
+  - **Records:** replays (projector), your records (desks) and stats ("COMING SOON").
+  - **R&D Lab:** the tools.
+  - **Firing Range:** a mission (`?mission=hq-range`) with the normal spawn screen. Its spawns are
+    the long-gun, indoor and vehicle ranges. Every class is free, there's no money and no echoes:
+    **Respawn** (or dying) starts over at the spawn screen. The tower and the wall walk are
+    optional firing positions. Practice targets **regenerate**: after 2 s without damage (or
+    lying down), a ring fills over 5 s and they're back at full health (`ObjectiveDef.regen`,
+    `tuning.objective.regen`).
+  - **The board** fills the screen like the campaign map: a small title, short one-word labels
+    (TRAINING, MISSIONS, RECORDS, R&D, RANGE), and the info card only when you tap an area. On a
+    phone it scrolls sideways, and a chip at the edge points to the areas off screen.
+  - Ladder ends must sit clear of raised edges; the editor's problem list says so.
+  - The PHASE18 walk-around HQ stays reachable at `?scene=hub&old=1`.
+
+- **[D257] The HQ base is one piece, and it's lived in** (owner, 2026-12).
+  - **The maps sit edge to edge and carry their own roads.** A road that leaves one map's edge
+    meets the neighbour's, and an **entrance** where it leaves lets you walk across: a short
+    flight out of one area and into the next, arriving on the neighbour's nearest entrance
+    (`hqWalkTarget`, `hqArrival`; `tuning HQ_WALK`). Walking into a range (a mission) opens its
+    spawn screen. The roads are a first draft for the owner to redraw.
+  - **A vehicle range** across the bottom (`?mission=hq-vehicles`, its own map); the middle rooms
+    and the firing range are smaller. Both ranges: no fog of war, and you run in at a spawn so
+    vehicles can deploy.
+  - **The logo** is its own picture above the board (`hq_logo`, a placeholder plate for now).
+  - **HQ life:** friendly NPCs (desk clerk, officer, guard, jogger, patrol, shooter, mechanic,
+    scientist, film tech; `src/content/npcs.ts`) are a map piece in the editor's Props tab. They are
+    drawn only: never simulated, never shot. Joggers and walkers go to their set point and back,
+    shooters fire tracers at theirs. Placeholders are labelled circles.
+  - **Named props in the editor:** the Props tab stamps any named prop ([D251]) at its real size,
+    with base furniture first (bunk, weapon rack, briefing board, projector screen, lab bench,
+    servers, barrier, guard booth, flag, jeep, tank hulk, ammo, pull-up bars…).
+  - **Mission Command's armory** opens the loadouts and the army flag; the campaign table has
+    loadouts and the autopilot tuning too, and the R&D terminal lists the weapon and soldier labs.
+
+- **[D258] Mission Command has character: obvious stations, chatty NPCs, you're the general**
+  (owner, 2026-12). The owner's own layout of `hq-command`.
+  - **One table** for missions and the campaign (a tab each). What you pick is written on the
+    **orders board** (station `banner`), with the room code and player count in co-op.
+  - **Comms desk** (station `comms`, beside the comms officer; radar and antenna props outside)
+    opens the room controls: host or join.
+  - **Flag stand** (station `flag`) opens the flag designer; your flag flies on the stand and on
+    every flag pole on the base, and changes as soon as you save.
+  - **Troopers** (NPC `trooper`) stand for your six classes in order (top row first, left to
+    right), labelled with class and weapon; they react when the armory saves a change.
+  - **Chatter** (`src/app/hq-chatter.ts`, lines `npcsay.*`, `tuning HQ_CHATTER`): walk up to
+    someone and they say one line; an NPC by a station talks about it (the officer by the table
+    asks "Where to, General?"), guards salute you in words, joggers grumble, troopers brag about
+    their kit, and the mechanic sees the truck off. Render-only; a salute animation comes later.
+
+- **[D259] Records and R&D in the same style** (owner, 2026-12). Same shell as Mission Command
+  (dirt jogging tracks down the sides, a road through both doors, a cross road to the ranges,
+  guards and flags at the doors).
+  - **Records:** the theatre (screen, chairs, projector, film tech), the records and stats desks
+    with clerks, and a board listing your best times.
+  - **R&D:** one station per tool, each with someone who talks about it: map table (editor),
+    weapon bench (weapon lab), war-game table (arena), mannequin (soldier lab); the terminal keeps
+    the rest; the board shows the build.
+
+- **[D260] The ranges split by direction; signs at the exits** (owner, 2026-12). The owner redrew
+  Mission Command, Records and R&D (2-tile roads, more guards and joggers, fences where you can't
+  leave; exits only on roads and dirt paths).
+  - **East is the indoor range:** shoot houses full of targets. **South is the outdoor range:**
+    long-gun lanes and the vehicle course. Their layouts are first drafts for the owner to redo.
+  - A signpost near a road exit labels itself with where each nearby exit goes ("Records 🔽").
+    It works on any map, so a new sign by a road needs no text.
+  - NPCs near a prop with lines (`npcsay.prop.<prop>.*`) talk about it; the guard at R&D's guard
+    shack sends you to the outdoor range ("Earplugs in!"). Guards, joggers, patrols and troopers
+    never take on a station's lines.
+
 ## Arrivals (owner session 2026-12, PHASE25)
 
 - **[D210] Entrances say how reinforcements arrive** (owner, 2026-12). Each entrance in the map
@@ -1475,26 +1569,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   if you had one in progress and give options to pick another", with a warning before starting over.)
   "Continue <mission>" comes first, for the one you played last. Every mission keeps its own run, so
   picking another loses nothing; picking one that's in progress asks Continue or Start over, and
-  Start over warns first. A mission you've won starts fresh. A link with `&new=1` starts over too.
-
-## Controls and HUD overhaul (owner, 2026-12)
-
-The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
-drag, one button for reload and swap, a busy screen.
-
-- **[D257] Gliders.** A fifth way in: one glider seats 28, so life after life climbs out of the same
-  one. It swoops in over the lead-in, slides to a stop and stays there. Foot soldiers only. The map
-  editor offers it too.
-- **[D258] Enemies can come later.** A squad marked `reserve` isn't on the map until a trigger calls it
-  (a flag taken, something destroyed, a squad dead; with a delay). With an `advance` order it drives
-  its route once, never sleeps and never turns back. A squad marked `objective` has to die to win;
-  each member gets an icon on the HUD when it arrives.
-- **[D259] Pegasus Bridge.** (Owner, 2026-12: "So we capture one side of the bridge, they roll tanks
-  across to attack us afterwards?? Hell yeah, go for it".) Land by glider at night, take the near
-  side of the canal bridge, then stop three tanks coming over it. What is real and what isn't:
-  `docs/history/pegasus-bridge.md`. First guesses: [Q91]. (Owner, 2026-12, after playing: both gliders
-  land at the canal bridge, one each side of the road, not one further back; and a garrison worth
-  the name: about 40 men instead of 18, some running in over the bridge as the trenches fall.)
+  Start over warns first. The missions table in Mission Command does the same. A mission you've won starts fresh. A link with `&new=1` starts over too.
 - **[D270] D-Day is a series, one battle a mission. Omaha Beach first.** (Owner, 2026-12: "Doing it all
   at once is the bad idea, so let's break it up into sensible chunks.") A mission ends "where it stops
   being fun": where the real attack slowed and troops regrouped. Agreed: Omaha Beach (boats, wire,
@@ -1503,6 +1578,25 @@ drag, one button for reload and swap, a busy screen.
   Pegasus Bridge. The combined Normandy mission goes once Omaha and Brécourt are both in. Later a
   campaign map links them: these are the first choices, and winning them unlocks more. What is real
   about Omaha and what isn't: `docs/history/omaha.md`. First guesses: [Q92].
+- **[D271] Gliders.** A fifth way in: one glider seats 28, so life after life climbs out of the same
+  one. It swoops in over the lead-in, slides to a stop and stays there. Foot soldiers only. The map
+  editor offers it too.
+- **[D272] Enemies can come later.** A squad marked `reserve` isn't on the map until a trigger calls it
+  (a flag taken, something destroyed, a squad dead; with a delay). With an `advance` order it drives
+  its route once, never sleeps and never turns back. A squad marked `objective` has to die to win;
+  each member gets an icon on the HUD when it arrives.
+- **[D273] Pegasus Bridge.** (Owner, 2026-12: "So we capture one side of the bridge, they roll tanks
+  across to attack us afterwards?? Hell yeah, go for it".) Land by glider at night, take the near
+  side of the canal bridge, then stop three tanks coming over it. What is real and what isn't:
+  `docs/history/pegasus-bridge.md`. First guesses: [Q91]. (Owner, 2026-12, after playing: both gliders
+  land at the canal bridge, one each side of the road, not one further back; and a garrison worth
+  the name: about 40 men instead of 18, some running in over the bridge as the trenches fall.)
+
+## Controls and HUD overhaul (owner, 2026-12)
+
+The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
+drag, one button for reload and swap, a busy screen.
+
 - **[D260] Sticks, stance, reload and swap.**
   - Both touch sticks **stay where you let go** of them ("most games let the sticks stay in their
     new location"), between lives too; touching elsewhere brings them to the finger. Turning the
@@ -1617,6 +1711,10 @@ drag, one button for reload and swap, a busy screen.
 
 ## Open questions
 
+- **[Q82] Walking out of a range** (2026-12). The ranges are missions (spawn screen), so you leave
+  them with EXIT, not by walking off a road; walking *into* them works. Should a range's roads
+  also lead out on foot?
+
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
 - **[Q78] 3D soldiers in battle (2026-12).** Resolved by the owner: these are the way forward, and on
@@ -1679,7 +1777,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   beach until they're silenced? (4) The blown culvert is a ford: should an Engineer bridge it?
   (5) The owner dislikes turrets altogether. Breach, missions 4 and 5 and eleven campaign blocks
   still have them. (Owner: later.)
-- **[Q91] Pegasus Bridge: first guesses ([D259]).** (1) To win you need both bridges' flags and all
+- **[Q91] Pegasus Bridge: first guesses ([D273]).** (1) To win you need both bridges' flags and all
   three tanks dead, in any order. Should the river bridge be optional? (2) The three tanks are weak:
   two rockets each, where a full one takes about seventeen head-on. Is a bazooka too weak against
   tanks everywhere else? (3) The tanks can take the flag back. (4) Taking the river bridge brings a

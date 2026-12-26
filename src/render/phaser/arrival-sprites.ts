@@ -96,7 +96,7 @@ export class ArrivalSprites {
         img = this.scene.add.image(0, 0, asset);
         this.images.set(id, img);
       }
-      // ([D257]) Up in the air it looks bigger, and its shadow falls away from it.
+      // ([D271]) Up in the air it looks bigger, and its shadow falls away from it.
       const up = pose.altitude ?? 0;
       const size = CARRIER[pose.kind].size * (1 + up * ENTRANCE.gliderZoom);
       if (up > 0) this.shadow(`${id}:shadow`, asset, size, pose, up * ENTRANCE.gliderHeight);

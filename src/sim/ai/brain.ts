@@ -241,7 +241,7 @@ const SHAKEN_SECONDS = 4;
 /**
  * Spawns every squad's members as enemy soldiers ("E1", "E2", … in map order), except reserves;
  * with `only`, that reserve squad's. Reserves' ids are set aside from the start, so everyone's id
- * is the same whether and whenever they come ([D258]).
+ * is the same whether and whenever they come ([D272]).
  */
 export function spawnSquads(
   world: World,
@@ -679,7 +679,7 @@ function think(
       : [ai.home];
   const tacC = tacticsOf(world, s)?.chase;
   const lent = tacC ? borrowedRally(world, s, ai, posts, prof.leash, !!p.targetPos, tacC) : null;
-  // ([D258]) An advance is on its way somewhere: no post to stay near, and it never turns back.
+  // ([D272]) An advance is on its way somewhere: no post to stay near, and it never turns back.
   const marching = squad?.order.kind === 'advance';
   const leashOk = (pt: Vec2) =>
     (marching && !p.targetPos) ||
@@ -2203,7 +2203,7 @@ function checkRouts(world: World): void {
   const strength = squads.map((sq) => ({ sq, ...squadStrength(world, sq) }));
   for (const r of strength) {
     const stay = r.alive.filter((o) => o.ai!.squad === r.sq.id);
-    if (r.sq.order.kind === 'advance') continue; // ([D258]) it comes on, down to the last
+    if (r.sq.order.kind === 'advance') continue; // ([D272]) it comes on, down to the last
     if (stay.length === 0 || r.strength >= t.routStrength) continue;
     const at = centroid(stay);
     let best: { sq: SquadDef; where: Vec2 } | null = null;

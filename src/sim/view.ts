@@ -280,6 +280,8 @@ export interface ObjectiveView {
   destroyed: boolean;
   /** (PHASE18) A practice target: not part of the win. */
   target?: true;
+  /** (HQ range) 0…1 while a regenerating target refills. */
+  regen?: number;
 }
 
 /** (05-a) A capture point ([D10]–[D12]); a flag objective if `objective` ([D17]). */
@@ -330,7 +332,7 @@ export interface WorldView {
   objectives: ObjectiveView[];
   /** (05-a) */
   capturePoints: CapturePointView[];
-  /** ([D258]) Enemies who must die to win (`SquadDef.objective`), those on the map so far. */
+  /** ([D272]) Enemies who must die to win (`SquadDef.objective`), those on the map so far. */
   targets?: { id: string; vehicle: boolean; dead: boolean }[];
   /** (07-c) Grenades in flight. */
   grenades?: GrenadeView[];
