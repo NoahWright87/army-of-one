@@ -183,6 +183,11 @@ export interface ObjectiveDef {
   bunker?: true;
   /** Share of each hit it stops, less the weapon's pierce (`tuning.armor.pierce`). Default 0. */
   armor?: number;
+  /**
+   * (HQ range) A practice target that comes back: after `tuning.objective.regen.waitSeconds`
+   * without damage it refills over `fillSeconds`, then stands at full health again.
+   */
+  regen?: true;
 }
 
 /**
@@ -330,6 +335,10 @@ export interface LadderDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
+  /** [D256] HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
+  stations?: { id: string; station: string; rect: Rect }[];
+  /** [D257] Friendly NPCs (HQ life): drawn only, never simulated. `to` in world units. */
+  npcs?: { id: string; npc: string; at: Vec2; to?: Vec2; facing: number }[];
   /** ([D251]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
   props?: PropPicture[];
   ladders?: LadderDef[];

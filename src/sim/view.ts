@@ -282,6 +282,8 @@ export interface ObjectiveView {
   target?: true;
   /** …drawn as a bunker. */
   bunker?: true;
+  /** (HQ range) 0…1 while a regenerating target refills. */
+  regen?: number;
 }
 
 /** (05-a) A capture point ([D10]–[D12]); a flag objective if `objective` ([D17]). */

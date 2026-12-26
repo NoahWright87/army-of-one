@@ -25,12 +25,15 @@ export function coordinatePartyHq(
   let atDoor = false;
   let teammateAtDoor = false;
   let launching = false;
+  /** The host's truck countdown ran out with everyone in. */
+  let countedDown = false;
   const playback = new HqPlayback();
   let lastSampleTick = -HQ_SAMPLE_TICKS;
 
   function launch() {
     if (room.seat !== 'host' || !choice || !atDoor || !teammateAtDoor || !room.paired || launching)
       return;
+    if (!countedDown) return;
     launching = true;
     const campaign = prepareCampaign(choice);
     room.send('hq', 'launch', { choice, campaign });
@@ -46,11 +49,14 @@ export function coordinatePartyHq(
       if (door.id === choice?.id) return;
       choice = door;
       atDoor = false;
+      teammateAtDoor = false;
       setWaiting(false);
       onDoor(door);
-    } else if (room.seat === 'host' && type === 'atDoor' && choice && data === choice.id) {
+    } else if (type === 'atDoor' && choice && data === choice.id) {
       teammateAtDoor = true;
       launch();
+    } else if (type === 'leftDoor' && choice && data === choice.id) {
+      teammateAtDoor = false;
     } else if (room.seat === 'guest' && type === 'launch' && atDoor) {
       const next = data as { choice: DoorChoice; campaign?: CampaignState };
       if (choice?.id === next.choice.id) onLaunch(next.choice, next.campaign);
@@ -61,10 +67,8 @@ export function coordinatePartyHq(
   const unwatch = room.watch(() => {
     if (room.paired) {
       if (room.seat === 'host' && choice) room.send('hq', 'door', choice);
-      else if (room.seat === 'guest') {
-        room.send('hq', 'hello');
-        if (atDoor && choice) room.send('hq', 'atDoor', choice.id);
-      }
+      else if (room.seat === 'guest') room.send('hq', 'hello');
+      if (atDoor && choice) room.send('hq', 'atDoor', choice.id);
       launch();
     }
     if (!room.paired) playback.clear();
@@ -113,12 +117,26 @@ export function coordinatePartyHq(
       teammateAtDoor = false;
       room.send('hq', 'door', choice);
     },
+    /** You climbed into (or out of) the truck's bed; your teammate hears about it. */
+    inBed(door: HubExitId, on: boolean) {
+      if (!room.code || choice?.door !== door || atDoor === on) return;
+      atDoor = on;
+      room.send('hq', on ? 'atDoor' : 'leftDoor', choice.id);
+    },
+    /** Teammates in the bed, out of how many (0/0 without a party). */
+    teammates() {
+      return { ready: room.code && teammateAtDoor ? 1 : 0, total: room.code ? 1 : 0 };
+    },
+    /**
+     * The countdown ran out with everyone in. True if the party takes it from here: the host
+     * launches for both, a guest waits for the host's launch.
+     */
     arrive(door: HubExitId) {
       if (!room.code) return false;
       if (choice?.door !== door) return false;
-      atDoor = true;
-      if (room.seat === 'guest') room.send('hq', 'atDoor', choice.id);
+      this.inBed(door, true); // the old HQ's doors have no countdown
       setWaiting(true);
+      countedDown = true;
       launch();
       return true;
     },

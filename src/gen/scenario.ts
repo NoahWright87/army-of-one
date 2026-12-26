@@ -148,7 +148,7 @@ export function scenarioContent(block: BlockDef, id: string, nameKey = 'scenario
     spawnPoints: [
       ...spawns.map((s) => ({
         id: s.id,
-        nameKey: 'scenario.spawn',
+        nameKey: s.name ?? 'scenario.spawn',
         position: { x: s.at[0] * cs, y: s.at[1] * cs },
         ...spawnWay(s, cs),
         kind: 'initial' as const,

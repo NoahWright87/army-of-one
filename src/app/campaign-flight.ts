@@ -1,9 +1,24 @@
-import { BLOCK_TUNING, CAMPAIGN_CAMERA } from '../content/tuning';
-import { worldLevelOrigin } from '../gen/region';
-import type { WorldLevel } from '../gen/world';
-import type { Vec2 } from '../sim/core/vec';
-import type { CampaignView } from '../ui/campaign/campaign-view';
+import { CAMPAIGN_CAMERA } from '../content/tuning';
 import type { BattleProjection } from './campaign-frame';
+
+/** A board picture to fly over: `rect` is where it sits on screen (CSS pixels). */
+export interface FlightBoard {
+  annotated: HTMLCanvasElement;
+  terrain: HTMLCanvasElement;
+  rect: DOMRect;
+}
+
+/** Where the battle's map lies on the board, in the board's CSS pixels. */
+export interface FlightTarget {
+  /** Board position of the map's world (0, 0). */
+  originX: number;
+  originY: number;
+  /** World units per board pixel. */
+  worldPerPx: number;
+  /** Board position to aim at until the battle's first frame says where its camera is. */
+  estimateX: number;
+  estimateY: number;
+}
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => n * n * (3 - 2 * n);
@@ -29,12 +44,12 @@ export function animate(element: HTMLElement, frames: Keyframe[], duration: numb
 
 export class CampaignFlight {
   private readonly layer = document.createElement('div');
-  private readonly board: ReturnType<CampaignView['captureBoard']>;
+  private readonly board: FlightBoard;
   private removed = false;
   private projection: BattleProjection | null = null;
 
-  constructor(view: CampaignView, host: HTMLElement) {
-    this.board = view.captureBoard();
+  constructor(board: FlightBoard, host: HTMLElement) {
+    this.board = board;
     const { terrain, annotated, rect } = this.board;
     this.layer.style.cssText =
       'position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none;background:#0d1014';
@@ -54,23 +69,16 @@ export class CampaignFlight {
    * Both renderers share one camera. The high-detail patch is the battle's already rendered
    * viewport, registered to the same world coordinates at every step of the flight.
    */
-  move(
-    level: WorldLevel,
-    battle: HTMLIFrameElement,
-    entering: boolean,
-    entry?: Vec2,
-  ): Promise<void> {
-    const { terrain, annotated, rect, px, pad } = this.board;
-    const origin = worldLevelOrigin(level);
-    const estimatedScale = BLOCK_TUNING.cellSize / px;
-    const originX = pad + origin.x * px;
-    const originY = pad + origin.y * px;
+  move(target: FlightTarget, battle: HTMLIFrameElement, entering: boolean): Promise<void> {
+    const { terrain, annotated, rect } = this.board;
+    const estimatedScale = target.worldPerPx;
+    const { originX, originY } = target;
     const centerX = innerWidth / 2;
     const centerY = innerHeight / 2;
     const fromX = centerX - rect.left;
     const fromY = centerY - rect.top;
-    const estimatedX = pad + (entry?.x ?? level.box.x + level.box.w / 2) * px;
-    const estimatedY = pad + (entry?.y ?? level.box.y + level.box.h / 2) * px;
+    const estimatedX = target.estimateX;
+    const estimatedY = target.estimateY;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const duration = Math.max(
       CAMPAIGN_CAMERA.minFlightMs,

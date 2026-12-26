@@ -39,6 +39,8 @@ export interface SignContent {
   /** Speech markup. */
   text: string;
   buttons?: readonly SignButton[];
+  /** Tabs side by side across the top of the frame; the one that's `on` is lit. Tab cycles them. */
+  tabs?: readonly (SignButton & { on: boolean })[];
 }
 
 export interface SignpostOptions {
@@ -58,7 +60,7 @@ interface Sign {
   frameH: number;
   glyphs: { txt: Phaser.GameObjects.Text; x: number; y: number; effects: string[] }[];
   /** Each button's top-left in the frame (px). */
-  buttons: { el: HTMLButtonElement; x: number; y: number }[];
+  buttons: { el: HTMLButtonElement; x: number; y: number; w?: number; tab?: boolean }[];
   /** Button area width and left edge (frame-local px). */
   btnX: number;
   btnW: number;
@@ -73,6 +75,8 @@ const css = `
   touch-action: manipulation; }
 .aoo-signbtns button:hover { background: #56623a; border-color: #ffd34d; }
 .aoo-signbtns button .k { color: #ffd34d; margin-right: 6px; }
+.aoo-signbtns button.tab { text-align: center; background: #2a2f1c; color: #b9b39a; border-color: #6d6850; }
+.aoo-signbtns button.tab.on { background: #c9a64a; color: #1c1a10; border-color: #ffd34d; }
 `;
 
 export class SignpostLayer {
@@ -223,7 +227,7 @@ export class SignpostLayer {
       if (!show) continue;
       b.el.style.left = `${cx + (b.x - s.frameW / 2) * k}px`;
       b.el.style.top = `${cy + (b.y - s.frameH / 2) * k}px`;
-      b.el.style.width = `${s.btnW * k}px`;
+      b.el.style.width = `${(b.w ?? s.btnW) * k}px`;
       b.el.style.height = `${BTN_H * k}px`;
     }
   }
@@ -233,10 +237,21 @@ export class SignpostLayer {
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const open = this.signs.find((s) => s.state.phase === 'open' && s.buttons.length);
     if (!open) return;
+    if (e.key === 'Tab') {
+      const tabs = open.buttons.filter((b) => b.tab);
+      const at = tabs.findIndex((b) => b.el.classList.contains('on'));
+      const next = tabs[(at + 1) % tabs.length];
+      if (next) {
+        e.preventDefault();
+        next.el.click();
+      }
+      return;
+    }
+    const plain = open.buttons.filter((b) => !b.tab);
     let i = -1;
     if (/^[1-9]$/.test(e.key)) i = Number(e.key) - 1;
     else if (e.key === 'e' || e.key === 'E' || e.key === 'Enter') i = 0;
-    const b = open.buttons[i];
+    const b = plain[i];
     if (!b) return;
     e.preventDefault();
     b.el.click();
@@ -325,7 +340,9 @@ export class SignpostLayer {
     const rows = Math.ceil(buttons.length / cols);
     const tw = Math.max(maxX - minX, buttons.length ? BTN_MIN_W * cols + BTN_GAP * (cols - 1) : 0);
     const th = -minY;
-    const btnBlock = buttons.length ? rows * (BTN_H + BTN_GAP) + BTN_GAP : 0;
+    const tabs = content.tabs ?? [];
+    const tabBlock = tabs.length ? BTN_H + BTN_GAP * 2 : 0;
+    const btnBlock = (buttons.length ? rows * (BTN_H + BTN_GAP) + BTN_GAP : 0) + tabBlock;
     const w = Math.max(style.slice * 2 + 8, tw + style.padX * 2);
     const h = Math.max(style.slice * 2, th + btnBlock + style.padY * 2);
     const box = this.scene.add.nineslice(
@@ -343,7 +360,7 @@ export class SignpostLayer {
     const c = this.scene.add.container(0, 0, [box]).setDepth(DEPTH.signs);
     s.glyphs = [];
     // Text at the top of the frame, buttons under it.
-    const textTop = -h / 2 + style.padY;
+    const textTop = -h / 2 + style.padY + tabBlock;
     made.forEach((txt, i) => {
       if (!txt) return;
       const x = placed[i]!.x - (minX + maxX) / 2;
@@ -354,6 +371,30 @@ export class SignpostLayer {
     });
     s.btnX = style.padX;
     s.btnW = (w - style.padX * 2 - BTN_GAP * (cols - 1)) / cols;
+    const makeTab = (b: SignButton & { on: boolean }, i: number) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = b.on ? 'tab on' : 'tab';
+      el.textContent = b.label;
+      el.style.display = 'none';
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        this.pressing = true;
+        b.run();
+      });
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.detail === 0) b.run();
+      });
+      el.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse') this.hovering.add(el);
+      });
+      el.addEventListener('pointerleave', () => this.hovering.delete(el));
+      this.btnRoot.appendChild(el);
+      const tw = (w - style.padX * 2 - BTN_GAP * (tabs.length - 1)) / tabs.length;
+      return { el, x: style.padX + i * (tw + BTN_GAP), y: style.padY, w: tw, tab: true };
+    };
     s.buttons = buttons.map((b, i) => {
       const el = document.createElement('button');
       el.type = 'button';
@@ -389,9 +430,10 @@ export class SignpostLayer {
       return {
         el,
         x: s.btnX + col * (s.btnW + BTN_GAP),
-        y: style.padY + th + BTN_GAP + row * (BTN_H + BTN_GAP),
+        y: style.padY + tabBlock + th + BTN_GAP + row * (BTN_H + BTN_GAP),
       };
     });
+    s.buttons = [...tabs.map(makeTab), ...s.buttons];
     s.frame = c;
     s.frameW = w;
     s.frameH = h;
