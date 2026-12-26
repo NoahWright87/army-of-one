@@ -1,30 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { ASSET_MANIFEST } from '../../content/assets';
-import { MINIATURE_ATLAS } from '../../content/miniature-atlas';
-import { missingStartupImages, STARTUP_IMAGES } from './startup-assets';
+import { MISSION_03 } from '../../content/maps/mission-03';
+import { missingStartupImages, RUBBLE_IMAGES, startupImages } from './startup-assets';
 
 describe('visual startup requirements', () => {
-  it('loads contact shadows while deferring painted figures and excluding DOM art/audio', () => {
-    const keys = new Set(STARTUP_IMAGES.map((a) => a.key));
-    expect(keys.has(MINIATURE_ATLAS.key)).toBe(false);
-    for (const asset of ASSET_MANIFEST) {
-      if (asset.key.startsWith('mini_')) {
-        expect(keys.has(asset.key)).toBe(asset.key.startsWith('mini_shadow_'));
-      } else {
-        expect(keys.has(asset.key)).toBe(asset.kind === 'image' && !asset.key.startsWith('ui_'));
-      }
-    }
+  it('loads shadows and defers optional art', () => {
+    const keys = startupImages();
+    expect(keys).toContain('mini_shadow_infantry');
+    expect(keys).not.toContain('mini_atlas');
+    expect(keys.some((key) => key.startsWith('ui_'))).toBe(false);
+    expect(RUBBLE_IMAGES).toContain('rubble_metal');
+    expect(keys).not.toContain('rubble_metal');
   });
 
-  it('still requests rubble art and starts when that art fails to load', () => {
-    expect(STARTUP_IMAGES.some((asset) => asset.key === 'rubble_metal')).toBe(true);
-    expect(missingStartupImages((key) => !key.startsWith('rubble_'))).toEqual([]);
+  it('includes map props from scenery, cover, objectives, and prop pictures', () => {
+    const rect = { x: 0, y: 0, w: 10, h: 10 };
+    const keys = startupImages({
+      ...MISSION_03,
+      scenery: [{ image: 'prop_armchair', rect }],
+      cover: [{ id: 'cover', material: 'furniture', prop: 'bed', rect }],
+      objectives: [{ id: 'target', position: { x: 0, y: 0 }, prop: 'desk' }],
+      props: [{ prop: 'sofa', rect, facing: 0 }],
+    });
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'prop_armchair',
+        'prop_bed',
+        'prop_desk',
+        'prop_sofa',
+        'prop_tree_canopy',
+      ]),
+    );
+    expect(keys).not.toContain('prop_fridge');
+    expect(startupImages()).toContain('prop_fridge');
   });
 
-  it('reports missing decoded textures even if there was no network error', () => {
-    expect(
-      missingStartupImages((key) => key !== 'mini_shadow_infantry' && key !== 'terrain_grass'),
-    ).toEqual(expect.arrayContaining(['mini_shadow_infantry', 'terrain_grass']));
-    expect(missingStartupImages(() => true)).toEqual([]);
+  it('reports requested textures missing from the cache', () => {
+    expect(missingStartupImages(['terrain_grass'], () => false)).toEqual(['terrain_grass']);
+    expect(missingStartupImages(['terrain_grass'], () => true)).toEqual([]);
   });
 });

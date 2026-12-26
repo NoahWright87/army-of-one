@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { ASSET_MANIFEST } from '../../content/assets';
-import { STARTUP_IMAGES, missingStartupImages } from '../assets/startup-assets';
+import { ASSET_MANIFEST, imageAsset, type ImageKey } from '../../content/assets';
+import { RUBBLE_IMAGES, missingStartupImages, startupImages } from '../assets/startup-assets';
 import { runtimePhase, watchForStall } from '../../app/runtime-errors';
 import { assetUrl } from '../assets/asset-urls';
 import { IMPACT_SHEET, impactAnimationKey, impactFrames } from '../../content/combat-art';
@@ -27,6 +27,8 @@ export class PreloadScene extends Phaser.Scene {
       throw error;
     },
     private readonly onProgress?: (done: number, total: number) => void,
+    private readonly images: readonly ImageKey[] = startupImages(),
+    private readonly warm?: (textures: Phaser.Textures.TextureManager) => void,
   ) {
     super('preload');
   }
@@ -42,21 +44,21 @@ export class PreloadScene extends Phaser.Scene {
     this.load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => {
       this.deadline?.progress();
       runtimePhase(`loaded image: ${key}`);
-      this.onProgress?.(++this.completed, STARTUP_IMAGES.length);
+      this.onProgress?.(++this.completed, this.images.length);
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.deadline?.stop());
-    this.onProgress?.(0, STARTUP_IMAGES.length);
-    for (const a of STARTUP_IMAGES) {
-      if (a.kind === 'image') {
-        if (a.sheet) this.load.spritesheet(a.key, assetUrl(a.key), a.sheet);
-        else this.load.image(a.key, assetUrl(a.key));
-      }
+    this.onProgress?.(0, this.images.length);
+    for (const key of this.images) {
+      const { sheet } = imageAsset(key);
+      if (sheet) this.load.spritesheet(key, assetUrl(key), sheet);
+      else this.load.image(key, assetUrl(key));
     }
+    this.warm?.(this.textures);
   }
 
   create(): void {
     this.deadline?.stop();
-    const missing = missingStartupImages((key) => this.textures.exists(key));
+    const missing = missingStartupImages(this.images, (key) => this.textures.exists(key));
     if (missing.length) {
       this.onFailure(
         new Error(
@@ -91,19 +93,22 @@ export class PreloadScene extends Phaser.Scene {
           });
       }
     }
-    // Audio decode (including mobile browser permission/suspension) must never gate a battle.
-    this.scene.launch('audio-preload');
+    // Optional rubble and audio decode run in the background.
+    this.scene.launch('background-preload');
     if (this.next) this.scene.start(this.next);
     this.onReady?.();
   }
 }
 
-export class AudioPreloadScene extends Phaser.Scene {
+export class BackgroundPreloadScene extends Phaser.Scene {
   constructor() {
-    super('audio-preload');
+    super('background-preload');
   }
 
   preload(): void {
+    for (const key of RUBBLE_IMAGES) {
+      if (!this.textures.exists(key)) this.load.image(key, assetUrl(key));
+    }
     for (const asset of ASSET_MANIFEST) {
       if (asset.kind === 'sound') this.load.audio(asset.key, assetUrl(asset.key));
     }

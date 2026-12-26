@@ -36,12 +36,13 @@
  *    6160 └──────┴─┴──────────────────────────────────────────────────────────┘
  *   The range zig-zags east, north, west, north: the map is 2200 wide down here, 1400 above.
  */
+import { BASIC_TRAINING_ID } from '../basic-training-id';
 import type { CoverDef, MapDef, Rect } from '../../sim/world/map';
 import { borderWalls } from '../../sim/world/map';
 import type { SignDef } from '../sign-styles';
 import type { Vec2 } from '../../sim/core/vec';
 
-export const BASIC_TRAINING_ID = 'basic-training';
+export { BASIC_TRAINING_ID } from '../basic-training-id';
 export const BT_W = 2200;
 export const BT_H = 6200;
 /** The northern rooms' east edge (the range below them is wider). */

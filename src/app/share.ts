@@ -8,13 +8,14 @@
  * version. Links point at this build's own permanent address (Netlify's per-deploy URL, injected
  * at build time as `__AOO_DEPLOY_URL__`), so a balance patch never breaks an old link.
  */
+import { SHARE_HASH } from './share-route';
 import type { DeepPartial, Tuning } from '../content/tuning';
 import type { MissionId, MissionState } from '../contracts/mission';
 import { loadMission, MissionSaver } from '../persistence/mission-store';
 import { MemoryStore } from '../persistence/storage';
 
 export const SHARE_VERSION = 1;
-export const SHARE_HASH = 'replay';
+export { packedFromHash, SHARE_HASH } from './share-route';
 
 /** What a link carries. */
 export interface SharedRun {
@@ -83,11 +84,6 @@ export function shareUrl(packed: string): string {
 }
 
 /** The packed run in `hash` (`#replay=…`), or null. */
-export function packedFromHash(hash: string): string | null {
-  const m = new RegExp(`^#${SHARE_HASH}=([A-Za-z0-9_-]+)$`).exec(hash);
-  return m ? m[1]! : null;
-}
-
 /**
  * Hands a link to the player: the phone's share sheet when there is one, else the clipboard.
  * Returns how it went (for a short confirmation).

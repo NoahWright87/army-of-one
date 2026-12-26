@@ -90,16 +90,20 @@ function pageUrl(params: Record<string, string>, hash = ''): string {
   return u.toString();
 }
 
+/** The saved class or vehicle with the loadout it has now. */
+function currentHubRole(id: unknown) {
+  const key = rosterKey(isRoleId(id) ? id : undefined);
+  return rosterOf(readLoadouts()).find((r) => rosterKey(r) === key)!;
+}
+
+export function hubRole() {
+  return currentHubRole(storage()?.getItem(ROLE_KEY));
+}
+
 export function startHub(deps: HubDeps): void {
   let skirmish: { id: string; label: string } | null = null;
   let campaign: 'continue' | 'new' | null = null;
-  const savedRole = storage()?.getItem(ROLE_KEY);
-  /** (PHASE27) The class (or vehicle) you were, with the loadout it has now. */
-  const asNow = (id: unknown) => {
-    const key = rosterKey(isRoleId(id) ? id : undefined);
-    return rosterOf(readLoadouts()).find((r) => rosterKey(r) === key)!;
-  };
-  const role = asNow(savedRole);
+  const role = hubRole();
 
   const leave = (id: HubExitId) => {
     if (party?.arrive(id)) return;
@@ -202,7 +206,7 @@ export function startHub(deps: HubDeps): void {
           onChange: writeLoadouts,
           onClose: () => {
             if (locked) return;
-            driver.setRole(asNow(driver.roleId));
+            driver.setRole(currentHubRole(driver.roleId));
             setTimeout(() => signs?.rebuild(), 50);
           },
         }),
