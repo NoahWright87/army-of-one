@@ -243,13 +243,6 @@
       "prop": "tree_trunk"
     },
     {
-      "id": "tree_canopy-1",
-      "priority": 0,
-      "kind": "prop",
-      "rect": [3.5, 0, 3.5, 3.5],
-      "image": "prop_tree_canopy"
-    },
-    {
       "id": "flag_pole-1",
       "priority": 0,
       "kind": "prop",

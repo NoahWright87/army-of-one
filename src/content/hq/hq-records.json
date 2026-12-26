@@ -190,13 +190,6 @@
       "prop": "tree_trunk"
     },
     {
-      "id": "tree_canopy-1",
-      "priority": 0,
-      "kind": "prop",
-      "rect": [6.5, 12.5, 3.5, 3.5],
-      "image": "prop_tree_canopy"
-    },
-    {
       "id": "film_chairs-1",
       "priority": 0,
       "kind": "cover",

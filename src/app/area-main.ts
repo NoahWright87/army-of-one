@@ -354,10 +354,10 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
       case 'missions': {
         const done = pickedText();
         if (done) return { text: done };
-        const tabs: SignButton[] = (['missions', 'campaign'] as const).map((t) => {
-          const name = str(t === 'missions' ? 'hq.tab.missions' : 'hq.tab.campaign');
+        const tabs = (['missions', 'campaign'] as const).map((t) => {
           return {
-            label: t === tableTab ? str('hq.tab.on', { tab: name }) : name,
+            label: str(t === 'missions' ? 'hq.tab.missions' : 'hq.tab.campaign'),
+            on: t === tableTab,
             run: () => {
               tableTab = t;
               signs?.rebuild();
@@ -368,8 +368,8 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
         if (tableTab === 'missions') {
           return {
             text: str('station.table.missions'),
+            tabs,
             buttons: [
-              ...tabs,
               ...MISSIONS.map((m) => ({
                 label: strDynamic(m.nameKey),
                 run: () => pickMission(m.id, strDynamic(m.nameKey)),
@@ -385,8 +385,8 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
         const on = readCampaign() !== null;
         return {
           text: str(on ? 'hub.sign.campaignOn' : 'hub.sign.campaignNew'),
+          tabs,
           buttons: [
-            ...tabs,
             ...(on
               ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
               : []),

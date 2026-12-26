@@ -1787,9 +1787,8 @@ export const STRINGS = {
   'station.comms.offline': 'COMMS\n[small]The lines are down in this build[/]',
   'station.banner': 'Orders board',
   'hq.btn.comms': 'Host or join a room',
-  'hq.tab.missions': 'Missions',
-  'hq.tab.campaign': 'Campaign',
-  'hq.tab.on': '▸ {tab}',
+  'hq.tab.missions': 'MISSIONS',
+  'hq.tab.campaign': 'CAMPAIGN',
   'station.table.missions':
     'MISSIONS\n[small]Pick one. The door opens and the truck takes you there.[/]',
   'hq.banner.none': 'AWAITING ORDERS',
