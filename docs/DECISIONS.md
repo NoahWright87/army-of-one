@@ -1530,11 +1530,12 @@ drag, one button for reload and swap, a busy screen.
   spreads through trees and buildings.") Trees catch fire and burn down (`tuning.fire.cover.tree`),
   in every battle; bushes, picket fences, crates and furniture already did. Brick walls still don't.
 - **[D269] Basic training is a new course, drawn in the scenario editor.** (Owner, 2026-12.) A road
-  in from the east, a lever, a shooting range, flags, a trench under machine guns, stepping out,
-  Demolitions against a bunker, close quarters (Support), then a Molotov and a machine gun (Heavy).
+  in from the east, a lever, a shooting range, flags, a walk through a trench under machine guns, a hallway with two machine guns
+  at the end (Support's shield in front, then Infantry's grenade), a Molotov and a machine gun of your own
+  (Heavy), then a big bunker (Demolitions, last, so rockets can't skip the shield lesson).
   Only starter gear, always. Running past Sarge skips the basics. The layout, what opens each door
   and every line Sarge says are one scenario file the owner can edit (`boot-camp`). No step-out
-  button here: the UI overhaul is separate.
+  button here: the UI overhaul is separate; a hand points at the pause button, then at Step out.
 
 ## Platform & process
 

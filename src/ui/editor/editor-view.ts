@@ -937,19 +937,20 @@ export class EditorView {
           (v) =>
             set({
               on: v as CueMoment,
-              ...(v === 'event' || v === 'spray' ? {} : { of: undefined }),
+              ...(['event', 'spray', 'shoot'].includes(v) ? {} : { of: undefined }),
             }),
         ),
       ),
     );
-    if (it.on === 'event' || it.on === 'spray')
+    const firing = it.on === 'spray' || it.on === 'shoot';
+    if (it.on === 'event' || firing)
       box.append(
         field(
-          str(it.on === 'spray' ? 'editor.cue.after' : 'editor.cue.of'),
+          str(firing ? 'editor.cue.after' : 'editor.cue.of'),
           select([none, ...refs()], it.of ?? '', (v) => set({ of: v || undefined })),
         ),
       );
-    if (it.on === 'stay' || it.on === 'spray')
+    if (it.on === 'stay' || firing)
       box.append(
         this.optionalNumber('editor.cue.seconds', it.seconds, (seconds) => set({ seconds })),
       );
@@ -1000,6 +1001,14 @@ export class EditorView {
       field(
         str('editor.cue.light'),
         select([none, ...refs()], it.light ?? '', (v) => set({ light: v || undefined })),
+      ),
+      field(
+        str('editor.cue.as'),
+        select(
+          [none, ...CLASSES.map((c): [string, string] => [c.id, str(c.nameKey)])],
+          it.as ?? '',
+          (v) => set({ as: (v || undefined) as typeof it.as }),
+        ),
       ),
       field(
         str('editor.cue.offer'),

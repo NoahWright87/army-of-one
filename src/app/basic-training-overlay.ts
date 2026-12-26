@@ -101,7 +101,7 @@ export function courseOverlay(
     height: map.height,
     signs: [],
     paint: coursePaint(map),
-    shown: (p) => director.lit((p as Paint & { cue: CourseCue }).cue),
+    shown: (p) => director.painted((p as Paint & { cue: CourseCue }).cue),
     onFrame: () => beacons.splice(0, beacons.length, ...courseBeacons(director, map)),
     chevrons: () => {
       const c = director.lead;
@@ -126,7 +126,7 @@ export function courseBeacons(director: CourseDirector, map: MapDef): Beacon[] {
   const lead = director.lead;
   return [
     ...coursePaint(map)
-      .filter((p) => director.lit(p.cue))
+      .filter((p) => director.painted(p.cue))
       .map((p) => ({ from: { x: p.x, y: p.y + 25 }, width: 250 })),
     ...director.lights.map((from) => ({ from, width: LIGHT_WIDTH })),
     ...(lead?.arrows && lead.stand ? [{ from: middle(lead.rect), to: lead.stand, width: 80 }] : []),

@@ -89,6 +89,64 @@ describe('course director', () => {
     expect(says({ ...down, ...shot }, 9000)).toEqual(['2']);
   });
 
+  it('gets angrier the longer you keep shooting, and never calms back down', () => {
+    const d = course([cue('stop', 'shoot', { say: ['1', '2', '3'], seconds: 2 })]);
+    d.startLife('S1', view(50), 0);
+    const steady = { soldiers: [{ ...view(50).soldiers[0]!, steady: true }] };
+    const shot = { ...event({ kind: 'shotFired', by: 'S1' }), ...steady } as Partial<WorldView>;
+    expect(d.step(view(50), 500)).toEqual([]);
+    const says = [1, 2, 3, 4, 5, 6, 7].flatMap((s) => d.step(view(50, shot), s * 1000));
+    expect(says.map((s) => s.text)).toEqual(['1', '2', '3', '2']);
+  });
+
+  it('suggests the other class each time you die, and only talks to the class it is for', () => {
+    const infantry = kitId(startLoadout('infantry'));
+    const support = kitId(startLoadout('support'));
+    const d = course([
+      cue('rifle', 'die', { as: 'infantry', offer: 'support', until: 'g' }),
+      cue('shield', 'die', { as: 'support', offer: 'infantry', until: 'g' }),
+      cue('rifle-back', 'respawn', { as: 'infantry', until: 'g' }),
+    ]);
+    const live = (id: string, roleId: string, more: object = {}) =>
+      view(50, { soldiers: [{ ...view(50).soldiers[0]!, id, roleId }], ...more } as never);
+    const die = (id: string, role: string) => {
+      d.startLife(id, live(id, role), 0);
+      const words = said(d.step(live(id, role, event({ kind: 'soldierDied', id })), 1));
+      const hint = d.respawnHint([])!;
+      d.enterRespawn(hint);
+      words.push(...said(d.respawnSays()));
+      d.leaveRespawn();
+      return [words, (hint as { role?: string }).role];
+    };
+    expect(die('S1', infantry)).toEqual([['rifle', 'rifle-back'], support]);
+    expect(die('S2', support)).toEqual([['shield'], infantry]);
+    expect(die('S3', infantry)).toEqual([['rifle', 'rifle-back'], support]);
+    const open = { gates: [{ id: 'g', open: true }] };
+    d.startLife('S4', live('S4', support, open), 0);
+    const dead = { ...open, ...event({ kind: 'soldierDied', id: 'S4' }) };
+    expect(d.step(live('S4', support, dead), 1)).toEqual([]);
+  });
+
+  it('points at stepping out until you come back as what he asked for', () => {
+    const d = course([
+      cue('out', 'event', { of: 'g', paint: 'stepOut', offer: 'demolitions', until: 't' }),
+    ]);
+    const as = (id: string, c: 'infantry' | 'demolitions', more: object = {}) =>
+      view(50, {
+        soldiers: [{ ...view(50).soldiers[0]!, id, roleId: kitId(startLoadout(c)) }],
+        ...more,
+      } as never);
+    d.startLife('S1', as('S1', 'infantry'), 0);
+    expect(d.stepOutNow).toBe(false);
+    d.step(as('S1', 'infantry', event({ kind: 'gateChanged', id: 'g', open: true })), 1);
+    expect(d.stepOutNow).toBe(true);
+    d.enterRespawn(null);
+    expect(d.stepOutNow).toBe(false);
+    d.leaveRespawn();
+    d.startLife('S2', as('S2', 'demolitions'), 2);
+    expect(d.stepOutNow).toBe(false);
+  });
+
   it('lights a target from when he gets to it until it is down', () => {
     const map = {
       ...BOOT_CAMP,
@@ -148,16 +206,16 @@ describe('boot camp’s document', () => {
     const m = new EditorModel(BOOT_CAMP_DOC);
     m.renameItem('bunker', 'big-one');
     m.renameItem('flag-yard', 'flag-1');
-    m.renameGroup('cq', 'house-guards');
+    m.renameGroup('hall-1', 'house-guards');
     const item = (id: string) => m.item(id) as Extract<BlockItem, { kind: 'gate' | 'cue' }>;
-    expect(item('door-house')).toMatchObject({ opens: { ids: ['big-one'] } });
-    expect(item('bunker-wait')).toMatchObject({ until: 'big-one' });
+    expect(item('door-end')).toMatchObject({ opens: { ids: ['big-one'] } });
+    expect(item('big-wait')).toMatchObject({ until: 'big-one' });
     expect(item('door-trench')).toMatchObject({ opens: { ids: ['flag-1'] } });
     expect(item('yard-done')).toMatchObject({ of: 'flag-1' });
-    expect(item('door-field')).toMatchObject({ opens: { ids: ['house-guards'] } });
+    expect(item('door-field')).toMatchObject({ opens: { ids: ['house-guards', 'hall-2'] } });
     expect(validateBlock(m.block)).toEqual([]);
     m.deleteItem('big-one');
-    expect(validateBlock(m.block).map((p) => p.itemId)).toContain('door-house');
+    expect(validateBlock(m.block).map((p) => p.itemId)).toContain('door-end');
   });
 
   it('refuses a cue or gate rule that isn’t one', () => {

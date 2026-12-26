@@ -1352,6 +1352,8 @@ export const STRINGS = {
   'editor.cue.on.respawn': 'Picking a spawn after this area',
   'editor.cue.on.event': 'Something happens',
   'editor.cue.on.spray': 'You fire without bracing',
+  'editor.cue.on.shoot': 'You fire at all (he gets angrier line by line)',
+  'editor.cue.as': 'Only if you are this class',
   'editor.cue.after': 'Only after this is taken, opened or destroyed',
   'editor.cue.light': 'Lights this up in the dark, until it is done',
   'editor.squad.hold': 'Stay at their posts',

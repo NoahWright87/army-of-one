@@ -49,6 +49,7 @@ import { BASIC_TRAINING, BASIC_TRAINING_ID } from '../content/maps/basic-trainin
 import { applyGateDelays, applyStation, btStation } from '../content/maps/basic-training-stations';
 import { loadScript } from './sarge-script-store';
 import { Coach, firstVisible, type CoachStep } from '../ui/coach/coach';
+import { pointAt } from '../ui/coach/pointer';
 import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
 import { withRoster } from './loadout-storage';
@@ -447,6 +448,14 @@ const notice = new Notice(uiRoot);
 const title = new TitleScreen(uiRoot);
 /** (PHASE18) Points at the one control that matters (basic training's respawn hints). */
 const coach = new Coach(uiRoot);
+// Told to step out: a hand on the pause button, then on the card's Step out.
+if (course) {
+  pointAt(uiRoot, () =>
+    course.stepOutNow
+      ? firstVisible(uiRoot, '.aoo-pause [data-action="stepOut"]', '.aoo-pausebtn')
+      : null,
+  );
+}
 
 /**
  * (PHASE19) The coach's steps for a basic-training hint in the respawn view: the chevron to

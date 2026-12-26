@@ -144,7 +144,7 @@ export type BlockItem =
 
 export type CueFields = Pick<
   CourseCue,
-  'on' | 'of' | 'seconds' | 'say' | 'until' | 'arrows' | 'paint' | 'light' | 'offer'
+  'on' | 'of' | 'seconds' | 'say' | 'until' | 'arrows' | 'paint' | 'light' | 'as' | 'offer'
 >;
 export const CUE_MOMENTS: readonly CueMoment[] = [
   'enter',
@@ -154,6 +154,7 @@ export const CUE_MOMENTS: readonly CueMoment[] = [
   'respawn',
   'event',
   'spray',
+  'shoot',
 ];
 export const CUE_PAINTS = [
   'move',
@@ -568,6 +569,7 @@ function validCourseItem(i: BlockItem): boolean {
     optional(i.stand, (v) => validTuple(v, 2)) &&
     optional(i.arrows, (v) => v === 'walk' || v === 'sprint') &&
     optional(i.paint, (v) => (CUE_PAINTS as readonly unknown[]).includes(v)) &&
+    optional(i.as, (v) => CLASSES.some((c) => c.id === (v as ClassId))) &&
     optional(i.offer, (v) => CLASSES.some((c) => c.id === (v as ClassId)))
   );
 }
@@ -608,7 +610,8 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
       return (
         (it.on === 'event'
           ? cueRef(block, it.of)
-          : it.of === undefined || (it.on === 'spray' && cueRef(block, it.of))) &&
+          : it.of === undefined ||
+            ((it.on === 'spray' || it.on === 'shoot') && cueRef(block, it.of))) &&
         (it.until === undefined || cueRef(block, it.until)) &&
         (it.light === undefined || cueRef(block, it.light))
       );

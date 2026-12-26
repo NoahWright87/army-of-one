@@ -5,8 +5,8 @@
  *
  * Running past him skips what he was saying: walking into the next cue's area cuts him off.
  */
-import type { RoleId, SpawnOption } from '../contracts/mission';
-import { kitId, startLoadout } from '../content/loadouts';
+import type { ClassId, RoleId, SpawnOption } from '../contracts/mission';
+import { kitId, parseKit, startLoadout } from '../content/loadouts';
 import { DEFAULT_SARGE_SCRIPT } from '../content/sarge-script';
 import type { WorldView } from '../sim/view';
 import type { CourseCue, MapDef, Rect } from '../sim/world/map';
@@ -17,7 +17,7 @@ const inRect = (r: Rect, p: { x: number; y: number }) =>
 
 /** Seconds between a `stay` cue's lines when it doesn't say. */
 const STAY_SECONDS = 4; // TUNE
-/** Seconds before a `spray` cue tells you off again when it doesn't say. */
+/** Seconds before a `spray` or `shoot` cue tells you off again when it doesn't say. */
 const SPRAY_SECONDS = 5; // TUNE
 
 export class CourseDirector {
@@ -30,6 +30,9 @@ export class CourseDirector {
   /** A class just offered: suggested until you deploy it. */
   private offered: RoleId | null = null;
   private liveId: string | null = null;
+  /** The class you are, or were until just now. */
+  private liveClass: ClassId | null = null;
+  private alive = false;
   private readonly diedIds = new Set<string>();
   private readonly resumed = new Set<string>();
   /** Cues whose area your soldier is (or, between lives, ended) in, and since when. */
@@ -57,6 +60,18 @@ export class CourseDirector {
     return this.reached.has(c.id) && !this.over.has(c.id);
   }
 
+  /** Its controls on the floor: not `stepOut` for the class you already came back as. */
+  painted(c: CourseCue): boolean {
+    return this.lit(c) && !(c.paint === 'stepOut' && c.offer && c.offer === this.liveClass);
+  }
+
+  /** He's telling you to step out: point at the way to do it. */
+  get stepOutNow(): boolean {
+    return (
+      this.alive && !this.respawn && this.cues.some((c) => c.paint === 'stepOut' && this.painted(c))
+    );
+  }
+
   /** What his cues light up now: things to see through the fog. */
   get lights(): { x: number; y: number }[] {
     return this.cues.flatMap((c) => {
@@ -82,8 +97,10 @@ export class CourseDirector {
     this.liveId = liveId;
     this.inside.clear();
     this.standing = null;
+    const role = view.soldiers.find((s) => s.id === liveId)?.roleId;
+    this.liveClass = (role && parseKit(role)?.classId) || null;
     // Missed the new class? It's suggested again next time.
-    if (view.soldiers.find((s) => s.id === liveId)?.roleId === this.offered) this.offered = null;
+    if (role === this.offered) this.offered = null;
     return this.walk(view, nowMs);
   }
 
@@ -101,6 +118,7 @@ export class CourseDirector {
       else if (e.kind === 'objectiveDestroyed') out.push(...this.event(e.id));
     }
     if (died) {
+      this.alive = false;
       for (const c of this.cues) {
         if (c.on === 'die' && this.inside.has(c.id)) out.push(...this.fire(c, true));
       }
@@ -112,21 +130,21 @@ export class CourseDirector {
   /** Where the live soldier is: cues walked into, stayed in, and hurt in. */
   private walk(view: WorldView, nowMs: number): BtSay[] {
     const me = view.soldiers.find((s) => s.id === this.liveId);
+    this.alive = !!me?.alive;
     if (!me?.alive) return [];
     if (this.standing?.until && done(view, this.standing.until)) this.standing = null;
     for (const c of this.cues)
       if ([c.until, c.light].some((id) => id && done(view, id))) this.over.add(c.id);
-    const sprayed =
-      !me.steady && view.events.some((e) => e.kind === 'shotFired' && e.by === this.liveId);
+    const fired = view.events.some((e) => e.kind === 'shotFired' && e.by === this.liveId);
     const out: BtSay[] = [];
     for (const c of this.cues) {
       const was = this.inside.has(c.id);
-      if (!inRect(c.rect, me)) {
+      const over = !!c.until && done(view, c.until);
+      if (over || !inRect(c.rect, me) || (c.as && c.as !== this.liveClass)) {
         this.inside.delete(c.id);
         continue;
       }
       if (!was) this.inside.set(c.id, nowMs);
-      if (c.until && done(view, c.until)) continue;
       switch (c.on) {
         case 'enter':
           if (!was) out.push(...this.fire(c, true));
@@ -147,16 +165,21 @@ export class CourseDirector {
           this.lastTalkMs = nowMs;
           break;
         }
-        case 'spray': {
+        case 'spray':
+        case 'shoot': {
           const last = this.sprayedAt.get(c.id) ?? -Infinity;
-          if (!sprayed || nowMs - last < (c.seconds ?? SPRAY_SECONDS) * 1000) break;
+          if (!fired || (c.on === 'spray' && me.steady)) break;
+          if (nowMs - last < (c.seconds ?? SPRAY_SECONDS) * 1000) break;
           if (c.of && !done(view, c.of)) break;
           this.sprayedAt.set(c.id, nowMs);
           this.reached.add(c.id);
           this.stand(c);
           const n = this.turn.get(c.id) ?? 0;
           this.turn.set(c.id, n + 1);
-          if (c.say.length) out.push({ id: c.id, text: c.say[n % c.say.length]!, urgent: true });
+          // Once he's lost his temper he doesn't start over politely.
+          const len = c.say.length;
+          const line = c.say[n < len ? n : 1 + ((n - 1) % Math.max(1, len - 1))] ?? c.say[0];
+          if (line) out.push({ id: c.id, text: line, urgent: true });
           break;
         }
         case 'respawn':
@@ -172,7 +195,7 @@ export class CourseDirector {
 
   private event(id: string): BtSay[] {
     return this.cues
-      .filter((c) => c.on === 'event' && c.of === id)
+      .filter((c) => c.on === 'event' && c.of === id && (!c.as || c.as === this.liveClass))
       .flatMap((c) => this.fire(c, true));
   }
 
@@ -182,7 +205,7 @@ export class CourseDirector {
     this.stand(c);
     if (this.said.has(c.id) && c.on !== 'die') return [];
     this.said.add(c.id);
-    this.unlock(c);
+    this.unlock(c, c.on === 'die');
     return c.say.map((text, i) => ({ id: c.id, text, ...(urgent && i === 0 ? { urgent } : {}) }));
   }
 
@@ -190,12 +213,14 @@ export class CourseDirector {
     if (c.stand) this.standing = c;
   }
 
-  private unlock(c: CourseCue): void {
+  /** `again`: suggest it even if it's been open a while. */
+  private unlock(c: CourseCue, again = false): void {
     if (!c.offer || !this.map.training) return;
     const role = kitId(startLoadout(c.offer));
+    if (this.roles.includes(role) && !again) return;
+    this.offered = role;
     if (this.roles.includes(role)) return;
     this.roles.push(role);
-    this.offered = role;
     this.applyRoles();
   }
 

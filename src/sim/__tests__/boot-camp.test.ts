@@ -29,13 +29,6 @@ const squad = (w: World, id: string) =>
   w.state.soldiers.filter((s) => s.team === 'enemy' && s.spawnPointId === `sq-${id}`);
 const left = (w: World, id: string) => squad(w, id).filter((s) => s.alive).length;
 
-/** The bunker's gone and its door is open. */
-const past = (w: World) => {
-  target(w, 'bunker').destroyed = true;
-  target(w, 'bunker').hp = 0;
-  open(w, 'door-house');
-};
-
 /** Walk toward `to`, look at `aim`, press what's given. */
 function input(s: P, to: P, aim: P, more: Partial<SoldierInput> = {}): SoldierInput {
   const d = Math.hypot(to.x - s.x, to.y - s.y);
@@ -154,7 +147,7 @@ describe('boot camp', () => {
     expect(gate(w, 'door-trench').open).toBe(true);
   });
 
-  it('trench: bullets hit the sandbags and fly over; a sprinter gets through, a few with holes', () => {
+  it('trench: bullets hit the sandbags and fly over; walking through is safe enough', () => {
     let hurt = 0;
     let stopped = 0;
     let bags = 0;
@@ -167,7 +160,7 @@ describe('boot camp', () => {
       for (let t = 0; t < 60 * 15 && getSoldier(w, id)!.x < 43.5 * T; t++) {
         const s = getSoldier(w, id)!;
         const events = run(w, 1, {
-          [id]: input(s, { x: 44 * T, y: s.y }, at(50, y), { sprint: true }),
+          [id]: input(s, { x: 44 * T, y: s.y }, at(50, y), {}),
         });
         for (const e of events) {
           if (e.kind !== 'bulletStopped') continue;
@@ -202,78 +195,88 @@ describe('boot camp', () => {
     expect(toll / spots.length).toBeGreaterThan(12);
   }, 30_000);
 
-  it('bunker: all day with bullets, a few rockets for Demolitions', () => {
+  /**
+   * The hallway: everyone in `team` walks up it ([class, seconds to wait first, tiles to the side]);
+   * a rifleman stops in throwing range and throws. Is it cleared?
+   */
+  function hallway(team: [ClassId, number, number][], k: number): boolean {
     const w = camp();
-    const rifle = join(w, 'infantry', at(54, 28));
-    shoot(
-      w,
-      rifle,
-      () => spot('bunker'),
-      () => target(w, 'bunker').destroyed,
-      20,
-    );
-    expect(target(w, 'bunker').destroyed).toBe(false);
+    open(w, 'door-hall');
+    run(w, k * 17);
+    const ids = team.map(([c, , dx], i) => join(w, c, at(53.9 + dx, 24.5 + i * 0.9)));
+    let held = 0;
+    const guns = () => left(w, 'hall-1') + left(w, 'hall-2');
+    const bags = at(53.9, 9.8);
+    for (let t = 0; t < 60 * 20 && guns() > 0; t++) {
+      const inputs: Record<string, SoldierInput> = {};
+      for (const [i, id] of ids.entries()) {
+        const s = getSoldier(w, id)!;
+        if (!s.alive) continue;
+        const [cls, wait] = team[i]!;
+        const near = Math.hypot(bags.x - s.x, bags.y - s.y) < (cls === 'infantry' ? 490 : 180);
+        const to = near || t < wait * 60 ? s : { x: s.x, y: s.y - 100 };
+        // Holds the throw for half a second, lets go, and again once there's another grenade.
+        const throwing = cls === 'infantry' && near;
+        if (throwing) held++;
+        const frag = throwing && held % 60 < 30;
+        inputs[id] = input(s, to, bags, { frag, fire: !throwing && t % 12 < 4, autoStance: false });
+      }
+      if (!Object.keys(inputs).length) return false;
+      run(w, 1, inputs);
+    }
+    run(w, 30);
+    expect(gate(w, 'door-field').open).toBe(guns() === 0);
+    if (guns() > 0) return false;
+    // Whoever's left walks on through the west door, fire or no fire.
+    const last = ids.find((id) => getSoldier(w, id)!.alive);
+    if (last) expect(go(w, last, at(39.5, 11))).toBe(true);
+    return true;
+  }
+  const wins = (team: [ClassId, number, number][]) =>
+    [0, 1, 2, 3, 4, 5].filter((k) => hallway(team, k)).length;
 
-    const v = camp();
-    const demo = join(v, 'demolitions', at(47, 32));
-    expect(go(v, demo, at(53, 31))).toBe(true);
-    const took = shoot(
-      v,
-      demo,
-      () => spot('bunker'),
-      () => target(v, 'bunker').destroyed,
-      20,
-    );
-    expect(took).not.toBeNull();
-    run(v, 60);
-    expect(gate(v, 'door-house').open).toBe(true);
+  it('hallway: a rifleman alone is shot down; behind a shield his grenade clears it', () => {
+    expect(wins([['infantry', 0, 0]])).toBeLessThanOrEqual(3); // and he knows where to throw
+    expect(wins([['support', 0, 0]])).toBe(0);
+    expect(
+      wins([
+        ['support', 0, 0],
+        ['infantry', 1, 0],
+      ]),
+    ).toBeGreaterThanOrEqual(5);
+  }, 30_000);
+
+  it('hallway: nobody can shoot you where you come back in', () => {
+    const w = camp();
+    open(w, 'door-hall');
+    const flag = BOOT_CAMP.capturePoints!.find((c) => c.id === 'flag-yard-2')!.position;
+    const id = join(w, 'infantry', flag);
+    run(w, 60 * 10);
+    expect(getSoldier(w, id)!.hp).toBe(100);
   });
 
-  /**
-   * The naive way in, `n` times (each a little different): everyone walks at the nearest enemy and
-   * shoots what they see. `saved`: how often the last of the team is alive at the end of a win.
-   */
-  function storm(team: ClassId[], n: number) {
-    let wins = 0;
-    let saved = 0;
-    for (let k = 0; k < n; k++) {
+  it('something big: all day with bullets, a few rockets for Demolitions, then the last flag', () => {
+    const wreck = (c: ClassId) => {
       const w = camp();
-      past(w);
-      run(w, k * 7);
-      const ids = team.map((c, i) => join(w, c, at(53.2 + (k % 4) * 0.4, 24.6 + i * 2)));
-      const paths = new Map<string, P[]>();
-      const up = () => ids.filter((id) => getSoldier(w, id)!.alive);
-      for (let t = 0; t < 60 * 45 && left(w, 'cq') > 0 && up().length; t++) {
-        const inputs: Record<string, SoldierInput> = {};
-        for (const id of up()) {
-          const s = getSoldier(w, id)!;
-          const far = (e: P) => Math.hypot(e.x - s.x, e.y - s.y);
-          const foe = squad(w, 'cq')
-            .filter((e) => e.alive)
-            .sort((a, b) => far(a) - far(b))[0]!;
-          if (t % 20 === 0) paths.set(id, findPath(w, s, foe) ?? []);
-          const path = paths.get(id)!;
-          while (path.length > 1 && far(path[0]!) < 14) path.shift();
-          const seen = hasLineOfSight(w, s, foe, 'player');
-          const to = seen && far(foe) < 150 ? s : (path[0] ?? s);
-          const aim = seen ? foe : (path[0] ?? foe);
-          inputs[id] = input(s, to, aim, { fire: seen && t % 6 < 4 });
-        }
-        run(w, 1, inputs);
-      }
-      if (left(w, 'cq') > 0) continue;
-      wins++;
-      if (getSoldier(w, ids.at(-1)!)!.alive) saved++;
-    }
-    return { wins, saved };
-  }
-
-  it('close quarters: Demolitions dies alone; Support beside that echo wins and saves it', () => {
-    expect(storm(['demolitions'], 6).wins).toBeLessThanOrEqual(1);
-    const both = storm(['support', 'demolitions'], 6);
-    expect(both.wins).toBeGreaterThanOrEqual(4);
-    expect(both.saved).toBeGreaterThanOrEqual(3);
-  }, 30_000);
+      const id = join(w, c, at(13.6, 15.5));
+      const took = shoot(
+        w,
+        id,
+        () => spot('bunker'),
+        () => target(w, 'bunker').destroyed,
+        25,
+      );
+      run(w, 60);
+      return { w, id, took };
+    };
+    expect(wreck('infantry').took).toBeNull();
+    const { w, id, took } = wreck('demolitions');
+    expect(took).not.toBeNull();
+    expect(getSoldier(w, id)!.hp).toBe(100);
+    expect(gate(w, 'door-end').open).toBe(true);
+    const end = at(2.2, 10);
+    expect(go(w, id, end)).toBe(true);
+  });
 
   it('the house in the bushes: fire spreads and flushes them out into the machine gun', () => {
     for (const y of [10, 12]) {

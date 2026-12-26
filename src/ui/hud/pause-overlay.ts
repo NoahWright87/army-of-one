@@ -32,6 +32,8 @@ body.aoo-touch-mode .aoo-pause .h { display: none; }
 /** A button on the card; `when` (default always) is asked each time it opens. */
 export interface PauseAction {
   label: string;
+  /** Marks its button (`data-action`), for a coach to point at. */
+  id?: string;
   run(): void;
   when?(): boolean;
   /** Leaves this page's battle: the card goes away first. */
@@ -83,6 +85,7 @@ export class PauseOverlay {
     this.actions.push(
       {
         label: str('pause.stepOut'),
+        id: 'stepOut',
         run: () => this.onStepOut?.(),
         when: () => this.mode === 'paused' && !!this.onStepOut,
       },
@@ -142,6 +145,7 @@ export class PauseOverlay {
         .map((a) => {
           const b = el('button', '', a.label);
           b.type = 'button';
+          if (a.id) b.dataset.action = a.id;
           b.addEventListener('click', () => {
             if (a.leaves) this.show('running');
             a.run();
