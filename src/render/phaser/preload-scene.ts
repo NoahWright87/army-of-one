@@ -3,7 +3,6 @@ import { ASSET_MANIFEST } from '../../content/assets';
 import { STARTUP_IMAGES, missingStartupImages } from '../assets/startup-assets';
 import { runtimePhase, watchForStall } from '../../app/runtime-errors';
 import { assetUrl } from '../assets/asset-urls';
-import { MINIATURE_ATLAS } from '../../content/miniature-atlas';
 import { IMPACT_SHEET, impactAnimationKey, impactFrames } from '../../content/combat-art';
 import {
   EXPLOSION_SHEETS,
@@ -67,22 +66,6 @@ export class PreloadScene extends Phaser.Scene {
       return;
     }
     runtimePhase('preparing image textures and animations');
-    // Keep each existing asset key and centered frame while sharing one GPU texture source.
-    // This avoids sampler churn/rotating-quad clipping with mixed unit layers on software WebGL.
-    const atlas = this.textures.get(MINIATURE_ATLAS.key);
-    for (const [key, box] of Object.entries(MINIATURE_ATLAS.frames)) {
-      if (this.textures.exists(key)) continue;
-      const texture = this.textures.create(key, []);
-      if (!texture) throw new Error(`Cannot create miniature texture ${key}`);
-      texture.source = atlas.source;
-      texture.add('__BASE', 0, box.x, box.y, box.w, box.h);
-      // The atlas owns the source. Aliases release their frames without double-destroying it.
-      const destroy = texture.destroy.bind(texture);
-      texture.destroy = () => {
-        texture.source = [];
-        destroy();
-      };
-    }
     for (let row = 0; row < IMPACT_SHEET.rows; row++) {
       const key = impactAnimationKey(row);
       if (!this.anims.exists(key))

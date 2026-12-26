@@ -225,16 +225,16 @@ export class ArrivalSprites {
       }
     }
     if (!at.visible) return;
+    const art = SoldierArt.of(this.scene.textures);
+    const painted = art.paintedReady;
+    const colors = team === 'enemy' ? ARMY_PRESETS.grey : classColors(classOf(roleId));
+    const fallback =
+      team === 'live' ? 'soldier_live' : team === 'enemy' ? 'soldier_enemy' : 'soldier_echo';
     const drive = driveOf(this.tuning, roleId);
     if (vehicle && drive) {
       const size = vehicleArtSize(drive.bodyRadius, roleId);
       const rig = vehicleRig(roleId);
-      const rolling =
-        rig &&
-        SoldierArt.of(this.scene.textures).vehicle(
-          rig,
-          team === 'enemy' ? ARMY_PRESETS.grey : classColors(classOf(roleId)),
-        );
+      const rolling = rig && art.vehicle(rig, colors);
       layer(
         'shadow',
         vehicle.shadow,
@@ -266,18 +266,14 @@ export class ArrivalSprites {
         }
         return;
       }
-      layer('figure', vehicle.hull, at.facing, depth, size);
-      if (vehicle.turret) layer('turret', vehicle.turret, at.facing, depth + 0.1, size);
+      const hull = painted || !vehicle.hull.startsWith('mini_') ? vehicle.hull : fallback;
+      layer('figure', hull, at.facing, depth, size);
+      if (painted && vehicle.turret) layer('turret', vehicle.turret, at.facing, depth + 0.1, size);
       return;
     }
     const figure = { x: at.pos.x, y: at.pos.y - at.height };
     const look = soldierLook(roleId);
-    const baked =
-      look &&
-      SoldierArt.of(this.scene.textures).figure(
-        look,
-        team === 'enemy' ? ARMY_PRESETS.grey : classColors(classOf(roleId)),
-      );
+    const baked = look && art.figure(look, colors);
     if (baked) {
       // Running in by the distance covered; hanging still under a parachute.
       let motion = this.motions.get(key);
@@ -314,17 +310,14 @@ export class ArrivalSprites {
       }
       return;
     }
-    if (!mini) {
-      layer(
-        'figure',
-        team === 'live' ? 'soldier_live' : team === 'enemy' ? 'soldier_enemy' : 'soldier_echo',
-        at.facing,
-        depth,
-        diameter,
-        figure,
-      );
-      return;
-    }
-    layer('figure', mini, at.facing, depth, diameter * INFANTRY_FIGURE_SCALE, figure);
+    const paintedFigure = painted && mini;
+    layer(
+      'figure',
+      paintedFigure || fallback,
+      at.facing,
+      depth,
+      paintedFigure ? diameter * INFANTRY_FIGURE_SCALE : diameter,
+      figure,
+    );
   }
 }
