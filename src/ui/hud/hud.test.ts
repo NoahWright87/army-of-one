@@ -6,8 +6,8 @@ import {
   buildHudModel,
   enemiesLeft,
   flagIcons,
-  formatHp,
   hpFraction,
+  levelLabel,
   objectiveText,
 } from './hud-model';
 
@@ -54,9 +54,7 @@ const objective = (destroyed: boolean): ObjectiveView => ({
 });
 
 describe('hud model', () => {
-  it('formats hp', () => {
-    expect(formatHp(73.2, 100)).toBe('74 / 100');
-    expect(formatHp(-5, 100)).toBe('0 / 100');
+  it('health as a share', () => {
     expect(hpFraction(50, 100)).toBe(0.5);
     expect(hpFraction(150, 100)).toBe(1);
     expect(hpFraction(5, 0)).toBe(0);
@@ -68,9 +66,6 @@ describe('hud model', () => {
       'S3',
     );
     expect(m.clock).toBe('2:05');
-    expect(m.soldierLabel).toBe('Soldier 3');
-    expect(m.hpText).toBe('40 / 100');
-    expect(m.hpFraction).toBeCloseTo(0.4);
     expect(m.status).toBe('alive');
   });
 
@@ -80,9 +75,12 @@ describe('hud model', () => {
     );
     const dead = buildHudModel(emptyView({ soldiers: [soldier({ alive: false, hp: 0 })] }), 'S1');
     expect(dead.status).toBe('dead');
-    expect(dead.hpText).toBe('KIA');
-    expect(dead.hpFraction).toBe(0);
     expect(buildHudModel(emptyView(), null).status).toBe('none');
+  });
+
+  it('names the level by its number on the campaign map, or by its name ([D263])', () => {
+    expect(levelLabel({ id: 'world-7-3-40', nameKey: 'map.world.name' })).toBe('Level 4');
+    expect(levelLabel({ id: 'mission-03', nameKey: 'map.mission-03.name' })).not.toMatch(/^Level/);
   });
 
   it('objective text', () => {

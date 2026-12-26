@@ -1,3 +1,4 @@
+import bakedProps from '../src/content/baked-props.json';
 /**
  * `npm run gen:placeholders` also writes `docs/art/PROPS.md` ([D251]): the shopping list of props
  * to find in asset packs, from `src/content/props.ts`.
@@ -11,6 +12,7 @@ const PLACES: Record<PropDef['where'], string> = {
   office: 'Offices',
   depot: 'Warehouses and workshops',
   base: 'Around the HQ base',
+  battlefield: 'WW2 battlefields',
 };
 
 export function propsMarkdown(): string {
@@ -35,7 +37,7 @@ export function propsMarkdown(): string {
       if (p.where !== where) continue;
       const px = propPixels(k);
       out.push(
-        `| [ ] | ${p.label} | ${p.size[0]} × ${p.size[1]}${p.repeats ? ', repeats' : ''} | ${px.w} × ${px.h} | ${p.brief} | \`${propImage(k)}\` |`,
+        `| [${bakedProps.includes(k) ? 'x' : ' '}] | ${p.label} | ${p.size[0]} × ${p.size[1]}${p.repeats ? ', repeats' : ''} | ${px.w} × ${px.h} | ${p.brief} | \`${propImage(k)}\` |`,
       );
     }
     out.push('');

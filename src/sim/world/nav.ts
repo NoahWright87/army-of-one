@@ -500,6 +500,8 @@ export function findPath(
     vehicle?: boolean;
     extra?: (p: Vec2) => number;
     extraCap?: number;
+    /** `extra` never changes (painted ground): what it says is kept from search to search. */
+    extraFixed?: boolean;
   } = {},
 ): Vec2[] | null {
   const nav = syncNav(world, opts.vehicle);
@@ -510,7 +512,7 @@ export function findPath(
   const a = { x: from.x, y: from.y };
   const b = { x: to.x, y: to.y };
   const ex = opts.extra;
-  const exCell = ex ? memoExtra(nav, ex) : undefined;
+  const exCell = ex ? (opts.extraFixed ? fixedExtra : memoExtra)(nav, ex) : undefined;
   const along = (p: Vec2, q: Vec2) => (exCell ? segmentExtra(nav, p, q, exCell) : 0);
   if (s === g || (isSegmentOpen(nav, a, b) && along(a, b) <= EXTRA_FLAT)) return [a, b];
   const cap = ex ? Math.max(0, opts.extraCap ?? 4) : 0;
@@ -538,6 +540,22 @@ function memoExtra(nav: NavGrid, ex: (p: Vec2) => number): (i: number) => number
       v = Math.max(0, ex(indexCenter(nav, i)));
       memo.set(i, v);
     }
+    return v;
+  };
+}
+
+const fixedExtras = new WeakMap<(p: Vec2) => number, WeakMap<NavGrid, Float64Array>>();
+
+/** `memoExtra` for a cost that never changes: one array per grid, filled in as cells are asked. */
+function fixedExtra(nav: NavGrid, ex: (p: Vec2) => number): (i: number) => number {
+  let grids = fixedExtras.get(ex);
+  if (!grids) fixedExtras.set(ex, (grids = new WeakMap()));
+  let known = grids.get(nav);
+  if (!known) grids.set(nav, (known = new Float64Array(nav.cols * nav.rows).fill(-1)));
+  const memo = known;
+  return (i) => {
+    let v = memo[i]!;
+    if (v < 0) memo[i] = v = Math.max(0, ex(indexCenter(nav, i)));
     return v;
   };
 }

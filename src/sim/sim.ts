@@ -1,6 +1,6 @@
 import { parseRig } from '../content/loadouts';
 import { variantId, shellStats } from '../content/gun-stats';
-import { recordGroundTracks, terrainSpeed } from './world/ground';
+import { footingOf, recordGroundTracks, terrainSpeed } from './world/ground';
 import type { Tuning } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
 import { ladderEffort } from './world/ladder';
@@ -363,7 +363,8 @@ export function step(
     const s = st.soldiers[i]!;
     if (!s.alive || s.controllable) continue;
     const walk =
-      (soldierSpeed(t, s.roleId) * terrainSpeed(world.map, { x: prevX[i]!, y: prevY[i]! }, false)) /
+      (soldierSpeed(t, s.roleId) *
+        terrainSpeed(world.map, { x: prevX[i]!, y: prevY[i]! }, footingOf(s.roleId))) /
       60;
     const moved = Math.hypot(s.x - prevX[i]!, s.y - prevY[i]!);
     s.moveFrac = Math.min(t.soldier.sprintMultiplier, moved / walk);
@@ -718,6 +719,21 @@ function aimView(
   return out;
 }
 
+/** ([D260]) Whether it carries something to swap to, what, and which one is in hand. */
+function swapView(
+  s: SoldierState,
+  weapon: ReturnType<typeof roleDef>['weapon'],
+): Pick<LoadoutView, 'canSwap' | 'other' | 'slot'> {
+  if (weapon === 'sniper') {
+    return s.sidearm
+      ? { canSwap: true, other: 'sniper', slot: 2 }
+      : { canSwap: true, other: 'pistol', slot: 1 };
+  }
+  if (!hasGear(s.roleId, 'sandbags')) return { canSwap: false };
+  if (!s.building) return { canSwap: true, other: 'sandbags', slot: 1 };
+  return { canSwap: true, other: weapon === 'shell' ? 'cannon' : weapon, slot: 2 };
+}
+
 /** (PHASE20) The stance and weapon icons' state for the live soldier ([D160]). */
 function loadoutView(
   world: World,
@@ -803,7 +819,7 @@ function loadoutView(
     ...(hasGear(s.roleId, 'molotov') ? { molotov: gearCooldown(world, s, 'molotov') } : {}),
     ...(variant ? { variant } : {}),
     ...(swapping !== null ? { swapping } : {}),
-    canSwap: weapon === 'sniper' || hasGear(s.roleId, 'sandbags'),
+    ...swapView(s, weapon),
     bonus: stanceBonus(world, s, s.facing) > 0,
   };
 }

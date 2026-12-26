@@ -13,63 +13,63 @@ packs allow baked pictures in a game but not passing on the models, so models st
 
 | | Prop | Size (ft) | Pixels | What to look for | Key |
 |---|---|---|---|---|---|
-| [ ] | Sofa | 7 × 2.5 | 112 × 40 | Three-seat fabric sofa with cushions, back along the top edge. | `prop_sofa` |
-| [ ] | Arm chair | 2.5 × 2.5 | 40 × 40 | Upholstered armchair, back along the top edge. | `prop_armchair` |
-| [ ] | Dining table | 7 × 4 | 112 × 64 | Wooden dining table with six chairs tucked in. | `prop_dining_table` |
-| [ ] | Small table | 4 × 4 | 64 × 64 | Small square kitchen table with chairs tucked in. | `prop_breakfast_table` |
-| [ ] | Bed | 5.25 × 6 | 84 × 96 | Made-up double bed, pillows at the top edge, foot at the bottom. | `prop_bed` |
-| [ ] | Dresser | 5 × 1.75 | 80 × 28 | Low chest of drawers with a lamp on top. | `prop_dresser` |
-| [ ] | Bench | 4 × 1.5 | 64 × 24 | Mudroom bench with shoes under it and coat hooks behind. | `prop_hall_bench` |
-| [ ] | Counter | 4 × 2, repeats | 64 × 32 | Length of kitchen counter over cabinets; both ends plain so copies join. | `prop_kitchen_counter` |
-| [ ] | Kitchen island | 7.75 × 3.5 | 124 × 56 | Kitchen island with a stone top, a sink and two stools. | `prop_kitchen_island` |
-| [ ] | Fridge | 3 × 2.5 | 48 × 40 | Tall double-door fridge from above. | `prop_fridge` |
-| [ ] | Washer | 4.5 × 2 | 72 × 32 | Washing machine and dryer side by side. | `prop_washer` |
-| [ ] | Bath tub | 5 × 2.75 | 80 × 44 | White bathtub with a tap at one end. | `prop_bathtub` |
-| [ ] | Shower | 5.25 × 2.75 | 84 × 44 | Walk-in shower tray with a glass front. | `prop_shower` |
-| [ ] | Vanity | 4.75 × 1.5 | 76 × 24 | Bathroom cabinet with a sink set in the top. | `prop_vanity` |
-| [ ] | Fire place | 6.5 × 2.75 | 104 × 44 | Brick chimney breast with a hearth at the bottom edge. | `prop_fireplace` |
-| [ ] | Stairs | 3.75 × 12 | 60 × 192 | Straight flight of stairs going up out of view, bottom step at the bottom edge. | `prop_stairs` |
-| [ ] | Post | 1.25 × 1.25 | 20 × 20 | Square white porch column. | `prop_porch_post` |
-| [ ] | Rail | 4 × 0.5, repeats | 64 × 8 | Length of white porch railing; copies join end to end. | `prop_porch_rail` |
+| [x] | Sofa | 7 × 2.5 | 112 × 40 | Three-seat fabric sofa with cushions, back along the top edge. | `prop_sofa` |
+| [x] | Arm chair | 2.5 × 2.5 | 40 × 40 | Upholstered armchair, back along the top edge. | `prop_armchair` |
+| [x] | Dining table | 7 × 4 | 112 × 64 | Wooden dining table with six chairs tucked in. | `prop_dining_table` |
+| [x] | Small table | 4 × 4 | 64 × 64 | Small square kitchen table with chairs tucked in. | `prop_breakfast_table` |
+| [x] | Bed | 5.25 × 6 | 84 × 96 | Made-up double bed, pillows at the top edge, foot at the bottom. | `prop_bed` |
+| [x] | Dresser | 5 × 1.75 | 80 × 28 | Low chest of drawers with a lamp on top. | `prop_dresser` |
+| [x] | Bench | 4 × 1.5 | 64 × 24 | Mudroom bench with shoes under it and coat hooks behind. | `prop_hall_bench` |
+| [x] | Counter | 4 × 2, repeats | 64 × 32 | Length of kitchen counter over cabinets; both ends plain so copies join. | `prop_kitchen_counter` |
+| [x] | Kitchen island | 7.75 × 3.5 | 124 × 56 | Kitchen island with a stone top, a sink and two stools. | `prop_kitchen_island` |
+| [x] | Fridge | 3 × 2.5 | 48 × 40 | Tall double-door fridge from above. | `prop_fridge` |
+| [x] | Washer | 4.5 × 2 | 72 × 32 | Washing machine and dryer side by side. | `prop_washer` |
+| [x] | Bath tub | 5 × 2.75 | 80 × 44 | White bathtub with a tap at one end. | `prop_bathtub` |
+| [x] | Shower | 5.25 × 2.75 | 84 × 44 | Walk-in shower tray with a glass front. | `prop_shower` |
+| [x] | Vanity | 4.75 × 1.5 | 76 × 24 | Bathroom cabinet with a sink set in the top. | `prop_vanity` |
+| [x] | Fire place | 6.5 × 2.75 | 104 × 44 | Brick chimney breast with a hearth at the bottom edge. | `prop_fireplace` |
+| [x] | Stairs | 3.75 × 12 | 60 × 192 | Straight flight of stairs going up out of view, bottom step at the bottom edge. | `prop_stairs` |
+| [x] | Post | 1.25 × 1.25 | 20 × 20 | Square white porch column. | `prop_porch_post` |
+| [x] | Rail | 4 × 0.5, repeats | 64 × 8 | Length of white porch railing; copies join end to end. | `prop_porch_rail` |
 
 ## Garages
 
 | | Prop | Size (ft) | Pixels | What to look for | Key |
 |---|---|---|---|---|---|
-| [ ] | Car | 6 × 14 | 96 × 224 | Family car or SUV, bonnet at the bottom edge. | `prop_parked_car` |
-| [ ] | Work bench | 9 × 2 | 144 × 32 | Heavy wooden workbench with tools and a vice. | `prop_workbench` |
+| [x] | Car | 6 × 14 | 96 × 224 | Family car or SUV, bonnet at the bottom edge. | `prop_parked_car` |
+| [x] | Work bench | 9 × 2 | 144 × 32 | Heavy wooden workbench with tools and a vice. | `prop_workbench` |
 
 ## Yards and streets
 
 | | Prop | Size (ft) | Pixels | What to look for | Key |
 |---|---|---|---|---|---|
-| [ ] | Picket fence | 8 × 0.8, repeats | 128 × 13 | Panel of white wooden picket fence; copies join end to end. | `prop_picket_fence` |
+| [x] | Picket fence | 8 × 0.8, repeats | 128 × 13 | Panel of white wooden picket fence; copies join end to end. | `prop_picket_fence` |
 | [ ] | Hedge | 6 × 4, repeats | 96 × 64 | Clipped box hedge, chest high; copies join end to end. | `prop_hedge` |
 | [ ] | Tree | 2.5 × 2.5 | 40 × 40 | Tree trunk cut off above head height, roots flaring. The leaves are `tree_canopy`. | `prop_tree_trunk` |
 | [ ] | Tree top | 14 × 14 | 224 × 224 | Leafy crown of a garden tree, round, on its own. Drawn see-through over soldiers. | `prop_tree_canopy` |
-| [ ] | Shed | 10 × 8 | 160 × 128 | Small wooden garden shed: its roof from above, door at the bottom edge. | `prop_garden_shed` |
-| [ ] | Picnic table | 6 × 5 | 96 × 80 | Wooden picnic table with its two benches. | `prop_picnic_table` |
-| [ ] | Park bench | 6 × 2 | 96 × 32 | Slatted park bench, back along the top edge. | `prop_park_bench` |
+| [x] | Shed | 10 × 8 | 160 × 128 | Small wooden garden shed: its roof from above, door at the bottom edge. | `prop_garden_shed` |
+| [x] | Picnic table | 6 × 5 | 96 × 80 | Wooden picnic table with its two benches. | `prop_picnic_table` |
+| [x] | Park bench | 6 × 2 | 96 × 32 | Slatted park bench, back along the top edge. | `prop_park_bench` |
 | [ ] | Play set | 10 × 8 | 160 × 128 | Wooden climbing frame with a slide. | `prop_playset` |
-| [ ] | Bins | 4.5 × 2.25 | 72 × 36 | Two wheeled household bins side by side. | `prop_trash_bins` |
+| [x] | Bins | 4.5 × 2.25 | 72 × 36 | Two wheeled household bins side by side. | `prop_trash_bins` |
 
 ## Offices
 
 | | Prop | Size (ft) | Pixels | What to look for | Key |
 |---|---|---|---|---|---|
-| [ ] | Desk | 6 × 2.5, repeats | 96 × 40 | Office desk with a computer and papers, chair at the bottom edge. | `prop_desk` |
-| [ ] | Front desk | 7 × 2 | 112 × 32 | Reception counter with a ledger and a phone. | `prop_front_desk` |
-| [ ] | Meeting table | 12 × 4 | 192 × 64 | Long briefing table with chairs and a map spread on it. | `prop_meeting_table` |
-| [ ] | Files | 5.5 × 2.25, repeats | 88 × 36 | Row of steel filing cabinets. | `prop_filing_cabinets` |
-| [ ] | Mess table | 5 × 5 | 80 × 80 | Square canteen table with four stools. | `prop_mess_table` |
+| [x] | Desk | 6 × 2.5, repeats | 96 × 40 | Office desk with a computer and papers, chair at the bottom edge. | `prop_desk` |
+| [x] | Front desk | 7 × 2 | 112 × 32 | Reception counter with a ledger and a phone. | `prop_front_desk` |
+| [x] | Meeting table | 12 × 4 | 192 × 64 | Long briefing table with chairs and a map spread on it. | `prop_meeting_table` |
+| [x] | Files | 5.5 × 2.25, repeats | 88 × 36 | Row of steel filing cabinets. | `prop_filing_cabinets` |
+| [x] | Mess table | 5 × 5 | 80 × 80 | Square canteen table with four stools. | `prop_mess_table` |
 
 ## Warehouses and workshops
 
 | | Prop | Size (ft) | Pixels | What to look for | Key |
 |---|---|---|---|---|---|
-| [ ] | Storage rack | 9 × 3, repeats | 144 × 48 | Steel pallet rack loaded with boxes; copies join end to end. | `prop_storage_rack` |
-| [ ] | Pallets | 6 × 6, repeats | 96 × 96 | Shrink-wrapped goods stacked on wooden pallets. | `prop_pallet_stack` |
-| [ ] | Truck on lift | 6 × 14 | 96 × 224 | Army utility truck on a workshop lift, bonnet up, front at the bottom edge. | `prop_truck_on_lift` |
+| [x] | Storage rack | 9 × 3, repeats | 144 × 48 | Steel pallet rack loaded with boxes; copies join end to end. | `prop_storage_rack` |
+| [x] | Pallets | 6 × 6, repeats | 96 × 96 | Shrink-wrapped goods stacked on wooden pallets. | `prop_pallet_stack` |
+| [x] | Truck on lift | 6 × 14 | 96 × 224 | Army utility truck on a workshop lift, bonnet up, front at the bottom edge. | `prop_truck_on_lift` |
 
 ## Around the HQ base
 
@@ -93,3 +93,17 @@ packs allow baked pictures in a game but not passing on the models, so models st
 | [ ] | Tank hulk | 12 × 22 | 192 × 352 | Burnt-out tank used as a gunnery target, hull riddled with holes, front at the bottom. | `prop_tank_hulk` |
 | [ ] | Ammo | 4 × 3, repeats | 64 × 48 | Stack of olive ammunition boxes. | `prop_ammo_crates` |
 | [ ] | Pull-up bars | 8 × 3 | 128 × 48 | Outdoor pull-up and dip bars on a gravel patch. | `prop_pt_bars` |
+
+## WW2 battlefields
+
+| | Prop | Size (ft) | Pixels | What to look for | Key |
+|---|---|---|---|---|---|
+| [ ] | Tank trap | 4.5 × 4.5 | 72 × 72 | Czech hedgehog: three steel beams crossed at the middle, rusty, sand at its feet. | `prop_tank_trap` |
+| [ ] | Belgian gate | 10 × 3 | 160 × 48 | Heavy steel gate frame with bracing behind it, on concrete rollers, seaweed on it. | `prop_belgian_gate` |
+| [ ] | Stake | 1.5 × 5 | 24 × 80 | Thick wooden log driven into sand at a slant, a flat mine tied to its top end. | `prop_beach_stake` |
+| [ ] | Barbed wire | 8 × 2, repeats | 128 × 32 | Coils of barbed wire on short pickets, see-through; copies join end to end. | `prop_barbed_wire` |
+| [ ] | Wrecked tank | 8.5 × 16 | 136 × 256 | Burnt-out Sherman with a collapsed canvas swimming screen, gun at the bottom edge. | `prop_wrecked_tank` |
+| [ ] | Flak | 5 × 6 | 80 × 96 | Light anti-aircraft gun on a round mount with a small shield, barrel at the bottom edge. | `prop_flak_gun` |
+| [ ] | Field gun | 5.5 × 9 | 88 × 144 | German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge. | `prop_howitzer` |
+| [ ] | Pew | 7 × 2 | 112 × 32 | Long wooden church pew, back along the top edge. | `prop_church_pew` |
+| [ ] | Grave | 2.5 × 1.25 | 40 × 20 | Old weathered headstone from above, a little moss. | `prop_gravestone` |

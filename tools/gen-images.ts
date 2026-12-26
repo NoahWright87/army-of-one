@@ -754,6 +754,7 @@ const PROP_COLORS: Record<PropDef['where'], string> = {
   office: '#9c8453',
   depot: '#a06a45',
   base: '#6b7a52',
+  battlefield: '#6d6f5c',
 };
 
 /** 5 × 7 capitals, one row per string. */

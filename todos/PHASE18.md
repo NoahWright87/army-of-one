@@ -23,7 +23,7 @@ doesn't feel like one. Built in a lab first so the owner can tune the look by ey
       `src/app/hub-main.ts` (signs' content, navigation). Signs carry buttons (DOM over the
       frame; 1–9 / E keys). `/` opens it; `?scene=title` is the old menu; a skirmish started there
       is `?mission=<id>&go=1` (no title screen, "← HQ" back).
-- [ ] Signs on maps (`MapDef.signs`) and in the block editor.
+- [ ] Signs on maps (`MapDef.signs`) and in the block editor (issue #36).
 - [x] Basic training ([D155]): `src/content/maps/basic-training.ts` (the course),
       `src/app/basic-training.ts` (the drill sergeant's director: lines, unlocks, respawn hints),
       `src/app/basic-training-overlay.ts` (draws him and the course's signs), `src/ui/coach/coach.ts`

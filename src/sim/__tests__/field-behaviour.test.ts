@@ -115,34 +115,38 @@ describe('heat map behaviour ([D203])', () => {
     expect(red.ai!.looking ?? null).toBeNull();
   });
 
-  // Skipped for now: times out on CI (over 5 s). The arena AI gets fixed later.
-  it.skip('riflemen walk and shoot (volume of fire), and do it far more with moveFire on', () => {
-    const shotsOnTheMove = (moveFire: boolean) => {
-      const cfg: ArenaConfig = {
-        left: { preset: 'normal', units: { rifleman: 6 }, tacticsTuning: { moveFire } },
-        right: { preset: 'normal', units: { rifleman: 6 }, tactics: false },
-        barriers: {},
-      };
-      let n = 0;
-      for (const seed of [1, 2]) {
-        const w = createArenaWorld(cfg, seed);
-        for (let i = 0; i < 60 * 30; i++) {
-          arenaStep(w);
-          for (const s of w.state.soldiers) {
-            if (
-              s.alive &&
-              s.team !== 'enemy' &&
-              s.lastFiredTick === w.state.tick &&
-              s.moveFrac > 0.05
-            )
-              n++;
+  // Many fights: seconds of work, more on a busy machine.
+  it(
+    'riflemen walk and shoot (volume of fire), and do it far more with moveFire on',
+    { timeout: 20_000 },
+    () => {
+      const shotsOnTheMove = (moveFire: boolean) => {
+        const cfg: ArenaConfig = {
+          left: { preset: 'normal', units: { rifleman: 6 }, tacticsTuning: { moveFire } },
+          right: { preset: 'normal', units: { rifleman: 6 }, tactics: false },
+          barriers: {},
+        };
+        let n = 0;
+        for (const seed of [1, 2]) {
+          const w = createArenaWorld(cfg, seed);
+          for (let i = 0; i < 60 * 30; i++) {
+            arenaStep(w);
+            for (const s of w.state.soldiers) {
+              if (
+                s.alive &&
+                s.team !== 'enemy' &&
+                s.lastFiredTick === w.state.tick &&
+                s.moveFrac > 0.05
+              )
+                n++;
+            }
           }
         }
-      }
-      return n;
-    };
-    const on = shotsOnTheMove(true);
-    expect(on).toBeGreaterThan(0);
-    expect(on).toBeGreaterThan(shotsOnTheMove(false) * 1.5);
-  });
+        return n;
+      };
+      const on = shotsOnTheMove(true);
+      expect(on).toBeGreaterThan(0);
+      expect(on).toBeGreaterThan(shotsOnTheMove(false) * 1.5);
+    },
+  );
 });

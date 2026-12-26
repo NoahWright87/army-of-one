@@ -9,6 +9,7 @@
  * Plain data only: this module is imported by Node tools and must stay DOM/Phaser-free.
  */
 
+import bakedProps from './baked-props.json';
 import { miniatureFiles } from './miniatures';
 import { EXPLOSION_SHEETS, type ExplosionSize } from './explosions';
 import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
@@ -191,7 +192,6 @@ function battlefieldImage(key: BattlefieldArtKey): ImageAssetDef {
   };
 }
 
-/** ([D251]) Named props: labelled boxes until their sprites come out of the 3D pipeline. */
 const propImages = Object.fromEntries(
   PROP_KEYS.map((k) => {
     const p = PROPS[k];
@@ -199,10 +199,19 @@ const propImages = Object.fromEntries(
     const represents = `Prop (${p.where}): ${p.label.toLowerCase()}, ${p.size[0]} × ${p.size[1]} ft.`;
     return [
       propImage(k),
-      img(propImage(k), w, h, represents, `${TOPDOWN}, front at the bottom edge. ${p.brief}`),
+      bakedProps.includes(k)
+        ? {
+            kind: 'image',
+            file: `props/${propImage(k)}.png`,
+            size: { w, h },
+            represents,
+            status: 'final',
+            replacementBrief: p.brief,
+          }
+        : img(propImage(k), w, h, represents, `${TOPDOWN}, front at the bottom edge. ${p.brief}`),
     ];
   }),
-) as { [K in PropKey as `prop_${K}`]: ImageAssetDef & { status: 'placeholder' } };
+) as { [K in PropKey as `prop_${K}`]: ImageAssetDef };
 
 /** [D257] HQ NPCs: a labelled circle each until the real soldiers are drawn. */
 export const NPC_PIXELS = 64;

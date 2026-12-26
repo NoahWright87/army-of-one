@@ -74,6 +74,8 @@ import {
   lineThickness,
   pieceShape,
   rethickened,
+  namedStamps,
+  propStamp,
   stampRect,
   withLength,
 } from './piece-shapes';
@@ -241,8 +243,9 @@ type DrawKind = Extract<BlockItem, { rect: CellRect }>['kind'];
 type PlaceKind = Extract<BlockItem, { at: CellPoint }>['kind'];
 
 /** Which layer tab edits a kind of thing. */
-function itemLayer(kind: ItemKind): Layer {
-  switch (kind) {
+function itemLayer(item: BlockItem): Layer {
+  if ('prop' in item && item.prop) return 'props';
+  switch (item.kind) {
     case 'water':
     case 'bush':
     case 'trench':
@@ -571,17 +574,19 @@ export class EditorView {
     // Props: pictures and practice targets.
     const propGrid = el('div', 'prop-grid');
     for (const { image, label } of [
-      ...PROP_IMAGES,
-      { image: 'target_dummy', label: 'editor.kind.target' },
+      ...namedStamps.map((k) => ({ image: propImage(k), label: PROPS[k].label })),
+      ...PROP_IMAGES.map((p) => ({ ...p, label: str(p.label) })),
+      { image: 'target_dummy', label: str('editor.kind.target') },
     ] as const) {
       const target = image === 'target_dummy';
-      const button = this.button(label, () => {
+      const button = el('button', 'prop-tile', label);
+      button.type = 'button';
+      button.onclick = () => {
         if (this.stroke) return;
         this.propImage = image;
         this.drawKind = target ? 'target' : 'prop';
         this.useTool('draw');
-      });
-      button.className = 'prop-tile';
+      };
       button.prepend(this.thumbnail(image));
       this.tools.set(button, () =>
         target
@@ -736,7 +741,7 @@ export class EditorView {
 
   private renderSelection(box: HTMLElement, layer: Layer): void {
     const m = this.model;
-    const inLayer = m.block.items.filter((it) => itemLayer(it.kind) === layer);
+    const inLayer = m.block.items.filter((it) => itemLayer(it) === layer);
     if (inLayer.length) {
       const picker = el('select');
       picker.setAttribute('aria-label', str('scenario.pieces'));
@@ -754,7 +759,7 @@ export class EditorView {
         picker.append(option);
       }
       const current = m.selectedItem;
-      picker.value = current && itemLayer(current.kind) === layer ? current.id : '';
+      picker.value = current && itemLayer(current) === layer ? current.id : '';
       picker.onchange = () => {
         const it = m.item(picker.value);
         if (it) this.focusOn(it);
@@ -764,7 +769,7 @@ export class EditorView {
       box.append(picker);
     }
     const it = m.selectedItem;
-    if (!it || itemLayer(it.kind) !== layer) return;
+    if (!it || itemLayer(it) !== layer) return;
     const block = !isScenario(m.block);
     box.append(
       el('h2', '', this.itemName(it)),
@@ -800,7 +805,7 @@ export class EditorView {
         ),
       );
     }
-    if (it.kind === 'cover') {
+    if (it.kind === 'cover' && !it.prop) {
       box.append(
         field(
           str('editor.prop.material'),
@@ -875,7 +880,8 @@ export class EditorView {
       num('scenario.x', x, (v) => set([v, y, w, h]));
       num('scenario.y', y, (v) => set([x, v, w, h]));
       // Lines only get longer or shorter; stamps keep their size; areas are any size.
-      const shape = pieceShape(it.kind);
+      const shape =
+        'prop' in it && it.prop && !PROPS[it.prop].repeats ? 'stamp' : pieceShape(it.kind);
       if (shape === 'line') {
         num('editor.prop.length', lineLength(it.rect), (v) => set(withLength(it.rect, v)));
       } else if (shape === 'area') {
@@ -1156,7 +1162,7 @@ export class EditorView {
             const it = m.item(p.itemId!);
             if (!it) return;
             this.focusOn(it);
-            this.tab = itemLayer(it.kind);
+            this.tab = itemLayer(it);
             this.tool = 'select';
             m.select(it.id);
           };
@@ -1631,7 +1637,7 @@ export class EditorView {
     }
     this.hoverCell = null;
     const sel = this.model.selectedItem;
-    if (sel && (tab === 'file' || itemLayer(sel.kind) !== tab)) this.model.selected = null;
+    if (sel && (tab === 'file' || itemLayer(sel) !== tab)) this.model.selected = null;
     this.panels.scrollTop = 0;
     this.model.touch();
   }
@@ -1681,6 +1687,7 @@ export class EditorView {
   }
 
   private itemName(it: BlockItem): string {
+    if ('prop' in it && it.prop) return PROPS[it.prop].label;
     switch (it.kind) {
       case 'cover':
         return str(`editor.material.${it.material}`);
@@ -1805,7 +1812,7 @@ export class EditorView {
   }
 
   /** Things the current tab edits (in the File tab: everything). */
-  private inLayer = (it: BlockItem) => this.tab === 'file' || itemLayer(it.kind) === this.tab;
+  private inLayer = (it: BlockItem) => this.tab === 'file' || itemLayer(it) === this.tab;
 
   private startStroke(event: PointerEvent): void {
     const middle = event.button === 1;
@@ -1996,7 +2003,7 @@ export class EditorView {
         }
         const image = kind === 'target' ? 'target_dummy' : this.propImage;
         const rect = stampRect(image, last, scenarioCellSize(this.model.block), world);
-        return kind === 'target' ? { kind, rect } : { kind: 'prop', image, rect };
+        return kind === 'target' ? { kind, rect } : propStamp(image, rect);
       }
       default: {
         const lo = (v: number) => Math.floor(v * 2) / 2;

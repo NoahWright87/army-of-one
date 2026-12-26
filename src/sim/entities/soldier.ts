@@ -1,4 +1,4 @@
-import { terrainSpeed } from '../world/ground';
+import { footingOf, terrainSpeed } from '../world/ground';
 import { WEATHER_TUNING, type Tuning, type VehicleDrive } from '../../content/tuning';
 import { DT, type Tick } from '../core/time';
 import { clampLength, type Vec2 } from '../core/vec';
@@ -52,6 +52,8 @@ export interface SoldierInput {
   frag?: boolean;
   /** ([D234]) The same for a Molotov. */
   molotov?: boolean;
+  /** ([D261]) Aiming a throw (its button held): no shooting meanwhile. */
+  aimingThrow?: boolean;
   /**
    * (PHASE20) Stance and weapon choice done for you, the way it always was: stand still by cover
    * (or, a Sniper, anywhere) and you settle in; move and you let go. Absent = auto: the AI and
@@ -59,6 +61,11 @@ export interface SoldierInput {
    */
   autoStance?: boolean;
   autoWeapon?: boolean;
+  /**
+   * ([D260]) Tops up a part-used magazine by itself after a pause. Absent = yes: the AI, the
+   * autopilots and every scripted input. The player's controls send `false`.
+   */
+  autoReload?: boolean;
 }
 
 export const IDLE_INPUT: SoldierInput = Object.freeze({
@@ -140,6 +147,8 @@ export interface SoldierState {
   nextFragTick?: Tick;
   /** ([D234]) …and the next Molotov. */
   nextMolotovTick?: Tick;
+  /** ([D261]) Its hands are busy with a throw until this tick: no shooting. */
+  throwingUntil?: Tick;
   /**
    * (07-c) How far the soldier moved last movement step, as a fraction of a full-speed step
    * (0..1). Live shots spread more the higher it is ([D35]).
@@ -398,7 +407,8 @@ export function stepSoldierMovement(
       ? snowDepth(map, tick)
       : 0;
   const drive = driveOf(tuning, s.roleId);
-  const speedScale = terrainSpeed(map, s, !!drive) * (1 - depth * WEATHER_TUNING.snowMaxSlowdown);
+  const speedScale =
+    terrainSpeed(map, s, footingOf(s.roleId)) * (1 - depth * WEATHER_TUNING.snowMaxSlowdown);
   if (drive) {
     stepVehicleMovement(s, input, solids, tuning, drive, speedScale);
     return;
