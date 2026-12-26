@@ -22,7 +22,26 @@ const params = new URLSearchParams(window.location.search);
 async function boot(): Promise<void> {
   showLoading(str('loading.orders'), 'boot', 10);
   const campaignBattle = params.get('from') === 'campaign' && !campaignFrame();
-  if (params.get('scene') === 'campaign' || campaignBattle) {
+  const landing =
+    (params.get('from') === 'hq' && !campaignFrame()) ||
+    (!params.has('scene') &&
+      !params.has('screen') &&
+      !params.has('mission') &&
+      !params.has('autoplay') &&
+      !params.has('stress') &&
+      !window.location.hash.includes('replay='));
+  if (landing) {
+    if (params.get('from') !== 'hq') {
+      const training = firstVisitTraining(new URL(location.href), () => window.localStorage);
+      if (training) {
+        window.location.replace(training.href);
+        return;
+      }
+    }
+    // [D255] The HQ overview: pick an area of the base and zoom into it. Plain DOM, no Phaser.
+    const m = await import('./hq-main');
+    m.startHqOverview(document.getElementById('ui-root') ?? document.body);
+  } else if (params.get('scene') === 'campaign' || campaignBattle) {
     // (PHASE13-d) The campaign map: plain DOM, no Phaser.
     const m = await import('./campaign-main');
     m.startCampaignMap(
@@ -54,11 +73,6 @@ async function boot(): Promise<void> {
     const m = await import('./respawn-dev');
     await m.startRespawnDevPage(params, document.getElementById('ui-root') ?? document.body);
   } else {
-    const training = firstVisitTraining(new URL(location.href), () => window.localStorage);
-    if (training) {
-      window.location.replace(training.href);
-      return;
-    }
     const m = await import('./main');
     await m.appReady;
   }

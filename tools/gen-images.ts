@@ -8,6 +8,7 @@
 import { PNG } from 'pngjs';
 import type { ImageKey } from '../src/content/assets';
 import { isPropKey, PROPS, type PropDef, type PropKey } from '../src/content/props';
+import { isNpcKey, NPCS, type NpcKey } from '../src/content/npcs';
 
 export type Sdf = (x: number, y: number) => number;
 type Rgba = readonly [number, number, number, number];
@@ -250,6 +251,7 @@ type PlaceholderImageKey = Exclude<
   | `rubble_${string}`
   | `ui_${string}`
   | `prop_${string}`
+  | `npc_${string}`
 >;
 
 export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> = {
@@ -685,6 +687,28 @@ function signRecipes() {
       r.shape(circle(76, 30, 4), '#4f5a34', OUT, 1.5);
       return r.shape(circle(66, 32, 4), '#4f5a34', OUT, 1.5);
     },
+    // [D256] HQ stations: labelled boxes until the real art arrives.
+    campaign_table: (r: Raster) => labelledBox(r, '#6b4a2b', 'Campaign table'),
+    mission_table: (r: Raster) => labelledBox(r, '#596068', 'Mission table'),
+    projector: (r: Raster) => labelledBox(r, '#2b2f36', 'Projector'),
+    records_desk: (r: Raster) => labelledBox(r, '#7a5a3a', 'Records desk'),
+    stats_desk: (r: Raster) => labelledBox(r, '#5a4a3a', 'Stats desk'),
+    lab_terminal: (r: Raster) => labelledBox(r, '#4c5560', 'Lab terminal'),
+    armory_rack: (r: Raster) => labelledBox(r, '#4f5a34', 'Armory'),
+    flag_stand: (r: Raster) => labelledBox(r, '#5a4a2a', 'Flag'),
+    comms_desk: (r: Raster) => labelledBox(r, '#2e4a5a', 'Comms'),
+    editor_table: (r: Raster) => labelledBox(r, '#6a5a3a', 'Map editor'),
+    weapon_bench: (r: Raster) => labelledBox(r, '#4a4f55', 'Weapon lab'),
+    arena_table: (r: Raster) => labelledBox(r, '#5a6a3a', 'Arena'),
+    mannequin: (r: Raster) => labelledBox(r, '#4f6a5a', 'Soldier lab'),
+    hq_truck: (r: Raster) => {
+      r.shape(box(48, 36, 36, 30, 6), '#4f5a34', OUT, 3);
+      r.shape(box(48, 122, 42, 64, 4), '#5d6a3e', OUT, 3);
+      r.paint(box(48, 122, 34, 56, 2), '#3d4628');
+      return label(r, 'Truck');
+    },
+    // [D257] The game's logo over the HQ board: a plate with the name until the real logo.
+    hq_logo: (r: Raster) => labelledBox(r, '#2a2f22', 'Army of One'),
     hub_banner: (r: Raster) => {
       r.shape(box(256, 64, 248, 56, 4), '#4f5a34', OUT, 3);
       r.paint(box(256, 64, 238, 46, 2), hex('#3d4628', 0.8));
@@ -729,6 +753,7 @@ const PROP_COLORS: Record<PropDef['where'], string> = {
   yard: '#5f8a4a',
   office: '#9c8453',
   depot: '#a06a45',
+  base: '#6b7a52',
   battlefield: '#6d6f5c',
 };
 
@@ -816,7 +841,23 @@ function propPlaceholder(r: Raster, key: PropKey): Raster {
   return label(r, p.label);
 }
 
+/** A coloured box with its name on it: placeholders for things that will be drawn later. */
+function labelledBox(r: Raster, color: string, text: string): Raster {
+  const ow = Math.min(3, r.h / 8);
+  r.shape(box(r.w / 2, r.h / 2, r.w / 2 - ow, r.h / 2 - ow, 4), color, OUT, ow);
+  return label(r, text);
+}
+
+/** [D257] An NPC: a circle (a soldier from above) with their job written across. */
+function npcPlaceholder(r: Raster, key: NpcKey): Raster {
+  const c = r.w / 2;
+  r.shape(circle(c, c, c - 2), '#4f6a8a', OUT, 2);
+  return label(r, NPCS[key].label);
+}
+
 export function renderImage(key: ImageKey, w: number, h: number): Raster {
+  const npc = key.replace(/^npc_/, '');
+  if (key.startsWith('npc_') && isNpcKey(npc)) return npcPlaceholder(new Raster(w, h), npc);
   const prop = key.replace(/^prop_/, '');
   if (key.startsWith('prop_') && isPropKey(prop)) return propPlaceholder(new Raster(w, h), prop);
   const recipe = IMAGE_RECIPES[key as PlaceholderImageKey];

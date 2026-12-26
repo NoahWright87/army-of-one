@@ -17,7 +17,7 @@ import { str, strDynamic } from '../content/strings';
 import type { RoleId, SoldierRecord, SpawnOption } from '../contracts/mission';
 import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
-import { DEFAULT_TUNING, mergeDeep, withTuning } from '../content/tuning';
+import { DEFAULT_TUNING, HQ_WALK, mergeDeep, withTuning } from '../content/tuning';
 import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weapon-lab-model';
 import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
@@ -28,6 +28,12 @@ import type { ArenaScene } from '../render/phaser/arena-scene';
 import type { TextLabScene } from '../render/phaser/textlab-scene';
 import { tapeMoments } from '../render/fog/fog-model';
 import { FOG_LOOK } from '../content/fog';
+import { areaMapDef, atRoadMouth, hqCrossings, isAreaId, startArea } from './area-main';
+import { HQ_DOCS } from '../content/hq';
+import { HQ_MISSION_ID, type HqArea } from '../content/hq-areas';
+import { DEPTH } from '../render/depth';
+import { hqAreaUrl } from './hq-url';
+import { scenarioContent } from '../gen/scenario';
 import { classOf } from '../content/class-colors';
 import { classColors } from '../ui/settings/class-colors-store';
 import { soldierLook } from '../content/soldier-pack';
@@ -189,7 +195,7 @@ import {
 import { browserStorage } from './storage';
 import { SEED_TAG_SETTING, seedTagSettingDef, seedTagText, showSeedTag } from '../ui/hud/seed-tag';
 import { buildInfo } from './build-info';
-import { campaignFrame, type BattleProjection } from './campaign-frame';
+import { campaignFrame, hqFrame, type BattleProjection } from './campaign-frame';
 
 export const SETTINGS_STORAGE_KEY = 'army-of-one.settings.v1';
 
@@ -259,6 +265,55 @@ if (params.get('mission') === EDITOR_PREVIEW_ID) {
 const scenarioMap =
   params.get('mission') === SCENARIO_PREVIEW_ID ? loadScenarioPreview() : undefined;
 if (scenarioMap) registerMap(scenarioMap);
+/** [D257] Walk on to another HQ area (through the overview's camera flight when inside it). */
+function walkToArea(to: HqArea, board: { x: number; y: number }): void {
+  const hq = hqFrame();
+  if (hq?.walkTo) {
+    const projection = campaignProjection();
+    game.loop.sleep();
+    game.sound?.stopAll();
+    hq.walkTo(to.id, board, projection);
+    return;
+  }
+  // Not inside the overview: go straight to the next area's page.
+  window.location.assign(hqAreaUrl(to, board, window.location.href));
+}
+
+/** [D256] The HQ's firing range: a mission with a spawn screen, every class free, no echoes. */
+const rangeMap =
+  params.get('mission') === HQ_MISSION_ID.range
+    ? regenTargets(scenarioContent(HQ_DOCS.range, HQ_MISSION_ID.range, 'hq.area.range'), 'range')
+    : params.get('mission') === HQ_MISSION_ID.vehicles
+      ? regenTargets(
+          scenarioContent(HQ_DOCS.vehicles, HQ_MISSION_ID.vehicles, 'hq.area.vehicles'),
+          'vehicles',
+        )
+      : undefined;
+if (rangeMap) registerMap(rangeMap);
+/**
+ * An HQ range: practice targets come back after a short rest, and you run in at a spawn (a
+ * parachute would turn the vehicles away, [D212]).
+ */
+function regenTargets(map: MapDef, id: 'range' | 'vehicles'): MapDef {
+  const objectives = map.objectives?.map((o) => (o.target ? { ...o, regen: true as const } : o));
+  // [D260] Each spawn runs in from its nearest road: in at the map edge, up the road to the spawn.
+  const roads = hqCrossings(id);
+  const spawnPoints = map.spawnPoints.map((sp) => {
+    const road = roads
+      .map((r) => ({ r, d: Math.hypot(r.x - sp.position.x, r.y - sp.position.y) }))
+      .sort((a, b) => a.d - b.d)[0]?.r;
+    if (!road) return { ...sp, arrival: { kind: 'run' as const } };
+    const facing = Math.atan2(-road.out.y, -road.out.x);
+    const position = {
+      x: road.x - road.out.x * HQ_WALK.runInDepth,
+      y: road.y - road.out.y * HQ_WALK.runInDepth,
+    };
+    const from = { x: road.x + road.out.x * 64, y: road.y + road.out.y * 64 };
+    return { ...sp, position, facing, arrival: { kind: 'run' as const, path: [from] } };
+  });
+  return { ...map, spawnPoints, ...(objectives ? { objectives } : {}) };
+}
+const onRange = Boolean(rangeMap);
 const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
 /**
  * (PHASE27) You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
@@ -308,6 +363,15 @@ function openHub(): void {
     window.sessionStorage.removeItem(BT_ACTIVE_KEY); // leaving ends basic training in progress
   } catch {
     // fine
+  }
+  // [D255] An area of the HQ overview: fly back out to it.
+  const hq = hqFrame();
+  if (hq) {
+    const projection = campaignProjection();
+    game.loop.sleep();
+    game.sound?.stopAll();
+    hq.returnToMap(projection);
+    return;
   }
   const url = new URL(window.location.href);
   const dev = url.searchParams.get('dev');
@@ -762,6 +826,10 @@ const [gallery, arena, textLab, hub] = await Promise.all([
 ]);
 const arenaScene = arena ? new arena.ArenaScene(services) : null;
 const textLabScene = textLab ? new textLab.TextLabScene(display) : null;
+const requestedArea = params.get('area');
+const hqArea = isAreaId(requestedArea) ? requestedArea : 'command';
+const hqMap =
+  hub && params.get('old') !== '1' && sceneParam !== 'weapons' ? areaMapDef(hqArea) : null;
 updateLoading(imageMessage, 'boot', imagePercent);
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -793,9 +861,9 @@ const game = new Phaser.Game({
         updateLoading(imageMessage, 'boot', imagePercent);
         if (waitingForImages) updateLoading(imageMessage, 'battle', imagePercent);
       },
-      startupImages(mode === 'hub' ? HUB_MAP : mode === 'game' ? MISSION : undefined),
+      startupImages(hub ? (hqMap ?? HUB_MAP) : mode === 'game' ? MISSION : undefined),
       (textures) => {
-        if (hub) warmSoldier(textures, hub.hubRole());
+        if (hub) warmSoldier(textures, hqMap ? 'rifleman' : hub.hubRole());
         else if (mode === 'game' && training) warmSoldier(textures, 'rifleman');
       },
     ),
@@ -809,30 +877,109 @@ const game = new Phaser.Game({
 });
 
 if (hub) {
-  const controlsTuning = gameTuning();
-  hub.startHub({
-    game,
-    settings,
-    tuning: gameTuning(),
-    // ([D238]) What F2 changed and the lab didn't keep goes back to the official number.
-    tuneWeapons: (changes) => {
-      const f2 = changedStats(effectiveTuning(settings, DEFAULT_TUNING));
-      const official = Object.fromEntries(
-        Object.keys(f2).map((p) => [p, readPath(DEFAULT_TUNING, p)!]),
-      );
-      writeWeaponStats({ ...official, ...changes });
-      // In place: the controls read the same numbers as the world.
-      return Object.assign(controlsTuning, gameTuning());
-    },
-    openLab: sceneParam === 'weapons',
-    uiRoot,
-    partyMenu: partyUi,
-    assetsReady,
-    makeInput: (scene, liveId) =>
-      makeControls(scene, HUB_MAP, controlsTuning, liveId, { autoAim: false }),
-    setHudVisible: (on) => hud.setVisible(on),
-    missionNameKey: libraryNameKey,
+  // [D255] Shown inside the HQ overview: the first painted frame lines up with its board, and a
+  // way back out.
+  const hq = hqFrame();
+  if (hq) {
+    const firstHubFrame = () => {
+      const projection = campaignProjection();
+      if (!projection) return;
+      game.events.off(Phaser.Core.Events.POST_RENDER, firstHubFrame);
+      game.loop.sleep();
+      hq.ready(projection, () => game.loop.wake());
+    };
+    game.events.on(Phaser.Core.Events.POST_RENDER, firstHubFrame);
+  }
+  hud.quiet = true;
+  // [D256] Every area has a way back to the overview.
+  const back = el('button', undefined, str('hq.exit'));
+  back.style.cssText =
+    'position:fixed;z-index:21;top:72px;left:12px;font:bold 14px system-ui,sans-serif;color:#e7e9ec;background:#181c21;border:1px solid #59626e;border-radius:4px;padding:5px 12px;cursor:pointer;min-height:44px;touch-action:manipulation';
+  back.onclick = openHub;
+  uiRoot.append(back);
+  // [D256] An HQ area (Mission Command by default); `&old=1` is the PHASE18 walk-around HQ.
+  if (!hqMap) {
+    const controlsTuning = gameTuning();
+    hub.startHub({
+      game,
+      settings,
+      tuning: gameTuning(),
+      // ([D238]) What F2 changed and the lab didn't keep goes back to the official number.
+      tuneWeapons: (changes) => {
+        const f2 = changedStats(effectiveTuning(settings, DEFAULT_TUNING));
+        const official = Object.fromEntries(
+          Object.keys(f2).map((p) => [p, readPath(DEFAULT_TUNING, p)!]),
+        );
+        writeWeaponStats({ ...official, ...changes });
+        // In place: the controls read the same numbers as the world.
+        return Object.assign(controlsTuning, gameTuning());
+      },
+      openLab: sceneParam === 'weapons',
+      uiRoot,
+      partyMenu: partyUi,
+      assetsReady,
+      makeInput: (scene, liveId) =>
+        makeControls(scene, HUB_MAP, controlsTuning, liveId, { autoAim: false }),
+      setHudVisible: (on) => hud.setVisible(on),
+      missionNameKey: libraryNameKey,
+    });
+  } else {
+    const at = params.get('at')?.split(',').map(Number);
+    startArea(hqArea, hqMap, {
+      game,
+      settings,
+      ...(at?.length === 2 && at.every(Number.isFinite) ? { start: { x: at[0]!, y: at[1]! } } : {}),
+      walkTo: walkToArea,
+      tuning: gameTuning(),
+      uiRoot,
+      partyMenu: partyUi,
+      assetsReady,
+      makeInput: (scene, liveId, map) =>
+        makeControls(scene, map, gameTuning(), liveId, { autoAim: false }),
+      setHudVisible: (on) => hud.setVisible(on),
+      missionNameKey: libraryNameKey,
+    });
+  }
+}
+/**
+ * [D260] The HQ ranges: walk out along a road to the next area, and a hint on the ground by
+ * each spawn.
+ */
+let rangeRun: LiveRun | null = null;
+if (rangeMap) {
+  const id = params.get('mission') === HQ_MISSION_ID.range ? 'range' : 'vehicles';
+  const roads = hqCrossings(id);
+  let leaving = false;
+  game.events.on(Phaser.Core.Events.POST_STEP, () => {
+    const run = rangeRun;
+    if (leaving || !run) return;
+    const me = run.attempt.world.state.soldiers.find((s) => s.id === run.liveId);
+    if (!me?.alive) return;
+    const road = roads.find((r) => atRoadMouth(r, me));
+    if (!road) return;
+    leaving = true;
+    walkToArea(road.area, road.board);
   });
+  const hint = () => {
+    const scene = game.scene.getScene('battle');
+    for (const sp of rangeMap.spawnPoints) {
+      scene.add
+        .text(sp.position.x, sp.position.y - 70, str('hq.range.gearHint'), {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '18px',
+          fontStyle: 'bold',
+          color: '#fff3c4',
+          stroke: '#1a1a12',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5)
+        .setAlpha(0.85)
+        .setDepth(DEPTH.labels);
+    }
+  };
+  game.events.once(Phaser.Core.Events.READY, () =>
+    game.scene.getScene('battle').events.on(Phaser.Scenes.Events.CREATE, hint),
+  );
 }
 runtimeContext(
   () => {
@@ -953,22 +1100,28 @@ async function startGame(): Promise<void> {
         })
       : null;
   const tuningForMission = () =>
-    shared
-      ? {
-          ...(campaignBattle
-            ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
-            : DEFAULT_TUNING),
-          autopilot: readAutopilotTuning(),
-        }
-      : gameTuning();
+    onRange
+      ? withTuning(gameTuning(), {
+          ai: { enabled: false },
+          economy: { enabled: false },
+          vision: { enabled: false }, // no fog of war at home
+        })
+      : shared
+        ? {
+            ...(campaignBattle
+              ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
+              : DEFAULT_TUNING),
+            autopilot: readAutopilotTuning(),
+          }
+        : gameTuning();
   const resolver = makeResolver(shared);
   const party = shared
     ? new BattleParty(partyRoom(), scope, MISSION, tuningForMission(), resolver)
     : null;
   countdown.setPlacement('upper');
-  const store = scenarioMap || party ? new MemoryStore() : await openBestStore();
+  const store = scenarioMap || party || onRange ? new MemoryStore() : await openBestStore();
 
-  const frame = campaignBattle ? campaignFrame() : undefined;
+  const frame = campaignBattle ? campaignFrame() : hqFrame();
   let campaignReady = !frame;
   let campaignTimer: ReturnType<typeof setTimeout> | undefined;
   const campaignPilot =
@@ -1024,7 +1177,7 @@ async function startGame(): Promise<void> {
     training && params.get('from') === 'sarge'
       ? { label: str('sarge.back'), run: openSargeEditor }
       : fromHub && !previewEditor
-        ? { label: str('hub.back'), run: () => openHub() }
+        ? { label: str('hq.exit'), run: () => openHub() }
         : previewEditor
           ? { label: str('editor.backToEditor'), run: openEditor }
           : worldPlaytest
@@ -1034,7 +1187,7 @@ async function startGame(): Promise<void> {
               }
             : null;
 
-  if (backTo && scenarioMap) {
+  if (backTo && (scenarioMap || onRange || (fromHub && training))) {
     // The layout has no win condition, so the exit must be available during play.
     injectStyle(
       'aoo-scenario-preview',
@@ -1050,6 +1203,16 @@ async function startGame(): Promise<void> {
     const button = el('button', 'scenario-back', backTo.label);
     button.onclick = backTo.run;
     hud.root.append(button);
+    if (onRange) {
+      hud.quiet = true;
+      // [D256] Top left, under the soldier's name, like the walk-around areas' EXIT.
+      Object.assign(button.style, { top: '72px', left: '12px', transform: 'none' });
+      // Back to the spawn screen: another class, another range.
+      const respawnButton = el('button', 'scenario-back', str('hq.respawn'));
+      Object.assign(respawnButton.style, { top: '124px', left: '12px', transform: 'none' });
+      respawnButton.onclick = () => void controller.newMission({ deploy: false });
+      hud.root.append(respawnButton);
+    }
   } else if (backTo) panel.addAction(backTo);
   pauseUi.addAction({ ...(backTo ?? { label: str('hub.back'), run: openHub }), leaves: true });
   // The first painted camera and the campaign tiles line up before play begins.
@@ -1738,6 +1901,7 @@ async function startGame(): Promise<void> {
       // (PHASE18) Basic training's drill sergeant and signs.
       ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
     };
+    rangeRun = run;
     // (PHASE19) Already on the battlefield (respawn mode): the run carries on in the same scene.
     const scene = battleScene();
     if (game.scene.isActive('battle') && scene.inRespawn) scene.adopt(session);
@@ -1856,6 +2020,7 @@ async function startGame(): Promise<void> {
       // Autoplay deploys its own first life from the respawn screen.
       skipEmptyRespawn: () =>
         !party &&
+        !onRange &&
         (Boolean(scenarioMap) ||
           (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) &&
             !autopilot.active &&
@@ -1864,7 +2029,11 @@ async function startGame(): Promise<void> {
       spinnerThresholdMs: () => settings.getNumber(GAME_SETTING_IDS.spinnerThresholdMs),
     },
     onEvent: (e) => {
-      if (e.type === 'flow' && e.state.kind === 'deathBeat') diedAt = performance.now();
+      if (e.type === 'flow' && e.state.kind === 'deathBeat') {
+        diedAt = performance.now();
+        // [D256] On the range nobody replays: falling starts over at the spawn screen.
+        if (onRange) setTimeout(() => void controller.newMission({ deploy: false }), 700);
+      }
       autopilot.onEvent(e);
       if (campaignPilot && e.type === 'attemptEnded' && e.observation.live) {
         const life = e.observation.live;

@@ -1,0 +1,427 @@
+{
+  "v": 4,
+  "id": "hq-vehicles",
+  "name": "HQ: Outdoor range",
+  "kind": "scenario",
+  "ground": [
+    "GRRGGGGGGGGGGGGGGGGGGGGGDDGGGGGGGGGGRRGGGGGGGGGG",
+    "GRRGGGGGGGGGGGGGGGGGGGGGDDGGGGGGGGGGRRGGGGGGGGGG",
+    "GRRGGGGGGGGGGGGGGGGGGGGGDDGGGGGGGGGGRRGGGGGGGGGG",
+    "GRRGGGGGGGGGGGGGGGGGGGGGDDGGGGGGGGGGRRGGGGGGGGGG",
+    "GRRGGGGGGGGGGGGGGGGGGGGGDDGGGGGGGGGGRRGGGGGGGGGG",
+    "GRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRGGGGGGGGGG",
+    "GRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGDDDDDDDDDDDDDDDDDDDDDDGGDDDDDDDDDDDDDDDDDDDDG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+  ],
+  "items": [
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-1",
+      "material": "sandbags",
+      "rect": [3, 8, 22, 0.4]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-2",
+      "rect": [4.7, 15.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-3",
+      "rect": [5.7, 25.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-4",
+      "rect": [4.7, 35.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-5",
+      "npc": "shooter",
+      "at": [5, 7.5],
+      "to": [5, 26]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-6",
+      "rect": [8.7, 16.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-7",
+      "rect": [9.7, 24.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-8",
+      "rect": [8.7, 35.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-9",
+      "rect": [12.7, 15.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-10",
+      "rect": [13.7, 25.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-11",
+      "rect": [12.7, 35.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-12",
+      "npc": "shooter",
+      "at": [13, 7.5],
+      "to": [13, 26]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-13",
+      "rect": [16.7, 16.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-14",
+      "rect": [17.7, 24.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-15",
+      "rect": [16.7, 35.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-16",
+      "rect": [20.7, 15.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-17",
+      "rect": [21.7, 25.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-18",
+      "rect": [20.7, 35.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-19",
+      "npc": "shooter",
+      "at": [21, 7.5],
+      "to": [21, 26]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-20",
+      "material": "halfWall",
+      "prop": "jersey_barrier",
+      "rect": [25.5, 8, 0.5, 31]
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-21",
+      "prop": "tank_hulk",
+      "rect": [30, 12, 3, 5.5]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-22",
+      "rect": [33.3, 14.4, 0.6, 0.6],
+      "hp": 2500
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-23",
+      "prop": "tank_hulk",
+      "rect": [40, 16, 3, 5.5]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-24",
+      "rect": [43.3, 18.4, 0.6, 0.6],
+      "hp": 2500
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-25",
+      "prop": "tank_hulk",
+      "rect": [32, 24, 3, 5.5]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-26",
+      "rect": [35.3, 26.4, 0.6, 0.6],
+      "hp": 2500
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-27",
+      "prop": "tank_hulk",
+      "rect": [42, 30, 3, 5.5]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-28",
+      "rect": [45.3, 32.4, 0.6, 0.6],
+      "hp": 2500
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-29",
+      "prop": "tank_hulk",
+      "rect": [34, 34, 3, 5.5]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-30",
+      "rect": [37.3, 36.4, 0.6, 0.6],
+      "hp": 2500
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-31",
+      "material": "halfWall",
+      "prop": "jersey_barrier",
+      "rect": [29, 20, 2.5, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-32",
+      "material": "halfWall",
+      "prop": "jersey_barrier",
+      "rect": [37, 22, 2.5, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-33",
+      "material": "halfWall",
+      "prop": "jersey_barrier",
+      "rect": [44, 24, 2.5, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-34",
+      "material": "halfWall",
+      "prop": "jersey_barrier",
+      "rect": [38, 10, 2.5, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "id": "entrance-35",
+      "at": [2, 0]
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "id": "entrance-36",
+      "at": [37, 0]
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "id": "entrance-37",
+      "at": [24.5, 0]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-38",
+      "material": "fence",
+      "rect": [0, 0, 1, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-39",
+      "material": "fence",
+      "rect": [3, 0, 21, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-40",
+      "material": "fence",
+      "rect": [26, 0, 10, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-41",
+      "material": "fence",
+      "rect": [38, 0, 10, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-42",
+      "material": "fence",
+      "rect": [0, 0, 0.5, 43]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-43",
+      "material": "fence",
+      "rect": [47.5, 0, 0.5, 43]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-44",
+      "material": "fence",
+      "rect": [0, 42.5, 48, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "id": "spawn-long-guns",
+      "at": [13, 6],
+      "name": "hq.spawn.longGuns"
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "id": "spawn-vehicles",
+      "at": [34, 6],
+      "name": "hq.spawn.vehicles"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-47",
+      "npc": "mechanic",
+      "at": [40, 7.6],
+      "facing": 90
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-48",
+      "npc": "guard",
+      "at": [3.6, 3],
+      "facing": 0
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-49",
+      "npc": "jogger",
+      "at": [4, 5.5],
+      "to": [35, 5.5]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-50",
+      "npc": "officer",
+      "at": [26, 6.5],
+      "facing": 90
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-51",
+      "prop": "parked_jeep",
+      "rect": [42, 2, 1.5, 3]
+    },
+    {
+      "priority": 0,
+      "kind": "cover",
+      "id": "cover-52",
+      "material": "furniture",
+      "prop": "ammo_crates",
+      "rect": [23, 7.4, 1, 0.5]
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "id": "prop-53",
+      "image": "sign_post_wood",
+      "rect": [3.4, 1, 0.46875, 0.46875]
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "id": "prop-54",
+      "image": "sign_post_wood",
+      "rect": [35, 1, 0.46875, 0.46875]
+    }
+  ],
+  "groups": []
+}
