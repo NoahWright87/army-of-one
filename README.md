@@ -19,6 +19,14 @@ npm run sim       # run the simulation headless from the CLI
 
 Contributors (human or AI): start with [`AGENTS.md`](AGENTS.md).
 
+## About the WW2 theme
+
+World War II gives this game a theme. It doesn't mean we agree with the atrocities committed before,
+during and after it. There are no Nazi symbols in this repo, and none will be accepted. If the game
+ever makes money, part of the earnings will go to a charity that supports people such as Jewish
+communities, Holocaust survivors or war veterans. The full rulings are [D270] and [D271] in
+[`docs/DECISIONS.md`](docs/DECISIONS.md).
+
 ## Multiplayer PR previews
 
 Open the regular PR preview and tap **👥 Multiplayer** beside pause and callouts. One player
