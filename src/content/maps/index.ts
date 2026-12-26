@@ -4,6 +4,7 @@ import { MISSION_03 } from './mission-03';
 import { MISSION_04 } from './mission-04';
 import { MISSION_05 } from './mission-05';
 import { MISSION_NORMANDY } from './normandy';
+import { MISSION_OMAHA } from './omaha';
 import { MISSION_PEGASUS } from './pegasus';
 import { TEST_RANGE } from './test-range';
 import { BASIC_TRAINING } from './basic-training';
@@ -15,13 +16,15 @@ import { SUBURB } from './suburb';
  * Playable missions, in title-screen order. [D31]: Breach is the template and the default;
  * mission-01/02 were removed. (07-c) Compound is a proof of concept for indoor cover ([D38]).
  * (PHASE12-b) Armored Push: the long vehicle mission ([D69]). Normandy: Utah Beach, the first
- * mission after a real battle ([D255]). Pegasus Bridge: gliders, then tanks ([D259]).
+ * mission after a real battle ([D255]). Omaha Beach: the first of the
+ * D-Day series ([D270]). Pegasus Bridge: gliders, then tanks ([D259]).
  */
 export const MISSIONS: readonly MapDef[] = [
   MISSION_03,
   MISSION_04,
   MISSION_05,
   MISSION_NORMANDY,
+  MISSION_OMAHA,
   MISSION_PEGASUS,
 ];
 

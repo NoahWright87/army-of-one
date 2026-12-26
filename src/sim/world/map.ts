@@ -59,6 +59,8 @@ export interface SpawnArrival {
   width?: number;
   /** Gap between new soldiers for parachutes and run-ins. Absent: `tuning.spawn.intervalSeconds`. */
   intervalSeconds?: number;
+  /** ([D270]) No vehicles come this way. */
+  onFoot?: true;
   /** [D211] Gap between rides (trucks, boats, vehicles driving in). */
   vehicleGapSeconds?: number;
   /** [D211] Gap between soldiers getting off one ride. */
@@ -196,6 +198,11 @@ export interface CoverDef {
   lobbed?: number;
   /** ([D255]) How much it takes to break it (default: its material's). */
   hp?: number;
+  /**
+   * ([D270]) Drums only: an engineer's charge. Breaks what a drum breaks, but there's no burning
+   * fuel after it and it's easier on whoever stands by (`tuning.fire.drum.chargeDamage`).
+   */
+  charge?: true;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
   /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */

@@ -82,6 +82,10 @@ packs allow baked pictures in a game but not passing on the models, so models st
 | [ ] | Wrecked tank | 8.5 × 16 | 136 × 256 | Burnt-out Sherman with a collapsed canvas swimming screen, gun at the bottom edge. | `prop_wrecked_tank` |
 | [ ] | Flak | 5 × 6 | 80 × 96 | Light anti-aircraft gun on a round mount with a small shield, barrel at the bottom edge. | `prop_flak_gun` |
 | [ ] | Field gun | 5.5 × 9 | 88 × 144 | German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge. | `prop_howitzer` |
+| [ ] | Shingle | 10 × 4, repeats | 160 × 64 | Low bank of fist-sized grey beach stones, steep on the sea side; copies join end to end. | `prop_shingle_bank` |
+| [ ] | Bangalore | 1.25 × 6 | 20 × 96 | Bangalore torpedo: three olive steel tubes joined end to end, a fuse at the bottom edge. | `prop_bangalore` |
+| [ ] | 88 | 6 × 12 | 96 × 192 | German 8.8 cm gun on a fixed mount: wide shield, very long barrel at the bottom edge. | `prop_gun_88` |
+| [ ] | Wrecked boat | 11 × 30 | 176 × 480 | Burnt-out wooden landing craft on the sand, steel ramp down at the top edge. | `prop_landing_craft` |
 | [ ] | Girder | 12 × 1.5, repeats | 192 × 24 | Side girder of a steel road bridge from above: riveted top beam, grey paint, some rust. | `prop_bridge_girder` |
 | [ ] | Lift tower | 5 × 10 | 80 × 160 | Leg of a rolling bascule bridge from above: a tall riveted steel frame with its share of the counterweight. | `prop_bridge_tower` |
 | [ ] | Pew | 7 × 2 | 112 × 32 | Long wooden church pew, back along the top edge. | `prop_church_pew` |

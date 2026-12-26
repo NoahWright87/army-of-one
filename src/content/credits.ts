@@ -48,6 +48,20 @@ export const CREDITS: readonly Credit[] = [
     use: 'The game engine',
   },
   {
+    work: 'Landing craft off Omaha Beach, 6 June 1944 (Omaha Beachhead, 1948)',
+    by: 'US Coast Guard, US Army Center of Military History',
+    license: 'Public domain (US government work)',
+    url: 'https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html',
+    use: 'Omaha Beach briefing: omaha-landing.webp',
+  },
+  {
+    work: 'Pillbox near Vierville draw (Omaha Beachhead, 1948)',
+    by: 'US Army, US Army Center of Military History',
+    license: 'Public domain (US government work)',
+    url: 'https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-2.html',
+    use: 'Omaha Beach briefing: omaha-pillbox.webp',
+  },
+  {
     work: 'Over the sea wall at Utah Beach (SC 190062)',
     by: 'US Army Signal Corps, US National Archives',
     license: 'Public domain (US government work)',

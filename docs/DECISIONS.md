@@ -1495,6 +1495,14 @@ drag, one button for reload and swap, a busy screen.
   `docs/history/pegasus-bridge.md`. First guesses: [Q91]. (Owner, 2026-12, after playing: both gliders
   land at the canal bridge, one each side of the road, not one further back; and a garrison worth
   the name: about 40 men instead of 18, some running in over the bridge as the trenches fall.)
+- **[D270] D-Day is a series, one battle a mission. Omaha Beach first.** (Owner, 2026-12: "Doing it all
+  at once is the bad idea, so let's break it up into sensible chunks.") A mission ends "where it stops
+  being fun": where the real attack slowed and troops regrouped. Agreed: Omaha Beach (boats, wire,
+  trenches up the bluff, the 88s, the road off the beach, the first village), then Brécourt Manor
+  (paratroopers at night, hedgerows, the howitzers), then Pointe du Hoc (Rangers, the cliff), beside
+  Pegasus Bridge. The combined Normandy mission goes once Omaha and Brécourt are both in. Later a
+  campaign map links them: these are the first choices, and winning them unlocks more. What is real
+  about Omaha and what isn't: `docs/history/omaha.md`. First guesses: [Q92].
 - **[D260] Sticks, stance, reload and swap.**
   - Both touch sticks **stay where you let go** of them ("most games let the sticks stay in their
     new location"), between lives too; touching elsewhere brings them to the finger. Turning the
@@ -1677,6 +1685,11 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   tanks everywhere else? (3) The tanks can take the flag back. (4) Taking the river bridge brings a
   half-track up behind you. (5) The café is a flag you don't need: it lets you land behind the tanks.
   (6) A bought tank can drive in once the near side is ours. (7) No night look yet, only the fog.
+- **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
+  any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
+  beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White
+  and never clears. (4) Charges are already under the wire, so everyone can open a gap; a class that
+  carries them could come later. (5) Taking the top of the bluff brings five men from the village.
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.

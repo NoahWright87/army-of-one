@@ -12,6 +12,8 @@ Credit implies no affiliation or endorsement. [CC0 1.0](https://creativecommons.
 
 ## Briefing photos
 
+- [Landing craft off Omaha Beach, 6 June 1944 (Omaha Beachhead, 1948)](https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-3.html) — US Coast Guard, US Army Center of Military History · Public domain (US government work)
+- [Pillbox near Vierville draw (Omaha Beachhead, 1948)](https://www.ibiblio.org/hyperwar/USA/USA-A-Omaha/USA-A-Omaha-2.html) — US Army, US Army Center of Military History · Public domain (US government work)
 - [Over the sea wall at Utah Beach (SC 190062)](https://www.history.navy.mil/content/history/nhhc/our-collections/photography/wars-and-events/world-war-ii/d-day/SC-190062.html) — US Army Signal Corps, US National Archives · Public domain (US government work)
 - [Eisenhower with paratroopers, 5 June 1944 (SC 194399)](https://loc.gov/pictures/resource/cph.3a26521/) — US Army, Library of Congress · Public domain (US government work)
 - [Pegasus Bridge, 9 June 1944 (B 5288)](https://commons.wikimedia.org/wiki/File:Pegasus_Bridge,_June_1944_B5288.jpg) — Sgt Christie, British Army, Imperial War Museums · Public domain (expired Crown copyright)

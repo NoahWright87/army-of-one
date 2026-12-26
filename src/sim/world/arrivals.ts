@@ -87,6 +87,7 @@ function defaultPath(sp: SpawnPointDef): Vec2[] {
 export function canArriveAs(sp: SpawnPointDef, roleId: RoleId | undefined): boolean {
   const vehicle = roleDef(roleId).vehicle;
   if (!vehicle) return true;
+  if (sp.arrival?.onFoot) return false;
   const kind = arrivalOf(sp).kind;
   if (kind === 'parachute' || kind === 'glider') return false;
   if (kind === 'beach' && vehicle === 'tank') return false;

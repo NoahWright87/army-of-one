@@ -174,6 +174,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   real battle: `docs/history/normandy.md` has the sources, the liberties taken and how to do another.
   `ObjectiveDef.prop` gives a thing to blow up a picture of its own. `SquadDef.fireZone` ([D256]): ground
   its Machine Gunners and Mortars keep under fire while any of ours is on it. No turrets in new missions.
+  Omaha Beach ([D270], `?mission=omaha&go=1`, `src/content/maps/omaha.ts`) is the first of the D-Day series:
+  one battle a mission. `CoverDef.charge` is an explosive that opens wire without starting a fire,
+  `SpawnArrival.onFoot` keeps vehicles off an entrance, `mist` in the map's doc is smoke.
   Pegasus Bridge ([D257]–[D259], `?mission=pegasus&go=1`, `src/content/maps/pegasus.ts`) shows how to
   bring enemies in later: `SquadDef.reserve` + `MapTrigger.reinforce`, `order: { kind: 'advance' }`,
   `SquadDef.objective` (must die to win), and the `glider` arrival.

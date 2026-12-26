@@ -65,6 +65,81 @@ const note = (
 ): BriefingNote => ({ text, at: [col, row], side, tone });
 
 export const BRIEFINGS: Readonly<Record<string, BriefingDef>> = {
+  omaha: {
+    name: 'map.omaha.name',
+    date: 'brief.omaha.date',
+    pages: [
+      {
+        title: 'brief.omaha.1.title',
+        lines: ['brief.omaha.1.a', 'brief.omaha.1.b', 'brief.omaha.1.c'],
+        pictures: [
+          {
+            kind: 'photo',
+            file: 'omaha-landing.webp',
+            caption: 'brief.omaha.photo.landing',
+            credit: 'US Coast Guard, US Army Center of Military History',
+            focus: '40% 80%',
+          },
+        ],
+      },
+      {
+        title: 'brief.omaha.2.title',
+        lines: ['brief.omaha.2.a', 'brief.omaha.2.b', 'brief.omaha.2.c'],
+        pictures: [
+          {
+            kind: 'map',
+            caption: 'brief.omaha.map.beach',
+            rows: [76, 150],
+            notes: [
+              note('brief.note.smoke', 35, 94, 'left', 'ours'),
+              note('brief.note.88', 5, 114, 'left', 'goal'),
+              note('brief.note.88', 95, 114, 'right', 'goal'),
+              note('brief.note.mgs', 35, 118, 'left', 'danger'),
+              note('brief.note.mines', 58, 100, 'right', 'danger'),
+              note('spawn.omaha.white', 37, 139, 'left', 'ours'),
+              note('spawn.omaha.green', 66, 139, 'right', 'ours'),
+            ],
+          },
+        ],
+      },
+      {
+        title: 'brief.omaha.3.title',
+        lines: ['brief.omaha.3.a', 'brief.omaha.3.b'],
+        pictures: [{ kind: 'shot', file: 'omaha-wire.webp', caption: 'brief.omaha.shot' }],
+      },
+      {
+        title: 'brief.omaha.4.title',
+        lines: ['brief.omaha.4.a', 'brief.omaha.4.b'],
+        pictures: [
+          {
+            kind: 'photo',
+            file: 'omaha-pillbox.webp',
+            caption: 'brief.omaha.photo.pillbox',
+            credit: 'US Army Center of Military History',
+            focus: '40% 40%',
+          },
+        ],
+      },
+      {
+        title: 'brief.omaha.5.title',
+        lines: ['brief.omaha.5.a', 'brief.omaha.5.b', 'brief.omaha.5.c'],
+        pictures: [
+          {
+            kind: 'map',
+            caption: 'brief.omaha.map.inland',
+            rows: [10, 118],
+            notes: [
+              note('capture.omaha.village', 76, 31, 'right', 'goal'),
+              note('brief.note.patrols', 60, 58, 'left', 'danger'),
+              note('brief.note.howitzer', 62, 80, 'right', 'goal'),
+              note('brief.note.roadOut', 78, 93, 'right', 'goal'),
+              note('capture.omaha.crest', 36, 79, 'left', 'ours'),
+            ],
+          },
+        ],
+      },
+    ],
+  },
   normandy: {
     name: 'map.normandy.name',
     date: 'brief.normandy.date',

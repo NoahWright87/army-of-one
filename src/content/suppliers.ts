@@ -20,6 +20,11 @@ export const photoSources = {
     url: 'https://www.archives.gov/',
     work: 'Photos',
   },
+  centerOfMilitaryHistory: {
+    name: 'US Army Center of Military History',
+    url: 'https://history.army.mil/',
+    work: 'Photos',
+  },
   libraryOfCongress: { name: 'Library of Congress', url: 'https://www.loc.gov/', work: 'Photos' },
   imperialWarMuseums: {
     name: 'Imperial War Museums',

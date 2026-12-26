@@ -440,6 +440,8 @@ export interface FireTuning {
     fuseSeconds: number;
     blastRadius: number;
     blastDamage: number;
+    /** An engineer's charge (`CoverDef.charge`) to a soldier right on it. */
+    chargeDamage: number;
     hazardDamage: number;
     poolRadius: number;
     poolHeat: number;
@@ -2139,6 +2141,7 @@ export const DEFAULT_TUNING: Tuning = {
       fuseSeconds: 0.12, // TUNE: a row of them goes up one after another
       blastRadius: meters(2.2), // TUNE
       blastDamage: 110, // TUNE
+      chargeDamage: 45, // TUNE [D270]: hurts, doesn't kill
       hazardDamage: 150, // TUNE
       poolRadius: meters(2.4), // TUNE
       poolHeat: 95, // TUNE

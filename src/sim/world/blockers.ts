@@ -87,7 +87,7 @@ export function currentSolids(world: World, blockers = dynamicBlockers(world)): 
 }
 
 /** What never moves, without the cover that's gone (the same list until more goes). */
-function fixedSolids(world: World): readonly Rect[] {
+export function fixedSolids(world: World): readonly Rect[] {
   const down = world.state.coverDestroyed ?? [];
   if (down.length === 0) return world.solids;
   const last = fixed.get(world.solids);
