@@ -4,7 +4,8 @@
  * battle (`from=campaign`); while it's active, Resume is the only way in. Winning it brings you
  * back here with the level taken and its money and survivors carried over (app/main.ts).
  */
-import { CAMPAIGN_CAMERA, DEFAULT_TUNING } from '../content/tuning';
+import { BLOCK_TUNING, CAMPAIGN_CAMERA, DEFAULT_TUNING } from '../content/tuning';
+import { worldLevelOrigin } from '../gen/region';
 import { rosterOf } from '../content/roles';
 import { str } from '../content/strings';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
@@ -264,7 +265,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
     view.setInteractive(false);
     const canFlyIn = flyIn;
     view.setLoading(flyIn);
-    if (canFlyIn) flight = new CampaignFlight(view, host);
+    if (canFlyIn) flight = new CampaignFlight(view.captureBoard(), host);
     // The first crossing estimates the opening camera while the battle renderer starts.
     const held = new Set([-1, ...(mission.held ?? [])]);
     const entry = world.crossings.find(
@@ -273,12 +274,21 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
         (crossing.b === level.index && held.has(crossing.a)),
     );
     const tile = entry && (entry.a === level.index ? entry.atA : entry.atB);
-    const arrival = flight?.move(
-      level,
-      battle,
-      true,
-      tile && { x: tile[1] + 0.5, y: tile[0] + 0.5 },
-    );
+    const target = () => {
+      const { px, pad } = view.captureBoard();
+      const origin = worldLevelOrigin(level);
+      const aim = tile
+        ? { x: tile[1] + 0.5, y: tile[0] + 0.5 }
+        : { x: level.box.x + level.box.w / 2, y: level.box.y + level.box.h / 2 };
+      return {
+        originX: pad + origin.x * px,
+        originY: pad + origin.y * px,
+        worldPerPx: BLOCK_TUNING.cellSize / px,
+        estimateX: pad + aim.x * px,
+        estimateY: pad + aim.y * px,
+      };
+    };
+    const arrival = flight?.move(target(), battle, true);
 
     const cleanup = () => {
       if (frame !== battle) return;
@@ -334,9 +344,9 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
           state = readCampaign() ?? state;
           show(true);
           if (projection) {
-            flight = new CampaignFlight(view, host);
+            flight = new CampaignFlight(view.captureBoard(), host);
             flight.register(projection);
-            await Promise.all([flight.move(level, battle, false), save]);
+            await Promise.all([flight.move(target(), battle, false), save]);
           } else {
             await Promise.all([
               animate(battle, [{ opacity: 1 }, { opacity: 0 }], CAMPAIGN_CAMERA.blendMs),

@@ -28,7 +28,13 @@ import { stepTriggers } from './world/triggers';
 import { interact, isLeverOn } from './entities/lever';
 import { createMines, mineHidden, stepMines } from './entities/mine';
 import { buildRecharge } from './entities/sandbags';
-import { createObjectives, objectiveMaxHp, objectiveRadius } from './entities/objective';
+import {
+  createObjectives,
+  objectiveMaxHp,
+  objectiveRadius,
+  objectiveRegenProgress,
+  stepObjectiveRegen,
+} from './entities/objective';
 import {
   createSoldier,
   isEligible,
@@ -412,6 +418,7 @@ export function step(
   }
 
   stepRegen(world); // (PHASE16) [D133]
+  if (world.map.objectives) stepObjectiveRegen(world.map.objectives, st.objectives, st.tick, t);
 
   // (05-a) Capture points read the final positions of the tick.
   stepCapturePoints(world);
@@ -632,6 +639,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
         maxHp: objectiveMaxHp(def, tuning),
         destroyed: o.destroyed,
         ...(def.target ? { target: true as const } : {}),
+        ...regenView(objectiveRegenProgress(def, o, st.tick, tuning)),
       };
     }),
     capturePoints: (map.capturePoints ?? []).map((def, i) => {
@@ -847,3 +855,7 @@ export { fireGun, trySoldierFire } from './combat/guns';
 export { interact } from './entities/lever';
 export { isSpawnPointOpen } from './world/spawn-points';
 export { findPath, isWalkable, isSegmentWalkable, pathLength, syncNav } from './world/nav';
+
+function regenView(p: number | null): { regen?: number } {
+  return p === null ? {} : { regen: p };
+}

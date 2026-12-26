@@ -214,6 +214,11 @@ export class PartyMenu {
     this.render();
   }
 
+  /** [D258] Opens the room controls (the HQ's comms desk). */
+  show(): void {
+    this.setOpen(true);
+  }
+
   private setOpen(open: boolean): void {
     this.form.hidden = !open;
     this.toggle.setAttribute('aria-expanded', String(open));

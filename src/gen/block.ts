@@ -19,7 +19,9 @@ import { isPropKey, type PropKey } from '../content/props';
 import type { RoleId } from '../contracts/mission';
 import { isImageKey, type ImageKey } from '../content/assets';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
-import { BLOCK_TUNING } from '../content/tuning';
+import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
+import { STATION_IDS, type StationId } from '../content/hq-stations';
+import { isNpcKey, type NpcKey } from '../content/npcs';
 import type { ArrivalKind, CoverMaterial, SpawnArrival } from '../sim/world/map';
 
 /**
@@ -102,10 +104,17 @@ export type BlockItem =
   | (ItemBase & { kind: 'ladder'; rect: CellRect; bottom: CellPoint; top: CellPoint })
   /** Scenery: a picture drawn over `rect`. */
   | (ItemBase & { kind: 'prop'; rect: CellRect; image: ImageKey })
+  /** [D256] HQ furniture you use (campaign table, projector…): `STATIONS` in content. */
+  | (ItemBase & { kind: 'station'; rect: CellRect; station: StationId })
+  /**
+   * [D257] A friendly NPC (HQ life): drawn only, never in the sim. `to`: where a jogger or walker
+   * turns back, or what a shooter fires at (cells).
+   */
+  | (ItemBase & { kind: 'npc'; at: CellPoint; npc: NpcKey; to?: CellPoint; facing?: number })
   /** A practice target: shot down, never part of winning. */
   | (ItemBase & { kind: 'target'; rect: CellRect; hp?: number })
   /** A scenario's starting spawn (the player deploys here). Blocks don't use them. */
-  | (ItemBase & { kind: 'spawn'; at: CellPoint })
+  | (ItemBase & { kind: 'spawn'; at: CellPoint; name?: string })
   /**
    * (PHASE23) A way into the block from the edge it's next to ([D171]): where you deploy when
    * you play the block, and where campaign levels' seams (ways in and out) go.
@@ -195,6 +204,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'ladder', shape: 'rect' },
   { kind: 'prop', shape: 'rect' },
   { kind: 'target', shape: 'rect' },
+  { kind: 'station', shape: 'rect' },
   { kind: 'gate', shape: 'rect' },
   { kind: 'lever', shape: 'point' },
   { kind: 'turret', shape: 'point' },
@@ -204,6 +214,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'objective', shape: 'point' },
   { kind: 'spawn', shape: 'point' },
   { kind: 'entrance', shape: 'point' },
+  { kind: 'npc', shape: 'point' },
 ];
 
 /** Kinds that are always priority 0 ([D85]: capture points and objectives always spawn). */
@@ -220,6 +231,8 @@ export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
   'ladder',
   'prop',
   'target',
+  'station',
+  'npc',
 ]);
 
 /** Placed things that stop movement, so a block's edge tiles must stay clear of them. */
@@ -385,6 +398,9 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
     if (ALWAYS_KINDS.has(it.kind) && it.priority !== 0) {
       out.push({ key: 'editor.problem.alwaysPriority', params: { id: it.id }, itemId: it.id });
     }
+    if (it.kind === 'ladder' && ladderEndBlocked(block, it)) {
+      out.push({ key: 'editor.problem.ladderEnd', params: { id: it.id }, itemId: it.id });
+    }
     if (it.kind === 'lever') {
       const target = block.items.find((t) => t.id === it.target);
       if (!target || target.kind !== 'gate') {
@@ -494,6 +510,15 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
       return typeof it.image === 'string' && isImageKey(it.image);
     case 'target':
       return it.hp === undefined || (Number.isFinite(it.hp) && it.hp > 0);
+    case 'station':
+      return STATION_IDS.has(it.station);
+    case 'npc':
+      return (
+        isNpcKey(it.npc) &&
+        (it.to === undefined ||
+          (Array.isArray(it.to) && it.to.length === 2 && it.to.every(Number.isFinite))) &&
+        (it.facing === undefined || Number.isFinite(it.facing))
+      );
     default:
       return true;
   }
@@ -535,6 +560,30 @@ export function spawnBlocked(block: BlockDef, [x, y]: CellPoint): boolean {
       (it.kind === 'gate' && !it.open);
     const [rx, ry, w, h] = it.rect;
     return solid && x >= rx && x < rx + w && y >= ry && y < ry + h;
+  });
+}
+
+/**
+ * A ladder end where a soldier can't stand: too close to a raised floor's edge (the climb stops
+ * just short), or inside a wall. Ends must sit clear inside or clear outside the raised ground.
+ */
+function ladderEndBlocked(block: BlockDef, it: Extract<BlockItem, { kind: 'ladder' }>): boolean {
+  const cs = block.cellSize ?? BLOCK_TUNING.cellSize;
+  const r = DEFAULT_TUNING.soldier.wallRadius / cs;
+  const [lx, ly, lw, lh] = it.rect;
+  return [it.bottom, it.top].some(([fx, fy]) => {
+    const x = lx + lw * fx;
+    const y = ly + lh * fy;
+    if (spawnBlocked(block, [x, y])) return true;
+    return block.items.some((o) => {
+      if (o.kind !== 'raised') return false;
+      const [rx, ry, w, h] = o.rect;
+      const insideX = x > rx - r && x < rx + w + r;
+      const insideY = y > ry - r && y < ry + h + r;
+      const nearX = Math.min(Math.abs(x - rx), Math.abs(x - rx - w)) < r;
+      const nearY = Math.min(Math.abs(y - ry), Math.abs(y - ry - h)) < r;
+      return (insideY && nearX) || (insideX && nearY);
+    });
   });
 }
 

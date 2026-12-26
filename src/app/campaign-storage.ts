@@ -2,6 +2,7 @@
  * (PHASE13-d, PHASE14) The random campaign in progress ([D106], [D125]): one at a time, in
  * localStorage, plus the links between the title screen, the campaign map and a campaign battle.
  */
+import { pageWindow } from './campaign-frame';
 import {
   campaignBlocks,
   heldSet,
@@ -119,14 +120,14 @@ function freshUrl(): URL {
 
 /** The main menu. */
 export function openMainMenu(): void {
-  window.location.assign(freshUrl().toString());
+  pageWindow().location.assign(freshUrl().toString());
 }
 
 /** `?scene=campaign`: the campaign map. */
 export function openCampaignMap(): void {
   const url = freshUrl();
   url.searchParams.set('scene', 'campaign');
-  window.location.assign(url.toString());
+  pageWindow().location.assign(url.toString());
 }
 
 /**

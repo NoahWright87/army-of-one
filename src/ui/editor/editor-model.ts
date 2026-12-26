@@ -3,6 +3,8 @@
  * pointer/keys into these calls. Every edit goes through `edit()`, which keeps the undo stack; a
  * drag is one undo step (`beginGesture` … `endGesture`).
  */
+import type { NpcKey } from '../../content/npcs';
+import { PROPS, propImage, type PropKey } from '../../content/props';
 import { defaultFacing } from '../../content/props';
 import { type GroundKind } from '../../content/ground';
 import {
@@ -37,6 +39,10 @@ export class EditorModel {
   tool: Tool = 'paint';
   paintKind: GroundKind | 'mist' | 'eraseMist' = 'D';
   placeKind: ItemKind = 'rally';
+  /** [D257] Which NPC the place tool puts down. */
+  placeNpc: NpcKey = 'desk_clerk';
+  /** [D257] A named prop the place tool stamps instead of `placeKind` (null: none). */
+  placeProp: PropKey | null = null;
   /** (PHASE13) The squad new rally points join (the last one touched). */
   activeGroup: string | null = null;
   selected: string | null = null;
@@ -320,7 +326,9 @@ export class EditorModel {
   }
 
   private placeItem(x: number, y: number): BlockItem {
-    const it = defaultItem(this.placeKind, this.freshId(this.placeKind), snap(x), snap(y), this);
+    const it = this.placeProp
+      ? namedPropItem(this.placeProp, this.freshId(this.placeProp), snap(x), snap(y))
+      : defaultItem(this.placeKind, this.freshId(this.placeKind), snap(x), snap(y), this);
     this.edit({ ...this.block, items: [...this.block.items, it] });
     this.selected = it.id;
     this.touch();
@@ -349,7 +357,7 @@ export class EditorModel {
     this.edit({ ...this.block, items: this.block.items.filter((i) => i.id !== id) });
   }
 
-  freshId(kind: ItemKind): string {
+  freshId(kind: string): string {
     for (let n = 1; ; n++) {
       const id = `${kind}-${n}`;
       if (!this.item(id)) return id;
@@ -412,7 +420,7 @@ export class EditorModel {
         this.updateItem(it.id, { rect, facing: (facing + 90) % 360 });
       } else this.updateItem(it.id, { rect });
     } else if ('facing' in it) {
-      this.updateItem(it.id, { facing: (it.facing + 45) % 360 });
+      this.updateItem(it.id, { facing: ((it.facing ?? 0) + 45) % 360 });
     }
   }
 
@@ -496,6 +504,30 @@ export function defaultItem(
       };
     case 'prop':
       return { ...base, priority: 0, kind, rect: rectAround(x, y, 1, 1), image: 'hub_banner' };
+    case 'station':
+      return { ...base, priority: 0, kind, rect: rectAround(x, y, 2, 1), station: 'campaign' };
+    case 'npc':
+      return { ...base, priority: 0, kind, at: [x, y], npc: model?.placeNpc ?? 'desk_clerk' };
+  }
+}
+
+/**
+ * [D257] A named prop ([D251]) at its real size (4 ft to a tile), as the piece it plays as: a wall
+ * when solid, a bush when it hides you, cover of its material, or just a picture.
+ */
+export function namedPropItem(key: PropKey, id: string, x: number, y: number): BlockItem {
+  const p = PROPS[key];
+  const rect = rectAround(x, y, p.size[0] / 4, p.size[1] / 4);
+  const base = { id, priority: 0 as Priority };
+  switch (p.plays) {
+    case 'none':
+      return { ...base, kind: 'prop', rect, image: propImage(key) };
+    case 'solid':
+      return { ...base, kind: 'wall', rect, prop: key };
+    case 'hedge':
+      return { ...base, kind: 'bush', rect, prop: key };
+    default:
+      return { ...base, kind: 'cover', rect, material: p.plays, prop: key };
   }
 }
 

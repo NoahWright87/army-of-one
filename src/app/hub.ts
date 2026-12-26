@@ -69,6 +69,7 @@ export class HubDriver implements SessionDriver {
   readonly targets: { id: SoldierId; home: Vec2 }[] = [];
   readonly willHonorInput = true;
   readonly cameraHome: Vec2;
+  private readonly lobbyHome: Vec2;
   ended = false;
   /** Which exits are open (a choice was made at the sign). */
   private readonly open = new Set<HubExitId>();
@@ -108,11 +109,17 @@ export class HubDriver implements SessionDriver {
     private readonly onExit: (id: HubExitId) => void,
     roleId: RoleId = 'rifleman',
     private readonly canExit: (id: HubExitId) => boolean = () => true,
+    /** [D255] Where you start: the lobby, or the firing range (the overview's Firing range). */
+    start: 'lobby' | 'range' = 'lobby',
   ) {
     this.world = createWorld(HUB_MAP, hubTuning(base));
     const sp = HUB_MAP.spawnPoints[0]!;
-    this.cameraHome = { ...sp.position };
-    this.liveId = spawnSoldier(this.world, sp.id, { roleId });
+    this.lobbyHome = { ...sp.position };
+    this.cameraHome = start === 'range' ? { ...HUB_RANGE_SPAWN } : { ...sp.position };
+    this.liveId = spawnSoldier(this.world, sp.id, {
+      roleId,
+      ...(start === 'range' ? { position: { ...HUB_RANGE_SPAWN } } : {}),
+    });
     for (const home of HUB_TARGETS) {
       const id = spawnSoldier(this.world, sp.id, {
         position: home,
@@ -249,7 +256,7 @@ export class HubDriver implements SessionDriver {
       if (tick - me.deathTick >= secondsToTicks(HUB_LIVE_RESPAWN_S)) {
         const onRange = me.y > HUB_RANGE_Y;
         resetSoldier(w, this.liveId, {
-          position: onRange ? HUB_RANGE_SPAWN : this.cameraHome,
+          position: onRange ? HUB_RANGE_SPAWN : this.lobbyHome,
           facing: onRange ? Math.PI / 2 : -Math.PI / 2,
         });
       }

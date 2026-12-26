@@ -1,0 +1,324 @@
+{
+  "v": 4,
+  "id": "hq-lab",
+  "name": "HQ: R&D Lab",
+  "kind": "scenario",
+  "ground": [
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRRRRRRRRRRRRDDDDDGGGGRRD",
+    "GRRRRRRRRRRRRRDDDDDGGGGRRD",
+    "GRRGGGGGGGGGCCGGGGGGGGGRRD",
+    "GRRUXXXXXXXXCCXXXXXXXXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXXXXXXXXCCXXXXXXXXURRD",
+    "GRRGGGGGGGGGCCGGGGGGGGGRRD",
+    "GRRRRRRRRRRRRRRRRRRRRRRRRD",
+    "GRRRRRRRRRRRRRRRRRRRRRRRRD",
+    "GRRDDDDDDDDDDDDDDDDDDDDDDD"
+  ],
+  "items": [
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [13, 0],
+      "id": "entrance-5"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [2, 0],
+      "id": "entrance-1"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [24, 0],
+      "id": "entrance-2"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [2, 16],
+      "id": "entrance-3"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [24.5, 16],
+      "id": "entrance-4"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "jogger",
+      "at": [1.5, 0.5],
+      "to": [1.5, 15.5],
+      "id": "npc-7"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "jogger",
+      "at": [24.5, 14.5],
+      "to": [24.5, 0.5],
+      "id": "npc-8"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "tools",
+      "rect": [19, 7, 1, 2],
+      "id": "lab-terminal"
+    },
+    {
+      "id": "lab_bench-9",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [5, 5, 6, 0.75],
+      "material": "furniture",
+      "prop": "lab_bench"
+    },
+    {
+      "id": "lab_bench-10",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [5, 10, 2, 0.75],
+      "material": "furniture",
+      "prop": "lab_bench"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "scientist",
+      "at": [10, 6],
+      "facing": 270,
+      "id": "npc-11",
+      "to": [8, 6]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "scientist",
+      "at": [6, 9.5],
+      "to": [6, 5.75],
+      "id": "npc-12"
+    },
+    {
+      "id": "server_rack-13",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [15.375, 5.125, 5, 0.625],
+      "material": "halfWall",
+      "prop": "server_rack"
+    },
+    {
+      "id": "server_rack-14",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [15.5, 10, 5, 0.625],
+      "material": "halfWall",
+      "prop": "server_rack"
+    },
+    {
+      "id": "server_rack-15",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [20.5, 6, 0.625, 4],
+      "material": "halfWall",
+      "prop": "server_rack"
+    },
+    {
+      "priority": 0,
+      "kind": "spawn",
+      "at": [13, 1],
+      "id": "spawn"
+    },
+    {
+      "kind": "cover",
+      "rect": [0.5, 0, 0.5, 16],
+      "material": "fence",
+      "id": "cover-1",
+      "priority": 0
+    },
+    {
+      "id": "npc-1",
+      "priority": 0,
+      "kind": "npc",
+      "at": [16, 9.5],
+      "npc": "scientist",
+      "to": [18.75, 6.25]
+    },
+    {
+      "id": "npc-2",
+      "priority": 0,
+      "kind": "npc",
+      "at": [11.5, 3.5],
+      "npc": "patrol",
+      "to": [3.5, 3.5]
+    },
+    {
+      "id": "npc-3",
+      "priority": 0,
+      "kind": "npc",
+      "at": [14.5, 3.5],
+      "npc": "patrol",
+      "to": [14.5, 0.5]
+    },
+    {
+      "id": "npc-4",
+      "priority": 0,
+      "kind": "npc",
+      "at": [22, 12.5],
+      "npc": "patrol",
+      "to": [14, 12.5]
+    },
+    {
+      "id": "npc-5",
+      "priority": 0,
+      "kind": "npc",
+      "at": [4.5, 12.5],
+      "npc": "patrol",
+      "to": [11.25, 12.5]
+    },
+    {
+      "kind": "prop",
+      "image": "sign_plate",
+      "rect": [10, 8.5, 0.46875, 0.46875],
+      "id": "prop-1",
+      "priority": 0
+    },
+    {
+      "id": "npc-6",
+      "priority": 0,
+      "kind": "npc",
+      "at": [14, 6],
+      "npc": "trooper"
+    },
+    {
+      "id": "npc-9",
+      "priority": 0,
+      "kind": "npc",
+      "at": [12, 10],
+      "npc": "trooper"
+    },
+    {
+      "id": "radar_dish-1",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [19.5, 0.5, 2.5, 2.5],
+      "prop": "radar_dish"
+    },
+    {
+      "kind": "cover",
+      "rect": [18, 0, 5, 0.5],
+      "material": "fence",
+      "id": "cover-3",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [22.5, 0, 0.5, 3.75],
+      "material": "fence",
+      "id": "cover-4",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [18, 3.25, 5, 0.5],
+      "material": "fence",
+      "id": "cover-5",
+      "priority": 0
+    },
+    {
+      "id": "tree_trunk-1",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [5, 0, 0.625, 0.625],
+      "material": "tree",
+      "prop": "tree_trunk"
+    },
+    {
+      "id": "tree_canopy-1",
+      "priority": 0,
+      "kind": "prop",
+      "rect": [3.5, 0, 3.5, 3.5],
+      "image": "prop_tree_canopy"
+    },
+    {
+      "id": "flag_pole-1",
+      "priority": 0,
+      "kind": "prop",
+      "rect": [11, 4, 0.75, 0.75],
+      "image": "prop_flag_pole"
+    },
+    {
+      "id": "flag_pole-2",
+      "priority": 0,
+      "kind": "prop",
+      "rect": [14, 4, 0.75, 0.75],
+      "image": "prop_flag_pole"
+    },
+    {
+      "id": "flag_pole-3",
+      "priority": 0,
+      "kind": "prop",
+      "rect": [14, 11, 0.75, 0.75],
+      "image": "prop_flag_pole"
+    },
+    {
+      "id": "flag_pole-4",
+      "priority": 0,
+      "kind": "prop",
+      "rect": [11, 11, 0.75, 0.75],
+      "image": "prop_flag_pole"
+    },
+    {
+      "kind": "cover",
+      "rect": [4.5, 15.5, 21.5, 0.5],
+      "material": "halfWall",
+      "id": "cover-6",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [24.75, 0, 0.5, 15.5],
+      "material": "fence",
+      "id": "cover-2",
+      "priority": 0
+    },
+    {
+      "id": "npc-10",
+      "priority": 0,
+      "kind": "npc",
+      "at": [3.5, 15],
+      "npc": "guard"
+    },
+    {
+      "id": "guard_booth-1",
+      "priority": 0,
+      "kind": "wall",
+      "rect": [3, 14.5, 1.5, 1.5],
+      "prop": "guard_booth"
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [3.3, 12.2, 0.46875, 0.46875],
+      "id": "sign-1",
+      "priority": 0
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [11.2, 1.2, 0.46875, 0.46875],
+      "id": "sign-2",
+      "priority": 0
+    }
+  ],
+  "groups": []
+}

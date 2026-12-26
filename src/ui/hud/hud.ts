@@ -52,6 +52,8 @@ export class Hud {
   private readonly moneyNum = el('span', 'num');
   private readonly moneyRate = el('span', 'rate');
   private readonly obj = el('div', 'obj');
+  /** [D256] No objective line (HQ areas and the range have none to give). */
+  quiet = false;
   /** (PHASE17) Flags and helmets instead of words ([D140]). */
   private readonly icons = el('div', 'icons');
   private readonly flagsEl = el('div', 'flags');
@@ -92,7 +94,7 @@ export class Hud {
     // (PHASE17) Icons when there are flags or enemies to count; the text otherwise ([D140]).
     const useIcons = (m.flags.length > 0 || m.enemiesLeft !== null) && !m.missionComplete;
     if (this.icons.hidden === useIcons) this.icons.hidden = !useIcons;
-    if (this.obj.hidden === useIcons) this.obj.hidden = useIcons;
+    if (this.obj.hidden !== (useIcons || this.quiet)) this.obj.hidden = useIcons || this.quiet;
     if (useIcons) this.renderIcons(m);
     else setText(this.obj, m.objective);
     if (this.banner.hidden === m.missionComplete) this.banner.hidden = !m.missionComplete;

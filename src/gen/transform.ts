@@ -77,7 +77,9 @@ export function orientBlock(block: BlockDef, o: Orientation): BlockDef {
       // (PHASE25) The entry line turns with the block.
       return { ...it, at, arrival: { ...it.arrival, line: it.arrival.line.map(orientPoint_) } };
     }
-    return 'facing' in it ? { ...it, at, facing: orientFacing(it.facing, o) } : { ...it, at };
+    return 'facing' in it && it.facing !== undefined
+      ? { ...it, at, facing: orientFacing(it.facing, o) }
+      : { ...it, at };
   });
   return {
     ...block,
