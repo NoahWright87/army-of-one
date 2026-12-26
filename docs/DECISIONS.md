@@ -1524,6 +1524,19 @@ drag, one button for reload and swap, a busy screen.
     I end up hitting the minimap and zooming across the battlefield"). It shows the whole map there,
     and ignores taps until you've stopped shooting.
 
+## What the WW2 theme stands for (owner, 2026-12)
+
+- **[D270] No Nazi symbols in this repo, ever.** (Owner, 2026-12: "I don't want any Nazi symbology in
+  my repo, period.") No swastikas or other Nazi emblems in art, flags, photos, maps or copy, for the
+  enemy, for a playable side and in historical pictures alike. The German side's flag can be black and
+  red, maybe with an eagle, and no more than that. When the player is on that side, the story is that
+  they are time travellers reenacting a historical battle, not actual Nazis.
+- **[D271] If the game ever makes money, part of it goes to charity.** (Owner, 2026-12.) A share of
+  the earnings must go to a charity that supports people such as Jewish communities, Holocaust
+  survivors or war veterans. Which one and how much: to decide before anything is sold. WW2 is a
+  convenient theme for a game; using it is no endorsement of the atrocities committed before, during
+  and after the war, by any side.
+
 ## Platform & process
 
 - **[D19] Stack:** Phaser 4 + TypeScript + Vite, Vitest, npm. Deployed by **Netlify** (owner configures

@@ -47,6 +47,8 @@ The most important thing in this repo is how it feels to a real player. Design, 
   them). Write distances in metres with `meters()` (`src/content/units.ts`: 1 m = 44 world
   units, a soldier is ~0.5 m across); the sim itself stays in world units.
 - **Art, audio and copy are placeholders.** See "Placeholder content" below. Don't spend effort on polish.
+- **No Nazi symbols, anywhere** ([D270]): not in art, flags, historical photos, maps or copy. Look at
+  every picture before you commit it. Before anything that earns money, read [D271].
 - **Stay inside your phase's file ownership.** Parallel phases (`PHASE03-a`, `PHASE03-b`, …)
   list the directories they own. If you must touch a shared file, keep the change minimal and
   call it out in your PR description.
