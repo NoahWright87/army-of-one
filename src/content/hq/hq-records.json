@@ -4,238 +4,340 @@
   "name": "HQ: Records",
   "kind": "scenario",
   "ground": [
-    "DDGGGGGGGGGRRRRGGGGGGGGGDD",
-    "DDGGGGGGGGGRRRRGGGGGGGGGDD",
-    "DDGGXXXXXXXCCCCXXXXXXXGGDD",
-    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDGGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDGGXXXXXXXCCCCXXXXXXXGGDD",
-    "DDGGGGGGGGGRRRRGGGGGGGGGDD",
-    "RRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "RRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "DDGGGGGGGGGRRRRGGGGGGGGGDD"
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRRRRRRRRRRRRGGGGGGGGGRRD",
+    "GRRRRRRRRRRRRRGGGGGGGGGRRD",
+    "GRRUUGGGGGGGCCGGGGGGGUURRD",
+    "GRRUXXXXXXXXCCXXXXXXXXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXXXXXXXXCCXXXXXXXXURRD",
+    "GRRUUGGGGGGGCCGGGGGGGUURRD",
+    "GRRRRRRRRRRRRRRRRRRRRRRRRD",
+    "GRRRRRRRRRRRRRRRRRRRRRRRRD",
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD"
   ],
   "items": [
     {
       "priority": 0,
       "kind": "entrance",
-      "id": "entrance-13",
-      "at": [1.5, 0]
+      "at": [13, 16],
+      "id": "entrance-8"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "id": "entrance-14",
-      "at": [13, 0]
+      "at": [13, 0],
+      "id": "entrance-7"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "id": "entrance-15",
-      "at": [24.5, 0]
+      "at": [1.5, 0],
+      "id": "entrance-1"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "id": "entrance-16",
-      "at": [1.5, 16]
+      "at": [24.5, 0],
+      "id": "entrance-2"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "id": "entrance-17",
-      "at": [13, 16]
+      "at": [1.5, 16],
+      "id": "entrance-3"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "id": "entrance-18",
-      "at": [24.5, 16]
+      "at": [24.5, 16],
+      "id": "entrance-4"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "id": "entrance-19",
-      "at": [0, 13.5]
+      "at": [0, 14.5],
+      "id": "entrance-5"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "id": "entrance-20",
-      "at": [26, 13.5]
+      "at": [26, 14.5],
+      "id": "entrance-6"
     },
     {
       "priority": 0,
       "kind": "npc",
-      "id": "npc-21",
       "npc": "jogger",
-      "at": [1, 0.5],
-      "to": [1, 15.5]
+      "at": [1.5, 0.5],
+      "to": [1.5, 15.5],
+      "id": "npc-7"
     },
     {
       "priority": 0,
       "kind": "npc",
-      "id": "npc-22",
       "npc": "jogger",
-      "at": [25, 15.5],
-      "to": [25, 0.5]
+      "at": [24.5, 15.5],
+      "to": [24.5, 0.5],
+      "id": "npc-8"
     },
     {
-      "priority": 0,
-      "kind": "npc",
-      "id": "npc-23",
-      "npc": "patrol",
-      "at": [3, 13.5],
-      "to": [23, 13.5]
-    },
-    {
-      "priority": 0,
-      "kind": "npc",
-      "id": "npc-24",
-      "npc": "guard",
-      "at": [10.3, 1.3],
-      "facing": 90
-    },
-    {
-      "priority": 0,
-      "kind": "npc",
-      "id": "npc-25",
-      "npc": "guard",
-      "at": [15.7, 1.3],
-      "facing": 90
-    },
-    {
-      "priority": 0,
-      "kind": "npc",
-      "id": "npc-26",
-      "npc": "guard",
-      "at": [10.3, 12.3],
-      "facing": 270
-    },
-    {
-      "priority": 0,
-      "kind": "npc",
-      "id": "npc-27",
-      "npc": "guard",
-      "at": [15.7, 12.3],
-      "facing": 270
-    },
-    {
+      "id": "projector_screen-9",
       "priority": 0,
       "kind": "prop",
-      "id": "prop-28",
-      "image": "prop_flag_pole",
-      "rect": [8.5, 12.2, 0.75, 0.75]
+      "rect": [16.5, 5, 2.5, 0.25],
+      "image": "prop_projector_screen"
+    },
+    {
+      "id": "film_chairs-10",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [14.5, 8.5, 2.5, 0.5],
+      "material": "furniture",
+      "prop": "film_chairs"
     },
     {
       "priority": 0,
-      "kind": "prop",
-      "id": "prop-29",
-      "image": "prop_flag_pole",
-      "rect": [16.8, 12.2, 0.75, 0.75]
+      "kind": "station",
+      "station": "replays",
+      "rect": [17, 6.5, 1, 1],
+      "id": "projector"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "projectionist",
+      "at": [15, 6],
+      "facing": 270,
+      "id": "npc-11"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "records",
+      "rect": [8, 10, 2, 1],
+      "id": "records-desk-1"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "records",
+      "rect": [5.5, 10, 2, 1],
+      "id": "records-desk-2"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "desk_clerk",
+      "at": [9, 9.5],
+      "facing": 90,
+      "id": "npc-12"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "npc": "desk_clerk",
+      "at": [6.5, 9.5],
+      "facing": 90,
+      "id": "npc-13"
+    },
+    {
+      "priority": 0,
+      "kind": "station",
+      "station": "stats",
+      "rect": [5.5, 5, 2, 1],
+      "id": "stats-desk"
+    },
+    {
+      "id": "filing_cabinets-14",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [9, 5, 3, 0.5625],
+      "material": "halfWall",
+      "prop": "filing_cabinets"
     },
     {
       "priority": 0,
       "kind": "spawn",
-      "id": "spawn",
-      "at": [13, 9]
+      "at": [13, 10],
+      "id": "spawn"
     },
     {
+      "kind": "cover",
+      "rect": [24.75, 0, 0.5, 16],
+      "material": "fence",
+      "id": "cover-1",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [0.75, 0, 0.5, 16],
+      "material": "fence",
+      "id": "cover-2",
+      "priority": 0
+    },
+    {
+      "id": "tree_trunk-1",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [8, 15, 0.625, 0.625],
+      "material": "tree",
+      "prop": "tree_trunk"
+    },
+    {
+      "id": "tree_canopy-1",
       "priority": 0,
       "kind": "prop",
-      "id": "prop-1",
-      "image": "prop_projector_screen",
-      "rect": [5.5, 3.2, 4, 0.25]
+      "rect": [6.5, 12.5, 3.5, 3.5],
+      "image": "prop_tree_canopy"
     },
     {
+      "id": "film_chairs-1",
       "priority": 0,
       "kind": "cover",
-      "id": "cover-2",
+      "rect": [18, 8.5, 2.5, 0.5],
       "material": "furniture",
-      "prop": "film_chairs",
-      "rect": [6, 5, 3, 0.5]
+      "prop": "film_chairs"
     },
     {
+      "id": "film_chairs-2",
       "priority": 0,
       "kind": "cover",
-      "id": "cover-3",
+      "rect": [14.5, 10, 2.5, 0.5],
       "material": "furniture",
-      "prop": "film_chairs",
-      "rect": [6, 6.3, 3, 0.5]
+      "prop": "film_chairs"
     },
     {
+      "id": "film_chairs-3",
       "priority": 0,
-      "kind": "station",
-      "id": "projector",
-      "station": "replays",
-      "rect": [7, 8, 1, 1]
+      "kind": "cover",
+      "rect": [18, 10, 2.5, 0.5],
+      "material": "furniture",
+      "prop": "film_chairs"
     },
     {
+      "id": "npc-1",
       "priority": 0,
       "kind": "npc",
-      "id": "npc-5",
-      "npc": "projectionist",
-      "at": [8.7, 8.5],
-      "facing": 270
+      "at": [11.5, 3.5],
+      "npc": "guard"
     },
     {
-      "priority": 0,
-      "kind": "station",
-      "id": "records-board",
-      "station": "banner",
-      "rect": [15.2, 3.1, 5.5, 1.3]
-    },
-    {
-      "priority": 0,
-      "kind": "station",
-      "id": "records-desk",
-      "station": "records",
-      "rect": [16, 5.6, 2, 1]
-    },
-    {
+      "id": "npc-2",
       "priority": 0,
       "kind": "npc",
-      "id": "npc-8",
-      "npc": "desk_clerk",
-      "at": [17, 5.1],
-      "facing": 90
+      "at": [14.5, 3.5],
+      "npc": "guard"
     },
     {
-      "priority": 0,
-      "kind": "station",
-      "id": "stats-desk",
-      "station": "stats",
-      "rect": [16, 8.4, 2, 1]
-    },
-    {
+      "id": "npc-3",
       "priority": 0,
       "kind": "npc",
-      "id": "npc-10",
-      "npc": "desk_clerk",
-      "at": [19.3, 8.9],
-      "facing": 180
+      "at": [14.5, 12.5],
+      "npc": "guard"
     },
     {
+      "id": "npc-4",
       "priority": 0,
-      "kind": "cover",
-      "id": "cover-11",
-      "material": "furniture",
-      "prop": "filing_cabinets",
-      "rect": [19.4, 5.6, 1.375, 0.5625]
+      "kind": "npc",
+      "at": [11.5, 12.5],
+      "npc": "guard"
     },
     {
+      "id": "phone_bank-1",
       "priority": 0,
       "kind": "cover",
-      "id": "cover-12",
+      "rect": [10.5, 10.5, 1.5, 0.5],
       "material": "furniture",
-      "prop": "filing_cabinets",
-      "rect": [19.4, 6.5, 1.375, 0.5625]
+      "prop": "phone_bank"
+    },
+    {
+      "kind": "station",
+      "rect": [15, 2, 1.5, 1.5],
+      "station": "flag",
+      "id": "station-1",
+      "priority": 0
+    },
+    {
+      "id": "picnic_table-1",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [18.5, 1.5, 2, 1.25],
+      "material": "furniture",
+      "prop": "picnic_table"
+    },
+    {
+      "id": "park_bench-1",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [18, 3, 1.5, 0.5],
+      "material": "furniture",
+      "prop": "park_bench"
+    },
+    {
+      "id": "park_bench-2",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [19.5, 3, 1.5, 0.5],
+      "material": "furniture",
+      "prop": "park_bench"
+    },
+    {
+      "id": "park_bench-3",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [18, 1, 1.5, 0.5],
+      "material": "furniture",
+      "prop": "park_bench"
+    },
+    {
+      "id": "park_bench-4",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [19.5, 1, 1.5, 0.5],
+      "material": "furniture",
+      "prop": "park_bench"
+    },
+    {
+      "id": "trash_bins-1",
+      "priority": 0,
+      "kind": "cover",
+      "rect": [22.5, 1, 0.5625, 1.125],
+      "material": "furniture",
+      "prop": "trash_bins"
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [3.3, 12.2, 0.46875, 0.46875],
+      "id": "sign-1",
+      "priority": 0
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [22.2, 12.2, 0.46875, 0.46875],
+      "id": "sign-2",
+      "priority": 0
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [11.2, 1.2, 0.46875, 0.46875],
+      "id": "sign-3",
+      "priority": 0
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [11.2, 14.9, 0.46875, 0.46875],
+      "id": "sign-4",
+      "priority": 0
     }
   ],
   "groups": []

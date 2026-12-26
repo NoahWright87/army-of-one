@@ -33,6 +33,8 @@ export class HqLife {
   constructor(
     private readonly map: MapDef,
     loadouts: LoadoutSet,
+    /** [D260] Signposts by the road exits and what they say ("Records 🔽"). */
+    private readonly exitSigns: readonly { x: number; y: number; text: string }[] = [],
   ) {
     this.loadouts = loadouts;
     const troopers = (map.npcs ?? []).filter((n) => n.npc === 'trooper');
@@ -64,6 +66,20 @@ export class HqLife {
       );
     }
     this.relabel();
+    for (const sg of this.exitSigns) {
+      scene.add
+        .text(sg.x, sg.y - 18, sg.text, {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#fff3c4',
+          align: 'center',
+          backgroundColor: '#3a2a16e0',
+          padding: { x: 6, y: 3 },
+        })
+        .setOrigin(0.5, 1)
+        .setDepth(DEPTH.labels);
+    }
     // The orders board.
     const board = this.map.stations?.find((s) => s.station === 'banner');
     if (board) {
@@ -159,7 +175,7 @@ export class HqLife {
         y: p.y,
         contexts: cls
           ? trooperContexts(this.loadouts[cls])
-          : npcContexts(n.npc, n.at, this.map.stations ?? []),
+          : npcContexts(n.npc, n.at, this.map.stations ?? [], this.map.props ?? []),
       });
     }
     const said = this.chatter.update(speakers, me, nowMs);

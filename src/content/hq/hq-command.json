@@ -4,59 +4,59 @@
   "name": "HQ: Mission Command",
   "kind": "scenario",
   "ground": [
-    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
-    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
-    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
-    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
-    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
-    "DDRGGGGGGGGRRRRGGGGGGGGGDD",
-    "DDRGXXXXXXXXCCXXXXXXXXGGDD",
-    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDRGXCCCCCCCCCCCCCCCCXGGDD",
-    "DDRUXCCCCCCCCCCCCCCCCXUGDD",
-    "DDRUXCCCCCCCCCCCCCCCCXUGDD",
-    "DDRUXXXXXXXCCCCXXXXXXXUGDD",
-    "DDRUUUUGGGGCCCCGGGGUUUUGDD",
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRGXXXXXXXXCCXXXXXXXXGRRD",
+    "GRRGXCCCCCCCCCCCCCCCCXGRRD",
+    "GRRGXCCCCCCCCCCCCCCCCXGRRD",
+    "GRRGXCCCCCCCCCCCCCCCCXGRRD",
+    "GRRGXCCCCCCCCCCCCCCCCXGRRD",
+    "GRRGXCCCCCCCCCCCCCCCCXGRRD",
+    "GRRGXCCCCCCCCCCCCCCCCXGRRD",
+    "GRRGXCCCCCCCCCCCCCCCCXGRRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXCCCCCCCCCCCCCCCCXURRD",
+    "GRRUXXXXXXXXCCXXXXXXXXURRD",
+    "GRRUUUUGGGGGCCGGGGGUUUURRD",
     "RRRRRRRRRRRRRRRRRRRRRRRRRR",
     "RRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "RRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGRRRRGGGGGGGGGGG"
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD",
+    "GRRGGGGGGGGGRRGGGGGGGGGRRD"
   ],
   "items": [
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [1.5, 22],
+      "at": [13, 22],
+      "id": "entrance-5"
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "at": [2, 22],
       "id": "entrance-1"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [24.5, 22],
+      "at": [24, 22],
       "id": "entrance-2"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [0, 20.5],
+      "at": [0, 19],
       "id": "entrance-3"
     },
     {
       "priority": 0,
       "kind": "entrance",
-      "at": [26, 20.5],
+      "at": [26, 19],
       "id": "entrance-4"
-    },
-    {
-      "priority": 0,
-      "kind": "entrance",
-      "at": [13, 22],
-      "id": "entrance-5"
     },
     {
       "priority": 0,
@@ -99,7 +99,7 @@
       "priority": 0,
       "kind": "station",
       "station": "armory",
-      "rect": [15, 15, 2, 1],
+      "rect": [14, 15, 2, 1],
       "id": "armory"
     },
     {
@@ -137,7 +137,7 @@
       "priority": 0,
       "kind": "npc",
       "npc": "guard",
-      "at": [10.5, 17.5],
+      "at": [11, 17.5],
       "facing": 90,
       "id": "npc-12"
     },
@@ -166,7 +166,7 @@
       "id": "npc-1",
       "priority": 0,
       "kind": "npc",
-      "at": [15.5, 17.5],
+      "at": [15, 17.5],
       "npc": "guard"
     },
     {
@@ -310,6 +310,83 @@
       "kind": "npc",
       "at": [11.5, 7.5],
       "npc": "officer"
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [11.265625, 20.265625, 0.46875, 0.46875],
+      "id": "prop-2",
+      "priority": 0
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [3.265625, 20.265625, 0.46875, 0.46875],
+      "id": "prop-3",
+      "priority": 0
+    },
+    {
+      "kind": "prop",
+      "image": "sign_post_wood",
+      "rect": [22.265625, 20.265625, 0.46875, 0.46875],
+      "id": "prop-4",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [24.75, 0, 0.5, 18],
+      "material": "fence",
+      "id": "cover-1",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [25, 17.75, 1, 0.5],
+      "material": "fence",
+      "id": "cover-2",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [25, 19.75, 1, 0.5],
+      "material": "fence",
+      "id": "cover-3",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [24.75, 20, 0.5, 2],
+      "material": "fence",
+      "id": "cover-4",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [0.75, 0, 0.5, 18],
+      "material": "fence",
+      "id": "cover-5",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [0, 17.75, 1, 0.5],
+      "material": "fence",
+      "id": "cover-6",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [0, 19.75, 1, 0.5],
+      "material": "fence",
+      "id": "cover-7",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [0.75, 20, 0.5, 2],
+      "material": "fence",
+      "id": "cover-8",
+      "priority": 0
     },
     {
       "id": "radar_dish-1",

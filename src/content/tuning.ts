@@ -2959,6 +2959,8 @@ export type AutopilotTuning = typeof CAMPAIGN_AUTOPILOT;
 export const HQ_WALK = {
   triggerRadius: 48, // TUNE: world units
   arriveInset: 112, // TUNE: world units in from the edge
+  /** A signpost this close to a road exit says where it goes. */
+  signReach: meters(7), // TUNE
 } as const;
 
 /** [D257] HQ NPCs (looks only): how fast they move and how often the range shooters fire. */
@@ -3034,5 +3036,5 @@ export const HQ_CHATTER = {
   /** At least this long between any two lines (so a crowd doesn't all talk at once). */
   minGapMs: 700, // TUNE
   /** Standing this close to a station, they talk about it (`npcsay.station.<id>.*`). */
-  stationNear: meters(2.6), // TUNE
+  stationNear: meters(3.2), // TUNE
 } as const;

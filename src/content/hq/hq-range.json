@@ -1,52 +1,12 @@
 {
   "v": 4,
   "id": "hq-range",
-  "name": "HQ: Firing range",
+  "name": "HQ: Indoor range",
   "kind": "scenario",
   "ground": [
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "DDDDDDDDDDDDDDDDDDDDDD",
-    "RRRRRRRRRRRRRRRRRRRRRR",
-    "RRRRRRRRRRRRRRRRRRRRRR",
+    "GGGGGGGGGGGGGGGGGGGGGG",
     "GGGGGGGGGGGGGGGGGGGGGG",
     "GGXXXXXXXXXXXXXXXXXXGG",
-    "GGXCCCCCCCXCCCCCCCCXGG",
-    "GGXCCCCCCCXCCCCCCCCXGG",
-    "GGXCCCCCCCXCCCCCCCCXGG",
-    "GGXCCCCCCCXCCCCCCCCXGG",
-    "GGXCCCCCCCXCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCXGG",
-    "GGXCCCCCCCCCCCCCCCCXGG",
-    "GGXXXXXXXCCCCXXXXXXXGG",
     "GGXCCCCCCCCCCCCCCCCXGG",
     "GGXCCCCCCCCCCCCCCCCXGG",
     "GGXCCCCCCCCCCCCCCCCXGG",
@@ -55,248 +15,417 @@
     "GGXCCCCCCCCCCCCCCCCXGG",
     "GGXCCCCCCCCCCCCCCCCXGG",
     "GGXCCCCCCCCCCCCCCCCXGG",
-    "GGXXXXXXXCCCCXXXXXXXGG",
-    "GGGGGGGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGGGGGGG"
+    "GGXCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCXGG",
+    "GGXCCCCCCCCCCCCCCCCXGG",
+    "GGXXXXXXXXCCXXXXXXXXGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "RRRRRRRRRRRRGGGGGGGGGG",
+    "RRRRRRRRRRRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GXXXXXXXXGRRGXXXXXXXXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCCCRRCCCCCCCCXG",
+    "GXCCCCCCCCRRCCCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXXXXXXXXGRRGXXXXXXXXG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "RRRRRRRRRRRRGGGGGGGGGG",
+    "RRRRRRRRRRRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GXXXXXXXXGRRGXXXXXXXXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCCCRRCCCCCCCCXG",
+    "GXCCCCCCCCRRCCCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXCCCCCCXGRRGXCCCCCCXG",
+    "GXXXXXXXXGRRGXXXXXXXXG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG",
+    "GGGGGGGGGGRRGGGGGGGGGG"
   ],
   "items": [
     {
       "priority": 0,
-      "kind": "target",
-      "rect": [2.7, 2.7, 0.6, 0.6],
-      "id": "target-1"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [8.7, 2.7, 0.6, 0.6],
-      "id": "target-2"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [14.7, 2.7, 0.6, 0.6],
-      "id": "target-3"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [5.7, 9.7, 0.6, 0.6],
-      "id": "target-4"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [11.7, 9.7, 0.6, 0.6],
-      "id": "target-5"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [2.7, 17.7, 0.6, 0.6],
-      "id": "target-6"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [8.7, 17.7, 0.6, 0.6],
-      "id": "target-7"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [14.7, 17.7, 0.6, 0.6],
-      "id": "target-8"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [19.2, 3.7, 0.6, 0.6],
-      "id": "target-9"
-    },
-    {
-      "priority": 0,
-      "kind": "target",
-      "rect": [19.2, 11.7, 0.6, 0.6],
-      "id": "target-10"
-    },
-    {
-      "priority": 0,
-      "kind": "npc",
-      "npc": "shooter",
-      "at": [19, 27.6],
-      "to": [19.5, 4],
-      "id": "npc-11"
-    },
-    {
-      "priority": 0,
-      "kind": "npc",
-      "npc": "shooter",
-      "at": [20.5, 27.6],
-      "to": [19.5, 12],
-      "id": "npc-12"
-    },
-    {
-      "priority": 0,
-      "kind": "cover",
-      "material": "sandbags",
-      "rect": [0.8, 26, 2.4, 0.4],
-      "id": "cover-13"
-    },
-    {
-      "priority": 0,
-      "kind": "cover",
-      "material": "crate",
-      "rect": [3.8, 25.6, 0.8, 0.8],
-      "id": "cover-14"
-    },
-    {
-      "priority": 0,
-      "kind": "cover",
-      "material": "fence",
-      "rect": [5.4, 26, 2, 0.2],
-      "id": "cover-15"
-    },
-    {
-      "priority": 0,
-      "kind": "cover",
-      "material": "halfWall",
-      "rect": [13.2, 26, 1.8, 0.3],
-      "id": "cover-16"
-    },
-    {
-      "priority": 0,
-      "kind": "cover",
-      "material": "window",
-      "rect": [15.4, 26, 1.8, 0.3],
-      "id": "cover-17"
-    },
-    {
-      "priority": 0,
-      "kind": "cover",
-      "material": "sandbags",
-      "rect": [18.4, 26, 3, 0.4],
-      "id": "cover-18"
-    },
-    {
-      "priority": 0,
-      "id": "tower",
-      "kind": "raised",
-      "rect": [9.5, 22, 3, 3]
-    },
-    {
-      "priority": 0,
-      "id": "tower-n",
-      "kind": "cover",
-      "material": "halfWall",
-      "rect": [9.5, 22, 3, 0.25],
-      "firingSurface": "tower",
-      "bullet": 0.4
-    },
-    {
-      "priority": 0,
-      "id": "tower-w",
-      "kind": "cover",
-      "material": "halfWall",
-      "rect": [9.5, 22, 0.25, 3],
-      "firingSurface": "tower",
-      "bullet": 0.4
-    },
-    {
-      "priority": 0,
-      "id": "tower-e",
-      "kind": "cover",
-      "material": "halfWall",
-      "rect": [12.25, 22, 0.25, 3],
-      "firingSurface": "tower",
-      "bullet": 0.4
-    },
-    {
-      "priority": 0,
-      "kind": "ladder",
-      "rect": [10.5, 24.4, 1, 2],
-      "bottom": [0.5, 0.9],
-      "top": [0.5, 0.1],
-      "id": "ladder-19"
-    },
-    {
-      "priority": 0,
-      "id": "walk",
-      "kind": "raised",
-      "rect": [2, 21, 5, 1]
+      "kind": "wall",
+      "id": "wall-1",
+      "rect": [3, 8.5, 6, 0.25]
     },
     {
       "priority": 0,
       "kind": "wall",
-      "rect": [2, 20.75, 5, 0.25],
-      "firingSurface": "walk",
-      "id": "wall-20"
+      "id": "wall-2",
+      "rect": [13, 8.5, 6, 0.25]
     },
     {
       "priority": 0,
-      "kind": "ladder",
-      "rect": [6, 21.4, 1, 2],
-      "bottom": [0.5, 0.9],
-      "top": [0.5, 0.1],
-      "id": "ladder-21"
+      "kind": "wall",
+      "id": "wall-3",
+      "rect": [8.5, 3, 0.25, 4]
     },
     {
       "priority": 0,
-      "kind": "spawn",
-      "at": [11, 29],
-      "name": "hq.spawn.longGuns",
-      "id": "spawn-long-guns"
+      "kind": "wall",
+      "id": "wall-4",
+      "rect": [13.5, 3, 0.25, 4]
     },
     {
-      "id": "ammo_crates-22",
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-5",
+      "rect": [8.5, 10, 0.25, 4]
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-6",
+      "rect": [13.5, 10, 0.25, 4]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-7",
+      "rect": [3.7, 3.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-8",
+      "rect": [6.2, 6.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-9",
+      "rect": [10.7, 3.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-10",
+      "rect": [17.2, 3.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-11",
+      "rect": [15.2, 6.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-12",
+      "rect": [3.7, 10.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-13",
+      "rect": [6.7, 12.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-14",
+      "rect": [10.7, 10.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-15",
+      "rect": [15.7, 12.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-16",
+      "rect": [18.2, 9.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-17",
+      "rect": [2, 27.5, 3.5, 0.25]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-18",
+      "rect": [2.7, 24.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-19",
+      "rect": [6.7, 24.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-20",
+      "rect": [3.2, 30.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-21",
+      "rect": [6.7, 30.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-22",
+      "rect": [14, 27.5, 3.5, 0.25]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-23",
+      "rect": [14.7, 24.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-24",
+      "rect": [18.7, 24.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-25",
+      "rect": [15.2, 30.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-26",
+      "rect": [18.7, 30.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-27",
+      "rect": [2, 45.5, 3.5, 0.25]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-28",
+      "rect": [2.7, 42.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-29",
+      "rect": [6.7, 42.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-30",
+      "rect": [3.2, 48.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-31",
+      "rect": [6.7, 48.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "wall",
+      "id": "wall-32",
+      "rect": [14, 45.5, 3.5, 0.25]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-33",
+      "rect": [14.7, 42.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-34",
+      "rect": [18.7, 42.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-35",
+      "rect": [15.2, 48.2, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "target",
+      "id": "target-36",
+      "rect": [18.7, 48.7, 0.6, 0.6]
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "id": "entrance-37",
+      "at": [0, 19]
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "id": "entrance-38",
+      "at": [0, 36]
+    },
+    {
+      "priority": 0,
+      "kind": "entrance",
+      "id": "entrance-39",
+      "at": [11, 54]
+    },
+    {
       "priority": 0,
       "kind": "cover",
-      "rect": [16, 29, 1, 0.75],
-      "material": "crate",
-      "prop": "ammo_crates"
+      "id": "cover-40",
+      "material": "fence",
+      "rect": [21.5, 0, 0.5, 54]
     },
     {
       "priority": 0,
-      "kind": "target",
-      "rect": [4.7, 36.7, 0.6, 0.6],
-      "id": "target-23"
+      "kind": "cover",
+      "id": "cover-41",
+      "material": "fence",
+      "rect": [0, 0, 22, 0.5]
     },
     {
       "priority": 0,
-      "kind": "target",
-      "rect": [15.7, 37.7, 0.6, 0.6],
-      "id": "target-24"
+      "kind": "cover",
+      "id": "cover-42",
+      "material": "fence",
+      "rect": [0, 0, 0.5, 18]
     },
     {
       "priority": 0,
-      "kind": "target",
-      "rect": [5.7, 45.7, 0.6, 0.6],
-      "id": "target-25"
+      "kind": "cover",
+      "id": "cover-43",
+      "material": "fence",
+      "rect": [0, 20, 0.5, 15]
     },
     {
       "priority": 0,
-      "kind": "target",
-      "rect": [14.7, 46.7, 0.6, 0.6],
-      "id": "target-26"
+      "kind": "cover",
+      "id": "cover-44",
+      "material": "fence",
+      "rect": [0, 37, 0.5, 17]
     },
     {
       "priority": 0,
-      "kind": "target",
-      "rect": [10.7, 44.7, 0.6, 0.6],
-      "id": "target-27"
+      "kind": "cover",
+      "id": "cover-45",
+      "material": "fence",
+      "rect": [0, 53.5, 10, 0.5]
     },
     {
       "priority": 0,
-      "kind": "roof",
-      "rect": [2, 34, 18, 9],
-      "id": "roof-28"
+      "kind": "cover",
+      "id": "cover-46",
+      "material": "fence",
+      "rect": [12, 53.5, 10, 0.5]
     },
     {
       "priority": 0,
       "kind": "spawn",
-      "at": [11, 53],
-      "name": "hq.spawn.indoor",
-      "id": "spawn-indoor"
+      "id": "spawn-indoor",
+      "at": [11, 24],
+      "name": "hq.spawn.indoor"
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-48",
+      "npc": "guard",
+      "at": [9.3, 15.6],
+      "facing": 90
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-49",
+      "npc": "guard",
+      "at": [12.7, 15.6],
+      "facing": 90
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-50",
+      "npc": "jogger",
+      "at": [10.5, 17],
+      "to": [10.5, 53]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-51",
+      "npc": "patrol",
+      "at": [1.5, 18.5],
+      "to": [9, 18.5]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-52",
+      "npc": "patrol",
+      "at": [1.5, 35.5],
+      "to": [9, 35.5]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-53",
+      "npc": "shooter",
+      "at": [11, 13.4],
+      "to": [11, 11]
+    },
+    {
+      "priority": 0,
+      "kind": "npc",
+      "id": "npc-54",
+      "npc": "officer",
+      "at": [12.8, 24.5],
+      "facing": 180
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "id": "prop-55",
+      "image": "sign_post_wood",
+      "rect": [2.5, 20.4, 0.46875, 0.46875]
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "id": "prop-56",
+      "image": "sign_post_wood",
+      "rect": [2.5, 37.4, 0.46875, 0.46875]
+    },
+    {
+      "priority": 0,
+      "kind": "prop",
+      "id": "prop-57",
+      "image": "sign_post_wood",
+      "rect": [9.3, 52.3, 0.46875, 0.46875]
     }
   ],
   "groups": []

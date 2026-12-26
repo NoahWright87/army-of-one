@@ -1317,6 +1317,17 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     weapon bench (weapon lab), war-game table (arena), mannequin (soldier lab); the terminal keeps
     the rest; the board shows the build.
 
+- **[D260] The ranges split by direction; signs at the exits** (owner, 2026-12). The owner redrew
+  Mission Command, Records and R&D (2-tile roads, more guards and joggers, fences where you can't
+  leave; exits only on roads and dirt paths).
+  - **East is the indoor range:** shoot houses full of targets. **South is the outdoor range:**
+    long-gun lanes and the vehicle course. Their layouts are first drafts for the owner to redo.
+  - A signpost near a road exit labels itself with where each nearby exit goes ("Records 🔽").
+    It works on any map, so a new sign by a road needs no text.
+  - NPCs near a prop with lines (`npcsay.prop.<prop>.*`) talk about it; the guard at R&D's guard
+    shack sends you to the outdoor range ("Earplugs in!"). Guards, joggers, patrols and troopers
+    never take on a station's lines.
+
 ## Arrivals (owner session 2026-12, PHASE25)
 
 - **[D210] Entrances say how reinforcements arrive** (owner, 2026-12). Each entrance in the map

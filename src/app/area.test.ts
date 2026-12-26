@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HQ_DOCS } from '../content/hq';
+import { HQ_AREAS, hqWalkTarget } from '../content/hq-areas';
 import { MISSION_DOOR_ID } from '../content/hq-stations';
 import { DEFAULT_TUNING } from '../content/tuning';
 import { blockToJson, parseBlockObject } from '../gen/block';
@@ -34,11 +35,11 @@ describe('HQ areas', () => {
       );
     }
     const range = scenarioContent(HQ_DOCS.range, 'hq-range');
-    expect(range.spawnPoints.map((s) => s.nameKey)).toEqual(
-      expect.arrayContaining(['hq.spawn.indoor', 'hq.spawn.longGuns']),
+    expect(range.spawnPoints.map((s) => s.nameKey)).toContain('hq.spawn.indoor');
+    const outdoor = scenarioContent(HQ_DOCS.vehicles, 'hq-vehicles');
+    expect(outdoor.spawnPoints.map((s) => s.nameKey)).toEqual(
+      expect.arrayContaining(['hq.spawn.longGuns', 'hq.spawn.vehicles']),
     );
-    const vehicles = scenarioContent(HQ_DOCS.vehicles, 'hq-vehicles');
-    expect(vehicles.spawnPoints.map((s) => s.nameKey)).toContain('hq.spawn.vehicles');
   });
 
   it('every ladder in the HQ climbs all the way up', () => {
@@ -139,5 +140,37 @@ describe('HQ areas', () => {
     mateIn = true;
     for (let t = 0; t < 60 * (TRUCK_BOARD_S + 1) && !d.boarded; t++) d.step(IDLE_INPUT);
     expect(d.boarded).toBe(true);
+  });
+});
+
+describe('[D260] road exits line up', () => {
+  it('every road exit lands on a road or path of the area next door', () => {
+    const cs = 64;
+    const tileAt = (id: string, x: number, y: number) => {
+      const a = HQ_AREAS.find((b) => b.id === id)!;
+      const doc = HQ_DOCS[a.id as keyof typeof HQ_DOCS];
+      const row = doc.ground[Math.floor((y - a.rect.y) / cs)];
+      return row?.[Math.floor((x - a.rect.x) / cs)];
+    };
+    for (const a of HQ_AREAS) {
+      if (a.id === 'training') continue;
+      const doc = HQ_DOCS[a.id as keyof typeof HQ_DOCS];
+      for (const e of doc.items) {
+        if (e.kind !== 'entrance') continue;
+        const over = hqWalkTarget(a, e.at);
+        if (!over || over.area.id === 'training') continue;
+        const x = a.rect.x + e.at[0] * cs;
+        const y = a.rect.y + e.at[1] * cs;
+        const W = doc.ground[0]!.length;
+        const H = doc.ground.length;
+        const dx = e.at[0] <= 0 ? -32 : e.at[0] >= W ? 32 : 0;
+        const dy = e.at[1] <= 0 ? -32 : e.at[1] >= H ? 32 : 0;
+        const ox = dx === 0 ? (e.at[0] % 1 === 0 ? -32 : 0) : dx;
+        const oy = dy === 0 ? (e.at[1] % 1 === 0 ? -32 : 0) : dy;
+        expect('RD', `${a.id} ${e.id} -> ${over.area.id}`).toContain(
+          tileAt(over.area.id, x + ox, y + oy) ?? '?',
+        );
+      }
+    }
   });
 });

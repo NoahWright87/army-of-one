@@ -66,23 +66,19 @@ describe('HQ chatter', () => {
     expect(ctx.at(-1)).toBe('trooper');
   });
 
-  it('in Records and R&D, whoever stands at a station talks about it', () => {
-    for (const [id, want] of [
-      ['records', ['station.replays', 'station.records', 'station.stats']],
-      [
-        'lab',
-        [
-          'station.editor',
-          'station.weapons',
-          'station.arena',
-          'station.soldierLab',
-          'station.tools',
-        ],
-      ],
-    ] as const) {
+  it('in Records, whoever stands at a station talks about it', () => {
+    for (const [id, want] of [['records', ['station.replays', 'station.records']]] as const) {
       const map = scenarioContent(HQ_DOCS[id], `hq-${id}`);
       const talk = map.npcs!.map((n) => npcContexts(n.npc, n.at, map.stations!)[0]);
       for (const w of want) expect(talk, `${id}: ${w}`).toContain(w);
     }
+  });
+
+  it('the guard at the shack by the outdoor range tells you about it', () => {
+    const map = scenarioContent(HQ_DOCS.lab, 'hq-lab');
+    const guard = map.npcs!.find((n) => n.npc === 'guard')!;
+    expect(npcContexts(guard.npc, guard.at, map.stations!, map.props ?? [])[0]).toBe(
+      'prop.guard_booth',
+    );
   });
 });

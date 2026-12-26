@@ -30,16 +30,27 @@ export function npcContexts(
   npc: string,
   at: { x: number; y: number },
   stations: readonly { station: string; rect: { x: number; y: number; w: number; h: number } }[],
+  props: readonly { prop: string; rect: { x: number; y: number; w: number; h: number } }[] = [],
 ): string[] {
-  let best: { station: string; d: number } | null = null;
-  for (const s of stations) {
+  // Guards, joggers and patrols keep to their own lines (a guard by a booth talks about the booth).
+  const places = [
+    ...(OWN_LINES.has(npc)
+      ? []
+      : stations.map((s) => ({ key: `station.${s.station}`, rect: s.rect }))),
+    ...props.map((p) => ({ key: `prop.${p.prop}`, rect: p.rect })),
+  ].filter((p) => linesFor(p.key).length > 0);
+  let best: { key: string; d: number } | null = null;
+  for (const s of places) {
     const dx = Math.max(s.rect.x - at.x, 0, at.x - (s.rect.x + s.rect.w));
     const dy = Math.max(s.rect.y - at.y, 0, at.y - (s.rect.y + s.rect.h));
     const d = Math.hypot(dx, dy);
-    if (d <= HQ_CHATTER.stationNear && (!best || d < best.d)) best = { station: s.station, d };
+    if (d <= HQ_CHATTER.stationNear && (!best || d < best.d)) best = { key: s.key, d };
   }
-  return withLines([...(best ? [`station.${best.station}`] : []), npc]);
+  return withLines([...(best ? [best.key] : []), npc]);
 }
+
+/** NPCs who don't take up a station's talk. */
+const OWN_LINES = new Set(['guard', 'jogger', 'patrol', 'trooper']);
 
 function hash(s: string): number {
   let h = 2166136261;

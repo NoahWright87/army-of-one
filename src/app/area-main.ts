@@ -118,6 +118,40 @@ export function areaMapDef(id: HqDocId): MapDef {
   return scenarioContent(HQ_DOCS[id], `hq-${id}`, `hq.area.${id}`);
 }
 
+const SIGN_IMAGES = new Set(['sign_post_wood', 'sign_post_plain', 'sign_plate']);
+
+/**
+ * [D260] Every signpost near a road exit says where it goes: "Records 🔽", "◀ Basic training".
+ * One line per exit within `HQ_WALK.signReach`, nearest first.
+ */
+export function exitSigns(id: HqDocId, map: MapDef): { x: number; y: number; text: string }[] {
+  const doc = HQ_DOCS[id];
+  const here = HQ_AREAS.find((a) => a.id === id)!;
+  const cs = doc.cellSize ?? BLOCK_TUNING.cellSize;
+  const W = doc.ground[0]!.length;
+  const H = doc.ground.length;
+  const exits = doc.items.flatMap((i) => {
+    if (i.kind !== 'entrance') return [];
+    const over = hqWalkTarget(here, i.at);
+    if (!over) return [];
+    const [x, y] = i.at;
+    const side = x <= 0 ? 'left' : x >= W ? 'right' : y <= 0 ? 'up' : y >= H ? 'down' : null;
+    if (!side) return [];
+    return [{ x: x * cs, y: y * cs, side, name: str(over.area.nameKey) }];
+  });
+  return (map.scenery ?? []).flatMap((d) => {
+    if (!SIGN_IMAGES.has(d.image)) return [];
+    const at = { x: d.rect.x + d.rect.w / 2, y: d.rect.y + d.rect.h / 2 };
+    const lines = exits
+      .map((e) => ({ e, d: Math.hypot(e.x - at.x, e.y - at.y) }))
+      .filter((e) => e.d <= HQ_WALK.signReach)
+      .sort((a, b) => a.d - b.d)
+      .map(({ e }) => str(`hq.exit.${e.side}` as StringKey, { name: e.name }))
+      .filter((t, i, all) => all.indexOf(t) === i);
+    return lines.length ? [{ ...at, text: lines.join('\n') }] : [];
+  });
+}
+
 export function startArea(id: HqDocId, deps: AreaDeps): void {
   const map = areaMapDef(id);
   const stationOf = new Map((map.stations ?? []).map((s) => [s.id, s.station as StationId]));
@@ -168,7 +202,7 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
   let truck: Phaser.GameObjects.Image | null = null;
   let truckLabel: Phaser.GameObjects.Text | null = null;
   let truckWaiting = false;
-  const life = new HqLife(map, readLoadouts());
+  const life = new HqLife(map, readLoadouts(), exitSigns(id, map));
   const drive = (then: () => void) => {
     life.seeOff(performance.now());
     driver.drive(then);

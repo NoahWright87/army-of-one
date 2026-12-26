@@ -138,8 +138,9 @@ npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission
 ```
 
 In the browser: `/` is the HQ overview ([D255]–[D257]): one base drawn from above, the logo above it.
-Basic training is on the left, the firing range on the right, Mission Command, Records and the R&D Lab
-down the middle and the vehicle range along the bottom. The maps sit edge to edge with their roads;
+Basic training is on the left, the indoor range on the right, Mission Command, Records and the R&D Lab
+down the middle and the outdoor range (long guns, vehicles) along the bottom ([D260]; signposts by road
+exits label themselves, `exitSigns` in `src/app/area-main.ts`). The maps sit edge to edge with their roads;
 walking into a road's entrance at a map edge crosses to the neighbour (`hqWalkTarget`). You click an area and fly into it with the campaign's camera flight (pages load in an
 iframe, `&from=hq`, `hqFrame()`; `src/app/hq-main.ts`, `src/content/hq-areas.ts`). The areas' maps
 are editor scenarios in `src/content/hq/` (in the editor's library), with **HQ stations**
