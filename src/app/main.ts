@@ -14,7 +14,7 @@ import { SCENARIO_PREVIEW_ID } from './scenario-route';
 import { loadScenarioPreview } from './scenario-storage';
 import { recordedTo } from '../sim/recording/records';
 import { str, strDynamic } from '../content/strings';
-import type { SoldierRecord, SpawnOption } from '../contracts/mission';
+import type { RoleId, SoldierRecord, SpawnOption } from '../contracts/mission';
 import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
 import { DEFAULT_TUNING, mergeDeep, withTuning } from '../content/tuning';
@@ -29,13 +29,19 @@ import { FOG_LOOK } from '../content/fog';
 import { GalleryScene } from '../render/phaser/gallery-scene';
 import { ArenaScene } from '../render/phaser/arena-scene';
 import { TextLabScene } from '../render/phaser/textlab-scene';
-import { startHub } from './hub-main';
+import { hubRole, startHub } from './hub-main';
+import { classOf } from '../content/class-colors';
+import { classColors } from '../ui/settings/class-colors-store';
+import { soldierLook } from '../content/soldier-pack';
+import { vehicleRig } from '../content/vehicle-pack';
+import { SoldierArt } from '../render/soldier-pack/soldier-art';
+import { startupImages } from '../render/assets/startup-assets';
+import { loadMapArt } from '../render/assets/map-art';
 import {
   BasicTraining,
   BT_ACTIVE_KEY,
   BT_COACH_IN_WORLD,
   BT_DONE_KEY,
-  BT_SENT_KEY,
   type BtHint,
 } from './basic-training';
 import { basicTrainingOverlay, BT_BEACONS } from './basic-training-overlay';
@@ -48,7 +54,7 @@ import { roleDef } from '../content/roles';
 import { withRoster } from './loadout-storage';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
-import { AudioPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
+import { BackgroundPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
 import { reportFatalError, runtimeContext, runtimePhase, showLoading } from './runtime-errors';
 import { createIdleLoop } from './idle-loop';
 import type { SceneServices } from '../render/phaser/services';
@@ -729,6 +735,17 @@ void assetsReady.catch(reportFatalError);
 
 const arenaScene = new ArenaScene(services);
 const textLabScene = new TextLabScene(display);
+function warmSoldier(textures: Phaser.Textures.TextureManager, roleId: RoleId): void {
+  if (display.soldierArt !== 'baked') return;
+  const art = SoldierArt.of(textures);
+  art.sync({ on: true, fps: Number(display.soldierFps), size: Number(display.soldierSize) });
+  const colors = classColors(classOf(roleId));
+  const rig = vehicleRig(roleId);
+  const look = soldierLook(roleId);
+  if (rig) art.vehicle(rig, colors);
+  else if (look) art.figure(look, colors);
+}
+
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
@@ -755,8 +772,13 @@ const game = new Phaser.Game({
       (done, total) => {
         if (waitingForImages) showLoading(str('loading.images', { done, total }), 'battle');
       },
+      startupImages(mode === 'hub' ? HUB_MAP : mode === 'game' ? MISSION : undefined),
+      (textures) => {
+        if (mode === 'hub') warmSoldier(textures, hubRole());
+        else if (mode === 'game' && training) warmSoldier(textures, 'rifleman');
+      },
     ),
-    new AudioPreloadScene(),
+    new BackgroundPreloadScene(),
     new BattleScene(services),
     new GalleryScene(services),
     new ReplayScene(services),
@@ -765,26 +787,7 @@ const game = new Phaser.Game({
   ],
 });
 if (mode === 'textlab') void startTextLab();
-/**
- * (PHASE18) The very first visit goes to basic training. After that `/` is the HQ, graduated or
- * not: "← HQ" really leaves (the lobby's sign runs basic training again).
- */
-function sentToTraining(): boolean {
-  try {
-    if (window.localStorage.getItem(BT_DONE_KEY) === '1') return true;
-    if (window.localStorage.getItem(BT_SENT_KEY) === '1') return true;
-    window.localStorage.setItem(BT_SENT_KEY, '1');
-    return false;
-  } catch {
-    return true;
-  }
-}
-if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
-  const u = new URL(window.location.href);
-  u.searchParams.set('mission', BASIC_TRAINING_ID);
-  u.searchParams.set('go', '1');
-  window.location.replace(u.toString());
-} else if (mode === 'hub') {
+if (mode === 'hub') {
   const controlsTuning = gameTuning();
   startHub({
     game,
@@ -1354,6 +1357,7 @@ async function startGame(): Promise<void> {
     soldiers?: readonly SoldierRecord[],
   ) => {
     void assetsReady
+      .then(() => loadMapArt(game.textures, map))
       .then(() => {
         if (!results.visible) return;
         wakeLoop();
@@ -1719,6 +1723,7 @@ async function startGame(): Promise<void> {
   const phaserHost: BattleHost = {
     start: (run: LiveRun) => {
       pendingRun = run;
+      warmSoldier(game.textures, run.previewRoleId);
       // Cancel an idle timer and wake now, before waiting for image loading to complete.
       wakeLoop();
       waitingForImages = !imagesReady;

@@ -4,6 +4,7 @@
  * everything else boots the game (main.ts).
  */
 import { str } from '../content/strings';
+import { firstVisitTraining } from './basic-training-route';
 import { SCENARIO_PREVIEW_ID } from './scenario-route';
 import { campaignFrame } from './campaign-frame';
 import {
@@ -52,6 +53,11 @@ async function boot(): Promise<void> {
     const m = await import('./respawn-dev');
     await m.startRespawnDevPage(params, document.getElementById('ui-root') ?? document.body);
   } else {
+    const training = firstVisitTraining(new URL(location.href), () => window.localStorage);
+    if (training) {
+      window.location.replace(training.href);
+      return;
+    }
     const m = await import('./main');
     await m.appReady;
   }

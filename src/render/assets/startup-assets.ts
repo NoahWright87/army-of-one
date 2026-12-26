@@ -1,20 +1,45 @@
 import { COVER_ART } from '../../content/battlefield-art';
-import { ASSET_MANIFEST } from '../../content/assets';
+import { ASSET_MANIFEST, isImageKey, type ImageKey } from '../../content/assets';
+import { propImage } from '../../content/props';
+import type { MapDef } from '../../sim/world/map';
 
-/** DOM art and the optional painted figures use their own loading paths. */
-export const STARTUP_IMAGES = ASSET_MANIFEST.filter(
-  (asset) =>
-    asset.kind === 'image' &&
-    !asset.key.startsWith('ui_') &&
-    (!asset.key.startsWith('mini_') || asset.key.startsWith('mini_shadow_')),
-);
+export const RUBBLE_IMAGES = [...new Set(Object.values(COVER_ART).map((cover) => cover.rubble))];
+const rubble = new Set<string>(RUBBLE_IMAGES);
+const sharedProps = new Set<string>([
+  propImage('tree_canopy'),
+  ...Object.values(COVER_ART).map((cover) => cover.key),
+]);
 
-// Destroyed cover can omit its debris if the image never reaches the texture cache.
-const OPTIONAL_IMAGES = new Set<string>(Object.values(COVER_ART).map((cover) => cover.rubble));
+export function mapPropKeys(map: MapDef): Set<ImageKey> {
+  const keys = new Set<ImageKey>();
+  for (const item of [...(map.props ?? []), ...(map.cover ?? []), ...(map.objectives ?? [])]) {
+    if (item.prop) keys.add(propImage(item.prop));
+  }
+  for (const item of map.scenery ?? []) {
+    if (item.image.startsWith('prop_') || rubble.has(item.image)) keys.add(item.image);
+  }
+  return keys;
+}
 
-/** Check the texture cache, not just loaderror: decode failures use a different Phaser path. */
-export function missingStartupImages(exists: (key: string) => boolean): string[] {
-  return STARTUP_IMAGES.filter((asset) => !OPTIONAL_IMAGES.has(asset.key) && !exists(asset.key)).map(
-    (asset) => asset.key,
-  );
+/** Omit unused map props when the opening route has a known map. */
+export function startupImages(map?: MapDef): ImageKey[] {
+  const props = map && mapPropKeys(map);
+  return ASSET_MANIFEST.flatMap((asset) => {
+    const { key } = asset;
+    if (!isImageKey(key) || key.startsWith('ui_')) return [];
+    if (rubble.has(key) && !props?.has(key)) return [];
+    if (key.startsWith('mini_') && !key.startsWith('mini_shadow_')) return [];
+    if (props && key.startsWith('prop_') && !sharedProps.has(key) && !props.has(key)) {
+      return [];
+    }
+    return [key];
+  });
+}
+
+/** Check the texture cache, since decode failures use a different Phaser path than load errors. */
+export function missingStartupImages(
+  keys: readonly ImageKey[],
+  exists: (key: string) => boolean,
+): string[] {
+  return keys.filter((key) => !exists(key));
 }

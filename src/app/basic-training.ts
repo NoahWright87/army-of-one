@@ -26,9 +26,7 @@ import { SargeRunner, type SargeCtx } from './sarge-engine';
 import type { TextStorage } from './replay-library';
 
 const KEY = 'aoo:bt:v3';
-export const BT_DONE_KEY = 'aoo:bt:done';
-/** The first visit was sent to basic training (from then on `/` is the HQ). */
-export const BT_SENT_KEY = 'aoo:bt:sent';
+export { BT_DONE_KEY, BT_SENT_KEY } from './basic-training-route';
 /**
  * (sessionStorage) Basic training is in progress in this tab: a reload carries on where you were.
  * Leaving for the HQ (or closing the tab) ends it; the next time it loads it starts over.

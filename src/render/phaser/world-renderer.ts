@@ -18,6 +18,7 @@ import {
 } from '../../content/tuning';
 
 import { ProjectileTrails, projectileStyle } from '../projectile-trails';
+import { RUBBLE_IMAGES } from '../assets/startup-assets';
 import { coverArtLayout, propArtLayout } from '../cover-art';
 import { bridgeDeckOpacity, structureArtLayout } from '../structure-art';
 import { drawGround } from './terrain-ground';
@@ -918,7 +919,10 @@ export class WorldRenderer {
   private drawRubble(): void {
     const down = this.cur.coverDestroyed ?? [];
     const built = this.builtDefs();
-    const key = `${down.join(',')}|${built.map((b) => b.id).join(',')}`;
+    const ready = down.length
+      ? RUBBLE_IMAGES.reduce((n, key) => n + Number(this.scene.textures.exists(key)), 0)
+      : 0;
+    const key = `${down.join(',')}|${built.map((b) => b.id).join(',')}|${ready}`;
     if (key === this.rubbleKey) return;
     this.rubbleKey = key;
     // Built pieces come and go with the timeline (a replay restarts, an echo builds again).
