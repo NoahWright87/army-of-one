@@ -108,6 +108,7 @@ import { GroundScarLayer } from './ground-scar-layer';
 import type { SoundBank } from './sound-bank';
 import { DistantSounds } from '../distant-sounds';
 import { FoliageLayer } from './foliage-layer';
+import { skipNoOpSetters } from './skip-no-op';
 import { StaticCull, type Box } from './static-cull';
 import { FogLayer, WINDOW_MARGIN, type Beacon } from '../fog/fog-layer';
 import { eyeOf } from '../fog/fog-model';
@@ -2623,22 +2624,6 @@ export class WorldRenderer {
     if (bridge) return rectViewCenter(bridge);
     return undefined;
   }
-}
-
-/**
- * (06-c) Pooled objects are redrawn every frame with the same texture and depth most of the time.
- * Phaser's `setTexture` re-resolves the texture and frame (and resizes) and `setDepth` queues a
- * sort of the whole display list on every call, even for the same value; skip those no-ops.
- */
-function skipNoOpSetters<T extends Img | Tile>(o: T): T {
-  const setTexture = o.setTexture.bind(o);
-  const setDepth = o.setDepth.bind(o);
-  o.setTexture = ((key: string, frame?: string | number) =>
-    o.texture.key === key && (frame === undefined || o.frame.name === frame)
-      ? o
-      : setTexture(key, frame)) as T['setTexture'];
-  o.setDepth = ((value: number) => (o.depth === value ? o : setDepth(value))) as T['setDepth'];
-  return o;
 }
 
 /** (06-c) A 24×2 texture: 12 px of white dash, 12 px gap (tinted per link). */
