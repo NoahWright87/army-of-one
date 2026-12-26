@@ -351,6 +351,23 @@ const defs = {
     brief:
       'German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge.',
   },
+  bridge_girder: {
+    label: 'Girder',
+    where: 'battlefield',
+    size: [12, 1.5],
+    plays: 'halfWall',
+    repeats: true,
+    brief:
+      'Side girder of a steel road bridge from above: riveted top beam, grey paint, some rust.',
+  },
+  bridge_tower: {
+    label: 'Lift tower',
+    where: 'battlefield',
+    size: [5, 10],
+    plays: 'solid',
+    brief:
+      'Leg of a rolling bascule bridge from above: a tall riveted steel frame with its share of the counterweight.',
+  },
   church_pew: {
     label: 'Pew',
     where: 'battlefield',

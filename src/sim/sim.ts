@@ -50,7 +50,7 @@ import type { SimEvent } from './events';
 import { emit, type World } from './state';
 import { currentSolids } from './world/blockers';
 import { moveCircle } from './world/collision';
-import { validateMap, type MapDef, type Rect, type SpawnPointId } from './world/map';
+import { validateMap, type MapDef, type Rect, type SpawnPointId, type SquadDef } from './world/map';
 import { createNavGrid } from './world/nav';
 import { legalCaptureArrival } from './world/spawn-points';
 import { separateSoldiers } from './world/separation';
@@ -116,24 +116,35 @@ export function createWorld(map: MapDef, tuning: Tuning): World {
     },
   };
   initialVehicles(world);
-  // (07-d) Enemy squads ([D44]): AI soldiers on the enemy team, in map order.
-  spawnSquads(world, ({ id, squad, role, position, facing }) => {
-    const s = createSoldier(id, Number(id.slice(1)), squad.id, position, facing, tuning, {
-      roleId: role,
-      // (PHASE17) Arena squads can be ours ([D142]).
-      ...(squad.team === 'player' ? {} : { team: 'enemy' as const }),
-    });
-    // (PHASE18) A squad's own `skill.enemyHpScale` (basic training: a fragile ambusher).
-    const hpScale = squad.skill?.enemyHpScale;
-    if (hpScale !== undefined && squad.team !== 'player') {
-      s.hp = Math.max(1, Math.round((s.hp / tuning.ai.enemyHpScale) * hpScale));
-    }
-    quantizeSoldier(s);
-    world.state.soldiers.push(s);
-    return s;
-  });
-  world.state.soldiers.sort((a, b) => compareIds(a.id, b.id));
+  arriveSquads(world);
   return world;
+}
+
+/**
+ * (07-d) Enemy squads ([D44]): AI soldiers on the enemy team, in map order. `only`: that reserve
+ * squad, mid-battle ([D258]).
+ */
+function arriveSquads(world: World, only?: string): void {
+  spawnSquads(
+    world,
+    ({ id, squad, role, position, facing }) => {
+      const s = createSoldier(id, Number(id.slice(1)), squad.id, position, facing, world.tuning, {
+        roleId: role,
+        // (PHASE17) Arena squads can be ours ([D142]).
+        ...(squad.team === 'player' ? {} : { team: 'enemy' as const }),
+      });
+      // (PHASE18) A squad's own `skill.enemyHpScale` (basic training: a fragile ambusher).
+      const hpScale = squad.skill?.enemyHpScale;
+      if (hpScale !== undefined && squad.team !== 'player') {
+        s.hp = Math.max(1, Math.round((s.hp / world.tuning.ai.enemyHpScale) * hpScale));
+      }
+      quantizeSoldier(s);
+      world.state.soldiers.push(s);
+      return s;
+    },
+    only,
+  );
+  world.state.soldiers.sort((a, b) => compareIds(a.id, b.id));
 }
 
 export interface SpawnOptions extends SoldierFlags {
@@ -415,7 +426,8 @@ export function step(
 
   // (05-a) Capture points read the final positions of the tick.
   stepCapturePoints(world);
-  stepTriggers(world); // (PHASE18) mission rules: gates that open when something is done
+  // (PHASE18) Mission rules: gates that open, squads that arrive when something is done.
+  stepTriggers(world, (id) => arriveSquads(world, id));
 
   world.stepping = false;
   appendEvents(world.eventLog, st.events);
@@ -432,6 +444,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
   const windupTotal = Math.max(1, secondsToTicks(tuning.turret.windupSeconds));
   const fire = fireView(world);
+  const ownHp = (map.squads ?? []).filter((q) => q.skill?.enemyHpScale !== undefined);
   const grenadeFuseTotal = Math.max(1, secondsToTicks(tuning.grenade.fuseSeconds));
   return {
     tick: st.tick,
@@ -446,7 +459,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       y: s.y,
       facing: s.facing,
       hp: s.hp,
-      maxHp: soldierMaxHp(tuning, s.roleId, s.team),
+      maxHp: viewMaxHp(world, s, ownHp),
       alive: s.alive,
       visibility: soldierVisibility(world, s),
       ...(s.groundStride ? { groundStride: s.groundStride } : {}),
@@ -652,9 +665,31 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
           .map((sp) => sp.id),
       };
     }),
+    ...targetsView(world),
     events: st.events.slice(),
     missionComplete: st.missionComplete ? { ...st.missionComplete } : null,
   };
+}
+
+/** A squad's own `skill.enemyHpScale` is its members' full health too, for their bars. */
+function viewMaxHp(world: World, s: SoldierState, squads: readonly SquadDef[]): number {
+  const { tuning } = world;
+  const max = soldierMaxHp(tuning, s.roleId, s.team);
+  const own = squads.length
+    ? squads.find((q) => q.id === s.spawnPointId)?.skill?.enemyHpScale
+    : undefined;
+  if (own === undefined || s.team !== 'enemy') return max;
+  return Math.max(1, Math.round((max / tuning.ai.enemyHpScale) * own));
+}
+
+/** ([D258]) Who must die to win, once they're on the map. */
+function targetsView(world: World): Pick<WorldView, 'targets'> {
+  const squads = (world.map.squads ?? []).filter((q) => q.objective).map((q) => q.id);
+  if (!squads.length) return {};
+  const targets = world.state.soldiers
+    .filter((s) => s.team === 'enemy' && squads.includes(s.spawnPointId))
+    .map((s) => ({ id: s.id, vehicle: !!s.drive, dead: !s.alive }));
+  return targets.length ? { targets } : {};
 }
 
 /** (07-c) Aim feedback for the live soldier only ([D39], [D40]): spread, mount progress. */

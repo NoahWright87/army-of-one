@@ -12,3 +12,18 @@ export const suppliers = {
   },
   kenney: { name: 'Kenney', url: 'https://kenney.nl/', work: 'Interiors, buildings & trucks' },
 };
+
+/** Where the briefings' photos come from ([D268]); each photo is in credits.ts. */
+export const photoSources = {
+  nationalArchives: {
+    name: 'US National Archives',
+    url: 'https://www.archives.gov/',
+    work: 'Photos',
+  },
+  libraryOfCongress: { name: 'Library of Congress', url: 'https://www.loc.gov/', work: 'Photos' },
+  imperialWarMuseums: {
+    name: 'Imperial War Museums',
+    url: 'https://www.iwm.org.uk/',
+    work: 'Photos',
+  },
+};

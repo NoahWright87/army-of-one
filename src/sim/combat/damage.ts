@@ -115,6 +115,11 @@ export function damageSoldier(
         st.missionComplete = { tick, ...(by ? { by } : {}) };
       }
     }
+    // ([D258]) The last of a squad that has to die may have been the last objective.
+    if (s.team === 'enemy' && !st.missionComplete) {
+      const hunted = (world.map.squads ?? []).some((q) => q.objective && q.id === s.spawnPointId);
+      if (hunted && allObjectivesDone(world)) st.missionComplete = { tick, ...(by ? { by } : {}) };
+    }
   }
 }
 

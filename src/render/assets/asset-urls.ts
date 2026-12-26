@@ -26,6 +26,11 @@ export function assetUrl(key: AssetKey): string {
   return u;
 }
 
+/** ([D268]) A briefing's picture (content/briefings.ts lists them, with their sources). */
+export function briefingImageUrl(file: string): string {
+  return files[`/assets/briefing/${file}`] ?? ''; // no picture must never stop a mission
+}
+
 /** The baked 3D soldiers (content/soldier-pack.ts): made by a tool, so not in the manifest. */
 export const SOLDIER_PACK_URL: string = soldierPack;
 export function soldierSheetUrl(id: string): string {

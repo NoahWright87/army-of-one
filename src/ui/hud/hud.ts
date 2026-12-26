@@ -105,7 +105,13 @@ export class Hud {
     if (key === this.iconKey) return;
     this.iconKey = key;
     this.flagsEl.innerHTML = m.flags
-      .map((f) => (f.destroy ? gunSvg(f.state === 'ours') : flagSvg(f.state, f.progress)))
+      .map((f) =>
+        f.target === 'vehicle'
+          ? tankSvg(f.state === 'ours')
+          : f.destroy
+            ? gunSvg(f.state === 'ours')
+            : flagSvg(f.state, f.progress),
+      )
       .join('');
     const n = m.enemiesLeft;
     this.helmetsEl.hidden = n === null;
@@ -163,6 +169,18 @@ export class DebugOverlay {
 
 /** (PHASE17) Below this many enemies left, each is its own helmet ([D140]). */
 const HELMETS_SHOWN = 10;
+
+/** ([D258]) A tank to stop: red while it's coming, then green and crossed out. */
+function tankSvg(done: boolean): string {
+  const fill = done ? '#4fd15a' : '#ff5a4a';
+  const cross = done ? '<path d="M2 3 L20 17" stroke="#4fd15a" stroke-width="2.5"/>' : '';
+  return (
+    `<svg width="24" height="20" viewBox="0 0 24 20" aria-hidden="true">` +
+    `<rect x="1" y="11" width="20" height="6" rx="3" fill="${fill}"/>` +
+    `<rect x="5" y="6" width="10" height="5" rx="1.5" fill="${fill}"/>` +
+    `<rect x="14" y="7" width="9" height="2" fill="${fill}"/>${cross}</svg>`
+  );
+}
 
 /** ([D255]) A small gun to destroy: white, then green and crossed out. */
 function gunSvg(done: boolean): string {

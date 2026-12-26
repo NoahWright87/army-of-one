@@ -188,6 +188,8 @@ export type SimEvent =
   | { kind: 'turretWindup'; tick: Tick; id: string; targetId: string }
   | { kind: 'interacted'; tick: Tick; by: SoldierId; targetId: string }
   | { kind: 'gateChanged'; tick: Tick; id: string; open: boolean }
+  /** ([D258]) A reserve squad has arrived; `vehicles`: with armour. */
+  | { kind: 'reinforced'; tick: Tick; id: string; vehicles?: true }
   | { kind: 'bridgeChanged'; tick: Tick; id: string; state: BridgeState }
   | { kind: 'objectiveDestroyed'; tick: Tick; id: string; by?: string }
   /**

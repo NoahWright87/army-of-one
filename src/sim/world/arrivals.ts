@@ -25,6 +25,14 @@ export interface ResolvedArrival {
   seats: number;
 }
 
+const SEATS: Record<ArrivalKind, number> = {
+  parachute: 0,
+  run: 0,
+  road: ARRIVAL.truckSeats,
+  beach: ARRIVAL.boatSeats,
+  glider: ARRIVAL.gliderSeats,
+};
+
 /** A spawn point's arrival settings with every default filled in. */
 export function arrivalOf(sp: SpawnPointDef): ResolvedArrival {
   const a = sp.arrival;
@@ -37,7 +45,7 @@ export function arrivalOf(sp: SpawnPointDef): ResolvedArrival {
       : legacy
         ? sp.transport!.path.map((p) => ({ ...p }))
         : defaultPath(sp);
-  if (!legacy && !a?.path?.length && (kind === 'road' || kind === 'beach')) {
+  if (!legacy && !a?.path?.length && (kind === 'road' || kind === 'beach' || kind === 'glider')) {
     // No line drawn: trucks and boats stop just short of the spawn point; the soldiers step
     // out ahead. (A drawn line ends where they stop.)
     const last = path[path.length - 1]!;
@@ -60,7 +68,7 @@ export function arrivalOf(sp: SpawnPointDef): ResolvedArrival {
     ...(a?.intervalSeconds !== undefined ? { intervalSeconds: a.intervalSeconds } : {}),
     vehicleGapSeconds: a?.vehicleGapSeconds ?? ARRIVAL.vehicleGapSeconds,
     disembarkSeconds: a?.disembarkSeconds ?? ARRIVAL.disembarkSeconds,
-    seats: kind === 'road' ? ARRIVAL.truckSeats : kind === 'beach' ? ARRIVAL.boatSeats : 0,
+    seats: SEATS[kind],
   };
 }
 
@@ -80,7 +88,7 @@ export function canArriveAs(sp: SpawnPointDef, roleId: RoleId | undefined): bool
   const vehicle = roleDef(roleId).vehicle;
   if (!vehicle) return true;
   const kind = arrivalOf(sp).kind;
-  if (kind === 'parachute') return false;
+  if (kind === 'parachute' || kind === 'glider') return false;
   if (kind === 'beach' && vehicle === 'tank') return false;
   return true;
 }
@@ -91,6 +99,7 @@ export function ridesAs(sp: SpawnPointDef, roleId: RoleId | undefined): 'seat' |
   const vehicle = !!roleDef(roleId).vehicle;
   if (kind === 'road') return vehicle ? 'own' : 'seat';
   if (kind === 'beach') return vehicle ? 'own' : 'seat';
+  if (kind === 'glider') return 'seat';
   return 'none';
 }
 
@@ -228,6 +237,8 @@ export function arrivalSpot(
         }
       : at(along, across);
   if (vehicle) return from(0, lane);
-  const seat = ticket.seat ?? 0;
+  // ([D257]) A glider has more seats than room by its door: they line up in short ranks, again and
+  // again on the same ground (whoever was there has long moved on).
+  const seat = (ticket.seat ?? 0) % (a.kind === 'glider' ? ARRIVAL.gliderRank : Infinity);
   return from(Math.floor(seat / 2) * soldier, lane + ((seat % 2) - 0.5) * soldier);
 }

@@ -82,5 +82,7 @@ packs allow baked pictures in a game but not passing on the models, so models st
 | [ ] | Wrecked tank | 8.5 × 16 | 136 × 256 | Burnt-out Sherman with a collapsed canvas swimming screen, gun at the bottom edge. | `prop_wrecked_tank` |
 | [ ] | Flak | 5 × 6 | 80 × 96 | Light anti-aircraft gun on a round mount with a small shield, barrel at the bottom edge. | `prop_flak_gun` |
 | [ ] | Field gun | 5.5 × 9 | 88 × 144 | German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge. | `prop_howitzer` |
+| [ ] | Girder | 12 × 1.5, repeats | 192 × 24 | Side girder of a steel road bridge from above: riveted top beam, grey paint, some rust. | `prop_bridge_girder` |
+| [ ] | Lift tower | 5 × 10 | 80 × 160 | Leg of a rolling bascule bridge from above: a tall riveted steel frame with its share of the counterweight. | `prop_bridge_tower` |
 | [ ] | Pew | 7 × 2 | 112 × 32 | Long wooden church pew, back along the top edge. | `prop_church_pew` |
 | [ ] | Grave | 2.5 × 1.25 | 40 × 20 | Old weathered headstone from above, a little moss. | `prop_gravestone` |

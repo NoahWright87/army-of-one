@@ -174,6 +174,14 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   real battle: `docs/history/normandy.md` has the sources, the liberties taken and how to do another.
   `ObjectiveDef.prop` gives a thing to blow up a picture of its own. `SquadDef.fireZone` ([D256]): ground
   its Machine Gunners and Mortars keep under fire while any of ours is on it. No turrets in new missions.
+  Pegasus Bridge ([D257]–[D259], `?mission=pegasus&go=1`, `src/content/maps/pegasus.ts`) shows how to
+  bring enemies in later: `SquadDef.reserve` + `MapTrigger.reinforce`, `order: { kind: 'advance' }`,
+  `SquadDef.objective` (must die to win), and the `glider` arrival.
+  Briefings ([D268]): a mission with an entry in `src/content/briefings.ts` opens with one
+  (`src/ui/briefing/`); pictures in `assets/briefing/`, a photo also needs an entry in `credits.ts`
+  naming its file.
+  The HQ's skirmish sign offers Continue / Start over ([D269], `missionsInProgress`); `&go=1&new=1` drops
+  the saved run and starts fresh.
   mission-01/02 were removed; `?mission=` with any other id (or an old remembered pick) falls
   back to Breach, and old saves for removed missions are ignored. The title-screen picker only
   shows with more than one mission.

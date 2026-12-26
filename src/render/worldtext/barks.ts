@@ -38,6 +38,8 @@ export type BarkCategory =
   | 'allyHit'
   | 'rocketWarn'
   | 'mineBoom'
+  // ([D258]) Armour has arrived.
+  | 'tanks'
   | 'coverBlown'
   // ([D235]) Changing magazines: run dry, or topping up.
   | 'reloadEmpty'
@@ -83,6 +85,7 @@ export const CATEGORY_RULES: Record<BarkCategory, CategoryRule> = {
   standDown: { chance: 0.7, cooldownMs: 4000 },
   allyHit: { chance: 0.35, cooldownMs: 2500 },
   rocketWarn: { info: true, cooldownMs: 1000 },
+  tanks: { info: true, cooldownMs: 6000, anySpeaker: true },
   mineBoom: { chance: 0.8, cooldownMs: 2500 },
   coverBlown: { chance: 0.5, cooldownMs: 4000 },
   // ([D235]) The player's own soldier nearly always says it; the rest now and then.
@@ -294,6 +297,12 @@ export class BarkDirector {
         case 'reloading':
           want(e.empty ? 'reloadEmpty' : 'reload', e.by);
           break;
+        case 'reinforced': {
+          if (!e.vehicles) break;
+          const us = f.liveId ?? f.view.soldiers.find((s) => s.alive && teamOf(s) === 'player')?.id;
+          if (us) want('tanks', us);
+          break;
+        }
         case 'soldierSpawned': {
           const s = soldiers.get(e.id);
           if (!s) break;

@@ -47,4 +47,32 @@ export const CREDITS: readonly Credit[] = [
     url: 'https://phaser.io',
     use: 'The game engine',
   },
+  {
+    work: 'Over the sea wall at Utah Beach (SC 190062)',
+    by: 'US Army Signal Corps, US National Archives',
+    license: 'Public domain (US government work)',
+    url: 'https://www.history.navy.mil/content/history/nhhc/our-collections/photography/wars-and-events/world-war-ii/d-day/SC-190062.html',
+    use: 'Normandy briefing: utah-sea-wall.webp',
+  },
+  {
+    work: 'Eisenhower with paratroopers, 5 June 1944 (SC 194399)',
+    by: 'US Army, Library of Congress',
+    license: 'Public domain (US government work)',
+    url: 'https://loc.gov/pictures/resource/cph.3a26521/',
+    use: 'Normandy briefing: eisenhower-101st.webp',
+  },
+  {
+    work: 'Pegasus Bridge, 9 June 1944 (B 5288)',
+    by: 'Sgt Christie, British Army, Imperial War Museums',
+    license: 'Public domain (expired Crown copyright)',
+    url: 'https://commons.wikimedia.org/wiki/File:Pegasus_Bridge,_June_1944_B5288.jpg',
+    use: 'Pegasus Bridge briefing: pegasus-bridge.webp',
+  },
+  {
+    work: 'The British Army in Normandy 1944 (B 7035)',
+    by: 'Sgt Johnson, British Army, Imperial War Museums',
+    license: 'Public domain (expired Crown copyright)',
+    url: 'https://commons.wikimedia.org/wiki/File:The_British_Army_in_Normandy_1944_B7035.jpg',
+    use: 'Pegasus Bridge briefing: horsa-glider.webp',
+  },
 ];
