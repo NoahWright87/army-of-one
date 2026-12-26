@@ -5,11 +5,11 @@ import type { SoldierRecord } from '../contracts/mission';
 import { ridesThatStay } from './recorded-arrivals';
 import { ridePose } from './run-in';
 
-const ride = { spawnPointId: 'canal', ride: 0, rideTick: 120 };
+const ride = { spawnPointId: 'left', ride: 0, rideTick: 120 };
 
 describe('gliders', () => {
   it('comes down, then stays where it stopped for good', () => {
-    const sp = MAP.spawnPoints.find((s) => s.id === 'canal')!;
+    const sp = MAP.spawnPoints.find((s) => s.id === 'left')!;
     expect(ridePose(sp, ride, 10, 120)!.altitude).toBeGreaterThan(0.5);
     const landed = ridePose(sp, ride, 120, 120)!;
     expect(landed.altitude).toBe(0);
@@ -26,8 +26,8 @@ describe('gliders', () => {
       segments: [],
     });
     const rides = ridesThatStay(MAP, [
-      who('S1', 'canal', 0),
-      who('S2', 'canal', 1),
+      who('S1', 'left', 0),
+      who('S2', 'left', 1),
       who('S3', 'bridge'),
     ]);
     expect(rides).toEqual([ride]);

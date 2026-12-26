@@ -31,10 +31,10 @@ import { church, cottage } from './norman-buildings';
  *       52 │  ─── mg ─────║──── mg ───────────  │  trenches
  *       55 │~~~~~~~~~~~~~~║~~~~~~~~~~~~~~~~~~~  │  the Caen Canal, 46 m
  *       87 │~~~~~~~~~~~~~~║~~~~~~~~~~~~~~~~~~~  │
- *       93 │  field gun   ⚑    pillbox          │  the near side
- *      118 │   (pond)   ✈ ║  gliders            │  43 m from the bridge
+ *       93 │   mg nest    ⚑    pillbox          │  the near side
+ *      118 │ (pond)   ✈   ║   ✈                 │  43 m from the bridge: a glider each side
  *          │              ║     marsh, ditches  │
- *      168 │            ✈ ║  gliders            │
+ *          │              ║                     │
  *      190 │~~~~~~~~~~~~~~║~~~~~~~~~~~~~~~~~~~  │  the river Orne, 49 m
  *      231 │  pillbox     ⚑   mg                │  Horsa Bridge; Ranville is off the bottom
  */
@@ -179,10 +179,10 @@ const buildings: BlockItem[] = [
 const at = (col: number, row: number) => ({ x: (col + 0.5) * CS, y: (row + 0.5) * CS });
 const road = (row: number) => ({ x: ROAD.x, y: row * CS });
 
-/** Where the two parties' gliders stop, noses toward their bridge. */
+/** Where the gliders stop, one each side of the road, noses toward the canal bridge. */
 const GLIDERS = {
-  canal: { x: 28 * CS, y: 121 * CS },
-  river: { x: 28 * CS, y: 163 * CS },
+  left: { x: 22 * CS, y: 122 * CS },
+  right: { x: 43 * CS, y: 122 * CS },
 } as const;
 
 /** Ground and buildings, as the map editor would write them. */
@@ -294,6 +294,8 @@ const wire: CoverDef[] = [14, 17, 20, 24, 40, 44, 47].map((c, i) => ({
 
 const WEST_GUNS = [at(26, 50), at(38, 50)];
 const HORSA_GUN = at(40, 229);
+/** Covers the left-hand field, as the pillbox does the right. */
+const NEAR_GUN = at(20, 93);
 
 // ---------- Soldiers ----------
 
@@ -332,6 +334,11 @@ const TANK_START = at(25, 10);
  * about seventeen: nothing the first lives can buy would stop one.)
  */
 const OLD_TANK = { enemyHpScale: 0.1 };
+/**
+ * TUNE: most of the near side was asleep: slow, shaky and easily hit. Six to eight riflemen take it
+ * from them about half the time.
+ */
+const DROWSY = { reactionSeconds: 1.2, aimError: 0.25, enemyHpScale: 0.35 };
 /** TUNE: two rockets. */
 const HALF_TRACK = { enemyHpScale: 0.5 };
 
@@ -344,7 +351,7 @@ const call = (id: string, captured: string, delaySeconds: number): MapTrigger =>
 
 const glider = (id: keyof typeof GLIDERS, facing: number) => {
   const end = GLIDERS[id];
-  // In from the south (left), low over the fields.
+  // In from the river, low over the fields.
   const back = meters(75);
   return {
     id,
@@ -368,6 +375,7 @@ const base = scenarioContent(PEGASUS_DOC, 'pegasus', 'map.pegasus.name');
 
 export const MISSION_PEGASUS: MapDef = {
   ...base,
+  rev: 1, // both gliders by the canal bridge, a bigger garrison
   economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
@@ -406,6 +414,7 @@ export const MISSION_PEGASUS: MapDef = {
     cover('west-3', 'drum', 29.2 * CS, 52.4 * CS, 30, 30),
     cover('west-4', 'drum', 35.3 * CS, 52.4 * CS, 30, 30),
     cover('west-5', 'crate', 36 * CS, 44 * CS, 56, 56),
+    ...nest('near', NEAR_GUN),
     ...nest('horsa', HORSA_GUN),
     cover('horsa-1', 'sandbags', 27 * CS, 234 * CS, 130, 24),
     cover('horsa-2', 'crate', 36.5 * CS, 233 * CS, 56, 56),
@@ -414,8 +423,8 @@ export const MISSION_PEGASUS: MapDef = {
     cover('street-2', 'sandbags', 35.4 * CS, 34 * CS, 130, 24),
   ],
   spawnPoints: [
-    glider('canal', (-72 * Math.PI) / 180),
-    glider('river', (72 * Math.PI) / 180),
+    glider('left', (-72 * Math.PI) / 180),
+    glider('right', (-108 * Math.PI) / 180),
     {
       // The 7th Parachute Battalion, up the road from the drop zones.
       id: 'bridge',
@@ -466,16 +475,43 @@ export const MISSION_PEGASUS: MapDef = {
     call('grenadiers-1', 'cp-canal', 4),
     call('grenadiers-2', 'cp-canal', 11),
     call('halftrack', 'cp-horsa', 10),
+    ...['near-left', 'near-right'].map((side, i): MapTrigger => ({
+      id: `peg-call-alarm-${i + 1}`,
+      when: { squadDead: `peg-sq-${side}` },
+      reinforce: `peg-sq-alarm-${i + 1}`,
+    })),
   ],
   squads: [
     // Most guns faced east (down): that's where they expected trouble.
-    squad('sentries', [man('rifleman', 31, 84), man('rifleman', 33, 72, up)]),
-    squad('pillbox', [['gunner', inBox(PILLBOXES[0])]], { hold: true }),
-    squad(
-      'near-side',
-      // Most of the garrison was asleep. TUNE: four or five riflemen take it from them.
-      [man('rifleman', 26, 90), man('smg', 29, 95)],
-      { capturePointId: 'cp-canal' },
+    squad('sentries', [man('rifleman', 31, 84), man('rifleman', 33, 72, up)], { skill: DROWSY }),
+    squad('pillbox', [['gunner', inBox(PILLBOXES[0])]], {
+      hold: true,
+      skill: DROWSY,
+    }),
+    // The trenches either side of the road.
+    squad('near-left', [man('rifleman', 22, 90), man('rifleman', 26, 90), man('smg', 29, 95)], {
+      capturePointId: 'cp-canal',
+      skill: DROWSY,
+    }),
+    squad('near-right', [man('rifleman', 38, 90), man('rifleman', 46, 90)], {
+      capturePointId: 'cp-canal',
+      skill: DROWSY,
+    }),
+    squad('near-gun', [['smg', NEAR_GUN]], { hold: true, skill: DROWSY }),
+    // The ones asleep over in the village come running, half of them for each side that falls.
+    ...[-60, 60].map((dx, i) =>
+      squad(
+        `alarm-${i + 1}`,
+        [0, 1, 2, 3].map((n): [RoleId, { x: number; y: number }] => [
+          n % 2 ? 'smg' : 'rifleman',
+          { x: ROAD.x + dx, y: (37 + 1.5 * n) * CS },
+        ]),
+        {
+          reserve: true,
+          order: { kind: 'advance', route: BESIDE(dx).slice(3) },
+          capturePointId: 'cp-canal',
+        },
+      ),
     ),
     squad(
       'west-guns',
@@ -486,7 +522,9 @@ export const MISSION_PEGASUS: MapDef = {
       'cafe',
       [
         man('rifleman', 24, 52),
+        man('rifleman', 18, 52),
         man('rifleman', 41, 52),
+        man('rifleman', 47, 52),
         man('smg', 35, 46),
         man('grenadier', 29, 44),
       ],
@@ -496,12 +534,25 @@ export const MISSION_PEGASUS: MapDef = {
     squad('patrol', [man('rifleman', 36, 20), man('rifleman', 37, 21)], {
       order: { kind: 'patrol', route: [at(36, 21), at(36, 35), at(27, 35), at(27, 25)] },
     }),
+    squad('village', [man('rifleman', 28, 26), man('smg', 37, 32), man('rifleman', 43, 38)]),
     // The river bridge: they were awake, but not for long.
     squad('horsa-box', [['gunner', inBox(PILLBOXES[1])]], { hold: true }),
     squad('horsa-gun', [['gunner', HORSA_GUN, up]], { hold: true }),
-    squad('horsa', [man('rifleman', 32, 226, up), man('rifleman', 36, 230, up)], {
-      capturePointId: 'cp-horsa',
-    }),
+    squad(
+      'horsa',
+      [
+        man('rifleman', 32, 226, up),
+        man('rifleman', 36, 230, up),
+        man('rifleman', 43, 226, up),
+        man('rifleman', 48, 226, up),
+        man('smg', 29, 230, up),
+        man('smg', 35, 236, up),
+        man('grenadier', 31, 238, up),
+      ],
+      {
+        capturePointId: 'cp-horsa',
+      },
+    ),
     // ---- What comes when the bridges fall ([D258]) ----
     ...TANKS.map((_, i) =>
       squad(`tank-${i + 1}`, [['tank', TANK_START, 0]], {

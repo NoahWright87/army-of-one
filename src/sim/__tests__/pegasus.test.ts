@@ -71,7 +71,7 @@ describe('pegasus bridge', () => {
       ...MAP.spawnPoints.map((s): [string, typeof s.position] => [s.id, s.position]),
       ...MAP.capturePoints!.map((c): [string, typeof c.position] => [c.id, c.position]),
     ];
-    for (const from of ['canal', 'river']) {
+    for (const from of ['left', 'right']) {
       const bad = spots.filter(([, p]) => {
         const end = findPath(w, spawn(from).position, p)?.at(-1);
         return !isWalkable(w, p) || !end || Math.hypot(end.x - p.x, end.y - p.y) > 24;
@@ -87,10 +87,7 @@ describe('pegasus bridge', () => {
   });
 
   it('a glider brings 28, clear of everyone but close to the bridge', () => {
-    for (const [id, flag] of [
-      ['canal', PEGASUS.nearFlag],
-      ['river', PEGASUS.horsaFlag],
-    ] as const) {
+    for (const id of ['left', 'right']) {
       const all = landings(id, ARRIVAL.gliderSeats + 1);
       expect(all.slice(0, -1).every((p) => p.arrival.ride === 0)).toBe(true);
       expect(all.at(-1)!.arrival.ride).toBe(1);
@@ -101,7 +98,7 @@ describe('pegasus bridge', () => {
             T.ai.sightRange,
           );
       }
-      const d = Math.abs(all[0]!.at.y - flag * cell) / meters(1);
+      const d = Math.abs(all[0]!.at.y - PEGASUS.nearFlag * cell) / meters(1);
       expect(d).toBeGreaterThan(20);
       expect(d).toBeLessThan(100);
       expect(canArriveAs(spawn(id), 'truck')).toBe(false);
@@ -142,6 +139,26 @@ describe('pegasus bridge', () => {
     expect(w.state.capturePoints.find((c) => c.id === 'cp-canal')!.stage).toBe('enemy');
   }, 30_000);
 
+  it('clear the trenches and more of the garrison comes running over the bridge', () => {
+    const w = createWorld(MAP, T);
+    expect(squadOf(w, 'alarm-1')).toHaveLength(0);
+    for (const s of [...squadOf(w, 'near-left'), ...squadOf(w, 'near-right')])
+      damageSoldier(w, s, 1e6, undefined, 'rifle');
+    run(w, 1);
+    const men = ['alarm-1', 'alarm-2'].flatMap((id) => squadOf(w, id));
+    expect(men).toHaveLength(8);
+    run(w, 25);
+    expect(men.every((s) => s.y > PEGASUS.canal[1] * cell)).toBe(true);
+  }, 30_000);
+
+  it('about fifty men hold the bridges, as in 1944', () => {
+    const foot = MAP.squads!.filter((s) => !s.id.includes('grenadiers'))
+      .flatMap((s) => s.members)
+      .filter((m) => !['tank', 'truck', 'sidecar'].includes(m.role!));
+    expect(foot.length).toBeGreaterThan(36);
+    expect(foot.length).toBeLessThan(55);
+  });
+
   it('two rockets stop a tank, and the next ones get past its wreck', () => {
     const w = createWorld(EMPTY, T);
     take(w, 'cp-canal');
@@ -177,7 +194,7 @@ describe('pegasus bridge', () => {
 
   it('is won by holding both bridges with every tank dead, in either order', () => {
     const w = createWorld(MAP, T);
-    const me = spawnSoldier(w, 'canal');
+    const me = spawnSoldier(w, 'left');
     take(w, 'cp-canal');
     take(w, 'cp-horsa');
     run(w, 1);
@@ -196,7 +213,7 @@ describe('pegasus bridge', () => {
     const w = createWorld(MAP, { ...T, ai: { ...T.ai, enabled: false } });
     expect(w.state.soldiers).toHaveLength(0);
     take(w, 'cp-canal');
-    const me = spawnSoldier(w, 'river', {
+    const me = spawnSoldier(w, 'right', {
       position: { x: PEGASUS.roadX, y: PEGASUS.horsaFlag * cell },
     });
     run(w, 60, new Map([[me, IDLE_INPUT]]));
@@ -215,8 +232,8 @@ describe('pegasus bridge', () => {
   it('runs the same twice, counterattack and all', () => {
     const play = () => {
       const w = createWorld(MAP, T);
-      for (const [n, p] of landings('canal', 4).entries())
-        spawnSoldier(w, 'canal', { id: `S${n + 1}`, position: p.at });
+      for (const [n, p] of landings('left', 4).entries())
+        spawnSoldier(w, 'left', { id: `S${n + 1}`, position: p.at });
       take(w, 'cp-canal');
       run(w, 25);
       return hashState(w.state);

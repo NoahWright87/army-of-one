@@ -12,6 +12,7 @@ about ten minutes.
 | On the map | In 1944 |
 |---|---|
 | A glider lands about 40 m from the canal bridge, nose toward it, and stays there | The first Horsa stopped with its nose in the wire about 47 yards from the bridge |
+| About 40 men hold the bridges, most of the near side too sleepy to shoot straight; the rest come running over the bridge when a trench falls | About 50 men guarded the two bridges, mostly dozing |
 | It seats 28 | A Horsa carried up to 28 men with their kit |
 | A large pond by the landing field | The second glider broke in half beside one |
 | The canal, the river and the bridges over them, at full length | Canal about 150 ft wide, river a little over 160 ft |
@@ -35,7 +36,8 @@ about ten minutes.
   bridge doesn't lift.
 - **Things to hide behind on the bridges**, and the oil drums, are invented. (The bridges were meant
   to be blown up; the charges weren't in place.)
-- **One glider per landing field.** Three went to each bridge; five of the six came down close by.
+- **Two gliders, one each side of the road, both by the canal bridge.** Three went to each bridge; five
+  of the six came down close by. The river bridge's party isn't here: you walk to it.
 - **Paratroopers at the café** and what the buildings look like inside are invented.
 - **It isn't darker than other missions.** The fog of war stands in for the night.
 

@@ -1492,7 +1492,9 @@ drag, one button for reload and swap, a busy screen.
 - **[D259] Pegasus Bridge.** (Owner, 2026-12: "So we capture one side of the bridge, they roll tanks
   across to attack us afterwards?? Hell yeah, go for it".) Land by glider at night, take the near
   side of the canal bridge, then stop three tanks coming over it. What is real and what isn't:
-  `docs/history/pegasus-bridge.md`. First guesses: [Q91].
+  `docs/history/pegasus-bridge.md`. First guesses: [Q91]. (Owner, 2026-12, after playing: both gliders
+  land at the canal bridge, one each side of the road, not one further back; and a garrison worth
+  the name: about 40 men instead of 18, some running in over the bridge as the trenches fall.)
 - **[D260] Sticks, stance, reload and swap.**
   - Both touch sticks **stay where you let go** of them ("most games let the sticks stay in their
     new location"), between lives too; touching elsewhere brings them to the finger. Turning the
