@@ -1235,6 +1235,100 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   saved ones are listed in the arena as *My arena maps*. Ones the owner hands over go in
   `src/content/arenas/` (official; `npm run arena -- --map <id or file>`).
 
+- **[D255] The HQ is an overview of areas you zoom into** (owner, 2026-12). `/` lands on the
+  title and a board of the base's real maps, drawn like the campaign map (you see each map's
+  outline before going in), split into areas: **Basic training**, the **Firing range**, the
+  **Command post** (indoor HQ: launch skirmishes and campaigns) and the **Workshop** (map editor).
+  Clicking an area shows a card (what it is, one button); the button flies into the area's map
+  with the campaign's own camera flight (`CampaignFlight`; the page loads in an iframe and its
+  first frame lines up with the board), and "← HQ" flies back out. The first
+  visit still goes straight to basic training. Areas are data (`src/content/hq-areas.ts`); the page
+  is `src/app/hq-main.ts`. For now the range and the command post are two entrances of the PHASE18
+  HQ map; [D256] replaced that with one map per area.
+
+- **[D256] The HQ is one base of five maps** (owner, 2026-12). The overview board
+  is one military base, with roads between its areas: **Basic Training** (left, tall), the
+  **Firing Range** (right, tall), and down the middle **Mission Command**, **Records** and the
+  **R&D Lab**. Each area is its own map, and you swap maps by going back to the board. The maps
+  are editor scenarios (`src/content/hq/*.json`) that the owner arranges by hand. They open in
+  the editor's library, and a map must keep its size so it fits its slot on the board.
+  - Every area starts you as a basic Rifleman and has an **EXIT** button back to the board.
+  - **HQ stations** are a new map piece (editor Props tab: campaign table, mission table,
+    projector, records desk, stats desk, lab terminal, build plaque, truck). Walk up to one and it
+    opens like a sign.
+  - **Mission Command:** picking a mission or the campaign opens the door at the top
+    (`mission-door`). Climb into the truck's bed and a **5 s countdown** runs; stepping out
+    resets it. In a party it only runs while everyone is in, and the truck says "1/2 players
+    ready". Then the truck drives north and the mission or campaign loads.
+  - **Records:** replays (projector), your records (desks) and stats ("COMING SOON").
+  - **R&D Lab:** the tools.
+  - **Firing Range:** a mission (`?mission=hq-range`) with the normal spawn screen. Its spawns are
+    the long-gun, indoor and vehicle ranges. Every class is free, there's no money and no echoes:
+    **Respawn** (or dying) starts over at the spawn screen. The tower and the wall walk are
+    optional firing positions. Practice targets **regenerate**: after 2 s without damage (or
+    lying down), a ring fills over 5 s and they're back at full health (`ObjectiveDef.regen`,
+    `tuning.objective.regen`).
+  - **The board** fills the screen like the campaign map: a small title, short one-word labels
+    (TRAINING, MISSIONS, RECORDS, R&D, RANGE), and the info card only when you tap an area. On a
+    phone it scrolls sideways, and a chip at the edge points to the areas off screen.
+  - Ladder ends must sit clear of raised edges; the editor's problem list says so.
+  - The PHASE18 walk-around HQ stays reachable at `?scene=hub&old=1`.
+
+- **[D257] The HQ base is one piece, and it's lived in** (owner, 2026-12).
+  - **The maps sit edge to edge and carry their own roads.** A road that leaves one map's edge
+    meets the neighbour's, and an **entrance** where it leaves lets you walk across: a short
+    flight out of one area and into the next, arriving on the neighbour's nearest entrance
+    (`hqWalkTarget`, `hqArrival`; `tuning HQ_WALK`). Walking into a range (a mission) opens its
+    spawn screen. The roads are a first draft for the owner to redraw.
+  - **A vehicle range** across the bottom (`?mission=hq-vehicles`, its own map); the middle rooms
+    and the firing range are smaller. Both ranges: no fog of war, and you run in at a spawn so
+    vehicles can deploy.
+  - **The logo** is its own picture above the board (`hq_logo`, a placeholder plate for now).
+  - **HQ life:** friendly NPCs (desk clerk, officer, guard, jogger, patrol, shooter, mechanic,
+    scientist, film tech; `src/content/npcs.ts`) are a map piece in the editor's Props tab. They are
+    drawn only: never simulated, never shot. Joggers and walkers go to their set point and back,
+    shooters fire tracers at theirs. Placeholders are labelled circles.
+  - **Named props in the editor:** the Props tab stamps any named prop ([D251]) at its real size,
+    with base furniture first (bunk, weapon rack, briefing board, projector screen, lab bench,
+    servers, barrier, guard booth, flag, jeep, tank hulk, ammo, pull-up bars…).
+  - **Mission Command's armory** opens the loadouts and the army flag; the campaign table has
+    loadouts and the autopilot tuning too, and the R&D terminal lists the weapon and soldier labs.
+
+- **[D258] Mission Command has character: obvious stations, chatty NPCs, you're the general**
+  (owner, 2026-12). The owner's own layout of `hq-command`.
+  - **One table** for missions and the campaign (a tab each). What you pick is written on the
+    **orders board** (station `banner`), with the room code and player count in co-op.
+  - **Comms desk** (station `comms`, beside the comms officer; radar and antenna props outside)
+    opens the room controls: host or join.
+  - **Flag stand** (station `flag`) opens the flag designer; your flag flies on the stand and on
+    every flag pole on the base, and changes as soon as you save.
+  - **Troopers** (NPC `trooper`) stand for your six classes in order (top row first, left to
+    right), labelled with class and weapon; they react when the armory saves a change.
+  - **Chatter** (`src/app/hq-chatter.ts`, lines `npcsay.*`, `tuning HQ_CHATTER`): walk up to
+    someone and they say one line; an NPC by a station talks about it (the officer by the table
+    asks "Where to, General?"), guards salute you in words, joggers grumble, troopers brag about
+    their kit, and the mechanic sees the truck off. Render-only; a salute animation comes later.
+
+- **[D259] Records and R&D in the same style** (owner, 2026-12). Same shell as Mission Command
+  (dirt jogging tracks down the sides, a road through both doors, a cross road to the ranges,
+  guards and flags at the doors).
+  - **Records:** the theatre (screen, chairs, projector, film tech), the records and stats desks
+    with clerks, and a board listing your best times.
+  - **R&D:** one station per tool, each with someone who talks about it: map table (editor),
+    weapon bench (weapon lab), war-game table (arena), mannequin (soldier lab); the terminal keeps
+    the rest; the board shows the build.
+
+- **[D260] The ranges split by direction; signs at the exits** (owner, 2026-12). The owner redrew
+  Mission Command, Records and R&D (2-tile roads, more guards and joggers, fences where you can't
+  leave; exits only on roads and dirt paths).
+  - **East is the indoor range:** shoot houses full of targets. **South is the outdoor range:**
+    long-gun lanes and the vehicle course. Their layouts are first drafts for the owner to redo.
+  - A signpost near a road exit labels itself with where each nearby exit goes ("Records 🔽").
+    It works on any map, so a new sign by a road needs no text.
+  - NPCs near a prop with lines (`npcsay.prop.<prop>.*`) talk about it; the guard at R&D's guard
+    shack sends you to the outdoor range ("Earplugs in!"). Guards, joggers, patrols and troopers
+    never take on a station's lines.
+
 ## Arrivals (owner session 2026-12, PHASE25)
 
 - **[D210] Entrances say how reinforcements arrive** (owner, 2026-12). Each entrance in the map
@@ -1582,6 +1676,10 @@ drag, one button for reload and swap, a busy screen.
 ---
 
 ## Open questions
+
+- **[Q82] Walking out of a range** (2026-12). The ranges are missions (spawn screen), so you leave
+  them with EXIT, not by walking off a road; walking *into* them works. Should a range's roads
+  also lead out on foot?
 
 _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 
