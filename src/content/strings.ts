@@ -91,8 +91,11 @@ export const STRINGS = {
   'duo.autopilotStopped': 'Autopilot {seat} stopped · {reason}',
   // Startup / recovery (available before the renderer loads).
   'loading.opening': 'Opening Army of One…',
-  'loading.images': 'Loading images… {done}/{total}',
-  'loading.level': 'Opening level…',
+  'loading.orders': 'Checking orders…',
+  'loading.map': 'Plotting a course…',
+  'loading.images': 'Rallying the troops…',
+  'loading.level': 'Checking the gear…',
+  'loading.progress': 'Loading progress',
   'error.title': 'The game couldn’t start or continue',
   'error.description':
     'Reload to try again, or return to the menu. Saved progress has not been cleared. If this keeps happening, copy the error details and send them with your report.',
