@@ -26,6 +26,8 @@ export class CourseDirector {
   /** Cues said (the once-only ones). */
   private readonly said = new Set<string>();
   private readonly turn = new Map<string, number>();
+  /** A class was just suggested: the next soldier should be one unless the player says otherwise. */
+  onSuggest: (role: RoleId) => void = () => {};
   private readonly roles: RoleId[] = [kitId(startLoadout('infantry'))];
   /** A class just offered: suggested until you deploy it. */
   private offered: RoleId | null = null;
@@ -49,10 +51,27 @@ export class CourseDirector {
 
   constructor(private readonly map: MapDef) {
     this.cues = map.cues ?? [];
-    if (map.training) this.applyRoles();
+    this.begin();
+  }
+
+  private begin(): void {
+    if (this.map.training) this.applyRoles();
     // The first signs are lit before you even land.
-    const start = map.spawnPoints[0]?.position;
+    const start = this.map.spawnPoints[0]?.position;
     for (const c of this.cues) if (start && inRect(c.rect, start)) this.reached.add(c.id);
+  }
+
+  /** "Play again": nothing said, nothing unlocked, and the first soldier is Infantry. */
+  restart(): void {
+    for (const s of [this.said, this.diedIds, this.resumed, this.reached, this.over]) s.clear();
+    for (const m of [this.turn, this.inside, this.sprayedAt]) m.clear();
+    this.flags.length = 0;
+    this.offered = this.liveId = this.liveClass = this.standing = this.respawn = null;
+    this.alive = false;
+    this.lastTalkMs = 0;
+    this.roles.length = 1;
+    this.begin();
+    if (this.map.training) this.onSuggest(this.roles[0]!);
   }
 
   /** Is this cue's sign on the floor lit: he's got to it, and it isn't done with? */
@@ -120,7 +139,7 @@ export class CourseDirector {
     if (died) {
       this.alive = false;
       for (const c of this.cues) {
-        if (c.on === 'die' && this.inside.has(c.id)) out.push(...this.fire(c, true));
+        if (c.on === 'die' && this.inside.has(c.id) && this.due(c)) out.push(...this.fire(c, true));
       }
       return out;
     }
@@ -155,7 +174,7 @@ export class CourseDirector {
         case 'stay': {
           const wait = (c.seconds ?? STAY_SECONDS) * 1000;
           const since = Math.max(this.inside.get(c.id)!, this.lastTalkMs);
-          if (nowMs - since < wait) break;
+          if (nowMs - since < wait || (c.of && !done(view, c.of))) break;
           this.reached.add(c.id);
           this.stand(c);
           this.unlock(c);
@@ -193,6 +212,13 @@ export class CourseDirector {
     return out;
   }
 
+  /** Counts a death or a respawn there: is it one of the times this cue is for? */
+  private due(c: CourseCue): boolean {
+    const n = (this.turn.get(c.id) ?? 0) + 1;
+    this.turn.set(c.id, n);
+    return n >= (c.from ?? 1) && n <= (c.to ?? Infinity);
+  }
+
   private event(id: string): BtSay[] {
     return this.cues
       .filter((c) => c.on === 'event' && c.of === id && (!c.as || c.as === this.liveClass))
@@ -219,9 +245,11 @@ export class CourseDirector {
     const role = kitId(startLoadout(c.offer));
     if (this.roles.includes(role) && !again) return;
     this.offered = role;
-    if (this.roles.includes(role)) return;
-    this.roles.push(role);
-    this.applyRoles();
+    if (!this.roles.includes(role)) {
+      this.roles.push(role);
+      this.applyRoles();
+    }
+    this.onSuggest(role);
   }
 
   /** The mission's open classes are what's unlocked (the respawn view reads them). */
@@ -286,7 +314,7 @@ export class CourseDirector {
     if (!this.respawn?.fresh) return [];
     this.respawn.fresh = false;
     return this.cues
-      .filter((c) => c.on === 'respawn' && this.inside.has(c.id))
+      .filter((c) => c.on === 'respawn' && this.inside.has(c.id) && this.due(c))
       .flatMap((c) => c.say.map((text) => ({ id: c.id, text })));
   }
 }

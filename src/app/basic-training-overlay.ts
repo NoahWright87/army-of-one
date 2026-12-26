@@ -146,6 +146,8 @@ function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOv
   const timing = () => director.script.timing;
   let lastFrame = -1;
   let quietUntil = 0;
+  /** Whose lines he's on. */
+  let saying = '';
   let livePos: { x: number; y: number } | null = null;
   let lastView: WorldView | null = null;
   let paint: { mark: Paint; made: Phaser.GameObjects.GameObject[] }[] = [];
@@ -228,11 +230,15 @@ function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOv
     look.speech.holdPerCharMs = t.holdPerCharMs;
     look.speech.wordMs = t.wordMs;
     look.speech.wordPerCharMs = t.wordPerCharMs;
+    // The rest of what he's in the middle of saying isn't old news.
+    if (speech.isSpeaking(SARGE) || nowMs < quietUntil)
+      for (const q of queue) if (q.id === saying) q.at = nowMs;
     while (queue.length && !queue[0]!.keep && nowMs - queue[0]!.at > timing().staleMs)
       queue.shift();
     if (queue.length || speech.isSpeaking(SARGE)) director.spoke(nowMs);
     if (queue.length && !speech.isSpeaking(SARGE) && nowMs >= quietUntil) {
       const say = queue.shift()!;
+      saying = say.id;
       speech.say(SARGE, say.text, {
         keepOnScreen: true,
         color: '#fff3d6',

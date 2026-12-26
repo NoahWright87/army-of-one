@@ -1870,6 +1870,7 @@ async function startGame(): Promise<void> {
     },
     onEvent: (e) => {
       if (e.type === 'flow' && e.state.kind === 'deathBeat') diedAt = performance.now();
+      if (e.type === 'newMission') course?.restart();
       autopilot.onEvent(e);
       if (campaignPilot && e.type === 'attemptEnded' && e.observation.live) {
         const life = e.observation.live;
@@ -1898,6 +1899,8 @@ async function startGame(): Promise<void> {
     },
     log: (m) => console.warn(`[game] ${m}`),
   });
+  // Sarge's class comes up already picked, on the card and for a quick redeploy.
+  if (course) course.onSuggest = (role) => (controller.roleId = role);
   autopilot.attach(controller);
   // (PHASE24, [D181]) X / the pause card's Step out: leave the live soldier alive.
   services.commands.stepOut = () => controller.stepOut();

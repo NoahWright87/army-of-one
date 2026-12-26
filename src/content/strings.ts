@@ -1353,6 +1353,8 @@ export const STRINGS = {
   'editor.cue.on.event': 'Something happens',
   'editor.cue.on.spray': 'You fire without bracing',
   'editor.cue.on.shoot': 'You fire at all (he gets angrier line by line)',
+  'editor.cue.from': 'Only from this time on (1: the first)',
+  'editor.cue.to': 'Only up to this time',
   'editor.cue.as': 'Only if you are this class',
   'editor.cue.after': 'Only after this is taken, opened or destroyed',
   'editor.cue.light': 'Lights this up in the dark, until it is done',

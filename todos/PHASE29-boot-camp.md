@@ -36,12 +36,25 @@ it back, then it replaces the file above.
 - A `spray` cue is for firing without bracing; `of` makes it wait for its lesson.
 - **Third round (owner played it).** No sprint in the trench: Sarge says cover keeps you safe, and a
   `shoot` cue gets angrier the longer you fire at the bunkers. New order: trench, hallway, Heavy, bunker.
-- Hallway: a grenade does at most 90 to a soldier's 100, so no throw kills two gunners. An oil drum
-  between them does. A gunner more than 0.45 tiles from his sandbags isn't dug in and stops being deadly;
-  the editor puts a squad's soldier 0.35 tiles east of its marker. One shield and a rifleman who throws
-  at once clears it nearly always; a rifleman alone, who already knows the spot, 0 to 3 times in 9.
+- Hallway: a grenade does at most 90 to a soldier's 100, so it takes two (echoes throw theirs again).
+  A gunner more than 0.45 tiles from his sandbags isn't dug in and stops being deadly; the editor puts a
+  squad's soldier 0.35 tiles east of its marker.
 - A cue's `as` limits it to one class; a `die` cue's `offer` suggests its class every time, so the hallway
   alternates Support and Infantry. A lit `stepOut` sign also shows the hand (`src/ui/coach/pointer.ts`).
+- **Fourth round (owner played it).** No oil drum: two shields and two grenades clear the hallway.
+  Sarge's death and respawn lines take turns (`from` / `to` on a cue), and the class he suggests is
+  already picked on the card (`CourseDirector.onSuggest`). Chain link fences north of the trench; Sarge
+  says how to climb out.
+- Recon comes right after the first flag (that flag is the respawn, so nobody runs the road twice). The
+  target is 18 tiles from the window: a rifle's bullets do nothing past 17, and real walls stop grenades.
+  The hallway got a dogleg, or a Recon would shoot the gunners from the yard, out of their range.
+- The end: bunker, a switch behind it, then the camp (a machine gun, two in the brush, four about the
+  huts). Headless, one soldier never clears it, nine who just walk in and shoot always do. Its last gate
+  opens when the three `camp-*` squads are dead.
+- "Play again" starts a course over (`CourseDirector.restart`): Infantry, nothing unlocked.
+- The camp made the map 26 tiles wider on its west side; `boot-camp.test.ts` counts x from the old edge.
+- Sarge's second and third lines used to be dropped as stale while he was still on the first one.
+- Fog, every battle: a bush no longer hides itself, only what's past it (`groundVisibility`).
 - The course's other squad is SMGs: riflemen throw frag grenades, which killed newcomers.
 - The last house has a boarded wooden front so fire opens it, and spans the field so nobody can hide
   behind it. With brick there, the squad sat out the fire in a corner and the door never opened.

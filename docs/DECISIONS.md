@@ -1318,7 +1318,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - Ground seen before but not now is **80% dark**: terrain, buildings, turrets, bodies and mines
     show; living enemies and moving vehicles don't. Ground never seen is **black**.
   - Walls, closed gates, raised bridges and wrecks block sight; partial cover cuts it ([D33]);
-    bushes, smoke, mist, fog, rain and snow shorten it. The sight range is the class's sight, and
+    bushes, smoke, mist, fog, rain and snow shorten it. A bush hides what is past it, not itself: you
+    see the first one in a line (owner, 2026-12). The sight range is the class's sight, and
     never less than its weapon's range.
   - The minimap's enemies and touch auto-aim follow the same rule. What earlier lives saw stays
     known. Basic training's painted instructions, chevrons and signs stay lit.
@@ -1530,9 +1531,11 @@ drag, one button for reload and swap, a busy screen.
   spreads through trees and buildings.") Trees catch fire and burn down (`tuning.fire.cover.tree`),
   in every battle; bushes, picket fences, crates and furniture already did. Brick walls still don't.
 - **[D269] Basic training is a new course, drawn in the scenario editor.** (Owner, 2026-12.) A road
-  in from the east, a lever, a shooting range, flags, a walk through a trench under machine guns, a hallway with two machine guns
+  in from the east, a lever, a shooting range, a flag, a target only Recon can reach, a walk through a trench under machine guns, a hallway with two machine guns
   at the end (Support's shield in front, then Infantry's grenade), a Molotov and a machine gun of your own
-  (Heavy), then a big bunker (Demolitions, last, so rockets can't skip the shield lesson).
+  (Heavy), then a big bunker (Demolitions, late, so rockets can't skip the shield lesson), a switch behind
+  it, and an enemy camp with no more help from Sarge. The first soldier is always Infantry, on "Play
+  again" too, and the class Sarge suggests is already picked.
   Only starter gear, always. Running past Sarge skips the basics. The layout, what opens each door
   and every line Sarge says are one scenario file the owner can edit (`boot-camp`). No step-out
   button here: the UI overhaul is separate; a hand points at the pause button, then at Step out.

@@ -937,22 +937,28 @@ export class EditorView {
           (v) =>
             set({
               on: v as CueMoment,
-              ...(['event', 'spray', 'shoot'].includes(v) ? {} : { of: undefined }),
+              ...(['event', 'stay', 'spray', 'shoot'].includes(v) ? {} : { of: undefined }),
             }),
         ),
       ),
     );
     const firing = it.on === 'spray' || it.on === 'shoot';
-    if (it.on === 'event' || firing)
+    const repeats = firing || it.on === 'stay';
+    if (it.on === 'event' || repeats)
       box.append(
         field(
-          str(firing ? 'editor.cue.after' : 'editor.cue.of'),
+          str(repeats ? 'editor.cue.after' : 'editor.cue.of'),
           select([none, ...refs()], it.of ?? '', (v) => set({ of: v || undefined })),
         ),
       );
-    if (it.on === 'stay' || firing)
+    if (repeats)
       box.append(
         this.optionalNumber('editor.cue.seconds', it.seconds, (seconds) => set({ seconds })),
+      );
+    if (it.on === 'die' || it.on === 'respawn')
+      box.append(
+        this.optionalNumber('editor.cue.from', it.from, (from) => set({ from })),
+        this.optionalNumber('editor.cue.to', it.to, (to) => set({ to })),
       );
     const text = el('textarea');
     text.rows = 5;

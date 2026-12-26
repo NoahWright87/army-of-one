@@ -127,6 +127,44 @@ describe('course director', () => {
     expect(d.step(live('S4', support, dead), 1)).toEqual([]);
   });
 
+  it('says something else the second time, and tells the game which class comes next', () => {
+    const d = course([
+      cue('try', 'respawn', { to: 1 }),
+      cue('two', 'respawn', { from: 2, to: 2 }),
+      cue('more', 'respawn', { from: 3 }),
+      cue('shield', 'die', { offer: 'support', to: 2 }),
+      cue('rifle', 'die', { offer: 'infantry', from: 3 }),
+    ]);
+    const next: string[] = [];
+    d.onSuggest = (role) => next.push(role);
+    const life = (id: string) => {
+      const me = { soldiers: [{ ...view(50).soldiers[0]!, id }] };
+      d.startLife(id, view(50, me), 0);
+      d.step(view(50, { ...me, ...event({ kind: 'soldierDied', id }) }), 1);
+      d.enterRespawn(null);
+      const words = said(d.respawnSays());
+      d.leaveRespawn();
+      return words;
+    };
+    expect(['S1', 'S2', 'S3', 'S4'].flatMap(life)).toEqual(['try', 'two', 'more', 'more']);
+    const [support, infantry] = (['support', 'infantry'] as const).map((c) =>
+      kitId(startLoadout(c)),
+    );
+    expect(next).toEqual([support, support, infantry, infantry]);
+  });
+
+  it('starts all over on "Play again": Infantry only, and everything said anew', () => {
+    const d = course([cue('hello', 'enter'), cue('rockets', 'enter', { offer: 'demolitions' })]);
+    const next: string[] = [];
+    d.onSuggest = (role) => next.push(role);
+    expect(said(d.startLife('S1', view(50), 0))).toEqual(['hello', 'rockets']);
+    d.restart();
+    const infantry = kitId(startLoadout('infantry'));
+    expect(next.at(-1)).toBe(infantry);
+    expect(d.respawnHint([])).toMatchObject({ kind: 'deploy' });
+    expect(said(d.startLife('S1', view(50), 0))).toEqual(['hello', 'rockets']);
+  });
+
   it('points at stepping out until you come back as what he asked for', () => {
     const d = course([
       cue('out', 'event', { of: 'g', paint: 'stepOut', offer: 'demolitions', until: 't' }),
@@ -205,17 +243,19 @@ describe('boot camp’s document', () => {
   it('keeps rules and cues pointed at things that are renamed, and flags what’s deleted', () => {
     const m = new EditorModel(BOOT_CAMP_DOC);
     m.renameItem('bunker', 'big-one');
+    m.renameItem('t-snipe', 'paper-man');
     m.renameItem('flag-yard', 'flag-1');
+    m.renameItem('flag-yard-2', 'flag-2');
     m.renameGroup('hall-1', 'house-guards');
     const item = (id: string) => m.item(id) as Extract<BlockItem, { kind: 'gate' | 'cue' }>;
-    expect(item('door-end')).toMatchObject({ opens: { ids: ['big-one'] } });
+    expect(item('door-trench')).toMatchObject({ opens: { ids: ['paper-man'] } });
     expect(item('big-wait')).toMatchObject({ until: 'big-one' });
-    expect(item('door-trench')).toMatchObject({ opens: { ids: ['flag-1'] } });
+    expect(item('door-hall')).toMatchObject({ opens: { ids: ['flag-2'] } });
     expect(item('yard-done')).toMatchObject({ of: 'flag-1' });
     expect(item('door-field')).toMatchObject({ opens: { ids: ['house-guards', 'hall-2'] } });
     expect(validateBlock(m.block)).toEqual([]);
-    m.deleteItem('big-one');
-    expect(validateBlock(m.block).map((p) => p.itemId)).toContain('door-end');
+    m.deleteItem('paper-man');
+    expect(validateBlock(m.block).map((p) => p.itemId)).toContain('door-trench');
   });
 
   it('refuses a cue or gate rule that isn’t one', () => {

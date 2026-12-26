@@ -193,7 +193,7 @@ export interface CourseCue {
   id: string;
   rect: Rect;
   /**
-   * enter: you walk in; stay: you've been in there `seconds` (again and again); hurt: you're
+   * enter: you walk in; stay: you've been in there `seconds` (again and again, once `of` is done, if given); hurt: you're
    * wounded in there; die: you die in there; respawn: picking where to go back in after a life that
    * ended in there; event: the flag, gate or target `of` is taken, opens or is destroyed; spray: you
    * fire without bracing in there (once `of` is done, if given), at most every `seconds`; shoot: the
@@ -214,6 +214,9 @@ export interface CourseCue {
   paint?: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'stepOut';
   /** Shows this flag, gate or target through the fog, from when he gets to this until it's done. */
   light?: string;
+  /** `die` and `respawn`: only from this time it happens (counting from 1) up to that one. */
+  from?: number;
+  to?: number;
   /** Only for a soldier of this class. */
   as?: ClassId;
   /** Unlocks this class (its starter kit) and suggests it at the next respawn (`die`: every time). */
