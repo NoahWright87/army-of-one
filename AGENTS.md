@@ -180,6 +180,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   Briefings ([D268]): a mission with an entry in `src/content/briefings.ts` opens with one
   (`src/ui/briefing/`); pictures in `assets/briefing/`, a photo also needs an entry in `credits.ts`
   naming its file.
+  The HQ's skirmish sign offers Continue / Start over ([D269], `missionsInProgress`); `&go=1&new=1` drops
+  the saved run and starts fresh.
   mission-01/02 were removed; `?mission=` with any other id (or an old remembered pick) falls
   back to Breach, and old saves for removed missions are ignored. The title-screen picker only
   shows with more than one mission.

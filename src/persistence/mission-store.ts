@@ -305,6 +305,27 @@ async function loadInProgress(
   }
 }
 
+/**
+ * ([D269]) Missions with a run to carry on: lives recorded (with the tape they need, see
+ * `GameController.boot`) or one being played, and not won yet.
+ */
+export async function missionsInProgress(
+  store: KeyValueStore,
+): Promise<{ missionId: MissionId; mapRev: number }[]> {
+  const keys = new Set(await store.keys('aoo:v1:'));
+  const out: { missionId: MissionId; mapRev: number }[] = [];
+  for (const key of keys) {
+    if (!key.endsWith(':meta')) continue;
+    const meta = parseJson(await store.get(key));
+    if (!isMeta(meta) || meta.completed) continue;
+    const { prefix, inProgress } = missionKeys(meta.missionId);
+    if (meta.soldierIds.length ? keys.has(`${prefix}tape`) : keys.has(inProgress)) {
+      out.push({ missionId: meta.missionId, mapRev: meta.mapRev ?? 0 });
+    }
+  }
+  return out;
+}
+
 export async function clearMission(store: KeyValueStore, missionId: MissionId): Promise<void> {
   for (const k of await store.keys(missionKeys(missionId).prefix)) await store.remove(k);
 }

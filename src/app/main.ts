@@ -2037,6 +2037,13 @@ async function startGame(): Promise<void> {
     await controller.adoptMission(gen.state, gen.snapshots);
     return;
   }
+  // ([D269]) A new go picked in the HQ drops the old one first (only once: a reload carries on).
+  if (fromHub && !training && params.get('new') === '1') {
+    await clearMission(store, MISSION.id);
+    const u = new URL(window.location.href);
+    u.searchParams.delete('new');
+    window.history.replaceState(null, '', u.toString());
+  }
   await controller.boot();
   startHiddenCampaign();
   // (PHASE12-e) Opened from a shared link: watch it over the title screen ([D79]).

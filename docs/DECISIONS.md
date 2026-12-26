@@ -1471,6 +1471,11 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   the corner, and in the acknowledgements. The maps say what intelligence suspects, never where the
   enemy really is. First guesses: it shows on every new start, not when you carry on; DEPLOY leads to
   the usual choice of class and landing spot; co-op skips it (it's on the pause card).
+- **[D269] The skirmish sign asks, like the campaign's.** (Owner, 2026-12: "it should show 'Continue XYZ'
+  if you had one in progress and give options to pick another", with a warning before starting over.)
+  "Continue <mission>" comes first, for the one you played last. Every mission keeps its own run, so
+  picking another loses nothing; picking one that's in progress asks Continue or Start over, and
+  Start over warns first. A mission you've won starts fresh. A link with `&new=1` starts over too.
 
 ## Controls and HUD overhaul (owner, 2026-12)
 

@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryStore } from '../storage';
-import { clearMission, loadMission, missionKeys, MissionSaver } from '../mission-store';
+import {
+  clearMission,
+  loadMission,
+  missionKeys,
+  missionsInProgress,
+  MissionSaver,
+} from '../mission-store';
 import { migrate } from '../migrations';
 import { createAutosavePolicy, markSaved, resetForLife, shouldSaveInProgress } from '../autosave';
 import { syntheticMission, syntheticSegment, syntheticSoldier, laneFor } from './fixtures';
@@ -144,6 +150,27 @@ describe('mission save/load', () => {
     await clearMission(store, 'mission-03');
     expect(await store.keys(keys.prefix)).toEqual([]);
     expect((await store.keys('aoo:v1:mission-01:')).length).toBeGreaterThan(0);
+  });
+
+  it('lists the missions you can carry on', async () => {
+    const store = new MemoryStore();
+    const save = (missionId: string, extra = {}) =>
+      new MissionSaver(store, missionId).save({ ...syntheticMission(1, 50), missionId, ...extra });
+    const tape = (id: string) => store.set(`${missionKeys(id).prefix}tape`, 'x');
+    await save('under-way', { mapRev: 3 });
+    await tape('under-way');
+    await save('won', { completed: { attempt: 1, tick: 9, bySoldierId: 'S1' } });
+    await tape('won');
+    await save('no-tape');
+    await save('untouched', { soldiers: [] });
+    await save('first-life', { soldiers: [] });
+    await store.set(missionKeys('first-life').inProgress, '{}');
+    expect(await missionsInProgress(store)).toEqual([
+      { missionId: 'first-life', mapRev: 0 },
+      { missionId: 'under-way', mapRev: 3 },
+    ]);
+    await clearMission(store, 'under-way');
+    expect((await missionsInProgress(store)).map((m) => m.missionId)).toEqual(['first-life']);
   });
 
   it('stays within budget for a big army (100 soldiers × 2 min)', async () => {
