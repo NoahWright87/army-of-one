@@ -118,6 +118,43 @@ export function areaMapDef(id: HqDocId): MapDef {
   return scenarioContent(HQ_DOCS[id], `hq-${id}`, `hq.area.${id}`);
 }
 
+/**
+ * [D257] An area's road entrances that lead somewhere: where they are (world units), which way is
+ * out, and where they go.
+ */
+export function hqCrossings(id: HqDocId): {
+  x: number;
+  y: number;
+  out: { x: number; y: number };
+  area: HqArea;
+  board: { x: number; y: number };
+}[] {
+  const doc = HQ_DOCS[id];
+  const here = HQ_AREAS.find((a) => a.id === id)!;
+  const cs = doc.cellSize ?? BLOCK_TUNING.cellSize;
+  const W = doc.ground[0]!.length;
+  const H = doc.ground.length;
+  return doc.items.flatMap((i) => {
+    if (i.kind !== 'entrance') return [];
+    const over = hqWalkTarget(here, i.at);
+    if (!over) return [];
+    const [x, y] = i.at;
+    const out = { x: x <= 0 ? -1 : x >= W ? 1 : 0, y: y <= 0 ? -1 : y >= H ? 1 : 0 };
+    return [{ x: x * cs, y: y * cs, out, ...over }];
+  });
+}
+
+/** Anywhere across a road's mouth at the map edge counts, not just its middle. */
+export function atRoadMouth(
+  r: { x: number; y: number; out: { x: number; y: number } },
+  me: { x: number; y: number },
+): boolean {
+  const dx = Math.abs(me.x - r.x);
+  const dy = Math.abs(me.y - r.y);
+  const [across, along] = r.out.x !== 0 ? [dx, dy] : [dy, dx];
+  return across <= HQ_WALK.triggerRadius && along <= HQ_WALK.roadHalfWidth;
+}
+
 const SIGN_IMAGES = new Set(['sign_post_wood', 'sign_post_plain', 'sign_plate']);
 
 /**
@@ -181,19 +218,13 @@ export function startArea(id: HqDocId, deps: AreaDeps): void {
     deps.start,
   );
   // [D257] Road entrances: walk into one and you cross to the area on the other side.
-  const here = HQ_AREAS.find((a) => a.id === id)!;
-  const cs = HQ_DOCS[id].cellSize ?? BLOCK_TUNING.cellSize;
-  const crossings = HQ_DOCS[id].items.flatMap((i) => {
-    if (i.kind !== 'entrance') return [];
-    const over = hqWalkTarget(here, i.at);
-    return over ? [{ x: i.at[0] * cs, y: i.at[1] * cs, ...over }] : [];
-  });
+  const crossings = hqCrossings(id);
   let crossing = false;
   const checkCrossing = () => {
     if (crossing || driver.boarded || signs?.anyOpen()) return;
     const me = driver.view().soldiers.find((s) => s.id === driver.liveId);
     if (!me?.alive) return;
-    const c = crossings.find((e) => Math.hypot(me.x - e.x, me.y - e.y) <= HQ_WALK.triggerRadius);
+    const c = crossings.find((e) => atRoadMouth(e, me));
     if (!c) return;
     crossing = true;
     deps.walkTo(c.area, c.board);

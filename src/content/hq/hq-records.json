@@ -169,7 +169,7 @@
     },
     {
       "kind": "cover",
-      "rect": [24.75, 0, 0.5, 16],
+      "rect": [24.75, 0, 0.5, 13],
       "material": "fence",
       "id": "cover-1",
       "priority": 0
@@ -330,6 +330,13 @@
       "image": "sign_post_wood",
       "rect": [11.2, 14.9, 0.46875, 0.46875],
       "id": "sign-4",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [24.75, 15, 0.5, 1],
+      "material": "fence",
+      "id": "cover-1b",
       "priority": 0
     }
   ],

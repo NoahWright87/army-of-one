@@ -17,7 +17,7 @@ import { str, strDynamic } from '../content/strings';
 import type { SoldierRecord, SpawnOption } from '../contracts/mission';
 import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
-import { DEFAULT_TUNING, mergeDeep, withTuning } from '../content/tuning';
+import { DEFAULT_TUNING, HQ_WALK, mergeDeep, withTuning } from '../content/tuning';
 import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weapon-lab-model';
 import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
@@ -30,9 +30,10 @@ import { GalleryScene } from '../render/phaser/gallery-scene';
 import { ArenaScene } from '../render/phaser/arena-scene';
 import { TextLabScene } from '../render/phaser/textlab-scene';
 import { startHub } from './hub-main';
-import { isAreaId, startArea } from './area-main';
+import { atRoadMouth, hqCrossings, isAreaId, startArea } from './area-main';
 import { HQ_DOCS } from '../content/hq';
-import { HQ_MISSION_ID } from '../content/hq-areas';
+import { HQ_MISSION_ID, type HqArea } from '../content/hq-areas';
+import { DEPTH } from '../render/depth';
 import { hqAreaUrl } from './hq-url';
 import { scenarioContent } from '../gen/scenario';
 import {
@@ -250,24 +251,52 @@ if (params.get('mission') === EDITOR_PREVIEW_ID) {
 const scenarioMap =
   params.get('mission') === SCENARIO_PREVIEW_ID ? loadScenarioPreview() : undefined;
 if (scenarioMap) registerMap(scenarioMap);
+/** [D257] Walk on to another HQ area (through the overview's camera flight when inside it). */
+function walkToArea(to: HqArea, board: { x: number; y: number }): void {
+  const hq = hqFrame();
+  if (hq?.walkTo) {
+    const projection = campaignProjection();
+    game.loop.sleep();
+    game.sound?.stopAll();
+    hq.walkTo(to.id, board, projection);
+    return;
+  }
+  // Not inside the overview: go straight to the next area's page.
+  window.location.assign(hqAreaUrl(to, board, window.location.href));
+}
+
 /** [D256] The HQ's firing range: a mission with a spawn screen, every class free, no echoes. */
 const rangeMap =
   params.get('mission') === HQ_MISSION_ID.range
-    ? regenTargets(scenarioContent(HQ_DOCS.range, HQ_MISSION_ID.range, 'hq.area.range'))
+    ? regenTargets(scenarioContent(HQ_DOCS.range, HQ_MISSION_ID.range, 'hq.area.range'), 'range')
     : params.get('mission') === HQ_MISSION_ID.vehicles
-      ? regenTargets(scenarioContent(HQ_DOCS.vehicles, HQ_MISSION_ID.vehicles, 'hq.area.vehicles'))
+      ? regenTargets(
+          scenarioContent(HQ_DOCS.vehicles, HQ_MISSION_ID.vehicles, 'hq.area.vehicles'),
+          'vehicles',
+        )
       : undefined;
 if (rangeMap) registerMap(rangeMap);
 /**
  * An HQ range: practice targets come back after a short rest, and you run in at a spawn (a
  * parachute would turn the vehicles away, [D212]).
  */
-function regenTargets(map: MapDef): MapDef {
+function regenTargets(map: MapDef, id: 'range' | 'vehicles'): MapDef {
   const objectives = map.objectives?.map((o) => (o.target ? { ...o, regen: true as const } : o));
-  const spawnPoints = map.spawnPoints.map((sp) => ({
-    ...sp,
-    arrival: { kind: 'run' as const },
-  }));
+  // [D260] Each spawn runs in from its nearest road: in at the map edge, up the road to the spawn.
+  const roads = hqCrossings(id);
+  const spawnPoints = map.spawnPoints.map((sp) => {
+    const road = roads
+      .map((r) => ({ r, d: Math.hypot(r.x - sp.position.x, r.y - sp.position.y) }))
+      .sort((a, b) => a.d - b.d)[0]?.r;
+    if (!road) return { ...sp, arrival: { kind: 'run' as const } };
+    const facing = Math.atan2(-road.out.y, -road.out.x);
+    const position = {
+      x: road.x - road.out.x * HQ_WALK.runInDepth,
+      y: road.y - road.out.y * HQ_WALK.runInDepth,
+    };
+    const from = { x: road.x + road.out.x * 64, y: road.y + road.out.y * 64 };
+    return { ...sp, position, facing, arrival: { kind: 'run' as const, path: [from] } };
+  });
   return { ...map, spawnPoints, ...(objectives ? { objectives } : {}) };
 }
 const onRange = Boolean(rangeMap);
@@ -873,18 +902,7 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
       game,
       settings,
       ...(at?.length === 2 && at.every(Number.isFinite) ? { start: { x: at[0]!, y: at[1]! } } : {}),
-      walkTo: (to, board) => {
-        const hq = hqFrame();
-        if (hq?.walkTo) {
-          const projection = campaignProjection();
-          game.loop.sleep();
-          game.sound?.stopAll();
-          hq.walkTo(to.id, board, projection);
-          return;
-        }
-        // Not inside the overview: go straight to the next area's page.
-        window.location.assign(hqAreaUrl(to, board, window.location.href));
-      },
+      walkTo: walkToArea,
       tuning: gameTuning(),
       uiRoot,
       partyMenu: partyUi,
@@ -895,6 +913,46 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
       missionNameKey: libraryNameKey,
     });
   }
+}
+/**
+ * [D260] The HQ ranges: walk out along a road to the next area, and a hint on the ground by
+ * each spawn.
+ */
+let rangeRun: LiveRun | null = null;
+if (rangeMap) {
+  const id = params.get('mission') === HQ_MISSION_ID.range ? 'range' : 'vehicles';
+  const roads = hqCrossings(id);
+  let leaving = false;
+  game.events.on(Phaser.Core.Events.POST_STEP, () => {
+    const run = rangeRun;
+    if (leaving || !run) return;
+    const me = run.attempt.world.state.soldiers.find((s) => s.id === run.liveId);
+    if (!me?.alive) return;
+    const road = roads.find((r) => atRoadMouth(r, me));
+    if (!road) return;
+    leaving = true;
+    walkToArea(road.area, road.board);
+  });
+  const hint = () => {
+    const scene = game.scene.getScene('battle');
+    for (const sp of rangeMap.spawnPoints) {
+      scene.add
+        .text(sp.position.x, sp.position.y - 70, str('hq.range.gearHint'), {
+          fontFamily: 'system-ui, sans-serif',
+          fontSize: '18px',
+          fontStyle: 'bold',
+          color: '#fff3c4',
+          stroke: '#1a1a12',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5)
+        .setAlpha(0.85)
+        .setDepth(DEPTH.labels);
+    }
+  };
+  game.events.once(Phaser.Core.Events.READY, () =>
+    game.scene.getScene('battle').events.on(Phaser.Scenes.Events.CREATE, hint),
+  );
 }
 runtimeContext(
   () => {
@@ -1812,6 +1870,7 @@ async function startGame(): Promise<void> {
       // (PHASE18) Basic training's drill sergeant and signs.
       ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
     };
+    rangeRun = run;
     // (PHASE19) Already on the battlefield (respawn mode): the run carries on in the same scene.
     const scene = battleScene();
     if (game.scene.isActive('battle') && scene.inRespawn) scene.adopt(session);

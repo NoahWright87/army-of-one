@@ -2982,6 +2982,10 @@ export const HQ_WALK = {
   arriveInset: 112, // TUNE: world units in from the edge
   /** A signpost this close to a road exit says where it goes. */
   signReach: meters(7), // TUNE
+  /** [D260] A range's spawn sits this far in from its road's map edge (world units). */
+  runInDepth: 160, // TUNE
+  /** Half a 2-tile road: walking out anywhere across it leaves (world units). */
+  roadHalfWidth: 72, // TUNE
 } as const;
 
 /** [D257] HQ NPCs (looks only): how fast they move and how often the range shooters fire. */

@@ -1857,6 +1857,7 @@ export const STRINGS = {
   'hq.respawn': 'Respawn',
   'hq.spawn.vehicles': 'Vehicle course',
   'hq.spawn.indoor': 'Shoot houses',
+  'hq.range.gearHint': 'Press [X] to switch gear',
   'hq.spawn.longGuns': 'Long-gun lanes',
   // The HQ overview ([D255]): the landing page, areas of the base you zoom into.
   'hq.tagline': 'Pick where to go.',
