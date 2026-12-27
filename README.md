@@ -24,7 +24,7 @@ Contributors (human or AI): start with [`AGENTS.md`](AGENTS.md).
 World War II gives this game a theme. It doesn't mean we agree with the atrocities committed before,
 during and after it. There are no Nazi symbols in this repo, and none will be accepted. If the game
 ever makes money, part of the earnings will go to a charity that supports people such as Jewish
-communities, Holocaust survivors or war veterans. The full rulings are [D270] and [D271] in
+communities, Holocaust survivors or war veterans. The full rulings are [D280] and [D281] in
 [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Multiplayer PR previews
