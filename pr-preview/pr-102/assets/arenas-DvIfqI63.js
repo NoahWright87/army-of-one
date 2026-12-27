@@ -1,0 +1,1 @@
+export{t as OFFICIAL_ARENAS}from"./arenas-BAym7Y0Y.js";
