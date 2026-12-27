@@ -1585,12 +1585,18 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   (a flag taken, something destroyed, a squad dead; with a delay). With an `advance` order it drives
   its route once, never sleeps and never turns back. A squad marked `objective` has to die to win;
   each member gets an icon on the HUD when it arrives.
-- **[D273] Pegasus Bridge.** (Owner, 2026-12: "So we capture one side of the bridge, they roll tanks
-  across to attack us afterwards?? Hell yeah, go for it".) Land by glider at night, take the near
-  side of the canal bridge, then stop three tanks coming over it. What is real and what isn't:
-  `docs/history/pegasus-bridge.md`. First guesses: [Q91]. (Owner, 2026-12, after playing: both gliders
-  land at the canal bridge, one each side of the road, not one further back; and a garrison worth
-  the name: about 40 men instead of 18, some running in over the bridge as the trenches fall.)
+- **[D273] Pegasus Bridge, a beta.** (Owner, 2026-12: "So we capture one side of the bridge, they roll
+  tanks across to attack us afterwards?? Hell yeah, go for it".) Land by glider at night, take the inner
+  end of both bridges, then hold them against what comes over. After playing, the owner reshaped it:
+  - A glider for each bridge, and the land between shrunk so it's one defence.
+  - The bridges are short, so machine guns fire across the water at each other, "*just barely* in reach".
+  - More tanks than three, "a couple at a time, in intervals": twelve, in pairs. A half-track and
+    raids come from the east.
+  - It's called "Pegasus (beta)" until the rest is in: two timers (paratroopers arrive from the east,
+    then commandos from the west and no more enemies), a flare as the alarm, a radio in the captured
+    camp that gives away what's coming, gunboats on the canal, roads you can take to stop
+    reinforcements, and enemies who retreat off the map at the end. These are GitHub issues.
+  What is real and what isn't: `docs/history/pegasus-bridge.md`. First guesses: [Q91].
 
 ## Controls and HUD overhaul (owner, 2026-12)
 
@@ -1842,11 +1848,12 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (5) The owner dislikes turrets altogether. Breach, missions 4 and 5 and eleven campaign blocks
   still have them. (Owner: later.)
 - **[Q91] Pegasus Bridge: first guesses ([D273]).** (1) To win you need both bridges' flags and all
-  three tanks dead, in any order. Should the river bridge be optional? (2) The three tanks are weak:
-  two rockets each, where a full one takes about seventeen head-on. Is a bazooka too weak against
-  tanks everywhere else? (3) The tanks can take the flag back. (4) Taking the river bridge brings a
-  half-track up behind you. (5) The café is a flag you don't need: it lets you land behind the tanks.
-  (6) A bought tank can drive in once the near side is ours. (7) No night look yet, only the fog.
+  twelve tanks dead. (2) The tanks are weak: two rockets each, where a full one takes about seventeen
+  head-on. Is a bazooka too weak against tanks everywhere else? (3) While the enemy has a bridge back,
+  the clock for its next waves stands still (all missions: `MapTrigger.delaySeconds`). Pause, or start
+  over? (4) The gun crews across the water are asleep at first and run to their guns once a trench
+  falls: with them awake, nine riflemen never got near the canal bridge. (5) The café is a flag you don't
+  need: it lets you land behind the tanks. (6) No night look yet, only the fog.
 - **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
   any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White

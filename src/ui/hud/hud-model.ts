@@ -40,9 +40,14 @@ export function destroyIcons(objectives: readonly ObjectiveView[]): FlagIcon[] {
     .map((o) => ({ state: o.destroyed ? 'ours' : 'theirs', progress: 0, destroy: true }));
 }
 
+/** More targets than this and the dead ones' icons make room: a phone's top row is short. */
+const TARGET_ICONS = 6;
+
 /** ([D272]) Whoever has to die, from the moment they're on the map. */
 export function targetIcons(targets: WorldView['targets'] = []): FlagIcon[] {
-  return targets.map((t) => ({
+  let extra = targets.length - TARGET_ICONS;
+  const shown = targets.filter((t) => !(t.dead && extra-- > 0));
+  return shown.map((t) => ({
     state: t.dead ? 'ours' : 'theirs',
     progress: 0,
     destroy: true,

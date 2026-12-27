@@ -1228,7 +1228,7 @@ function think(
     !s.drive &&
     !p.targetPos &&
     !ai.rank &&
-    !holdsPost(world, ai) &&
+    !holdsPost(world, ai, s) &&
     // Waypoints only: a guard post is where its level's designer put it (an ambush in a bush).
     best === 'roam' &&
     !!squad?.rally?.length;
@@ -2296,10 +2296,16 @@ export function skillOf(world: World, s: SoldierState): Tuning['ai'] {
   return sq?.skill ? { ...world.tuning.ai, ...sq.skill } : world.tuning.ai;
 }
 
-/** (PHASE18) Its original squad holds its post (`SquadDef.hold`). */
-function holdsPost(world: World, ai: AiState): boolean {
+/**
+ * (PHASE18) Its original squad holds its post (`SquadDef.hold`). ([D272]) One that has to `advance`
+ * there first holds it from the moment it arrives.
+ */
+function holdsPost(world: World, ai: AiState, s: Vec2): boolean {
   const id = ai.origSquad ?? ai.squad;
-  return !!(world.map.squads ?? []).find((q) => q.id === id)?.hold;
+  const sq = (world.map.squads ?? []).find((q) => q.id === id);
+  if (!sq?.hold) return false;
+  const end = sq.order.kind === 'advance' ? sq.order.route.at(-1) : undefined;
+  return !end || distance(s, end) < 10; // right at it: a nest is small
 }
 
 function centroid(ss: readonly SoldierState[]): Vec2 {
@@ -2761,7 +2767,7 @@ function stroll(world: World, s: SoldierState, ai: AiState): SoldierInput {
   const pace = ai.reinforce ? 1 : profileOf(s.roleId).roam.walk;
   let move: Vec2 = { x: 0, y: 0 };
   let sprint = false;
-  if (!holdsPost(world, ai)) {
+  if (!holdsPost(world, ai, s)) {
     const step = followPath(s, ai);
     move = { x: step.x * pace, y: step.y * pace };
     if (tacticsOf(world, s)?.avoidMines && world.map.mines?.length) {
@@ -2976,7 +2982,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     aim = clean = ai.turn?.look ?? s.facing;
   }
   // (PHASE18) A squad that holds its post never moves (a gun nest in basic training).
-  if (holdsPost(world, ai)) move = { x: 0, y: 0 };
+  if (holdsPost(world, ai, s)) move = { x: 0, y: 0 };
   const tac = tacticsOf(world, s);
   // (PHASE13) Roaming is a walk, not a run (unless going to help).
   if (ai.behavior === 'roam' && !ai.reinforce) {
@@ -3308,7 +3314,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     move = { x: (mx / l) * ml, y: (my / l) * ml };
   }
   // (PHASE26) Out of a fire at a run, and never walking into one. A tank just rolls over it.
-  if (vehicleOf(s.roleId) !== 'tank' && !holdsPost(world, ai)) {
+  if (vehicleOf(s.roleId) !== 'tank' && !holdsPost(world, ai, s)) {
     const clear = steerClearOfFire(world, s, move);
     if (clear) {
       move = clear.move;

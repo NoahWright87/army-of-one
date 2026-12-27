@@ -414,7 +414,10 @@ export interface MapTrigger {
   openGate?: string;
   /** ([D272]) The `reserve` squad that arrives. */
   reinforce?: string;
-  /** Happens this many seconds after the condition is first met (default at once). */
+  /**
+   * Happens once the condition has held for this many seconds in all (default at once): lose the
+   * flag and the clock pauses, so waves don't pile up behind it.
+   */
   delaySeconds?: number;
 }
 

@@ -11,35 +11,37 @@ about ten minutes.
 
 | On the map | In 1944 |
 |---|---|
-| A glider lands about 40 m from the canal bridge, nose toward it, and stays there | The first Horsa stopped with its nose in the wire about 47 yards from the bridge |
-| About 40 men hold the bridges, most of the near side too sleepy to shoot straight; the rest come running over the bridge when a trench falls | About 50 men guarded the two bridges, mostly dozing |
+| A glider for each bridge; you land between the two waterways | Three gliders were sent to each; five of the six came down close by |
 | It seats 28 | A Horsa carried up to 28 men with their kit |
-| A large pond by the landing field | The second glider broke in half beside one |
-| The canal, the river and the bridges over them, at full length | Canal about 150 ft wide, river a little over 160 ft |
-| You land between the two waterways and attack the canal bridge from its east end | As they did |
-| A pillbox and trenches by the near end, most guns facing east, a field gun nobody mans | A pillbox, machine guns, trenches along the banks, an anti-tank gun in an open pit; the garrison was mostly dozing, with two sentries on the bridge |
+| A pair of guards strolls over to see what the noise was | The sentries heard the crash and took it for part of a shot-down bomber |
+| About 50 men, the near ones too sleepy to shoot straight; gun crews and others come running once a trench falls | About 50 men guarded the two bridges, mostly not on alert. A sentry's flare woke the machine guns |
+| A pillbox and trenches, most guns facing east, a field gun nobody mans | A pillbox, machine guns, trenches along the banks, an anti-tank gun in an open pit |
 | Café Gondrée beside the west end, a T-junction beyond it, Bénouville and its church with a sniper in the tower | All there; snipers did use the church tower |
 | Two flags: the canal bridge and the river bridge | Later named Pegasus Bridge and Horsa Bridge. "Ham and Jam" was the signal that both had been taken |
-| Tanks come down from the junction once you hold the bridge; a bazooka stops them | About 01:30 armour came down to the junction. Sergeant Thornton hit the lead vehicle with the only working PIAT; it burned and blew up for an hour, and the rest pulled back |
+| Twelve tanks come from the village, two at a time, with infantry | The first was stopped at the junction in the night by the only working PIAT. Of 17 tanks that tried to get through that day, 13 were destroyed |
 | Taking the river bridge brings a half-track and a motorcycle racing back over it | Major Schmidt, the garrison's commander, drove back over the river bridge in a half-track with a motorcycle escort and was shot up |
-| Reinforcements run in up the road from the east | The 7th Parachute Battalion, from the drop zones beyond the river |
 
 ## What is not
 
-- **The tanks crossing the bridge.** The real ones never got past the junction. Here they roll right
+- **The tanks crossing the bridge.** The real ones never got past the village. Here they roll right
   over to you: that is the point of the mission (owner's call).
-- **The tanks are weak**: two rockets each. A tank at full strength takes about seventeen. Captured
-  French tanks are one account of what came that night; the others say Panzer IVs.
-- **Scale.** The bridges and waters are their real size. The land between them is about 150 m here,
-  about 500 m in reality. The T-junction is about 65 m from the bridge (really 260 m).
-- **The bridges are wider**, 7 m instead of about 4 and 6, so a tank fits past a wreck. The canal
-  bridge doesn't lift.
-- **Things to hide behind on the bridges**, and the oil drums, are invented. (The bridges were meant
-  to be blown up; the charges weren't in place.)
-- **Two gliders, one each side of the road, both by the canal bridge.** Three went to each bridge; five
-  of the six came down close by. The river bridge's party isn't here: you walk to it.
+- **The scale.** The canal is 10 m wide here (really about 46), the river 12 m (really about 50), and the
+  land between them 67 m (really about 500), so that one squad can hold both bridges and machine guns
+  reach across the water (owner's call). The T-junction is about 65 m from the bridge (really 260 m).
+- **Raids on the river bridge.** Apart from Schmidt and a patrol, the serious attacks came from the west;
+  east was where the British paratroopers came from.
+- **One night.** The tank attacks came over most of a day.
+- **The tanks are weak**: two rockets each. A tank at full strength takes about seventeen.
+- **The bridges are wider**, 7 m instead of about 4 and 6, so a tank fits past a wreck, and the canal
+  bridge doesn't lift. The cover on them is invented.
 - **Paratroopers at the café** and what the buildings look like inside are invented.
 - **It isn't darker than other missions.** The fog of war stands in for the night.
+
+## Not built yet
+
+It's a beta ([D273]). Real things still to come, each an issue: the flare, the 7th Parachute Battalion
+(about 03:00, from the east), the commandos (about midday, from the beach), and the two gunboats on the
+canal (about 09:00; one was hit by a PIAT and ran aground, the other turned back).
 
 ## Sources
 

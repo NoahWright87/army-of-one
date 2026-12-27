@@ -15,4 +15,14 @@ describe('target icons', () => {
       ['theirs', 'soldier'],
     ]);
   });
+
+  it('with a lot of them, the first dead ones go; nobody alive does', () => {
+    const t = (n: number, dead: boolean) => ({ id: `E${n}`, vehicle: true, dead });
+    const many = Array.from({ length: 12 }, (_, i) => t(i, i < 8));
+    expect(targetIcons(many).map((i) => i.state)).toEqual([
+      ...Array<string>(2).fill('ours'),
+      ...Array<string>(4).fill('theirs'),
+    ]);
+    expect(targetIcons(many.map((x) => ({ ...x, dead: false })))).toHaveLength(12);
+  });
 });

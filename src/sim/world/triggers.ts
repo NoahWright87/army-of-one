@@ -31,7 +31,12 @@ export function stepTriggers(world: World, reinforce: (squadId: string) => void)
   if (!triggers?.length) return;
   const st = world.state;
   for (const t of triggers) {
-    if (st.triggered?.includes(t.id) || !met(world, t)) continue;
+    if (st.triggered?.includes(t.id)) continue;
+    if (!met(world, t)) {
+      // A flag lost again: the clock stands still until it's retaken.
+      if (st.triggerMet?.[t.id] !== undefined) st.triggerMet[t.id]!++;
+      continue;
+    }
     if (t.delaySeconds) {
       const met = (st.triggerMet ??= {});
       const since = met[t.id] ?? (met[t.id] = st.tick);
@@ -43,7 +48,8 @@ export function stepTriggers(world: World, reinforce: (squadId: string) => void)
       gate.open = true;
       emit(world, { kind: 'gateChanged', tick: st.tick, id: gate.id, open: true });
     }
-    if (t.reinforce) {
+    // Two triggers may call the same squad: whichever comes first.
+    if (t.reinforce && !st.soldiers.some((s) => s.spawnPointId === t.reinforce)) {
       reinforce(t.reinforce);
       const vehicles = st.soldiers.some((s) => s.spawnPointId === t.reinforce && s.drive);
       emit(world, {
