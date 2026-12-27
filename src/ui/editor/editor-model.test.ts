@@ -15,6 +15,28 @@ describe('EditorModel', () => {
     expect(m.paint(7, 0)).toBe(false); // already dirt
   });
 
+  it('painting over a bush or trench piece replaces it; other pieces stay', () => {
+    const doc = newBlock();
+    const m = new EditorModel({
+      ...doc,
+      items: [
+        { id: 'b', kind: 'bush', rect: [3.2, 3, 2.6, 2], priority: 0 },
+        { id: 'w', kind: 'wall', rect: [3, 3, 3, 0.5], priority: 0 },
+      ],
+    });
+    m.select('b');
+    m.paintKind = 'G';
+    m.paint(8, 8);
+    expect(m.item('b')).toBeDefined();
+    // The ground there may already be grass: the bush goes all the same.
+    expect(m.paint(4, 3)).toBe(true);
+    expect(m.item('b')).toBeUndefined();
+    expect(m.item('w')).toBeDefined();
+    expect(m.selected).toBeNull();
+    m.undo();
+    expect(m.item('b')).toBeDefined();
+  });
+
   it('an edge preset paints that side, read clockwise', () => {
     const m = new EditorModel(newBlock());
     m.applyEdgePreset('n', 'RGGGGGGGGGGGGGW');

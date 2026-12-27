@@ -9,7 +9,7 @@ import { canvasConcealmentPainter } from '../../render/terrain/concealment-canva
 import { terrainEdges, terrainSurfaceRows } from '../../render/terrain/transition-rules';
 
 const CHUNK = 16;
-const CACHE_BYTES = 16 * 1024 * 1024;
+const CACHE_BYTES = 64 * 1024 * 1024;
 
 interface GroundChunk {
   canvas: HTMLCanvasElement;
@@ -21,7 +21,6 @@ interface GroundChunk {
 /** Rasterize small, reusable parts of the map at the detail the viewport can display. */
 export class ScenarioGroundCache {
   private textures: { images: TerrainImages; atlas: TerrainAtlas } | null = null;
-  private pixelsPerCell = 0;
   private surface: { rows: readonly string[]; resolved: readonly string[] } | null = null;
   private readonly chunks = new Map<string, GroundChunk>();
 
@@ -39,10 +38,6 @@ export class ScenarioGroundCache {
     bounds: { left: number; top: number; right: number; bottom: number },
   ): void {
     const pixels = Math.max(4, Math.min(64, 2 ** Math.ceil(Math.log2(screenScale))));
-    if (pixels !== this.pixelsPerCell) {
-      this.chunks.clear();
-      this.pixelsPerCell = pixels;
-    }
     if (this.surface?.rows !== rows) this.surface = { rows, resolved: terrainSurfaceRows(rows) };
     const resolved = this.surface.resolved;
     const cols = rows[0]!.length;
@@ -50,7 +45,7 @@ export class ScenarioGroundCache {
       for (let x = Math.floor(bounds.left / CHUNK) * CHUNK; x < bounds.right; x += CHUNK) {
         const w = Math.min(CHUNK, cols - x);
         const h = Math.min(CHUNK, rows.length - y);
-        const key = `${x}:${y}`;
+        const key = `${pixels}:${x}:${y}`; // zooming back finds the old ones
         let chunk = this.chunks.get(key);
         if (chunk?.rows !== rows) {
           const localRows = (source: readonly string[]) =>
@@ -81,9 +76,13 @@ export class ScenarioGroundCache {
     const visibleChunks =
       (Math.ceil(bounds.right / CHUNK) - Math.floor(bounds.left / CHUNK)) *
       (Math.ceil(bounds.bottom / CHUNK) - Math.floor(bounds.top / CHUNK));
-    const spareChunks = Math.floor(CACHE_BYTES / ((CHUNK * pixels) ** 2 * 4));
-    const limit = Math.max(spareChunks, visibleChunks);
-    while (this.chunks.size > limit) this.chunks.delete(this.chunks.keys().next().value!);
+    let bytes = 0;
+    for (const c of this.chunks.values()) bytes += c.canvas.width * c.canvas.height * 4;
+    for (const [key, c] of this.chunks) {
+      if (bytes <= CACHE_BYTES || this.chunks.size <= visibleChunks) break;
+      bytes -= c.canvas.width * c.canvas.height * 4;
+      this.chunks.delete(key);
+    }
   }
 
   private paintChunk(

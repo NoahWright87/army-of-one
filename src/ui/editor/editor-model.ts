@@ -188,11 +188,22 @@ export class EditorModel {
       this.edit({ ...this.block, mist: mist.some((r) => /[1-3]/.test(r)) ? mist : undefined });
       return true;
     }
+    // A bush or trench can also be a piece lying on the ground: painting over one replaces it.
+    const items = this.block.items.filter(
+      (i) =>
+        !(
+          (i.kind === 'bush' || i.kind === 'trench') &&
+          !('prop' in i && i.prop) &&
+          covers(i.rect, col, row)
+        ),
+    );
     const line = this.block.ground[row]!;
-    if (line[col] === this.paintKind) return false;
+    const cleared = items.length < this.block.items.length;
+    if (line[col] === this.paintKind && !cleared) return false;
     const ground = [...this.block.ground];
     ground[row] = line.slice(0, col) + this.paintKind + line.slice(col + 1);
-    this.edit({ ...this.block, ground });
+    if (cleared && !items.some((i) => i.id === this.selected)) this.selected = null;
+    this.edit({ ...this.block, ground, ...(cleared ? { items } : {}) });
     return true;
   }
 
@@ -478,6 +489,10 @@ export class EditorModel {
     });
   }
 }
+
+/** Does a piece cover the middle of this tile? */
+const covers = ([x, y, w, h]: CellRect, col: number, row: number): boolean =>
+  col + 0.5 >= x && col + 0.5 <= x + w && row + 0.5 >= y && row + 0.5 <= y + h;
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 

@@ -47,6 +47,8 @@ The most important thing in this repo is how it feels to a real player. Design, 
   them). Write distances in metres with `meters()` (`src/content/units.ts`: 1 m = 44 world
   units, a soldier is ~0.5 m across); the sim itself stays in world units.
 - **Art, audio and copy are placeholders.** See "Placeholder content" below. Don't spend effort on polish.
+- **No Nazi symbols, anywhere** ([D280]): not in art, flags, historical photos, maps or copy. Look at
+  every picture before you commit it. Before anything that earns money, read [D281].
 - **Stay inside your phase's file ownership.** Parallel phases (`PHASE03-a`, `PHASE03-b`, …)
   list the directories they own. If you must touch a shared file, keep the change minimal and
   call it out in your PR description.
@@ -394,7 +396,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   It uses the real game's stats ([D157]): fix a station by level design or a real stat tweak,
   never tutorial-only tuning.
 - Boot camp (PHASE29, [D269], `todos/PHASE29-boot-camp.md`): the new basic training,
-  `?mission=boot-camp&go=1`; not yet the first visit's ([Q85]). It is a scenario file
+  `?mission=boot-camp&go=1`, opened by the HQ's training sign; not yet the first visit's ([Q85]). It is a scenario file
   (`src/content/scenarios/boot-camp.json`) edited at `?scene=editor&open=boot-camp`: Sarge's lines are
   `cue` items, a gate's `opens` rule says what opens it (targets, a flag, a dead squad). Any scenario
   can use both; `src/app/course.ts` plays them. **When the owner sends its JSON back**, it replaces

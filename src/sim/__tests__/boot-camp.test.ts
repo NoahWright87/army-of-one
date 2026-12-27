@@ -327,7 +327,7 @@ describe('boot camp', () => {
   });
 
   it('the house in the bushes: fire spreads and flushes them out into the machine gun', () => {
-    for (const y of [10, 12]) {
+    for (const y of [9.4, 10, 10.4, 11.5, 12.6]) {
       const w = camp();
       const heavy = join(w, 'heavy', at(27.3, y));
       let peak = 0;
@@ -357,7 +357,7 @@ describe('boot camp', () => {
     const ids = team.map((c, i) => join(w, c, at(3.4, 8.8 + (i % 3) * 1.1)));
     const squads = ['camp-gun', 'camp-brush', 'camp-men'];
     const foes = () => squads.flatMap((q) => squad(w, q)).filter((s) => s.alive);
-    for (let t = 0; t < 60 * 60 && foes().length; t++) {
+    for (let t = 0; t < 60 * 90 && foes().length; t++) {
       const inputs: Record<string, SoldierInput> = {};
       for (const [i, id] of ids.entries()) {
         const s = getSoldier(w, id)!;

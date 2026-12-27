@@ -60,3 +60,9 @@ it back, then it replaces the file above.
   behind it. With brick there, the squad sat out the fire in a corner and the door never opened.
 - Shared files touched: `damage.ts`, `shots.ts`, `fire.ts`, `map.ts`, `block.ts`, `assemble.ts`,
   `tuning.ts`, `loadouts.ts`, `main.ts`, the editor.
+- **Fifth round (owner edited it).** Walls and bushes are painted Concrete Wall and Bush tiles (four thin
+  walls are left as pieces: the slit of the far target and the hallway's dogleg). Painting over a bush or
+  trench piece now removes it.
+- The editor was slow because every pan or zoom frame drew the whole map again. Now those frames only
+  slide pictures with CSS (`slideFrame` in `editor-view.ts`): the last sharp frame over a coarse one of the
+  whole map. It's drawn sharp again when the view rests.

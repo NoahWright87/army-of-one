@@ -5,48 +5,48 @@
   "kind": "scenario",
   "training": true,
   "ground": [
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGTTTTTTTTTGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGTTTTTTTTTGGGGGGGGGGGGHHHHHHHHHHHHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGDDDDDDDDDDDDDDDGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCGGGGGGGGGDTTTTTTTTTTTTTTTTDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCGGGGGGGGGDTTTTTTTTTTTTTTTTDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCGGGGGGGGGDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG"
+    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGGGDDDDXDDDDDDDDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGXGGGGGGGGGGGGGUUUGGGGGGGGXGGXGGGGUUUDXDDDDDDDDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGXGGGXXXXXGUUUGUUUUUUGGGGGXGGXGGGGDDDDXDDDDDDDDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGXGGGXGGGXGUUUGUUUUUUGGGGGXGGXGGGGHHHHXHHHHHHHDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGXGGGXGGGGGGGGGGGGGGGGGGGGXGGXGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGXGGGXGGGGGGGGGGGGGGGGGGGGXGGXGGGGHHHHXUUUUUUHDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGXDDDXXDDXDDDDDDDDDGGGGGGGXGGXGGGGHHHHXXXXXUUHDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGXDDDDDDDDDDDDDDDDDGGGGGGGXGGXGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXXXXXXXXXXXXXXXXXXX",
+    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXCCCCCCXCCCCCCCCCCC",
+    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHUUHDDDDDDDDDDDDDDDDDDCCCCCCXCCCCCCCCCCC",
+    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHUHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
+    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHUUHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
+    "GGGGGXDDDDDDDDDDDDDDDDDGGGGGGGXGGXGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXCCCCCCCCCXCCCCXCCC",
+    "GGGGGXDDDDDDDDDDDDDDDDDGGGGGGGXGGXGGGGHHHHXXXXXUUHDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
+    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGGGHHHHXUUUUUUHDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
+    "GGGGGXGGGGGGGGGGGTTTTTTTTTGGGGXGGXGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
+    "GGGGGXGGGGGGGGGGGTTTTTTTTTGGGGXGGXGGGGHHHHXHHHHHHHDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
+    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGGGDDDDXDDDDDDDDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
+    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGXXXXXXXDDDDDDDDXXXXDDXXXXDDXXXXXCCCCCCXCCXCCCCXCCC",
+    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGXGDDDXXDDDDDDDDXDDXDDXDDXDDXDDXXCCCCCCXCCXCCCCXCCC",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXGDDDXXXXXXXXXXXDDXXXXDDXXXXDDXXCCCCCCXCCXCCCCXCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDXDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXXXXXXXXXXXCCCCXXXX",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDXDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGXXXXXDDDDDDDDDDXDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGXGGGGDDDDDDDDDDDDDDDGGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGXXXXXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXCCCCCCCCCCCCCCCXGGGGGGGGDTTTTTTTTTTTTTTTTDCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXCCCCCCCCCCCCCCCXGGGGGGGGDTTTTTTTTTTTTTTTTDCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXCCCCCCCCCCCCCCCGGGGGGUUUXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXCCCCCCCCCCCCCCCGGGGGGUUUXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXXXXXXCCCXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "GGGGGGGGGGGGGGGGGGGGGGGGGXGGGGGGGGGGGGGGGGGGGGGGUUUUGGGGGGGGGGGGUUUUUGGGGGGGGGGGGGGGGG"
   ],
   "items": [
     {
@@ -56,12 +56,8 @@
       "at": [81, 38.5],
       "arrival": { "kind": "run", "width": 1, "line": [[89, 38.5]] }
     },
-    { "priority": 0, "id": "wall-1", "kind": "wall", "rect": [26, 35.75, 5, 0.5] },
-    { "priority": 0, "id": "wall-2", "kind": "wall", "rect": [34, 35.75, 52, 0.5] },
-    { "priority": 0, "id": "door-range", "kind": "gate", "rect": [31, 35.75, 3, 0.5] },
+    { "priority": 0, "id": "door-range", "kind": "gate", "rect": [31, 35.25, 3, 0.5] },
     { "priority": 0, "id": "lever", "kind": "lever", "at": [35, 36.8], "target": "door-range" },
-    { "priority": 0, "id": "road-bush-1", "kind": "bush", "rect": [64, 41, 5, 1] },
-    { "priority": 0, "id": "road-bush-2", "kind": "bush", "rect": [48, 41, 4, 1] },
     {
       "priority": 0,
       "id": "road-crates",
@@ -69,34 +65,26 @@
       "material": "crate",
       "rect": [38, 36.3, 2.25, 0.75]
     },
-    { "priority": 0, "id": "wall-3", "kind": "wall", "rect": [40.75, 18.75, 0.5, 5.75] },
-    { "priority": 0, "id": "wall-4", "kind": "wall", "rect": [40.75, 25.5, 0.5, 7.5] },
     {
       "priority": 0,
       "id": "yard-window",
       "kind": "cover",
       "material": "sandbags",
-      "rect": [40.75, 24.5, 0.5, 1]
+      "rect": [41.25, 24, 0.5, 1]
     },
-    { "priority": 0, "id": "wall-5", "kind": "wall", "rect": [25.5, 20.75, 0.5, 3.75] },
-    { "priority": 0, "id": "wall-6", "kind": "wall", "rect": [25.5, 25.5, 0.5, 16.5] },
-    { "priority": 0, "id": "wall-7", "kind": "wall", "rect": [22, 24, 3.5, 0.5] },
-    { "priority": 0, "id": "wall-8", "kind": "wall", "rect": [22, 25.5, 3.5, 0.5] },
-    { "priority": 0, "id": "wall-9", "kind": "wall", "rect": [22, 24.5, 0.5, 1] },
     {
       "priority": 0,
       "id": "t-snipe",
       "kind": "target",
-      "rect": [22.95, 24.65, 0.7, 0.7],
+      "rect": [22.65, 24.15, 0.7, 0.7],
       "hp": 75
     },
-    { "priority": 0, "id": "wall-10", "kind": "wall", "rect": [40.75, 35, 0.5, 1] },
     {
       "priority": 0,
       "id": "range-sandbags",
       "kind": "cover",
       "material": "sandbags",
-      "rect": [26, 30.5, 14.75, 0.5]
+      "rect": [26, 30.5, 15, 0.5]
     },
     { "priority": 0, "id": "t-near", "kind": "target", "rect": [29.5, 26.5, 1, 1], "hp": 50 },
     { "priority": 0, "id": "t-near-2", "kind": "target", "rect": [32, 27.5, 1, 1], "hp": 50 },
@@ -128,20 +116,16 @@
       "bullet": 1,
       "lobbed": 0
     },
-    { "priority": 0, "id": "t-far", "kind": "target", "rect": [38.65, 20.35, 0.7, 0.7], "hp": 150 },
-    { "priority": 0, "id": "wall-11", "kind": "wall", "rect": [36.5, 18.75, 4.75, 0.5] },
-    { "priority": 0, "id": "wall-12", "kind": "wall", "rect": [36.5, 19.25, 0.5, 4.75] },
-    { "priority": 0, "id": "wall-13", "kind": "wall", "rect": [36.5, 24, 2.375, 0.5] },
-    { "priority": 0, "id": "wall-14", "kind": "wall", "rect": [39.125, 24, 1.625, 0.5] },
+    { "priority": 0, "id": "t-far", "kind": "target", "rect": [38.65, 19.85, 0.7, 0.7], "hp": 150 },
+    { "priority": 0, "id": "wall-1", "kind": "wall", "rect": [37, 23.5, 1.875, 0.5] },
+    { "priority": 0, "id": "wall-2", "kind": "wall", "rect": [39.125, 23.5, 1.875, 0.5] },
     {
       "priority": 0,
       "id": "door-yard",
       "kind": "gate",
-      "rect": [40.75, 33, 0.5, 2],
+      "rect": [41.25, 33, 0.5, 2],
       "opens": { "when": "targets", "ids": ["t-near", "t-near-2", "t-wall", "t-far"] }
     },
-    { "priority": 0, "id": "wall-15", "kind": "wall", "rect": [49.75, 21, 0.5, 10] },
-    { "priority": 0, "id": "wall-16", "kind": "wall", "rect": [49.75, 33, 0.5, 3] },
     { "priority": 0, "id": "flag-yard", "kind": "capture", "at": [45.5, 29] },
     {
       "priority": 0,
@@ -150,12 +134,11 @@
       "material": "crate",
       "rect": [42, 23, 2.25, 0.75]
     },
-    { "priority": 0, "id": "yard-bush", "kind": "bush", "rect": [47, 34, 2.5, 1.5] },
     {
       "priority": 0,
       "id": "door-trench",
       "kind": "gate",
-      "rect": [49.75, 31, 0.5, 2],
+      "rect": [50.25, 31, 0.5, 2],
       "opens": { "when": "targets", "ids": ["t-snipe"] }
     },
     {
@@ -193,33 +176,23 @@
       "material": "fence",
       "rect": [62.5, 28.4, 4, 0.2]
     },
-    { "priority": 0, "id": "wall-17", "kind": "wall", "rect": [50.25, 30.4, 0.75, 0.5] },
-    { "priority": 0, "id": "wall-18", "kind": "wall", "rect": [50.25, 33.1, 0.75, 0.5] },
-    { "priority": 0, "id": "wall-19", "kind": "wall", "rect": [67, 30.4, 0.75, 0.5] },
-    { "priority": 0, "id": "wall-20", "kind": "wall", "rect": [67, 33.1, 0.75, 0.5] },
-    { "priority": 0, "id": "wall-21", "kind": "wall", "rect": [51.3, 18, 3.8, 0.45] },
-    { "priority": 0, "id": "wall-22", "kind": "wall", "rect": [51.3, 18.45, 0.45, 2.3] },
-    { "priority": 0, "id": "wall-23", "kind": "wall", "rect": [54.65, 18.45, 0.45, 2.3] },
-    { "priority": 0, "id": "gun-roof-1", "kind": "roof", "rect": [51.75, 18.45, 2.9, 2.3] },
+    { "priority": 0, "id": "gun-roof-1", "kind": "roof", "rect": [52, 19, 2, 2] },
     {
       "priority": 0,
       "id": "gun-slit-1",
       "kind": "cover",
       "material": "bunkerWindow",
-      "rect": [52.2, 20.75, 2, 0.5]
+      "rect": [52, 20.75, 2, 0.5]
     },
     {
       "priority": 0,
       "id": "gun-1",
       "kind": "rally",
       "group": "mg-1",
-      "at": [52.85, 20.35],
+      "at": [52.65, 20.35],
       "facing": 90
     },
-    { "priority": 0, "id": "wall-24", "kind": "wall", "rect": [57.1, 18, 3.8, 0.45] },
-    { "priority": 0, "id": "wall-25", "kind": "wall", "rect": [57.1, 18.45, 0.45, 2.3] },
-    { "priority": 0, "id": "wall-26", "kind": "wall", "rect": [60.45, 18.45, 0.45, 2.3] },
-    { "priority": 0, "id": "gun-roof-2", "kind": "roof", "rect": [57.55, 18.45, 2.9, 2.3] },
+    { "priority": 0, "id": "gun-roof-2", "kind": "roof", "rect": [58, 19, 2, 2] },
     {
       "priority": 0,
       "id": "gun-slit-2",
@@ -235,40 +208,28 @@
       "at": [58.65, 20.35],
       "facing": 90
     },
-    { "priority": 0, "id": "wall-27", "kind": "wall", "rect": [62.9, 18, 3.8, 0.45] },
-    { "priority": 0, "id": "wall-28", "kind": "wall", "rect": [62.9, 18.45, 0.45, 2.3] },
-    { "priority": 0, "id": "wall-29", "kind": "wall", "rect": [66.25, 18.45, 0.45, 2.3] },
-    { "priority": 0, "id": "gun-roof-3", "kind": "roof", "rect": [63.35, 18.45, 2.9, 2.3] },
+    { "priority": 0, "id": "gun-roof-3", "kind": "roof", "rect": [64, 19, 2, 2] },
     {
       "priority": 0,
       "id": "gun-slit-3",
       "kind": "cover",
       "material": "bunkerWindow",
-      "rect": [63.8, 20.75, 2, 0.5]
+      "rect": [64, 20.75, 2, 0.5]
     },
     {
       "priority": 0,
       "id": "gun-3",
       "kind": "rally",
       "group": "mg-3",
-      "at": [64.45, 20.35],
+      "at": [64.65, 20.35],
       "facing": 90
     },
-    { "priority": 0, "id": "wall-30", "kind": "wall", "rect": [67.75, 21, 0.5, 10] },
-    { "priority": 0, "id": "wall-31", "kind": "wall", "rect": [67.75, 33, 0.5, 3] },
-    { "priority": 0, "id": "wall-32", "kind": "wall", "rect": [26, 20.75, 10.5, 0.5] },
-    { "priority": 0, "id": "wall-33", "kind": "wall", "rect": [41.25, 20.75, 10.95, 0.5] },
-    { "priority": 0, "id": "wall-34", "kind": "wall", "rect": [54.2, 20.75, 3.8, 0.5] },
-    { "priority": 0, "id": "wall-35", "kind": "wall", "rect": [60, 20.75, 3.8, 0.5] },
-    { "priority": 0, "id": "wall-36", "kind": "wall", "rect": [65.8, 20.75, 2.2, 0.5] },
-    { "priority": 0, "id": "wall-37", "kind": "wall", "rect": [68.25, 21.75, 10, 0.5] },
-    { "priority": 0, "id": "wall-38", "kind": "wall", "rect": [81.5, 21.75, 4.5, 0.5] },
     { "priority": 0, "id": "flag-yard-2", "kind": "capture", "at": [72.5, 29.5] },
     {
       "priority": 0,
       "id": "door-hall",
       "kind": "gate",
-      "rect": [78.25, 21.75, 3.25, 0.5],
+      "rect": [78, 21.25, 4, 0.5],
       "opens": { "when": "flag", "ids": ["flag-yard-2"] }
     },
     {
@@ -278,12 +239,7 @@
       "material": "crate",
       "rect": [83, 34, 2.25, 0.75]
     },
-    { "priority": 0, "id": "wall-39", "kind": "wall", "rect": [68.25, 7.75, 17.75, 0.5] },
-    { "priority": 0, "id": "wall-40", "kind": "wall", "rect": [74, 7.75, 0.5, 2] },
-    { "priority": 0, "id": "wall-41", "kind": "wall", "rect": [74, 12.5, 0.5, 9.25] },
-    { "priority": 0, "id": "wall-42", "kind": "wall", "rect": [77.5, 12.4, 0.5, 9.35] },
-    { "priority": 0, "id": "wall-43", "kind": "wall", "rect": [81.75, 12.4, 0.5, 9.35] },
-    { "priority": 0, "id": "hall-roof", "kind": "roof", "rect": [68.25, 8, 17.75, 13.75] },
+    { "priority": 0, "id": "hall-roof", "kind": "roof", "rect": [68, 8, 18, 13] },
     {
       "priority": 0,
       "id": "hall-bags",
@@ -307,8 +263,8 @@
       "at": [79.75, 10.15],
       "facing": 90
     },
-    { "priority": 0, "id": "wall-44", "kind": "wall", "rect": [78, 18, 2.4, 0.4] },
-    { "priority": 0, "id": "wall-45", "kind": "wall", "rect": [79.9, 19.6, 1.85, 0.4] },
+    { "priority": 0, "id": "wall-3", "kind": "wall", "rect": [78, 18, 2.4, 0.4] },
+    { "priority": 0, "id": "wall-4", "kind": "wall", "rect": [79.9, 19.6, 2.1, 0.4] },
     {
       "priority": 0,
       "id": "hall-crate",
@@ -323,13 +279,11 @@
       "material": "furniture",
       "rect": [70.5, 17, 2.4, 0.7]
     },
-    { "priority": 0, "id": "wall-46", "kind": "wall", "rect": [67.75, 0, 0.5, 9.5] },
-    { "priority": 0, "id": "wall-47", "kind": "wall", "rect": [67.75, 12.5, 0.5, 8.5] },
     {
       "priority": 0,
       "id": "door-field",
       "kind": "gate",
-      "rect": [67.75, 9.5, 0.5, 3],
+      "rect": [67.25, 9, 0.5, 3],
       "opens": { "when": "squads", "ids": ["hall-1", "hall-2"] }
     },
     { "priority": 0, "id": "flag-field", "kind": "capture", "at": [62.5, 11] },
@@ -340,58 +294,49 @@
       "material": "sandbags",
       "rect": [52.5, 9, 0.5, 4]
     },
-    { "priority": 0, "id": "wall-48", "kind": "wall", "rect": [43, 6, 4, 0.4] },
-    { "priority": 0, "id": "wall-49", "kind": "wall", "rect": [43, 13.6, 4, 0.4] },
-    { "priority": 0, "id": "wall-50", "kind": "wall", "rect": [43, 0, 0.4, 8.5] },
-    { "priority": 0, "id": "wall-51", "kind": "wall", "rect": [43, 11.5, 0.4, 9.25] },
-    { "priority": 0, "id": "house-roof", "kind": "roof", "rect": [43, 6, 4, 8] },
+    { "priority": 0, "id": "house-roof", "kind": "roof", "rect": [43, 7, 4, 6] },
     {
       "priority": 0,
       "id": "h-shelf",
       "kind": "cover",
       "material": "furniture",
-      "rect": [44.2, 6.5, 1.8, 0.6]
+      "rect": [44.2, 7.1, 1.8, 0.6]
     },
     {
       "priority": 0,
       "id": "h-sofa",
       "kind": "cover",
       "material": "furniture",
-      "rect": [44.2, 12.9, 1.8, 0.6]
+      "rect": [44.2, 12.3, 1.8, 0.6]
     },
     {
       "priority": 0,
       "id": "h-boards-n",
       "kind": "cover",
       "material": "crate",
-      "rect": [46.5, 6.4, 0.6, 1.4]
+      "rect": [46.5, 7, 0.6, 1.2]
     },
     {
       "priority": 0,
       "id": "h-boards-n2",
       "kind": "cover",
       "material": "crate",
-      "rect": [46.5, 7.8, 0.6, 1.4]
+      "rect": [46.5, 8.2, 0.6, 1]
     },
     {
       "priority": 0,
       "id": "h-boards-s",
       "kind": "cover",
       "material": "crate",
-      "rect": [46.5, 11.2, 0.6, 1.2]
+      "rect": [46.5, 11.2, 0.6, 1]
     },
     {
       "priority": 0,
       "id": "h-boards-s2",
       "kind": "cover",
       "material": "crate",
-      "rect": [46.5, 12.4, 0.6, 1.2]
+      "rect": [46.5, 12.2, 0.6, 0.8]
     },
-    { "priority": 0, "id": "hedge-e1", "kind": "bush", "rect": [47.2, 5, 1.6, 4.6] },
-    { "priority": 0, "id": "hedge-e2", "kind": "bush", "rect": [47.2, 11.3, 1.6, 4] },
-    { "priority": 0, "id": "hedge-e3", "kind": "bush", "rect": [48, 9.6, 1, 1.7] },
-    { "priority": 0, "id": "hedge-n", "kind": "bush", "rect": [43.4, 4.4, 3.8, 1.4] },
-    { "priority": 0, "id": "hedge-s", "kind": "bush", "rect": [43.4, 14.2, 3.8, 1.6] },
     {
       "priority": 0,
       "id": "tree-1",
@@ -462,15 +407,11 @@
       "priority": 0,
       "id": "door-big",
       "kind": "gate",
-      "rect": [42.95, 8.5, 0.5, 3],
+      "rect": [42.25, 9, 0.5, 3],
       "opens": { "when": "squads", "ids": ["house"], "delay": 1 }
     },
     { "priority": 0, "id": "flag-big", "kind": "capture", "at": [39.6, 15.5] },
-    { "priority": 0, "id": "wall-52", "kind": "wall", "rect": [30.5, 0, 0.5, 8.25] },
-    { "priority": 0, "id": "wall-53", "kind": "wall", "rect": [30.5, 11.75, 0.5, 9] },
-    { "priority": 0, "id": "wall-54", "kind": "wall", "rect": [33.4, 0, 0.5, 8] },
-    { "priority": 0, "id": "wall-55", "kind": "wall", "rect": [33.4, 12, 0.5, 8.75] },
-    { "priority": 0, "id": "door-end", "kind": "gate", "rect": [30.5, 8.25, 0.5, 3.5] },
+    { "priority": 0, "id": "door-end", "kind": "gate", "rect": [30.25, 8, 0.5, 4] },
     {
       "priority": 0,
       "id": "lever-camp",
@@ -487,7 +428,6 @@
       "bunker": true,
       "armor": 0.98
     },
-    { "priority": 0, "id": "end-bush", "kind": "bush", "rect": [38.5, 1, 3, 1.5] },
     {
       "priority": 0,
       "id": "end-crates",
@@ -495,7 +435,6 @@
       "material": "crate",
       "rect": [40, 19, 2.25, 0.75]
     },
-    { "priority": 0, "id": "wall-56", "kind": "wall", "rect": [0, 20.75, 25.5, 0.5] },
     {
       "priority": 0,
       "id": "camp-crates-1",
@@ -539,9 +478,6 @@
       "at": [17.6, 10],
       "facing": 0
     },
-    { "priority": 0, "id": "camp-bush-1", "kind": "bush", "rect": [22, 2, 2.6, 2] },
-    { "priority": 0, "id": "camp-bush-2", "kind": "bush", "rect": [19, 1.4, 2.8, 2.6] },
-    { "priority": 0, "id": "camp-bush-3", "kind": "bush", "rect": [15.6, 2.2, 3, 2] },
     {
       "priority": 0,
       "id": "camp-tree-1",
@@ -586,19 +522,13 @@
       "material": "sandbags",
       "rect": [17.5, 14.3, 6, 0.4]
     },
-    { "priority": 0, "id": "wall-57", "kind": "wall", "rect": [9, 2, 4.5, 0.4] },
-    { "priority": 0, "id": "wall-58", "kind": "wall", "rect": [9, 2.4, 0.4, 4] },
-    { "priority": 0, "id": "wall-59", "kind": "wall", "rect": [9, 6.4, 1.4, 0.4] },
-    { "priority": 0, "id": "wall-60", "kind": "wall", "rect": [12.1, 6.4, 1.4, 0.4] },
-    { "priority": 0, "id": "wall-61", "kind": "wall", "rect": [13.1, 2.4, 0.4, 1.2] },
-    { "priority": 0, "id": "wall-62", "kind": "wall", "rect": [13.1, 5.2, 0.4, 1.2] },
-    { "priority": 0, "id": "camp-hut-roof", "kind": "roof", "rect": [9, 2, 4.5, 4.8] },
+    { "priority": 0, "id": "camp-hut-roof", "kind": "roof", "rect": [9, 2, 5, 5] },
     {
       "priority": 0,
       "id": "camp-bunk",
       "kind": "cover",
       "material": "furniture",
-      "rect": [9.6, 2.6, 1.8, 0.6]
+      "rect": [10, 3, 1.8, 0.6]
     },
     {
       "priority": 0,
@@ -645,13 +575,11 @@
       "at": [11.5, 16],
       "facing": 0
     },
-    { "priority": 0, "id": "wall-63", "kind": "wall", "rect": [5.5, 0, 0.5, 8.25] },
-    { "priority": 0, "id": "wall-64", "kind": "wall", "rect": [5.5, 11.75, 0.5, 9] },
     {
       "priority": 0,
       "id": "door-camp",
       "kind": "gate",
-      "rect": [5.5, 8.25, 0.5, 3.5],
+      "rect": [5.25, 8, 0.5, 4],
       "opens": { "when": "squads", "ids": ["camp-gun", "camp-brush", "camp-men"], "delay": 1 }
     },
     {

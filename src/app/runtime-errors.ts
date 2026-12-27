@@ -5,7 +5,13 @@ let failed = false;
 let phase = 'boot';
 let context: () => unknown = () => ({});
 const stopHandlers = new Set<() => void>();
-let loading: HTMLElement | null = null;
+let loading: {
+  root: HTMLElement;
+  message: HTMLElement;
+  progress: HTMLProgressElement;
+  percent: HTMLElement;
+} | null = null;
+let startupDeadline: ReturnType<typeof watchForStall> | undefined;
 let loadingOwner = '';
 
 /** Installed by the small entry module, before importing Phaser or generating a level. */
@@ -29,23 +35,49 @@ export function runtimePhase(next: string): void {
   phase = next;
 }
 
-export function showLoading(text: string | null, owner = 'boot'): void {
+export function watchStartup(): ReturnType<typeof watchForStall> {
+  startupDeadline = watchForStall('application startup');
+  return startupDeadline;
+}
+
+export function showLoading(text: string | null, owner = 'boot', percent = 0): void {
   if (failed) return;
   if (text === null) {
     if (loadingOwner !== owner) return;
-    loading?.remove();
+    loading?.root.remove();
     loading = null;
     return;
   }
   loadingOwner = owner;
+  startupDeadline?.progress();
   if (!loading) {
-    loading = document.createElement('div');
-    loading.setAttribute('role', 'status');
-    loading.style.cssText =
+    const root = document.createElement('div');
+    root.style.cssText =
       'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#111418;color:#eee;font:18px system-ui;text-align:center;padding:24px;pointer-events:none';
-    document.body.append(loading);
+    const panel = document.createElement('div');
+    panel.style.cssText = 'width:min(100%,320px);display:grid;gap:12px';
+    const message = document.createElement('div');
+    message.setAttribute('role', 'status');
+    const progress = document.createElement('progress');
+    progress.max = 100;
+    progress.setAttribute('aria-label', str('loading.progress'));
+    progress.style.cssText = 'width:100%;height:12px;accent-color:#d6ad62';
+    const label = document.createElement('div');
+    label.setAttribute('aria-hidden', 'true');
+    label.style.cssText = 'font-size:14px;font-variant-numeric:tabular-nums';
+    panel.append(message, progress, label);
+    root.append(panel);
+    document.body.append(root);
+    loading = { root, message, progress, percent: label };
   }
-  loading.textContent = text;
+  if (loading.message.textContent !== text) loading.message.textContent = text;
+  loading.progress.value = percent;
+  loading.percent.textContent = `${percent}%`;
+}
+
+/** Update the current owner's overlay without bringing it back after a screen is ready. */
+export function updateLoading(text: string, owner: string, percent: number): void {
+  if (loading && loadingOwner === owner) showLoading(text, owner, percent);
 }
 
 /** An inactivity deadline also covers image/audio decode callbacks that never arrive.
@@ -105,7 +137,7 @@ export function reportFatalError(error: unknown): void {
       // A partially constructed renderer may itself fail during cleanup.
     }
   }
-  loading?.remove();
+  loading?.root.remove();
   const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
   const details = [
     error instanceof Error ? `${error.name}: ${error.message}` : message.slice(0, 500),

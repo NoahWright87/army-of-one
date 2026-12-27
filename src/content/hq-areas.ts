@@ -44,6 +44,12 @@ export interface HqArea {
   aim: { x: number; y: number };
   /** Query string of the page it opens (`dev` is kept). */
   query: Record<string, string>;
+  /**
+   * Is `rect` the picture of the very map it opens? If not, the page fades in instead of lining up
+   * with the board. (Training: the board still shows the old course, [D269]; the new one is a long
+   * strip that doesn't fit its slot.)
+   */
+  pictured: boolean;
 }
 
 const docSize = (id: HqDocId) => {
@@ -74,6 +80,7 @@ const area = (
   rect: HqRect,
   aim: { x: number; y: number },
   query: Record<string, string>,
+  pictured = true,
 ): HqArea => ({
   id,
   nameKey: `hq.area.${id}` as StringKey,
@@ -84,6 +91,7 @@ const area = (
   rect,
   aim,
   query,
+  pictured,
 });
 
 export const HQ_AREAS: readonly HqArea[] = [
@@ -93,7 +101,8 @@ export const HQ_AREAS: readonly HqArea[] = [
     '🪖',
     { x: 0, y: 0, w: BT_W, h: BT_H },
     { x: BT_W / 2, y: BT_H - 600 },
-    { mission: 'basic-training', go: '1' },
+    { mission: 'boot-camp', go: '1' },
+    false,
   ),
   area(
     'command',

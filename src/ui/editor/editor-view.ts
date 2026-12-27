@@ -175,8 +175,10 @@ const css = `
 .aoo-ed label { margin-bottom: 4px; color: #aeb6c0; }
 .aoo-ed label.inline { display: flex; align-items: center; gap: 6px; }
 .aoo-ed .stage canvas.panning { cursor: grabbing !important; }
-.aoo-ed .stage canvas { width: 100%; height: 100%; display: block; touch-action: none; }
-.aoo-ed .stage { position: relative; min-height: 0; }
+.aoo-ed .stage canvas { width: 100%; height: 100%; display: block; touch-action: none; position: relative; }
+.aoo-ed .stage canvas.picture { position: absolute; left: 0; top: 0; pointer-events: none;
+  transform-origin: 0 0; will-change: transform; }
+.aoo-ed .stage { position: relative; min-height: 0; overflow: hidden; }
 .aoo-ed .inspector select { width: 100%; }
 .aoo-ed textarea { font: inherit; color: inherit; background: #232930; border: 1px solid #343c46;
   padding: 5px; border-radius: 4px; width: 100%; box-sizing: border-box; resize: vertical; }
@@ -324,6 +326,16 @@ const AREA_COLORS: Partial<Record<ItemKind, string>> = {
   roof: '#5462769c',
 };
 
+/** How long the view rests before it's drawn sharp again. */
+const VIEW_SETTLE_MS = 150;
+/** How long after a change the coarse picture is made again. */
+const OVERVIEW_DELAY_MS = 400;
+/** The long side of the coarse picture of the whole map. */
+const OVERVIEW_PX = 1536;
+/** Tiles around a bush piece's picture for the leaves that stick out, and its largest side. */
+const PIECE_ART_PAD = 0.3;
+const PIECE_ART_MAX_PX = 1024;
+
 type Stroke = {
   id: number;
   start: Vec2;
@@ -335,7 +347,13 @@ type Gesture = Stroke | { id: number; client: Vec2 };
 
 export class EditorView {
   private readonly canvas = el('canvas');
-  private readonly ctx = this.canvas.getContext('2d')!;
+  /**
+   * The map's picture, under `canvas` (which only takes the pointer). Panning and zooming slide this
+   * element (CSS), so nothing is drawn again until the view rests, however big the map is.
+   */
+  private readonly screen = el('canvas');
+  /** What we draw on: the screen, or for a moment the overview picture. */
+  private ctx = this.screen.getContext('2d')!;
   private readonly status = el('p', 'warning');
   private readonly docTitle = el('div', 'doc-title');
   private readonly panels = el('div', 'panels');
@@ -347,9 +365,21 @@ export class EditorView {
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
   private readonly canvasWrap = el('div', 'stage');
-  private readonly concealmentPainter = canvasConcealmentPainter(this.ctx);
+  private concealmentPainter = canvasConcealmentPainter(this.ctx);
   private paintedConcealment: { block: BlockDef; areas: ConcealmentArea[] } | null = null;
   private framePending = false;
+  private sharpDue = false;
+  /** Something on the map changed (not just where we're looking). */
+  private contentDirty = true;
+  /** Where the map was in the last sharp frame. */
+  private sharp = { x: 0, y: 0, size: 1 };
+  /** The whole map, coarse: shows at the edges the sharp picture doesn't reach. */
+  private readonly overview = { canvas: el('canvas'), fresh: false };
+  private overviewTimer = 0;
+  private settleTimer = 0;
+  private readonly patterns = new Map<HTMLImageElement, CanvasPattern>();
+  /** Bush and trench pieces, drawn once per size. */
+  private readonly pieceArt = new Map<string, HTMLCanvasElement>();
   private readonly images = new Map<ImageKey, HTMLImageElement>();
   /** Buttons that show whether their tool is on. */
   private readonly tools = new Map<HTMLButtonElement, () => boolean>();
@@ -388,7 +418,9 @@ export class EditorView {
     const root = el('div', 'aoo-ed');
     const sidebar = el('aside');
     const stage = this.canvasWrap;
-    stage.append(this.canvas);
+    this.overview.canvas.className = this.screen.className = 'picture';
+    this.overview.canvas.style.visibility = 'hidden';
+    stage.append(this.overview.canvas, this.screen, this.canvas);
     root.append(sidebar, stage);
     host.append(root);
     this.canvas.setAttribute('aria-label', str('scenario.canvas'));
@@ -2018,7 +2050,7 @@ export class EditorView {
       y: (this.pan.y + ch - at.y) * ratio - ch + at.y,
     };
     this.zoom = next;
-    this.draw();
+    this.moveView();
   }
 
   private button(label: StringKey, click: () => void): HTMLButtonElement {
@@ -2096,7 +2128,7 @@ export class EditorView {
       this.hoverCell = null;
       this.canvas.classList.add('panning');
       this.canvas.setPointerCapture(event.pointerId);
-      this.draw();
+      if (this.tool === 'paint') this.draw(); // without the brush's square
       return;
     }
     const m = this.model;
@@ -2192,6 +2224,8 @@ export class EditorView {
       this.pan.x += event.clientX - stroke.client.x;
       this.pan.y += event.clientY - stroke.client.y;
       stroke.client = { x: event.clientX, y: event.clientY };
+      this.moveView();
+      return;
     } else if (this.tool === 'paint') {
       const at = this.cell(event, true)!;
       if (at.x === stroke.last.x && at.y === stroke.last.y) return;
@@ -2222,7 +2256,7 @@ export class EditorView {
     this.stroke = null;
     if ('client' in stroke) {
       this.canvas.classList.remove('panning');
-      this.draw();
+      this.moveView();
       return;
     }
     const m = this.model;
@@ -2340,38 +2374,119 @@ export class EditorView {
 
   // ---------------------------------------------------------------- drawing
 
+  /** Something on the map changed: draw it all again on the next frame. */
   private draw(): void {
+    this.contentDirty = true;
+    this.requestFrame();
+  }
+
+  /** Only the view moved: slide the picture we have, and draw it sharp once the view rests. */
+  private moveView(): void {
+    clearTimeout(this.settleTimer);
+    this.settleTimer = window.setTimeout(() => this.requestFrame(true), VIEW_SETTLE_MS);
+    this.requestFrame();
+  }
+
+  private requestFrame(sharp = false): void {
+    if (sharp) this.sharpDue = true;
     if (this.framePending) return;
     this.framePending = true;
     requestAnimationFrame(() => {
       this.framePending = false;
-      this.drawFrame();
+      if (this.contentDirty || this.sharpDue) this.drawFrame();
+      else this.slideFrame();
     });
   }
 
-  private drawFrame(): void {
-    const { canvas, ctx } = this;
-    const m = this.model;
-    const block = m.block;
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-    if (!width || !height) return;
-    const dpr = window.devicePixelRatio || 1;
-    const pixelWidth = Math.round(width * dpr);
-    const pixelHeight = Math.round(height * dpr);
-    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
-    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-    ctx.resetTransform();
-    ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+  /** Where the map sits on a `width` × `height` screen (the pan is kept in reach). */
+  private placeGrid(width: number, height: number): void {
     const world = this.world;
     const margin = this.margin;
     const fit = Math.min((width - 2 * margin) / world.x, (height - 2 * margin) / world.y);
     const size = Math.max(0.1, fit * this.zoom);
     this.pan.x = Math.max((-world.x * size) / 2, Math.min((world.x * size) / 2, this.pan.x));
     this.pan.y = Math.max((-world.y * size) / 2, Math.min((world.y * size) / 2, this.pan.y));
-    const x = Math.floor((width - size * world.x) / 2 + this.pan.x);
-    const y = Math.floor((height - size * world.y) / 2 + this.pan.y);
-    this.grid = { x, y, size };
+    this.grid = {
+      x: Math.floor((width - size * world.x) / 2 + this.pan.x),
+      y: Math.floor((height - size * world.y) / 2 + this.pan.y),
+      size,
+    };
+  }
+
+  /** A frame while panning or zooming: the pictures we have, moved. */
+  private slideFrame(): void {
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    if (!width || !height) return;
+    this.placeGrid(width, height);
+    const { x, y, size } = this.grid;
+    const { sharp, overview } = this;
+    const k = size / sharp.size;
+    this.screen.style.transform = `translate(${x - sharp.x * k}px,${y - sharp.y * k}px) scale(${k})`;
+    if (!overview.canvas.width) return;
+    const scale = (this.world.x * size) / overview.canvas.width;
+    overview.canvas.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+    overview.canvas.style.visibility = overview.fresh ? 'visible' : 'hidden';
+  }
+
+  private drawOverview(): void {
+    const { canvas } = this.overview;
+    const world = this.world;
+    const k = Math.min(OVERVIEW_PX / Math.max(world.x, world.y), 64);
+    canvas.width = Math.ceil(world.x * k);
+    canvas.height = Math.ceil(world.y * k);
+    canvas.style.width = `${canvas.width}px`;
+    canvas.style.height = `${canvas.height}px`;
+    const { ctx, concealmentPainter, grid } = this;
+    this.ctx = canvas.getContext('2d')!;
+    this.concealmentPainter = canvasConcealmentPainter(this.ctx);
+    this.grid = { x: 0, y: 0, size: k };
+    try {
+      this.drawScene(canvas.width, canvas.height, 1);
+    } finally {
+      this.ctx = ctx;
+      this.concealmentPainter = concealmentPainter;
+      this.grid = grid;
+    }
+    this.overview.fresh = true;
+  }
+
+  private drawFrame(): void {
+    const { screen, ctx } = this;
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    if (!width || !height) return;
+    if (this.contentDirty) {
+      // Not needed until the view moves: made in a quiet moment, so nothing waits for it.
+      this.overview.fresh = false;
+      clearTimeout(this.overviewTimer);
+      this.overviewTimer = window.setTimeout(() => this.drawOverview(), OVERVIEW_DELAY_MS);
+    }
+    this.contentDirty = false;
+    this.sharpDue = false;
+    clearTimeout(this.settleTimer);
+    const dpr = window.devicePixelRatio || 1;
+    const pixelWidth = Math.round(width * dpr);
+    const pixelHeight = Math.round(height * dpr);
+    if (screen.width !== pixelWidth) screen.width = pixelWidth;
+    if (screen.height !== pixelHeight) screen.height = pixelHeight;
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+    this.placeGrid(width, height);
+    this.drawScene(width, height, dpr);
+    this.drawLabels(dpr);
+    this.sharp = { ...this.grid };
+    screen.style.transform = '';
+    this.overview.canvas.style.visibility = 'hidden';
+  }
+
+  /** The map on `ctx` at `grid`. */
+  private drawScene(width: number, height: number, dpr: number): void {
+    const { ctx } = this;
+    const m = this.model;
+    const block = m.block;
+    const world = this.world;
+    const { x, y, size } = this.grid;
     const scenario = isScenario(block);
     ctx.setTransform(dpr * size, 0, 0, dpr * size, dpr * x, dpr * y);
     ctx.save();
@@ -2460,6 +2575,14 @@ export class EditorView {
     }
     // (13-b) Things the budget doesn't buy stay visible (and clickable), faded.
     const spawned = scenario ? null : m.spend().spawned;
+    // A cue's line to Sarge and an entrance's way in reach past their own place: always drawn.
+    const offScreen = (it: BlockItem) =>
+      isRectItem(it) &&
+      it.kind !== 'cue' &&
+      (it.rect[0] > right + 1 ||
+        it.rect[1] > bottom + 1 ||
+        it.rect[0] + it.rect[2] < left - 1 ||
+        it.rect[1] + it.rect[3] < top - 1);
     const bought = (it: BlockItem) => !spawned || spawned.has(it.id);
     // The current layer last, so faded things never cover what's being edited. Rects under points.
     const passes: [boolean, boolean][] = overview
@@ -2476,6 +2599,7 @@ export class EditorView {
     for (const [active, rects] of passes) {
       for (const it of block.items) {
         if (isRectItem(it) !== rects || (!overview && this.inLayer(it) !== active)) continue;
+        if (offScreen(it)) continue;
         ctx.globalAlpha = (active ? 1 : 0.28) * (bought(it) ? 1 : 0.35);
         this.drawItem(it, m.selected === it.id);
       }
@@ -2503,8 +2627,17 @@ export class EditorView {
     ctx.lineWidth = 2 / size;
     ctx.strokeStyle = '#000';
     ctx.strokeRect(0, 0, world.x, world.y);
+  }
 
-    // Screen-space labels: squads, priorities, and (square blocks) what fits each side.
+  /** Screen-space labels: squads, priorities, and (square blocks) what fits each side. */
+  private drawLabels(dpr: number): void {
+    const { ctx, margin, world } = this;
+    const { x, y, size } = this.grid;
+    const m = this.model;
+    const { block, cols, rows } = m;
+    const scenario = isScenario(block);
+    const spawned = scenario ? null : m.spend().spawned;
+    const showLogic = this.tab === 'file' || this.tab === 'logic' || this.tab === 'enemies';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const sx = (cx: number) => x + cx * size;
     const sy = (cy: number) => y + cy * size;
@@ -2652,7 +2785,11 @@ export class EditorView {
         ctx.save();
         ctx.translate(art.x, art.y);
         ctx.rotate(art.rotation);
-        const pattern = ctx.createPattern(tex, 'repeat-x');
+        let pattern = this.patterns.get(tex) ?? null;
+        if (!pattern) {
+          pattern = ctx.createPattern(tex, 'repeat-x');
+          if (pattern) this.patterns.set(tex, pattern);
+        }
         if (pattern) {
           pattern.setTransform(
             new DOMMatrix()
@@ -2665,14 +2802,14 @@ export class EditorView {
         ctx.restore();
       } else image = this.coverStamps.get(material);
     } else if (it.kind === 'bush' || it.kind === 'trench') {
-      ctx.save();
-      ctx.scale(1 / cs, 1 / cs);
-      drawConcealment(this.concealmentPainter, {
-        kind: it.kind,
-        id: it.id,
-        rect: { x: x * cs, y: y * cs, w: w * cs, h: h * cs },
-      });
-      ctx.restore();
+      const pad = PIECE_ART_PAD;
+      ctx.drawImage(
+        this.pieceArtFor(it.kind, it.id, w, h, cs),
+        x - pad,
+        y - pad,
+        w + 2 * pad,
+        h + 2 * pad,
+      );
       if (!selected) return;
     } else if (it.kind === 'water') {
       image = this.art(TERRAIN_ART.W) ?? this.terrainStamps.get('W');
@@ -2706,6 +2843,31 @@ export class EditorView {
     ctx.strokeStyle = selected ? '#77dfff' : (gc ?? (it.kind === 'wall' ? '#bac6cd' : '#e7e9ec88'));
     ctx.lineWidth = (selected ? 2 : 0.9) * px;
     ctx.strokeRect(x, y, w, h);
+  }
+
+  /** A bush or trench piece's picture: hundreds of leaves, so drawn once. */
+  private pieceArtFor(
+    kind: 'bush' | 'trench',
+    id: string,
+    w: number,
+    h: number,
+    cs: number,
+  ): HTMLCanvasElement {
+    const key = `${kind}:${id}:${w}:${h}:${cs}`;
+    let art = this.pieceArt.get(key);
+    if (art) return art;
+    const pad = PIECE_ART_PAD;
+    const k = Math.min(64, PIECE_ART_MAX_PX / Math.max(w + 2 * pad, h + 2 * pad));
+    art = el('canvas');
+    art.width = Math.ceil((w + 2 * pad) * k);
+    art.height = Math.ceil((h + 2 * pad) * k);
+    const ctx = art.getContext('2d')!;
+    ctx.scale(k / cs, k / cs);
+    const rect = { x: pad * cs, y: pad * cs, w: w * cs, h: h * cs };
+    drawConcealment(canvasConcealmentPainter(ctx), { kind, id, rect });
+    if (this.pieceArt.size > 200) this.pieceArt.clear(); // dragging a size makes many
+    this.pieceArt.set(key, art);
+    return art;
   }
 
   /** A cue: its area, where he stands, and what he says first. Faint unless you're on Logic. */
