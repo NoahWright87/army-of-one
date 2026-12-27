@@ -39,7 +39,7 @@ about ten minutes.
 
 ## Not built yet
 
-It's a beta ([D273]). Real things still to come, each an issue: the flare, the 7th Parachute Battalion
+It's a beta ([D273]). Real things still to come, see issues #144–#148: the flare, the 7th Parachute Battalion
 (about 03:00, from the east), the commandos (about midday, from the beach), and the two gunboats on the
 canal (about 09:00; one was hit by a PIAT and ran aground, the other turned back).
 

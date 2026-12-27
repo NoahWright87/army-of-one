@@ -338,11 +338,11 @@ const OVER_THE_RIVER = (dx: number) =>
  * TUNE: seconds after the canal bridge falls that each pair of tanks turns up at the junction.
  * Seventeen tried to reach the bridge that day; thirteen were destroyed.
  */
-const TANK_WAVES = [6, 30, 55, 80, 105, 130] as const;
+const TANK_WAVES = [6, 45, 85, 125, 165, 205] as const;
 /** TUNE: ...and four infantry between them, on alternate sides of the road. */
-const FOOT_WAVES = [14, 40, 68, 95, 120] as const;
+const FOOT_WAVES = [25, 65, 105, 145, 185] as const;
 /** TUNE: seconds after the river bridge falls: smaller raids from the east. */
-const RAIDS = [35, 75, 115] as const;
+const RAIDS = [35, 95, 155] as const;
 /**
  * TUNE: old captured French tanks, not Panthers: two rockets each. (A tank at full strength takes
  * about seventeen: nothing the first lives can buy would stop one.)

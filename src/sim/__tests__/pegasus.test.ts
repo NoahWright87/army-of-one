@@ -39,6 +39,25 @@ const hold = (w: World, seconds: number, ...ids: string[]) => {
 /** The same map with only what comes later on it. */
 const EMPTY: MapDef = { ...MAP, squads: MAP.squads!.filter((s) => s.reserve) };
 
+/** Seconds after the canal bridge falls that the `n`th pair of tanks is called. */
+const waveAt = (n: number) =>
+  MAP.triggers!.find((t) => t.reinforce === `peg-sq-tanks-${n}`)!.delaySeconds!;
+
+/** Each pair of tanks in turn, with everyone before it dead: whoever stands on a flag retakes it. */
+function eachPair(w: World, flags: string[], then: (n: number) => void) {
+  let t = 0;
+  for (let n = 1; n <= 6; n++) {
+    while (t < waveAt(n) + 1) {
+      for (const s of w.state.soldiers)
+        if (s.team === 'enemy' && s.alive && s.spawnPointId !== `peg-sq-tanks-${n}`)
+          damageSoldier(w, s, 1e6, undefined, 'rocket');
+      hold(w, 1, ...flags);
+      t++;
+    }
+    then(n);
+  }
+}
+
 /** The spots `n` soldiers deployed one after another at `id` come down on. */
 function landings(id: string, n: number) {
   const w = createWorld(MAP, T);
@@ -160,15 +179,16 @@ describe('pegasus bridge', () => {
     const came = events.filter((e) => e.kind === 'reinforced');
     expect(came.filter((e) => e.vehicles)).toMatchObject([{ id: 'peg-sq-tanks-1' }]);
     expect(tanks(w)).toHaveLength(2);
-    hold(w, 24, 'cp-canal');
-    expect(tanks(w)).toHaveLength(4);
-    hold(w, 100, 'cp-canal');
-    expect(tanks(w)).toHaveLength(12);
-    expect(getView(w).targets).toHaveLength(12);
+    expect(getView(w).targets).toHaveLength(2);
     // Nobody's id changed, and none is used twice.
     const now = w.state.soldiers.map((s) => s.id);
     expect(now).toEqual(expect.arrayContaining(before));
     expect(new Set(now).size).toBe(now.length);
+
+    // The rest of them, on an empty map.
+    const later = createWorld(EMPTY, T);
+    eachPair(later, ['cp-canal'], (n) => expect(tanks(later)).toHaveLength(2 * n));
+    expect(getView(later).targets).toHaveLength(12);
   }, 30_000);
 
   it('they roll over the bridge and take the near side back if nobody stops them', () => {
@@ -220,9 +240,10 @@ describe('pegasus bridge', () => {
       step(w, new Map());
     }
     expect(tanks(w)).toHaveLength(2);
-    hold(w, 10, 'cp-canal');
+    // 8 seconds were on the clock.
+    hold(w, waveAt(2) - 8 - 5, 'cp-canal');
     expect(tanks(w)).toHaveLength(2);
-    hold(w, 14, 'cp-canal');
+    hold(w, 7, 'cp-canal');
     expect(tanks(w)).toHaveLength(4);
   }, 30_000);
 
@@ -266,9 +287,11 @@ describe('pegasus bridge', () => {
     take(w, 'cp-horsa');
     run(w, 1);
     expect(w.state.missionComplete).toBeNull(); // not before they've even come
-    hold(w, 135, 'cp-canal', 'cp-horsa');
+    eachPair(w, ['cp-canal', 'cp-horsa'], () => expect(w.state.missionComplete).toBeNull());
     expect(tanks(w)).toHaveLength(12);
-    for (const t of tanks(w)) {
+    const left = tanks(w).filter((t) => t.alive);
+    expect(left).toHaveLength(2);
+    for (const t of left) {
       take(w, 'cp-canal');
       take(w, 'cp-horsa');
       expect(w.state.missionComplete).toBeNull();

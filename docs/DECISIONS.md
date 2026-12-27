@@ -1595,7 +1595,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - It's called "Pegasus (beta)" until the rest is in: two timers (paratroopers arrive from the east,
     then commandos from the west and no more enemies), a flare as the alarm, a radio in the captured
     camp that gives away what's coming, gunboats on the canal, roads you can take to stop
-    reinforcements, and enemies who retreat off the map at the end. These are GitHub issues.
+    reinforcements, and enemies who retreat off the map at the end (issues #144–#148).
   What is real and what isn't: `docs/history/pegasus-bridge.md`. First guesses: [Q91].
 
 ## Controls and HUD overhaul (owner, 2026-12)
@@ -1853,7 +1853,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   the clock for its next waves stands still (all missions: `MapTrigger.delaySeconds`). Pause, or start
   over? (4) The gun crews across the water are asleep at first and run to their guns once a trench
   falls: with them awake, nine riflemen never got near the canal bridge. (5) The café is a flag you don't
-  need: it lets you land behind the tanks. (6) No night look yet, only the fog.
+  need: it lets you land behind the tanks. (6) No night look yet, only the fog. (7) The hold is hard: 22 AI soldiers
+  with nobody joining them lost the bridge after about three minutes, with 4–5 of the 12 tanks dead.
 - **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
   any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White
