@@ -9,6 +9,7 @@
  * `&open=<id>` opens a block on arrival (the world map viewer's "Open in editor").
  */
 import { OFFICIAL_ARENAS } from '../content/arenas';
+import { OFFICIAL_HQ } from '../content/hq';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
 import { terrainDoc } from '../gen/arena-doc';
 import { ARENA_TERRAINS } from '../gen/arena-terrain';
@@ -53,7 +54,8 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   // The old scenario editor's single draft joins My blocks & scenarios (once).
   if (migrateScenarioDraft(lib)) writeLibrary(lib);
   // (2026-12, [D209]) Official arena maps open like official blocks.
-  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS];
+  // [D256] The HQ areas' maps too.
+  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS, ...OFFICIAL_HQ];
   const officialIds = new Set(OFFICIAL.map((b) => b.id));
   const official = (id: string) => OFFICIAL.find((b) => b.id === id);
   const mine = (id: string) => lib.blocks.find((b) => b.id === id);
