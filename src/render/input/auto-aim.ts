@@ -303,7 +303,9 @@ export class AutoAimInput implements InputSource {
         : isGun(me.gun)
           ? gunDamageKind(tuning, me.gun, me.roleId)
           : (me.gun ?? (roleDef(me.roleId).weapon === 'grenade' ? 'grenade' : 'rifle'));
-    const wantsFire = this.opts.fireMode() === 'auto' || input.fire;
+    // Sandbags are laid by hand, even when the shooting is automatic.
+    const byItself = this.opts.fireMode() === 'auto' && me.loadout?.weapon !== 'sandbags';
+    const wantsFire = byItself || input.fire;
     const retained =
       wantsFire && this.firingAt && this.firingAt.gun === me.gun
         ? { id: this.firingAt.id, range: autoAimRetainRange(tuning, range, me.gun) }
@@ -438,6 +440,14 @@ export class AutoAimInput implements InputSource {
 
   cameraHint() {
     return this.base.cameraHint?.() ?? null;
+  }
+
+  aimingThrow() {
+    return this.base.aimingThrow?.() ?? null;
+  }
+
+  cancelThrow(): void {
+    this.base.cancelThrow?.();
   }
 
   get scope(): boolean {

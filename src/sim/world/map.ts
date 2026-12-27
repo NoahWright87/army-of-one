@@ -171,11 +171,19 @@ export interface ObjectiveDef {
   radius?: number;
   /** Overrides `tuning.objective.maxHp`. */
   maxHp?: number;
+  /** ([D255]) Drawn as this prop (a gun to blow up), its front toward `facing` (radians). */
+  prop?: PropKey;
+  facing?: number;
   /**
    * (PHASE18) A practice target (basic training): shot down like an objective, but never part
    * of winning the mission. Drawn as a target.
    */
   target?: true;
+  /**
+   * (HQ range) A practice target that comes back: after `tuning.objective.regen.waitSeconds`
+   * without damage it refills over `fillSeconds`, then stands at full health again.
+   */
+  regen?: true;
 }
 
 /**
@@ -189,6 +197,8 @@ export interface CoverDef {
   material: CoverMaterial;
   bullet?: number;
   lobbed?: number;
+  /** ([D255]) How much it takes to break it (default: its material's). */
+  hp?: number;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
   /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
@@ -257,6 +267,11 @@ export interface SquadDef {
   /** (PHASE18) Members never move from their posts: they turn, aim and fire (a gun nest). */
   hold?: true;
   /**
+   * ([D256]) Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
+   * to shoot at, its Machine Gunners sweep it and its Mortars shell it. Someone in sight comes first.
+   */
+  fireZone?: Rect;
+  /**
    * (PHASE13) Rally points ([Q54]): idle members wander between them (each role by its
    * `roam` temperament), retreat to the best of them, and chase within their leash of any.
    */
@@ -277,6 +292,10 @@ export interface LadderDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
+  /** [D256] HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
+  stations?: { id: string; station: string; rect: Rect }[];
+  /** [D257] Friendly NPCs (HQ life): drawn only, never simulated. `to` in world units. */
+  npcs?: { id: string; npc: string; at: Vec2; to?: Vec2; facing: number }[];
   /** ([D251]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
   props?: PropPicture[];
   ladders?: LadderDef[];

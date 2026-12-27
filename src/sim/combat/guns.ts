@@ -594,9 +594,9 @@ export function roundsLeft(t: Tuning, s: SoldierState, gun: GunKind): number | n
 }
 
 /**
- * One tick of a live soldier's magazine. It reloads when it's empty, on the reload button, or by
- * itself once the gun has been quiet for a while (`magazine.idleReloadSeconds`), so nobody has to
- * learn a key. Putting the gun away (a swap, sandbags, a mortar set up) gives up the reload.
+ * One tick of a live soldier's magazine. It reloads when it's empty or on the reload button. The
+ * AI and autopilots also top up once the gun has been quiet for a while
+ * (`magazine.idleReloadSeconds`); a player's soldier doesn't, it got in the way ([D260]). Putting the gun away (a swap, sandbags, a mortar set up) gives up the reload.
  * Echoes don't come through here: they fire what was recorded.
  */
 export function stepMagazine(world: World, s: SoldierState, input: SoldierInput): void {
@@ -617,7 +617,11 @@ export function stepMagazine(world: World, s: SoldierState, input: SoldierInput)
   const left = roundsLeft(t, s, gun)!;
   if (left >= mag.size) return;
   const idle = t.magazine.idleReloadSeconds;
-  const quiet = idle > 0 && !input.fire && tick - (s.shotTick ?? -Infinity) >= secondsToTicks(idle);
+  const quiet =
+    idle > 0 &&
+    (input.autoReload ?? true) &&
+    !input.fire &&
+    tick - (s.shotTick ?? -Infinity) >= secondsToTicks(idle);
   if (left <= 0 || pressed || quiet) startReload(world, s, gun, mag.reloadTicks, left <= 0);
 }
 

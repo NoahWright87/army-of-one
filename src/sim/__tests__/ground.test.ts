@@ -3,6 +3,8 @@ import type { GroundKind } from '../../content/ground';
 import type { RoleId } from '../../contracts/mission';
 import { Tape, tapeFrame } from '../tape/tape';
 import { getView } from '../sim';
+import { footingOf, groundCost } from '../world/ground';
+import { findPath } from '../world/nav';
 import { arena, ofKind, run, soldierAt, walk, world } from './helpers';
 
 function cross(surface: GroundKind, roleId: RoleId, sheltered = false) {
@@ -46,6 +48,51 @@ describe('ground surfaces', () => {
       expect(infantryRatio).toBeLessThan(1);
       expect(truckRatio).toBeLessThan(infantryRatio);
     }
+  });
+
+  it('vehicles: road, then grass, then mud, then rocks; a tank minds soft ground less', () => {
+    const at = (roleId: RoleId) =>
+      (['R', 'G', 'M', 'O'] as const).map((k) => cross(k, roleId).distance);
+    for (const role of ['truck', 'tank'] as const) {
+      const d = at(role);
+      expect([...d].sort((a, b) => b - a)).toEqual(d);
+      expect(new Set(d).size).toBe(4);
+    }
+    const [road, , mud, rocks] = at('truck');
+    expect(rocks!).toBeGreaterThan(0);
+    expect(rocks! / road!).toBeLessThan(0.25);
+    const tank = at('tank');
+    expect(tank[2]! / tank[0]!).toBeGreaterThan(mud! / road!);
+    expect(tank[3]! / tank[0]!).toBeGreaterThan(rocks! / road!);
+    // A kit counts as what it is ([D239]).
+    expect(cross('M', 'kit:tank/lightCannon/heavy').distance).toBeGreaterThan(0);
+    expect(footingOf('kit:tank/lightCannon/light')).toBe('tracks');
+    expect(footingOf('sidecar')).toBe('wheels');
+    expect(footingOf('rifleman')).toBe('foot');
+  });
+
+  it('vehicles take the road round mud; a short stretch of it is still worth crossing', () => {
+    // A 100-unit grid: a road loops over the top of a mud field.
+    const rows = Array.from({ length: 10 }, (_, y) =>
+      Array.from({ length: 10 }, (_, x) => (x === 1 || x === 8 || y === 2 ? 'R' : 'M')).join(''),
+    );
+    const w = world(arena({ ground: { cellSize: 100, rows } }));
+    const from = { x: 150, y: 500 };
+    const to = { x: 850, y: 500 };
+    const top = (cost: ReturnType<typeof groundCost>) =>
+      Math.min(...findPath(w, from, to, { vehicle: true, ...cost })!.map((p) => p.y));
+    expect(top({ extra: () => 0, extraCap: 0, extraFixed: true })).toBe(500);
+    expect(top(groundCost(w.map, 'wheels'))).toBeLessThan(310);
+    // One strip of mud in the way: straight through.
+    const strip = Array.from({ length: 10 }, () => 'GGGGMGGGGG');
+    const s = world(arena({ ground: { cellSize: 100, rows: strip } }));
+    const path = findPath(s, from, to, { vehicle: true, ...groundCost(s.map, 'wheels') })!;
+    expect(path.every((p) => Math.abs(p.y - 500) < 40)).toBe(true);
+    // Nothing to choose between: no cost at all, so paths are what they were.
+    expect(
+      groundCost(arena({ ground: { cellSize: 1000, rows: ['G'] } }), 'wheels'),
+    ).toBeUndefined();
+    expect(groundCost(arena(), 'wheels')).toBeUndefined();
   });
 
   it('removes marks from a superseded tape branch', () => {

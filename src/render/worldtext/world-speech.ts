@@ -55,7 +55,7 @@ export class WorldSpeech {
       } else {
         this.countdowns.delete(e.by);
         const speaker = view.soldiers.find((s) => s.id === e.by);
-        if (speaker?.alive && (e.emote === 'ready' || e.emote === 'hold')) {
+        if (speaker?.alive) {
           this.say(speaker, str(`emote.${e.emote}`));
         }
       }

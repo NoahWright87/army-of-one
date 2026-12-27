@@ -6,11 +6,8 @@
  */
 import { BLOCK_VERSION, type BlockDef, type BlockItem, type CellRect } from './block';
 import { ARENA_SIZES, formationZone, type ArenaSize } from './arena';
-import { arenaTerrain, type ArenaTerrain } from './arena-terrain';
+import { ARENA_CELL, arenaTerrain, type ArenaTerrain } from './arena-terrain';
 import type { Rect } from '../sim/world/map';
-
-/** World units per tile of an arena map: 1600 × 1000 is 40 × 25 tiles. */
-export const ARENA_CELL = 40;
 
 /** A built-in layout as an arena map to edit (`id`, `name` as given). */
 export function terrainDoc(
@@ -61,7 +58,7 @@ export function terrainDoc(
     name,
     kind: 'arena',
     cellSize: cs,
-    ground: Array.from({ length: rows }, () => 'G'.repeat(cols)),
+    ground: t.ground ?? Array.from({ length: rows }, () => 'G'.repeat(cols)),
     items,
     groups: [],
   };

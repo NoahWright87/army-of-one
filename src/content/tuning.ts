@@ -545,7 +545,10 @@ export interface Tuning {
     >;
     /** The Infantry's SMG takes a drum. */
     drumRounds: number;
-    /** A part-used magazine is topped up by itself after this long without firing. 0: never. */
+    /**
+     * The AI and autopilots top up a part-used magazine after this long without firing (0: never);
+     * a player reloads by hand ([D260]).
+     */
     idleReloadSeconds: number;
   };
   /**
@@ -562,6 +565,8 @@ export interface Tuning {
     /** `visibility`: how visible you are × this (the ghillie suit). */
     armor: Record<ArmorId, { armor: number; speed: number; visibility: number }>;
     gear: {
+      /** ([D261]) No shooting for this long after throwing gear. */
+      throwSeconds: number;
       frag: { cooldownSeconds: number };
       molotov: { cooldownSeconds: number };
       /** Every reload × this: magazines, rockets, mortar shells. */
@@ -1125,6 +1130,13 @@ export interface Tuning {
      */
     burstSeconds: number;
     burstPauseSeconds: number;
+    /** ([D256]) Raking a squad's `fireZone`: a Machine Gunner's sweep, and its bursts. */
+    zone: {
+      sweepDegrees: number;
+      sweepSeconds: number;
+      burstSeconds: number;
+      pauseSeconds: number;
+    };
     /**
      * (PHASE16) Many weaker enemies ([D136]): enemy soldiers' max HP × this, and the damage
      * they deal to ours × `enemyDamageScale`. Turrets and mines are unchanged.
@@ -1310,6 +1322,8 @@ export interface Tuning {
     maxHp: number;
     /** Default radius when the map doesn't give one. */
     radius: number;
+    /** (HQ range) Regenerating practice targets: quiet time, then the refill. */
+    regen: { waitSeconds: number; fillSeconds: number };
   };
   /** (05-a) Battlefield 2-style capture points ([D10]–[D12]). */
   capture: {
@@ -1480,18 +1494,25 @@ export interface Tuning {
 const NONE = { front: 0, side: 0, rear: 0, frontArc: 0, rearArc: 0 };
 const all = (a: number) => ({ front: a, side: a, rear: a, frontArc: 360, rearArc: 0 });
 
-// TUNE: terrain speed scales for infantry and vehicles, respectively.
+/**
+ * How fast each kind of ground is (× speed): [on foot, on wheels, on tracks]. Not listed: 1.
+ * Vehicles (issue #67): fast on roads, slower on grass, slower still in mud, very slow on rocks,
+ * where a truck only crawls and a tank grinds through. The AI drives round slow ground
+ * (`groundCost` in `src/sim/world/ground.ts`).
+ */
 export const TERRAIN_SPEED = {
-  indoor: [1.05, 1.05],
-  R: [1.06, 1.16],
-  C: [1.04, 1.08],
-  G: [1, 0.96],
-  U: [0.97, 0.91],
-  O: [0.9, 0.68],
-  M: [0.88, 0.72],
-  N: [0.92, 0.8],
-  S: [0.95, 0.88],
-  I: [0.98, 0.87],
+  indoor: [1.05, 1.05, 1.05], // TUNE
+  R: [1.06, 1.16, 1.16], // TUNE: road
+  C: [1.04, 1.08, 1.08], // TUNE: concrete
+  D: [1, 1, 1], // TUNE: dirt
+  H: [1, 0.95, 0.97], // TUNE: dry ground
+  G: [1, 0.85, 0.92], // TUNE: grass
+  U: [0.97, 0.75, 0.88], // TUNE: under bushes
+  S: [0.95, 0.7, 0.85], // TUNE: sand
+  N: [0.92, 0.7, 0.85], // TUNE: snow
+  I: [0.98, 0.8, 0.85], // TUNE: ice
+  M: [0.88, 0.5, 0.7], // TUNE: mud
+  O: [0.9, 0.2, 0.45], // TUNE: broken rock ([D266])
 } as const;
 
 export const BLAST_CASUALTY = {
@@ -1553,7 +1574,7 @@ export const DEFAULT_TUNING: Tuning = {
       shotgun: { rounds: 6, reloadSeconds: 2 }, // TUNE
     },
     drumRounds: 60, // TUNE
-    idleReloadSeconds: 2, // TUNE: nobody should have to learn a reload key
+    idleReloadSeconds: 2, // TUNE
   },
   loadout: {
     classes: {
@@ -1696,6 +1717,7 @@ export const DEFAULT_TUNING: Tuning = {
       ghillie: { armor: 0, speed: 1, visibility: 0.6 }, // TUNE
     },
     gear: {
+      throwSeconds: 0.5, // TUNE
       frag: { cooldownSeconds: 12 }, // TUNE: the old Grenadier threw all the time
       molotov: { cooldownSeconds: 14 }, // TUNE
       bandolier: { reloadMultiplier: 0.65 }, // TUNE
@@ -2300,6 +2322,7 @@ export const DEFAULT_TUNING: Tuning = {
     distanceAimError: 0.02, // TUNE [D132], [D137]: ±1.1° more at 500 units
     burstSeconds: 1.5, // TUNE [D132]
     burstPauseSeconds: 0.4, // TUNE [D137]
+    zone: { sweepDegrees: 70, sweepSeconds: 5, burstSeconds: 1.6, pauseSeconds: 0.5 }, // TUNE [D256]
     enemyHpScale: 1, // TUNE [D136], [D137]: full strength again
     enemyDamageScale: 1, // TUNE [D136], [D137]
     numbersRadius: 450, // TUNE [D137]
@@ -2532,6 +2555,7 @@ export const DEFAULT_TUNING: Tuning = {
   objective: {
     maxHp: 600, // TUNE
     radius: 40, // TUNE
+    regen: { waitSeconds: 2, fillSeconds: 5 }, // TUNE
   },
   capture: {
     radius: 110, // TUNE
@@ -2952,6 +2976,33 @@ export const CAMPAIGN_AUTOPILOT = {
 
 export type AutopilotTuning = typeof CAMPAIGN_AUTOPILOT;
 
+/** [D257] Walking between HQ areas: how close to an entrance starts the crossing, how far in you arrive. */
+export const HQ_WALK = {
+  triggerRadius: 48, // TUNE: world units
+  arriveInset: 112, // TUNE: world units in from the edge
+  /** A signpost this close to a road exit says where it goes. */
+  signReach: meters(7), // TUNE
+  /** [D260] A range's spawn sits this far in from its road's map edge (world units). */
+  runInDepth: 160, // TUNE
+  /** Half a 2-tile road: walking out anywhere across it leaves (world units). */
+  roadHalfWidth: 72, // TUNE
+} as const;
+
+/** [D257] HQ NPCs (looks only): how fast they move and how often the range shooters fire. */
+export const NPC_LIFE = {
+  jogSpeed: meters(2.6), // TUNE: per second
+  walkSpeed: meters(1.3), // TUNE: per second
+  shotEveryMs: 1100, // TUNE
+  shotShowMs: 70, // TUNE: how long the tracer shows
+  size: meters(0.8), // TUNE: drawn across (a bit big, so the placeholder label reads)
+} as const;
+
+/** [D256] The HQ overview board. */
+export const HQ_OVERVIEW = {
+  /** Black border kept round the board, CSS px (the whole base always fits, like the campaign map). */
+  margin: 16, // TUNE
+} as const;
+
 export const CAMPAIGN_CAMERA = {
   minFlightMs: 1700, // TUNE
   msPerDoubling: 440, // TUNE
@@ -2997,4 +3048,18 @@ export const ENTRANCE = {
   roadWidth: 120,
   vehicleArtScale: 2.25,
   passengerSpacing: 42,
+} as const;
+
+/** [D258] HQ chatter: NPCs say a line as you walk up to them. Render-only, never in the sim. */
+export const HQ_CHATTER = {
+  /** Come this close and they speak (once per approach). */
+  sayRadius: meters(2.2), // TUNE
+  /** Walk this far away and the next approach counts again. */
+  rearmRadius: meters(3.4), // TUNE
+  /** The same person waits this long before speaking again. */
+  cooldownMs: 6000, // TUNE
+  /** At least this long between any two lines (so a crowd doesn't all talk at once). */
+  minGapMs: 700, // TUNE
+  /** Standing this close to a station, they talk about it (`npcsay.station.<id>.*`). */
+  stationNear: meters(3.2), // TUNE
 } as const;

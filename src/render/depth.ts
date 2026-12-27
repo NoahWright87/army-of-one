@@ -29,6 +29,7 @@ export const DEPTH = {
   tracers: 55,
   hpBars: 60,
   fog: 62, // the fog of war: over everything on the field, under words and the reticle
+  forecast: 62.5, // where echoes go next
   ripples: 63, // sounds in the fog
   signs: 64, // signposts' read ring and open frames
   speech: 66, // words over soldiers' heads

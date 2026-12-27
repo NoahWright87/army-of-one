@@ -12,8 +12,9 @@ weapon controls, with the old behaviour kept as an auto option.
 - [x] Camera: scope zoom and extra reach only while settled; lean across cover when braced.
 - [x] Touch: braced or deployed makes the first finger the reticle (fires while held), no walking.
 - [x] Tests: `src/sim/__tests__/stance.test.ts`, loadout controls and camera tests.
-- [ ] Not done: enemy AI choosing stances (Issue; [Q67]); rewriting basic training for stances
-  ([Q69]); a prone / deployed sprite ([Q70]); a playtest on a real phone.
+- [x] A prone / deployed look ([Q70]): the 3D soldiers lie down and deploy.
+- [ ] Not done: enemy AI choosing stances (issue #46, [Q67]); rewriting basic training for stances
+  ([Q69], with issue #68); a playtest on a real phone.
 
 ## Notes from implementation
 

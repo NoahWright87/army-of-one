@@ -21,13 +21,28 @@ export const TWIN = {
   /** A touch shorter than this (ms) that moved less than `tapSlopPx` is a tap. */
   tapMs: 220, // TUNE
   tapSlopPx: 14, // TUNE
-  /** The aim stick's home: this far (px) in from the right and bottom edges. */
-  aimHomeRight: 150, // TUNE
-  aimHomeBottom: 170, // TUNE
-  /** A touch within this of the aim stick's home floats the stick to it. */
-  aimZonePx: 140, // TUNE
+  /**
+   * Where the sticks sit until you first touch them (px in from the side and bottom edges). From
+   * then on each stays where your thumb left it ([D260]).
+   */
+  home: {
+    landscape: { move: { x: 105, y: 170 }, aim: { x: 150, y: 170 } }, // TUNE
+    // Lower and further apart: your soldier is between them.
+    portrait: { move: { x: 90, y: 135 }, aim: { x: 105, y: 135 } }, // TUNE
+  },
+  /** A resting stick keeps at least this far (px) from the screen's edges. */
+  stickEdgePx: 34, // TUNE
   /** Aim stick fully out looks this share of the look reach (the camera follows). */
   aimReachShare: 1, // TUNE
+  /** ([D261]) Dragging a throw button this far (px) reaches the full range: a thumb's length. */
+  throwDragPx: 80, // TUNE
+  /** Letting go this close (px) to where the drag began calls the throw off. */
+  throwCancelPx: 18, // TUNE
+  /** The throw buttons sit on the aim stick's left edge: this far (px) from its middle… */
+  throwArcPx: 88, // TUNE
+  /** …round this direction (degrees, 180 = left, more = up), this far apart. */
+  throwArcCenter: 200, // TUNE
+  throwArcStep: 45, // TUNE
   /** While dragging a throw, the camera fits this × the throw range round the soldier. */
   throwViewShare: 1.15, // TUNE
   /** A tap-throw with no target and no earlier throw lands ahead, this share of the range out. */

@@ -12,7 +12,7 @@ import { SprintFireOrder } from './twin-aim';
 
 const CALLOUTS = [
   [PAD.up, 'countdown'],
-  [PAD.right, 'ready'],
+  [PAD.right, 'cover'],
   [PAD.left, 'hold'],
 ] as const;
 

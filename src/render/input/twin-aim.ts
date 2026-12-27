@@ -24,13 +24,71 @@ export function isTap(downMs: number, upMs: number, travelPx: number): boolean {
   return upMs - downMs <= TWIN.tapMs && travelPx <= TWIN.tapSlopPx;
 }
 
+export interface Screen {
+  w: number;
+  h: number;
+}
+
 /**
- * Where a right-hand touch should put the aim stick: near the bottom-right corner (within
- * `TWIN.aimZonePx` of the stick's home), the stick floats to the touch; elsewhere it isn't the
- * aim stick (null).
+ * ([D260]) Where a stick rests between touches: where the thumb last put it (`left`), or its home
+ * until then; always on screen (the window may have shrunk).
  */
-export function aimStickOrigin(touch: Vec2, home: Vec2): Vec2 | null {
-  return Math.hypot(touch.x - home.x, touch.y - home.y) <= TWIN.aimZonePx ? touch : null;
+export function stickRest(side: 'left' | 'right', left: Vec2 | null, screen: Screen): Vec2 {
+  const home = TWIN.home[screen.w > screen.h ? 'landscape' : 'portrait'];
+  const p =
+    left ??
+    (side === 'left'
+      ? { x: home.move.x, y: screen.h - home.move.y }
+      : { x: screen.w - home.aim.x, y: screen.h - home.aim.y });
+  return keepInside(p, TWIN.stickEdgePx, screen);
+}
+
+function keepInside(p: Vec2, margin: number, { w, h }: Screen): Vec2 {
+  return {
+    x: Math.max(margin, Math.min(w - margin, p.x)),
+    y: Math.max(margin, Math.min(h - margin, p.y)),
+  };
+}
+
+/**
+ * ([D261]) Where the `n` throw buttons go: an arc along the left edge of the aim stick, first one
+ * lowest. The whole arc shifts, if it must, so a thumb on any of them has room to drag a full
+ * throw every way before it hits the edge of the screen.
+ */
+export function throwArc(stick: Vec2, n: number, screen: Screen): Vec2[] {
+  const points = Array.from({ length: n }, (_, i) => {
+    const deg = TWIN.throwArcCenter + (i - (n - 1) / 2) * TWIN.throwArcStep;
+    const a = (deg * Math.PI) / 180;
+    return {
+      x: stick.x + Math.cos(a) * TWIN.throwArcPx,
+      y: stick.y + Math.sin(a) * TWIN.throwArcPx,
+    };
+  });
+  const shift = (axis: 'x' | 'y', size: number) => {
+    const at = points.map((p) => p[axis]);
+    const lo = TWIN.throwDragPx - Math.min(...at);
+    const hi = size - TWIN.throwDragPx - Math.max(...at);
+    return lo > 0 ? lo : Math.min(0, hi);
+  };
+  const dx = shift('x', screen.w);
+  const dy = shift('y', screen.h);
+  return points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+}
+
+/** ([D261]) What letting go of a throw button does. */
+export function throwRelease(
+  downMs: number,
+  upMs: number,
+  travelPx: number,
+  drag: Vec2,
+): 'tap' | 'throw' | 'cancel' {
+  if (isTap(downMs, upMs, travelPx)) return 'tap';
+  return dragCancels(drag) ? 'cancel' : 'throw';
+}
+
+/** The thumb is back where the drag began: letting go here calls it off. */
+export function dragCancels(drag: Vec2): boolean {
+  return Math.hypot(drag.x, drag.y) < TWIN.throwCancelPx;
 }
 
 /**
@@ -68,14 +126,12 @@ export class SprintFireOrder {
 
 /**
  * A throw drag: the button's drag offset (screen px, from where the finger came down) → a world
- * offset from the soldier, clamped to the throw's range. `pxToWorld` is the zoomed-out camera's
- * scale while dragging; the drag is drawn 1:1 on the map (the marker sits under the finger's
- * offset from the button, centred on the soldier).
+ * offset from the soldier. ([D261]) `TWIN.throwDragPx` of drag is the whole range, whatever the
+ * zoom, so a thumb reaches every spot without letting go.
  */
-export function throwOffset(drag: Vec2, pxToWorld: number, maxRange: number): Vec2 {
-  const x = drag.x * pxToWorld;
-  const y = drag.y * pxToWorld;
-  return clampToRange({ x, y }, maxRange);
+export function throwOffset(drag: Vec2, maxRange: number): Vec2 {
+  const k = maxRange / TWIN.throwDragPx;
+  return clampToRange({ x: drag.x * k, y: drag.y * k }, maxRange);
 }
 
 export function clampToRange(v: Vec2, max: number): Vec2 {

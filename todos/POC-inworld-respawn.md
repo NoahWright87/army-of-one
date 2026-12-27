@@ -38,7 +38,7 @@ in-world, looking like the end-of-game replay. The look and feel will be iterate
 - [ ] Phone pass: card placement, circle size, pinch zoom.
 - [ ] Captures and objectives on the scrub bar; the old screen's lane changes ("Soldier 3 now
       survives") have no in-world equivalent yet.
-- [ ] Basic training's respawn station, if this becomes the default.
-- [ ] **Fog of war / sightlines (deferred by the owner).** While picking a spawn, should you see
+- [x] Basic training's respawn station (it uses the in-world view since PHASE19).
+- [x] **Fog of war / sightlines (built: picking a spawn has fog, [D219]).** While picking a spawn, should you see
       everything on the map, or only what your soldiers could see? `src/timeline/reveal*.ts`
       (06-b) already has a revealed-map model that could drive it.

@@ -30,6 +30,7 @@ const PANEL_CSS = `
   border: 1px solid #3c4650; border-radius: 3px; }
 .aoo-settings .reset { padding: 0 3px; cursor: pointer; visibility: hidden; }
 .aoo-settings .row.changed .reset { visibility: visible; }
+.aoo-settings .close { position: sticky; top: 0; float: right; width: 40px; height: 40px; font-size: 18px; cursor: pointer; z-index: 1; }
 .aoo-settings .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 `;
 
@@ -73,7 +74,14 @@ export class SettingsPanel {
   private render(): void {
     const focusId = (document.activeElement as HTMLElement | null)?.dataset?.settingId;
     this.root.replaceChildren();
-    this.root.append(el('h2', '', str('settings.title')), el('div', 'hint', str('settings.hint')));
+    const close = el('button', 'close', '✕');
+    close.setAttribute('aria-label', str('settings.close'));
+    close.onclick = () => this.toggle(false);
+    this.root.append(
+      close,
+      el('h2', '', str('settings.title')),
+      el('div', 'hint', str('settings.hint')),
+    );
     const groups = new Map<string, SettingDef[]>();
     for (const d of this.store.definitions()) {
       const g = groups.get(d.group) ?? [];

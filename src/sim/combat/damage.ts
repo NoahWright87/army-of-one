@@ -205,6 +205,7 @@ export function damageObjective(world: World, index: number, amount: number, by:
   const o = st.objectives[index]!;
   if (o.destroyed) return;
   o.hp = Math.max(0, o.hp - amount);
+  if (world.map.objectives?.[index]?.regen) o.hitAt = st.tick;
   emit(world, { kind: 'damaged', tick: st.tick, target: o.id, amount, by });
   if (o.hp > 0) return;
   o.destroyed = true;

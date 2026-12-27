@@ -10,7 +10,7 @@ import type { Vec2 } from '../sim/core/vec';
 import { rectsOverlap } from '../sim/world/collision';
 import type { ConcealmentArea, CoverDef, CoverMaterial, MineDef, Rect } from '../sim/world/map';
 
-export type ArenaTerrain = 'open' | 'woods' | 'town' | 'indoors' | 'trenches' | 'rubble';
+export type ArenaTerrain = 'open' | 'woods' | 'town' | 'indoors' | 'trenches' | 'rubble' | 'roads';
 export const ARENA_TERRAINS: readonly ArenaTerrain[] = [
   'open',
   'woods',
@@ -18,13 +18,19 @@ export const ARENA_TERRAINS: readonly ArenaTerrain[] = [
   'trenches',
   'town',
   'indoors',
+  'roads',
 ];
+
+/** World units per tile of an arena map: 1600 × 1000 is 40 × 25 tiles. */
+export const ARENA_CELL = 40;
 
 export interface TerrainPieces {
   walls: Rect[];
   cover: CoverDef[];
   concealment: ConcealmentArea[];
   roofs: Rect[];
+  /** Painted ground (`ARENA_CELL` tiles); none: all the same. */
+  ground?: string[];
 }
 
 /** Layout numbers (dev tool, all TUNE). */
@@ -305,6 +311,27 @@ function indoors(b: Builder, W: number, H: number): void {
   b.out.roofs.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
 }
 
+/**
+ * (Issue #67) Ground to drive on: a ring road past both starts, and the short way across through
+ * mud, with broken rock in the very middle. Nothing solid: only the ground differs.
+ */
+function roadsGround(W: number, H: number): string[] {
+  const cols = Math.ceil(W / ARENA_CELL);
+  const rows = Math.ceil(H / ARENA_CELL);
+  const side = Math.round(cols * 0.16); // the road runs through the start's own column
+  const top = Math.round(rows * 0.14);
+  return Array.from({ length: rows }, (_, row) =>
+    Array.from({ length: cols }, (_, col) => {
+      const x = Math.min(col, cols - 1 - col);
+      const y = Math.min(row, rows - 1 - row);
+      const near = (a: number, b: number) => Math.abs(a - b) <= 1; // three tiles wide
+      if ((near(y, top) && x >= side - 1) || (near(x, side) && y >= top - 1)) return 'R';
+      if (x < cols * 0.27 || y < rows * 0.28) return 'G';
+      return x >= cols * 0.42 && y >= rows * 0.4 ? 'O' : 'M';
+    }).join(''),
+  );
+}
+
 /** The pieces of a terrain layout for a W×H arena, clear of `keepOut` (the starting formations). */
 export function arenaTerrain(
   kind: ArenaTerrain,
@@ -328,6 +355,9 @@ export function arenaTerrain(
       break;
     case 'indoors':
       indoors(b, W, H);
+      break;
+    case 'roads':
+      b.out.ground = roadsGround(W, H);
       break;
     case 'open':
       break;

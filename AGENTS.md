@@ -47,6 +47,8 @@ The most important thing in this repo is how it feels to a real player. Design, 
   them). Write distances in metres with `meters()` (`src/content/units.ts`: 1 m = 44 world
   units, a soldier is ~0.5 m across); the sim itself stays in world units.
 - **Art, audio and copy are placeholders.** See "Placeholder content" below. Don't spend effort on polish.
+- **No Nazi symbols, anywhere** ([D280]): not in art, flags, historical photos, maps or copy. Look at
+  every picture before you commit it. Before anything that earns money, read [D281].
 - **Stay inside your phase's file ownership.** Parallel phases (`PHASE03-a`, `PHASE03-b`, …)
   list the directories they own. If you must touch a shared file, keep the change minimal and
   call it out in your PR description.
@@ -76,7 +78,7 @@ src/
   sim/            pure TS simulation (core/, world/, entities/, combat/, recording/, attempt/)
   timeline/       pure TS truth model: lanes, X/O, spawn options
   persistence/    pure TS save/load (versioned schema)
-  contracts/      shared types used across modules (see todos/PHASE03-CONTRACT.md)
+  contracts/      shared types used across modules (mission.ts)
   content/        maps, tuning.ts, strings.ts, asset manifest
   render/phaser/  Phaser scenes, renderer, input adapter
   ui/             DOM/SVG overlays (respawn timeline screen, HUD overlays)
@@ -137,8 +139,21 @@ npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
 ```
 
-In the browser: `/` is the HQ (PHASE18, [D153]: a hub you walk around; signs with buttons start
-the campaign or a skirmish). `?scene=title` is the old title menu and the game flow (title →
+In the browser: `/` is the HQ overview ([D255]–[D257]): one base drawn from above, the logo above it.
+Basic training is on the left, the indoor range on the right, Mission Command, Records and the R&D Lab
+down the middle and the outdoor range (long guns, vehicles) along the bottom ([D260]; signposts by road
+exits label themselves, `exitSigns` in `src/app/area-main.ts`). The maps sit edge to edge with their roads;
+walking into a road's entrance at a map edge crosses to the neighbour (`hqWalkTarget`). You click an area and fly into it with the campaign's camera flight (pages load in an
+iframe, `&from=hq`, `hqFrame()`; `src/app/hq-main.ts`, `src/content/hq-areas.ts`). The areas' maps
+are editor scenarios in `src/content/hq/` (in the editor's library), with **HQ stations**
+(`src/content/hq-stations.ts`, editor Props tab) that open like signs. `?scene=hub&area=command|records|lab`
+is a walk-around area (`src/app/area.ts`, `area-main.ts`; the truck ride is in `AreaDriver`), and
+`?mission=hq-range&go=1` / `hq-vehicles` are the ranges (spawn screen, every class free, Respawn
+button). Friendly NPCs (`src/content/npcs.ts`, drawn by `npc-pose.ts`) and named props are placeable
+in the editor's Props tab. NPCs talk as you walk up ([D258]: `src/app/hq-chatter.ts`, lines
+`npcsay.<context>.<n>` in strings.ts; an NPC near a station uses `npcsay.station.<id>.*`);
+`src/app/hq-life.ts` draws the chatter, the troopers' classes, your flag and the orders board.
+`?scene=hub&old=1` is the old PHASE18 HQ. `?scene=title` is the old title menu and the game flow (title →
 respawn screen → lead-in → battle → …, PHASE04); `?mission=<id>` also goes to the game
 (`&go=1`: straight in, with a "← HQ" button).
 `/?scene=gallery` renders every entity/soldier state from a fixture (visual test page),
@@ -170,6 +185,10 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
 - Missions: mission-03 "Breach" (PHASE06-a) is the default mission ([D31]) and the template
   for new ones: mostly vertical, one direction, contact within seconds. mission-04 "Compound"
   (PHASE07-c, `?mission=mission-04`) is the indoor cover proof of concept ([D38]).
+  Normandy ([D255], `?mission=normandy&go=1`, `src/content/maps/normandy.ts`) is the first mission from a
+  real battle: `docs/history/normandy.md` has the sources, the liberties taken and how to do another.
+  `ObjectiveDef.prop` gives a thing to blow up a picture of its own. `SquadDef.fireZone` ([D256]): ground
+  its Machine Gunners and Mortars keep under fire while any of ours is on it. No turrets in new missions.
   mission-01/02 were removed; `?mission=` with any other id (or an old remembered pick) falls
   back to Breach, and old saves for removed missions are ignored. The title-screen picker only
   shows with more than one mission.
@@ -183,15 +202,26 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   training uses it too (its coach points at the chevrons, the card's classes and DEPLOY).
 - Which build is this? The HQ's **BUILD** sign (dev corner, next to DEV) shows version, commit,
   branch and build time (`vite.config.ts` stamps `__AOO_BUILD__`; `src/app/build-info.ts`).
-- Stances and the weapon swap (PHASE20, [D160]): manual by default. **Z** (stance icon, bottom
-  left) braces on cover / goes prone (Sniper) / deploys (Machine Gunner) / stands up; **Q** (weapon
-  icon, bottom right) swaps a Sniper's pistol and rifle and shows every weapon's reload. Nobody
-  fires while settling or swapping. Right-click or long-press an icon for auto (the old
-  stand-still behaviour, an "A" in its corner; the AI and scripted inputs are auto). Sim:
+- HUD and controls ([D260]–[D264]): bottom left your silhouette (health, rank and name), bottom middle
+  the 💬 chat radial (`src/ui/hud/chat-radial.ts`, options in `chat-model.ts`; keyboard: hold **Q**),
+  bottom right the gun in hand (tap or **R**: reload), the other one (tap, or **1** / **2**: swap) and
+  the scope's eye. Rarely used things are actions on the pause card (`PauseOverlay.addAction`).
+  Switches: `src/ui/hud/interact-hint.ts` (**E**, or tap the hint). Hold **G** / **T** to aim a throw.
+  The player's inputs carry `autoReload: false` (no idle reload) and `aimingThrow` (no shooting).
+- Minimap and echo forecast ([D267]): `src/timeline/forecast.ts` (pure: the next N seconds of each
+  recording, and how the lane ends), drawn by `src/ui/minimap/` (corner map; `pause-map.ts` is the big
+  one on the pause card) and `src/render/phaser/forecast-layer.ts` (on the ground, off by default).
+  Look and sizes: `src/content/forecast.ts`.
+- Settings ([D265]): players get a small screen from the pause card (`PlayerSettingsScreen`, rows in
+  `main.ts`, `src/app/player-settings.ts`); everything else is the dev list on F2 (`SettingsPanel`).
+- Stances and the weapon swap (PHASE20, [D160]): manual by default. **Z** (touch: tap the move
+  stick) braces on cover / goes prone (Sniper) / deploys (Machine Gunner) / stands up. Nobody
+  fires while settling or swapping. F2 → Controls has auto stance / auto weapon (the old
+  stand-still behaviour, an "A" by the icon; the AI and scripted inputs are auto). Sim:
   `stepStance` in `src/sim/combat/guns.ts`, tuning `tuning.stance`/`brace`, the recorded `stance`
   action; UI: `src/ui/hud/loadout-hud.ts`, `src/render/input/loadout-controls.ts`.
 - Cover and roles (PHASE07-c): partial cover is `map.cover` (materials in `tuning.cover`);
-  roles are picked on the respawn screen (keys 1–9, then 0; since PHASE27 as six classes, below; PHASE24 added the free SMG, the Scout, the Engineer (Q: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
+  roles are picked on the respawn screen (keys 1–9, then 0; since PHASE27 as six classes, below; PHASE24 added the free SMG, the Scout, the Engineer (2: sandbags; spots hidden mines), the Mortar (Z sets up, then lobs) and the Medic (regen aura), [D178]–[D186]; PHASE12-a added Sniper, Shield,
   Shotgunner and Bazooka; PHASE12-b the Gun truck and Tank). The Grenadier throws at the cursor;
   grenades, rockets and shells fire at once, then reload ([D159]). Guns have spread + recoil (`src/sim/combat/guns.ts`); the
   reticle grows with the current cone. The Machine Gunner deploys by choice ([D160]; auto mode mounts by standing still at cover).
@@ -215,7 +245,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `roleId` to a role name. Data and rules: `src/content/loadouts.ts` (`PLANNED_EQUIPMENT`: not built
   yet); numbers: `tuning.loadout`, `tuning.magazine`. The screen (`src/ui/loadout/`) opens from the
   campaign map (locked after the first attack) and the HQ's gun rack, skirmish and campaign signs; picks are in localStorage
-  `army-of-one.loadouts.v1`. **R** reloads (or tap the weapon icon), **G** throws a frag grenade,
+  `army-of-one.loadouts.v1`. **R** reloads (or tap the weapon icon); hold **G** to aim a frag grenade,
   **T** a Molotov. An LMG, a revolver, a silenced pistol… is a **variant** of a basic gun
   (`tuning.loadout.variants`): the sim and recordings still say `mg` or `pistol`, so get a gun's
   numbers with `gunStats(tuning, gun, roleId)` (`src/content/gun-stats.ts`), never `tuning.mg`.
@@ -229,9 +259,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   entry of `changes` is a path into `DEFAULT_TUNING` (`src/content/tuning.ts`), already in its units.
   Set it to `now`; if the number there isn't `was` any more, ask. A new weapon needs a row in
   `armor.pierce` and `loadout.weaponSpeed`; a non-gun one also in the lab's `OTHER_WEAPONS`.
-- Twin-stick touch aiming (issue #79, [D216]–[D218]), the default touch scheme: aim stick bottom
-  right (inner ring aims, outer fires, tap fires at the auto-aim target), throw buttons
-  (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in
+- Twin-stick touch aiming (issue #79, [D216]–[D218], [D260], [D261]), the default touch scheme: aim
+  stick bottom right (inner ring aims, outer fires, tap fires at the auto-aim target; sticks stay
+  where you leave them), throw buttons in an arc beside it (`THROWABLES`), the 👁️ scope for Sniper/Mortar with the cone mask (`SCOPE_RADIUS`); tuning in
   `src/content/touch.ts`, rules in `src/render/input/twin-aim.ts`, wiring in `touch-input.ts` /
   `src/ui/touch/touch-controls.ts`. Nothing new is recorded: it all becomes aim/fire/stance/swap.
 - Fog of war and sight cones ([D219], [D220]): `src/sim/world/vision.ts` is what a soldier sees
@@ -282,6 +312,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   a vehicle gap apart; spots spread in a planned order. No vehicles by parachute, no Tank by boat
   (greyed out on the respawn screen). Try it: `?mission=arrivals&go=1` (one spawn of each kind, no enemies, shoot the bunker to win), or Play the river mouth block (beach). Hand-built maps
   without `arrival` are unchanged.
+- Ground and speed (issue #67, [D266]): `TERRAIN_SPEED` in `tuning.ts` is × speed per painted ground,
+  on foot / on wheels / on tracks; `src/sim/world/ground.ts` reads it. `groundCost` makes the AI's
+  vehicles drive the quickest way (`findPath`'s `extra`), not the shortest.
 - Fire (PHASE26, [D222]–[D226], `todos/PHASE26-fire.md`): Molotov and Flamethrower; heat on a
   32-unit grid (`src/sim/world/fire.ts`, state in `fire-state.ts`, what the view and sight rules
   read in `fire-view.ts`), burning fuel in flight in `src/sim/entities/fire-glob.ts`, numbers in
@@ -301,7 +334,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   picture's bottom edge, how it plays). A block's wall, cover or bush item takes `prop` and `facing`.
   Add one there, run `npm run gen:placeholders`: it makes the labelled placeholder and
   `docs/art/PROPS.md`, the list of models to find.
-- Roofs ([D253]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight.
+- Roofs ([D253]): `FogLayer.renderRoofs` draws them and cuts them open along our soldiers' sight;
+  while you're under one, they're all off.
 - Big maps stay quick ([D254], `docs/perf.md` → Neighborhoods): ask the grid about one place
   (`coverGrid(standingCover(world))`, `wallGrid(map.walls)`; `src/sim/world/rect-grid.ts`), never loop
   over every wall. Static art goes in `drawStatic` (skipped off screen by `static-cull.ts`), leafy
@@ -321,7 +355,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   My blocks' **Export all** / **Import…** read and write `blocksToBundle` / `parseBundle`
   (`src/gen/block.ts`). To make a handed-over set official: split it into
   `src/content/blocks/<id>.json` and list them in its `index.ts`.
-- Seed tag ([D176]): preview builds show the campaign seed and level at the bottom of the screen
+- Seed tag ([D176]): preview builds show the campaign seed and level under the pause button
   (`src/ui/hud/seed-tag.ts`; F2 → Debug → "Show seed"; `BuildInfo.preview` from `vite.config.ts`).
 - Generated levels (PHASE13-b): `?mission=gen-<seed>` (or `gen-<seed>-<budget>`) stitches official
   + your valid blocks (`src/gen/level.ts`); the title screen's "Random mission" link and the
@@ -380,7 +414,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   side by role, HUMAN / CPU presets, barrier buttons (each kind off / left / right / both halves,
   at fixed mirrored spots), GO, 🔁 auto-repeat with a running tally, and 20 headless fights for
   win rates
-  (`src/gen/arena.ts`). It also has terrain layouts (woods, rubble, trenches, town, indoors;
+  (`src/gen/arena.ts`). It also has terrain layouts (woods, rubble, trenches, town, indoors, roads and mud;
   `src/gen/arena-terrain.ts`; [D209]: or an **arena map** drawn in the editor, `kind: 'arena'`,
   `ArenaConfig.map`, `src/gen/arena-doc.ts`; the layouts open there as templates, ✏️ in the arena,
   "Fight on it in the arena" in the editor; official ones in `src/content/arenas/`), a large field, minefields (💣), a per-side ⛺ dig in and 🧠 squad
@@ -414,6 +448,10 @@ manifest) that the headless sim and tools import.
 - Phase docs in `todos/` are your brief. Check off tasks (`- [x]`) as you complete them and add
   short implementation notes under a `## Notes from implementation` heading at the bottom: what
   you changed from the plan and why, plus anything the next phase must know.
+- A finished phase's doc is deleted once its leftovers are in `todos/README.md`; `PHASEnn` in this
+  file and in code is only a label then (git history has the doc).
+- When something lands, update its phase doc's boxes and the "Still open" table in
+  `todos/README.md`.
 - If a phase has a **⛔ DECISION GATE**, don't implement the gated part until the gate is
   resolved in `docs/DECISIONS.md`.
 - Keep commits focused; write descriptive messages. Never include model names in commits or code.

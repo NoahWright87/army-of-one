@@ -3,7 +3,9 @@ import { namedStamps, propStamp, stampRect } from './piece-shapes';
 import { propImage } from '../../content/props';
 import baked from '../../content/baked-props.json';
 import { BLOCK_CELLS } from '../../content/ground';
-import { BLOCK_TUNING } from '../../content/tuning';
+import { BLOCK_TUNING, DEFAULT_TUNING, withTuning } from '../../content/tuning';
+import { IDLE_INPUT } from '../../sim/entities/soldier';
+import { createWorld, spawnSoldier, step } from '../../sim/sim';
 import { validateMap } from '../../sim/world/map';
 import { EditorModel } from './editor-model';
 import { blockToJson, newBlock, parseBlock, validateBlock, type BlockDef } from '../../gen/block';
@@ -78,6 +80,51 @@ describe('blocks and scenarios share one document', () => {
     expect(map.ladders).toHaveLength(1);
     // No budget: a priority-1 turret spawns anyway.
     expect(map.turrets).toHaveLength(1);
+  });
+
+  it('(#37) a mission’s pieces work in Play: lever and gate, target, squad, flag with a spawn', () => {
+    const m = new EditorModel({ ...newBlock('m', 'M', 12, 12), kind: 'scenario' });
+    m.placeKind = 'spawn';
+    m.place(2.5, 10.5);
+    m.placeKind = 'gate';
+    const gate = m.place(6, 6);
+    m.placeKind = 'lever';
+    const lever = m.place(2.5, 10.5);
+    m.placeKind = 'capture';
+    const flag = m.place(9, 3);
+    m.addItem({ kind: 'target', rect: [9, 9, 1, 1], hp: 50 });
+    m.placeKind = 'rally';
+    m.place(2, 2);
+    expect(keys(m.block)).toEqual([]);
+
+    // Saving keeps every id and the lever's link.
+    const res = parseBlock(blockToJson(m.block));
+    expect(res.ok && res.block).toEqual(m.block);
+
+    const map = scenarioMap(m.block, 'draft')!;
+    expect(() => validateMap(map)).not.toThrow();
+    expect(map.objectives?.some((o) => o.target)).toBe(true);
+    expect(map.squads?.[0]?.members.length).toBeGreaterThan(0);
+    const point = map.capturePoints!.find((c) => c.id.endsWith(flag.id))!;
+    expect(map.spawnPoints.some((s) => s.capturePointId === point.id)).toBe(true);
+
+    // Play it: the player spawns by the lever and pulls it.
+    const w = createWorld(map, withTuning(DEFAULT_TUNING, { ai: { enabled: false } }));
+    const id = spawnSoldier(w, map.spawnPoints[0]!.id);
+    const gateOpen = () => w.state.gates.find((g) => g.id.endsWith(gate.id))!.open;
+    expect(gateOpen()).toBe(false);
+    step(w, new Map([[id, { ...IDLE_INPUT, interact: true }]]));
+    for (let i = 0; i < 120; i++) step(w, new Map([[id, IDLE_INPUT]]));
+    expect(gateOpen()).toBe(true);
+
+    // Without its gate the lever is flagged; undo brings the gate back.
+    m.selected = gate.id;
+    m.deleteSelected();
+    expect(validateBlock(m.block)).toMatchObject([
+      { key: 'editor.problem.leverTarget', itemId: lever.id },
+    ]);
+    m.undo();
+    expect(keys(m.block)).toEqual([]);
   });
 
   it.each(['hq', 'basic-training'] as const)(

@@ -52,6 +52,8 @@ export interface DisplaySettings {
   fogOfWar: boolean;
   /** ([D243]) Rings round noises in the fog. */
   fogSounds: boolean;
+  /** ([D267]) Dotted lines on the ground where echoes go next (as far as the minimap's). */
+  echoPaths: boolean;
   /** (06-a) Camera look-ahead: off / up / aim / upAim (see render/camera-look-ahead.ts). */
   cameraLookAhead: string;
   /** (06-a) How far ahead the camera looks, in world units. */
@@ -95,6 +97,7 @@ export const SETTING_IDS: { [K in keyof DisplaySettings]: string } = {
   scopeBlur: 'display.scopeBlur',
   fogOfWar: 'display.fogOfWar',
   fogSounds: 'display.fogSounds',
+  echoPaths: 'display.echoPaths',
   cameraLookAhead: 'display.cameraLookAhead',
   cameraLookAheadDistance: 'display.cameraLookAheadDistance',
   soldierArt: 'soldiers.art',
@@ -389,6 +392,13 @@ function otherSettingDefs(): SettingDef[] {
       label: str('settings.fogSounds'),
       type: 'boolean',
       default: true,
+    },
+    {
+      id: id.echoPaths,
+      group: D,
+      label: str('settings.echoPaths'),
+      type: 'boolean',
+      default: false,
     },
     {
       id: id.scopeBlur,

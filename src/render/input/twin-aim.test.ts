@@ -8,15 +8,18 @@ import { TouchInput } from './touch-input';
 import {
   aimRing,
   burstTicks,
-  aimStickOrigin,
+  dragCancels,
   dragReticle,
   isTap,
   scopeCone,
   scopeConeAngle,
   scopeDimQuads,
   SprintFireOrder,
+  stickRest,
   tapThrowOffset,
+  throwArc,
   throwOffset,
+  throwRelease,
 } from './twin-aim';
 
 describe('twin-stick rules (#79)', () => {
@@ -32,10 +35,52 @@ describe('twin-stick rules (#79)', () => {
     expect(isTap(0, 100, 60)).toBe(false);
   });
 
-  it('the aim stick floats to a touch near its home, not elsewhere', () => {
-    const home = { x: 1000, y: 600 };
-    expect(aimStickOrigin({ x: 960, y: 640 }, home)).toEqual({ x: 960, y: 640 });
-    expect(aimStickOrigin({ x: 700, y: 200 }, home)).toBeNull();
+  it('a stick rests where it was left, its home until then, always on screen ([D260])', () => {
+    const phone = { w: 750, h: 342 };
+    expect(stickRest('right', null, phone)).toEqual({
+      x: 750 - TWIN.home.landscape.aim.x,
+      y: 342 - TWIN.home.landscape.aim.y,
+    });
+    expect(stickRest('left', null, phone).x).toBe(TWIN.home.landscape.move.x);
+    expect(stickRest('left', { x: 200, y: 90 }, phone)).toEqual({ x: 200, y: 90 });
+    const edge = stickRest('right', { x: 749, y: 341 }, phone);
+    expect(edge).toEqual({ x: 750 - TWIN.stickEdgePx, y: 342 - TWIN.stickEdgePx });
+  });
+
+  it('throw buttons: left of the stick, apart, with room for a full drag every way ([D261])', () => {
+    for (const screen of [
+      { w: 750, h: 342 },
+      { w: 390, h: 664 },
+      { w: 320, h: 568 },
+    ]) {
+      for (const at of [
+        stickRest('right', null, screen),
+        { x: screen.w - 34, y: screen.h - 34 },
+        { x: screen.w - 34, y: 34 },
+        { x: screen.w / 2, y: screen.h / 2 },
+      ]) {
+        const arc = throwArc(at, 2, screen);
+        for (const p of arc) {
+          expect(p.x).toBeGreaterThanOrEqual(TWIN.throwDragPx - 0.01);
+          expect(p.x).toBeLessThanOrEqual(screen.w - TWIN.throwDragPx + 0.01);
+          expect(p.y).toBeGreaterThanOrEqual(TWIN.throwDragPx - 0.01);
+          expect(p.y).toBeLessThanOrEqual(screen.h - TWIN.throwDragPx + 0.01);
+        }
+        const [a, b] = arc;
+        expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThan(58); // a button's width
+      }
+    }
+    const home = stickRest('right', null, { w: 750, h: 342 });
+    expect(throwArc(home, 1, { w: 750, h: 342 })[0]!.x).toBeLessThan(home.x - 60);
+  });
+
+  it('letting go of a throw: quick tap, throw, or back at the start to cancel ([D261])', () => {
+    expect(throwRelease(0, 100, 3, { x: 2, y: 2 })).toBe('tap');
+    expect(throwRelease(0, 900, 60, { x: 0, y: -60 })).toBe('throw');
+    expect(throwRelease(0, 100, 60, { x: 0, y: -60 })).toBe('throw'); // a flick
+    expect(throwRelease(0, 900, 60, { x: 3, y: 3 })).toBe('cancel'); // out and back
+    expect(throwRelease(0, 900, 0, { x: 0, y: 0 })).toBe('cancel'); // held, never aimed
+    expect(dragCancels({ x: TWIN.throwCancelPx, y: 0 })).toBe(false);
   });
 
   it('a burst holds the trigger for one shot now and one per cooldown', () => {
@@ -54,10 +99,10 @@ describe('twin-stick rules (#79)', () => {
     expect(o.resolve(true, false)).toEqual({ sprint: true, fire: false });
   });
 
-  it('a throw drag is clamped to the throw range', () => {
-    const r = throwOffset({ x: 1000, y: 0 }, 2, 300);
-    expect(r).toEqual({ x: 300, y: 0 });
-    expect(throwOffset({ x: 50, y: 0 }, 2, 300)).toEqual({ x: 100, y: 0 });
+  it("a thumb's length of drag is the whole range, and no further", () => {
+    expect(throwOffset({ x: 1000, y: 0 }, 300)).toEqual({ x: 300, y: 0 });
+    expect(throwOffset({ x: TWIN.throwDragPx, y: 0 }, 300)).toEqual({ x: 300, y: 0 });
+    expect(throwOffset({ x: TWIN.throwDragPx / 2, y: 0 }, 300)).toEqual({ x: 150, y: 0 });
   });
 
   it('tap-to-throw: the target in range, else the last throw, else nothing', () => {
@@ -116,7 +161,7 @@ function fakeControls() {
     tap: null,
     fireHeld: false,
     sprintHeld: false,
-    interactLatch: new PressLatch(),
+    stanceTapLatch: new PressLatch(),
     aimTapLatch: new PressLatch(),
     scopeLatch: new PressLatch(),
     scopeTapLatch: new PressLatch(),
@@ -133,8 +178,7 @@ function fakeControls() {
       this.scopeMode = on;
     },
     setAimFiring: () => {},
-    setInteractVisible: () => {},
-    setAimOnly: () => {},
+    setStanceCue: () => {},
     setThrowables: () => {},
     setThrowCooldown: () => {},
     scopeAvailable: false,
@@ -263,16 +307,20 @@ describe('TouchInput, twin sticks (#79)', () => {
     const c = fakeControls();
     const t = twin(c);
     t.observe(viewOf('grenadier', { weapon: 'grenade' }));
-    c.throwDrag = { id: 'grenade', drag: { x: 0, y: -50 } }; // 2 world units per px: 100 up
+    const half = DEFAULT_TUNING.grenade.maxRange / 2;
+    c.throwDrag = { id: 'grenade', drag: { x: 0, y: -TWIN.throwDragPx / 2 } };
     let r = t.read(me);
     expect(r.fire).toBe(false);
-    expect(r.aimDistance).toBeCloseTo(100);
+    expect(r.aimingThrow).toBe(true);
+    expect(t.aimingThrow()).toBe('grenade');
+    expect(r.aimDistance).toBeCloseTo(half);
     expect(t.cameraHint()).not.toBeNull();
-    expect(t.pointerWorld()).toEqual({ x: 0, y: -100 });
+    expect(t.pointerWorld()).toEqual({ x: 0, y: -half });
     c.throwDrag = null;
     c.throws.push({ id: 'grenade', drag: { x: 0, y: -5000 } });
     r = t.read(me);
     expect(r.fire).toBe(true);
+    expect(r.aimingThrow).toBeUndefined();
     expect(r.aimDistance).toBeCloseTo(DEFAULT_TUNING.grenade.maxRange);
     expect(t.cameraHint()).toBeNull();
   });

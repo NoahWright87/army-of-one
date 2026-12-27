@@ -48,7 +48,7 @@ export function resolveCover(map: MapDef, tuning: Tuning): CoverPiece[] {
       bullet: clamp01(c.bullet ?? m.bullet),
       lobbed: clamp01(c.lobbed ?? m.lobbed),
       ...(c.fireOverFrom && { fireOverFrom: c.fireOverFrom }),
-      hp: m.hp,
+      hp: c.hp ?? m.hp,
       armor: m.armor,
     };
   });

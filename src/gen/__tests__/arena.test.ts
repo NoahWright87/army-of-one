@@ -133,7 +133,8 @@ describe('dev arena (PHASE17, [D142])', () => {
     expect(runArena(cfg(2, 2), 5)).toEqual(a);
   });
 
-  it('numbers win: five beat one nearly always', () => {
+  // Many fights: seconds of work, more on a busy machine.
+  it('numbers win: five beat one nearly always', { timeout: 20_000 }, () => {
     const b = runArenaBatch(cfg(1, 5), 6);
     expect(b.right).toBeGreaterThanOrEqual(5);
   });

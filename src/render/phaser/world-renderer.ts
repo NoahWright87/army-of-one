@@ -18,6 +18,7 @@ import {
 } from '../../content/tuning';
 
 import { ProjectileTrails, projectileStyle } from '../projectile-trails';
+import { RUBBLE_IMAGES } from '../assets/startup-assets';
 import { coverArtLayout, propArtLayout } from '../cover-art';
 import { bridgeDeckOpacity, structureArtLayout } from '../structure-art';
 import { drawGround } from './terrain-ground';
@@ -41,7 +42,7 @@ import { ICON_ROLES, roleIconDocument } from '../../content/role-icons';
 import type { BaseRoleId, RoleId, VehicleRoleId } from '../../contracts/mission';
 import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
-import { str, strDynamic } from '../../content/strings';
+import { strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
 import type { Vec2 } from '../../sim/core/vec';
 import {
@@ -69,6 +70,9 @@ import { DEPTH } from '../depth';
 import { ROOF_LOOK } from '../../content/fog';
 import { BLOCK_TUNING } from '../../content/tuning';
 import { PROPS, propImage, propPixels } from '../../content/props';
+import { isNpcKey, npcImage } from '../../content/npcs';
+import { NPC_LIFE } from '../../content/tuning';
+import { npcPose } from '../npc-pose';
 import { fireScape } from '../../sim/world/fire-view';
 import { FireLayer } from './fire-layer';
 import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../event-cues';
@@ -129,7 +133,6 @@ export interface RendererOptions {
   /** tuning.soldier.spriteRadius ([D14]: the largest of the three soldier sizes). */
   spriteRadius: number;
   /** Render-only: how close the live soldier must be to a lever to show the "[E]" prompt. */
-  interactPromptRadius?: number;
   /** Roofs drawn this opaque (default 1). The dev arena sees through them to watch fights inside. */
   roofAlpha?: number;
   /** Draw mines the player's side hasn't spotted (the dev arena shows the whole field). */
@@ -147,6 +150,8 @@ export interface RenderFrame {
   nowMs: number;
   liveId: string | null;
   pointer: Vec2 | null;
+  /** ([D261]) Aiming a throw at the pointer: how far it can go and how big it is. */
+  throwing?: { range: number; blast: number } | null;
   /** The displayed tape tick while scrubbing between two sampled views. */
   scarTick?: number;
   /** ([D219]) Picking a spawn: nobody's eyes but our recorded soldiers', and the spawns lit. */
@@ -256,6 +261,7 @@ export class WorldRenderer {
 
   // Pools (keyed by entity id).
   private readonly soldiers: KeyedPool<Img>;
+  private readonly npcSprites: { def: NonNullable<MapDef['npcs']>[number]; img: Img }[] = [];
   /** 3D soldiers are two sprites: legs in `soldiers`, everything above them here. */
   private readonly upperBodies: KeyedPool<Img>;
   private readonly motions = new Map<string, SoldierMotion>();
@@ -291,7 +297,6 @@ export class WorldRenderer {
   private readonly flags: KeyedPool<Img>;
   private readonly captureMarkers: KeyedPool<Img>;
   private readonly captureLabels: KeyedPool<Txt>;
-  private readonly prompts: KeyedPool<Txt>;
   /** (06-c) Lever links as dashed tile sprites: one quad each instead of per-frame Graphics. */
   private readonly links: KeyedPool<Tile>;
   private readonly allPools: { begin(): void; end(): void }[];
@@ -388,7 +393,6 @@ export class WorldRenderer {
     this.flags = new KeyedPool(img(DEPTH.objectives + 0.5));
     this.captureMarkers = new KeyedPool(img(DEPTH.spawnMarkers));
     this.captureLabels = new KeyedPool(text(DEPTH.labels, 12));
-    this.prompts = new KeyedPool(text(DEPTH.prompts, 13));
     ensureDashTexture(scene);
     this.links = new KeyedPool(() =>
       scene.add
@@ -425,7 +429,6 @@ export class WorldRenderer {
       this.flags,
       this.captureMarkers,
       this.captureLabels,
-      this.prompts,
       this.links,
     ];
     this.effectImages = new FreeList(() =>
@@ -673,6 +676,18 @@ export class WorldRenderer {
         .setDepth(DEPTH.decals);
     }
 
+    // [D257] HQ NPCs: looks only, moved each frame by the clock (`npcPose`).
+    for (const n of map.npcs ?? []) {
+      const key = isNpcKey(n.npc) ? npcImage(n.npc) : 'npc_guard';
+      this.npcSprites.push({
+        def: n,
+        img: scene.add
+          .image(n.at.x, n.at.y, key)
+          .setDisplaySize(NPC_LIFE.size, NPC_LIFE.size)
+          .setDepth(DEPTH.static - 0.5),
+      });
+    }
+
     // ([D251]) Solid props and hedges: their picture over the wall or bush they are.
     for (const p of map.props ?? []) {
       const l = propArtLayout(p);
@@ -819,13 +834,13 @@ export class WorldRenderer {
     const a = this.settings.interpolation ? f.alpha : 1;
     this.now = f.nowMs;
     this.groundScars.render(f.scarTick ?? this.cur.tick);
-    const viewer =
-      (f.liveId && this.cur.soldiers.find((soldier) => soldier.id === f.liveId)) ||
-      this.scene.cameras.main.midPoint;
+    const me = f.liveId ? this.cur.soldiers.find((soldier) => soldier.id === f.liveId) : undefined;
+    const viewer = me ?? this.scene.cameras.main.midPoint;
     const roof = roofAt(this.map, viewer);
     this.weatherListenerSheltered = !!roof;
     for (const { rect, surface } of this.roofSprites) {
-      surface.setVisible(!rectContains(rect, viewer));
+      // ([D253]) Indoors, every roof is off; without a soldier, the one under the camera.
+      surface.setVisible(me ? !roof : !rectContains(rect, viewer));
     }
     this.sounds.weatherGain = roof ? 1 : weatherHearing(this.map.weather, this.cur.tick);
     const tick = f.scarTick ?? this.cur.tick;
@@ -845,13 +860,14 @@ export class WorldRenderer {
     this.renderFog(f, a);
     this.drawBridges(a);
     this.drawGates();
-    this.drawLevers(f);
+    this.drawLevers();
     const mistViewer =
       this.map.groundMist?.length && f.liveId
         ? this.cur.soldiers.find((s) => s.id === f.liveId)
         : undefined;
     this.drawMines(f.nowMs, mistViewer);
     this.drawObjectives();
+    this.drawNpcs(f.nowMs);
     this.drawCapturePoints(f.nowMs);
     this.drawVehicles(a);
     this.drawTurrets(a, f);
@@ -873,7 +889,8 @@ export class WorldRenderer {
 
     for (const p of this.allPools) p.end();
     this.drawEffects(f.nowMs, tick);
-    this.drawReticle(f.pointer, f.liveId);
+    if (f.throwing) this.drawThrow(f.pointer, f.throwing);
+    else this.drawReticle(f.pointer, f.liveId);
     this.updateLoops();
     this.lastPointer = f.pointer;
     // Words don't give away an enemy nobody sees.
@@ -919,7 +936,10 @@ export class WorldRenderer {
   private drawRubble(): void {
     const down = this.cur.coverDestroyed ?? [];
     const built = this.builtDefs();
-    const key = `${down.join(',')}|${built.map((b) => b.id).join(',')}`;
+    const ready = down.length
+      ? RUBBLE_IMAGES.reduce((n, key) => n + Number(this.scene.textures.exists(key)), 0)
+      : 0;
+    const key = `${down.join(',')}|${built.map((b) => b.id).join(',')}|${ready}`;
     if (key === this.rubbleKey) return;
     this.rubbleKey = key;
     // Built pieces come and go with the timeline (a replay restarts, an echo builds again).
@@ -1655,6 +1675,7 @@ export class WorldRenderer {
       fps: Number(soldierFps),
       size: Number(soldierSize),
     });
+    const painted = this.soldierArt.paintedReady;
     const drawnTick = this.prev.tick + (this.cur.tick - this.prev.tick) * a;
     const shownTick = f.scarTick ?? drawnTick;
     const was = this.stillAt;
@@ -1716,13 +1737,13 @@ export class WorldRenderer {
         (pose?.severity ?? 0) >= 2 ||
         (!!pose && s.deathTick === undefined && isExplosiveDeath(s.deathCause));
       const vBody = driveOf(DEFAULT_TUNING, s.roleId)?.bodyRadius ?? 0;
-      const texture = scattered
-        ? 'fx_blast_remains'
-        : (vehicle?.hull ??
-          (pose && pose.progress < 0.25 && !s.blastRemains
-            ? pilotMiniature(s.roleId, s.role)
-            : mini) ??
-          v.texture);
+      const hull = vehicle && (painted || !vehicle.hull.startsWith('mini_')) ? vehicle.hull : null;
+      const paintedFigure = painted
+        ? pose && pose.progress < 0.25 && !s.blastRemains
+          ? pilotMiniature(s.roleId, s.role)
+          : mini
+        : null;
+      const texture = scattered ? 'fx_blast_remains' : (hull ?? paintedFigure ?? v.texture);
       const visibility = s.alive
         ? Math.min(
             1,
@@ -1744,7 +1765,9 @@ export class WorldRenderer {
       const figureFacing = pose?.facing ?? facing;
       if (s.alive) this.still.delete(s.id);
       const look = mini ? soldierLook(s.roleId) : null;
-      const death = look && this.soldierArt.death(look, this.uniform(s));
+      const baked = look && !scattered && this.soldierArt.figure(look, this.uniform(s), s.sidearm);
+      // Build the living figure first so casualty art cannot get ahead of its first appearance.
+      const death = look && (pose || baked) && this.soldierArt.death(look, this.uniform(s));
       if (pose && look && death) {
         this.drawDeath(death, look, s, {
           x: px,
@@ -1780,7 +1803,7 @@ export class WorldRenderer {
           .setScale(vehicleScale)
           .setAlpha(opacity)
           .setDepth(v.depth - 0.2);
-        if (vehicle.turret && !rolling) {
+        if (painted && vehicle.turret && !rolling) {
           const turret = this.vehicleTurrets.get(s.id);
           turret
             .setTexture(vehicle.turret)
@@ -1806,7 +1829,6 @@ export class WorldRenderer {
             .setDepth(v.depth - 0.2);
         }
       }
-      const baked = look && !scattered && this.soldierArt.figure(look, this.uniform(s), s.sidearm);
       if (rolling)
         this.drawVehicle(rolling, rig.vehicle, s, {
           tick: drawnTick,
@@ -1835,9 +1857,10 @@ export class WorldRenderer {
         spr.setTexture(texture).setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
         if (spr.x !== figureX || spr.y !== figureY) spr.setPosition(figureX, figureY);
         if (spr.rotation !== figureFacing) spr.setRotation(figureFacing);
-        const scale = vehicle
+        const scale = hull
           ? vehicleScale
-          : ((r * 2) / fitPx(texture)) * (mini ? INFANTRY_FIGURE_SCALE : 1);
+          : ((vehicle ? vehicleArtSize(vBody, s.roleId) : r * 2) / fitPx(texture)) *
+            (painted && mini ? INFANTRY_FIGURE_SCALE : 1);
         const scaleY = scale * (pose?.scaleY ?? 1);
         if (spr.scaleX !== scale || spr.scaleY !== scaleY) spr.setScale(scale, scaleY);
         if (spr.alpha !== opacity) spr.setAlpha(opacity);
@@ -2366,9 +2389,7 @@ export class WorldRenderer {
     }
   }
 
-  private drawLevers(f: RenderFrame): void {
-    const promptR = this.opts.interactPromptRadius ?? 56;
-    const live = f.liveId ? this.cur.soldiers.find((s) => s.id === f.liveId && s.alive) : undefined;
+  private drawLevers(): void {
     for (const l of this.cur.levers) {
       this.levers
         .get(l.id)
@@ -2379,16 +2400,30 @@ export class WorldRenderer {
         const target = this.targetCenter(l.targetId);
         if (target) this.drawLink(l.id, l.x, l.y, target.x, target.y, l.on ? 0x40e070 : 0xb0b6bd);
       }
-      if (live && Math.hypot(live.x - l.x, live.y - l.y) <= promptR) {
-        const t = this.prompts.get(l.id);
-        const label = str(
-          document.body.classList.contains('aoo-gamepad')
-            ? 'prompt.interactGamepad'
-            : 'prompt.interact',
+    }
+  }
+
+  /** [D257] HQ NPCs at their pose for now: joggers jog, shooters' tracers flash. */
+  private drawNpcs(nowMs: number): void {
+    for (const { def, img } of this.npcSprites) {
+      const p = npcPose(def, nowMs);
+      img.setPosition(p.x, p.y).setRotation(0);
+      if (p.shot) {
+        const g = this.overlayGfx;
+        const r = NPC_LIFE.size / 2;
+        g.lineStyle(2, 0xffe08a, 0.9);
+        g.lineBetween(
+          p.x + Math.cos(p.facing) * r,
+          p.y + Math.sin(p.facing) * r,
+          p.shot.x,
+          p.shot.y,
         );
-        if (t.text !== label) t.setText(label);
-        t.setPosition(l.x, l.y - 26);
       }
+      // Which way they face: a small nub on the rim (the placeholder's label stays upright).
+      const g = this.overlayGfx;
+      const r = NPC_LIFE.size / 2;
+      g.fillStyle(0x1b2733, 1);
+      g.fillCircle(p.x + Math.cos(p.facing) * r, p.y + Math.sin(p.facing) * r, 3.5);
     }
   }
 
@@ -2402,12 +2437,30 @@ export class WorldRenderer {
           ? 'objective_destroyed'
           : 'objective';
       const spr = this.objectives.get(o.id);
+      // ([D255]) A gun to blow up looks like one; its picture's front is its bottom edge.
+      const def = this.map.objectives?.find((d) => d.id === o.id);
+      const prop = o.destroyed ? undefined : def?.prop;
       spr
-        .setTexture(key)
+        .setTexture(prop ? propImage(prop) : key)
         .setPosition(o.x, o.y)
-        .setScale((o.radius * 2) / fitPx(key));
+        .setRotation(prop ? (def?.facing ?? Math.PI / 2) - Math.PI / 2 : 0)
+        .setScale(
+          prop
+            ? (PROPS[prop].size[0] * BLOCK_TUNING.floorPlan.unitsPerFoot) / propPixels(prop).w
+            : (o.radius * 2) / fitPx(key),
+        );
       if (!this.applyHitFlash(spr, o.id, this.now)) this.clearTint(spr);
       if (!o.destroyed) this.hpBar(o.x, o.y - o.radius - 12, 56, o.hp, o.maxHp);
+      if (o.regen !== undefined) {
+        // (HQ range) The refill ring, clockwise from 12 o'clock.
+        const g = this.overlayGfx;
+        g.lineStyle(3, 0x000000, 0.35);
+        g.strokeCircle(o.x, o.y, o.radius + 6);
+        g.lineStyle(3, 0x7dd3fc, 0.95);
+        g.beginPath();
+        g.arc(o.x, o.y, o.radius + 6, -Math.PI / 2, -Math.PI / 2 + o.regen * Math.PI * 2);
+        g.strokePath();
+      }
     }
   }
 
@@ -2493,6 +2546,22 @@ export class WorldRenderer {
         }
       }
     }
+  }
+
+  /** ([D261]) Aiming a throw: how far it reaches, and what it will hit where. */
+  private drawThrow(to: Vec2 | null, { range, blast }: { range: number; blast: number }): void {
+    const g = this.reticleGfx;
+    g.clear();
+    this.reticle.setVisible(false);
+    const me = this.livePos;
+    if (!me) return;
+    g.lineStyle(2, 0xffffff, 0.3).strokeCircle(me.x, me.y, range);
+    if (!to) return;
+    g.lineStyle(2, 0xffd34d, 0.5).lineBetween(me.x, me.y, to.x, to.y);
+    g.fillStyle(0xffd34d, 0.18).fillCircle(to.x, to.y, blast);
+    g.lineStyle(4, 0x000000, 0.4).strokeCircle(to.x, to.y, blast);
+    g.lineStyle(2, 0xffd34d, 0.95).strokeCircle(to.x, to.y, blast);
+    g.fillStyle(0xffd34d, 1).fillCircle(to.x, to.y, 3);
   }
 
   /**

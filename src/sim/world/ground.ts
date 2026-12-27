@@ -1,6 +1,7 @@
 import { vehicleOf } from '../../content/loadouts';
 import { GROUND, isGroundKind, type GroundKind } from '../../content/ground';
 import { GROUND_MARKS, TERRAIN_SPEED } from '../../content/tuning';
+import type { RoleId } from '../../contracts/mission';
 import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
 import type { SoldierState } from '../entities/soldier';
@@ -14,13 +15,64 @@ export function groundAt(map: MapDef, p: Vec2): GroundKind | undefined {
   return tile && isGroundKind(tile) ? tile : undefined;
 }
 
-export function terrainSpeed(map: MapDef | undefined, p: Vec2, vehicle: boolean): number {
+/** How a soldier or vehicle gets about: a column of `TERRAIN_SPEED`. */
+export type Footing = 'foot' | 'wheels' | 'tracks';
+const FOOTING: Readonly<Record<Footing, 0 | 1 | 2>> = { foot: 0, wheels: 1, tracks: 2 };
+
+export function footingOf(roleId: RoleId | undefined): Footing {
+  const vehicle = vehicleOf(roleId);
+  return !vehicle ? 'foot' : vehicle === 'tank' ? 'tracks' : 'wheels';
+}
+
+export function terrainSpeed(map: MapDef | undefined, p: Vec2, footing: Footing): number {
   if (!map) return 1;
   const tile = groundAt(map, p);
   // Solid rock tiles stay solid. Walkable rocky outcrops have their own speed.
   const key = tile === 'R' ? tile : roofAt(map, p) ? 'indoor' : tile;
-  const profile: Partial<Record<GroundKind | 'indoor', readonly [number, number]>> = TERRAIN_SPEED;
-  return (key && profile[key]?.[vehicle ? 1 : 0]) || 1;
+  return kindSpeed(key, footing);
+}
+
+function kindSpeed(key: GroundKind | 'indoor' | undefined, footing: Footing): number {
+  const profile: Partial<Record<GroundKind | 'indoor', readonly [number, number, number]>> =
+    TERRAIN_SPEED;
+  return (key && profile[key]?.[FOOTING[footing]]) || 1;
+}
+
+interface GroundCost {
+  extra: (p: Vec2) => number;
+  extraCap: number;
+  extraFixed: true;
+}
+
+/** Per map (its ground and roofs never change): the answer, `null` when all ground is the same. */
+const groundCosts = new WeakMap<MapDef, Partial<Record<Footing, GroundCost | null>>>();
+
+/**
+ * (Issue #67) What driving at `p` costs on top of the distance, for `findPath`: 0 on the map's
+ * fastest ground, 1 where it takes twice as long. Undefined when all its ground is the same.
+ */
+export function groundCost(map: MapDef, footing: Footing): GroundCost | undefined {
+  let known = groundCosts.get(map);
+  if (!known) groundCosts.set(map, (known = {}));
+  let cost = known[footing];
+  if (cost === undefined) known[footing] = cost = makeGroundCost(map, footing);
+  return cost ?? undefined;
+}
+
+function makeGroundCost(map: MapDef, footing: Footing): GroundCost | null {
+  if (!map.ground) return null;
+  const speeds = [...new Set(map.ground.rows.join(''))].flatMap((k) =>
+    isGroundKind(k) && GROUND[k].passable ? [kindSpeed(k, footing)] : [],
+  );
+  if (map.roofs?.length) speeds.push(kindSpeed('indoor', footing));
+  const best = Math.max(...speeds);
+  const worst = Math.min(...speeds);
+  if (!(best > worst)) return null;
+  return {
+    extra: (p) => Math.max(0, best / terrainSpeed(map, p, footing) - 1),
+    extraCap: best / worst - 1,
+    extraFixed: true,
+  };
 }
 
 export function isPaved(surface: GroundKind): boolean {

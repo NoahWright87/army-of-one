@@ -8,9 +8,11 @@
  * All edits go through `EditorModel` (undo, gestures); this file only turns pointer and keys into
  * model calls and draws. Plays the document in the real game via `actions.play`.
  */
+import { STATIONS, stationDef, type StationId } from '../../content/hq-stations';
+import { NPC_KEYS, NPCS, npcImage, type NpcKey } from '../../content/npcs';
+import { PROP_KEYS, PROPS, propImage } from '../../content/props';
 import type { ImageKey } from '../../content/assets';
 import { BLOCK_CELLS, EDGE_PRESETS, GROUND, GROUND_KINDS, PAINT_KINDS } from '../../content/ground';
-import { PROPS, propImage } from '../../content/props';
 import { ROLES } from '../../content/roles';
 import { SIGN_KINDS } from '../../content/sign-styles';
 import { str, strDynamic, type StringKey } from '../../content/strings';
@@ -257,6 +259,8 @@ function itemLayer(item: BlockItem): Layer {
       return 'structures';
     case 'prop':
     case 'target':
+    case 'station':
+    case 'npc':
       return 'props';
     case 'mist':
       return 'weather';
@@ -350,6 +354,7 @@ export class EditorView {
   private drawKind: DrawKind = 'wall';
   private material: CoverMaterial = 'sandbags';
   private propImage: ImageKey = 'hub_banner';
+  private stationId: StationId = 'campaign';
   private brushSize = 1;
   private hoverCell: Vec2 | null = null;
   private stroke: Gesture | null = null;
@@ -590,7 +595,84 @@ export class EditorView {
       );
       propGrid.append(button);
     }
-    panel('props').append(propGrid, eraser());
+    // [D256] HQ stations: furniture you use in the HQ areas.
+    const stationGrid = el('div', 'prop-grid');
+    for (const st of STATIONS) {
+      const button = this.button(st.labelKey, () => {
+        if (this.stroke) return;
+        this.stationId = st.id;
+        this.drawKind = 'station';
+        this.useTool('draw');
+      });
+      button.className = 'prop-tile';
+      button.prepend(this.thumbnail(st.image));
+      this.tools.set(
+        button,
+        () => this.tool === 'draw' && this.drawKind === 'station' && this.stationId === st.id,
+      );
+      stationGrid.append(button);
+    }
+    // [D257] People who make the HQ feel lived in, and named furniture at its real size.
+    const tile = (image: ImageKey, text: string, pick: () => void, on: () => boolean) => {
+      const button = el('button', 'prop-tile');
+      button.type = 'button';
+      button.append(this.thumbnail(image), document.createTextNode(text));
+      button.addEventListener('click', () => {
+        if (this.stroke) return;
+        pick();
+        this.refresh();
+      });
+      this.tools.set(button, on);
+      return button;
+    };
+    const npcGrid = el('div', 'prop-grid');
+    for (const k of NPC_KEYS) {
+      npcGrid.append(
+        tile(
+          npcImage(k),
+          NPCS[k].label,
+          () => {
+            this.model.placeKind = 'npc';
+            this.model.placeNpc = k;
+            this.model.placeProp = null;
+            this.useTool('place');
+          },
+          () =>
+            this.tool === 'place' &&
+            this.model.placeKind === 'npc' &&
+            !this.model.placeProp &&
+            this.model.placeNpc === k,
+        ),
+      );
+    }
+    const namedGrid = el('div', 'prop-grid');
+    // Base things first: they're what the HQ is made of.
+    const byPlace = [...PROP_KEYS].sort(
+      (a, b) => Number(PROPS[b].where === 'base') - Number(PROPS[a].where === 'base'),
+    );
+    for (const k of byPlace) {
+      namedGrid.append(
+        tile(
+          propImage(k),
+          PROPS[k].label,
+          () => {
+            this.model.placeProp = k;
+            this.useTool('place');
+          },
+          () => this.tool === 'place' && this.model.placeProp === k,
+        ),
+      );
+    }
+    panel('props').append(
+      propGrid,
+      el('h2', '', str('editor.kind.station')),
+      stationGrid,
+      el('h2', '', str('editor.npcs')),
+      npcGrid,
+      el('h2', '', str('editor.namedProps')),
+      namedGrid,
+      eraser(),
+    );
 
     // Weather: mist coats (painted, deepen by painting again) and ground-mist areas.
     const mist = el('div', 'row');
@@ -634,9 +716,13 @@ export class EditorView {
   private placeButton(kind: PlaceKind): HTMLButtonElement {
     const button = this.button(`editor.kind.${kind}`, () => {
       this.model.placeKind = kind;
+      this.model.placeProp = null;
       this.useTool('place');
     });
-    this.tools.set(button, () => this.tool === 'place' && this.model.placeKind === kind);
+    this.tools.set(
+      button,
+      () => this.tool === 'place' && this.model.placeKind === kind && !this.model.placeProp,
+    );
     return button;
   }
 
@@ -737,6 +823,7 @@ export class EditorView {
       );
     }
     if (it.kind === 'entrance') box.append(this.entranceSettings(it));
+    if (it.kind === 'npc') box.append(this.npcSettings(it));
     if (it.kind === 'turret') {
       box.append(
         field(
@@ -1747,6 +1834,16 @@ export class EditorView {
     if (this.tool === 'line') {
       // (PHASE25) Each tap adds a point to the entrance's entry line (it may be off the block).
       const ent = this.lineFor ? m.item(this.lineFor) : undefined;
+      if (ent?.kind === 'npc') {
+        // [D257] One tap: where they go, or what they shoot at.
+        m.updateItem(ent.id, {
+          to: [Math.round(p.x * 4) / 4, Math.round(p.y * 4) / 4],
+        } as Partial<BlockItem>);
+        this.tool = 'select';
+        this.lineFor = null;
+        m.select(ent.id);
+        return;
+      }
       if (ent?.kind !== 'entrance') {
         this.tool = 'select';
         this.lineFor = null;
@@ -1893,6 +1990,17 @@ export class EditorView {
         return { kind: 'wall', rect };
       }
       case 'stamp': {
+        if (kind === 'station') {
+          const [w, h] = stationDef(this.stationId).tiles;
+          const at = { x: Math.round(last.x * 2) / 2, y: Math.round(last.y * 2) / 2 };
+          const rect: CellRect = [
+            Math.max(0, Math.min(world.x - w, at.x - w / 2)),
+            Math.max(0, Math.min(world.y - h, at.y - h / 2)),
+            w,
+            h,
+          ];
+          return { kind, rect, station: this.stationId };
+        }
         const image = kind === 'target' ? 'target_dummy' : this.propImage;
         const rect = stampRect(image, last, scenarioCellSize(this.model.block), world);
         return kind === 'target' ? { kind, rect } : propStamp(image, rect);
@@ -2274,6 +2382,8 @@ export class EditorView {
       }
     } else if (it.kind === 'prop' || it.kind === 'target') {
       image = this.art(it.kind === 'prop' ? it.image : 'target_dummy');
+    } else if (it.kind === 'station') {
+      image = this.art(stationDef(it.station).image);
     } else if (it.kind === 'ladder') {
       const a = { x: x + w * it.bottom[0], y: y + h * it.bottom[1] };
       const b = { x: x + w * it.top[0], y: y + h * it.top[1] };
@@ -2292,6 +2402,41 @@ export class EditorView {
     ctx.strokeStyle = selected ? '#77dfff' : (gc ?? (it.kind === 'wall' ? '#bac6cd' : '#e7e9ec88'));
     ctx.lineWidth = (selected ? 2 : 0.9) * px;
     ctx.strokeRect(x, y, w, h);
+  }
+
+  /** [D257] An NPC: who it is, and where it goes (or aims). */
+  private npcSettings(it: Extract<BlockItem, { kind: 'npc' }>): HTMLElement {
+    const m = this.model;
+    const box = el('div');
+    box.append(
+      field(
+        str('editor.npc.who'),
+        select(
+          NPC_KEYS.map((k) => [k, NPCS[k].label]),
+          it.npc,
+          (v) => m.updateItem(it.id, { npc: v as NpcKey } as Partial<BlockItem>),
+        ),
+      ),
+    );
+    const row = el('div', 'row');
+    const drawing = this.tool === 'line' && this.lineFor === it.id;
+    row.append(
+      this.button(drawing ? 'editor.npc.routeDone' : 'editor.npc.route', () => {
+        if (drawing) {
+          this.lineFor = null;
+          this.tool = 'select';
+        } else {
+          this.lineFor = it.id;
+          this.tool = 'line';
+        }
+        this.refresh();
+      }),
+      this.button('editor.npc.routeClear', () =>
+        m.updateItem(it.id, { to: undefined } as Partial<BlockItem>),
+      ),
+    );
+    box.append(row, el('div', 'hint', str('editor.npc.routeHint')));
+    return box;
   }
 
   /** (PHASE25) An entrance's way in, in cells: its line and its circle or lane. */
@@ -2374,6 +2519,34 @@ export class EditorView {
         ctx.lineWidth = 1.5 * px;
         ctx.stroke();
         ctx.restore();
+        break;
+      }
+      case 'npc': {
+        const d = 0.75; // tiles across (a soldier's about half a metre)
+        if (it.to) {
+          ctx.save();
+          ctx.setLineDash([4 * px, 3 * px]);
+          ctx.strokeStyle = NPCS[it.npc].does === 'shoot' ? '#ffd34d' : '#9fd0ff';
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(it.to[0], it.to[1]);
+          ctx.stroke();
+          ctx.restore();
+        }
+        const image = this.art(npcImage(it.npc));
+        if (image) ctx.drawImage(image, x - d / 2, y - d / 2, d, d);
+        else {
+          ctx.fillStyle = '#4f6a8a';
+          ctx.beginPath();
+          ctx.arc(x, y, d / 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (selected) {
+          ctx.strokeStyle = '#77dfff';
+          ctx.beginPath();
+          ctx.arc(x, y, d / 2 + 2 * px, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         break;
       }
       case 'spawn':

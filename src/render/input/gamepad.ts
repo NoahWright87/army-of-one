@@ -35,6 +35,7 @@ export const PAD_LABEL = {
   callouts: '↓',
   countdown: '↑',
   ready: '→',
+  cover: '→',
   hold: '←',
 } as const;
 

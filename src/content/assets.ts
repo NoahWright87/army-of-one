@@ -16,6 +16,7 @@ import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
 import { MINIATURE_ATLAS } from './miniature-atlas';
 import { BATTLEFIELD_FILES, type BattlefieldArtKey } from './battlefield-art';
 import { PROP_KEYS, PROPS, propImage, propPixels, type PropKey } from './props';
+import { NPC_KEYS, NPCS, npcImage, type NpcKey } from './npcs';
 import { FINISHED_ART } from './finished-art';
 import { GEAR_ICONS, type GearIcon } from './gear-icons';
 
@@ -211,6 +212,24 @@ const propImages = Object.fromEntries(
     ];
   }),
 ) as { [K in PropKey as `prop_${K}`]: ImageAssetDef };
+
+/** [D257] HQ NPCs: a labelled circle each until the real soldiers are drawn. */
+export const NPC_PIXELS = 64;
+const npcImages = Object.fromEntries(
+  NPC_KEYS.map((k) => {
+    const n = NPCS[k];
+    return [
+      npcImage(k),
+      img(
+        npcImage(k),
+        NPC_PIXELS,
+        NPC_PIXELS,
+        `HQ NPC: ${n.label.toLowerCase()} (${n.does}).`,
+        `${TOPDOWN}, a friendly soldier seen from above, facing the right edge. ${n.brief}`,
+      ),
+    ];
+  }),
+) as { [K in NpcKey as `npc_${K}`]: ImageAssetDef & { status: 'placeholder' } };
 
 const gearIcons = Object.fromEntries(
   Object.entries(GEAR_ICONS).map(([id, what]): [string, ImageAssetDef & { status: 'final' }] => [
@@ -485,6 +504,7 @@ export const IMAGE_ASSETS = {
     'Bold green O ring, 32×32, readable at 16 px.',
   ),
   ...propImages,
+  ...npcImages,
   turret_base: battlefieldImage('turret_base'),
   turret_gun: battlefieldImage('turret_gun'),
   turret_wreck: battlefieldImage('turret_wreck'),
@@ -774,6 +794,120 @@ export const IMAGE_ASSETS = {
     64,
     'A trophy case in the HQ: read it to see your records.',
     `${TOPDOWN}. A glass trophy case with medals and cups, 64×64, transparent background.`,
+  ),
+  // [D256] HQ stations (`src/content/hq-stations.ts`). Placeholders are plain boxes.
+  campaign_table: img(
+    'campaign_table',
+    192,
+    128,
+    'Mission Command: the campaign table. Walk up to it to start or resume the campaign.',
+    `${TOPDOWN}. A large wooden war-room table with a campaign map spread on it, pins and ` +
+      'small unit markers, 192×128, transparent background.',
+  ),
+  mission_table: img(
+    'mission_table',
+    128,
+    96,
+    'Mission Command: the smaller table where you pick a handmade mission (Breach…).',
+    `${TOPDOWN}. A small metal field table with mission folders and a briefing map, ` +
+      '128×96, transparent background.',
+  ),
+  projector: img(
+    'projector',
+    64,
+    64,
+    'Records: the projector you pick replays from.',
+    `${TOPDOWN}. A vintage film projector on a small stand with two reels, 64×64, ` +
+      'transparent background.',
+  ),
+  records_desk: img(
+    'records_desk',
+    128,
+    64,
+    'Records: a desk holding your records (best times, fewest soldiers).',
+    `${TOPDOWN}. A wooden office desk with stacked folders, a ledger and a lamp, 128×64, ` +
+      'transparent background.',
+  ),
+  stats_desk: img(
+    'stats_desk',
+    128,
+    64,
+    'Records: the stats desk (coming soon).',
+    `${TOPDOWN}. A desk with a typewriter and charts pinned to a board, 128×64, ` +
+      'transparent background.',
+  ),
+  lab_terminal: img(
+    'lab_terminal',
+    128,
+    64,
+    'R&D Lab: the terminal that opens the tools (map editor, arena…).',
+    `${TOPDOWN}. A lab bench with a chunky green-screen computer terminal, blueprints and ` +
+      'tools, 128×64, transparent background.',
+  ),
+  armory_rack: img(
+    'armory_rack',
+    128,
+    64,
+    'Mission Command: the armory. Walk up to it to change your loadouts and your army flag.',
+    `${TOPDOWN}. A long steel rack of rifles, helmets and kit bags, 128×64, transparent background.`,
+  ),
+  flag_stand: img(
+    'flag_stand',
+    96,
+    96,
+    'Mission Command: the army flag on its stand indoors. Walk up to it to design your flag; it flies on every pole at the base.',
+    `${TOPDOWN}. A flag on a short pole in a weighted brass stand, the flag left blank (drawn in by the game), 96×96, transparent background.`,
+  ),
+  comms_desk: img(
+    'comms_desk',
+    64,
+    192,
+    'Mission Command: the comms desk (telephones and radios). Walk up to it to host or join a room for co-op.',
+    `${TOPDOWN}. A long desk of field telephones, a radio set with dials and a headset, cables to a server box, 64×192, transparent background.`,
+  ),
+  editor_table: img(
+    'editor_table',
+    192,
+    128,
+    'R&D: the map table. Walk up to it to open the map editor.',
+    `${TOPDOWN}. A planning table with a big hand-drawn map, pencils, rulers and toy blocks, 192×128, transparent background.`,
+  ),
+  weapon_bench: img(
+    'weapon_bench',
+    192,
+    64,
+    'R&D: the weapon bench. Walk up to it to open the weapon lab.',
+    `${TOPDOWN}. A long gunsmith bench with a stripped rifle, tools and parts trays, 192×64, transparent background.`,
+  ),
+  arena_table: img(
+    'arena_table',
+    192,
+    128,
+    'R&D: the war-game table. Walk up to it to open the arena.',
+    `${TOPDOWN}. A sand table with two sides of little painted soldiers facing off, 192×128, transparent background.`,
+  ),
+  mannequin: img(
+    'mannequin',
+    64,
+    64,
+    'R&D: the soldier mannequin. Walk up to it to open the soldier lab.',
+    `${TOPDOWN}. A dress-maker dummy in fatigues and a helmet on a round stand, 64×64, transparent background.`,
+  ),
+  hq_logo: img(
+    'hq_logo',
+    480,
+    120,
+    'The game logo, shown above the HQ board on the landing page.',
+    'The ARMY OF ONE logo: bold stencilled military lettering, olive and gold, a lone soldier ' +
+      'silhouette worked in. 480×120, transparent background, readable small on a phone.',
+  ),
+  hq_truck: img(
+    'hq_truck',
+    96,
+    192,
+    'Mission Command: the truck you climb into to leave for a mission (faces north).',
+    `${TOPDOWN}. An olive-drab military cargo truck with an open canvas-frame bed and ` +
+      'benches, cab at the top (facing up), 96×192, transparent background.',
   ),
   sign_gun_table: img(
     'sign_gun_table',

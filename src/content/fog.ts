@@ -49,7 +49,14 @@ export const FOG_LOOK = {
 } as const;
 
 /** A building's roof from above: sheet metal with seams this far apart (world units). */
-export const ROOF_LOOK = { color: '#354050', seam: '#4b5969', edge: '#17202a', seams: 18 } as const;
+export const ROOF_LOOK = {
+  color: '#354050',
+  seam: '#4b5969',
+  edge: '#17202a',
+  seams: 18,
+  /** Roofs coming off as you step inside, and back on. */
+  liftSeconds: 0.25, // TUNE
+} as const;
 /**
  * ([D245]) A distant blast: the same sound without its highs (Hz), slower and so deeper, then
  * overdriven: the crackle that adds is what a phone's speaker can play of it.

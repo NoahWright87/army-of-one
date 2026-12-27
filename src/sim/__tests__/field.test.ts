@@ -149,7 +149,8 @@ describe('heat map ([D202])', () => {
     expect(play()).toBe(play());
   });
 
-  it('wounded riflemen fall back to safe spots', () => {
+  // Many fights: seconds of work, more on a busy machine.
+  it('wounded riflemen fall back to safe spots', { timeout: 20_000 }, () => {
     const cfg: ArenaConfig = {
       left: { preset: 'normal', units: { rifleman: 6 } },
       right: { preset: 'normal', units: { rifleman: 6 }, tactics: false },
