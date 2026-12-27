@@ -39,3 +39,28 @@ export interface InputSource {
 export interface CameraHint {
   fitRange: number;
 }
+
+/** Keep the device's full input lifecycle when an overlay temporarily blocks shots. */
+export function blockInputFire(source: InputSource, blocked: () => boolean): InputSource {
+  return {
+    read: (pos) => {
+      const input = source.read(pos);
+      return blocked() ? { ...input, fire: false } : input;
+    },
+    frame: (enabled) => source.frame?.(enabled),
+    observe: (view) => source.observe?.(view),
+    destroy: () => source.destroy(),
+    pointerWorld: () => source.pointerWorld(),
+    manualAim: () => !!source.manualAim?.(),
+    aimTarget: () => source.aimTarget?.() ?? null,
+    cameraHint: () => source.cameraHint?.() ?? null,
+    aimingThrow: () => source.aimingThrow?.() ?? null,
+    cancelThrow: () => source.cancelThrow?.(),
+    get scope() {
+      return !!source.scope;
+    },
+    get scopeOverride() {
+      return source.scopeOverride;
+    },
+  };
+}

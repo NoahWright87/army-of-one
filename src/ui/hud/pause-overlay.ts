@@ -33,6 +33,7 @@ body.aoo-touch-mode .aoo-pause .h { display: none; }
 /** A button on the card; `when` (default always) is asked each time it opens. */
 export interface PauseAction {
   label: string;
+  glyph?: Parameters<typeof controlGlyph>[0];
   run(): void;
   when?(): boolean;
   /** Leaves this page's battle: the card goes away first. */
@@ -89,6 +90,7 @@ export class PauseOverlay {
     this.actions.push(
       {
         label: str('pause.stepOut'),
+        glyph: 'stepOut',
         run: () => this.onStepOut?.(),
         when: () => this.mode === 'paused' && !!this.onStepOut,
       },
@@ -115,6 +117,22 @@ export class PauseOverlay {
     if (icon) setText(icon, menuOnly ? '☰' : '⏸');
     this.btn.setAttribute('aria-label', str(menuOnly ? 'pause.menu' : 'pause.button'));
     if (this.mode === 'menu' && !(on && menuOnly)) this.show('running');
+  }
+
+  get open(): boolean {
+    return this.mode === 'paused' || this.mode === 'menu';
+  }
+
+  gamepadAction(direction: number, confirm: boolean): void {
+    if (!this.open) return;
+    const buttons = [
+      this.resumeBtn,
+      ...this.more.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+    ];
+    const index = buttons.findIndex((button) => button === document.activeElement);
+    if (direction) buttons[(index + direction + buttons.length) % buttons.length]?.focus();
+    if (confirm)
+      (buttons.find((button) => button === document.activeElement) ?? this.resumeBtn).click();
   }
 
   /** The menu where time can't stop. */
@@ -149,6 +167,7 @@ export class PauseOverlay {
         .map((a) => {
           const b = el('button', '', a.label);
           b.type = 'button';
+          if (a.glyph) b.prepend(controlGlyph(a.glyph));
           b.addEventListener('click', () => {
             if (a.leaves) this.show('running');
             a.run();

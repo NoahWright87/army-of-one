@@ -1,3 +1,5 @@
+import { GamepadCursor } from '../gamepad-cursor';
+import type { Vec2 } from '../../sim/core/vec';
 import { controlGlyph } from '../control-glyph';
 /**
  * The respawn screen ([E5]): a DOM/SVG overlay, independent of Phaser and of the sim. It shows the
@@ -142,6 +144,8 @@ export class RespawnScreen {
   private readonly deployBtn = el('button', 'rs-deploy');
   /** (PHASE12-c) One role button beside DEPLOY; it opens the role menu. */
   private readonly roleBtn = el('button', 'rs-role-btn');
+  private readonly cursor = new GamepadCursor();
+  private previousGamepadView: TimeView | null = null;
   private readonly roleMenu = el('div', 'rs-role-menu');
   private readonly roleMoneyEl = el('div');
   private readonly roleGridEl = el('div', 'rs-rm-grid');
@@ -337,14 +341,17 @@ export class RespawnScreen {
 
     main.append(tl, this.mapPanel.root, dbar);
     this.roleMenu.append(this.roleMoneyEl, this.roleGridEl, this.roleCard.root);
-    this.root.append(main, this.roleMenu);
+    this.root.append(main, this.roleMenu, this.cursor.root);
+    this.roleCard.root.querySelector('.rs-more')?.prepend(controlGlyph('swap'));
   }
 
   gamepadSelect(direction: 1 | -1): void {
+    this.cursor.hide();
     this.select(cycleSelection(this.props.options, this.selected, direction));
   }
 
   gamepadRole(direction: 1 | -1): void {
+    this.cursor.hide();
     const option = this.selectedOption();
     if (!this.props.onRole || option?.kind !== 'new') return;
     const roles = pickerRoster(this.props.roles);
@@ -364,7 +371,52 @@ export class RespawnScreen {
   }
 
   gamepadConfirm(): void {
+    if (this.cursor.visible) {
+      const marker = this.cursor.target('.rs-map [data-select], .rs-tl-scroll [data-select]');
+      const key = marker?.getAttribute('data-select') as OptionKey | null | undefined;
+      if (key && findOption(this.props.options, key)) {
+        this.select(key);
+        this.cursor.hide();
+      }
+      return;
+    }
     this.deploy();
+  }
+
+  gamepadMotion(cursor: Vec2, camera: Vec2, scrub: number, seconds: number): void {
+    this.cursor.move(cursor, seconds);
+    const pan = (camera.x + scrub * 2) * seconds;
+    if (camera.y) this.scroller.scrollTop += camera.y * seconds * 500;
+    if (!this.view || !pan) return;
+    this.view = panBy(this.view, -pan * this.view.width, this.domain);
+    this.fitted = isFitted(this.view, this.domain);
+    this.scheduleRender();
+  }
+
+  gamepadZoom(): void {
+    if (!this.view) return;
+    if (this.previousGamepadView) {
+      this.view = clampView(this.previousGamepadView, this.domain);
+      this.previousGamepadView = null;
+      this.fitted = isFitted(this.view, this.domain);
+      this.scheduleRender();
+    } else if (isFitted(this.view, this.domain)) {
+      this.previousGamepadView = this.view;
+      this.zoomBy(1.6);
+    } else {
+      this.previousGamepadView = this.view;
+      this.fitAll();
+    }
+  }
+
+  gamepadDetails(): void {
+    if (this.roleMenu.hidden) this.toggleRoleMenu(true);
+    this.roleCard.root.querySelector<HTMLButtonElement>('.rs-more')?.click();
+  }
+
+  gamepadBack(): void {
+    if (this.cursor.visible) this.cursor.hide();
+    else this.toggleRoleMenu(false);
   }
 
   // ---------- Input ----------
@@ -783,7 +835,7 @@ export class RespawnScreen {
     this.roleBtn.innerHTML =
       roleIconSvg(roleId, 28) +
       (locked ? `<span class="lock">🔒</span>` : m ? `<span class="p">${esc(m.price)}</span>` : '');
-    if (!locked) this.roleBtn.append(controlGlyph('frag'), controlGlyph('molotov'));
+    if (!locked) this.roleBtn.append(controlGlyph('hold'), controlGlyph('ready'));
     if (locked) this.toggleRoleMenu(false);
     if (this.roleMenu.hidden) return;
     const avail = o ? optionMoney(o, this.props) : null;

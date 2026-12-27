@@ -1,3 +1,5 @@
+import { GamepadCursor } from '../gamepad-cursor';
+import type { Vec2 } from '../../sim/core/vec';
 import { controlGlyph } from '../control-glyph';
 /**
  * (PHASE19) The respawn controls over the battlefield. The battle scene is in respawn mode
@@ -82,6 +84,7 @@ const CSS = `
 .aoo-iw .bar button.on { border-color: #ffd34d; color: #ffd34d; }
 .aoo-iw .scrub { position: relative; flex: 1; height: 32px; cursor: pointer; touch-action: none; min-width: 120px; margin: 0 14px; }
 .aoo-iw .bar { padding-top: 38px; }
+.aoo-iw .pad-camera { position: absolute; left: 8px; top: 6px; font-size: 11px; pointer-events: none; }
 .aoo-iw .scrub .track { position: absolute; left: 0; right: 0; top: 14px; height: 4px; background: #39424c; border-radius: 2px; }
 .aoo-iw .scrub .fill { position: absolute; left: 0; top: 14px; height: 4px; background: #c8d0d8; border-radius: 2px; }
 .aoo-iw .scrub .unknown { position: absolute; top: 12px; height: 8px; right: 0;
@@ -170,6 +173,7 @@ export class InWorldRespawn {
   private readonly playBtn = el('button', '', '▶');
   private readonly fastBtn = el('button', '', '▶▶');
   private controls: TimeControls | null = null;
+  private readonly cursor = new GamepadCursor();
   private stops: Stop[] = [];
   private chevList: Chevron[] = [];
   private current: string | null = null;
@@ -194,7 +198,14 @@ export class InWorldRespawn {
     const top = el('div', 'top');
     top.append(this.money, this.clock, this.partyStatus);
     this.teammate.hidden = true;
-    this.root.append(el('div', 'vignette'), this.spots, top, this.cardLayer, this.buildBar());
+    this.root.append(
+      el('div', 'vignette'),
+      this.spots,
+      top,
+      this.cardLayer,
+      this.buildBar(),
+      this.cursor.root,
+    );
     if (opts.back) {
       const b = el('button', 'back', opts.back.label);
       b.onclick = () => opts.back?.run();
@@ -242,6 +253,7 @@ export class InWorldRespawn {
   /** Fades out (the deploy's glide plays without the controls). */
   fadeOut(): void {
     this.root.classList.remove('on');
+    this.cursor.hide();
     this.root.style.pointerEvents = 'none';
   }
 
@@ -268,24 +280,64 @@ export class InWorldRespawn {
   }
 
   gamepadSelect(direction: 1 | -1): void {
-    if (this.root.classList.contains('on')) this.jump(direction);
+    const c = this.controls;
+    if (!c || !this.root.classList.contains('on')) return;
+    this.cursor.hide();
+    const choices = this.stops.filter((stop) => stop.option);
+    const cur = choices.find((stop) => stop.key === this.current);
+    const next =
+      stepStop(choices, cur?.tick ?? Math.round(c.tick), direction, this.current) ??
+      choices.at(direction === 1 ? 0 : -1);
+    if (next) this.goTo(next);
   }
 
   gamepadConfirm(): void {
     if (!this.root.classList.contains('on')) return;
+    if (this.cursor.visible) {
+      const marker = this.cursor.target('.aoo-iw .spot') as HTMLButtonElement | null;
+      if (marker) {
+        marker.click();
+        this.cursor.hide();
+      }
+      return;
+    }
     if (this.open) this.cardLayer.querySelector<HTMLButtonElement>('.go')?.click();
     else this.quickSelect();
   }
 
   gamepadRole(direction: 1 | -1): void {
+    if (!this.root.classList.contains('on')) return;
+    this.cursor.hide();
     const roles = [...this.cardLayer.querySelectorAll<HTMLButtonElement>('.roles [data-role]')];
-    if (!roles.length || !this.root.classList.contains('on')) return;
+    if (!roles.length) return;
     const current = roles.findIndex((role) => role.classList.contains('on'));
     roles[(Math.max(0, current) + direction + roles.length) % roles.length]?.click();
   }
 
+  gamepadMotion(cursor: Vec2, camera: Vec2, scrub: number, seconds: number): void {
+    const c = this.controls;
+    if (!c || !this.root.classList.contains('on')) return;
+    this.cursor.move(cursor, seconds);
+    if (camera.x || camera.y) c.pan?.(camera.x * seconds * 0.8, camera.y * seconds * 0.8);
+    if (scrub) {
+      this.current = this.pauseAt = null;
+      c.setRate(0);
+      c.scrubTo(c.tick + scrub * seconds * TICKS_PER_SECOND * FAST);
+    }
+  }
+
+  gamepadZoom(): void {
+    if (this.root.classList.contains('on')) this.controls?.toggleOverview?.();
+  }
+
+  gamepadDetails(): void {
+    if (!this.open) this.quickSelect();
+    this.cardLayer.querySelector<HTMLButtonElement>('.rs-more')?.click();
+  }
+
   gamepadBack(): void {
-    this.closeCard();
+    if (this.cursor.visible) this.cursor.hide();
+    else this.closeCard();
   }
 
   // ---------- setup ----------
@@ -302,6 +354,21 @@ export class InWorldRespawn {
 
   private buildBar(): HTMLElement {
     const bar = el('div', 'bar');
+    const camera = el('span', 'aoo-pad-text pad-camera');
+    camera.append(
+      controlGlyph('move'),
+      ' ',
+      str('gamepad.cursor'),
+      '  ',
+      controlGlyph('aim'),
+      ' ',
+      str('gamepad.pan'),
+      '  ',
+      controlGlyph('scope'),
+      ' ',
+      str('gamepad.zoom'),
+    );
+    bar.append(camera);
     const btn = (label: string, aria: Parameters<typeof str>[0], fn: () => void) => {
       const b = el('button', '', label);
       b.setAttribute('aria-label', str(aria));
@@ -310,15 +377,17 @@ export class InWorldRespawn {
       return b;
     };
     const prev = btn('|◀', 'inworld.prev', () => this.jump(-1));
-    prev.prepend(controlGlyph('hold'));
+    prev.prepend(controlGlyph('frag'));
     const back = btn('◀◀', 'inworld.back', () => this.nudge(-BACK_TICKS));
+    back.prepend(controlGlyph('fineAim'));
+    this.fastBtn.prepend(controlGlyph('fire'));
     this.playBtn.setAttribute('aria-label', str('results.playPause'));
     this.playBtn.onclick = () => this.togglePlay();
     this.fastBtn.setAttribute('aria-label', str('inworld.fast'));
     this.fastBtn.title = str('inworld.fast');
     this.fastBtn.onclick = () => this.toggleFast();
     const next = btn('▶|', 'inworld.next', () => this.jump(1));
-    next.prepend(controlGlyph('ready'));
+    next.prepend(controlGlyph('molotov'));
     this.scrub.append(
       el('div', 'track'),
       this.fill,
@@ -707,6 +776,7 @@ export class InWorldRespawn {
     const wrap = el('div', 'roles');
     const card = createRoleCard();
     const info = el('div', 'rolecard');
+    card.root.querySelector('.rs-more')?.prepend(controlGlyph('swap'));
     info.append(card.root);
     const money = new Map(roleMoney(o, this.props).map((m) => [m.roleId, m]));
     const buttons: [RoleId, HTMLButtonElement][] = [];
@@ -747,7 +817,7 @@ export class InWorldRespawn {
     }
     const both = el('div', 'rolepick');
     const roleHints = el('span', 'aoo-pad-text');
-    roleHints.append(controlGlyph('frag'), controlGlyph('molotov'));
+    roleHints.append(controlGlyph('hold'), controlGlyph('ready'));
     both.append(roleHints, wrap, info);
     refresh(blockOf(shown));
     return both;

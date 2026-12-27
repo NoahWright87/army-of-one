@@ -23,6 +23,8 @@ export interface TimeControls {
   /** Glides the camera to a world point (and zoom). */
   focus(x: number, y: number, zoom?: number): void;
   /** A world point in page CSS px. */
+  pan?(x: number, y: number): void;
+  toggleOverview?(): void;
   worldToScreen(x: number, y: number): { x: number; y: number };
   /** The world as shown now. */
   readonly currentView: WorldView;

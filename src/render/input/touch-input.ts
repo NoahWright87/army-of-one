@@ -89,6 +89,7 @@ export class TouchInput implements InputSource {
 
   /** (PHASE12-d) Aiming by hand (a finger on the field): auto-aim yields. */
   manualAim(): boolean {
+    if (this.scoped) return true;
     if (this.opts.twin) return this.manual;
     return this.controls.tap !== null;
   }
@@ -122,8 +123,43 @@ export class TouchInput implements InputSource {
   }
 
   read(soldierPos: Vec2): SoldierInput {
-    if (this.opts.twin) return this.readTwin(soldierPos);
     const c = this.controls;
+    const live = this.liveSoldier();
+    let stance = this.tappedStance();
+    // The scope toggle: settle (prone / set up) on the way in; stand on the
+    // way out so the normal controls work again.
+    if (c.scopeLatch.consume() && live) {
+      const lo = live.loadout;
+      this.scoped = !this.scoped;
+      if (this.scoped) {
+        if (lo?.stance === 'standing' || lo?.stance === 'sprinting') stance = true;
+        this.reticle = this.pointerWorld() ?? { x: soldierPos.x, y: soldierPos.y - 220 };
+      } else if (
+        lo &&
+        (lo.stance === 'prone' || lo.stance === 'deployed' || lo.stance === 'braced')
+      ) {
+        stance = true;
+      }
+      c.setScopeMode(this.scoped);
+    }
+    if (this.scoped) {
+      const d = c.consumeScopeDrag();
+      const k = this.pxToWorld() * TWIN.scopeDragGain;
+      const r = this.reticle ?? { x: soldierPos.x, y: soldierPos.y - 220 };
+      this.reticle = dragReticle(r, soldierPos, { x: d.x * k, y: d.y * k }, this.scopeRange());
+      this.aim = Math.atan2(this.reticle.y - soldierPos.y, this.reticle.x - soldierPos.x);
+      this.aimDistance = Math.hypot(this.reticle.x - soldierPos.x, this.reticle.y - soldierPos.y);
+      this.lastPos = soldierPos;
+      return {
+        move: { x: 0, y: 0 },
+        aim: this.aim,
+        aimDistance: this.aimDistance,
+        fire: c.scopeTapLatch.consume(),
+        interact: false,
+        ...(stance ? { stance: true } : {}),
+      };
+    }
+    if (this.opts.twin) return this.readTwin(soldierPos, stance);
     const move = this.walk();
     this.lastPos = soldierPos;
     const a = c.aim;
@@ -152,87 +188,55 @@ export class TouchInput implements InputSource {
       fire: c.fireHeld || aLen >= AIM_FIRE,
       interact: false,
       ...(c.sprintHeld ? { sprint: true } : {}),
-      ...(this.tappedStance() ? { stance: true } : {}),
+      ...(stance ? { stance: true } : {}),
     };
   }
 
   /** (#79) The twin-stick scheme. */
-  private readTwin(me: Vec2): SoldierInput {
+  private readTwin(me: Vec2, stance: boolean): SoldierInput {
     const c = this.controls;
     this.lastPos = me;
     const live = this.liveSoldier();
     const tuning = this.opts.tuning;
-    let stance = this.tappedStance();
-    // The scope toggle: settle (prone / set up) on the way in; stand on the
-    // way out so the normal controls work again.
-    if (c.scopeLatch.consume() && live) {
-      const lo = live.loadout;
-      this.scoped = !this.scoped;
-      if (this.scoped) {
-        if (lo?.stance === 'standing' || lo?.stance === 'sprinting') stance = true;
-        this.reticle = this.pointerWorld() ?? { x: me.x, y: me.y - 220 };
-      } else if (
-        lo &&
-        (lo.stance === 'prone' || lo.stance === 'deployed' || lo.stance === 'braced')
-      ) {
-        stance = true;
-      }
-      c.setScopeMode(this.scoped);
-    }
     let fire: boolean;
     let gear: 'frag' | 'molotov' | undefined;
-    let aimingThrow = false;
-    let move = this.walk();
-    let sprint = c.sprintHeld;
+    const move = this.walk();
+    const sprint = c.sprintHeld;
     this.manual = false;
-    if (this.scoped) {
-      // Drag the field: the reticle moves; tap: fire at it. No walking.
-      this.manual = true;
-      move = { x: 0, y: 0 };
-      sprint = false;
-      const d = c.consumeScopeDrag();
-      const k = this.pxToWorld() * TWIN.scopeDragGain;
-      const r = this.reticle ?? { x: me.x, y: me.y - 220 };
-      this.reticle = dragReticle(r, me, { x: d.x * k, y: d.y * k }, this.scopeRange());
-      this.aim = Math.atan2(this.reticle.y - me.y, this.reticle.x - me.x);
-      this.aimDistance = Math.max(30, Math.hypot(this.reticle.x - me.x, this.reticle.y - me.y));
-      fire = c.scopeTapLatch.consume();
-    } else {
-      const a = c.aim;
-      const len = a ? Math.hypot(a.x, a.y) : 0;
-      const ring = aimRing(len);
-      const reach = live ? autoAimRange(tuning, live.roleId, live.gun) : 520;
-      if (a && ring !== 'none') {
-        this.aim = Math.atan2(a.y, a.x);
-        this.aimDistance = Math.max(60, len * reach * TWIN.aimReachShare);
-      } else if (!a && Math.hypot(move.x, move.y) > 0.3) {
-        this.aim = Math.atan2(move.y, move.x);
-        this.aimDistance = DEFAULT_AIM_DISTANCE;
+    const a = c.aim;
+    const len = a ? Math.hypot(a.x, a.y) : 0;
+    const ring = aimRing(len);
+    const reach = live ? autoAimRange(tuning, live.roleId, live.gun) : 520;
+    if (a && ring !== 'none') {
+      this.aim = Math.atan2(a.y, a.x);
+      this.aimDistance = Math.max(60, len * reach * TWIN.aimReachShare);
+    } else if (!a && Math.hypot(move.x, move.y) > 0.3) {
+      this.aim = Math.atan2(move.y, move.x);
+      this.aimDistance = DEFAULT_AIM_DISTANCE;
+    }
+    // Only a push past the dead centre aims by hand: a tap keeps auto-aim's target.
+    if (a && ring !== 'none') this.manual = true;
+    fire = ring === 'outer';
+    c.setAimFiring(fire);
+    // A tap on the aim stick: one shot (automatic guns: a burst), auto-aim picks the target.
+    // Another tap mid-burst adds a burst, so quick taps keep the gun going.
+    if (c.aimTapLatch.consume()) this.burstLeft += this.tapBurstTicks(live?.gun);
+    if (this.burstLeft > 0) {
+      this.burstLeft--;
+      if (!a || ring === 'none') {
+        fire = true;
+        this.manual = false;
       }
-      // Only a push past the dead centre aims by hand: a tap keeps auto-aim's target.
-      if (a && ring !== 'none') this.manual = true;
-      fire = ring === 'outer';
-      c.setAimFiring(fire);
-      // A tap on the aim stick: one shot (automatic guns: a burst), auto-aim picks the target.
-      // Another tap mid-burst adds a burst, so quick taps keep the gun going.
-      if (c.aimTapLatch.consume()) this.burstLeft += this.tapBurstTicks(live?.gun);
-      if (this.burstLeft > 0) {
-        this.burstLeft--;
-        if (!a || ring === 'none') {
-          fire = true;
-          this.manual = false;
-        }
-      }
-      const thrown = this.throwing(me, live?.roleId);
-      aimingThrow = !!thrown && !thrown.fire;
-      if (thrown) {
-        if (thrown.def.gear) gear = thrown.fire ? thrown.def.gear : undefined;
-        else fire = fire || thrown.fire;
-        if (thrown.offset) {
-          this.manual = true;
-          this.aim = Math.atan2(thrown.offset.y, thrown.offset.x);
-          this.aimDistance = Math.max(30, Math.hypot(thrown.offset.x, thrown.offset.y));
-        }
+    }
+    const thrown = this.throwing(me, live?.roleId);
+    const aimingThrow = !!thrown && !thrown.fire;
+    if (thrown) {
+      if (thrown.def.gear) gear = thrown.fire ? thrown.def.gear : undefined;
+      else fire = fire || thrown.fire;
+      if (thrown.offset) {
+        this.manual = true;
+        this.aim = Math.atan2(thrown.offset.y, thrown.offset.x);
+        this.aimDistance = Math.max(30, Math.hypot(thrown.offset.x, thrown.offset.y));
       }
     }
     // Sprinting and firing: the most recent wins.
@@ -346,6 +350,7 @@ export class TouchInput implements InputSource {
             ? 'cover'
             : null,
     );
+    this.observeScope(live);
     if (this.opts.twin) {
       this.observeTwin(live);
       return;
@@ -370,15 +375,19 @@ export class TouchInput implements InputSource {
       const left = t.gear ? lo?.[t.gear] : lo?.weapon === t.weapon ? lo.cooldown : undefined;
       c.setThrowCooldown(t.id, left ? throwCooldown(left) : 0);
     }
+  }
+
+  private observeScope(live: ReturnType<TouchInput['liveSoldier']>): void {
     // The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob.
+    const role = live?.alive ? live.roleId : undefined;
     const precise =
       !!role &&
       PRECISION_ROLES.includes(baseRole(role)) &&
       (baseRole(role) !== 'sniper' || live?.loadout?.weapon === 'sniper');
-    c.setScopeAvailable(precise);
+    this.controls.setScopeAvailable(precise);
     if (!precise && this.scoped) {
       this.scoped = false;
-      c.setScopeMode(false);
+      this.controls.setScopeMode(false);
     }
   }
 

@@ -4,6 +4,7 @@ import { IDLE_INPUT } from '../../sim/entities/soldier';
 import type { WorldView } from '../../sim/view';
 import { GamepadInput } from './gamepad-input';
 import { PAD, stick, type GamepadControls } from './gamepad';
+import { blockInputFire, type InputSource } from './input-source';
 
 function setup() {
   const origin = { x: 0, y: 0 };
@@ -24,11 +25,16 @@ function setup() {
     DEFAULT_TUNING,
     'S1',
   );
-  function frame(buttons: readonly number[], aim = origin, enabled = true) {
+  function frame(
+    buttons: readonly number[],
+    aim = origin,
+    enabled = true,
+    source: InputSource = input,
+  ) {
     previous = held;
     held = buttons;
     pad.aim = aim;
-    input.frame(enabled);
+    source.frame?.(enabled);
   }
   function soldier(roleId: string, weapon: string, stance = 'standing') {
     input.observe({
@@ -75,6 +81,7 @@ describe('gamepad controls', () => {
     frame([button], { x: -0.75, y: 0 });
     expect(read()).toMatchObject({ fire: false, aim: Math.PI });
     expect(input.cameraHint()).not.toBeNull();
+    expect(input.aimingThrow()).toBe(weapon);
     frame([]);
     expect(read()).toMatchObject({ fire: true, aim: Math.PI });
     expect(read().fire).toBe(false);
@@ -100,5 +107,65 @@ describe('gamepad controls', () => {
     frame([PAD.rs]);
     expect(read().stance).toBe(true);
     expect(input.scope).toBe(false);
+  });
+});
+
+it('faces with movement until the right stick takes over', () => {
+  const { frame, pad, read } = setup();
+  pad.move = { x: -1, y: 0 };
+  frame([]);
+  expect(read().aim).toBeCloseTo(Math.PI);
+  frame([], { x: 0, y: -1 });
+  expect(read().aim).toBeCloseTo(-Math.PI / 2);
+  frame([]);
+  expect(read().aim).toBeCloseTo(Math.PI);
+});
+
+it('sprints after L3 is released and clears on near-neutral movement', () => {
+  const { frame, pad, read } = setup();
+  pad.move = { x: 1, y: 0 };
+  frame([PAD.ls]);
+  expect(read().sprint).toBe(true);
+  frame([]);
+  expect(read().sprint).toBe(true);
+  pad.move = { x: 0.12, y: 0 };
+  frame([]);
+  expect(read().sprint).toBe(false);
+  pad.move = { x: 1, y: 0 };
+  frame([]);
+  expect(read().sprint).toBe(false);
+});
+
+it('moves the scope cursor relative to its existing aim, and L2 moves it more slowly', () => {
+  const { input, pad, soldier, frame, read } = setup();
+  soldier('sniper', 'sniper');
+  frame([], { x: 1, y: 0 });
+  read();
+  frame([PAD.rs]);
+  read();
+  pad.move = { x: 1, y: 0 };
+  const before = input.pointerWorld()!;
+  frame([], { x: 0, y: 1 });
+  expect(read().move).toEqual({ x: 0, y: 0 });
+  const after = input.pointerWorld()!;
+  frame([PAD.lt], { x: 0, y: 1 });
+  read();
+  const fine = input.pointerWorld()!;
+  expect(after.x).toBeGreaterThan(0);
+  expect(after.y - before.y).toBeGreaterThan(fine.y - after.y);
+  expect(fine.y).toBeGreaterThan(after.y);
+});
+
+it('keeps frame sampling and the throw preview through the HQ sign wrapper', () => {
+  const { input, frame, soldier } = setup();
+  const wrapped = blockInputFire(input, () => false);
+  soldier('grenadier', 'grenade');
+  frame([PAD.lb, PAD.x, PAD.b, PAD.up], { x: 1, y: 0 }, true, wrapped);
+  expect(wrapped.aimingThrow?.()).toBe('grenade');
+  expect(wrapped.read({ x: 0, y: 0 })).toMatchObject({
+    reload: true,
+    stance: true,
+    emote: 'countdown',
+    aim: 0,
   });
 });

@@ -62,6 +62,8 @@ body.aoo-touch-mode .aoo-loadout .key { display: none; }
   color: #fff; text-shadow: 0 1px 3px #000; font: 700 12px/1.7 system-ui; }
 body.aoo-gamepad .aoo-loadout .pad-help { display: grid; }
 body.aoo-gamepad .aoo-loadout .aoo-scope { display: none; }
+.aoo-loadout .pad-scope { padding: 5px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.aoo-loadout .pad-scope[hidden] { display: none; }
 /* A narrow phone: tighter, clear of the chat bubble in the middle. */
 @media (max-width: 520px) {
   .aoo-loadout .arms { gap: 4px; }
@@ -108,7 +110,7 @@ export class LoadoutHud {
   private readonly otherWp = el('div', 'wp');
   private readonly otherKey = el('span', 'key');
   private readonly weaponKey = el('span', 'key');
-  private readonly scopeHint = el('span');
+  private readonly scopeHint = el('span', 'aoo-pad-text pad-scope');
   private readonly thrown = (['frag', 'molotov'] as const).map((gear) => ({
     gear,
     box: el('div', 'thrown'),
@@ -156,13 +158,15 @@ export class LoadoutHud {
       node.append(controlGlyph(action), ' ', label);
       return node;
     };
-    this.scopeHint.append(hint('scope', str('touch.scope')));
+    this.scopeHint.title = str('touch.scope');
+    this.scopeHint.append('👁️ ', controlGlyph('scope'));
+    this.arms.prepend(this.scopeHint);
     help.append(
       hint('move', str('gamepad.move')),
       hint('aim', str('gamepad.aim')),
       hint('fire', str('gamepad.fire')),
       hint('sprint', str('gamepad.sprint')),
-      this.scopeHint,
+      hint('fineAim', str('gamepad.fineAim')),
     );
     this.root.append(this.me, this.arms, help);
     this.root.hidden = true;

@@ -9,7 +9,9 @@ export const PAD = {
   y: 3,
   lb: 4,
   rb: 5,
+  lt: 6,
   rt: 7,
+  select: 8,
   menu: 9,
   ls: 10,
   rs: 11,
@@ -32,6 +34,8 @@ export const PAD_LABEL = {
   aim: 'RS',
   fire: 'RT',
   pause: '☰',
+  stepOut: 'Select',
+  fineAim: 'LT',
   callouts: '↓',
   countdown: '↑',
   ready: '→',
@@ -54,6 +58,24 @@ export class GamepadControls extends EventTarget {
   private buttons: readonly boolean[] = [];
   private previous: readonly boolean[] = [];
   private samePad = false;
+  private menuDirection = 0;
+  private nextMenuMove = 0;
+
+  /** One navigation step, then repeat while the stick or D-pad stays deflected. */
+  navigate(now: number): -1 | 0 | 1 {
+    const axis = Math.abs(this.move.y) >= Math.abs(this.move.x) ? this.move.y : this.move.x;
+    const direction =
+      this.held(PAD.up) || this.held(PAD.left) || axis < -0.5
+        ? -1
+        : this.held(PAD.down) || this.held(PAD.right) || axis > 0.5
+          ? 1
+          : 0;
+    const changed = direction !== this.menuDirection;
+    this.menuDirection = direction;
+    if (!direction || (!changed && now < this.nextMenuMove)) return 0;
+    this.nextMenuMove = now + (changed ? 360 : 120);
+    return direction;
+  }
 
   constructor() {
     super();

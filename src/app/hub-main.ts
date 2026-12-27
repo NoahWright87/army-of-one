@@ -32,8 +32,8 @@ import { cloneWorldText } from '../content/world-text';
 import { campaignLoadouts, loadoutsOpen, type CampaignState } from '../gen/campaign';
 import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
 import { formatBattleTime } from '../sim/core/time';
-import type { SoldierView, WorldView } from '../sim/view';
-import type { InputSource } from '../render/input/input-source';
+import type { SoldierView } from '../sim/view';
+import { blockInputFire, type InputSource } from '../render/input/input-source';
 import { DEPTH } from '../render/depth';
 import { loadWorldTextFonts } from '../render/worldtext/fonts';
 import type { BattleSession } from '../render/phaser/services';
@@ -452,22 +452,11 @@ export function startHub(deps: HubDeps): void {
           }
         : driver,
       // No firing while pressing a sign's button (the game hears clicks anywhere on the page).
-      makeInput: (scene: Phaser.Scene) => {
-        const base = deps.makeInput(scene, driver.liveId);
-        return {
-          ...base,
-          read: (pos) => {
-            const input = base.read(pos);
-            return signs?.blocksFire() || lab?.blocksFire() ? { ...input, fire: false } : input;
-          },
-          frame: (enabled) => base.frame?.(enabled),
-          pointerWorld: () => base.pointerWorld(),
-          destroy: () => base.destroy(),
-          ...(base.observe ? { observe: (v: WorldView) => base.observe!(v) } : {}),
-          ...(base.manualAim ? { manualAim: () => base.manualAim!() } : {}),
-          ...(base.aimTarget ? { aimTarget: () => base.aimTarget!() } : {}),
-        };
-      },
+      makeInput: (scene: Phaser.Scene) =>
+        blockInputFire(
+          deps.makeInput(scene, driver.liveId),
+          () => !!(signs?.blocksFire() || lab?.blocksFire()),
+        ),
       holdLookAhead: () => signs?.anyOpen() ?? false,
       cameraFrame: () => {
         const live = driver.view().soldiers.find((s) => s.id === driver.liveId);

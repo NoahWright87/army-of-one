@@ -201,6 +201,10 @@ export const STRINGS = {
   'gamepad.aim': 'Aim',
   'gamepad.fire': 'Fire',
   'gamepad.sprint': 'Sprint',
+  'gamepad.fineAim': 'Fine aim',
+  'gamepad.cursor': 'Cursor',
+  'gamepad.pan': 'Pan',
+  'gamepad.zoom': 'Zoom',
   'gamepad.redeploy': 'Redeploy',
   'gamepad.redeployAt': 'Redeploy at {spawn} ({time})',
 

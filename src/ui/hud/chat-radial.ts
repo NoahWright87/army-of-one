@@ -117,6 +117,10 @@ export class ChatRadial {
     window.addEventListener('blur', () => this.close());
   }
 
+  dismissCallouts(): void {
+    if (this.open) this.close();
+  }
+
   toggleCallouts(): void {
     if (!this.root.hidden) this.bubble.click();
   }

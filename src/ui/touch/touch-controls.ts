@@ -459,7 +459,7 @@ export class TouchControls {
   private bindStick(zone: HTMLDivElement, side: Side): void {
     zone.addEventListener('pointerdown', (e) => {
       // (#79) Scope mode: any finger on the field drags the reticle; a tap fires.
-      if (this.twinOn && this.scopeOn) {
+      if (this.scopeOn) {
         e.preventDefault();
         if (this.scopePointer) return;
         zone.setPointerCapture?.(e.pointerId);

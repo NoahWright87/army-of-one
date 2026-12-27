@@ -303,7 +303,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** (PHASE24, [D181]) Leaves the live soldier alive; unpauses straight away (no countdown). */
-  private stepOut(): void {
+  stepOut(): void {
     if (this.session.sharedClock || this.rs || this.session.driver?.ended) return;
     if (!this.services.commands.stepOut?.()) return;
     if (this.pauseModel.paused) {
@@ -398,7 +398,9 @@ export class BattleScene extends Phaser.Scene {
     let deltaMs = this.firstFrame ? 0 : rawDelta;
     if (!this.firstFrame) this.trackFrame(rawDelta);
     this.firstFrame = false;
-    this.source.frame?.(!this.rs && !this.pauseModel.holding && !document.hidden);
+    this.source.frame?.(
+      !this.rs && !this.pauseModel.holding && !this.services.pauseUi?.open && !document.hidden,
+    );
     if (this.rs) {
       this.updateRespawn(time, deltaMs);
       return;
@@ -695,6 +697,7 @@ export class BattleScene extends Phaser.Scene {
     const baseZoom = () => this.baseZoom || 1;
     const camera = () => this.cameras.main;
     const toScreen = (x: number, y: number) => this.worldToScreen(x, y);
+    let previousZoom: number | null = null;
     return {
       get tick() {
         return rs.clock.tick;
@@ -721,6 +724,19 @@ export class BattleScene extends Phaser.Scene {
       scrubTo: (t) => rs.clock.set(t),
       focus: (x, y, zoom) => {
         rs.goal = { x, y, zoom: zoom ?? Math.max(rs.goal.zoom, baseZoom()) };
+      },
+      pan: (x, y) => {
+        rs.goal.x += x * camera().worldView.width;
+        rs.goal.y += y * camera().worldView.height;
+      },
+      toggleOverview: () => {
+        if (previousZoom !== null) {
+          rs.goal.zoom = previousZoom;
+          previousZoom = null;
+        } else {
+          previousZoom = rs.goal.zoom;
+          rs.goal.zoom = this.zoomLimits().min;
+        }
       },
       worldToScreen: toScreen,
       get currentView() {

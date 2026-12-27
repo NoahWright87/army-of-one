@@ -1009,10 +1009,15 @@ runtimeContext(
     game.sound?.stopAll();
   },
 );
-let handleGamepadMenu: () => boolean = () => false;
+let handleGamepadMenu: (seconds: number) => boolean = () => false;
+let lastGamepadPoll = performance.now();
 const pollGamepad = () => {
+  const now = performance.now();
+  const seconds = Math.min(0.05, (now - lastGamepadPoll) / 1000);
+  lastGamepadPoll = now;
   gamepad.poll();
-  if (!gamepad.active || panel.visible || handleGamepadMenu()) return;
+  if (!gamepad.active || panel.visible) return;
+  if (handleGamepadMenu(seconds)) return;
   const screen = uiRoot.querySelector<HTMLElement>('.aoo-screen:not([hidden])');
   if (screen) {
     const buttons = [
@@ -1029,10 +1034,16 @@ const pollGamepad = () => {
     return;
   }
   if (!game.scene.isActive('battle')) return;
-  if (gamepad.pressed(PAD.down)) chat.toggleCallouts();
   const battle = game.scene.getScene('battle') as BattleScene;
-  if (gamepad.pressed(PAD.menu) || (battle.manuallyPaused && gamepad.pressed(PAD.a))) {
-    battle.togglePause();
+  if (gamepad.pressed(PAD.select)) {
+    battle.stepOut();
+    return;
+  }
+  if (gamepad.pressed(PAD.menu)) battle.togglePause();
+  else if (pauseUi.open) pauseUi.gamepadAction(gamepad.navigate(now), gamepad.pressed(PAD.a));
+  else if (gamepad.pressed(PAD.down)) chat.toggleCallouts();
+  else if ([PAD.up, PAD.left, PAD.right].some((button) => gamepad.pressed(button))) {
+    chat.dismissCallouts();
   }
 };
 game.events.on(Phaser.Core.Events.PRE_STEP, pollGamepad);
@@ -2116,23 +2127,40 @@ async function startGame(): Promise<void> {
     void controller.quickRedeploy();
   };
 
-  handleGamepadMenu = () => {
+  handleGamepadMenu = (seconds) => {
     const previous = gamepad.pressed(PAD.left) || gamepad.pressed(PAD.up);
     const next = gamepad.pressed(PAD.right) || gamepad.pressed(PAD.down);
     const confirm = gamepad.pressed(PAD.a);
     const back = gamepad.pressed(PAD.b);
-    const roleStep = gamepad.pressed(PAD.lb) ? -1 : gamepad.pressed(PAD.rb) ? 1 : 0;
+    const spawnStep = gamepad.pressed(PAD.lb) ? -1 : gamepad.pressed(PAD.rb) ? 1 : 0;
     if (inWorld) {
-      if (previous || next) inWorld.gamepadSelect(next ? 1 : -1);
-      if (roleStep) inWorld.gamepadRole(roleStep);
+      if (spawnStep) inWorld.gamepadSelect(spawnStep);
+      if (previous || next) inWorld.gamepadRole(next ? 1 : -1);
+      inWorld.gamepadMotion(
+        gamepad.move,
+        gamepad.aim,
+        Number(gamepad.held(PAD.rt)) - Number(gamepad.held(PAD.lt)),
+        seconds,
+      );
+      if (gamepad.pressed(PAD.rs)) inWorld.gamepadZoom();
+      if (gamepad.pressed(PAD.y)) inWorld.gamepadDetails();
       if (confirm) inWorld.gamepadConfirm();
       if (back) inWorld.gamepadBack();
       return true;
     }
     if (respawn) {
-      if (previous || next) respawn.gamepadSelect(next ? 1 : -1);
-      if (roleStep) respawn.gamepadRole(roleStep);
+      if (spawnStep) respawn.gamepadSelect(spawnStep);
+      if (previous || next) respawn.gamepadRole(next ? 1 : -1);
+      respawn.gamepadMotion(
+        gamepad.move,
+        gamepad.aim,
+        Number(gamepad.held(PAD.rt)) - Number(gamepad.held(PAD.lt)),
+        seconds,
+      );
+      if (gamepad.pressed(PAD.rs)) respawn.gamepadZoom();
+      if (gamepad.pressed(PAD.y)) respawn.gamepadDetails();
       if (confirm) respawn.gamepadConfirm();
+      if (back) respawn.gamepadBack();
       return true;
     }
     if (!quickHint.visible) return false;
