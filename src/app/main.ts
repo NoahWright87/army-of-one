@@ -14,7 +14,7 @@ import { SCENARIO_PREVIEW_ID } from './scenario-route';
 import { loadScenarioPreview } from './scenario-storage';
 import { recordedTo } from '../sim/recording/records';
 import { str, strDynamic } from '../content/strings';
-import type { SoldierRecord, SpawnOption } from '../contracts/mission';
+import type { RoleId, SoldierRecord, SpawnOption } from '../contracts/mission';
 import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { resolveRenderScale } from '../render/render-scale';
 import { DEFAULT_TUNING, HQ_WALK, mergeDeep, withTuning } from '../content/tuning';
@@ -27,24 +27,28 @@ import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
 import { BriefingScreen } from '../ui/briefing/briefing-screen';
 import { BRIEFINGS } from '../content/briefings';
 import { BattleScene } from '../render/phaser/battle-scene';
+import type { ArenaScene } from '../render/phaser/arena-scene';
+import type { TextLabScene } from '../render/phaser/textlab-scene';
 import { tapeMoments } from '../render/fog/fog-model';
 import { FOG_LOOK } from '../content/fog';
-import { GalleryScene } from '../render/phaser/gallery-scene';
-import { ArenaScene } from '../render/phaser/arena-scene';
-import { TextLabScene } from '../render/phaser/textlab-scene';
-import { startHub } from './hub-main';
-import { atRoadMouth, hqCrossings, isAreaId, startArea } from './area-main';
+import { areaMapDef, atRoadMouth, hqCrossings, isAreaId, startArea } from './area-main';
 import { HQ_DOCS } from '../content/hq';
 import { HQ_MISSION_ID, type HqArea } from '../content/hq-areas';
 import { DEPTH } from '../render/depth';
 import { hqAreaUrl } from './hq-url';
 import { scenarioContent } from '../gen/scenario';
+import { classOf } from '../content/class-colors';
+import { classColors } from '../ui/settings/class-colors-store';
+import { soldierLook } from '../content/soldier-pack';
+import { vehicleRig } from '../content/vehicle-pack';
+import { SoldierArt } from '../render/soldier-pack/soldier-art';
+import { startupImages } from '../render/assets/startup-assets';
+import { loadMapArt } from '../render/assets/map-art';
 import {
   BasicTraining,
   BT_ACTIVE_KEY,
   BT_COACH_IN_WORLD,
   BT_DONE_KEY,
-  BT_SENT_KEY,
   type BtHint,
 } from './basic-training';
 import { basicTrainingOverlay, BT_BEACONS } from './basic-training-overlay';
@@ -57,8 +61,14 @@ import { roleDef } from '../content/roles';
 import { withRoster } from './loadout-storage';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
-import { AudioPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
-import { reportFatalError, runtimeContext, runtimePhase, showLoading } from './runtime-errors';
+import { BackgroundPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
+import {
+  reportFatalError,
+  runtimeContext,
+  runtimePhase,
+  showLoading,
+  updateLoading,
+} from './runtime-errors';
 import { createIdleLoop } from './idle-loop';
 import type { SceneServices } from '../render/phaser/services';
 import {
@@ -174,7 +184,6 @@ import {
   type ResolveRunner,
 } from './resolve-runner';
 import { openBestStore } from './storage/indexeddb-store';
-import { generateStressMission } from './stress';
 import { finishLevel, settingsFor } from '../gen/campaign';
 import { DIFFICULTY } from '../content/difficulty';
 import { levelResult } from '../gen/campaign-result';
@@ -238,6 +247,11 @@ const MISSION_STORAGE_KEY = 'army-of-one.mission';
   // with ([D117], [D118], [D120], [D126]).
   const camp = want && params.get('from') === 'campaign' ? readCampaign() : null;
   const settings = camp && want ? settingsFor(camp, want) : null;
+  if (want && (parseGenMissionId(want) || parseWorldMissionId(want))) {
+    updateLoading(str('loading.map'), 'boot', 25);
+    // Give the browser a paint opportunity before synchronous map generation.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
   if (want && camp && settings) {
     const gen = generatedMap(want, { world: campaignWorld(camp) });
     if (gen) registerMap(applyLevelSettings(gen, settings));
@@ -792,6 +806,8 @@ let markAssetsReady: () => void = () => {};
 let failAssetsReady: (error: Error) => void = () => {};
 let imagesReady = false;
 let waitingForImages = false;
+let imagePercent = 35;
+let imageMessage = str('loading.images');
 const assetsReady = new Promise<void>((resolve, reject) => {
   markAssetsReady = () => {
     imagesReady = true;
@@ -801,8 +817,30 @@ const assetsReady = new Promise<void>((resolve, reject) => {
 });
 void assetsReady.catch(reportFatalError);
 
-const arenaScene = new ArenaScene(services);
-const textLabScene = new TextLabScene(display);
+function warmSoldier(textures: Phaser.Textures.TextureManager, roleId: RoleId): void {
+  if (display.soldierArt !== 'baked') return;
+  const art = SoldierArt.of(textures);
+  art.sync({ on: true, fps: Number(display.soldierFps), size: Number(display.soldierSize) });
+  const colors = classColors(classOf(roleId));
+  const rig = vehicleRig(roleId);
+  const look = soldierLook(roleId);
+  if (rig) art.vehicle(rig, colors);
+  else if (look) art.figure(look, colors);
+}
+
+const [gallery, arena, textLab, hub] = await Promise.all([
+  mode === 'gallery' ? import('../render/phaser/gallery-scene') : null,
+  mode === 'arena' ? import('../render/phaser/arena-scene') : null,
+  mode === 'textlab' ? import('../render/phaser/textlab-scene') : null,
+  mode === 'hub' ? import('./hub-main') : null,
+]);
+const arenaScene = arena ? new arena.ArenaScene(services) : null;
+const textLabScene = textLab ? new textLab.TextLabScene(display) : null;
+const requestedArea = params.get('area');
+const hqArea = isAreaId(requestedArea) ? requestedArea : 'command';
+const hqMap =
+  hub && params.get('old') !== '1' && sceneParam !== 'weapons' ? areaMapDef(hqArea) : null;
+updateLoading(imageMessage, 'boot', imagePercent);
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
@@ -827,38 +865,28 @@ const game = new Phaser.Game({
       () => markAssetsReady(),
       (error) => failAssetsReady(error),
       (done, total) => {
-        if (waitingForImages) showLoading(str('loading.images', { done, total }), 'battle');
+        // Reserve the last few points for texture setup and opening the requested screen.
+        imagePercent = 35 + Math.floor((60 * done) / Math.max(1, total));
+        imageMessage = str(done === total ? 'loading.level' : 'loading.images');
+        updateLoading(imageMessage, 'boot', imagePercent);
+        if (waitingForImages) updateLoading(imageMessage, 'battle', imagePercent);
+      },
+      startupImages(hub ? (hqMap ?? HUB_MAP) : mode === 'game' ? MISSION : undefined),
+      (textures) => {
+        if (hub) warmSoldier(textures, hqMap ? 'rifleman' : hub.hubRole());
+        else if (mode === 'game' && training) warmSoldier(textures, 'rifleman');
       },
     ),
-    new AudioPreloadScene(),
+    new BackgroundPreloadScene(),
     new BattleScene(services),
-    new GalleryScene(services),
     new ReplayScene(services),
-    arenaScene,
-    textLabScene,
+    ...(gallery ? [new gallery.GalleryScene(services)] : []),
+    ...(arenaScene ? [arenaScene] : []),
+    ...(textLabScene ? [textLabScene] : []),
   ],
 });
-if (mode === 'textlab') void startTextLab();
-/**
- * (PHASE18) The very first visit goes to basic training. After that `/` is the HQ, graduated or
- * not: "← HQ" really leaves (the lobby's sign runs basic training again).
- */
-function sentToTraining(): boolean {
-  try {
-    if (window.localStorage.getItem(BT_DONE_KEY) === '1') return true;
-    if (window.localStorage.getItem(BT_SENT_KEY) === '1') return true;
-    window.localStorage.setItem(BT_SENT_KEY, '1');
-    return false;
-  } catch {
-    return true;
-  }
-}
-if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
-  const u = new URL(window.location.href);
-  u.searchParams.set('mission', BASIC_TRAINING_ID);
-  u.searchParams.set('go', '1');
-  window.location.replace(u.toString());
-} else if (mode === 'hub') {
+
+if (hub) {
   // [D255] Shown inside the HQ overview: the first painted frame lines up with its board, and a
   // way back out.
   const hq = hqFrame();
@@ -880,10 +908,9 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
   back.onclick = openHub;
   uiRoot.append(back);
   // [D256] An HQ area (Mission Command by default); `&old=1` is the PHASE18 walk-around HQ.
-  const area = params.get('area');
-  if (params.get('old') === '1' || sceneParam === 'weapons') {
+  if (!hqMap) {
     const controlsTuning = gameTuning();
-    startHub({
+    hub.startHub({
       game,
       settings,
       tuning: gameTuning(),
@@ -908,7 +935,7 @@ if (mode === 'hub' && sceneParam === null && !sentToTraining()) {
     });
   } else {
     const at = params.get('at')?.split(',').map(Number);
-    startArea(isAreaId(area) ? area : 'command', {
+    startArea(hqArea, hqMap, {
       game,
       settings,
       ...(at?.length === 2 && at.every(Number.isFinite) ? { start: { x: at[0]!, y: at[1]! } } : {}),
@@ -1048,8 +1075,11 @@ const aoo: Record<string, unknown> = { game, settings, mode, services, touch: to
 
 // ---------- The game flow (PHASE04) ----------
 
-export const appReady =
-  mode === 'game' ? startGame() : mode === 'arena' ? startArena() : assetsReady;
+export const appReady = Promise.all([
+  mode === 'game' ? startGame() : assetsReady,
+  arenaScene ? startArena(arenaScene) : undefined,
+  textLabScene ? startTextLab(textLabScene) : undefined,
+]);
 
 async function startGame(): Promise<void> {
   hud.setVisible(false);
@@ -1530,6 +1560,7 @@ async function startGame(): Promise<void> {
     soldiers?: readonly SoldierRecord[],
   ) => {
     void assetsReady
+      .then(() => loadMapArt(game.textures, map))
       .then(() => {
         if (!results.visible) return;
         wakeLoop();
@@ -1897,10 +1928,11 @@ async function startGame(): Promise<void> {
   const phaserHost: BattleHost = {
     start: (run: LiveRun) => {
       pendingRun = run;
+      warmSoldier(game.textures, run.previewRoleId);
       // Cancel an idle timer and wake now, before waiting for image loading to complete.
       wakeLoop();
       waitingForImages = !imagesReady;
-      if (waitingForImages) showLoading(str('loading.level'), 'battle');
+      if (waitingForImages) showLoading(imageMessage, 'battle', imagePercent);
       void assetsReady
         .then(() => {
           if (pendingRun !== run) return;
@@ -1913,6 +1945,8 @@ async function startGame(): Promise<void> {
     },
     stop: () => {
       pendingRun = null;
+      waitingForImages = false;
+      showLoading(null, 'battle');
       // (PHASE19) In the continuous view the battlefield stays up (frozen on the death) and the
       // respawn view takes it over; leaving it (results, title) stops it.
       if (!unifiedOn()) stopBattleScene();
@@ -2190,6 +2224,7 @@ async function startGame(): Promise<void> {
   const stress = Math.floor(Number(params.get('stress') ?? 0));
   if (stress > 0) {
     busy.set(true, str('busy.stress', { done: 0, total: stress }));
+    const { generateStressMission } = await import('./stress');
     const gen = await generateStressMission(
       MISSION,
       gameTuning(),
@@ -2305,7 +2340,7 @@ function openScene(scene: string): void {
 const ARENA_REPEAT_MS = 2500;
 
 /** (PHASE17) The dev arena ([D142]): its panel drives the arena scene. */
-async function startArena(): Promise<void> {
+async function startArena(arenaScene: ArenaScene): Promise<void> {
   hud.setVisible(false);
   const { ArenaPanel } = await import('../ui/arena/arena-panel');
   const arena = await import('../gen/arena');
@@ -2441,7 +2476,7 @@ function libraryNameKey(missionId: string): string | null {
 }
 
 /** The text lab: signposts, speech and chatter to try out (its panel drives the scene). */
-async function startTextLab(): Promise<void> {
+async function startTextLab(textLabScene: TextLabScene): Promise<void> {
   hud.setVisible(false);
   const { TextLabPanel } = await import('../ui/textlab/textlab-panel');
   const href = (scene: string | null) => {

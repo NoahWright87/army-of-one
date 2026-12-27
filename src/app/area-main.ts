@@ -190,8 +190,7 @@ export function exitSigns(id: HqDocId, map: MapDef): { x: number; y: number; tex
   });
 }
 
-export function startArea(id: HqDocId, deps: AreaDeps): void {
-  const map = areaMapDef(id);
+export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
   const stationOf = new Map((map.stations ?? []).map((s) => [s.id, s.station as StationId]));
   /** What was picked at a table: where the truck goes. */
   let picked: { door: 'skirmish' | 'campaign'; label: string; go: () => void } | null = null;
