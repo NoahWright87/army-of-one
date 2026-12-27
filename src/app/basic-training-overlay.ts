@@ -19,7 +19,7 @@ import { SignpostLayer } from '../render/worldtext/signpost-layer';
 import { SpeechLayer } from '../render/worldtext/speech-layer';
 import type { BasicTraining, BtSay } from './basic-training';
 import type { Beacon } from '../render/fog/fog-layer';
-import { BT_PAINT, drawGroundPaint } from './ground-paint';
+import { BT_PAINT, drawGroundPaint, isTouchScreen } from './ground-paint';
 
 const SARGE = 'sarge';
 /** How big he's drawn, and how see-through. */
@@ -170,6 +170,16 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
     };
   };
 
+  let paintedGamepad: boolean | undefined;
+  const paintControls = () => {
+    const gamepad = document.body.classList.contains('aoo-gamepad');
+    if (paintedGamepad === gamepad && paint.length) return;
+    paintedGamepad = gamepad;
+    for (const o of paint) o.destroy();
+    paint = drawGroundPaint(scene, BT_PAINT, isTouchScreen() && !gamepad, gamepad);
+  };
+  const repaint = new MutationObserver(paintControls);
+
   return {
     create(s, id, display, w) {
       scene = s;
@@ -184,7 +194,8 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
       speech = new SpeechLayer(scene, look, display);
       signs = new SignpostLayer(scene, BT_SIGNS, look);
       floor = scene.add.graphics().setDepth(DEPTH.decals + 1);
-      paint = drawGroundPaint(scene);
+      paintControls();
+      repaint.observe(document.body, { attributes: true, attributeFilter: ['class'] });
       body = scene.add
         .image(sarge.x, sarge.y, 'npc_sarge')
         .setScale(SARGE_SIZE / fitPx('npc_sarge'))
@@ -207,12 +218,14 @@ export function basicTrainingOverlay(director: BasicTraining): SessionOverlay {
       scene.events.once('shutdown', () => speech.destroy());
     },
     destroy() {
+      repaint.disconnect();
       speech.destroy();
       signs.destroy();
       body.destroy();
       tag.destroy();
       floor.destroy();
       for (const o of paint) o.destroy();
+      paint = [];
     },
     onStep(view: WorldView) {
       lastView = view;

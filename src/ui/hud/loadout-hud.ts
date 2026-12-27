@@ -16,6 +16,7 @@ import { stanceSvg, weaponSvg } from '../../content/ui-icons';
 import type { LoadoutControls } from '../../render/input/loadout-controls';
 import type { LoadoutView } from '../../sim/view';
 import { el, injectStyle, setText } from '../dom';
+import { controlGlyph } from '../control-glyph';
 import { gearIcon } from '../gear-icon';
 
 const CSS = `
@@ -57,6 +58,12 @@ body:has(.aoo-touch.twin):not(:has(.aoo-touch[hidden])) .aoo-loadout .thrown { d
 .aoo-loadout .key { position: absolute; left: 2px; bottom: 0; font: 700 11px/1 system-ui, sans-serif;
   color: rgba(255,255,255,.7); text-shadow: 0 1px 2px #000; }
 body.aoo-touch-mode .aoo-loadout .key { display: none; }
+.aoo-loadout .pad-help { display: none; position: absolute; bottom: 86px; left: 14px;
+  color: #fff; text-shadow: 0 1px 3px #000; font: 700 12px/1.7 system-ui; }
+body.aoo-gamepad .aoo-loadout .pad-help { display: grid; }
+body.aoo-gamepad .aoo-loadout .aoo-scope { display: none; }
+.aoo-loadout .pad-scope { padding: 5px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+.aoo-loadout .pad-scope[hidden] { display: none; }
 /* A narrow phone: tighter, clear of the chat bubble in the middle. */
 @media (max-width: 520px) {
   .aoo-loadout .arms { gap: 4px; }
@@ -102,7 +109,8 @@ export class LoadoutHud {
   private readonly otherBtn = el('button', 'gun other');
   private readonly otherWp = el('div', 'wp');
   private readonly otherKey = el('span', 'key');
-  private readonly weaponKey = el('span', 'key', 'R');
+  private readonly weaponKey = el('span', 'key');
+  private readonly scopeHint = el('span', 'aoo-pad-text pad-scope');
   private readonly thrown = (['frag', 'molotov'] as const).map((gear) => ({
     gear,
     box: el('div', 'thrown'),
@@ -123,24 +131,44 @@ export class LoadoutHud {
   constructor(parent: HTMLElement) {
     injectStyle('aoo-loadout-css', CSS);
     this.stanceBadge.textContent = this.weaponBadge.textContent = 'A';
+    const stanceKey = el('span', 'key');
+    stanceKey.append(controlGlyph('stance', 'Z'));
     this.stance.append(
       this.stanceOutline,
       this.stanceBlack,
       this.stanceHealth,
       this.hp,
       this.stanceBadge,
-      el('span', 'key', 'Z'),
+      stanceKey,
     );
     this.me.append(this.stance, this.name);
     this.wp.append(this.base, this.fill);
     this.weaponBtn.append(this.wp, this.weaponBadge, this.weaponKey, this.rounds);
     this.otherBtn.append(this.otherWp, this.otherKey);
     for (const { gear, box, cool } of this.thrown) {
-      box.append(gearIcon(gear, 36), cool, el('span', 'key', gear === 'frag' ? 'G' : 'T'));
+      const key = el('span', 'key');
+      key.append(controlGlyph(gear));
+      box.append(gearIcon(gear, 36), cool, key);
       box.title = str(`loadout.${gear}`);
     }
     this.arms.append(...this.thrown.map((t) => t.box), this.otherBtn, this.weaponBtn);
-    this.root.append(this.me, this.arms);
+    const help = el('div', 'pad-help');
+    const hint = (action: Parameters<typeof controlGlyph>[0], label: string) => {
+      const node = el('span');
+      node.append(controlGlyph(action), ' ', label);
+      return node;
+    };
+    this.scopeHint.title = str('touch.scope');
+    this.scopeHint.append('👁️ ', controlGlyph('scope'));
+    this.arms.prepend(this.scopeHint);
+    help.append(
+      hint('move', str('gamepad.move')),
+      hint('aim', str('gamepad.aim')),
+      hint('fire', str('gamepad.fire')),
+      hint('sprint', str('gamepad.sprint')),
+      hint('fineAim', str('gamepad.fineAim')),
+    );
+    this.root.append(this.me, this.arms, help);
     this.root.hidden = true;
     this.bindButton(this.weaponBtn, () => this.controls?.pressReload());
     this.bindButton(this.otherBtn, () => this.controls?.pressSwap());
@@ -255,6 +283,10 @@ export class LoadoutHud {
       this.weaponKind = v.weapon;
       this.base.innerHTML = weaponSvg(v.weapon, '#000', 'currentColor');
       this.fill.innerHTML = weaponSvg(v.weapon, FIRED);
+      const throwable = v.weapon === 'grenade' ? 'frag' : v.weapon === 'molotov' ? 'molotov' : null;
+      this.weaponKey.replaceChildren(
+        throwable ? controlGlyph(throwable) : controlGlyph('reload', 'R'),
+      );
     }
     if (this.otherKind !== (v.other ?? '')) {
       this.otherKind = v.other ?? '';
@@ -270,8 +302,9 @@ export class LoadoutHud {
       this.fill.style.clipPath = `inset(${Math.round((1 - busy) * 100)}% 0 0 0)`;
     }
     this.weaponBtn.classList.toggle('fixed', !v.rounds);
-    this.weaponKey.hidden = !v.rounds;
-    this.otherKey.textContent = v.slot === 2 ? '1' : '2';
+    this.weaponKey.hidden = !v.rounds && v.weapon !== 'grenade' && v.weapon !== 'molotov';
+    this.scopeHint.hidden = v.weapon !== 'sniper' && v.weapon !== 'mortar';
+    this.otherKey.replaceChildren(controlGlyph('swap', v.slot === 2 ? '1' : '2'));
     this.rounds.textContent = v.rounds ? String(v.rounds.left) : '';
     this.rounds.className = `rounds${v.reloading !== undefined ? ' reloading' : v.rounds && v.rounds.left <= v.rounds.size * 0.25 ? ' low' : ''}`;
     for (const { gear, box, cool } of this.thrown) {

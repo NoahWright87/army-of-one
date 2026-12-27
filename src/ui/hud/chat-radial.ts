@@ -1,3 +1,4 @@
+import { controlGlyph } from '../control-glyph';
 /**
  * ([D264]) What your soldier can shout. Touch: press the 💬 bubble (bottom centre), slide to a line,
  * let go; let go in the middle to say nothing. A quick tap leaves it open, to tap a line instead.
@@ -48,10 +49,14 @@ export class ChatRadial {
     injectStyle('aoo-chat-css', CSS);
     this.bubble.type = 'button';
     this.bubble.setAttribute('aria-label', str('emote.button'));
-    this.bubble.append(el('span', 'key', 'Q'));
+    const key = el('span', 'key');
+    key.append(controlGlyph('callouts', 'Q'));
+    this.bubble.append(key);
     this.buttons = CHAT_OPTIONS.map((emote) => {
       const b = el('button', '', str(`emote.${emote}`));
       b.type = 'button';
+      if (emote === 'countdown' || emote === 'cover' || emote === 'hold')
+        b.prepend(controlGlyph(emote));
       b.addEventListener('click', () => this.say(emote));
       return b;
     });
@@ -110,6 +115,14 @@ export class ChatRadial {
       this.slideTo({ x: e.clientX, y: e.clientY });
     });
     window.addEventListener('blur', () => this.close());
+  }
+
+  dismissCallouts(): void {
+    if (this.open) this.close();
+  }
+
+  toggleCallouts(): void {
+    if (!this.root.hidden) this.bubble.click();
   }
 
   get open(): boolean {

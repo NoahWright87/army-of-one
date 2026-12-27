@@ -134,6 +134,12 @@ export class BattleScene extends Phaser.Scene {
     this.session = data.session ?? this.services.createSession();
   }
 
+  togglePause(): void {
+    if (this.cantPause) this.services.pauseUi?.toggleMenu();
+    else if (this.pauseModel.paused) this.requestResume();
+    else this.requestPause();
+  }
+
   create(): void {
     const { display } = this.services;
     this.world = this.session.world;
@@ -216,9 +222,7 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-X', onStepOutKey);
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (this.cantPause) pauseUi?.toggleMenu();
-      else if (this.pauseModel.paused) this.requestResume();
-      else this.requestPause();
+      this.togglePause();
       e.preventDefault?.();
     };
     this.input.keyboard?.on('keydown-ESC', onKey);
@@ -299,7 +303,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /** (PHASE24, [D181]) Leaves the live soldier alive; unpauses straight away (no countdown). */
-  private stepOut(): void {
+  stepOut(): void {
     if (this.session.sharedClock || this.rs || this.session.driver?.ended) return;
     if (!this.services.commands.stepOut?.()) return;
     if (this.pauseModel.paused) {
@@ -394,6 +398,9 @@ export class BattleScene extends Phaser.Scene {
     let deltaMs = this.firstFrame ? 0 : rawDelta;
     if (!this.firstFrame) this.trackFrame(rawDelta);
     this.firstFrame = false;
+    this.source.frame?.(
+      !this.rs && !this.pauseModel.holding && !this.services.pauseUi?.open && !document.hidden,
+    );
     if (this.rs) {
       this.updateRespawn(time, deltaMs);
       return;
@@ -690,6 +697,7 @@ export class BattleScene extends Phaser.Scene {
     const baseZoom = () => this.baseZoom || 1;
     const camera = () => this.cameras.main;
     const toScreen = (x: number, y: number) => this.worldToScreen(x, y);
+    let previousZoom: number | null = null;
     return {
       get tick() {
         return rs.clock.tick;
@@ -716,6 +724,19 @@ export class BattleScene extends Phaser.Scene {
       scrubTo: (t) => rs.clock.set(t),
       focus: (x, y, zoom) => {
         rs.goal = { x, y, zoom: zoom ?? Math.max(rs.goal.zoom, baseZoom()) };
+      },
+      pan: (x, y) => {
+        rs.goal.x += x * camera().worldView.width;
+        rs.goal.y += y * camera().worldView.height;
+      },
+      toggleOverview: () => {
+        if (previousZoom !== null) {
+          rs.goal.zoom = previousZoom;
+          previousZoom = null;
+        } else {
+          previousZoom = rs.goal.zoom;
+          rs.goal.zoom = this.zoomLimits().min;
+        }
       },
       worldToScreen: toScreen,
       get currentView() {
@@ -931,7 +952,8 @@ export class BattleScene extends Phaser.Scene {
     const me = this.worldRenderer.soldierRenderPos(this.liveId, 1);
     // Touch scope mode, or (any controls) the Sniper's rifle up and settled.
     const rifleUp = live?.gun === 'sniper' && !!live.steady;
-    const on = (!!this.source.scope || rifleUp) && !!radius && !!pointer && !!me && !!live?.alive;
+    const scoped = this.source.scopeOverride ?? (!!this.source.scope || rifleUp);
+    const on = scoped && !!radius && !!pointer && !!me && !!live?.alive;
     // (#79) Blur too (a blurred copy of the picture, masked to outside the cone): WebGL only.
     const blur =
       on &&
@@ -1021,7 +1043,7 @@ export class BattleScene extends Phaser.Scene {
         // (PHASE20) Any settled stance looks further and zooms its scope ([D160]).
         braced: !!live.steady,
         setUp: !!live.steady,
-        scope: !!live.steady,
+        scope: (this.source.scopeOverride ?? true) && !!live.steady,
         ...(live.braceAim !== undefined ? { braceAim: live.braceAim } : {}),
         aim,
         ...(aimDistance !== undefined ? { aimDistance } : {}),

@@ -14,6 +14,11 @@ function fakeControls() {
     fireHeld: false,
     sprintHeld: false,
     stanceTapLatch: new PressLatch(),
+    scopeLatch: new PressLatch(),
+    scopeTapLatch: new PressLatch(),
+    consumeScopeDrag: () => ({ x: 0, y: 0 }),
+    setScopeAvailable: (_on: boolean) => {},
+    setScopeMode: (_on: boolean) => {},
     setStanceCue: () => {},
   };
 }
@@ -131,3 +136,38 @@ describe('a tap on the move stick ([D260])', () => {
     });
   });
 });
+
+it.each([true, false])(
+  'scope drags the cursor, stops movement and tap fires (twin: %s)',
+  (twin) => {
+    const me = { x: 0, y: 0 };
+    const c = {
+      ...fakeControls(),
+      move: { x: 1, y: 0 },
+      throws: [],
+      setThrowables: () => {},
+      setThrowCooldown: () => {},
+    };
+    const input = new TouchInput(c as unknown as TouchControls, { tuning: DEFAULT_TUNING, twin });
+    input.observe({
+      soldiers: [
+        {
+          id: 's',
+          role: 'live',
+          alive: true,
+          roleId: 'sniper',
+          gun: 'sniper',
+          loadout: { stance: 'standing', weapon: 'sniper' },
+        },
+      ],
+    } as unknown as WorldView);
+    c.scopeLatch.press();
+    expect(input.read(me)).toMatchObject({ move: me, stance: true, fire: false });
+    const before = input.pointerWorld()!;
+    c.consumeScopeDrag = () => ({ x: 15, y: 0 });
+    c.scopeTapLatch.press();
+    expect(input.read(me)).toMatchObject({ move: me, fire: true });
+    expect(input.pointerWorld()!.x - before.x).toBeCloseTo(15);
+    expect(input.read(me).fire).toBe(false);
+  },
+);

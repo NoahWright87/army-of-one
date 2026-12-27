@@ -18,9 +18,9 @@ import { cloneWorldText } from '../content/world-text';
 import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
 import { scenarioContent } from '../gen/scenario';
 import { formatBattleTime } from '../sim/core/time';
-import type { SoldierView, WorldView } from '../sim/view';
+import type { SoldierView } from '../sim/view';
 import type { MapDef } from '../sim/world/map';
-import type { InputSource } from '../render/input/input-source';
+import { blockInputFire, type InputSource } from '../render/input/input-source';
 import { DEPTH } from '../render/depth';
 import type { BattleSession } from '../render/phaser/services';
 import {
@@ -578,21 +578,8 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
             cameraHome: driver.cameraHome,
           }
         : driver,
-      makeInput: (scene: Phaser.Scene) => {
-        const base = deps.makeInput(scene, driver.liveId, map);
-        return {
-          ...base,
-          read: (pos) => {
-            const input = base.read(pos);
-            return signs?.blocksFire() ? { ...input, fire: false } : input;
-          },
-          pointerWorld: () => base.pointerWorld(),
-          destroy: () => base.destroy(),
-          ...(base.observe ? { observe: (v: WorldView) => base.observe!(v) } : {}),
-          ...(base.manualAim ? { manualAim: () => base.manualAim!() } : {}),
-          ...(base.aimTarget ? { aimTarget: () => base.aimTarget!() } : {}),
-        };
-      },
+      makeInput: (scene: Phaser.Scene) =>
+        blockInputFire(deps.makeInput(scene, driver.liveId, map), () => !!signs?.blocksFire()),
       holdLookAhead: () => signs?.anyOpen() ?? false,
       overlay: {
         create: (scene: Phaser.Scene) => {

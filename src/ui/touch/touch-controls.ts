@@ -224,7 +224,17 @@ export class TouchControls {
     parent.append(this.root);
   }
 
+  private requestedVisible = false;
+  private gamepadActive = false;
+
+  setGamepadActive(active: boolean): void {
+    this.gamepadActive = active;
+    this.setVisible(this.requestedVisible);
+  }
+
   setVisible(on: boolean): void {
+    this.requestedVisible = on;
+    on = on && !this.gamepadActive;
     this.root.hidden = !on;
     document.body.classList.toggle('aoo-touch-mode', on);
     if (on) this.place();
@@ -449,7 +459,7 @@ export class TouchControls {
   private bindStick(zone: HTMLDivElement, side: Side): void {
     zone.addEventListener('pointerdown', (e) => {
       // (#79) Scope mode: any finger on the field drags the reticle; a tap fires.
-      if (this.twinOn && this.scopeOn) {
+      if (this.scopeOn) {
         e.preventDefault();
         if (this.scopePointer) return;
         zone.setPointerCapture?.(e.pointerId);

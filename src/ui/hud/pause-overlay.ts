@@ -1,3 +1,4 @@
+import { controlGlyph } from '../control-glyph';
 /**
  * Pause button + "Paused" card + resume countdown. ([D263]) The card is also where everything you
  * rarely need lives: step out, settings, co-op, the way back to the HQ or the campaign. Where time
@@ -32,6 +33,7 @@ body.aoo-touch-mode .aoo-pause .h { display: none; }
 /** A button on the card; `when` (default always) is asked each time it opens. */
 export interface PauseAction {
   label: string;
+  glyph?: Parameters<typeof controlGlyph>[0];
   run(): void;
   when?(): boolean;
   /** Leaves this page's battle: the card goes away first. */
@@ -49,11 +51,13 @@ export class PauseOverlay {
   onOpen: (open: boolean) => void = () => {};
   /** Beside the buttons (above them on an upright phone): the big map. */
   readonly mapSlot = el('div', 'map');
-  private readonly btn = el('button', 'aoo-pausebtn', '⏸');
+  private readonly btn = el('button', 'aoo-pausebtn');
+  private readonly pauseGlyph = controlGlyph('pause', '⏸');
   private readonly card = el('div', 'aoo-pause');
   private readonly title = el('div', 't', str('pause.title'));
-  private readonly resumeBtn = el('button', undefined, str('pause.resume'));
-  private readonly hint = el('div', 'h', str('pause.hint'));
+  private readonly resumeBtn = el('button');
+  private readonly resumeLabel = el('span', '', str('pause.resume'));
+  private readonly hint = el('div', 'h');
   private readonly more = el('div', 'more');
   private readonly num = el('div', 'n');
   private readonly actions: PauseAction[] = [];
@@ -62,6 +66,9 @@ export class PauseOverlay {
 
   constructor(parent: HTMLElement) {
     injectStyle('aoo-pause-css', CSS);
+    this.btn.append(this.pauseGlyph);
+    this.hint.append(controlGlyph('pause', str('pause.hint')));
+    this.resumeBtn.append(controlGlyph('interact'), this.resumeLabel);
     this.btn.setAttribute('aria-label', str('pause.button'));
     this.btn.hidden = true;
     this.card.hidden = true;
@@ -83,6 +90,7 @@ export class PauseOverlay {
     this.actions.push(
       {
         label: str('pause.stepOut'),
+        glyph: 'stepOut',
         run: () => this.onStepOut?.(),
         when: () => this.mode === 'paused' && !!this.onStepOut,
       },
@@ -105,9 +113,26 @@ export class PauseOverlay {
   setAvailable(on: boolean, menuOnly = false): void {
     this.btn.hidden = !on;
     this.menuOnly = menuOnly;
-    setText(this.btn, menuOnly ? '☰' : '⏸');
+    const icon = this.pauseGlyph.querySelector<HTMLElement>('.aoo-key-glyph');
+    if (icon) setText(icon, menuOnly ? '☰' : '⏸');
     this.btn.setAttribute('aria-label', str(menuOnly ? 'pause.menu' : 'pause.button'));
     if (this.mode === 'menu' && !(on && menuOnly)) this.show('running');
+  }
+
+  get open(): boolean {
+    return this.mode === 'paused' || this.mode === 'menu';
+  }
+
+  gamepadAction(direction: number, confirm: boolean): void {
+    if (!this.open) return;
+    const buttons = [
+      this.resumeBtn,
+      ...this.more.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+    ];
+    const index = buttons.findIndex((button) => button === document.activeElement);
+    if (direction) buttons[(index + direction + buttons.length) % buttons.length]?.focus();
+    if (confirm)
+      (buttons.find((button) => button === document.activeElement) ?? this.resumeBtn).click();
   }
 
   /** The menu where time can't stop. */
@@ -135,13 +160,14 @@ export class PauseOverlay {
       return;
     }
     setText(this.title, str(mode === 'menu' ? 'pause.menu' : 'pause.title'));
-    setText(this.resumeBtn, str(mode === 'menu' ? 'pause.close' : 'pause.resume'));
+    setText(this.resumeLabel, str(mode === 'menu' ? 'pause.close' : 'pause.resume'));
     this.more.replaceChildren(
       ...this.actions
         .filter((a) => a.when?.() ?? true)
         .map((a) => {
           const b = el('button', '', a.label);
           b.type = 'button';
+          if (a.glyph) b.prepend(controlGlyph(a.glyph));
           b.addEventListener('click', () => {
             if (a.leaves) this.show('running');
             a.run();

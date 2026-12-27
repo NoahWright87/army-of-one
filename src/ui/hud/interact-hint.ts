@@ -1,3 +1,4 @@
+import { controlGlyph } from '../control-glyph';
 /**
  * ([D262]) The hint over a switch you can use right now: the only sign of it, and on touch it's the
  * button too. It sits above the switch in the world, over the sticks' zones.
@@ -42,7 +43,9 @@ export class InteractHint {
   constructor(parent: HTMLElement) {
     injectStyle('aoo-interact-css', CSS);
     this.root.type = 'button';
-    this.root.append(el('span', 'key', 'E'), el('span', '', str('prompt.interact')));
+    const key = el('span', 'key');
+    key.append(controlGlyph('interact', 'E'));
+    this.root.append(key, el('span', '', str('prompt.interact')));
     this.root.hidden = true;
     this.root.addEventListener('pointerdown', (e) => {
       e.preventDefault();
