@@ -1,0 +1,1 @@
+var e=`replay`;function t(t){let n=RegExp(`^#${e}=([A-Za-z0-9_-]+)$`).exec(t);return n?n[1]:null}export{t as n,e as t};
