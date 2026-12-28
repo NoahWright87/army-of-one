@@ -1,4 +1,4 @@
-/** What the lab can put on a soldier. Shapes and hand positions are in render/soldier3d/. */
+/** What a baked soldier can hold and wear, by its name in the 3d-to-2d tool's soldier kit. */
 export const GUN_IDS = [
   'rifle',
   'carbine',
@@ -24,9 +24,6 @@ export const GUN_IDS = [
 ] as const;
 export type GunId = (typeof GUN_IDS)[number];
 
-export const HELMET_IDS = ['beret', 'cutaway', 'ridged', 'hood', 'pot', 'riot'] as const;
-export type HelmetId = (typeof HELMET_IDS)[number];
-
 /** The loadouts' gear, where a soldier wears it. Same ids as in `loadouts.ts`. */
 export const WORN_IDS = [
   'frag',
@@ -40,16 +37,5 @@ export const WORN_IDS = [
 ] as const;
 export type WornId = (typeof WORN_IDS)[number];
 
-/** The loadouts' armor ids, plus a bare uniform. */
-export const ARMOR_IDS = ['none', 'light', 'medium', 'heavy', 'ghillie'] as const;
-export type ArmorId = (typeof ARMOR_IDS)[number];
+/** The loadouts' armor ids. */
 export const LOADOUT_ARMORS = ['light', 'medium', 'heavy', 'ghillie'] as const;
-
-/** What each armor wears on its head. A player sees mostly this and the shoulders from above. */
-export const ARMOR_HELMET: Record<ArmorId, HelmetId | null> = {
-  none: null,
-  light: 'beret',
-  medium: 'cutaway',
-  heavy: 'ridged',
-  ghillie: 'hood',
-};

@@ -6,7 +6,7 @@
  */
 import { UNITS_PER_METER } from '../../content/units';
 import { HELMET_PIECE, type PieceId } from '../../content/soldier-deaths';
-import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
+import { SPRITE_PX_PER_METER } from '../../content/soldier-art';
 import { hash01 } from '../../sim/core/hash';
 import type { SoldierView } from '../../sim/view';
 

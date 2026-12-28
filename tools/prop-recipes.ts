@@ -1,4 +1,5 @@
-import type { PropKey } from '../src/content/props';
+import { propPixels, type PropKey } from '../src/content/props';
+import { SPRITE_PX_PER_METER } from '../src/content/soldier-art';
 
 // Footprints in sprite pixels, measured from top left. Heights above ground in pixels.
 function part(
@@ -137,9 +138,33 @@ export const dungeon = [
   'crates_stacked',
   'stairs_wood',
 ];
+/** Where a model is in the 3d-to-2d tool's library (its public/models). */
 export function source(model: string) {
   if (model.startsWith('kenney/')) return model + '.glb';
   return dungeon.includes(model)
     ? 'dungeon/' + model + '.gltf.glb'
     : 'furniture/' + model + '.gltf';
+}
+
+/** Upholstery is muted, whatever the model has. */
+const CUSHIONS = '#a7b996';
+/** These two also get a strip of falling over, for docs/art. */
+const TOPPLES: readonly string[] = ['sofa', 'armchair'];
+
+/** The recipes as the JSON the tool reads (its docs/CLI.md). */
+export function propList() {
+  const props = (Object.keys(recipes) as (keyof typeof recipes)[]).map((key) => [
+    key,
+    {
+      ...propPixels(key),
+      parts: recipes[key].map(({ model, tint, ...place }) => ({
+        ...place,
+        model: source(model),
+        ...(model.endsWith('_pillows') ? { color: CUSHIONS } : {}),
+        ...(tint === 0xffffff ? {} : { tint: `#${tint.toString(16).padStart(6, '0')}` }),
+      })),
+      ...(TOPPLES.includes(key) ? { topple: 6 } : {}),
+    },
+  ]);
+  return { pxPerMeter: SPRITE_PX_PER_METER, props: Object.fromEntries(props) as object };
 }

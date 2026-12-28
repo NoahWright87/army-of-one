@@ -13,6 +13,7 @@ import { el, injectStyle } from '../ui/dom';
 import { SCENARIO_PREVIEW_ID } from './scenario-route';
 import { loadScenarioPreview } from './scenario-storage';
 import { recordedTo } from '../sim/recording/records';
+import { SOLDIER_KIT_URL } from '../content/links';
 import { str, strDynamic } from '../content/strings';
 import type { RoleId, SoldierRecord, SpawnOption } from '../contracts/mission';
 import { formatBattleTime, secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
@@ -2400,7 +2401,7 @@ async function startArena(arenaScene: ArenaScene): Promise<void> {
       { label: str('dev.world'), href: href('world') },
       { label: str('dev.gallery'), href: href('gallery') },
       { label: str('dev.textlab'), href: href('textlab') },
-      { label: str('soldierLab.title'), href: href('soldier-lab') },
+      { label: str('soldierLab.title'), href: SOLDIER_KIT_URL },
       { label: str('dev.menu'), href: href(null) },
     ],
   );
@@ -2476,7 +2477,7 @@ async function startTextLab(textLabScene: TextLabScene): Promise<void> {
     },
     [
       { label: str('dev.textlab'), href: href('textlab'), here: true },
-      { label: str('soldierLab.title'), href: href('soldier-lab') },
+      { label: str('soldierLab.title'), href: SOLDIER_KIT_URL },
       { label: str('dev.arena'), href: href('arena') },
       { label: str('dev.gallery'), href: href('gallery') },
       { label: str('dev.menu'), href: href(null) },

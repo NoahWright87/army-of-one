@@ -37,6 +37,7 @@ import { coordinatePartyHq } from './multiplayer/hq';
 import { multiplayerAvailable, partyRoom } from './multiplayer/room';
 import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
 import { HqLife } from './hq-life';
+import { openSoldierKit } from './soldier-kit';
 import { editFlag } from '../ui/flags/editor';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { openAutopilotTuning } from '../ui/autopilot-tuning';
@@ -88,7 +89,6 @@ const TOOL_SCENE: Partial<Record<StationId, string>> = {
   editor: 'editor',
   weapons: 'weapons',
   arena: 'arena',
-  soldierLab: 'soldier-lab',
 };
 
 function storage(): Storage | null {
@@ -434,10 +434,14 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
       case 'editor':
       case 'weapons':
       case 'arena':
-      case 'soldierLab':
         return {
           text: str(SIGN_TEXT[station]),
           buttons: [{ label: str('hq.btn.open'), run: () => go({ scene: TOOL_SCENE[station]! }) }],
+        };
+      case 'soldierLab':
+        return {
+          text: str(SIGN_TEXT[station]),
+          buttons: [{ label: str('hq.btn.open'), run: openSoldierKit }],
         };
       case 'flag':
         return { text: str('station.flag.text'), buttons: [flagButton] };
@@ -500,11 +504,13 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
                 ['editor', 'hub.btn.editor'],
                 ['weapons', 'hub.btn.weapons'],
                 ['arena', 'hub.btn.arena'],
-                ['soldierLab', 'hub.btn.soldierlab'],
               ] as const
             )
               .filter(([st]) => ![...stationOf.values()].includes(st))
               .map(([st, key]) => ({ label: str(key), run: () => go({ scene: TOOL_SCENE[st]! }) })),
+            ...([...stationOf.values()].includes('soldierLab')
+              ? []
+              : [{ label: str('hub.btn.soldierlab'), run: openSoldierKit }]),
             { label: str('hub.btn.world'), run: () => go({ scene: 'world' }) },
             { label: str('hub.btn.textlab'), run: () => go({ scene: 'textlab' }) },
             { label: str('hub.btn.sarge'), run: () => go({ scene: 'sarge' }) },

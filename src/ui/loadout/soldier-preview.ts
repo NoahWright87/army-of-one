@@ -14,7 +14,7 @@ import { vehicleRig } from '../../content/vehicle-pack';
 import { along, barrelOf, behindBarrel, mountReach } from '../../render/soldier-pack/barrel';
 import { VehicleMotion, mountPoint } from '../../render/soldier-pack/vehicle-motion';
 import { soldierLook } from '../../content/soldier-pack';
-import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
+import { SPRITE_PX_PER_METER } from '../../content/soldier-art';
 import { str } from '../../content/strings';
 import type { Tuning } from '../../content/tuning';
 import { UNITS_PER_METER } from '../../content/units';

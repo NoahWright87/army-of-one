@@ -1,7 +1,8 @@
 /**
  * The baked soldiers: which moves are rendered from the 3D model, in which pieces, and which
- * pieces a soldier in the game wears. `npm run bake:soldiers` makes the files; the game puts
- * them together and paints them (src/render/soldier-pack/).
+ * pieces a soldier in the game wears. `npm run bake:soldiers` has the 3d-to-2d tool make the files
+ * (the list it gets: `tools/soldier-bake-list.ts`); the game puts them together and paints them
+ * (src/render/soldier-pack/). `clip` is an animation's name in the tool.
  *
  * Standing soldiers are two pictures: legs, and everything above them. The chest never moves, so
  * any frame of the legs goes with any frame of the arms: running while reloading needs no pictures
@@ -10,21 +11,14 @@
 import type { RoleId } from '../contracts/mission';
 import { parseKit, type Loadout, type WeaponId } from './loadouts';
 import { lookRole } from './roles';
-import { actionSeconds, type SoldierActionId } from './soldier-actions';
-import type { SoldierClipId } from './soldier-clips';
 import { WORN_IDS, type GunId, type LOADOUT_ARMORS, type WornId } from './soldier-gear';
-import type { SoldierLayer } from './soldier-poses';
+import type { SoldierActionId, SoldierLayer } from './soldier-art';
 
 export type PackArmor = (typeof LOADOUT_ARMORS)[number];
 
 /** Frames per second in the files. The game can show every one, every 2nd or every 3rd. */
 export const PACK_FPS = 24;
 export const PACK_COLORS = 32;
-
-/** Frame counts that still come out even with frames skipped. */
-const loopFrames = (seconds: number): number =>
-  Math.max(6, Math.round((seconds * PACK_FPS) / 6) * 6);
-const onceFrames = (seconds: number): number => loopFrames(seconds) + 1;
 
 export const PACK_MOVES = {
   stand: {},
@@ -45,20 +39,8 @@ export const PACK_MOVES = {
   proneFire: { action: 'fire' },
   proneReload: { action: 'reload' },
   fallen: { clip: 'Death01' },
-} as const satisfies Record<
-  string,
-  { clip?: SoldierClipId; action?: SoldierActionId; meters?: number }
->;
+} as const satisfies Record<string, { clip?: string; action?: SoldierActionId; meters?: number }>;
 export type PackMove = keyof typeof PACK_MOVES;
-
-/** How many frames a move has in the files. `clipSeconds` comes from the animation file. */
-export function moveFrames(move: PackMove, clipSeconds: (id: SoldierClipId) => number): number {
-  const def: { clip?: SoldierClipId; action?: SoldierActionId } = PACK_MOVES[move];
-  if (move === 'fallen') return 1;
-  if (def.action) return onceFrames(actionSeconds(def.action));
-  if (!def.clip) return 1;
-  return (move === 'drop' || move === 'kneel' ? onceFrames : loopFrames)(clipSeconds(def.clip));
-}
 
 /** Where each piece has pictures of its own. Elsewhere it looks as it does standing. */
 export const WEAR_SETS: Record<SoldierLayer, readonly PackMove[]> = {

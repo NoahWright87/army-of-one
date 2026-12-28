@@ -1,9 +1,10 @@
-import { posix } from 'node:path';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { PNG } from 'pngjs';
 import { manifest, creditList } from './asset-provenance';
 import { recipes } from './prop-recipes';
+import { bakeList } from './soldier-bake-list';
+import { SPRITE_TOOL_VERSION } from './sprite-tool';
 import { suppliers } from '../src/content/suppliers';
 import { IMAGE_ASSETS } from '../src/content/assets';
 import { propImage, propPixels } from '../src/content/props';
@@ -13,14 +14,9 @@ it('tracks every source, dependency, license and active supplier', () => {
   expect(new Set(manifest.map((m) => m.id)).size).toBe(manifest.length);
   expect(new Set(manifest.map((m) => m.creator))).toEqual(new Set(Object.values(suppliers)));
   for (const m of manifest) {
-    expect(readFileSync(m.evidence, 'utf8')).toMatch(/CC0/);
+    expect(m.license).toBe('CC0-1.0');
     expect(m.url).toMatch(/^https:\/\//);
     expect(m.creator.url).toMatch(/^https:\/\//);
-    for (const file of m.files) expect(existsSync(file), file).toBe(true);
-  }
-  const files = new Set(manifest.flatMap((m) => [m.evidence, ...m.files]));
-  for (const file of readdirSync('assets/models', { recursive: true, encoding: 'utf8' })) {
-    if (file.includes('.')) expect(files.has('assets/models/' + file), file).toBe(true);
   }
 });
 it('ships one centered transparent sprite per recipe at the authored size', () => {
@@ -39,21 +35,17 @@ it('ships one centered transparent sprite per recipe at the authored size', () =
   }
 });
 
-it('records external buffers and textures beside each GLB', () => {
-  for (const asset of manifest) {
-    for (const path of asset.files.filter((f) => f.endsWith('.glb'))) {
-      const bytes = readFileSync(path);
-      // glTF 2.0 binary header followed by the JSON chunk.
-      expect(bytes.toString('ascii', 0, 4)).toBe('glTF');
-      expect(bytes.toString('ascii', 16, 20)).toBe('JSON');
-      const doc = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12))) as {
-        images?: { uri?: string }[];
-        buffers?: { uri?: string }[];
-      };
-      for (const { uri } of [...(doc.images ?? []), ...(doc.buffers ?? [])]) {
-        if (uri && !uri.startsWith('data:'))
-          expect(asset.files, path).toContain(posix.join(posix.dirname(path), uri));
-      }
-    }
-  }
+it('asks the sprite tool for every soldier sheet the game has', () => {
+  const list = bakeList();
+  const pack = JSON.parse(readFileSync('assets/soldiers/pack.json', 'utf8')) as {
+    sheets: Record<string, { sets: Record<string, unknown> }>;
+  };
+  expect(Object.keys(list.sheets)).toEqual(Object.keys(pack.sheets));
+  for (const [id, sheet] of Object.entries(list.sheets))
+    if ('armor' in sheet && sheet.kind === 'arms')
+      expect(Object.keys(pack.sheets[id]!.sets), id).toEqual(
+        (sheet as unknown as { moves: string[] }).moves.map((m) => `weapon.${m}`),
+      );
+  expect(JSON.parse(JSON.stringify(list))).toEqual(list);
+  expect(SPRITE_TOOL_VERSION).toMatch(/^[0-9a-f]{40}$/);
 });
