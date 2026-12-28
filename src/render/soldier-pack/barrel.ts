@@ -4,7 +4,7 @@
  * turns around his gun, and what leaves the muzzle goes exactly where he points it. Only the
  * drawing moves; hits and cover don't. The bake measured every muzzle on the 3D model.
  */
-import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
+import { SPRITE_PX_PER_METER } from '../../content/soldier-art';
 import { UNITS_PER_METER } from '../../content/units';
 import type { Vec2 } from '../../sim/core/vec';
 import type { Made } from './atlas';

@@ -5,8 +5,8 @@ The soldiers are done ([#88](https://github.com/NoahWright87/army-of-one/pull/88
 sprites, painted in any colors as they load. This is what remains to bring the rest of the game to
 the same look. How it all works: `docs/art/SOLDIER-LAB.md`.
 
-**The rule:** 3D models are the source, sprites are what ships. The game never loads three.js; only
-the lab does. Terrain stays as it is.
+**The rule:** 3D models are the source, sprites are what ships. The game never loads three.js; the
+models and the tool are in [3d-to-2d](https://github.com/NoahWright87/3d-to-2d). Terrain stays as it is.
 
 ## Built
 
@@ -32,10 +32,11 @@ the lab does. Terrain stays as it is.
 
 - [ ] **Strafing and walking backwards.** In the paid (Pro) edition of the animation pack we already use:
       Quaternius's Universal Animation Library, 8-way jog and crouch on the same skeleton. Until then,
-      sideways is the standing pose and backwards is the walk in reverse. To add: put the clips in
-      `animations.glb`, list them in `soldier-clips.ts`, add moves in `PACK_MOVES`, pick them by angle
-      in `motion.ts` (`SIDEWAYS`). Each direction adds pictures of the legs only.
-- [ ] **Better clothes, guns and gear.** Every gun and piece of gear is a function in `gear.ts` / `worn.ts` that
+      sideways is the standing pose and backwards is the walk in reverse. To add: the clips and
+      their list (`src/soldier/clips.ts`) are in 3d-to-2d, then add moves in `PACK_MOVES`, pick them by
+      angle in `motion.ts` (`SIDEWAYS`). ⛔ That repo is public, and paid files may not go in it unless
+      their license allows passing them on: check first. Each direction adds pictures of the legs only.
+- [ ] **Better clothes, guns and gear.** Every gun and piece of gear is a function in 3d-to-2d's `gear.ts` / `worn.ts` that
       returns shapes plus where the hands go, so models can be swapped one at a time. A replacement needs
       separate parts per material (that is how colors find them) and, for guns, a loose magazine.
 - [ ] **Moves without pictures:** swapping weapons, throwing frag from the belt, climbing, building
@@ -50,7 +51,7 @@ the lab does. Terrain stays as it is.
 Stand-ins are in (2026-12): Gun truck, Tank and sidecar motorcycle, each with both bodies, both
 weapons and a wreck, in army colors, in battle and on the loadout screen's Vehicles tab.
 
-- [ ] **Better models.** They are boxes and cylinders in `src/render/soldier3d/vehicles.ts`. A real
+- [ ] **Better models.** They are boxes and cylinders in 3d-to-2d's `src/soldier/vehicles.ts`. A real
       model needs a hull per body and a gun per weapon, with the gun's pivot at the origin; the mount
       and tread length are in `src/content/vehicle-pack.ts`, the muzzle in `mountMuzzle`. Then
       `npm run bake:soldiers -- --only vehicle_tank`.

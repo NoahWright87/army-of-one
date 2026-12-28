@@ -8,6 +8,7 @@ import { pageWindow } from './campaign-frame';
 import { editFlag } from '../ui/flags/editor';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { openAutopilotTuning } from '../ui/autopilot-tuning';
+import { openSoldierKit } from './soldier-kit';
 import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
 import type Phaser from 'phaser';
 import { fitPx } from '../content/assets';
@@ -422,7 +423,7 @@ export function startHub(deps: HubDeps): void {
           buttons: [
             { label: str('hub.btn.weapons'), run: () => openLab() },
             { label: str('hub.btn.arena'), run: () => go({ scene: 'arena' }) },
-            { label: str('hub.btn.soldierlab'), run: () => go({ scene: 'soldier-lab' }) },
+            { label: str('hub.btn.soldierlab'), run: openSoldierKit },
             { label: str('hub.btn.textlab'), run: () => go({ scene: 'textlab' }) },
             { label: str('hub.btn.editor'), run: () => go({ scene: 'editor' }) },
             { label: str('hub.btn.world'), run: () => go({ scene: 'world' }) },

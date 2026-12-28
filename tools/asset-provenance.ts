@@ -11,6 +11,8 @@ const kenneyPacks: Record<string, string> = {
   'kenney/car': 'Car Kit 3.1',
   'kenney/building': 'Building Kit 1.0',
 };
+/** The models are in the 3d-to-2d repo, with the licenses they came with. */
+const MODELS = 'https://github.com/NoahWright87/3d-to-2d/blob/main/public/models/';
 const license = {
   license: 'CC0-1.0',
   terms: 'https://creativecommons.org/publicdomain/zero/1.0/',
@@ -31,11 +33,12 @@ export const manifest = [
     original: 'Standard mannequin, animations, guns and SWAT helmet',
     pack: 'Universal Animation Library Standard, Ultimate Gun Pack, Ultimate Modular Men',
     url: 'https://quaternius.com/',
-    evidence: 'assets/models/quaternius/License.txt',
-    files: ['mannequin', 'animations', 'gear'].map((n) => 'assets/models/quaternius/' + n + '.glb'),
+    evidence: 'quaternius/License.txt',
+    files: ['mannequin', 'animations', 'gear'].map((n) => 'quaternius/' + n + '.glb'),
     sprites: ['assets/soldiers/*.png'],
     uses: ['soldiers'],
-    changes: 'Split, slimmed, fitted and baked. See docs/art/SOLDIER-LAB.md for mirror history.',
+    changes:
+      'Split, slimmed, fitted and baked. Mirror history: docs/ADDING-MODELS.md in the 3d-to-2d repo.',
   },
   ...models.map((original) => {
     const file = source(original);
@@ -57,11 +60,8 @@ export const manifest = [
         creator: suppliers.kenney,
         pack,
         url: 'https://kenney.nl/assets/' + kit + '-kit',
-        evidence: 'assets/models/' + folder + '/License.txt',
-        files: [
-          'assets/models/' + file,
-          ...(kit === 'furniture' ? [] : ['assets/models/' + folder + '/Textures/colormap.png']),
-        ],
+        evidence: folder + '/License.txt',
+        files: [file, ...(kit === 'furniture' ? [] : [folder + '/Textures/colormap.png'])],
         changes: 'Fit, orient, tint, compose and ink per tools/prop-recipes.ts',
       };
     }
@@ -79,13 +79,13 @@ export const manifest = [
       creator: suppliers.kaykit,
       pack,
       url,
-      evidence: 'assets/models/' + folder + '/LICENSE.txt',
+      evidence: folder + '/LICENSE.txt',
       files: [
         file,
         ...(folder === 'furniture'
           ? ['furniture/' + original + '.bin', 'furniture/furniturebits_texture.png']
           : []),
-      ].map((f) => 'assets/models/' + f),
+      ],
       ...outputs,
       changes:
         'Fit, compose and ink per tools/prop-recipes.ts' +
@@ -99,7 +99,7 @@ export function creditList() {
   for (const m of manifest) {
     entries.set(
       m.url,
-      `- [${m.creator.name}](${m.creator.url}) — [${m.pack}](${m.url}) · [${m.license}](../../${m.evidence})`,
+      `- [${m.creator.name}](${m.creator.url}) — [${m.pack}](${m.url}) · [${m.license}](${MODELS}${m.evidence})`,
     );
   }
   return [

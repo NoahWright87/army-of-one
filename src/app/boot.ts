@@ -3,6 +3,7 @@
  * editor) load on their own;
  * everything else boots the game (main.ts).
  */
+import { SOLDIER_KIT_URL } from '../content/links';
 import { str } from '../content/strings';
 import { firstVisitTraining } from './basic-training-route';
 import { SCENARIO_PREVIEW_ID } from './scenario-route';
@@ -57,9 +58,8 @@ async function boot(): Promise<void> {
     const m = await import('./sarge-editor-main');
     m.startSargeEditor(document.getElementById('ui-root') ?? document.body, params);
   } else if (params.get('scene') === 'soldier-lab') {
-    // 3D soldiers that sprites are rendered from: three.js, no Phaser.
-    const m = await import('./soldier-lab-main');
-    await m.startSoldierLab(document.getElementById('ui-root') ?? document.body);
+    // It moved to the 3d-to-2d repo; old links still work.
+    (window.top ?? window).location.replace(SOLDIER_KIT_URL);
   } else if (
     params.get('scene') === 'editor' ||
     params.get('scene') === 'scenario' ||

@@ -1,7 +1,7 @@
 /**
  * The baked vehicles: one sheet per vehicle, with every body, weapon and wreck in it. Like the
  * soldiers (`soldier-pack.ts`), made by `npm run bake:soldiers` from simple 3D stand-ins
- * (`src/render/soldier3d/vehicles.ts`) and painted when loaded.
+ * (in the 3d-to-2d repo: `src/soldier/vehicles.ts`) and painted when loaded.
  */
 import type { RoleId, VehicleRoleId } from '../contracts/mission';
 import {

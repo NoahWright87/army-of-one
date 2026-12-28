@@ -7,7 +7,7 @@ import soldierPack from '/assets/soldiers/pack.json?url';
 import { resolveAssetUrls } from './resolve-asset-urls';
 
 const files = import.meta.glob(
-  ['/assets/**/*.{png,wav,ogg,mp3,webp}', '!/assets/**/_review/**', '!/assets/models/**'],
+  ['/assets/**/*.{png,wav,ogg,mp3,webp}', '!/assets/**/_review/**'],
   {
     eager: true,
     query: '?url',

@@ -3,9 +3,9 @@
  * way he faces, when he fired. Pure and read-only, so it can't affect a battle. Distances set the
  * pace of the legs, so they also run backwards when time does.
  */
-import { actionSeconds } from '../../content/soldier-actions';
+import { actionSeconds } from '../../content/soldier-art';
 import { PACK_MOVES, type PackMove } from '../../content/soldier-pack';
-import { DROP_SECONDS, KNEEL_SECONDS } from '../../content/soldier-poses';
+import { DROP_SECONDS, KNEEL_SECONDS } from '../../content/soldier-art';
 import { UNITS_PER_METER } from '../../content/units';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { wrapAngle } from '../../sim/core/vec';

@@ -1,0 +1,90 @@
+# Publishes the game, and a preview of every pull request, with the shared workflow in
+# https://github.com/NoahWright87/actions (its README has the one-time repo setup).
+
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  # Which multiplayer service this build talks to; on main, deploys it too.
+  # A pull request's own service comes from multiplayer-preview.yml.
+  multiplayer:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: multiplayer-${{ github.ref }}
+      cancel-in-progress: false
+    outputs:
+      url: ${{ steps.service.outputs.url }}
+    steps:
+      - name: Find the service
+        id: service
+        env:
+          READY: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && (vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID) != '' }}
+          SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN || 'noahwright87' }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [[ "$READY" == true ]]; then
+            echo "url=https://army-of-one-${PR:+pr-}${PR:-multiplayer}.$SUBDOMAIN.workers.dev" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: github.event_name != 'pull_request' && steps.service.outputs.url
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        if: github.event_name != 'pull_request' && steps.service.outputs.url
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # The service serves a copy of the game as well.
+      - name: Build
+        if: github.event_name != 'pull_request' && steps.service.outputs.url
+        env:
+          VITE_MULTIPLAYER_WORKER_URL: ${{ steps.service.outputs.url }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Deploy the main multiplayer service
+        if: github.event_name != 'pull_request' && steps.service.outputs.url
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: '4.169.1'
+          command: >-
+            deploy --config worker/wrangler.toml
+            --var PAGES_ORIGIN:https://${{ github.repository_owner }}.github.io
+            --var PRODUCTION_ORIGIN:https://army.noahwright.dev
+
+  site:
+    needs: multiplayer
+    # Closing a pull request skips the job above, and must still remove the preview.
+    if: ${{ !cancelled() && needs.multiplayer.result != 'failure' }}
+    # TODO: @main once NoahWright87/actions#1 is merged.
+    uses: NoahWright87/actions/.github/workflows/pages-site.yml@claude/cool-johnson-t07kjt
+    with:
+      title: Army of One
+      build_env: VITE_MULTIPLAYER_WORKER_URL=${{ needs.multiplayer.outputs.url }}
+      links: |
+        Play | ./
+        Arena | ?scene=arena
+        Autoplay the Breach story | ?dev=1&autoplay=breach-slow,breach-rescue,breach-resume,breach-win&fast=1
+        Terrain transitions | ?scene=gallery&transitions=1
+        Entity gallery | ?scene=gallery
+        Respawn screen | ?screen=respawn&fixture=scrubber

@@ -24,14 +24,14 @@ export const CREDITS: readonly Credit[] = [
     by: 'Quaternius',
     license: 'CC0 1.0',
     url: 'https://quaternius.com/packs/ultimategun.html',
-    use: 'The carbine, SMG and sniper rifle in the soldier lab',
+    use: 'The carbine, SMG and sniper rifle of the 3D soldiers',
   },
   {
     work: 'Ultimate Modular Men',
     by: 'Quaternius',
     license: 'CC0 1.0',
     url: 'https://poly.pizza/m/Btfn3G5Xv4',
-    use: 'The riot helmet in the soldier lab',
+    use: 'The riot helmet of the 3D soldiers',
   },
   {
     work: 'three.js',

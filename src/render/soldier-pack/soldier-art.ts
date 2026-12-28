@@ -7,7 +7,7 @@ import type Phaser from 'phaser';
 import { PAINT_SLOTS, type ArmyColors } from '../../content/army-colors';
 import { rigId, type Rig } from '../../content/loadouts';
 import type { SoldierLook } from '../../content/soldier-pack';
-import { SPRITE_PX_PER_METER } from '../../content/soldier-poses';
+import { SPRITE_PX_PER_METER } from '../../content/soldier-art';
 import { UNITS_PER_METER } from '../../content/units';
 import { paintedMiniaturesReady } from '../assets/painted-miniatures';
 import {

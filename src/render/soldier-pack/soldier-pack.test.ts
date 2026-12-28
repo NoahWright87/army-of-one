@@ -26,7 +26,6 @@ import { LOADOUT_ARMORS, WORN_IDS } from '../../content/soldier-gear';
 import type { RoleId } from '../../contracts/mission';
 import { ROLES } from '../../content/roles';
 import { armsPictures, legsPictures } from './atlas';
-import { encodeSheet, type RawFrame } from './encode';
 import { SoldierMotion, type Moment } from './motion';
 
 const index = JSON.parse(readFileSync('assets/soldiers/pack.json', 'utf8')) as PackIndex;
@@ -87,32 +86,6 @@ describe('the baked files', () => {
           if (frames.length > 1) expect((frames.length - (loops ? 0 : 1)) % every, name).toBe(0);
         }
   });
-});
-
-it('packs frames into numbered colors, and equal frames once', () => {
-  const frame = (set: string, color: number[], mask: number[]): RawFrame => ({
-    set,
-    x: -2,
-    y: -1,
-    w: 2,
-    h: 1,
-    bare: Uint8Array.from([...color, 0, 0, 0, 0]),
-    mask: Uint8Array.from([...mask, 0, 0, 0, 0]),
-  });
-  const { info, pixels } = encodeSheet(
-    [
-      frame('body.stand', [100, 100, 100, 255], [255, 0, 0, 255]),
-      frame('body.walk', [100, 100, 100, 255], [0, 255, 0, 255]),
-      frame('body.jog', [100, 100, 100, 255], [255, 0, 0, 255]),
-    ],
-    32,
-  );
-  expect(info.frames).toHaveLength(2);
-  expect(info.sets['body.jog']).toEqual(info.sets['body.stand']);
-  const [x, y] = info.frames[info.sets['body.walk']![0]!]!;
-  const at = y! * 1024 + x!;
-  expect(info.palette[pixels[at]! / 8]).toEqual([100, 100, 100, 255, 0, 255, 0]);
-  expect(info.palette[pixels[at + 1]! / 8]).toEqual([0, 0, 0, 0, 0, 0, 0]);
 });
 
 describe('what a soldier is doing', () => {

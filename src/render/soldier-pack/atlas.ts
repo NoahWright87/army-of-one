@@ -34,10 +34,10 @@ import {
 } from '../../content/soldier-pack';
 import type { Rig } from '../../content/loadouts';
 import { gunSet, hullSet, vehicleSheet, wreckSet } from '../../content/vehicle-pack';
-import type { SoldierLayer } from '../../content/soldier-poses';
+import type { SoldierLayer } from '../../content/soldier-art';
 import { SOLDIER_PACK_URL, soldierSheetUrl } from '../assets/asset-urls';
 import type { PieceJoints } from './dismember';
-import { shelve } from './encode';
+import { shelve } from './shelve';
 
 const ATLAS_WIDTH = 1024;
 
