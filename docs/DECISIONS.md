@@ -1640,6 +1640,11 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - For other maps: `captured` with several flags, `countdown` and `theyRetreat` on a trigger,
     `MapDef.exits`, and a `reserve` squad with `team: 'player'`. Numbers: `tuning.retreat`. First
     guesses: [Q91].
+- **[D297] Historical missions come with preset loadouts** (owner, 2026-12), so everyone has gear that
+  fits and does the job: Pegasus Bridge the British airborne's, Utah and Omaha the US Army's
+  (`src/content/army-loadouts.ts`). No flamethrowers, Molotovs or riot shields, and Demolitions always
+  has a bazooka. Your own loadouts are for the other missions. A first step toward [D284]'s armies.
+  Which gun for which class is a first guess: [Q91].
 - **Two gunboats at once is fine** (owner, 2026-12, on [D295]).
 - **Playtesting is the owner's.** You can't lose: respawns are infinite, it's all degrees of winning. Agents
   check that things work, not whether a mission is winnable or fun.
@@ -1912,6 +1917,9 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   relief clock pauses while a bridge is lost ([D296]); or should it start over? (16) The tank waves are
   closer together, so that all twelve come before the commandos do. (17) Enemies on the run don't
   shoot, except the boats' crews.
+  (18) The preset loadouts ([D297]): the British Heavy has the LMG (a Bren), Support and Engineer the SMG
+  (a Sten); the US ones a machine gun and carbines. Vehicles are as before: can you still buy a tank at
+  Pegasus Bridge, where only gliders and paratroopers landed?
 - **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
   any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White

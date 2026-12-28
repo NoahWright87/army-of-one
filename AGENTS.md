@@ -203,6 +203,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   ride at fixed deck spots (`SoldierState.deck`).
   `countdown` and `theyRetreat` on a trigger ([D296], `src/sim/world/retreat.ts`): a clock on the HUD, then the
   enemy leaves by `MapDef.exits`; a `reserve` squad with `team: 'player'` is help for us (`viewRole: 'ally'`).
+  Preset loadouts ([D297]): `MapDef.roles` from `src/content/army-loadouts.ts`; without it a map uses the player's.
   Briefings ([D268]): a mission with an entry in `src/content/briefings.ts` opens with one
   (`src/ui/briefing/`); pictures in `assets/briefing/`, a photo also needs an entry in `credits.ts`
   naming its file.

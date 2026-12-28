@@ -1,3 +1,4 @@
+import { BRITISH_AIRBORNE } from '../army-loadouts';
 import { PROPS, type PropKey } from '../props';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../tuning';
 import { meters } from '../units';
@@ -508,6 +509,7 @@ const base = scenarioContent(PEGASUS_DOC, 'pegasus', 'map.pegasus.name');
 export const MISSION_PEGASUS: MapDef = {
   ...base,
   rev: 6, // ...gunboats, a clock with help at the end of it, and a way out for them
+  roles: BRITISH_AIRBORNE, // [D297]
   economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
