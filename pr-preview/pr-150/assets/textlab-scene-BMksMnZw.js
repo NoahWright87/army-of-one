@@ -1,1 +1,0 @@
-export{t as LAB_DEMOS,n as LAB_H,r as LAB_PLAYER,i as LAB_SIGNS,a as LAB_W,o as TextLabScene}from"./textlab-scene-Ch-a80HN.js";
