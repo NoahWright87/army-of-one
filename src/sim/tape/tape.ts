@@ -329,6 +329,8 @@ export function blendViews(
   if (rockets) out.rockets = rockets;
   const grenades = moving(a.grenades, b.grenades);
   if (grenades) out.grenades = grenades;
+  const boats = moving(a.boats, b.boats);
+  if (boats) out.boats = boats;
   out.vehicles = moving(a.vehicles, b.vehicles) ?? a.vehicles;
   out.turrets = a.turrets.map((tu) => {
     const n = b.turrets.find((x) => x.id === tu.id);

@@ -85,6 +85,10 @@ function landings(id: string, n: number) {
   });
 }
 
+const ROAD_X = PEGASUS.roadX;
+/** Only the gunboats' crews arrive; the other squads come empty. */
+const CREWS = EMPTY.squads!.map((s) => (s.id.includes('boat') ? s : { ...s, members: [] }));
+
 describe('pegasus bridge', () => {
   it('is playable by id, validates, has no turrets, and its ground opens in the editor', () => {
     expect(missionOrDefault('pegasus').id).toBe('pegasus');
@@ -96,7 +100,8 @@ describe('pegasus bridge', () => {
   it('everyone, reserves too, stands on open ground you can walk to from both gliders', () => {
     const w = createWorld(MAP, T);
     const spots: [string, { x: number; y: number }][] = [
-      ...MAP.squads!.flatMap((s) => [
+      // (Not the gunboats' crews.)
+      ...MAP.squads!.filter((s) => !s.id.includes('boat')).flatMap((s) => [
         ...s.members.map((m, i): [string, typeof m.position] => [`${s.id}#${i}`, m.position]),
         ...(s.order.kind === 'guard' ? [] : s.order.route).map((p, i): [string, typeof p] => [
           `${s.id}@${i}`,
@@ -144,7 +149,7 @@ describe('pegasus bridge', () => {
       for (const id of flags) take(w, id);
       for (const e of step(w, new Map())) {
         if (e.kind === 'said') said.push({ at: e.tick / 60, key: e.key });
-        if (e.kind === 'reinforced' && /tanks|foot|half|raid/.test(e.id))
+        if (e.kind === 'reinforced' && /tanks|foot|half|raid|boat/.test(e.id))
           came.push({ at: e.tick / 60, id: e.id });
       }
     }
@@ -342,7 +347,7 @@ describe('pegasus bridge', () => {
   }, 30_000);
 
   it('about fifty men hold the bridges, as in 1944', () => {
-    const foot = MAP.squads!.filter((s) => !/foot|raid/.test(s.id))
+    const foot = MAP.squads!.filter((s) => !/foot|raid|boat/.test(s.id))
       .flatMap((s) => s.members)
       .filter((m) => !['tank', 'truck', 'sidecar'].includes(m.role!));
     expect(foot.length).toBeGreaterThan(36);
@@ -451,17 +456,44 @@ describe('pegasus bridge', () => {
     expect(play()).toBe(play());
   }, 30_000);
 
+  it('gunboats come from either side once the canal bridge is ours, stop short of it and shoot', () => {
+    const w = createWorld({ ...EMPTY, squads: CREWS }, T);
+    const at = ROAD_X;
+    const by = spawnSoldier(w, 'canal', { position: { x: at, y: 64.5 * cell } });
+    const shots = new Set<string>();
+    let first = 0;
+    for (let i = 0; i < 190 * 60; i++) {
+      take(w, 'cp-canal');
+      w.state.soldiers.find((s) => s.id === by)!.hp = 1e6; // whatever lands on them
+      for (const e of step(w, new Map())) {
+        if (e.kind === 'shotFired' || e.kind === 'grenadeThrown') shots.add(e.by);
+      }
+      if (!first && w.state.boats) first = w.state.tick / 60;
+    }
+    expect(first).toBeCloseTo(60, 0);
+    const [sea, caen] = getView(w).boats!;
+    // Neither reaches under the bridge (the road is 5 tiles wide).
+    expect(sea!.x - sea!.length / 2).toBeGreaterThan(at + 2.5 * cell);
+    expect(caen!.x + caen!.length / 2).toBeLessThan(at - 2.5 * cell);
+    for (const id of ['boat-sea', 'boat-caen']) {
+      const crew = squadOf(w, id);
+      expect(crew).toHaveLength(5);
+      const armed = crew.filter((s) => ['gunner', 'mortar'].includes(s.roleId!));
+      expect(armed.map((s) => shots.has(s.id))).toEqual([true, true]);
+    }
+  }, 30_000);
+
   const bothBridges = ['cp-canal', 'cp-horsa'];
   /** Nobody arrives to fight, so only the clock matters: the waves come as empty squads. */
   const CLOCK: MapDef = { ...EMPTY, squads: EMPTY.squads!.map((s) => ({ ...s, members: [] })) };
 
   it('the captured radio gives every wave away a few seconds ahead', () => {
     const { said, came } = listen(createWorld(CLOCK, T), 210, ...bothBridges);
-    expect(came).toHaveLength(15); // six pairs, five squads, the half-track, three raids
-    expect(said).toHaveLength(15);
+    expect(came).toHaveLength(17); // six pairs, five squads, the half-track, three raids, two boats
+    expect(said).toHaveLength(17);
     expect(said.every((s) => hasString(s.key))).toBe(true);
     for (const c of came) {
-      const kind = c.id.match(/tanks|foot|halftrack|raid/)![0];
+      const kind = c.id.match(/tanks|foot|halftrack|raid|boat/)![0];
       const lead = said.filter((s) => s.key.includes(kind)).map((s) => c.at - s.at);
       expect(lead.some((l) => l > 4.5 && l < 5.5)).toBe(true);
     }
@@ -494,7 +526,11 @@ describe('pegasus bridge', () => {
     const w = createWorld(CLOCK, T);
     listen(w, 7, ...bothBridges); // the first pair is already here
     const cut = listen(w, 60, ...bothBridges, 'cp-west-road');
-    expect(cut.came.map((c) => c.id)).toEqual(['peg-sq-halftrack', 'peg-sq-raid-1']);
+    expect(cut.came.map((c) => c.id)).toEqual([
+      'peg-sq-halftrack',
+      'peg-sq-raid-1',
+      'peg-sq-boat-sea',
+    ]);
     expect(cut.said.map((s) => s.key)).toEqual(
       expect.arrayContaining(['say.pegasus.westCut', 'say.pegasus.raid']),
     );

@@ -79,6 +79,7 @@ export function cueContextFromView(view: WorldView, liveId: string | null): CueC
   add(view.turrets, 'turret');
   add(view.mines, 'mine');
   add(view.vehicles, 'vehicle');
+  add(view.boats ?? [], 'vehicle');
   add(view.levers, 'lever');
   add(view.objectives, 'objective');
   for (const g of [...view.gates, ...view.bridges]) {

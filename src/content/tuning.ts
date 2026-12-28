@@ -1,3 +1,4 @@
+import type { ArmorProfile } from '../sim/combat/armor';
 import type { BaseRoleId, ClassId, VehicleRoleId } from '../contracts/mission';
 import type { ArmorId, BodyId, VariantId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
@@ -971,6 +972,20 @@ export interface Tuning {
    * ([D219], [D220]) What a soldier sees: a cone the way it looks, clear in the middle and dim at
    * the edges. The same rules for enemy soldiers and for the player's fog of war.
    */
+  /** ([D295]) Gunboats. Distances in world units, speeds in units per second. */
+  boat: {
+    length: number;
+    beam: number;
+    hp: number;
+    /** By direction, like everyone's ([D70]). */
+    armor: ArmorProfile;
+    /** The share of shots at the crew that its sides stop (rockets: all), and of blasts outside. */
+    stops: number;
+    /** Coming in, with the crew shooting; and getting away. */
+    speed: number;
+    leaveSpeed: number;
+    accel: number;
+  };
   /** ([D294]) The alarm flare a guard fires. Distances in world units. */
   flare: {
     /** It gets the flare out for someone it sees this close: near enough for a rifle to stop it. */
@@ -2256,6 +2271,16 @@ export const DEFAULT_TUNING: Tuning = {
     fragments: 20, // TUNE [D71]: many …
     fragmentRange: 240, // TUNE [D71]: … reaching a lot further …
     fragmentDamage: 18, // TUNE [D71]: … a little damage each, 0 % pierce
+  },
+  boat: {
+    length: meters(12), // TUNE
+    beam: meters(3.4), // TUNE
+    hp: 110, // TUNE: a rocket and a half (one does 72 to its side, 84 to its bow); 44 rifle shots
+    armor: { front: 0.8, side: 0.9, rear: 0.8, frontArc: 60, rearArc: 60 }, // TUNE
+    stops: 0.6, // TUNE
+    speed: meters(1), // TUNE
+    leaveSpeed: meters(5), // TUNE
+    accel: meters(1.5), // TUNE
   },
   flare: {
     spotRange: meters(12), // TUNE: a rifle reaches 11.8 m

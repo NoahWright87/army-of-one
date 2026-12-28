@@ -1,3 +1,4 @@
+import type { DeckSpot } from './boat';
 import { footingOf, terrainSpeed } from '../world/ground';
 import { WEATHER_TUNING, type Tuning, type VehicleDrive } from '../../content/tuning';
 import { DT, type Tick } from '../core/time';
@@ -162,6 +163,8 @@ export interface SoldierState {
   lastFlashTick?: Tick;
   trenchClimb?: TrenchClimb;
   ladderClimb?: LadderClimb;
+  /** ([D295]) On a gunboat: it goes where the boat goes, alive or dead. */
+  deck?: DeckSpot;
   /** Its squad's own `skill.enemyHpScale`, if it has one (see `fullHp`). */
   squadHp?: number;
   /** (PHASE16) Last tick this soldier took damage ([D133]: regeneration waits after it). */

@@ -199,6 +199,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   puts words over a thing on the map; `MapTrigger.unless` ([D293]) stops waves while a flag is ours.
   `flare: true` on a squad's member ([D294]) gives it an alarm flare (`src/sim/ai/flare-gun.ts`,
   `src/sim/world/flare.ts`), which `MapTrigger.when.flare` answers.
+  `MapDef.boats` ([D295], `src/sim/entities/boat.ts`): a gunboat on a path, crewed by a squad whose soldiers
+  ride at fixed deck spots (`SoldierState.deck`).
   It is a beta: what is missing is in [D273].
   Briefings ([D268]): a mission with an entry in `src/content/briefings.ts` opens with one
   (`src/ui/briefing/`); pictures in `assets/briefing/`, a photo also needs an entry in `credits.ts`

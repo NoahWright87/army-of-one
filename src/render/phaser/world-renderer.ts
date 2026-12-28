@@ -1,3 +1,4 @@
+import type { BoatView } from '../../sim/entities/boat';
 import { flagCanvas } from '../../ui/flags/flag';
 import { vehicleOf } from '../../content/loadouts';
 import type { SoldierView } from '../../sim/view';
@@ -294,6 +295,7 @@ export class WorldRenderer {
   private readonly turretGuns: KeyedPool<Img>;
   private readonly mines: KeyedPool<Img>;
   private readonly vehicles: KeyedPool<Img>;
+  private readonly boats: KeyedPool<Img>;
   private readonly gates: KeyedPool<Img>;
   private readonly levers: KeyedPool<Img>;
   private readonly bridgeBases: KeyedPool<Tile>;
@@ -390,6 +392,7 @@ export class WorldRenderer {
     this.turretGuns = new KeyedPool(img(DEPTH.turrets + 0.5));
     this.mines = new KeyedPool(img(DEPTH.mines));
     this.vehicles = new KeyedPool(img(DEPTH.vehicles));
+    this.boats = new KeyedPool(img(DEPTH.boats));
     this.gates = new KeyedPool(img(DEPTH.gates));
     this.levers = new KeyedPool(img(DEPTH.levers));
     this.bridgeBases = new KeyedPool(tile(DEPTH.bridges));
@@ -426,6 +429,7 @@ export class WorldRenderer {
       this.turretGuns,
       this.mines,
       this.vehicles,
+      this.boats,
       this.gates,
       this.levers,
       this.bridgeBases,
@@ -877,6 +881,7 @@ export class WorldRenderer {
     this.drawObjectives();
     this.drawNpcs(f.nowMs);
     this.drawCapturePoints(f.nowMs);
+    this.drawBoats(a);
     this.drawVehicles(a);
     this.drawTurrets(a, f);
     this.drawFog(a);
@@ -2366,6 +2371,38 @@ export class WorldRenderer {
         g.lineStyle(1, 0xffc040, 0.3).strokeCircle(m.x, m.y, m.triggerRadius);
       }
     }
+  }
+
+  /** ([D295]) Gunboats, under their crews; hidden like any enemy while none of us sees them. */
+  private drawBoats(a: number): void {
+    for (const b of this.cur.boats ?? []) {
+      const prev = this.prev.boats?.find((p) => p.id === b.id);
+      const p = interpPos(prev, b, a);
+      const spr = this.boats.get(b.id);
+      const sunk = b.sunk !== undefined;
+      const seen = sunk || this.boatInSight(b, p);
+      spr.setVisible(seen);
+      if (!seen) continue;
+      spr
+        .setTexture('gunboat')
+        .setPosition(p.x, p.y)
+        // PLACEHOLDER wreck: the same boat, low in the water and off its line.
+        .setRotation(b.angle + (sunk ? 0.12 : 0))
+        .setDisplaySize(b.length, b.beam)
+        .setAlpha(sunk ? 0.75 : 1);
+      if (sunk) spr.setTint(0x3a3f42);
+      else if (!this.applyHitFlash(spr, b.id, this.now)) this.clearTint(spr);
+      if (!sunk && b.hp < b.maxHp) this.hpBar(p.x, p.y - b.beam / 2 - 14, 70, b.hp, b.maxHp);
+    }
+  }
+
+  private boatInSight(b: BoatView, p: { x: number; y: number }): boolean {
+    return [-0.4, -0.2, 0, 0.2, 0.4].some((k) =>
+      this.inSight(
+        { x: p.x + Math.cos(b.angle) * b.length * k, y: p.y + Math.sin(b.angle) * b.length * k },
+        b.beam / 2,
+      ),
+    );
   }
 
   private drawVehicles(a: number): void {

@@ -4,6 +4,7 @@ import type { BulletEntity } from './combat/shots';
 import type { Tuning } from '../content/tuning';
 import type { IdCounters } from './core/ids';
 import type { Tick } from './core/time';
+import type { BoatState } from './entities/boat';
 import type { BridgeEntity } from './entities/bridge';
 import type { CapturePointEntity } from './entities/capture-point';
 import type { GateEntity } from './entities/gate';
@@ -61,6 +62,8 @@ export interface WorldState {
   /** (PHASE17) Bullets in flight ([D145]), in firing order (ids rise). Optional. */
   bullets?: BulletEntity[];
   smoke?: SmokeCloud[];
+  /** ([D295]) Gunboats that have come, in the order they did. Optional for older snapshots. */
+  boats?: BoatState[];
   /** ([D294]) Alarm flares fired, in order, burnt out ones too. Optional for older snapshots. */
   flares?: Flare[];
   /** (PHASE26) What's on fire, and the bush already burnt away. Optional. */

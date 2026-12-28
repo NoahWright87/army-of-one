@@ -1615,6 +1615,20 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   With it, a squad made weak on purpose (`skill.enemyHpScale`) no longer counts as wounded: such
   soldiers used to run to the nearest healthy squad (the guards left their bridge within ten seconds)
   and healed to full health. That goes for Omaha's shaken men and basic training's ambusher too.
+- **[D295] Gunboats** (issue #147). After you take the canal bridge, while the tanks are coming, a
+  gunboat arrives from the sea's side; a second one comes later from the other side. The radio
+  announces both.
+  - It floats in slowly while its crew shoots: a machine gunner, a mortar with its normal range, two
+    riflemen and an SMG. It stops short of the bridge.
+  - Crew dead: it speeds up to get away. It never turns round, so on this canal it backs out the way it
+    came. It does the same once the mission is over; you don't have to beat the boats to win.
+  - The hull takes about a rocket and a half, and rifles do some damage. Sides are armored 90%, bow and
+    stern 80%, by the same rule as tanks. Sunk, it takes everyone aboard with it.
+  - Its sides stop some of the shots at the crew, and those shots damage the boat.
+  - For other maps: `MapDef.boats` (path, crew squad, `stopAt`); without `stopAt` it sails the whole
+    path and leaves ahead. Numbers: `tuning.boat`. First guesses: [Q91].
+- **Playtesting is the owner's.** You can't lose: respawns are infinite, it's all degrees of winning. Agents
+  check that things work, not whether a mission is winnable or fun.
 ## Controls and HUD overhaul (owner, 2026-12)
 
 The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
@@ -1877,7 +1891,9 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   (10) The radio says "canal bridge" and "river bridge", as you see them, not the flags' names.
   (11) No flare means no reinforcements, but the gun crews still run to their guns once the bridge's flag
   is ours ([D294]); otherwise the far bank would stay empty. Is that reward big enough? (12) Only seeing
-  you makes a guard fire, not shooting he merely hears.
+  you makes a guard fire, not shooting he merely hears. (13) The gunboats come 60 and 140 seconds after
+  the canal bridge falls, whether or not the first is still there, and stop about 5 m from the bridge
+  ([D295]). (14) Their sides stop 60% of the shots at the crew. Rockets always hit the hull.
 - **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
   any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White

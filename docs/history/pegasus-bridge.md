@@ -20,6 +20,7 @@ about ten minutes.
 | Two flags: the canal bridge and the river bridge | Later named Pegasus Bridge and Horsa Bridge. "Ham and Jam" was the signal that both had been taken |
 | Twelve tanks come from the village, two at a time, with infantry | The first was stopped at the junction in the night by the only working PIAT. Of 17 tanks that tried to get through that day, 13 were destroyed |
 | Taking the river bridge brings a half-track and a motorcycle racing back over it | Major Schmidt, the garrison's commander, drove back over the river bridge in a half-track with a motorcycle escort and was shot up |
+| Two gunboats on the canal; sink one or kill its crew and it's gone | Two came at about 09:00. One was hit by a PIAT and ran aground, the other turned back |
 
 ## What is not
 
@@ -36,15 +37,15 @@ about ten minutes.
   bridge doesn't lift. The cover on them is invented.
 - **The radio.** Nobody listened in on one. Its news is real: a panzer division was ordered in at about
   01:20, and a battalion set off for the bridges at 02:00.
+- **The gunboats** come within minutes, not hours, one from each side. Their armor, crew and guns are guesses.
 - **Taking the enemy's roads** to stop the counterattack.
 - **Paratroopers at the café** and what the buildings look like inside are invented.
 - **It isn't darker than other missions.** The fog of war stands in for the night.
 
 ## Not built yet
 
-It's a beta ([D273]). Real things still to come, see issues #144, #147 and #148: the 7th Parachute Battalion
-(about 03:00, from the east), the commandos (about midday, from the beach), and the two gunboats on the
-canal (about 09:00; one was hit by a PIAT and ran aground, the other turned back).
+It's a beta ([D273]). Real things still to come, see issues #144 and #148: the 7th Parachute Battalion
+(about 03:00, from the east) and the commandos (about midday, from the beach).
 
 ## Sources
 

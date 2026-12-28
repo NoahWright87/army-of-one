@@ -322,6 +322,8 @@ export const STRINGS = {
   'say.pegasus.foot.0': '[gold]ENEMY RADIO:[/] Infantry, to the canal bridge!',
   'say.pegasus.foot.1': '[gold]ENEMY RADIO:[/] Next squad, canal bridge. [p]Go!',
   'say.pegasus.halftrack': '[gold]ENEMY RADIO:[/] The major is driving back. [p]River bridge!',
+  'say.pegasus.boat.0': '[gold]ENEMY RADIO:[/] Gunboat on the canal, [p]from the sea!',
+  'say.pegasus.boat.1': '[gold]ENEMY RADIO:[/] Second gunboat, [p]from Caen!',
   'say.pegasus.raid': '[gold]ENEMY RADIO:[/] Raiding party, to the river bridge!',
   'say.flareGun': '[red][shake]Flare gun![/]',
   'say.pegasus.gunCrews': '[red]ALARM! [p]To the guns![/]',

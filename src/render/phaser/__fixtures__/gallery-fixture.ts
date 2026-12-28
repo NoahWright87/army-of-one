@@ -490,6 +490,19 @@ export function galleryView(tick: Tick): WorldView {
       },
     ],
     // (07-c) Cover arcs around the live soldier: a faint fence east, solid wall north-west.
+    boats: [
+      {
+        id: 'gallery-boat',
+        x: 1180,
+        y: 860,
+        angle: 0,
+        length: 300,
+        beam: 85,
+        hp: 60,
+        maxHp: 110,
+        along: 0,
+      },
+    ],
     flares: [
       {
         id: 'gallery-flare',

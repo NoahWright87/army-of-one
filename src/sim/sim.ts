@@ -18,6 +18,7 @@ import { spawnSquads, stepAi } from './ai/brain';
 import { alertOf } from './ai/senses';
 import { flareDraw } from './ai/flare-gun';
 import { flareView } from './world/flare';
+import { boatViews, launchBoats, stepBoats } from './entities/boat';
 import { bridgeRaised, createBridges, stepBridges } from './entities/bridge';
 import {
   CAPTURE_FULL,
@@ -154,6 +155,7 @@ function arriveSquads(world: World, only?: string): void {
     only,
   );
   world.state.soldiers.sort((a, b) => compareIds(a.id, b.id));
+  launchBoats(world);
 }
 
 export interface SpawnOptions extends SoldierFlags {
@@ -358,10 +360,11 @@ export function step(
   const burning = fireScapeOf(world);
   for (const s of st.soldiers) {
     if (!s.alive || !s.controllable) continue;
+    const input = inputs.get(s.id) ?? IDLE_INPUT;
     stepSoldierMovement(
       s,
-      inputs.get(s.id) ?? IDLE_INPUT,
-      s.drive ? vehicleSolids : solids,
+      s.deck ? { ...input, move: IDLE_INPUT.move } : input,
+      s.deck ? [] : s.drive ? vehicleSolids : solids, // the water round a boat is no wall to its crew
       t,
       // (PHASE26) Burnt-away bush doesn't slow anyone.
       isBurnt(burning, s)
@@ -372,6 +375,7 @@ export function step(
       st.tick,
     );
   }
+  stepBoats(world); // ([D295]) and everyone aboard
   hooks.moveUncontrolled?.(world, solids);
   for (let i = 0; i < n; i++) {
     const s = st.soldiers[i]!;
@@ -424,7 +428,7 @@ export function step(
   solids = currentSolids(world);
   vehicleSolids = world.map.ice ? [...solids, ...world.map.water] : solids;
   for (const s of st.soldiers) {
-    if (!isEligible(s) || s.ladderClimb) continue;
+    if (!isEligible(s) || s.ladderClimb || s.deck) continue;
     const p = moveCircle(s, { x: 0, y: 0 }, wallRadiusOf(t, s), s.drive ? vehicleSolids : solids);
     s.x = p.x;
     s.y = p.y;
@@ -455,11 +459,13 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   const windupTotal = Math.max(1, secondsToTicks(tuning.turret.windupSeconds));
   const fire = fireView(world);
   const flares = flareView(world);
+  const boats = boatViews(world);
   const grenadeFuseTotal = Math.max(1, secondsToTicks(tuning.grenade.fuseSeconds));
   return {
     tick: st.tick,
     smoke: smokeView(world),
     ...(flares ? { flares } : {}),
+    ...(boats ? { boats } : {}),
     ...(fire ? { fire } : {}),
     sight: worldSight(tuning),
     soldiers: st.soldiers.map((s) => ({

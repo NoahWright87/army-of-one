@@ -1,5 +1,5 @@
 import { PROPS, type PropKey } from '../props';
-import { BLOCK_TUNING } from '../tuning';
+import { BLOCK_TUNING, DEFAULT_TUNING } from '../tuning';
 import { meters } from '../units';
 import type { RoleId } from '../../contracts/mission';
 import { BLOCK_VERSION, type BlockDef, type BlockItem, type CellRect } from '../../gen/block';
@@ -395,6 +395,27 @@ const ALARMS = [
   },
 ];
 
+/**
+ * Two gunboats on the canal ([D295]), one from each side. They stop short of the bridge, since they
+ * can't pass under it. TUNE: seconds after the canal bridge is ours, when the tanks are busy too.
+ */
+const BOAT_LENGTH = DEFAULT_TUNING.boat.length;
+const CANAL_Y = ((PEGASUS.canal[0] + PEGASUS.canal[1] + 1) / 2) * CS;
+const BOATS = [
+  { id: 'sea', after: 60, from: COLS * CS - BOAT_LENGTH / 2, bow: -1 }, // from the sea: right
+  { id: 'caen', after: 140, from: BOAT_LENGTH / 2, bow: 1 },
+].map((b) => ({ ...b, stop: ROAD.x - b.bow * meters(11) }));
+/** Who is aboard: metres from the middle, toward the bow and to the right as you look at it. */
+const BOAT_CREW: [RoleId, number, number, number][] = [
+  ['gunner', 3.4, 0.4, down],
+  ['rifleman', 1.8, -0.8, up],
+  ['mortar', 0, 0, down],
+  ['smg', -1.8, 0.8, down],
+  ['rifleman', -3, 0.8, down],
+];
+/** The bank they keep under fire: ours, as far as a mortar reaches. */
+const OUR_BANK = { x: 0, y: 62 * CS, w: COLS * CS, h: 20 * CS };
+
 const call = (id: string, captured: string, delaySeconds: number, who = id): MapTrigger => ({
   id: `peg-call-${id}`,
   when: { captured },
@@ -461,7 +482,7 @@ const base = scenarioContent(PEGASUS_DOC, 'pegasus', 'map.pegasus.name');
 
 export const MISSION_PEGASUS: MapDef = {
   ...base,
-  rev: 4, // a radio, flags on the enemy's roads, a flare for each bridge
+  rev: 5, // a radio, flags on the enemy's roads, a flare for each bridge, gunboats
   economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
@@ -587,6 +608,15 @@ export const MISSION_PEGASUS: MapDef = {
     ...FOOT_WAVES.flatMap((s, i) => wave(`foot-${i + 1}`, 'cp-canal', s, `foot.${i % 2}`)),
     ...wave('halftrack', 'cp-horsa', 10, 'halftrack'),
     ...RAIDS.flatMap((s, i) => wave(`raid-${i + 1}`, 'cp-horsa', s, 'raid')),
+    ...BOATS.flatMap(({ id, after }, i): MapTrigger[] => [
+      {
+        id: `peg-radio-boat-${id}`,
+        when: { captured: 'cp-canal' },
+        delaySeconds: after - RADIO_LEAD,
+        say: { key: `say.pegasus.boat.${i}`, from: 'peg-radio', whileCaptured: 'cp-canal' },
+      },
+      call(`boat-${id}`, 'cp-canal', after),
+    ]),
     roadCut('west'),
     roadCut('east'),
     ...CREWS.flatMap(({ id, flare, flag }): MapTrigger[] => [
@@ -615,6 +645,15 @@ export const MISSION_PEGASUS: MapDef = {
       delaySeconds: after,
     })),
   ],
+  boats: BOATS.map(({ id, from, stop }) => ({
+    id: `peg-boat-${id}`,
+    squad: `peg-sq-boat-${id}`,
+    path: [
+      { x: from, y: CANAL_Y },
+      { x: stop, y: CANAL_Y },
+    ],
+    stopAt: Math.abs(stop - from),
+  })),
   squads: [
     // ---- The canal bridge, inner end. Most guns faced east (down): there they expected trouble. ----
     squad('sentries', [man('rifleman', 31, 66), man('rifleman', 33, 59, up)], { skill: DROWSY }),
@@ -761,6 +800,17 @@ export const MISSION_PEGASUS: MapDef = {
           order: { kind: 'advance', route: OVER_THE_RIVER(i % 2 ? 80 : -80) },
           capturePointId: 'cp-horsa',
         },
+      ),
+    ),
+    ...BOATS.map(({ id, from, bow }) =>
+      squad(
+        `boat-${id}`,
+        BOAT_CREW.map(([role, ahead, down, facing]) => [
+          role,
+          { x: from + bow * meters(ahead), y: CANAL_Y + meters(down) },
+          facing,
+        ]),
+        { reserve: true, hold: true, fireZone: OUR_BANK },
       ),
     ),
   ],

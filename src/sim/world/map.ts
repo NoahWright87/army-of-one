@@ -309,6 +309,20 @@ export interface LadderDef {
   top: Vec2;
 }
 
+/** ([D295]) A gunboat and the way it takes. */
+export interface BoatDef {
+  id: string;
+  /** Its crew: it comes when they do (`SquadDef.reserve`). They stand on deck as placed at `path[0]`. */
+  squad: string;
+  /** Where its middle goes, bow first; two points or more, bends gentle ones. */
+  path: Vec2[];
+  /**
+   * It stops this far along (world units) and stays there while its crew lives, then backs out the
+   * way it came. Without it, it sails the whole path and out at the far end.
+   */
+  stopAt?: number;
+}
+
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
@@ -364,6 +378,8 @@ export interface MapDef {
   capturePoints?: CapturePointDef[];
   /** (07-d) Enemy soldiers ([D44]). */
   squads?: SquadDef[];
+  /** ([D295]) Gunboats. */
+  boats?: BoatDef[];
   /**
    * (PHASE13-a) Painted ground ([D87]): rows of ground letters
    * (`src/content/ground.ts`), each cell `cellSize` units square, from the map's top-left.
@@ -492,6 +508,11 @@ export function validateMap(map: MapDef): void {
     if (sp.kind !== 'capture') continue;
     if (!(map.capturePoints ?? []).some((c) => c.id === sp.capturePointId)) {
       throw new Error(`${map.id}: capture spawn ${sp.id} needs a known capturePointId`);
+    }
+  }
+  for (const b of map.boats ?? []) {
+    if (b.path.length < 2 || !map.squads?.some((q) => q.id === b.squad)) {
+      throw new Error(`${map.id}: boat ${b.id} needs a path and a crew`);
     }
   }
   const called = new Set((map.triggers ?? []).flatMap((t) => t.reinforce ?? []));

@@ -5,6 +5,7 @@
  * PHASE01 implements soldiers. The other entity views are defined now so PHASE02-b can render
  * them while PHASE02-a implements them. Changes should be additive.
  */
+import type { BoatView } from './entities/boat';
 import type { FlareView } from './world/flare';
 import type { VariantId } from '../content/loadouts';
 import type { Tick } from './core/time';
@@ -322,6 +323,8 @@ export interface WorldView {
   tick: Tick;
   soldiers: SoldierView[];
   smoke?: SmokeView[];
+  /** ([D295]) Gunboats, and their wrecks. */
+  boats?: BoatView[];
   /** ([D294]) Alarm flares in the air. */
   flares?: FlareView[];
   /** (PHASE26) What's burning, and what has burnt away. Absent: nothing ever did. */
