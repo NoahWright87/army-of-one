@@ -124,7 +124,7 @@ revise with justification in a PR).
 - **[D32] Real-time cover with two numbers.** Every cover piece has the share of **straight shots**
   (bullets, fragments) it stops and the share of **lobbed** objects (grenades) it stops, 0–100 %.
   Most things are 100 % or 50 %. Materials set both: chain-link fence 10 % / 50 %, sandbags
-  50 % / 15 %, half wall 60 % / 15 %, window 30 % / 40 %, crate 75 % / 30 %, bunker window
+  50 % / 15 %, half wall 60 % / 0 % (was 15 %, [D292]), window 30 % / 40 %, crate 75 % / 30 %, bunker window
   90 % / 70 % (`tuning.cover.materials`; a map may override either number per piece). Solid walls
   are 100 % / 100 %. A bullet that crosses a cover piece is stopped with that probability. Cover
   is directional by nature: only shots that actually cross it are affected. Cover blocks movement
@@ -1673,6 +1673,13 @@ drag, one button for reload and swap, a busy screen.
   Only starter gear, always. Running past Sarge skips the basics. The layout, what opens each door
   and every line Sarge says are one scenario file the owner can edit (`boot-camp`). No step-out
   button here: the UI overhaul is separate; a hand points at the pause button, then at Step out.
+  The owner then laid it out anew (2026-12): the stations run west along the south edge, back east through
+  the middle, and end in an open "practice engagement" across the north with "everything you might
+  encounter in a campaign, up to and including enemy trucks (no tanks in basic training)". Out there Sarge
+  follows you and gives advice; nothing is tightly scripted.
+- **[D292] Thrown grenades clear half walls, and drop onto practice targets.** (Owner, 2026-12: "sometimes the
+  grenades bounce off the concrete half walls instead of going over.") In every battle, not just boot
+  camp: a half wall's 15 % chance to stop a throw is gone. A practice target no longer bounces one back.
 
 ## What the WW2 theme stands for (owner, 2026-12)
 
@@ -2256,3 +2263,4 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   explosives don't care. Only the course uses it. Should campaign levels have them?
 - **[Q87] Must the last house be burned?** Fire opens its boarded front, but a machine gun alone also
   clears it. Should Sarge's way be the only way (more enemies, or no gun line until it burns)?
+  Moot since the owner's new layout: that house is gone.

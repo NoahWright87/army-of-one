@@ -413,7 +413,8 @@ export function addBlockContent(
           break;
         case 'gate':
           gates.push({ id: id(it.id), rect: rect(it.rect), initiallyOpen: !!it.open });
-          if (it.opens?.ids.length) acc.triggers.push(...gateTriggers(id(it.id), it.opens, id));
+          if (it.opens?.ids.length)
+            acc.triggers.push(...ruleTriggers(id(it.id), { openGate: id(it.id) }, it.opens, id));
           break;
         case 'cue': {
           const {
@@ -426,15 +427,19 @@ export function addBlockContent(
             of,
             until,
             light,
+            by,
             ...cue
           } = it;
           void [_id, _p, _g, _k];
+          // A thing on the map, else a squad.
+          const ref = (x: string) => id(items.some((i) => i.id === x) ? x : `sq-${x}`);
           acc.cues.push({
             ...cue,
             id: id(it.id),
             rect: rect(r),
-            ...(of ? { of: id(of) } : {}),
-            ...(until ? { until: id(until) } : {}),
+            ...(of ? { of: ref(of) } : {}),
+            ...(until ? { until: ref(until) } : {}),
+            ...(by ? { by: id(by) } : {}),
             ...(light ? { light: id(light) } : {}),
             ...(stand ? { stand: pt(stand) } : {}),
           });
@@ -471,27 +476,37 @@ export function addBlockContent(
       }
     }
     squads.push(...blockSquads(pb.block, items, pb.spawned, pt, id, cs));
+    for (const g of pb.block.groups) {
+      const squad = id(`sq-${g.id}`);
+      if (g.arrives?.ids.length && squads.some((q) => q.id === squad))
+        acc.triggers.push(...ruleTriggers(squad, { reinforce: squad }, g.arrives, id));
+    }
   }
 }
 
 /** A gate's rule as the map's triggers. */
-function gateTriggers(gate: string, rule: GateRule, id: (s: string) => string): MapTrigger[] {
+function ruleTriggers(
+  what: string,
+  does: Pick<MapTrigger, 'openGate' | 'reinforce'>,
+  rule: GateRule,
+  id: (s: string) => string,
+): MapTrigger[] {
   const ids = rule.ids.map(id);
-  const base = { openGate: gate, ...(rule.delay ? { delaySeconds: rule.delay } : {}) };
+  const base = { ...does, ...(rule.delay ? { delaySeconds: rule.delay } : {}) };
   switch (rule.when) {
     case 'targets':
-      return [{ ...base, id: `rule-${gate}`, when: { destroyed: ids } }];
+      return [{ ...base, id: `rule-${what}`, when: { destroyed: ids } }];
     case 'squads':
       return [
         {
           ...base,
-          id: `rule-${gate}`,
+          id: `rule-${what}`,
           when: { squadDead: ids.map((_, i) => id(`sq-${rule.ids[i]}`)) },
         },
       ];
     case 'flag':
       // One flag; with several, any of them opens it.
-      return ids.map((captured, i) => ({ ...base, id: `rule-${gate}-${i}`, when: { captured } }));
+      return ids.map((captured, i) => ({ ...base, id: `rule-${what}-${i}`, when: { captured } }));
   }
 }
 
@@ -538,6 +553,7 @@ function blockSquads(
       ...(g.hold ? { hold: true as const } : { rally }),
       ...(g.fireZone ? { fireZone: zoneRect(g.fireZone, pt) } : {}),
       ...(hold ? { capturePointId: id(hold.id) } : {}),
+      ...(g.arrives?.ids.length ? { reserve: true as const } : {}),
     });
   }
   return out;

@@ -2199,7 +2199,7 @@ export const DEFAULT_TUNING: Tuning = {
     materials: {
       fence: { bullet: 0.1, lobbed: 0.5, hp: 120, armor: 0.5 }, // TUNE: chain link: bullets go through, grenades bounce
       sandbags: { bullet: 0.5, lobbed: 0.15, hp: 400, armor: 0.95 }, // TUNE: half cover, easy to lob over
-      halfWall: { bullet: 0.6, lobbed: 0.15, hp: 600, armor: 0.97 }, // TUNE
+      halfWall: { bullet: 0.6, lobbed: 0, hp: 600, armor: 0.97 }, // TUNE: a thrown grenade always clears it
       window: { bullet: 0.3, lobbed: 0.4, hp: 0, armor: 1 }, // TUNE: an opening in a wall (frame + sill)
       bunkerWindow: { bullet: 0.9, lobbed: 0.7, hp: 0, armor: 1 }, // TUNE: a narrow armored slit
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE

@@ -204,7 +204,7 @@ export interface CourseCue {
   /**
    * enter: you walk in; stay: you've been in there `seconds` (again and again, once `of` is done, if given); hurt: you're
    * wounded in there; die: you die in there; respawn: picking where to go back in after a life that
-   * ended in there; event: the flag, gate or target `of` is taken, opens or is destroyed; spray: you
+   * ended in there; event: the flag, gate, target, cover or squad `of` is taken, opens, is destroyed or dies; spray: you
    * fire without bracing in there (once `of` is done, if given), at most every `seconds`; shoot: the
    * same, however you fire. Both work through `say` as you keep at it, then stay on the later lines.
    */
@@ -213,7 +213,11 @@ export interface CourseCue {
   seconds?: number;
   /** One speech bubble each, in order (a `stay` cue says one a time, in turn). Speech markup. */
   say: string[];
-  /** Nothing more to say once this flag is taken, gate open or target down. */
+  /** Says one of the lines, picked at random, instead of all of them. */
+  one?: true;
+  /** Who says it: an NPC on the map (default: the drill sergeant). */
+  by?: string;
+  /** Nothing more to say once this flag is taken, gate open, target down, cover gone or squad dead. */
   until?: string;
   /** Where he runs to and waits. */
   stand?: Vec2;

@@ -83,6 +83,8 @@ export interface BlockGroup {
   units: GroupUnit[];
   /** They never leave their posts (a gun in a bunker): `SquadDef.hold`. */
   hold?: true;
+  /** Scenarios only: not on the map until this happens (`SquadDef.reserve`). */
+  arrives?: GateRule;
   /** Scenarios only: ground its machine guns and mortars keep under fire (`SquadDef.fireZone`). */
   fireZone?: CellRect;
 }
@@ -157,6 +159,8 @@ export type CueFields = Pick<
   | 'of'
   | 'seconds'
   | 'say'
+  | 'one'
+  | 'by'
   | 'until'
   | 'arrows'
   | 'paint'
@@ -517,6 +521,11 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
     groups.add(g.id);
     if (g.fireZone && !validTuple(g.fireZone, 4))
       out.push({ key: 'editor.problem.badFireZone', params: { group: g.id } });
+    if (
+      g.arrives &&
+      !(g.arrives.ids.length && g.arrives.ids.every((x) => ruleTarget(block, g.arrives!.when, x)))
+    )
+      out.push({ key: 'editor.problem.badArrives', params: { group: g.id } });
     if (g.units.length === 0)
       out.push({ key: 'editor.problem.groupEmpty', params: { group: g.id } });
     if (!block.items.some((i) => i.kind === 'rally' && i.group === g.id)) {
@@ -572,24 +581,28 @@ function ruleTarget(block: BlockDef, when: GateRule['when'], id: string): boolea
 /** Does `id` name something a cue can wait for? */
 function cueRef(block: BlockDef, id: string | undefined): boolean {
   const kind = block.items.find((i) => i.id === id)?.kind;
-  return kind === 'gate' || kind === 'capture' || kind === 'objective' || kind === 'target';
+  if (!kind) return block.groups.some((g) => g.id === id);
+  return ['gate', 'capture', 'objective', 'target', 'cover'].includes(kind);
 }
 
 const strings = (v: unknown) => Array.isArray(v) && v.every((s) => typeof s === 'string');
 const optional = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
 const seconds = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
+function validRule(v: unknown): boolean {
+  const r = v as GateRule | null;
+  return (
+    !!r &&
+    ['targets', 'flag', 'squads'].includes(r.when) &&
+    strings(r.ids) &&
+    optional(r.delay, seconds)
+  );
+}
+
 /** A gate's rule and a cue's fields have the right shape (the rest is `validDetails`). */
 function validCourseItem(i: BlockItem): boolean {
   if (i.kind === 'gate') {
-    const r = i.opens as GateRule | undefined | null;
-    return (
-      r === undefined ||
-      (!!r &&
-        ['targets', 'flag', 'squads'].includes(r.when) &&
-        strings(r.ids) &&
-        optional(r.delay, seconds))
-    );
+    return optional(i.opens, validRule);
   }
   if (i.kind !== 'cue') return true;
   return (
@@ -597,6 +610,8 @@ function validCourseItem(i: BlockItem): boolean {
     strings(i.say) &&
     optional(i.of, (v) => typeof v === 'string') &&
     optional(i.until, (v) => typeof v === 'string') &&
+    optional(i.by, (v) => typeof v === 'string') &&
+    optional(i.one, (v) => v === true) &&
     optional(i.light, (v) => typeof v === 'string') &&
     optional(i.seconds, seconds) &&
     optional(i.stand, (v) => validTuple(v, 2)) &&
@@ -648,6 +663,7 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
           : it.of === undefined ||
             (['stay', 'spray', 'shoot'].includes(it.on) && cueRef(block, it.of))) &&
         (it.until === undefined || cueRef(block, it.until)) &&
+        (it.by === undefined || block.items.some((n) => n.kind === 'npc' && n.id === it.by)) &&
         (it.light === undefined || cueRef(block, it.light))
       );
     case 'station':

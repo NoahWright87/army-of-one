@@ -5,48 +5,48 @@
   "kind": "scenario",
   "training": true,
   "ground": [
-    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGGGDDDDXDDDDDDDDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGXGGGGGGGGGGGGGUUUGGGGGGGGXGGXGGGGUUUDXDDDDDDDDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGXGGGXXXXXGUUUGUUUUUUGGGGGXGGXGGGGDDDDXDDDDDDDDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGXGGGXGGGXGUUUGUUUUUUGGGGGXGGXGGGGHHHHXHHHHHHHDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGXGGGXGGGGGGGGGGGGGGGGGGGGXGGXGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGXGGGXGGGGGGGGGGGGGGGGGGGGXGGXGGGGHHHHXUUUUUUHDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGXDDDXXDDXDDDDDDDDDGGGGGGGXGGXGGGGHHHHXXXXXUUHDDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGXDDDDDDDDDDDDDDDDDGGGGGGGXGGXGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXXXXXXXXXXXXXXXXXXX",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXCCCCCCXCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHUUHDDDDDDDDDDDDDDDDDDCCCCCCXCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHHUHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGDDDDDDDDDDDDDDDDDGGGGGGGGGGGGGGGHHHHHHHHHUUHDDDDDDDDDDDDDDDDDDCCCCCCCCCCCCCCCCCC",
-    "GGGGGXDDDDDDDDDDDDDDDDDGGGGGGGXGGXGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXCCCCCCCCCXCCCCXCCC",
-    "GGGGGXDDDDDDDDDDDDDDDDDGGGGGGGXGGXGGGGHHHHXXXXXUUHDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
-    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGGGHHHHXUUUUUUHDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
-    "GGGGGXGGGGGGGGGGGTTTTTTTTTGGGGXGGXGGGGHHHHXHHHHUUHDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
-    "GGGGGXGGGGGGGGGGGTTTTTTTTTGGGGXGGXGGGGHHHHXHHHHHHHDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
-    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGGGDDDDXDDDDDDDDDDDDDDDDDDDDDDDDXCCCCCCXCCXCCCCXCCC",
-    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGXXXXXXXDDDDDDDDXXXXDDXXXXDDXXXXXCCCCCCXCCXCCCCXCCC",
-    "GGGGGXGGGGGGGGGGGGGGGGGGGGGGGGXGGXGGXGDDDXXDDDDDDDDXDDXDDXDDXDDXDDXXCCCCCCXCCXCCCCXCCC",
-    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXGDDDXXXXXXXXXXXDDXXXXDDXXXXDDXXCCCCCCXCCXCCCCXCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDXDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXXXXXXXXXXXCCCCXXXX",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDXDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGXXXXXDDDDDDDDDDXDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGXGGGGDDDDDDDDDDDDDDDGGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGXXXXXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXCCCCCCCCCCCCCCCXGGGGGGGGDTTTTTTTTTTTTTTTTDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXCCCCCCCCCCCCCCCXGGGGGGGGDTTTTTTTTTTTTTTTTDCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXCCCCCCCCCCCCCCCGGGGGGUUUXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXCCCCCCCCCCCCCCCGGGGGGUUUXDDDDDDDDDDDDDDDDXCCCCCCCCCCCCCCCCCC",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXXXXXXCCCXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
-    "GGGGGGGGGGGGGGGGGGGGGGGGGXGGGGGGGGGGGGGGGGGGGGGGUUUUGGGGGGGGGGGGUUUUUGGGGGGGGGGGGGGGGG"
+    "CCCCCCCCCCCXGGGGGTGGGGGGGGGGGGGGGGGGGGGGGGGGGRRRRRRRRRRRRRRRRRRRRRRRRRRRRGGGGGGGGGGGGG",
+    "CCCCCCCCCCCXGGGGGTGGGGGGGGGUGGGGGGGGGGGGGGGUURRRRRRRRRRRRRRRRRRRRRRRRRRRRGGGGGGGGUUUGG",
+    "CCCCCCCCCCCXGGGGGTGGUUUGGGGUGGGGGGGGGGGGGGGUURRRRRRRRRRRRRRRRRRRRRRRRRRRRGGGGGGGGUUUGG",
+    "CCCCCCCCCCCXGGGGGTGGUUUGGGGUGGGGGGGGGGGGGGGUURRRGGGGGGGGGGGGGGGGGGGGGGRRRGGUUUUGGGGGGG",
+    "CCCCCCCCCCCCGGGGGTGGUUUGGGGUGGCCCCCCCCCCCGGUURRRUGGGGGCCCCCCCCCCCGGGUGRRRGGUUUUGGGGGGG",
+    "CCCCCCCCCCCCGGGGGTGGGGGGGGGUGGCCCCCCCCCCCGGUURRRUGGGGGCCCCCCCCCCCGGGUGRRRGGUUUUGGGGGGG",
+    "CCCCCCCCCCCCGGGGGTGGGGGGGGGUGGCCCCCCCCCCCGGGGRRRUGGGGGCCCCCCCCCCCGGGUGRRRGGUUUUGUUUUGG",
+    "CCCCCCCCCCCXGGGGGTGGGGGGGGGUGCCCCCCCCCCCCGGGGRRRUGGGGGCCCCCCCCCCCCGGUGRRRGGGGGGGUUUUGG",
+    "CCCCCCCCXXXXGGGGGTGGGGGGGGGUGCCCCCCCCCCCGGGGGRRRUGGGGGGCCCCCCCCCCCGGUGRRRGGGGGGGUUUUGG",
+    "CCCCCCCCXCCCGGGGGTGGGGUUUGGUGCCCCCCCCCCCGGGGGRRRUGGGGGGCCCCCCCCCCCGGUGRRRGGUUUGGGGGGGG",
+    "CCCCCCCCCCCCGGGGGTGGGGUUUGGGGCCCCCCCCCCCGGGGGRRRGGGGGGGCCCCCCCCCCCGGUGRRRGGUUUGGGGGGGG",
+    "CCCCCCCCXCCCGGGGGTGGGGUUUGGGGCCCCCCCCCCCGGGGGRRRGGGGGGGCCCCCCCCCCCGGGGRRRGGUUUGGGGGGGG",
+    "CCCCCCCCXXXXGGGGGTGGGGGGGGGGGCCCCCCCCCCCGGGGGRRRGGGGGGGCCCCCCCCCCCGGGGRRRGGGGGGGGGGGGG",
+    "XXXXXXCCXXXXGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGRRRGGGGGGGGGGGGGGGGGGGGGGRRRGGGGGGGGGGGGG",
+    "XXXXXXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "DDDDDXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "DDDDDXRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR",
+    "DDDDDXGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGCCXXXCXXCCCCXXXCXXXXGGGGGGGXXCXXGGG",
+    "DDDDDXGGGGGGGGUUUUUGGGGGGGGGUUUGGGGGGGGGGGGGGGGGGGGCCXCCCCCCCCCCCCCCCCXUUGGGGGXCCCXUUU",
+    "DDDDDXGGGGGGGGUUUUUGGGGGGGGGUUUGGGGGGGGGGGGGGGGGGGGCCXCCCCCCCCCCCCCCCCXUUGTGGGXCCCXUUU",
+    "XXDXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXCCCCCCCCCCCCCCCCCCCCUUGTGGGGGGGGUUU",
+    "DDDDDXCCCCCXCCCCCCXCCCCCCXDDDDDDDDDDDDDDDDDDDGGGGGXCCXCCCCCCCCCCCCCCCCCGGGTGGGGGGGGGGG",
+    "DDDDDXCCCCCXCCCCCCCCCCCCCDTTTTTTTTTTTTTTTTTTDGGGGGXCCXCCCCCCCCCCCCCCCCCGGGTGGGGGGGGGGG",
+    "DDDDDXCCXCCXCCCCCCXCCCCCCDTTTTTTTTTTTTTTTTTTDGGGGGXCCXCCCCCCCCCCCCCCCCXGGGTGGGGGGGGGGG",
+    "DDDDDXCCXCCXXXCCXXXCCCCCCXDDDDDDDDDDDDDDDXDDDGGGGGXCCXCCCCCCCCCCCCCCCCXGGGTGGGGGGGGGGG",
+    "DDDDDXCCXCCXCCCCCCXCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXCCCCCCCCCCCCCCCCCCCCGGGTGGGGGGGGGGG",
+    "DDDDDXCCXCCXCCCCCCXCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXCCXCCCCCCCCCCCCCCCCXGGGTTTTTTTTTGGG",
+    "DDDDDXCCCCCCCCCCCCCCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXCCXCCCCCCCCCCCCCCCCXGGGGGGGGGGGGGGG",
+    "DDDDDXCCXXXXXXXXXXXXXXXXXXDDDDDDDDDDDDDDDXGGGGGGGGXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXCCX",
+    "DDDDDXCCCCCCCCCCCCCCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXGGGGGGGGGGGXXXXXXCCCCCCCCCXCCCCCCCC",
+    "DDDDDXCCCCCCCCCCCCCCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXGGGGGGGGGGGGGGGXXCCCCCCCCCXCCCCCCCC",
+    "DDDDDXXXXXXXXXXXXXXXXXXCCXDDDDDDDDDDDDDDDXGGGGGGGGDGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCCCC",
+    "DDDDDXDDDDDXDDDDDDDDDDCCCXXXDDXDDXDDXDDXXXGGGGGGGGDGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCCCC",
+    "DDDDDXDDDDDXDDDDDDDDDDCCCXCCCCCCCCCCCCCCCGGGGGGGGGXGGGGGGGGGGGGGGGXXCCCCCCCCCXCCCCCCCC",
+    "DDDDDXDDDDDXDDDDDDDDDDCCCXCCCCCCCCCCCCCCCGGGGGGGGGXGGGGGGGGGGGXXXXXXCCCCCCCCCXCCCCCCCC",
+    "DDDDDXDDDDDXDDDDDDDDDDCCCXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "DDDDDXDDDDDXDDDDDDDDDDCCCXGGGGGGGGGGGGGGGGDDDWMMOOMOGGGGGUUUUUUUUUUUUUUUXGGGGGGGGGGGGG",
+    "DDDDDXDDDDDXDDDDDDDDDDCCCXGGGGGGGGGGGGGGGGDDDWMOOOOGGGGOGGUUUGGGGGGGUUUUXRRRRRRRRRRRRR",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGDDDWMOOOMGOGGGGGUUUGGGGGGGUUUURRRRRRRRRRRRRR",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCCGGGGGGGGGGGGGGGGDDDWMOMOMGGOGGGGUUUGGGGGGGUUUURRRRRRRRRRRRRR",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCXGGGGGGGGGGGGGGGGDDDWMOOOMOGGGGGGUUUGGGGGGGUUUUXRRRRRRRRRRRRR",
+    "CCCCCCCCCCCCCCCCCCCCCCCCCXGGGGGGGGGGGGGGGGDDDWMOOMMGGOOGGUUUUUUUUUUUUUUUXGGGGGGGGGGGGG"
   ],
   "items": [
     {
@@ -54,1471 +54,3034 @@
       "id": "start",
       "kind": "spawn",
       "at": [81, 38.5],
-      "arrival": { "kind": "run", "width": 1, "line": [[89, 38.5]] }
+      "arrival": { "kind": "run", "line": [[89, 38.5]], "width": 1 }
     },
-    { "priority": 0, "id": "door-range", "kind": "gate", "rect": [31, 35.25, 3, 0.5] },
-    { "priority": 0, "id": "lever", "kind": "lever", "at": [35, 36.8], "target": "door-range" },
-    {
-      "priority": 0,
-      "id": "road-crates",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [38, 36.3, 2.25, 0.75]
-    },
-    {
-      "priority": 0,
-      "id": "yard-window",
-      "kind": "cover",
-      "material": "sandbags",
-      "rect": [41.25, 24, 0.5, 1]
-    },
-    {
-      "priority": 0,
-      "id": "t-snipe",
-      "kind": "target",
-      "rect": [22.65, 24.15, 0.7, 0.7],
-      "hp": 75
-    },
-    {
-      "priority": 0,
-      "id": "range-sandbags",
-      "kind": "cover",
-      "material": "sandbags",
-      "rect": [26, 30.5, 15, 0.5]
-    },
-    { "priority": 0, "id": "t-near", "kind": "target", "rect": [29.5, 26.5, 1, 1], "hp": 50 },
-    { "priority": 0, "id": "t-near-2", "kind": "target", "rect": [32, 27.5, 1, 1], "hp": 50 },
-    { "priority": 0, "id": "t-wall", "kind": "target", "rect": [35.5, 26, 1, 1], "hp": 60 },
-    {
-      "priority": 0,
-      "id": "low-wall-front",
-      "kind": "cover",
-      "material": "halfWall",
-      "rect": [34.5, 27.5, 3, 0.5],
-      "bullet": 1,
-      "lobbed": 0
-    },
-    {
-      "priority": 0,
-      "id": "low-wall-west",
-      "kind": "cover",
-      "material": "halfWall",
-      "rect": [34.5, 25.5, 0.5, 2],
-      "bullet": 1,
-      "lobbed": 0
-    },
-    {
-      "priority": 0,
-      "id": "low-wall-east",
-      "kind": "cover",
-      "material": "halfWall",
-      "rect": [37, 25.5, 0.5, 2],
-      "bullet": 1,
-      "lobbed": 0
-    },
-    { "priority": 0, "id": "t-far", "kind": "target", "rect": [38.65, 19.85, 0.7, 0.7], "hp": 150 },
-    { "priority": 0, "id": "wall-1", "kind": "wall", "rect": [37, 23.5, 1.875, 0.5] },
-    { "priority": 0, "id": "wall-2", "kind": "wall", "rect": [39.125, 23.5, 1.875, 0.5] },
-    {
-      "priority": 0,
-      "id": "door-yard",
-      "kind": "gate",
-      "rect": [41.25, 33, 0.5, 2],
-      "opens": { "when": "targets", "ids": ["t-near", "t-near-2", "t-wall", "t-far"] }
-    },
-    { "priority": 0, "id": "flag-yard", "kind": "capture", "at": [45.5, 29] },
-    {
-      "priority": 0,
-      "id": "yard-crates",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [42, 23, 2.25, 0.75]
-    },
+    { "priority": 0, "id": "flag-yard", "kind": "capture", "at": [47.5, 23] },
     {
       "priority": 0,
       "id": "door-trench",
       "kind": "gate",
       "rect": [50.25, 31, 0.5, 2],
-      "opens": { "when": "targets", "ids": ["t-snipe"] }
+      "opens": { "when": "squads", "ids": ["mg-1", "mg-2", "mg-3", "mg-4"] }
     },
     {
       "priority": 0,
       "id": "trench-bags-n",
       "kind": "cover",
       "material": "sandbags",
-      "rect": [51, 30.4, 16, 0.5]
-    },
-    {
-      "priority": 0,
-      "id": "trench-bags-s",
-      "kind": "cover",
-      "material": "sandbags",
-      "rect": [51, 33.1, 16, 0.5]
+      "rect": [26, 24, 15, 0.5]
     },
     {
       "priority": 0,
       "id": "trench-fence-1",
       "kind": "cover",
       "material": "fence",
-      "rect": [51.5, 28.4, 4.5, 0.2]
+      "rect": [26, 26, 4, 0.2]
     },
     {
       "priority": 0,
       "id": "trench-fence-2",
       "kind": "cover",
       "material": "fence",
-      "rect": [57, 28.4, 4.5, 0.2]
+      "rect": [37, 26, 4, 0.2]
     },
     {
       "priority": 0,
       "id": "trench-fence-3",
       "kind": "cover",
       "material": "fence",
-      "rect": [62.5, 28.4, 4, 0.2]
-    },
-    { "priority": 0, "id": "gun-roof-1", "kind": "roof", "rect": [52, 19, 2, 2] },
-    {
-      "priority": 0,
-      "id": "gun-slit-1",
-      "kind": "cover",
-      "material": "bunkerWindow",
-      "rect": [52, 20.75, 2, 0.5]
+      "rect": [31.5, 27.5, 4, 0.2]
     },
     {
       "priority": 0,
       "id": "gun-1",
       "kind": "rally",
       "group": "mg-1",
-      "at": [52.65, 20.35],
+      "at": [29, 33.5],
       "facing": 90
-    },
-    { "priority": 0, "id": "gun-roof-2", "kind": "roof", "rect": [58, 19, 2, 2] },
-    {
-      "priority": 0,
-      "id": "gun-slit-2",
-      "kind": "cover",
-      "material": "bunkerWindow",
-      "rect": [58, 20.75, 2, 0.5]
     },
     {
       "priority": 0,
       "id": "gun-2",
       "kind": "rally",
       "group": "mg-2",
-      "at": [58.65, 20.35],
+      "at": [32, 33.5],
       "facing": 90
-    },
-    { "priority": 0, "id": "gun-roof-3", "kind": "roof", "rect": [64, 19, 2, 2] },
-    {
-      "priority": 0,
-      "id": "gun-slit-3",
-      "kind": "cover",
-      "material": "bunkerWindow",
-      "rect": [64, 20.75, 2, 0.5]
     },
     {
       "priority": 0,
       "id": "gun-3",
       "kind": "rally",
       "group": "mg-3",
-      "at": [64.65, 20.35],
+      "at": [35, 33.5],
       "facing": 90
     },
-    { "priority": 0, "id": "flag-yard-2", "kind": "capture", "at": [72.5, 29.5] },
-    {
-      "priority": 0,
-      "id": "door-hall",
-      "kind": "gate",
-      "rect": [78, 21.25, 4, 0.5],
-      "opens": { "when": "flag", "ids": ["flag-yard-2"] }
-    },
-    {
-      "priority": 0,
-      "id": "yard-2-crates",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [83, 34, 2.25, 0.75]
-    },
-    { "priority": 0, "id": "hall-roof", "kind": "roof", "rect": [68, 8, 18, 13] },
-    {
-      "priority": 0,
-      "id": "hall-bags",
-      "kind": "cover",
-      "material": "sandbags",
-      "rect": [77.6, 10.6, 4.5, 0.5]
-    },
-    {
-      "priority": 0,
-      "id": "hall-1",
-      "kind": "rally",
-      "group": "hall-1",
-      "at": [79.35, 10.15],
-      "facing": 90
-    },
-    {
-      "priority": 0,
-      "id": "hall-2",
-      "kind": "rally",
-      "group": "hall-2",
-      "at": [79.75, 10.15],
-      "facing": 90
-    },
-    { "priority": 0, "id": "wall-3", "kind": "wall", "rect": [78, 18, 2.4, 0.4] },
-    { "priority": 0, "id": "wall-4", "kind": "wall", "rect": [79.9, 19.6, 2.1, 0.4] },
-    {
-      "priority": 0,
-      "id": "hall-crate",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [83.8, 13.5, 1.5, 0.75]
-    },
-    {
-      "priority": 0,
-      "id": "hall-shelf",
-      "kind": "cover",
-      "material": "furniture",
-      "rect": [70.5, 17, 2.4, 0.7]
-    },
-    {
-      "priority": 0,
-      "id": "door-field",
-      "kind": "gate",
-      "rect": [67.25, 9, 0.5, 3],
-      "opens": { "when": "squads", "ids": ["hall-1", "hall-2"] }
-    },
-    { "priority": 0, "id": "flag-field", "kind": "capture", "at": [62.5, 11] },
-    {
-      "priority": 0,
-      "id": "mg-bags",
-      "kind": "cover",
-      "material": "sandbags",
-      "rect": [52.5, 9, 0.5, 4]
-    },
-    { "priority": 0, "id": "house-roof", "kind": "roof", "rect": [43, 7, 4, 6] },
-    {
-      "priority": 0,
-      "id": "h-shelf",
-      "kind": "cover",
-      "material": "furniture",
-      "rect": [44.2, 7.1, 1.8, 0.6]
-    },
-    {
-      "priority": 0,
-      "id": "h-sofa",
-      "kind": "cover",
-      "material": "furniture",
-      "rect": [44.2, 12.3, 1.8, 0.6]
-    },
-    {
-      "priority": 0,
-      "id": "h-boards-n",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [46.5, 7, 0.6, 1.2]
-    },
-    {
-      "priority": 0,
-      "id": "h-boards-n2",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [46.5, 8.2, 0.6, 1]
-    },
-    {
-      "priority": 0,
-      "id": "h-boards-s",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [46.5, 11.2, 0.6, 1]
-    },
-    {
-      "priority": 0,
-      "id": "h-boards-s2",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [46.5, 12.2, 0.6, 0.8]
-    },
-    {
-      "priority": 0,
-      "id": "tree-1",
-      "kind": "cover",
-      "material": "tree",
-      "rect": [50, 3.7, 0.6, 0.6]
-    },
-    {
-      "priority": 0,
-      "id": "tree-2",
-      "kind": "cover",
-      "material": "tree",
-      "rect": [50, 16, 0.6, 0.6]
-    },
-    {
-      "priority": 0,
-      "id": "tree-3",
-      "kind": "cover",
-      "material": "tree",
-      "rect": [44, 3.6, 0.6, 0.6]
-    },
-    {
-      "priority": 0,
-      "id": "tree-4",
-      "kind": "cover",
-      "material": "tree",
-      "rect": [44, 16.2, 0.6, 0.6]
-    },
-    {
-      "priority": 0,
-      "id": "fence-n",
-      "kind": "cover",
-      "material": "picketFence",
-      "rect": [47.4, 4.6, 2.6, 0.2]
-    },
-    {
-      "priority": 0,
-      "id": "fence-s",
-      "kind": "cover",
-      "material": "picketFence",
-      "rect": [47.4, 15.6, 2.6, 0.2]
-    },
-    {
-      "priority": 0,
-      "id": "house-1",
-      "kind": "rally",
-      "group": "house",
-      "at": [44.8, 8.2],
-      "facing": 180
-    },
-    {
-      "priority": 0,
-      "id": "house-2",
-      "kind": "rally",
-      "group": "house",
-      "at": [44.9, 11.2],
-      "facing": 180
-    },
-    {
-      "priority": 0,
-      "id": "house-3",
-      "kind": "rally",
-      "group": "house",
-      "at": [44.2, 10.6],
-      "facing": 180
-    },
-    {
-      "priority": 0,
-      "id": "door-big",
-      "kind": "gate",
-      "rect": [42.25, 9, 0.5, 3],
-      "opens": { "when": "squads", "ids": ["house"], "delay": 1 }
-    },
-    { "priority": 0, "id": "flag-big", "kind": "capture", "at": [39.6, 15.5] },
-    { "priority": 0, "id": "door-end", "kind": "gate", "rect": [30.25, 8, 0.5, 4] },
-    {
-      "priority": 0,
-      "id": "lever-camp",
-      "kind": "lever",
-      "at": [32.2, 13.2],
-      "target": "door-end"
-    },
+    { "priority": 0, "id": "flag-yard-2", "kind": "capture", "at": [74, 32] },
     {
       "priority": 0,
       "id": "bunker",
       "kind": "target",
-      "rect": [31.6, 8, 4, 4],
+      "rect": [63, 30, 4, 4],
       "hp": 300,
       "bunker": true,
       "armor": 0.98
     },
+    { "priority": 0, "id": "flag-final", "kind": "objective", "at": [4, 4] },
+    { "kind": "gate", "rect": [72, 37.5, 0.5, 3], "open": false, "id": "gate-1", "priority": 0 },
+    { "id": "lever-2", "priority": 0, "kind": "lever", "at": [73.5, 37.5], "target": "gate-1" },
     {
-      "priority": 0,
-      "id": "end-crates",
       "kind": "cover",
-      "material": "crate",
-      "rect": [40, 19, 2.25, 0.75]
+      "rect": [59.5, 36, 0.5, 6],
+      "material": "drum",
+      "id": "cover-2",
+      "priority": 0
     },
     {
+      "kind": "gate",
+      "rect": [25.25, 37, 0.5, 4],
+      "open": false,
+      "id": "gate-2",
       "priority": 0,
-      "id": "camp-crates-1",
+      "opens": { "when": "flag", "ids": ["capture-1"] }
+    },
+    { "id": "capture-1", "priority": 0, "kind": "capture", "at": [29, 39] },
+    {
       "kind": "cover",
-      "material": "crate",
-      "rect": [27.2, 6.6, 0.75, 2.25]
+      "rect": [59, 36, 0.5, 6],
+      "material": "drum",
+      "id": "cover-4",
+      "priority": 0
     },
     {
-      "priority": 0,
-      "id": "camp-crates-2",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [26.4, 12.6, 2.25, 0.75]
+      "kind": "ladder",
+      "rect": [46.5, 40.5, 1, 0.6],
+      "bottom": [0.92, 0.5],
+      "top": [0.08, 0.5],
+      "id": "ladder-1",
+      "priority": 0
     },
     {
-      "priority": 0,
-      "id": "camp-bags",
+      "kind": "ladder",
+      "rect": [43.5, 36.5, 1, 0.6],
+      "bottom": [0.92, 0.5],
+      "top": [0.08, 0.5],
+      "id": "ladder-2",
+      "priority": 0
+    },
+    {
       "kind": "cover",
+      "rect": [58.5, 36, 0.5, 1],
+      "material": "drum",
+      "id": "cover-1",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [60, 36, 0.5, 1],
+      "material": "drum",
+      "id": "cover-3",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [60, 41, 0.5, 1],
+      "material": "drum",
+      "id": "cover-5",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [58.5, 41, 0.5, 1],
+      "material": "drum",
+      "id": "cover-6",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [58.25, 37, 0.5, 1],
+      "material": "drum",
+      "id": "cover-7",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [58.25, 38, 0.5, 1],
+      "material": "drum",
+      "id": "cover-8",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [58.25, 39, 0.5, 1],
+      "material": "drum",
+      "id": "cover-9",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [58.25, 40, 0.5, 1],
+      "material": "drum",
+      "id": "cover-10",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [60.25, 37, 0.5, 1],
+      "material": "drum",
+      "id": "cover-11",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [60.25, 38, 0.5, 1],
+      "material": "drum",
+      "id": "cover-12",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [60.25, 39, 0.5, 1],
+      "material": "drum",
+      "id": "cover-13",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [60.25, 40, 0.5, 1],
+      "material": "drum",
+      "id": "cover-14",
+      "priority": 0
+    },
+    { "kind": "raised", "rect": [46, 36, 1, 6], "id": "raised-1", "priority": 0 },
+    {
+      "kind": "prop",
+      "image": "sign_post_plain",
+      "rect": [61.5, 38.75, 0.46875, 0.46875],
+      "id": "prop-1",
+      "priority": 0
+    },
+    { "id": "npc-1", "priority": 0, "kind": "npc", "at": [67, 37.5], "npc": "guard" },
+    { "kind": "raised", "rect": [44, 36, 1, 6], "id": "raised-2", "priority": 0 },
+    {
+      "kind": "ladder",
+      "rect": [44.5, 38.5, 2, 0.6],
+      "bottom": [0.08, 0.5],
+      "top": [0.92, 0.5],
+      "id": "ladder-3",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [1, 36.75, 3, 0.5],
+      "material": "halfWall",
+      "id": "cover-15",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [3.75, 37, 0.5, 3],
+      "material": "halfWall",
+      "id": "cover-16",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [0.75, 37, 0.5, 3],
+      "material": "halfWall",
+      "id": "cover-17",
+      "priority": 0
+    },
+    {
+      "kind": "ladder",
+      "rect": [2.2, 39.5, 0.6, 1],
+      "bottom": [0.5, 0.92],
+      "top": [0.5, 0.08],
+      "id": "ladder-4",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [0, 37.75, 1, 0.5],
       "material": "sandbags",
-      "rect": [18.4, 8.2, 0.5, 3.6]
+      "id": "cover-18",
+      "priority": 0
     },
     {
-      "priority": 0,
-      "id": "camp-bags-n",
       "kind": "cover",
+      "rect": [4, 37.75, 18, 0.5],
       "material": "sandbags",
-      "rect": [17, 7.8, 1.6, 0.4]
+      "id": "cover-19",
+      "priority": 0
     },
     {
-      "priority": 0,
-      "id": "camp-bags-s",
       "kind": "cover",
+      "rect": [21.75, 32, 0.5, 6],
       "material": "sandbags",
-      "rect": [17, 11.8, 1.6, 0.4]
+      "id": "cover-20",
+      "priority": 0
     },
     {
-      "priority": 0,
-      "id": "camp-gun-1",
-      "kind": "rally",
-      "group": "camp-gun",
-      "at": [17.6, 10],
-      "facing": 0
-    },
-    {
-      "priority": 0,
-      "id": "camp-tree-1",
       "kind": "cover",
-      "material": "tree",
-      "rect": [23.4, 0.9, 0.6, 0.6]
+      "rect": [6, 35, 5, 0.5],
+      "material": "halfWall",
+      "id": "cover-21",
+      "priority": 0
     },
     {
-      "priority": 0,
-      "id": "camp-tree-2",
       "kind": "cover",
-      "material": "tree",
-      "rect": [20, 4.6, 0.6, 0.6]
+      "rect": [6, 33, 5, 0.5],
+      "material": "halfWall",
+      "id": "cover-22",
+      "priority": 0
     },
     {
+      "kind": "target",
+      "rect": [8.1875, 32.1875, 0.625, 0.625],
+      "id": "target-1",
       "priority": 0,
-      "id": "camp-tree-3",
+      "hp": 200
+    },
+    {
+      "kind": "target",
+      "rect": [7.1875, 34.1875, 0.625, 0.625],
+      "id": "target-2",
+      "priority": 0,
+      "hp": 200
+    },
+    {
+      "kind": "target",
+      "rect": [9.1875, 34.1875, 0.625, 0.625],
+      "id": "target-3",
+      "priority": 0,
+      "hp": 200
+    },
+    {
+      "kind": "target",
+      "rect": [8.1875, 34.1875, 0.625, 0.625],
+      "id": "target-4",
+      "priority": 0,
+      "hp": 200,
+      "armor": 0
+    },
+    {
+      "kind": "target",
+      "rect": [2.1875, 17.1875, 0.625, 0.625],
+      "id": "target-5",
+      "priority": 0,
+      "hp": 200
+    },
+    {
+      "kind": "target",
+      "rect": [13.1875, 33.1875, 0.625, 0.625],
+      "id": "target-6",
+      "priority": 0,
+      "hp": 100
+    },
+    {
+      "kind": "target",
+      "rect": [15.1875, 33.1875, 0.625, 0.625],
+      "id": "target-7",
+      "priority": 0,
+      "hp": 100
+    },
+    {
+      "kind": "target",
+      "rect": [17.1875, 33.1875, 0.625, 0.625],
+      "id": "target-8",
+      "priority": 0,
+      "hp": 100
+    },
+    {
+      "kind": "target",
+      "rect": [19.1875, 33.1875, 0.625, 0.625],
+      "id": "target-9",
+      "priority": 0,
+      "hp": 100
+    },
+    {
+      "kind": "target",
+      "rect": [14.1875, 35.1875, 0.625, 0.625],
+      "id": "target-10",
+      "priority": 0,
+      "hp": 100
+    },
+    {
+      "kind": "target",
+      "rect": [16.1875, 35.1875, 0.625, 0.625],
+      "id": "target-11",
+      "priority": 0,
+      "hp": 100
+    },
+    {
+      "kind": "target",
+      "rect": [18.1875, 35.1875, 0.625, 0.625],
+      "id": "target-12",
+      "priority": 0,
+      "hp": 100
+    },
+    {
+      "kind": "target",
+      "rect": [20.1875, 35.1875, 0.625, 0.625],
+      "id": "target-13",
+      "priority": 0,
+      "hp": 100
+    },
+    {
       "kind": "cover",
-      "material": "tree",
-      "rect": [16.4, 1, 0.6, 0.6]
+      "rect": [28, 32.75, 2, 0.5],
+      "material": "bunkerWindow",
+      "id": "cover-23",
+      "priority": 0
     },
     {
-      "priority": 0,
-      "id": "camp-brush-1",
-      "kind": "rally",
-      "group": "camp-brush",
-      "at": [20.1, 2.7],
-      "facing": 0
-    },
-    {
-      "priority": 0,
-      "id": "camp-brush-2",
-      "kind": "rally",
-      "group": "camp-brush",
-      "at": [16.8, 3.2],
-      "facing": 45
-    },
-    {
-      "priority": 0,
-      "id": "camp-trench-bags",
       "kind": "cover",
-      "material": "sandbags",
-      "rect": [17.5, 14.3, 6, 0.4]
+      "rect": [37, 32.75, 2, 0.5],
+      "material": "bunkerWindow",
+      "id": "cover-24",
+      "priority": 0
     },
-    { "priority": 0, "id": "camp-hut-roof", "kind": "roof", "rect": [9, 2, 5, 5] },
     {
+      "kind": "cover",
+      "rect": [31, 32.75, 2, 0.5],
+      "material": "bunkerWindow",
+      "id": "cover-25",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [34, 32.75, 2, 0.5],
+      "material": "bunkerWindow",
+      "id": "cover-26",
+      "priority": 0
+    },
+    { "id": "rally-1", "priority": 0, "kind": "rally", "at": [38, 33.5], "group": "mg-4" },
+    { "id": "capture-2", "priority": 0, "kind": "capture", "at": [15.5, 30] },
+    { "id": "lever-1", "priority": 0, "kind": "lever", "at": [7.5, 29.5], "target": "gate-3" },
+    { "kind": "gate", "rect": [6, 28.25, 2, 0.5], "open": false, "id": "gate-3", "priority": 0 },
+    {
+      "kind": "gate",
+      "rect": [23, 31.25, 2, 0.5],
+      "open": false,
+      "id": "gate-4",
       "priority": 0,
-      "id": "camp-bunk",
+      "opens": {
+        "when": "targets",
+        "ids": [
+          "target-1",
+          "target-2",
+          "target-3",
+          "target-4",
+          "target-6",
+          "target-5",
+          "target-7",
+          "target-8",
+          "target-9",
+          "target-10",
+          "target-11",
+          "target-12",
+          "target-13"
+        ]
+      }
+    },
+    {
+      "kind": "cover",
+      "rect": [8.25, 27, 0.5, 1],
+      "material": "window",
+      "id": "cover-27",
+      "priority": 0
+    },
+    {
+      "kind": "cover",
+      "rect": [18.25, 22, 0.5, 1],
+      "material": "window",
+      "id": "cover-28",
+      "priority": 0
+    },
+    {
+      "prop": "bed",
+      "rect": [12.34375, 21.25, 1.3125, 1.5],
+      "facing": 90,
       "kind": "cover",
       "material": "furniture",
-      "rect": [10, 3, 1.8, 0.6]
+      "id": "cover-29",
+      "priority": 0
     },
     {
-      "priority": 0,
-      "id": "camp-crates-3",
+      "prop": "dresser",
+      "rect": [16.375, 21.28125, 1.25, 0.4375],
+      "facing": 90,
       "kind": "cover",
-      "material": "crate",
-      "rect": [12.5, 9.4, 2.25, 0.75]
+      "material": "furniture",
+      "id": "cover-30",
+      "priority": 0
     },
     {
+      "kind": "prop",
+      "image": "sign_tv",
+      "rect": [17, 25.5, 0.46875, 0.46875],
+      "id": "prop-2",
+      "priority": 0
+    },
+    {
+      "id": "sofa-1",
       "priority": 0,
-      "id": "camp-crates-4",
       "kind": "cover",
-      "material": "crate",
-      "rect": [14, 13, 0.75, 2.25]
-    },
-    {
-      "priority": 0,
-      "id": "camp-crates-5",
-      "kind": "cover",
-      "material": "crate",
-      "rect": [8.5, 12.4, 2.25, 0.75]
-    },
-    {
-      "priority": 0,
-      "id": "camp-men-1",
-      "kind": "rally",
-      "group": "camp-men",
-      "at": [11.4, 4.6],
-      "facing": 90
-    },
-    {
-      "priority": 0,
-      "id": "camp-men-2",
-      "kind": "rally",
-      "group": "camp-men",
-      "at": [12.4, 11.6],
+      "rect": [12, 25, 0.625, 1.75],
+      "material": "furniture",
+      "prop": "sofa",
       "facing": 0
     },
     {
-      "priority": 0,
-      "id": "camp-men-3",
-      "kind": "rally",
-      "group": "camp-men",
-      "at": [11.5, 16],
-      "facing": 0
+      "prop": "dining_table",
+      "rect": [21.125, 25.5, 1.75, 1],
+      "facing": 90,
+      "kind": "cover",
+      "material": "furniture",
+      "id": "cover-31",
+      "priority": 0
     },
     {
+      "prop": "dining_table",
+      "rect": [21.125, 23.5, 1.75, 1],
+      "facing": 90,
+      "kind": "cover",
+      "material": "furniture",
+      "id": "cover-32",
+      "priority": 0
+    },
+    { "id": "rally-4", "priority": 0, "kind": "rally", "at": [10, 22], "group": "cqc-1" },
+    {
+      "id": "rally-5",
       "priority": 0,
-      "id": "door-camp",
+      "kind": "rally",
+      "at": [10, 27],
+      "group": "cqc-1",
+      "facing": 0
+    },
+    { "id": "rally-6", "priority": 0, "kind": "rally", "at": [15, 24.5], "group": "cqc-2" },
+    { "id": "rally-7", "priority": 0, "kind": "rally", "at": [13.5, 27.5], "group": "cqc-2" },
+    { "id": "rally-8", "priority": 0, "kind": "rally", "at": [16.5, 27.5], "group": "cqc-2" },
+    { "id": "rally-10", "priority": 0, "kind": "rally", "at": [24, 27.5], "group": "cqc-3" },
+    { "id": "rally-12", "priority": 0, "kind": "rally", "at": [20, 27.5], "group": "cqc-3" },
+    {
       "kind": "gate",
-      "rect": [5.25, 8, 0.5, 4],
-      "opens": { "when": "squads", "ids": ["camp-gun", "camp-brush", "camp-men"], "delay": 1 }
+      "rect": [25.25, 22, 0.5, 2],
+      "open": false,
+      "id": "gate-5",
+      "priority": 0,
+      "opens": { "when": "squads", "ids": ["cqc-1", "cqc-2", "cqc-3"] }
     },
     {
-      "priority": 0,
-      "id": "camp-guard-bags",
       "kind": "cover",
-      "material": "sandbags",
-      "rect": [7.4, 8.6, 0.5, 2.8]
+      "rect": [43.75, 33, 0.5, 2],
+      "material": "halfWall",
+      "id": "cover-33",
+      "priority": 0
     },
-    { "priority": 0, "id": "flag-final", "kind": "objective", "at": [2.5, 10] },
+    { "kind": "gate", "rect": [41.25, 33, 0.5, 2], "open": false, "id": "gate-6", "priority": 0 },
+    { "id": "lever-3", "priority": 0, "kind": "lever", "at": [43, 33], "target": "gate-6" },
+    { "kind": "raised", "rect": [1, 37, 3, 3], "id": "raised-3", "priority": 0 },
     {
-      "priority": 0,
-      "id": "road-1",
       "kind": "cue",
+      "rect": [1, 37, 3, 3],
       "on": "enter",
-      "rect": [75, 36.3, 11, 5],
-      "say": ["[big][shake]EYES FRONT, MAGGOT!", "That road goes [gold]west[/]. [p=200]So do you."],
-      "stand": [69, 37.3],
-      "arrows": "walk",
-      "paint": "move"
-    },
-    {
-      "priority": 0,
-      "id": "road-1-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [75, 36.3, 11, 5],
       "say": [
-        "[big]MOVE YOUR BOOTS![/]",
-        "[shake]WEST![/] [p=200]Toward me!",
-        "The war is that way, trainee."
+        "No way you'll hit that target without a scope",
+        "Brace against the sandbags to steady your aim"
       ],
-      "seconds": 5,
-      "stand": [69, 37.3]
-    },
-    {
+      "id": "cue-1",
       "priority": 0,
-      "id": "road-2",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [60, 36.3, 11, 5],
-      "say": [
-        "This is not a parade. [p=200][big]RUN![/]",
-        "Running is [red]loud[/]. They [gold]will[/] hear you."
-      ],
-      "stand": [52, 37.3],
-      "arrows": "sprint",
-      "paint": "sprint"
-    },
-    {
-      "priority": 0,
-      "id": "road-3",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [42, 36.3, 11, 5],
-      "say": ["Seen it all before? [p=200]Run past me. I'll keep up."],
-      "stand": [38.5, 38],
-      "arrows": "sprint"
-    },
-    {
-      "priority": 0,
-      "id": "lever-1",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [26, 36.3, 13, 5],
-      "say": ["See that [gold]lever[/]? [p=200]Pull it."],
-      "stand": [36.5, 38.2],
-      "until": "door-range"
-    },
-    {
-      "priority": 0,
-      "id": "lever-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [26, 36.3, 13, 5],
-      "say": ["The [gold]lever[/], trainee! By the door!", "[big][shake]PULL THE LEVER!"],
-      "seconds": 6,
-      "until": "door-range",
-      "stand": [36.5, 38.2]
-    },
-    {
-      "priority": 0,
-      "id": "lever-done",
-      "kind": "cue",
-      "on": "event",
-      "rect": [30, 36.3, 5, 2],
-      "say": ["[big]INSIDE![/] Time to shoot something."],
-      "of": "door-range",
-      "stand": [29.2, 33.4]
-    },
-    {
-      "priority": 0,
-      "id": "range-1",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [27, 31.2, 13.5, 4.3],
-      "say": ["Paper men. [p=200]They still beat most of you.", "[big][shake]LIGHT 'EM UP!"],
-      "stand": [27.8, 34.2],
-      "until": "door-yard"
-    },
-    {
-      "priority": 0,
-      "id": "range-fire",
-      "kind": "cue",
-      "on": "event",
-      "rect": [29.4, 32.2, 3, 2],
-      "say": [],
-      "of": "door-range",
-      "paint": "fire",
-      "until": "t-near-2"
-    },
-    {
-      "priority": 0,
-      "id": "range-near-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [27, 31.2, 13.5, 4.3],
-      "say": ["The two in the open! [big]FIRE!"],
-      "seconds": 6,
-      "until": "t-near-2"
-    },
-    {
-      "priority": 0,
-      "id": "range-wall",
-      "kind": "cue",
-      "on": "event",
-      "rect": [34.4, 32.2, 2.5, 2],
-      "say": [
-        "One's hiding behind a wall. Bullets don't bend.",
-        "I'll light him up for you. [p=200][big]FRAG HIM![/] [p=200]Don't mind me."
-      ],
-      "of": "t-near-2",
-      "light": "t-wall",
-      "stand": [33, 25.4],
-      "paint": "grenade",
-      "until": "t-wall"
-    },
-    {
-      "priority": 0,
-      "id": "range-wall-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [27, 31.2, 13.5, 4.3],
-      "say": [
-        "Behind the wall! Toss a [gold]grenade[/] over it!",
-        "Shooting the wall just makes it mad. [p=200][gold]Grenade![/]"
-      ],
-      "seconds": 7,
-      "until": "t-wall"
-    },
-    {
-      "priority": 0,
-      "id": "range-far",
-      "kind": "cue",
-      "on": "event",
-      "rect": [37.6, 32.2, 2.5, 2],
-      "say": [
-        "Last one. Way out back, through that little [gold]slit[/].",
-        "Rest your rifle on the [gold]sandbags[/]. [p=200][big]BRACE![/] Then fire."
-      ],
-      "of": "t-wall",
-      "light": "t-far",
-      "stand": [35.8, 33],
-      "paint": "brace",
-      "until": "t-far"
-    },
-    {
-      "priority": 0,
-      "id": "range-far-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [27, 31.2, 13.5, 4.3],
-      "say": [
-        "Up against the sandbags, brace, and [gold]breathe[/].",
-        "The far one, trainee! North!"
-      ],
-      "seconds": 7,
-      "until": "t-far"
-    },
-    {
-      "priority": 0,
-      "id": "range-spray",
-      "kind": "cue",
-      "on": "spray",
-      "rect": [27, 31.2, 13.5, 4.3],
-      "say": [
-        "[big]Spray and pray[/] ain't gonna work here, kid!",
-        "[big]BRACE![/] [p=200]Up against the [gold]sandbags[/]!"
-      ],
-      "of": "t-wall",
-      "until": "t-far",
-      "seconds": 5
-    },
-    {
-      "priority": 0,
-      "id": "yard-open",
-      "kind": "cue",
-      "on": "event",
-      "rect": [37, 33, 3.5, 2],
-      "say": ["Not bad. [p=200]Not good. [p=200]Door."],
-      "of": "door-yard",
-      "stand": [43.2, 33.5],
-      "arrows": "walk"
-    },
-    {
-      "priority": 0,
-      "id": "yard-flag",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [41.3, 21.3, 8.4, 14.4],
-      "say": [
-        "That [gold]flag[/] belongs to somebody else. [p=300][big]FIX THAT.",
-        "Stand by it till it turns [green]ours[/]."
-      ],
-      "stand": [43, 29],
-      "until": "flag-yard"
-    },
-    {
-      "priority": 0,
-      "id": "yard-flag-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [41.3, 21.3, 8.4, 14.4],
-      "say": ["Stay on the [gold]flag[/]!", "Closer! Let it know who owns it!"],
-      "seconds": 7,
-      "until": "flag-yard",
-      "stand": [43, 29]
-    },
-    {
-      "priority": 0,
-      "id": "yard-done",
-      "kind": "cue",
-      "on": "event",
-      "rect": [44, 30.4, 3.5, 2],
-      "say": [
-        "Every flag you take is a place to [gold]come back to[/].",
-        "One more paper man, way out [gold]west[/]. [p=200]Your rifle won't reach.",
-        "[gold]Step out[/]. [p=200]Come back as [gold]Recon[/]."
-      ],
-      "of": "flag-yard",
-      "light": "t-snipe",
-      "stand": [43, 26.6],
-      "paint": "stepOut",
       "offer": "recon",
-      "until": "t-snipe"
+      "stand": [1.5, 37.5],
+      "light": "target-5"
     },
     {
-      "priority": 0,
-      "id": "yard-short",
       "kind": "cue",
-      "on": "shoot",
-      "rect": [41.3, 21.3, 8.4, 14.4],
-      "say": [
-        "Too far for that [red]peashooter[/]. [p=200]Come back as [gold]Recon[/].",
-        "Save your bullets, trainee. [p=200][gold]RECON!"
-      ],
-      "as": "infantry",
-      "of": "flag-yard",
-      "until": "t-snipe",
-      "seconds": 4
-    },
-    {
-      "priority": 0,
-      "id": "yard-respawn",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [41.3, 21.3, 8.4, 14.4],
-      "say": ["[gold]Recon[/]. [p=200]Now [big]that[/] is a rifle."],
-      "until": "t-snipe"
-    },
-    {
-      "priority": 0,
-      "id": "yard-snipe",
-      "kind": "cue",
+      "rect": [8, 29, 17, 2],
       "on": "enter",
-      "rect": [41.3, 21.3, 8.4, 14.4],
-      "say": [
-        "See the [gold]gap[/] in that wall? [p=200]Get up to it and [gold]brace[/].",
-        "Look [gold]west[/]. All the way west. [p=300]One shot."
-      ],
-      "as": "recon",
-      "until": "t-snipe",
-      "light": "t-snipe",
-      "stand": [43, 26.6]
-    },
-    {
+      "say": ["You can hear them walking around in there.", "Shields can lead the way"],
+      "id": "cue-2",
       "priority": 0,
-      "id": "yard-snipe-brace",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [41.3, 23.8, 2, 2.4],
-      "say": [],
-      "as": "recon",
-      "until": "t-snipe",
-      "paint": "brace"
-    },
-    {
-      "priority": 0,
-      "id": "yard-snipe-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [41.3, 21.3, 8.4, 14.4],
-      "say": [
-        "Through the [gold]gap[/], over the sandbags, out [gold]west[/]!",
-        "Hold still. [gold]Breathe.[/] [p=300]Squeeze."
-      ],
-      "seconds": 8,
-      "as": "recon",
-      "until": "t-snipe",
-      "light": "t-snipe",
-      "stand": [43, 26.6]
-    },
-    {
-      "priority": 0,
-      "id": "yard-recon-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [41.3, 21.3, 8.4, 14.4],
-      "say": ["[gold]Step out[/] and come back as [gold]Recon[/], trainee!"],
-      "seconds": 9,
-      "as": "infantry",
-      "of": "flag-yard",
-      "until": "t-snipe"
-    },
-    {
-      "priority": 0,
-      "id": "yard-sniped",
-      "kind": "cue",
-      "on": "event",
-      "rect": [44.4, 33.4, 3.5, 2],
-      "say": ["[big]HA![/] [p=200]He never heard it.", "Door is open. [p=200][gold]Trench."],
-      "of": "t-snipe",
-      "stand": [48.6, 33.6],
-      "arrows": "walk"
-    },
-    {
-      "priority": 0,
-      "id": "trench-1",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [50.25, 30.9, 3.5, 2.2],
-      "say": [
-        "[big][shake]MACHINE GUNS!",
-        "[gold]Fences[/] don't stop much, [gold]sandbags[/] stop more, and [gold]trenches[/] make you hard to hit.",
-        "You've got all three. [p=200]Keep moving."
-      ],
-      "stand": [65, 32],
-      "arrows": "walk"
-    },
-    {
-      "priority": 0,
-      "id": "trench-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [51, 30.9, 12.5, 2.2],
-      "say": [
-        "Hear that? [p=200]That is a [gold]sandbag[/] doing your job for you.",
-        "Comfy? [p=200]The war is still [gold]east[/]."
-      ],
-      "seconds": 7,
-      "stand": [65, 32]
-    },
-    {
-      "priority": 0,
-      "id": "trench-climb",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [63.8, 30.9, 3.4, 2.2],
-      "say": [
-        "End of the trench. [p=200][big]CLIMB OUT![/]",
-        "Keep [gold]pushing[/] against the edge. [p=200]You will get up there."
-      ],
-      "stand": [69, 32],
-      "arrows": "walk"
-    },
-    {
-      "priority": 0,
-      "id": "trench-climb-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [63.8, 30.9, 3.4, 2.2],
-      "say": [
-        "[big]UP AND OVER![/] [p=200]Push [gold]east[/] and keep pushing!",
-        "It's a ditch, trainee, not a [red]prison[/]. [p=200]Climb!"
-      ],
-      "seconds": 3.5,
-      "stand": [69, 32]
-    },
-    {
-      "priority": 0,
-      "id": "trench-shoot",
-      "kind": "cue",
-      "on": "shoot",
-      "rect": [50.25, 30.9, 17.5, 2.2],
-      "say": [
-        "Don't bother. [p=200]They're dug in.",
-        "I said [big]DON'T BOTHER!",
-        "[big][shake]ARE YOU DEAF, TRAINEE?!",
-        "What did I [red]JUST[/] say?!",
-        "You're only making them [red]happy[/]! [p=200][big]MOVE!",
-        "[big][shake]CEASE! FIRE!"
-      ],
-      "seconds": 2.5
-    },
-    {
-      "priority": 0,
-      "id": "trench-hurt",
-      "kind": "cue",
-      "on": "hurt",
-      "rect": [50.25, 30.9, 17.5, 2.2],
-      "say": ["A scratch. [p=200]Imagine it [red]without[/] the sandbags."]
-    },
-    {
-      "priority": 0,
-      "id": "trench-out",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [68.3, 28, 4, 7.5],
-      "say": [
-        "Any holes in you? [p=200]You will [green]live[/].",
-        "Stay out of the fight and you [gold]patch yourself up[/].",
-        "Now take that flag."
-      ],
-      "stand": [70.6, 27.6],
-      "until": "flag-yard-2"
-    },
-    {
-      "priority": 0,
-      "id": "trench-out-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [68.3, 22.3, 17.5, 13],
-      "say": ["The [gold]flag[/], trainee!"],
-      "seconds": 7,
-      "until": "flag-yard-2",
-      "stand": [70.6, 27.6]
-    },
-    {
-      "priority": 0,
-      "id": "hall-brief",
-      "kind": "cue",
-      "on": "event",
-      "rect": [73.5, 26, 3, 2],
-      "say": [
-        "Down that hallway: two [red]machine guns[/]. [p=200]No trench.",
-        "A [gold]grenade[/] or two over those bags would do it. [p=200]If you live that long."
-      ],
-      "of": "door-hall",
-      "stand": [76.6, 24],
-      "arrows": "walk",
-      "until": "door-field"
-    },
-    {
-      "priority": 0,
-      "id": "hall-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [68.3, 22.3, 17.5, 13],
-      "say": ["The [red]hallway[/], trainee! North!", "They won't surrender. [p=200]I asked."],
-      "seconds": 9,
-      "until": "door-field"
-    },
-    {
-      "priority": 0,
-      "id": "hall-grenade",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [78.1, 16.9, 3.6, 3.2],
-      "say": [],
-      "as": "infantry",
-      "paint": "grenade",
-      "until": "door-field"
-    },
-    {
-      "priority": 0,
-      "id": "hall-shield",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [78.1, 16.9, 3.6, 4.8],
-      "say": ["Keep that shield [gold]facing[/] them! [p=200][big]FORWARD!"],
-      "as": "support",
-      "until": "door-field"
-    },
-    {
-      "priority": 0,
-      "id": "hall-die-rifle",
-      "kind": "cue",
-      "on": "die",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": ["You're no good to me dead. [p=200]Well. [p=200]A [gold]little[/] good."],
-      "as": "infantry",
-      "until": "door-field",
-      "offer": "support",
-      "to": 1
-    },
-    {
-      "priority": 0,
-      "id": "hall-die-rifle-2",
-      "kind": "cue",
-      "on": "die",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": ["Closer! [p=200]They are [red]sweating[/] back there."],
-      "as": "infantry",
-      "until": "door-field",
-      "offer": "infantry",
-      "from": 2
-    },
-    {
-      "priority": 0,
-      "id": "hall-die-shield",
-      "kind": "cue",
-      "on": "die",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": ["Good. [p=200]They were shooting at [gold]you[/]."],
-      "as": "support",
-      "until": "door-field",
-      "offer": "support",
-      "to": 1
-    },
-    {
-      "priority": 0,
-      "id": "hall-die-shield-2",
-      "kind": "cue",
-      "on": "die",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": ["Beautiful. [p=200]Now they are [gold]busy[/]."],
-      "as": "support",
-      "until": "door-field",
-      "offer": "infantry",
-      "from": 2
-    },
-    {
-      "priority": 0,
-      "id": "hall-respawn-rifle",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": [
-        "Try [gold]Support[/]. [p=200]He brings a [big]SHIELD.",
-        "March it down that hall and soak it up."
-      ],
-      "as": "infantry",
-      "until": "door-field",
-      "to": 1
-    },
-    {
-      "priority": 0,
-      "id": "hall-respawn-rifle-2",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": [
-        "Everybody goes [gold]again[/]. The shields. The [gold]grenade[/].",
-        "So bring [big]ONE MORE GRENADE![/]"
-      ],
-      "as": "infantry",
-      "until": "door-field",
-      "from": 2,
-      "to": 2
-    },
-    {
-      "priority": 0,
-      "id": "hall-respawn-rifle-3",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": [
-        "You can always spawn [gold]more reinforcements[/]. [p=200]I have a list.",
-        "Behind the shields. Then [gold]grenade[/]!"
-      ],
-      "as": "infantry",
-      "until": "door-field",
-      "from": 3
-    },
-    {
-      "priority": 0,
-      "id": "hall-respawn-shield",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": [
-        "What's better than one shield? [p=400][big]TWO SHIELDS!",
-        "The first one marches [gold]again[/], right beside you."
-      ],
-      "as": "support",
-      "until": "door-field",
-      "to": 1
-    },
-    {
-      "priority": 0,
-      "id": "hall-respawn-shield-2",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": [
-        "Now [gold]Infantry[/]. [p=200]Get in [big]behind[/] those shields.",
-        "Then [gold]grenade[/], over the sandbags!"
-      ],
-      "as": "support",
-      "until": "door-field",
-      "from": 2,
-      "to": 2
-    },
-    {
-      "priority": 0,
-      "id": "hall-respawn-shield-3",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": [
-        "You can always spawn [gold]more reinforcements[/].",
-        "[gold]Infantry[/], behind the shields. [p=200][gold]Grenade![/]"
-      ],
-      "as": "support",
-      "until": "door-field",
-      "from": 3
-    },
-    {
-      "priority": 0,
-      "id": "hall-die-other",
-      "kind": "cue",
-      "on": "die",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": ["Long gun, short hallway. [p=200]Wrong tool."],
-      "as": "recon",
-      "until": "door-field",
       "offer": "support"
     },
     {
-      "priority": 0,
-      "id": "hall-respawn-other",
       "kind": "cue",
-      "on": "respawn",
-      "rect": [68.3, 8, 17.5, 27.5],
-      "say": ["Come back as [gold]Support[/]. [p=200]He brings a [big]SHIELD."],
-      "as": "recon",
-      "until": "door-field"
-    },
-    {
-      "priority": 0,
-      "id": "hall-done",
-      "kind": "cue",
-      "on": "event",
-      "rect": [74.3, 10, 3, 2],
-      "say": ["[big]HA![/] [p=200]That is how you share a hallway.", "West door!"],
-      "of": "door-field",
-      "stand": [65.6, 8.4],
-      "arrows": "walk"
-    },
-    {
-      "priority": 0,
-      "id": "field-flag",
-      "kind": "cue",
+      "rect": [6, 29, 2, 2],
       "on": "enter",
-      "rect": [59, 1, 8.5, 19],
-      "say": ["Grab that flag. [p=200]Quietly."],
-      "stand": [65, 13.5],
-      "until": "flag-field"
+      "say": ["Time to get loud", "If you don't make it... bring a friend with a shotgun"],
+      "id": "cue-3",
+      "priority": 0,
+      "offer": "engineer"
     },
     {
-      "priority": 0,
-      "id": "field-1",
       "kind": "cue",
+      "rect": [45, 21, 5, 4],
       "on": "event",
-      "rect": [59.2, 12.8, 3, 2],
-      "say": [
-        "A house full of them. All that [green]brush[/] around it. [p=200]Dry, too.",
-        "Time you had a [big]MACHINE GUN[/] of your own.",
-        "[gold]Step out[/]. [p=200]Come back as a [gold]Heavy[/]."
-      ],
-      "of": "flag-field",
-      "stand": [60.4, 8.8],
-      "paint": "stepOut",
-      "offer": "heavy",
-      "until": "door-big"
-    },
-    {
+      "say": ["It's time to break out the big guns"],
+      "id": "cue-4",
       "priority": 0,
-      "id": "field-respawn",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [50, 1, 17.5, 19.5],
-      "say": ["[gold]Heavy[/]. [p=200]Bring matches."],
+      "of": "flag-yard",
       "offer": "heavy"
     },
     {
-      "priority": 0,
-      "id": "field-burn",
       "kind": "cue",
+      "rect": [44.5, 33, 2.5, 2],
       "on": "enter",
-      "rect": [52, 7.5, 4, 7],
+      "say": ["Brace your MG here", "Time to give 'em a taste of their own medicine"],
+      "id": "cue-5",
+      "priority": 0
+    },
+    {
+      "kind": "cue",
+      "rect": [42, 32, 2, 2],
+      "on": "enter",
+      "say": ["Give a countdown, then open the door", "Make sure your MG is ready first"],
+      "id": "cue-6",
+      "priority": 0
+    },
+    { "kind": "roof", "rect": [26, 32.5, 15.5, 2.5], "id": "mg-nest-roof", "priority": 0 },
+    { "id": "capture-3", "priority": 0, "kind": "capture", "at": [53.5, 32] },
+    {
+      "kind": "gate",
+      "rect": [77.25, 31, 0.5, 2],
+      "open": false,
+      "id": "gate-7",
+      "priority": 0,
+      "opens": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    { "kind": "gate", "rect": [83, 28.25, 2, 0.5], "open": false, "id": "gate-8", "priority": 0 },
+    { "id": "lever-4", "priority": 0, "kind": "lever", "at": [82.5, 29.5], "target": "gate-8" },
+    {
+      "kind": "cue",
+      "rect": [52, 30, 4, 4],
+      "on": "enter",
+      "say": ["Time to bust out the BIG big guns"],
+      "id": "cue-7",
+      "priority": 0,
+      "offer": "demolitions"
+    },
+    { "priority": 0, "id": "flag-final-2", "kind": "objective", "at": [36.5, 9] },
+    {
+      "kind": "cue",
+      "rect": [69, 29, 8, 6],
+      "on": "enter",
       "say": [
-        "Molotov into the [green]bushes[/]. [p=200]Fire [red]spreads[/].",
-        "Trees, fences, furniture. [p=200]Then [big]LET IT RIP!"
+        "This is it.  Time to put everything you learned to the test.",
+        "Through this door is a practice engagement."
       ],
-      "stand": [56.5, 14.5],
-      "until": "door-big",
-      "paint": "molotov"
+      "id": "cue-8",
+      "priority": 0,
+      "stand": [76.5, 30.5]
     },
     {
+      "kind": "cue",
+      "rect": [78, 29, 8, 6],
+      "on": "enter",
+      "say": [
+        "Capture the objectives and you graduate.",
+        "Remember: you can always bring in more reinforcements.",
+        "Good luck, soldier!"
+      ],
+      "id": "cue-9",
+      "priority": 0
+    },
+    { "priority": 0, "id": "flag-final-3", "kind": "objective", "at": [61, 23] },
+    {
+      "id": "loop-1",
+      "kind": "rally",
+      "at": [46.5, 1.5],
+      "group": "truck-loop",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "loop-2",
+      "kind": "rally",
+      "at": [71.5, 1.5],
+      "group": "truck-loop",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "loop-3",
+      "kind": "rally",
+      "at": [71.5, 15.5],
+      "group": "truck-loop",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "loop-4",
+      "kind": "rally",
+      "at": [46.5, 15.5],
+      "group": "truck-loop",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "west-1",
+      "kind": "rally",
+      "at": [13, 15.5],
+      "group": "truck-west",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "west-2",
+      "kind": "rally",
+      "at": [27, 15.5],
+      "group": "truck-west",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "west-3",
+      "kind": "rally",
+      "at": [41, 15.5],
+      "group": "truck-west",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "pillbox-1-slit",
+      "kind": "cover",
+      "material": "bunkerWindow",
+      "rect": [79, 18.75, 3, 0.5],
+      "priority": 0
+    },
+    { "id": "pillbox-1-roof", "kind": "roof", "rect": [78, 17, 5, 3], "priority": 0 },
+    {
+      "id": "pillbox-1-gun",
+      "kind": "rally",
+      "at": [80.15, 18.5],
+      "group": "pillbox-1",
+      "facing": 90,
+      "priority": 0
+    },
+    {
+      "id": "yard-bags-1",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [75.25, 22.5, 0.5, 3],
+      "priority": 0
+    },
+    {
+      "id": "yard-bags-2",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [82, 24.6, 3, 0.5],
+      "priority": 0
+    },
+    {
+      "id": "yard-bags-3",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [77, 23.2, 2.5, 0.5],
+      "priority": 0
+    },
+    {
+      "id": "yard-tree",
+      "kind": "cover",
+      "rect": [84.2, 22.2, 0.625, 0.625],
+      "prop": "tree_trunk",
+      "facing": 90,
+      "material": "tree",
+      "priority": 0
+    },
+    {
+      "id": "yard-crates",
+      "kind": "cover",
+      "rect": [76.2, 17.6, 1.25, 1],
+      "prop": "ammo_crates",
+      "facing": 90,
+      "material": "crate",
+      "priority": 0
+    },
+    {
+      "id": "depot-window-1",
+      "kind": "cover",
+      "material": "window",
+      "rect": [56, 17.25, 1, 0.5],
+      "priority": 0
+    },
+    {
+      "id": "depot-window-2",
+      "kind": "cover",
+      "material": "window",
+      "rect": [66, 17.25, 1, 0.5],
+      "priority": 0
+    },
+    {
+      "id": "depot-window-3",
+      "kind": "cover",
+      "material": "window",
+      "rect": [53.25, 20, 0.5, 1],
+      "priority": 0
+    },
+    {
+      "id": "depot-window-4",
+      "kind": "cover",
+      "material": "window",
+      "rect": [70.25, 25, 0.5, 1],
+      "priority": 0
+    },
+    { "id": "depot-roof", "kind": "roof", "rect": [53, 17, 18, 11], "priority": 0 },
+    {
+      "id": "depot-truck",
+      "kind": "cover",
+      "rect": [59, 19.6, 3.5, 1.5],
+      "prop": "truck_on_lift",
+      "facing": 0,
+      "material": "halfWall",
+      "priority": 0
+    },
+    {
+      "id": "depot-bench",
+      "kind": "cover",
+      "rect": [54.1, 18.3, 2.25, 0.5],
+      "prop": "workbench",
+      "facing": 90,
+      "material": "crate",
+      "priority": 0
+    },
+    {
+      "id": "depot-rack-1",
+      "kind": "cover",
+      "rect": [64.5, 19.2, 4, 0.75],
+      "prop": "storage_rack",
+      "facing": 90,
+      "material": "crate",
+      "priority": 0
+    },
+    {
+      "id": "depot-rack-2",
+      "kind": "cover",
+      "rect": [64.5, 23.4, 4, 0.75],
+      "prop": "storage_rack",
+      "facing": 90,
+      "material": "crate",
+      "priority": 0
+    },
+    {
+      "id": "depot-rack-3",
+      "kind": "cover",
+      "rect": [64.5, 25.6, 4, 0.75],
+      "prop": "storage_rack",
+      "facing": 90,
+      "material": "crate",
+      "priority": 0
+    },
+    {
+      "id": "depot-pallets",
+      "kind": "cover",
+      "rect": [60, 26.2, 3, 1.5],
+      "prop": "pallet_stack",
+      "facing": 90,
+      "material": "crate",
+      "priority": 0
+    },
+    { "id": "office-n-1", "kind": "wall", "rect": [54, 22, 1.2, 0.25], "priority": 0 },
+    { "id": "office-n-2", "kind": "wall", "rect": [56.6, 22, 1.65, 0.25], "priority": 0 },
+    { "id": "office-e-1", "kind": "wall", "rect": [58, 22, 0.25, 1.6], "priority": 0 },
+    { "id": "office-e-2", "kind": "wall", "rect": [58, 25.1, 0.25, 2.9], "priority": 0 },
+    {
+      "id": "office-desk-1",
+      "kind": "cover",
+      "rect": [54.6, 23.2, 1.5, 0.625],
+      "prop": "desk",
+      "facing": 90,
+      "material": "furniture",
+      "priority": 0
+    },
+    {
+      "id": "office-desk-2",
+      "kind": "cover",
+      "rect": [55.8, 26.4, 1.5, 0.625],
+      "prop": "desk",
+      "facing": 270,
+      "material": "furniture",
+      "priority": 0
+    },
+    {
+      "id": "office-files",
+      "kind": "cover",
+      "rect": [57.3, 22.4, 0.5625, 1.1],
+      "prop": "filing_cabinets",
+      "facing": 180,
+      "material": "halfWall",
+      "priority": 0
+    },
+    { "id": "depot-1", "kind": "rally", "at": [63.4, 22], "group": "depot", "priority": 0 },
+    { "id": "depot-2", "kind": "rally", "at": [58, 18.6], "group": "depot", "priority": 0 },
+    { "id": "depot-3", "kind": "rally", "at": [67, 21.6], "group": "depot", "priority": 0 },
+    { "id": "depot-4", "kind": "rally", "at": [56.6, 24.8], "group": "depot", "priority": 0 },
+    { "id": "house-1-wall-1", "kind": "wall", "rect": [65.675, 7.75, 0.25, 4.875], "priority": 0 },
+    {
+      "id": "house-1-wall-2",
+      "kind": "wall",
+      "rect": [63.5812, 7.75, 2.3438, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-3",
+      "kind": "wall",
+      "rect": [59.6437, 7.75, 2.9375, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-4",
+      "kind": "wall",
+      "rect": [54.1749, 7.75, 4.4688, 0.25],
+      "priority": 0
+    },
+    { "id": "house-1-wall-5", "kind": "wall", "rect": [64.175, 7.75, 0.25, 0.25], "priority": 0 },
+    { "id": "house-1-wall-6", "kind": "wall", "rect": [64.175, 4.125, 0.25, 2.625], "priority": 0 },
+    {
+      "id": "house-1-wall-7",
+      "kind": "wall",
+      "rect": [62.3625, 12.375, 3.5625, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-window-8",
+      "kind": "cover",
+      "material": "window",
+      "rect": [61.6125, 12.375, 0.75, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-9",
+      "kind": "wall",
+      "rect": [60.55, 12.375, 1.0625, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-window-10",
+      "kind": "cover",
+      "material": "window",
+      "rect": [60.05, 12.375, 0.5, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-11",
+      "kind": "wall",
+      "rect": [58.3625, 12.375, 1.6875, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-window-12",
+      "kind": "cover",
+      "material": "window",
+      "rect": [57.8625, 12.375, 0.5, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-13",
+      "kind": "wall",
+      "rect": [55.675, 12.375, 2.1875, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-14",
+      "kind": "wall",
+      "rect": [55.675, 10.6875, 0.25, 1.9375],
+      "priority": 0
+    },
+    {
+      "id": "house-1-window-15",
+      "kind": "cover",
+      "material": "window",
+      "rect": [55.675, 9.9375, 0.25, 0.75],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-16",
+      "kind": "wall",
+      "rect": [55.675, 9.375, 0.25, 0.5625],
+      "priority": 0
+    },
+    { "id": "house-1-wall-17", "kind": "wall", "rect": [55.675, 7.75, 0.25, 0.625], "priority": 0 },
+    {
+      "id": "house-1-wall-18",
+      "kind": "wall",
+      "rect": [61.3625, 4.125, 3.0625, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-window-19",
+      "kind": "cover",
+      "material": "window",
+      "rect": [60.3625, 4.125, 1, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-20",
+      "kind": "wall",
+      "rect": [54.175, 4.125, 6.1875, 0.25],
+      "priority": 0
+    },
+    { "id": "house-1-wall-21", "kind": "wall", "rect": [54.175, 7.25, 0.25, 0.75], "priority": 0 },
+    {
+      "id": "house-1-window-22",
+      "kind": "cover",
+      "material": "window",
+      "rect": [54.175, 6.5, 0.25, 0.75],
+      "priority": 0
+    },
+    { "id": "house-1-wall-23", "kind": "wall", "rect": [54.175, 5.75, 0.25, 0.75], "priority": 0 },
+    {
+      "id": "house-1-window-24",
+      "kind": "cover",
+      "material": "window",
+      "rect": [54.175, 5, 0.25, 0.75],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-25",
+      "kind": "wall",
+      "rect": [54.175, 4.125, 0.25, 0.875],
+      "priority": 0
+    },
+    { "id": "house-1-wall-26", "kind": "wall", "rect": [62.425, 5.875, 2, 0.25], "priority": 0 },
+    { "id": "house-1-wall-27", "kind": "wall", "rect": [61.175, 5.875, 0.25, 0.25], "priority": 0 },
+    {
+      "id": "house-1-wall-28",
+      "kind": "wall",
+      "rect": [62.1125, 6.1875, 0.25, 1.8125],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-29",
+      "kind": "wall",
+      "rect": [62.1125, 4.9375, 0.25, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-30",
+      "kind": "wall",
+      "rect": [61.55, 4.9375, 0.8125, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-31",
+      "kind": "wall",
+      "rect": [61.55, 4.125, 0.25, 1.0625],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-32",
+      "kind": "wall",
+      "rect": [61.175, 5.875, 0.25, 2.125],
+      "priority": 0
+    },
+    { "id": "house-1-wall-33", "kind": "wall", "rect": [58.55, 6.5, 2.875, 0.25], "priority": 0 },
+    { "id": "house-1-wall-34", "kind": "wall", "rect": [59.4875, 7.75, 0.25, 0.25], "priority": 0 },
+    { "id": "house-1-wall-35", "kind": "wall", "rect": [59.4875, 6.5, 0.25, 0.25], "priority": 0 },
+    { "id": "house-1-wall-36", "kind": "wall", "rect": [58.55, 7.75, 0.25, 0.25], "priority": 0 },
+    {
+      "id": "house-1-wall-37",
+      "kind": "wall",
+      "rect": [58.55, 6.0625, 0.25, 0.6875],
+      "priority": 0
+    },
+    {
+      "id": "house-1-wall-38",
+      "kind": "wall",
+      "rect": [58.55, 4.125, 0.25, 0.9375],
+      "priority": 0
+    },
+    {
+      "id": "house-1-stairs-39",
+      "rect": [56.7375, 9.9375, 0.875, 2.5625],
       "priority": 0,
-      "id": "field-mg",
+      "prop": "stairs",
+      "facing": 270,
+      "kind": "wall"
+    },
+    {
+      "id": "house-1-stairs-40",
+      "rect": [55.8625, 10.75, 0.875, 1.75],
+      "priority": 0,
+      "prop": "stairs",
+      "facing": 270,
+      "kind": "wall"
+    },
+    {
+      "id": "house-1-fireplace-41",
+      "rect": [58.55, 12.1875, 1.3125, 0.6875],
+      "priority": 0,
+      "prop": "fireplace",
+      "facing": 90,
+      "kind": "wall"
+    },
+    {
+      "id": "house-1-pantry-42",
+      "rect": [62.9875, 11.9375, 0.5625, 0.5],
+      "priority": 0,
+      "kind": "wall"
+    },
+    {
+      "id": "house-1-kitchen-counter-43",
+      "rect": [65.2375, 8, 0.4375, 4.375],
+      "priority": 0,
+      "prop": "kitchen_counter",
+      "facing": 180,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-kitchen-counter-44",
+      "rect": [63.6125, 11.9375, 1.625, 0.4375],
+      "priority": 0,
+      "prop": "kitchen_counter",
+      "facing": 270,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-kitchen-counter-45",
+      "rect": [63.6125, 8, 1.625, 0.4375],
+      "priority": 0,
+      "prop": "kitchen_counter",
+      "facing": 90,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-kitchen-island-46",
+      "rect": [63.55, 9.1875, 0.8125, 1.9375],
+      "priority": 0,
+      "prop": "kitchen_island",
+      "facing": 180,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-washer-47",
+      "rect": [63.05, 6.125, 1.125, 0.5],
+      "priority": 0,
+      "prop": "washer",
+      "facing": 90,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-hall-bench-48",
+      "rect": [62.3, 6.4375, 0.375, 1],
+      "priority": 0,
+      "prop": "hall_bench",
+      "facing": 0,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-1-vanity-49",
+      "rect": [58.7375, 6.125, 2.4375, 0.375],
+      "priority": 0,
+      "prop": "vanity",
+      "facing": 270,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-bathtub-50",
+      "rect": [60.2375, 4.375, 1.25, 0.6875],
+      "priority": 0,
+      "prop": "bathtub",
+      "facing": 90,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-shower-51",
+      "rect": [58.7375, 4.375, 1.3125, 0.6875],
+      "priority": 0,
+      "prop": "shower",
+      "facing": 90,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-dining-table-52",
+      "rect": [61.3, 10.125, 1.0625, 1.0625],
+      "priority": 0,
+      "prop": "dining_table",
+      "facing": 270,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-1-sofa-53",
+      "rect": [58.4875, 10.8125, 1.5625, 0.5],
+      "priority": 0,
+      "prop": "sofa",
+      "facing": 270,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-1-armchair-54",
+      "rect": [59.8, 11.5, 0.5, 0.5],
+      "priority": 0,
+      "prop": "armchair",
+      "facing": 270,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-1-bed-55",
+      "rect": [55.8625, 4.375, 1.375, 1.4375],
+      "priority": 0,
+      "prop": "bed",
+      "facing": 90,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-1-dresser-56",
+      "rect": [56.3625, 7.375, 1.125, 0.375],
+      "priority": 0,
+      "prop": "dresser",
+      "facing": 270,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-1-porch-post-57",
+      "rect": [53.2375, 12.3125, 0.25, 0.25],
+      "priority": 0,
+      "prop": "porch_post",
+      "facing": 180,
+      "kind": "wall"
+    },
+    {
+      "id": "house-1-porch-post-58",
+      "rect": [53.2375, 9.875, 0.25, 0.25],
+      "priority": 0,
+      "prop": "porch_post",
+      "facing": 180,
+      "kind": "wall"
+    },
+    {
+      "id": "house-1-porch-post-59",
+      "rect": [53.2375, 7.6875, 0.25, 0.25],
+      "priority": 0,
+      "prop": "porch_post",
+      "facing": 180,
+      "kind": "wall"
+    },
+    {
+      "id": "house-1-porch-post-60",
+      "rect": [53.2375, 4.25, 0.25, 0.25],
+      "priority": 0,
+      "prop": "porch_post",
+      "facing": 180,
+      "kind": "wall"
+    },
+    {
+      "id": "house-1-porch-rail-61",
+      "rect": [53.3, 10.1875, 0.125, 2.125],
+      "priority": 0,
+      "prop": "porch_rail",
+      "facing": 180,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-porch-rail-62",
+      "rect": [53.3, 4.5, 0.125, 3.1875],
+      "priority": 0,
+      "prop": "porch_rail",
+      "facing": 180,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-1-roof-63",
+      "kind": "roof",
+      "rect": [55.675, 7.75, 10.25, 4.875],
+      "priority": 0
+    },
+    {
+      "id": "house-1-roof-64",
+      "kind": "roof",
+      "rect": [54.175, 4.125, 10.25, 3.75],
+      "priority": 0
+    },
+    { "id": "house-2-wall-1", "kind": "wall", "rect": [29.075, 7.75, 0.25, 4.875], "priority": 0 },
+    { "id": "house-2-wall-2", "kind": "wall", "rect": [29.075, 7.75, 2.3438, 0.25], "priority": 0 },
+    {
+      "id": "house-2-wall-3",
+      "kind": "wall",
+      "rect": [32.4188, 7.75, 2.9375, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-4",
+      "kind": "wall",
+      "rect": [36.3563, 7.75, 4.4688, 0.25],
+      "priority": 0
+    },
+    { "id": "house-2-wall-5", "kind": "wall", "rect": [30.575, 7.75, 0.25, 0.25], "priority": 0 },
+    { "id": "house-2-wall-6", "kind": "wall", "rect": [30.575, 4.125, 0.25, 2.625], "priority": 0 },
+    {
+      "id": "house-2-wall-7",
+      "kind": "wall",
+      "rect": [29.075, 12.375, 3.5625, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-window-8",
+      "kind": "cover",
+      "material": "window",
+      "rect": [32.6375, 12.375, 0.75, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-9",
+      "kind": "wall",
+      "rect": [33.3875, 12.375, 1.0625, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-window-10",
+      "kind": "cover",
+      "material": "window",
+      "rect": [34.45, 12.375, 0.5, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-11",
+      "kind": "wall",
+      "rect": [34.95, 12.375, 1.6875, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-window-12",
+      "kind": "cover",
+      "material": "window",
+      "rect": [36.6375, 12.375, 0.5, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-13",
+      "kind": "wall",
+      "rect": [37.1375, 12.375, 2.1875, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-14",
+      "kind": "wall",
+      "rect": [39.075, 10.6875, 0.25, 1.9375],
+      "priority": 0
+    },
+    {
+      "id": "house-2-window-15",
+      "kind": "cover",
+      "material": "window",
+      "rect": [39.075, 9.9375, 0.25, 0.75],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-16",
+      "kind": "wall",
+      "rect": [39.075, 9.375, 0.25, 0.5625],
+      "priority": 0
+    },
+    { "id": "house-2-wall-17", "kind": "wall", "rect": [39.075, 7.75, 0.25, 0.625], "priority": 0 },
+    {
+      "id": "house-2-wall-18",
+      "kind": "wall",
+      "rect": [30.575, 4.125, 3.0625, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-window-19",
+      "kind": "cover",
+      "material": "window",
+      "rect": [33.6375, 4.125, 1, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-20",
+      "kind": "wall",
+      "rect": [34.6375, 4.125, 6.1875, 0.25],
+      "priority": 0
+    },
+    { "id": "house-2-wall-21", "kind": "wall", "rect": [40.575, 7.25, 0.25, 0.75], "priority": 0 },
+    {
+      "id": "house-2-window-22",
+      "kind": "cover",
+      "material": "window",
+      "rect": [40.575, 6.5, 0.25, 0.75],
+      "priority": 0
+    },
+    { "id": "house-2-wall-23", "kind": "wall", "rect": [40.575, 5.75, 0.25, 0.75], "priority": 0 },
+    {
+      "id": "house-2-window-24",
+      "kind": "cover",
+      "material": "window",
+      "rect": [40.575, 5, 0.25, 0.75],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-25",
+      "kind": "wall",
+      "rect": [40.575, 4.125, 0.25, 0.875],
+      "priority": 0
+    },
+    { "id": "house-2-wall-26", "kind": "wall", "rect": [30.575, 5.875, 2, 0.25], "priority": 0 },
+    { "id": "house-2-wall-27", "kind": "wall", "rect": [33.575, 5.875, 0.25, 0.25], "priority": 0 },
+    {
+      "id": "house-2-wall-28",
+      "kind": "wall",
+      "rect": [32.6375, 6.1875, 0.25, 1.8125],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-29",
+      "kind": "wall",
+      "rect": [32.6375, 4.9375, 0.25, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "house-2-wall-30",
+      "kind": "wall",
+      "rect": [32.6375, 4.9375, 0.8125, 0.25],
+      "priority": 0
+    },
+    { "id": "house-2-wall-31", "kind": "wall", "rect": [33.2, 4.125, 0.25, 1.0625], "priority": 0 },
+    {
+      "id": "house-2-wall-32",
+      "kind": "wall",
+      "rect": [33.575, 5.875, 0.25, 2.125],
+      "priority": 0
+    },
+    { "id": "house-2-wall-33", "kind": "wall", "rect": [33.575, 6.5, 2.875, 0.25], "priority": 0 },
+    { "id": "house-2-wall-34", "kind": "wall", "rect": [35.2625, 7.75, 0.25, 0.25], "priority": 0 },
+    { "id": "house-2-wall-35", "kind": "wall", "rect": [35.2625, 6.5, 0.25, 0.25], "priority": 0 },
+    { "id": "house-2-wall-36", "kind": "wall", "rect": [36.2, 7.75, 0.25, 0.25], "priority": 0 },
+    {
+      "id": "house-2-wall-37",
+      "kind": "wall",
+      "rect": [36.2, 6.0625, 0.25, 0.6875],
+      "priority": 0
+    },
+    { "id": "house-2-wall-38", "kind": "wall", "rect": [36.2, 4.125, 0.25, 0.9375], "priority": 0 },
+    {
+      "id": "house-2-stairs-39",
+      "rect": [37.3875, 9.9375, 0.875, 2.5625],
+      "priority": 0,
+      "prop": "stairs",
+      "facing": 270,
+      "kind": "wall"
+    },
+    {
+      "id": "house-2-stairs-40",
+      "rect": [38.2625, 10.75, 0.875, 1.75],
+      "priority": 0,
+      "prop": "stairs",
+      "facing": 270,
+      "kind": "wall"
+    },
+    {
+      "id": "house-2-fireplace-41",
+      "rect": [35.1375, 12.1875, 1.3125, 0.6875],
+      "priority": 0,
+      "prop": "fireplace",
+      "facing": 90,
+      "kind": "wall"
+    },
+    {
+      "id": "house-2-pantry-42",
+      "rect": [31.45, 11.9375, 0.5625, 0.5],
+      "priority": 0,
+      "kind": "wall"
+    },
+    {
+      "id": "house-2-kitchen-counter-43",
+      "rect": [29.325, 8, 0.4375, 4.375],
+      "priority": 0,
+      "prop": "kitchen_counter",
+      "facing": 0,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-kitchen-counter-44",
+      "rect": [29.7625, 11.9375, 1.625, 0.4375],
+      "priority": 0,
+      "prop": "kitchen_counter",
+      "facing": 270,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-kitchen-counter-45",
+      "rect": [29.7625, 8, 1.625, 0.4375],
+      "priority": 0,
+      "prop": "kitchen_counter",
+      "facing": 90,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-kitchen-island-46",
+      "rect": [30.6375, 9.1875, 0.8125, 1.9375],
+      "priority": 0,
+      "prop": "kitchen_island",
+      "facing": 0,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-washer-47",
+      "rect": [30.825, 6.125, 1.125, 0.5],
+      "priority": 0,
+      "prop": "washer",
+      "facing": 90,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-hall-bench-48",
+      "rect": [32.325, 6.4375, 0.375, 1],
+      "priority": 0,
+      "prop": "hall_bench",
+      "facing": 180,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-2-vanity-49",
+      "rect": [33.825, 6.125, 2.4375, 0.375],
+      "priority": 0,
+      "prop": "vanity",
+      "facing": 270,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-bathtub-50",
+      "rect": [33.5125, 4.375, 1.25, 0.6875],
+      "priority": 0,
+      "prop": "bathtub",
+      "facing": 90,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-shower-51",
+      "rect": [34.95, 4.375, 1.3125, 0.6875],
+      "priority": 0,
+      "prop": "shower",
+      "facing": 90,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-dining-table-52",
+      "rect": [32.6375, 10.125, 1.0625, 1.0625],
+      "priority": 0,
+      "prop": "dining_table",
+      "facing": 270,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-2-sofa-53",
+      "rect": [34.95, 10.8125, 1.5625, 0.5],
+      "priority": 0,
+      "prop": "sofa",
+      "facing": 270,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-2-armchair-54",
+      "rect": [34.7, 11.5, 0.5, 0.5],
+      "priority": 0,
+      "prop": "armchair",
+      "facing": 270,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-2-bed-55",
+      "rect": [37.7625, 4.375, 1.375, 1.4375],
+      "priority": 0,
+      "prop": "bed",
+      "facing": 90,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-2-dresser-56",
+      "rect": [37.5125, 7.375, 1.125, 0.375],
+      "priority": 0,
+      "prop": "dresser",
+      "facing": 270,
+      "kind": "cover",
+      "material": "furniture"
+    },
+    {
+      "id": "house-2-porch-post-57",
+      "rect": [41.5125, 12.3125, 0.25, 0.25],
+      "priority": 0,
+      "prop": "porch_post",
+      "facing": 0,
+      "kind": "wall"
+    },
+    {
+      "id": "house-2-porch-post-58",
+      "rect": [41.5125, 9.875, 0.25, 0.25],
+      "priority": 0,
+      "prop": "porch_post",
+      "facing": 0,
+      "kind": "wall"
+    },
+    {
+      "id": "house-2-porch-post-59",
+      "rect": [41.5125, 7.6875, 0.25, 0.25],
+      "priority": 0,
+      "prop": "porch_post",
+      "facing": 0,
+      "kind": "wall"
+    },
+    {
+      "id": "house-2-porch-post-60",
+      "rect": [41.5125, 4.25, 0.25, 0.25],
+      "priority": 0,
+      "prop": "porch_post",
+      "facing": 0,
+      "kind": "wall"
+    },
+    {
+      "id": "house-2-porch-rail-61",
+      "rect": [41.575, 10.1875, 0.125, 2.125],
+      "priority": 0,
+      "prop": "porch_rail",
+      "facing": 0,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-porch-rail-62",
+      "rect": [41.575, 4.5, 0.125, 3.1875],
+      "priority": 0,
+      "prop": "porch_rail",
+      "facing": 0,
+      "kind": "cover",
+      "material": "halfWall"
+    },
+    {
+      "id": "house-2-roof-63",
+      "kind": "roof",
+      "rect": [29.075, 7.75, 10.25, 4.875],
+      "priority": 0
+    },
+    {
+      "id": "house-2-roof-64",
+      "kind": "roof",
+      "rect": [30.575, 4.125, 10.25, 3.75],
+      "priority": 0
+    },
+    { "id": "house-1-a", "kind": "rally", "at": [55.4, 7.6], "group": "house-1", "priority": 0 },
+    { "id": "house-1-b", "kind": "rally", "at": [60, 10.6], "group": "house-1", "priority": 0 },
+    { "id": "house-2-a", "kind": "rally", "at": [36.2, 8.3], "group": "house-2", "priority": 0 },
+    { "id": "house-2-b", "kind": "rally", "at": [38.8, 5.2], "group": "house-2", "priority": 0 },
+    { "id": "house-2-c", "kind": "rally", "at": [34.9, 11.3], "group": "house-2", "priority": 0 },
+    {
+      "id": "fence-1",
+      "kind": "cover",
+      "rect": [49, 13.3, 5, 0.2],
+      "prop": "picket_fence",
+      "facing": 90,
+      "material": "picketFence",
+      "priority": 0
+    },
+    {
+      "id": "fence-2",
+      "kind": "cover",
+      "rect": [58, 13.3, 5, 0.2],
+      "prop": "picket_fence",
+      "facing": 90,
+      "material": "picketFence",
+      "priority": 0
+    },
+    {
+      "id": "fence-3",
+      "kind": "cover",
+      "rect": [65, 13.3, 3.5, 0.2],
+      "prop": "picket_fence",
+      "facing": 90,
+      "material": "picketFence",
+      "priority": 0
+    },
+    {
+      "id": "fence-4",
+      "kind": "cover",
+      "rect": [27.5, 13.3, 4, 0.2],
+      "prop": "picket_fence",
+      "facing": 90,
+      "material": "picketFence",
+      "priority": 0
+    },
+    {
+      "id": "fence-5",
+      "kind": "cover",
+      "rect": [34, 13.3, 6, 0.2],
+      "prop": "picket_fence",
+      "facing": 90,
+      "material": "picketFence",
+      "priority": 0
+    },
+    {
+      "id": "garden-wall-1",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [49, 3.25, 8.5, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "garden-wall-2",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [58.6, 3.25, 10.4, 0.25],
+      "priority": 0
+    },
+    {
+      "id": "garden-wall-3",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [48.6, 3.25, 0.25, 5.2],
+      "priority": 0
+    },
+    {
+      "id": "garden-wall-4",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [48.6, 9.6, 0.25, 3.9],
+      "priority": 0
+    },
+    {
+      "id": "garden-wall-5",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [69.4, 3.25, 0.25, 4.2],
+      "priority": 0
+    },
+    {
+      "id": "garden-wall-6",
+      "kind": "cover",
+      "material": "halfWall",
+      "rect": [69.4, 8.6, 0.25, 4.9],
+      "priority": 0
+    },
+    {
+      "id": "house-1-bins",
+      "kind": "cover",
+      "rect": [49.3, 11.4, 1.125, 0.5625],
+      "prop": "trash_bins",
+      "facing": 90,
+      "material": "furniture",
+      "priority": 0
+    },
+    {
+      "id": "house-2-table",
+      "kind": "cover",
+      "rect": [31.5, 0.9, 1.5, 1.25],
+      "prop": "picnic_table",
+      "facing": 90,
+      "material": "furniture",
+      "priority": 0
+    },
+    {
+      "id": "house-2-car",
+      "kind": "cover",
+      "rect": [42.5, 8.4, 1.5, 3.5],
+      "prop": "parked_car",
+      "facing": 90,
+      "material": "halfWall",
+      "priority": 0
+    },
+    {
+      "id": "tree-1",
+      "kind": "cover",
+      "rect": [38.5, 1.4, 0.625, 0.625],
+      "prop": "tree_trunk",
+      "facing": 90,
+      "material": "tree",
+      "priority": 0
+    },
+    {
+      "id": "tree-2",
+      "kind": "cover",
+      "rect": [50.4, 4.2, 0.625, 0.625],
+      "prop": "tree_trunk",
+      "facing": 90,
+      "material": "tree",
+      "priority": 0
+    },
+    { "id": "brush-1", "kind": "rally", "at": [77, 5], "group": "brush", "priority": 0 },
+    { "id": "brush-2", "kind": "rally", "at": [82, 7.5], "group": "brush", "priority": 0 },
+    { "id": "brush-3", "kind": "rally", "at": [76.5, 10.5], "group": "brush", "priority": 0 },
+    { "id": "flag-road-1", "kind": "capture", "at": [49.2, 18], "priority": 0 },
+    { "id": "flag-road-2", "kind": "capture", "at": [24.5, 18], "priority": 0 },
+    {
+      "id": "road-bags-1",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [45.75, 17.4, 0.5, 2.6],
+      "priority": 0
+    },
+    {
+      "id": "road-bags-2",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [21, 17.4, 0.5, 2.6],
+      "priority": 0
+    },
+    {
+      "id": "road-jeep",
+      "kind": "cover",
+      "rect": [38, 17.5, 3, 1.5],
+      "prop": "parked_jeep",
+      "facing": 0,
+      "material": "halfWall",
+      "priority": 0
+    },
+    {
+      "id": "road-barrier-1",
+      "kind": "cover",
+      "rect": [32, 17.6, 2.5, 0.5],
+      "prop": "jersey_barrier",
+      "facing": 90,
+      "material": "halfWall",
+      "priority": 0
+    },
+    {
+      "id": "checkpoint-1",
+      "kind": "rally",
+      "at": [43.5, 18.6],
+      "group": "checkpoint",
+      "priority": 0
+    },
+    {
+      "id": "checkpoint-2",
+      "kind": "rally",
+      "at": [35.5, 18.6],
+      "group": "checkpoint",
+      "priority": 0
+    },
+    {
+      "id": "pillbox-2-slit",
+      "kind": "cover",
+      "material": "bunkerWindow",
+      "rect": [10.75, 9, 0.5, 3],
+      "priority": 0
+    },
+    { "id": "pillbox-2-roof", "kind": "roof", "rect": [8, 8, 4, 5], "priority": 0 },
+    {
+      "id": "pillbox-2-gun",
+      "kind": "rally",
+      "at": [10.15, 10.5],
+      "group": "pillbox-2",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "camp-bags-1",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [14, 1, 0.5, 4],
+      "priority": 0
+    },
+    {
+      "id": "camp-bags-2",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [14, 7.5, 0.5, 4],
+      "priority": 0
+    },
+    {
+      "id": "camp-bags-3",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [16.25, 2, 0.5, 3],
+      "priority": 0
+    },
+    {
+      "id": "camp-bags-4",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [16.25, 8, 0.5, 4],
+      "priority": 0
+    },
+    {
+      "id": "camp-booth",
+      "kind": "wall",
+      "rect": [12.2, 1.2, 1.5, 1.5],
+      "prop": "guard_booth",
+      "facing": 90,
+      "priority": 0
+    },
+    {
+      "id": "camp-crates",
+      "kind": "cover",
+      "rect": [8.4, 1.6, 1.25, 1],
+      "prop": "ammo_crates",
+      "facing": 90,
+      "material": "crate",
+      "priority": 0
+    },
+    {
+      "id": "camp-desk",
+      "kind": "cover",
+      "rect": [1, 7.2, 1.5, 0.625],
+      "prop": "desk",
+      "facing": 90,
+      "material": "furniture",
+      "priority": 0
+    },
+    {
+      "id": "camp-files",
+      "kind": "cover",
+      "rect": [0.3, 8.6, 0.5625, 1.375],
+      "prop": "filing_cabinets",
+      "facing": 0,
+      "material": "halfWall",
+      "priority": 0
+    },
+    {
+      "id": "camp-bunks",
+      "kind": "cover",
+      "rect": [0.6, 10.5, 0.875, 1.75],
+      "prop": "bunk_bed",
+      "facing": 0,
+      "material": "furniture",
+      "priority": 0
+    },
+    {
+      "id": "camp-bags-5",
+      "kind": "cover",
+      "material": "sandbags",
+      "rect": [6.6, 2.6, 0.5, 3],
+      "priority": 0
+    },
+    {
+      "id": "line-1",
+      "kind": "rally",
+      "at": [15.4, 3.4],
+      "group": "trench-line",
+      "facing": 0,
+      "priority": 0
+    },
+    {
+      "id": "line-2",
+      "kind": "rally",
+      "at": [15.4, 10],
+      "group": "trench-line",
+      "facing": 0,
+      "priority": 0
+    },
+    { "id": "camp-1", "kind": "rally", "at": [3, 2], "group": "camp", "priority": 0 },
+    { "id": "camp-2", "kind": "rally", "at": [5.4, 8], "group": "camp", "priority": 0 },
+    { "id": "camp-3", "kind": "rally", "at": [9.4, 5.6], "group": "camp", "priority": 0 },
+    { "id": "camp-4", "kind": "rally", "at": [3.5, 11.5], "group": "camp", "priority": 0 },
+    {
+      "id": "hello",
+      "priority": 0,
       "kind": "cue",
       "on": "enter",
-      "rect": [53.2, 13.6, 2, 1.5],
-      "say": ["Rest the gun on the [gold]sandbags[/]. [p=200]It's no good from the hip."],
-      "paint": "brace",
-      "until": "door-big"
+      "rect": [74, 36, 12, 6],
+      "say": [
+        "[big][shake]Welcome to HELL, trainee!",
+        "Follow my orders and you might [gold]just[/] make it through.",
+        "That [gold]lever[/] opens the door. [p=200]Pull it."
+      ],
+      "paint": "move",
+      "until": "gate-1"
     },
     {
+      "id": "hello-wait",
       "priority": 0,
-      "id": "field-burn-wait",
       "kind": "cue",
       "on": "stay",
-      "rect": [50, 1, 17.5, 19.5],
+      "rect": [72.5, 36, 13.5, 6],
       "say": [
-        "Burn them out! Then the [gold]machine gun[/]!",
-        "Set the gun up on those [gold]sandbags[/].",
-        "Anybody left? [p=200]Go in and [red]finish it[/]."
+        "The [gold]lever[/], maggot! By the door!",
+        "West! [p=200]Toward the door! [p=200][big]MOVE!",
+        "[big][shake]PULL THE LEVER!"
       ],
-      "seconds": 9,
-      "until": "door-big"
+      "seconds": 6,
+      "until": "gate-1"
     },
     {
+      "id": "bushes",
       "priority": 0,
-      "id": "big-open",
+      "kind": "cue",
+      "on": "enter",
+      "rect": [68.5, 36, 3.7, 6],
+      "say": ["Hard to see past [green]bushes[/]. [p=200]But you can walk right through."]
+    },
+    {
+      "id": "boo",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [66.3, 37, 2.1, 4],
+      "say": ["[big][shake]BOO!"],
+      "by": "npc-1"
+    },
+    {
+      "id": "boo-after",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [66.3, 37, 2.1, 4],
+      "say": ["If it blocks your view, it blocks [big]their[/] view."]
+    },
+    {
+      "id": "barrels",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [60.8, 36.5, 4.6, 5],
+      "say": [
+        "This time we'll make our [gold]own[/] door.",
+        "Shoot those [red]barrels[/]. [p=200][big][shake]LIGHT 'EM UP!"
+      ],
+      "paint": "fire",
+      "until": "cover-2"
+    },
+    {
+      "id": "barrels-close",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [60.8, 36.5, 1.4, 5],
+      "say": ["Uh... [p=200]you might wanna stand [gold]back[/]."],
+      "by": "npc-1",
+      "until": "cover-2"
+    },
+    {
+      "id": "barrels-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [60.8, 36.5, 7, 5],
+      "say": [
+        "...any day now, soldier.",
+        "Just point and shoot. [p=200]Any [gold]idiot[/] can do it.",
+        "...maybe not [red]this[/] idiot. [p=200][big][shake]LET'S GO, MAGGOT!!!"
+      ],
+      "seconds": 5,
+      "until": "cover-2"
+    },
+    {
+      "id": "barrels-boom",
+      "priority": 0,
       "kind": "cue",
       "on": "event",
-      "rect": [49.5, 9.4, 4, 2],
+      "rect": [63, 37, 2, 2],
       "say": [
-        "Smells like [gold]victory[/]. [p=300]And socks.",
-        "Through there. [p=200]Mind the big thing."
+        "Whoa, [gold]nice![/]",
+        "Just like the [gold]4th of July![/]",
+        "Shoulda worn my earplugs."
       ],
-      "of": "door-big",
-      "stand": [39, 17.5],
-      "arrows": "walk"
+      "of": "cover-2",
+      "by": "npc-1",
+      "one": true
     },
     {
+      "id": "fire",
       "priority": 0,
-      "id": "big-flag",
       "kind": "cue",
-      "on": "enter",
-      "rect": [36.4, 0.5, 6.3, 20],
-      "say": ["The way out is behind [red]that thing[/].", "Take [gold]this[/] one first."],
-      "stand": [37.6, 17.5],
-      "until": "flag-big"
+      "on": "event",
+      "rect": [62.5, 38, 3, 2],
+      "say": [
+        "Started a [red]little[/] fire. [p=200][gold]Sprint[/] through and you'll be alright."
+      ],
+      "of": "cover-2",
+      "paint": "sprint"
     },
     {
+      "id": "fire-wait",
       "priority": 0,
-      "id": "big-flag-wait",
       "kind": "cue",
       "on": "stay",
-      "rect": [36.4, 0.5, 6.3, 20],
-      "say": ["On the [gold]flag[/]!"],
+      "rect": [61, 36, 11, 6],
+      "say": [
+        "...or wait for it to die down.",
+        "Now what are you waiting for!? [p=200][big][shake]MOVE IT, PRIVATE!!!"
+      ],
       "seconds": 7,
-      "until": "flag-big",
-      "stand": [37.6, 17.5]
+      "of": "cover-2"
     },
     {
+      "id": "barrels-dead",
       "priority": 0,
-      "id": "big-1",
       "kind": "cue",
-      "on": "event",
-      "rect": [38.6, 12, 2, 1.6],
-      "say": [
-        "With bullets, that [red]bunker[/] will take [big]ALL DAY.",
-        "[big][shake]BREAK OUT THE BIG GUNS!",
-        "[gold]Step out[/]. [p=200]Come back as [gold]Demolitions[/]."
-      ],
-      "of": "flag-big",
-      "stand": [37.6, 17.5],
-      "paint": "stepOut",
-      "offer": "demolitions",
-      "until": "bunker"
-    },
-    {
-      "priority": 0,
-      "id": "big-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [31, 0.5, 11.7, 20],
-      "say": [
-        "Rockets for the [red]bunker[/]!",
-        "No big gun? [gold]Step out[/] and come back with one."
-      ],
-      "seconds": 9,
-      "until": "bunker",
-      "stand": [37.6, 17.5]
-    },
-    {
-      "priority": 0,
-      "id": "big-respawn",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [31, 0.5, 11.7, 20],
-      "say": ["[gold]Demolitions[/]. [p=200]For when you care enough to send a rocket."],
-      "until": "bunker"
-    },
-    {
-      "priority": 0,
-      "id": "end-open",
-      "kind": "cue",
-      "on": "event",
-      "rect": [36, 9.3, 1.5, 1.5],
-      "say": [
-        "[big]HA![/] [p=200]Knock knock.",
-        "There is a [gold]switch[/] behind that mess. [p=200]Pull it."
-      ],
-      "of": "bunker",
-      "stand": [32.4, 10],
-      "arrows": "walk",
-      "until": "door-end"
-    },
-    {
-      "priority": 0,
-      "id": "end-switch-wait",
-      "kind": "cue",
-      "on": "stay",
-      "rect": [31, 0.5, 11.7, 20],
-      "say": ["The [gold]switch[/], trainee! Where the [red]bunker[/] was!"],
-      "seconds": 9,
-      "of": "bunker",
-      "until": "door-end"
-    },
-    {
-      "priority": 0,
-      "id": "camp-warn",
-      "kind": "cue",
-      "on": "event",
-      "rect": [31, 8, 2.4, 4],
-      "say": [
-        "Enemy [red]camp[/] through there. [p=200]The training wheels are [big]OFF.",
-        "Use [gold]everything[/] you learned. [p=200][big][shake]TAKE THEM DOWN!"
-      ],
-      "of": "door-end",
-      "stand": [31.6, 14.6]
-    },
-    {
-      "priority": 0,
-      "id": "camp-in",
-      "kind": "cue",
-      "on": "enter",
-      "rect": [6, 0.4, 24.4, 20.3],
-      "say": ["Shields. Fire. Rockets. A long rifle. [p=200]Your call, [gold]soldier[/]."],
-      "until": "door-camp"
-    },
-    {
-      "priority": 0,
-      "id": "camp-again",
-      "kind": "cue",
-      "on": "respawn",
-      "rect": [6, 0.4, 24.4, 20.3],
-      "say": ["They all go in [gold]again[/]. [p=200]So who is [big]missing?"],
-      "until": "door-camp",
+      "on": "die",
+      "rect": [56, 36, 12.4, 6],
+      "say": ["Barrels: one. [p=300]Trainee: [red]zero."],
       "to": 1
     },
     {
+      "id": "barrels-again",
       "priority": 0,
-      "id": "camp-again-2",
       "kind": "cue",
       "on": "respawn",
-      "rect": [6, 0.4, 24.4, 20.3],
+      "rect": [56, 36, 12.4, 6],
       "say": [
-        "You know what stops a [red]machine gun[/]. [p=200]And what [gold]outreaches[/] one."
+        "Dead ain't [gold]done[/]. [p=200]Pick a spot and go again.",
+        "Your last run plays out [gold]again[/], right beside you. [p=200]Mistakes and all."
       ],
-      "until": "door-camp",
+      "to": 1
+    },
+    {
+      "id": "rocks",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [48.4, 36, 8, 6],
+      "say": ["Small rocks won't stop you, but they'll [gold]slow you down[/]."]
+    },
+    {
+      "id": "rocks-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [48.4, 36, 8, 6],
+      "say": [
+        "You got [gold]lead[/] in your boots, soldier? [p=200][big]Let's MOVE!",
+        "Hurt your little toesies? [p=200]Do I need to [red]carry[/] you, maggot?!"
+      ],
+      "seconds": 6
+    },
+    {
+      "id": "ladder-up",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [47, 36, 1.3, 6],
+      "say": ["Obstacle course time! [p=200][big]Up and over, private!"]
+    },
+    {
+      "id": "ladder-up-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [47, 36, 1.3, 6],
+      "say": [
+        "I said [big]UP[/] and [big]OVER[/]. [p=200][shake]MOVE!!",
+        "The [gold]ladder[/]. [p=200]My grandma moves faster than this."
+      ],
+      "seconds": 5
+    },
+    {
+      "id": "river",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [46, 36, 0.95, 6],
+      "say": ["Across the river! [p=200][big][shake]GO GO GO!"]
+    },
+    {
+      "id": "river-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [46, 36, 0.95, 6],
+      "say": [
+        "This ain't a casual stroll!",
+        "We're all waiting on you, maggot. [p=200][big]LET'S GO!!!"
+      ],
+      "seconds": 4
+    },
+    {
+      "id": "ladder-down",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [44.05, 36, 0.95, 6],
+      "say": ["And back [gold]down[/]."]
+    },
+    {
+      "id": "ladder-down-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [44.05, 36, 0.95, 6],
+      "say": [
+        "Down the [gold]ladder[/], numb nuts!",
+        "You enjoying the view up there?? [p=200][big][shake]GET DOWN!"
+      ],
+      "seconds": 4
+    },
+    {
+      "id": "flag-1",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [36, 36, 8, 6],
+      "say": [
+        "Obstacle course down. [p=200]Time to claim this [gold]flag[/].",
+        "Stand in the [gold]circle[/] to capture this position."
+      ],
+      "until": "capture-1",
+      "light": "capture-1"
+    },
+    {
+      "id": "flag-1-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [25.6, 36, 18.3, 6],
+      "say": [
+        "It ain't exactly rocket science, soldier. [p=200][big]Get the flag!",
+        "The hell are we waiting for, private? [p=200][big][shake]TAKE THE DAMN FLAG!"
+      ],
+      "seconds": 6,
+      "until": "capture-1"
+    },
+    {
+      "id": "flag-1-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [26, 38, 3, 2],
+      "say": [
+        "That's a [gold]foothold[/]. [p=200]Die, and you can come back in [gold]here[/].",
+        "Door's open. [p=200]Inside!"
+      ],
+      "of": "capture-1"
+    },
+    {
+      "id": "targets",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [11, 38, 14, 4],
+      "say": ["Practice targets ahead. [p=200][big][shake]Give 'em HELL!"],
+      "paint": "fire",
+      "until": "gate-4"
+    },
+    {
+      "id": "targets-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [11.6, 31.5, 14, 10.5],
+      "say": ["C'mon soldier, shoot the [gold]targets![/]", "Every last one of 'em, private!"],
+      "seconds": 8,
+      "until": "gate-4"
+    },
+    {
+      "id": "grenades",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [5, 38, 6.5, 4],
+      "say": [
+        "Those [gold]concrete barriers[/] block bullets.",
+        "So don't shoot. [p=200]Toss a [gold]grenade[/] over the top!"
+      ],
+      "paint": "grenade",
+      "light": "target-4",
+      "until": "target-4"
+    },
+    {
+      "id": "grenades-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [5, 38, 6.5, 4],
+      "say": [
+        "Bullets don't bend, soldier. [p=200][gold]Grenades[/] do!",
+        "Aim [big]past[/] the wall. [p=200]Let it fly!"
+      ],
+      "seconds": 7,
+      "until": "target-1"
+    },
+    {
+      "id": "scope-recon",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [1, 37, 3, 3],
+      "say": [
+        "Hold still. [p=200][gold]Breathe.[/] [p=300]Squeeze.",
+        "North. [p=200]All the way north, through the [gold]gap[/]."
+      ],
+      "seconds": 7,
+      "as": "recon",
+      "until": "target-5"
+    },
+    {
+      "id": "scope-out",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [1, 37, 3, 3],
+      "say": ["[gold]Step out[/], and come back as [gold]Recon[/]."],
+      "seconds": 7,
+      "as": "infantry",
+      "until": "target-5",
+      "paint": "stepOut",
+      "offer": "recon"
+    },
+    {
+      "id": "scope-back",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [1, 37, 3, 3],
+      "say": ["[gold]Recon.[/] [p=200]Now [big]that[/] is a rifle."],
+      "until": "target-5",
+      "to": 1
+    },
+    {
+      "id": "targets-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [22.5, 33, 2, 2],
+      "say": [
+        "Not bad. [p=200]Not [gold]good[/]. [p=200]But not bad.",
+        "Door's open. [p=200]Get in there."
+      ],
+      "of": "gate-4"
+    },
+    {
+      "id": "house-flag",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [8.2, 29, 16.8, 2],
+      "say": ["Take the [gold]flag[/] first, so you can come back here.", "On the flag, soldier!"],
+      "seconds": 8,
+      "until": "capture-2"
+    },
+    {
+      "id": "house-door",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [8.2, 29, 16.8, 2],
+      "say": [
+        "There's a [gold]lever[/] at the west end.",
+        "They won't come out if you ask nicely. [p=200]I tried."
+      ],
+      "seconds": 9,
+      "of": "capture-2",
+      "until": "gate-3"
+    },
+    {
+      "id": "house-in",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [6, 26, 2, 2],
+      "say": ["[big][shake]GO GO GO!"],
+      "of": "gate-3"
+    },
+    {
+      "id": "house-inside",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [6, 21, 19, 7],
+      "say": ["Don't stand in the [red]doorway![/]", "Check your corners, soldier!"],
+      "seconds": 9,
+      "until": "gate-5"
+    },
+    {
+      "id": "house-die-1",
+      "priority": 0,
+      "kind": "cue",
+      "on": "die",
+      "rect": [6, 21, 19, 7],
+      "say": ["Close quarters is a [red]messy[/] business."],
+      "until": "gate-5",
+      "offer": "support",
+      "to": 1
+    },
+    {
+      "id": "house-back-1",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [6, 21, 19, 7],
+      "say": ["Send in a [gold]shield[/]. [p=200]It soaks up what's waiting behind the door."],
+      "until": "gate-5",
+      "to": 1
+    },
+    {
+      "id": "house-die-2",
+      "priority": 0,
+      "kind": "cue",
+      "on": "die",
+      "rect": [6, 21, 19, 7],
+      "say": ["You found 'em. [p=200]Good. [p=200]Now they're [gold]busy[/]."],
+      "until": "gate-5",
+      "offer": "engineer",
       "from": 2,
       "to": 2
     },
     {
+      "id": "house-back-2",
       "priority": 0,
-      "id": "camp-again-3",
       "kind": "cue",
       "on": "respawn",
-      "rect": [6, 0.4, 24.4, 20.3],
-      "say": ["More men! [p=200]That is not a plan. [p=300]It is [gold]my favorite[/] plan."],
-      "until": "door-camp",
+      "rect": [6, 21, 19, 7],
+      "say": ["Now follow yourself in with a [big]SHOTGUN![/]"],
+      "until": "gate-5",
+      "from": 2,
+      "to": 2
+    },
+    {
+      "id": "house-die-3",
+      "priority": 0,
+      "kind": "cue",
+      "on": "die",
+      "rect": [6, 21, 19, 7],
+      "say": ["Closer every time!"],
+      "until": "gate-5",
       "from": 3
     },
     {
+      "id": "house-back-3",
       "priority": 0,
-      "id": "camp-done",
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [6, 21, 19, 7],
+      "say": ["Everybody goes in [gold]again[/]. [p=200]So bring [big]one more."],
+      "until": "gate-5",
+      "from": 3
+    },
+    {
+      "id": "house-done",
+      "priority": 0,
       "kind": "cue",
       "on": "event",
-      "rect": [6.4, 9, 2, 2],
+      "rect": [22, 22, 2, 2],
       "say": [
-        "[big][shake]THAT[/] is what I am talking about!",
-        "Last flag, [gold]soldier[/]. [p=200][big]GO GET IT!"
+        "House clear! [p=200]Remind me to never invite you over.",
+        "East door. [p=200]Keep your head [gold]down[/] out there."
       ],
-      "of": "door-camp",
-      "stand": [3.4, 12.6],
-      "arrows": "walk"
+      "of": "gate-5"
+    },
+    {
+      "id": "trench",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [25.6, 21, 4, 3],
+      "say": [
+        "[big][shake]MACHINE GUNS! [p=200][/]Stay in the [gold]trench![/]",
+        "In there you're hard to hit. [p=200]Now keep moving [gold]east[/]."
+      ],
+      "until": "door-trench"
+    },
+    {
+      "id": "trench-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [26, 21, 16.5, 3],
+      "say": [
+        "Comfy? [p=200]The war is still [gold]east[/].",
+        "Hear that? [p=200]That's a [gold]sandbag[/] doing your job for you."
+      ],
+      "seconds": 8,
+      "until": "door-trench"
+    },
+    {
+      "id": "trench-shoot",
+      "priority": 0,
+      "kind": "cue",
+      "on": "shoot",
+      "rect": [26, 21, 17, 3],
+      "say": [
+        "Don't bother. [p=200]They're dug in.",
+        "I said [big]DON'T BOTHER![/]",
+        "[big][shake]ARE YOU DEAF, TRAINEE?!"
+      ],
+      "until": "door-trench",
+      "seconds": 3
+    },
+    {
+      "id": "trench-climb",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [42.5, 21.9, 1.6, 1.2],
+      "say": ["End of the trench. [p=200]Push [gold]east[/] and climb out!"],
+      "seconds": 3,
+      "until": "door-trench"
+    },
+    {
+      "id": "guns-flag",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [45, 21, 5, 4],
+      "say": ["Stay on that [gold]flag[/], soldier!"],
+      "seconds": 6,
+      "until": "flag-yard"
+    },
+    {
+      "id": "guns-back",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [41, 21, 9, 14],
+      "say": ["A [gold]Heavy[/]. [p=200]Go set that gun up by the side door."],
+      "until": "door-trench",
+      "to": 1
+    },
+    {
+      "id": "guns-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [42, 25, 8, 10],
+      "say": [
+        "There's a [gold]side door[/] into that bunker. [p=200]South-west corner.",
+        "Machine gun on the low wall. [p=200]Then the [gold]lever[/]."
+      ],
+      "seconds": 10,
+      "of": "flag-yard",
+      "until": "gate-6"
+    },
+    {
+      "id": "guns-open",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [43, 31, 2, 2],
+      "say": ["Door's open! [p=200][big][shake]LET 'EM HAVE IT!"],
+      "of": "gate-6"
+    },
+    {
+      "id": "guns-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [47, 31, 3, 2],
+      "say": ["That's how you clean house.", "East gate's open. [p=200]Move out!"],
+      "of": "door-trench"
+    },
+    {
+      "id": "bunker-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [51, 29, 12, 6],
+      "say": [
+        "Take the [gold]flag[/]. Then [gold]step out[/] and come back with a [big]ROCKET.",
+        "That [red]bunker[/] ain't gonna knock itself down!"
+      ],
+      "seconds": 9,
+      "until": "bunker"
+    },
+    {
+      "id": "bunker-shoot",
+      "priority": 0,
+      "kind": "cue",
+      "on": "shoot",
+      "rect": [51, 29, 12, 6],
+      "say": [
+        "With bullets, that'll take [big]all day.",
+        "You're scratching the paint. [p=200][gold]ROCKETS!"
+      ],
+      "until": "bunker",
+      "as": "infantry",
+      "seconds": 5
+    },
+    {
+      "id": "bunker-back",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [51, 29, 12, 6],
+      "say": ["[gold]Demolitions.[/] [p=200]For when you care enough to send a rocket."],
+      "until": "bunker",
+      "to": 1
+    },
+    {
+      "id": "bunker-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [58, 31, 2, 2],
+      "say": ["[big][shake]HA![/] [p=200]Knock knock."],
+      "of": "bunker"
+    },
+    {
+      "id": "ready-flag",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [69, 29, 8, 6],
+      "say": ["The [gold]flag[/], soldier. [p=200]Then the door opens."],
+      "seconds": 8,
+      "until": "flag-yard-2"
+    },
+    {
+      "id": "ready-lever",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [77.6, 29, 8.4, 6],
+      "say": ["Whenever you're ready. [p=200][gold]Lever's[/] by the door."],
+      "seconds": 10,
+      "until": "gate-8"
+    },
+    {
+      "id": "ready-go",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [83, 26, 2, 2],
+      "say": ["[big][shake]GO GET 'EM, SOLDIER!"],
+      "of": "gate-8"
+    },
+    {
+      "id": "n-pillbox",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [76, 20, 9.9, 7.5],
+      "say": [
+        "[red]Pillbox![/] [p=200]Run up and fire into the [gold]slit[/]...",
+        "...or get round [gold]behind[/] it. That trench runs up the side."
+      ],
+      "until": "pillbox-1"
+    },
+    {
+      "id": "n-pillbox-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [72, 20, 13.9, 7.9],
+      "say": [
+        "Don't stand in front of it! [p=200]Use the [gold]trench[/]!",
+        "A [gold]shield[/] could walk right up to that thing.",
+        "The back door's always open. [p=200]Go say [big]hello."
+      ],
+      "seconds": 12,
+      "until": "pillbox-1"
+    },
+    {
+      "id": "n-pillbox-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [79, 20, 2, 2],
+      "say": ["Pillbox is quiet. [p=200]I [gold]like[/] quiet."],
+      "of": "pillbox-1"
+    },
+    {
+      "id": "n-road",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [48, 14, 37.9, 3],
+      "say": [
+        "Roads mean [red]trucks[/]. [p=200]Don't stand around in the open.",
+        "Bullets work, sooner or later. [p=200][gold]Rockets[/] work sooner."
+      ],
+      "until": "truck-loop"
+    },
+    {
+      "id": "n-truck-1",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [70, 14, 2, 2],
+      "say": ["One less truck! [p=200]That's [big]MY[/] kind of parking."],
+      "of": "truck-loop"
+    },
+    {
+      "id": "n-truck-2",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [27, 14, 2, 2],
+      "say": ["Scrap metal! [p=200][gold]Beautiful[/]."],
+      "of": "truck-west"
+    },
+    {
+      "id": "n-brush",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [73.5, 0, 12.4, 13.5],
+      "say": [
+        "Something's moving in that [green]brush[/].",
+        "They can hide in it. [p=200]It also [red]burns[/]."
+      ],
+      "until": "brush"
+    },
+    {
+      "id": "n-depot",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [53, 17, 18, 11],
+      "say": [
+        "Watch behind those [gold]racks[/]. And check the office.",
+        "Mind the paperwork. [p=200]Somebody [red]died[/] doing that."
+      ],
+      "until": "flag-final-3"
+    },
+    {
+      "id": "n-depot-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [60, 24, 2, 2],
+      "say": ["Depot's [green]ours[/]. [p=200]Free truck, some assembly required."],
+      "of": "flag-final-3"
+    },
+    {
+      "id": "n-house-1",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [51, 3, 17, 10],
+      "say": ["Windows work [gold]both ways[/]. [p=200]So do grenades."],
+      "until": "house-1"
+    },
+    {
+      "id": "n-house-2",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [28, 3, 14.5, 10],
+      "say": [
+        "Same as the training house. [p=200]Only this one shoots [red]better[/].",
+        "The [gold]flag's[/] in the living room."
+      ],
+      "until": "flag-final-2"
+    },
+    {
+      "id": "n-house-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [36, 9, 2, 2],
+      "say": ["Nice place. [p=200]Bit [red]drafty[/] now."],
+      "of": "flag-final-2"
+    },
+    {
+      "id": "n-flag-road",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [48, 17, 2, 2],
+      "say": ["Good spot. [p=200]Reinforcements can come in [gold]here[/]."],
+      "of": "flag-road-1"
+    },
+    {
+      "id": "n-flag-road-2",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [24, 17, 2, 2],
+      "say": ["Another foothold. [p=200]Their camp's just [gold]west[/] of here."],
+      "of": "flag-road-2"
+    },
+    {
+      "id": "n-camp",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [12.2, 0, 12, 13.5],
+      "say": [
+        "That's their [red]camp[/]. [p=200]Pillbox by the front gate.",
+        "There's a [gold]back gate[/] too, down on the road."
+      ],
+      "until": "flag-final"
+    },
+    {
+      "id": "n-camp-back",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [6, 14, 8, 3],
+      "say": ["Back gate! [p=200]That pillbox never looks [gold]behind[/] it."],
+      "until": "pillbox-2"
+    },
+    {
+      "id": "n-camp-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [4, 5, 2, 2],
+      "say": ["[big]HA![/] [p=200]Look at 'em run. [p=200]What's [gold]left[/] of 'em."],
+      "of": "flag-final"
+    },
+    {
+      "id": "n-hurt",
+      "priority": 0,
+      "kind": "cue",
+      "on": "hurt",
+      "rect": [51, 0, 34.9, 27.9],
+      "say": ["You're leaking! [p=200]Get behind something and [gold]catch your breath[/]."]
+    },
+    {
+      "id": "n-back-e-1",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [51, 0, 34.9, 27.9],
+      "say": ["They all go in [gold]again[/]. [p=200]So who's [big]missing?"],
+      "to": 1
+    },
+    {
+      "id": "n-back-e-2",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [51, 0, 34.9, 27.9],
+      "say": [
+        "[gold]Shields[/] for guns. [gold]Fire[/] for bushes. [gold]Rockets[/] for the rest."
+      ],
+      "from": 2,
+      "to": 2
+    },
+    {
+      "id": "n-back-e-3",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [51, 0, 34.9, 27.9],
+      "say": [
+        "More men! [p=200]That's not a plan. [p=300]It's my [gold]favorite[/] plan.",
+        "Don't like how that went? [p=200]Send somebody to [gold]save[/] that poor fool."
+      ],
+      "one": true,
+      "from": 3
+    },
+    {
+      "id": "n-back-w-1",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [0, 0, 51, 19.9],
+      "say": ["They all go in [gold]again[/]. [p=200]So who's [big]missing?"],
+      "to": 1
+    },
+    {
+      "id": "n-back-w-2",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [0, 0, 51, 19.9],
+      "say": [
+        "[gold]Shields[/] for guns. [gold]Fire[/] for bushes. [gold]Rockets[/] for the rest."
+      ],
+      "from": 2,
+      "to": 2
+    },
+    {
+      "id": "n-back-w-3",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [0, 0, 51, 19.9],
+      "say": [
+        "More men! [p=200]That's not a plan. [p=300]It's my [gold]favorite[/] plan.",
+        "Don't like how that went? [p=200]Send somebody to [gold]save[/] that poor fool."
+      ],
+      "one": true,
+      "from": 3
+    },
+    {
+      "id": "n-wait-e",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [51, 0, 34.9, 27.9],
+      "say": [
+        "Three [gold]flags[/], soldier. [p=200]Any order you like.",
+        "[big]Move![/] [p=200]Nobody ever won a war standing around.",
+        "Low on ideas? [p=200][gold]Step out[/] and bring in somebody else."
+      ],
+      "seconds": 25
+    },
+    {
+      "id": "n-wait-w",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [0, 0, 51, 19.9],
+      "say": [
+        "[gold]Flags[/], soldier! [p=200]Any order you like.",
+        "Every flag on the road is a place to [gold]come back to[/]."
+      ],
+      "seconds": 25
+    },
+    {
+      "id": "guns-flag-go",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [41.5, 21, 8.4, 14],
+      "say": ["Take this flag, then take them down"],
+      "until": "flag-yard"
     }
   ],
   "groups": [
-    { "id": "hall-1", "units": [{ "role": "gunner", "priority": 0 }], "hold": true },
-    { "id": "hall-2", "units": [{ "role": "gunner", "priority": 0 }], "hold": true },
-    { "id": "camp-gun", "units": [{ "role": "gunner", "priority": 0 }], "hold": true },
-    {
-      "id": "camp-brush",
-      "units": [
-        { "role": "smg", "priority": 0 },
-        { "role": "smg", "priority": 0 }
-      ]
-    },
-    {
-      "id": "camp-men",
-      "units": [
-        { "role": "rifleman", "priority": 0 },
-        { "role": "rifleman", "priority": 0 },
-        { "role": "rifleman", "priority": 0 },
-        { "role": "shotgun", "priority": 0 }
-      ]
-    },
-    {
-      "id": "house",
-      "units": [
-        { "role": "smg", "priority": 0 },
-        { "role": "smg", "priority": 0 },
-        { "role": "smg", "priority": 0 }
-      ]
-    },
     {
       "id": "mg-1",
-      "units": [{ "role": "gunner", "priority": 0 }],
+      "units": [
+        { "role": "gunner", "priority": 0 },
+        { "role": "rifleman", "priority": 0 }
+      ],
       "hold": true,
-      "fireZone": [51, 23, 16, 10]
+      "fireZone": [26, 21.5, 15, 13.5]
     },
     {
       "id": "mg-2",
-      "units": [{ "role": "gunner", "priority": 0 }],
+      "units": [
+        { "role": "gunner", "priority": 0 },
+        { "role": "smg", "priority": 0 }
+      ],
       "hold": true,
-      "fireZone": [51, 23, 16, 10]
+      "fireZone": [26, 21.5, 15, 13.5]
     },
     {
       "id": "mg-3",
-      "units": [{ "role": "gunner", "priority": 0 }],
+      "units": [
+        { "role": "gunner", "priority": 0 },
+        { "role": "smg", "priority": 0 }
+      ],
       "hold": true,
-      "fireZone": [51, 23, 16, 10]
+      "fireZone": [26, 21.5, 15, 13.5]
+    },
+    {
+      "id": "mg-4",
+      "units": [
+        { "role": "gunner", "priority": 1 },
+        { "role": "rifleman", "priority": 2 }
+      ],
+      "fireZone": [26, 21.5, 15, 13.5]
+    },
+    { "id": "cqc-1", "units": [{ "role": "shotgun", "priority": 1 }] },
+    {
+      "id": "cqc-2",
+      "units": [
+        { "role": "smg", "priority": 1 },
+        { "role": "rifleman", "priority": 2 },
+        { "role": "scout", "priority": 2 }
+      ]
+    },
+    {
+      "id": "cqc-3",
+      "units": [
+        { "role": "smg", "priority": 1 },
+        { "role": "shotgun", "priority": 2 },
+        { "role": "rifleman", "priority": 2 }
+      ]
+    },
+    {
+      "id": "truck-loop",
+      "units": [{ "role": "truck", "priority": 0 }],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "truck-west",
+      "units": [{ "role": "truck", "priority": 0 }],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "pillbox-1",
+      "units": [
+        { "role": "gunner", "priority": 0 },
+        { "role": "rifleman", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] },
+      "hold": true,
+      "fireZone": [73, 20, 12.9, 7.9]
+    },
+    {
+      "id": "depot",
+      "units": [
+        { "role": "rifleman", "priority": 0 },
+        { "role": "shotgun", "priority": 0 },
+        { "role": "smg", "priority": 0 },
+        { "role": "rifleman", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "house-1",
+      "units": [
+        { "role": "smg", "priority": 0 },
+        { "role": "shotgun", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "house-2",
+      "units": [
+        { "role": "smg", "priority": 0 },
+        { "role": "rifleman", "priority": 0 },
+        { "role": "shotgun", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "brush",
+      "units": [
+        { "role": "smg", "priority": 0 },
+        { "role": "rifleman", "priority": 0 },
+        { "role": "smg", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "checkpoint",
+      "units": [
+        { "role": "rifleman", "priority": 0 },
+        { "role": "smg", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "pillbox-2",
+      "units": [
+        { "role": "gunner", "priority": 0 },
+        { "role": "rifleman", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] },
+      "hold": true,
+      "fireZone": [12, 2, 10, 12]
+    },
+    {
+      "id": "trench-line",
+      "units": [
+        { "role": "rifleman", "priority": 0 },
+        { "role": "rifleman", "priority": 0 },
+        { "role": "smg", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "camp",
+      "units": [
+        { "role": "rifleman", "priority": 0 },
+        { "role": "shotgun", "priority": 0 },
+        { "role": "smg", "priority": 0 },
+        { "role": "medic", "priority": 0 },
+        { "role": "rifleman", "priority": 0 }
+      ],
+      "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
     }
   ]
 }

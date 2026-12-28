@@ -255,7 +255,7 @@ const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
   glider: '#c9b8ff',
 };
 
-type RefKind = 'gate' | 'capture' | 'objective' | 'target';
+type RefKind = 'gate' | 'capture' | 'objective' | 'target' | 'cover' | 'npc';
 type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place' | 'line';
 type DrawKind = Extract<BlockItem, { rect: CellRect }>['kind'];
 type PlaceKind = Extract<BlockItem, { at: CellPoint }>['kind'];
@@ -1025,16 +1025,26 @@ export class EditorView {
 
   /** What opens a gate by itself: targets down, a flag taken or squads dead. */
   private gateRule(it: Extract<BlockItem, { kind: 'gate' }>): HTMLElement {
+    return this.ruleSettings(it.opens, 'editor.gate.opens', 'editor.gate.never', (opens) =>
+      this.model.updateItem(it.id, { opens }),
+    );
+  }
+
+  /** When something happens by itself: a gate opens, a squad arrives. */
+  private ruleSettings(
+    rule: GateRule | undefined,
+    label: StringKey,
+    never: StringKey,
+    set: (rule: GateRule | undefined) => void,
+  ): HTMLElement {
     const m = this.model;
-    const rule = it.opens;
-    const set = (opens: GateRule | undefined) => m.updateItem(it.id, { opens });
     const box = el('div');
     box.append(
       field(
-        str('editor.gate.opens'),
+        str(label),
         select(
           [
-            ['', str('editor.gate.never')],
+            ['', str(never)],
             ['targets', str('editor.gate.targets')],
             ['flag', str('editor.gate.flag')],
             ['squads', str('editor.gate.squads')],
@@ -1074,7 +1084,11 @@ export class EditorView {
     const m = this.model;
     const set = (patch: Partial<typeof it>) => m.updateItem(it.id, patch as Partial<BlockItem>);
     const none: [string, string] = ['', str('editor.none')];
-    const refs = () => this.refs('gate', 'capture', 'objective', 'target');
+    const refs = (): [string, string][] => [
+      ...this.refs('gate', 'capture', 'objective', 'target', 'cover'),
+      ...groupIds(m.block).map((g): [string, string] => [g, `${str('editor.prop.squad')} · ${g}`]),
+    ];
+    const places = () => this.refs('gate', 'capture', 'objective', 'target');
     const box = el('div');
     box.append(
       field(
@@ -1131,6 +1145,13 @@ export class EditorView {
     box.append(
       field(str('editor.cue.say'), text),
       el('div', 'hint', str('editor.cue.sayHint')),
+      checkbox(str('editor.cue.one'), !!it.one, (on) => set({ one: on || undefined })),
+      field(
+        str('editor.cue.by'),
+        select([['', str('editor.cue.bySarge')], ...this.refs('npc')], it.by ?? '', (v) =>
+          set({ by: v || undefined }),
+        ),
+      ),
       row,
       field(
         str('editor.cue.arrows'),
@@ -1154,7 +1175,7 @@ export class EditorView {
       ),
       field(
         str('editor.cue.light'),
-        select([none, ...refs()], it.light ?? '', (v) => set({ light: v || undefined })),
+        select([none, ...places()], it.light ?? '', (v) => set({ light: v || undefined })),
       ),
       field(
         str('editor.cue.as'),
@@ -1314,6 +1335,14 @@ export class EditorView {
       );
       box.append(row, el('div', 'hint', str('editor.squad.fireZoneHint')));
     }
+    box.append(
+      this.ruleSettings(
+        g.arrives,
+        'editor.squad.arrives',
+        'editor.squad.arrives.start',
+        (arrives) => m.setGroupOrders(g.id, { ...g, arrives }),
+      ),
+    );
     return box;
   }
 

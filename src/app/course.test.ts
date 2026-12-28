@@ -231,6 +231,56 @@ describe('course director', () => {
   });
 });
 
+describe('course director: who, which and what', () => {
+  const squads = [
+    { id: 'sq-a', members: [{}, {}] },
+    { id: 'sq-b', members: [{}] },
+  ];
+  const withSquads = (cues: CourseCue[], random?: () => number) =>
+    new CourseDirector({ ...BOOT_CAMP, squads, cues } as unknown as MapDef, random);
+
+  it('lets a guard say it, and picks one line of several', () => {
+    const boom = cue('boom', 'event', { of: 'drum', by: 'guard', one: true, say: ['1', '2', '3'] });
+    for (const [roll, text] of [
+      [0, '1'],
+      [0.5, '2'],
+      [0.99, '3'],
+    ] as const) {
+      const d = withSquads([boom], () => roll);
+      d.startLife('S1', view(50), 0);
+      const says = d.step(view(50, event({ kind: 'coverDestroyed', id: 'drum' })), 1);
+      expect(says).toMatchObject([{ id: 'boom', text, by: 'guard' }]);
+    }
+  });
+
+  it('knows when a squad is beaten: its last soldier, nobody else’s', () => {
+    const d = withSquads([cue('won', 'event', { of: 'sq-a' })]);
+    d.startLife('S1', view(50), 0);
+    const me = view(50).soldiers[0]!;
+    const dies = (id: string, dead: string[]) =>
+      said(
+        d.step(
+          view(50, {
+            soldiers: [me, ...['E1', 'E2', 'E3'].map((e) => ({ id: e, alive: !dead.includes(e) }))],
+            ...event({ kind: 'soldierDied', id }),
+          } as never),
+          1,
+        ),
+      );
+    expect(dies('E1', ['E1'])).toEqual([]);
+    expect(dies('E3', ['E1', 'E3'])).toEqual([]);
+    expect(dies('E2', ['E1', 'E2', 'E3'])).toEqual(['won']);
+  });
+
+  it('has Sarge come along again once you leave the place he was waiting at', () => {
+    const d = course([cue('here', 'enter', { stand: { x: 5, y: 5 } })]);
+    d.startLife('S1', view(50), 0);
+    expect(d.guide()?.at).toEqual({ x: 5, y: 5 });
+    d.step(view(300), 1);
+    expect(d.guide()).toBeNull();
+  });
+});
+
 describe('boot camp’s document', () => {
   it('survives the editor and its JSON unchanged', () => {
     const res = parseBlock(blockToJson(BOOT_CAMP_DOC));
@@ -243,19 +293,30 @@ describe('boot camp’s document', () => {
   it('keeps rules and cues pointed at things that are renamed, and flags what’s deleted', () => {
     const m = new EditorModel(BOOT_CAMP_DOC);
     m.renameItem('bunker', 'big-one');
-    m.renameItem('t-snipe', 'paper-man');
-    m.renameItem('flag-yard', 'flag-1');
+    m.renameItem('target-5', 'paper-man');
+    m.renameItem('flag-yard', 'yard-flag');
     m.renameItem('flag-yard-2', 'flag-2');
-    m.renameGroup('hall-1', 'house-guards');
+    m.renameItem('cover-2', 'barrel');
+    m.renameItem('npc-1', 'joker');
+    m.renameGroup('cqc-1', 'house-guards');
+    m.renameGroup('pillbox-1', 'slit');
     const item = (id: string) => m.item(id) as Extract<BlockItem, { kind: 'gate' | 'cue' }>;
-    expect(item('door-trench')).toMatchObject({ opens: { ids: ['paper-man'] } });
-    expect(item('big-wait')).toMatchObject({ until: 'big-one' });
-    expect(item('door-hall')).toMatchObject({ opens: { ids: ['flag-2'] } });
-    expect(item('yard-done')).toMatchObject({ of: 'flag-1' });
-    expect(item('door-field')).toMatchObject({ opens: { ids: ['house-guards', 'hall-2'] } });
+    const ids = (id: string) => (item(id) as { opens?: { ids: string[] } }).opens!.ids;
+    expect(ids('gate-4')).toContain('paper-man');
+    expect(item('bunker-wait')).toMatchObject({ until: 'big-one' });
+    expect(ids('gate-7')).toEqual(['flag-2']);
+    expect(item('guns-wait')).toMatchObject({ of: 'yard-flag' });
+    expect(ids('gate-5')).toContain('house-guards');
+    expect(item('barrels-boom')).toMatchObject({ of: 'barrel', by: 'joker' });
+    expect(item('n-pillbox-done')).toMatchObject({ of: 'slit' });
+    const depot = m.block.groups.find((g) => g.id === 'depot')!;
+    expect(depot.arrives).toEqual({ when: 'flag', ids: ['flag-2'] });
     expect(validateBlock(m.block)).toEqual([]);
     m.deleteItem('paper-man');
-    expect(validateBlock(m.block).map((p) => p.itemId)).toContain('door-trench');
+    m.deleteItem('joker');
+    const wrong = validateBlock(m.block).map((p) => p.itemId);
+    expect(wrong).toContain('gate-4');
+    expect(wrong).toContain('barrels-boom');
   });
 
   it('refuses a cue or gate rule that isn’t one', () => {

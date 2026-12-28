@@ -19,6 +19,7 @@ import {
   type BlockItem,
   type CellPoint,
   type CellRect,
+  type GateRule,
   type ItemKind,
   type Priority,
   type Side,
@@ -31,6 +32,12 @@ export type Tool = 'select' | 'paint' | 'place';
 
 /** Placement and drag snapping, in cells. */
 export const SNAP = 0.5;
+
+/** A rule with one of its things renamed. */
+const renamed = (r: GateRule, id: string, to: string): GateRule => ({
+  ...r,
+  ids: r.ids.map((x) => (x === id ? to : x)),
+});
 
 export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
@@ -299,17 +306,21 @@ export class EditorModel {
   }
 
   /** Whether a squad holds its posts, and the ground its guns keep under fire. */
-  setGroupOrders(id: string, orders: { hold?: true; fireZone?: CellRect }): void {
+  setGroupOrders(
+    id: string,
+    orders: { hold?: true; fireZone?: CellRect; arrives?: GateRule },
+  ): void {
     this.edit({
       ...this.block,
       groups: this.block.groups.map((g) => {
         if (g.id !== id) return g;
-        const { hold: _hold, fireZone: _zone, ...rest } = g;
-        void [_hold, _zone];
+        const { hold: _hold, fireZone: _zone, arrives: _arrives, ...rest } = g;
+        void [_hold, _zone, _arrives];
         return {
           ...rest,
           ...(orders.hold ? { hold: true as const } : {}),
           ...(orders.fireZone ? { fireZone: orders.fireZone } : {}),
+          ...(orders.arrives ? { arrives: orders.arrives } : {}),
         };
       }),
     });
@@ -320,10 +331,21 @@ export class EditorModel {
     if (!to || to === id || this.group(to)) return;
     this.edit({
       ...this.block,
-      groups: this.block.groups.map((g) => (g.id === id ? { ...g, id: to } : g)),
+      groups: this.block.groups.map((g) => ({
+        ...g,
+        ...(g.id === id ? { id: to } : {}),
+        ...(g.arrives?.when === 'squads' ? { arrives: renamed(g.arrives, id, to) } : {}),
+      })),
       items: this.block.items.map((i) => {
         if (i.kind === 'gate' && i.opens?.when === 'squads')
-          return { ...i, opens: { ...i.opens, ids: i.opens.ids.map((x) => (x === id ? to : x)) } };
+          return { ...i, opens: renamed(i.opens, id, to) };
+        // A cue can wait for a squad, unless a thing on the map has the same name.
+        if (i.kind === 'cue' && !this.item(id))
+          return {
+            ...i,
+            ...(i.of === id ? { of: to } : {}),
+            ...(i.until === id ? { until: to } : {}),
+          };
         return i.group === id ? ({ ...i, group: to } as BlockItem) : i;
       }),
     });
@@ -470,20 +492,21 @@ export class EditorModel {
       let out = i.id === id ? ({ ...i, id: to } as BlockItem) : i;
       if (out.kind === 'lever' && out.target === id) out = { ...out, target: to };
       if (out.kind === 'gate' && out.opens && out.opens.when !== 'squads')
-        out = {
-          ...out,
-          opens: { ...out.opens, ids: out.opens.ids.map((x) => (x === id ? to : x)) },
-        };
+        out = { ...out, opens: renamed(out.opens, id, to) };
       if (out.kind === 'cue')
         out = {
           ...out,
           ...(out.of === id ? { of: to } : {}),
           ...(out.until === id ? { until: to } : {}),
           ...(out.light === id ? { light: to } : {}),
+          ...(out.by === id ? { by: to } : {}),
         };
       return out;
     });
-    this.edit({ ...this.block, items });
+    const groups = this.block.groups.map((g) =>
+      g.arrives && g.arrives.when !== 'squads' ? { ...g, arrives: renamed(g.arrives, id, to) } : g,
+    );
+    this.edit({ ...this.block, items, groups });
     if (this.selected === id) this.selected = to;
   }
 

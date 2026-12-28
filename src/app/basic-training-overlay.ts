@@ -14,6 +14,7 @@ import type { World } from '../sim/sim';
 import { findPath } from '../sim/world/nav';
 import type { WorldView } from '../sim/view';
 import { DEPTH } from '../render/depth';
+import { npcPose } from '../render/npc-pose';
 import type { SessionOverlay } from '../render/phaser/services';
 import { SignpostLayer } from '../render/worldtext/signpost-layer';
 import { SpeechLayer } from '../render/worldtext/speech-layer';
@@ -148,6 +149,8 @@ function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOv
   let quietUntil = 0;
   /** Whose lines he's on. */
   let saying = '';
+  /** Who's talking: Sarge, or an NPC of the map. */
+  let speaker = SARGE;
   let livePos: { x: number; y: number } | null = null;
   let lastView: WorldView | null = null;
   let paint: { mark: Paint; made: Phaser.GameObjects.GameObject[] }[] = [];
@@ -231,22 +234,26 @@ function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOv
     look.speech.wordMs = t.wordMs;
     look.speech.wordPerCharMs = t.wordPerCharMs;
     // The rest of what he's in the middle of saying isn't old news.
-    if (speech.isSpeaking(SARGE) || nowMs < quietUntil)
+    if (speech.isSpeaking(speaker) || nowMs < quietUntil)
       for (const q of queue) if (q.id === saying) q.at = nowMs;
     while (queue.length && !queue[0]!.keep && nowMs - queue[0]!.at > timing().staleMs)
       queue.shift();
-    if (queue.length || speech.isSpeaking(SARGE)) director.spoke(nowMs);
-    if (queue.length && !speech.isSpeaking(SARGE) && nowMs >= quietUntil) {
+    if (queue.length || speech.isSpeaking(speaker)) director.spoke(nowMs);
+    if (queue.length && !speech.isSpeaking(speaker) && nowMs >= quietUntil) {
       const say = queue.shift()!;
       saying = say.id;
-      speech.say(SARGE, say.text, {
+      speaker = say.by ?? SARGE;
+      speech.say(speaker, say.text, {
         keepOnScreen: true,
-        color: '#fff3d6',
-        voice: DRILL_SERGEANT_VOICE,
+        ...(say.by ? {} : { color: '#fff3d6', voice: DRILL_SERGEANT_VOICE }),
       });
       quietUntil = nowMs + timing().lineGapMs;
     }
-    speech.update(nowMs, (id) => (id === SARGE ? sarge : null));
+    speech.update(nowMs, (id) => {
+      if (id === SARGE) return sarge;
+      const npc = world.map.npcs?.find((n) => n.id === id);
+      return npc ? npcPose(npc, nowMs) : null;
+    });
   };
 
   /**

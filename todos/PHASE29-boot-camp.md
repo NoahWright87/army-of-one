@@ -1,7 +1,7 @@
 # PHASE29 — Boot camp: basic training for the six classes
 
-Rulings [D268], [D269]; open questions [Q84]–[Q87]. The old basic training is untouched and still
-what new players get ([Q85]).
+Rulings [D268], [D269], [D292]; open questions [Q84]–[Q87]. New players get this course; the old one is
+still at `?mission=basic-training` ([Q85]).
 
 ## Tasks
 
@@ -9,7 +9,7 @@ what new players get ([Q85]).
 - [x] Sarge's lines as `cue` items on the map; doors opened by targets, a flag or a dead squad.
 - [x] All of it in the scenario editor (Logic tab), playable from there.
 - [x] Armored targets, burnable trees.
-- [x] Naive-player tests (`src/sim/__tests__/boot-camp.test.ts`, `src/app/course.test.ts`).
+- [x] Tests of the way through (no bot fights) (`src/sim/__tests__/boot-camp.test.ts`, `src/app/course.test.ts`).
 - [ ] Owner's tweaks; then make it the first visit's mission and delete the old one ([Q85]).
 - [ ] Join the road to the larger HQ map.
 - [ ] Loadouts unlocking over time in the HQ.
@@ -74,3 +74,17 @@ it back, then it replaces the file above.
 - First visits go to this course. Finishing it offers "Report to HQ", with Play again beside it.
 - Whether a fight is fair or fun is the owner's call, not bots' (2026-12): the camp and hallway tests
   only check that beating the soldiers opens the gate.
+- **Sixth round (the owner's own layout).** His file, with Sarge's lines and the north added; nothing of his was
+  moved, and `cue-4`'s first line is now said on the way to the flag. Notes above about the old layout are history.
+- The north's squads all have `arrives: flag-yard-2`. There from the start, the house and trench fights would
+  wake them and the trucks would be on their rounds for nobody. New: `BlockGroup.arrives` (reserve +
+  `reinforce`), set per squad in the editor's Enemies tab.
+- New on a cue: `by` (an NPC says it), `one` (one line at random), and `of` / `until` take a piece of cover
+  or a squad. A drum in the middle (`cover-2`) stands for the whole row: they go up together.
+- A cue's `stand` without an `until` lets Sarge come along again once you leave its area.
+- Grenades failed at the barriers for two reasons: a half wall's 15 % roll, and the target itself, which bounced
+  a perfect throw back against the wall for 192 of its 200 HP. Now one good throw does it.
+- Right after the barrels blow, sprinting through the fire costs most of your health and walking kills you;
+  after about 12 seconds it's out. Sarge's lines count on that.
+- `garden-wall-*` keeps the patrolling truck off the lawn (vehicles take the quickest way, [D266]).
+- "TANKS!" was shouted for any vehicle that arrived; now only for tanks.

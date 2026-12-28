@@ -3,6 +3,7 @@
  * a squad is wiped out, a gate opens or a reserve squad arrives ([D272]). Checked at the end of every tick; each fires once. A
  * replayed life that did the deed does it again, so the gate opens again at the same moment.
  */
+import { vehicleOf } from '../../content/loadouts';
 import { emit, type World } from '../state';
 import type { MapTrigger } from './map';
 import { secondsToTicks } from '../core/time';
@@ -51,7 +52,9 @@ export function stepTriggers(world: World, reinforce: (squadId: string) => void)
     // Two triggers may call the same squad: whichever comes first.
     if (t.reinforce && !st.soldiers.some((s) => s.spawnPointId === t.reinforce)) {
       reinforce(t.reinforce);
-      const vehicles = st.soldiers.some((s) => s.spawnPointId === t.reinforce && s.drive);
+      const vehicles = st.soldiers.some(
+        (s) => s.spawnPointId === t.reinforce && vehicleOf(s.roleId) === 'tank',
+      );
       emit(world, {
         kind: 'reinforced',
         tick: st.tick,
