@@ -65,6 +65,8 @@ describe('mission-03 layout', () => {
       'mission-04',
       'mission-05',
       'normandy',
+      'omaha',
+      'pegasus',
     ]);
     expect(missionOrDefault(null).id).toBe('mission-03');
     expect(missionOrDefault('nonsense').id).toBe('mission-03');

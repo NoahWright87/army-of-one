@@ -1,6 +1,6 @@
 /**
  * (PHASE18) Mission rules (`MapDef.triggers`): when a point is captured, targets are shot down or
- * a squad is wiped out, a gate opens. Checked at the end of every tick; each fires once. A
+ * a squad is wiped out, a gate opens or a reserve squad arrives ([D272]). Checked at the end of every tick; each fires once. A
  * replayed life that did the deed does it again, so the gate opens again at the same moment.
  */
 import { emit, type World } from '../state';
@@ -25,12 +25,18 @@ function met(world: World, t: MapTrigger): boolean {
   return squad.length > 0 && squad.every((s) => !s.alive);
 }
 
-export function stepTriggers(world: World): void {
+/** `reinforce` puts a reserve squad on the map (`sim.ts`, which knows how to make soldiers). */
+export function stepTriggers(world: World, reinforce: (squadId: string) => void): void {
   const triggers = world.map.triggers;
   if (!triggers?.length) return;
   const st = world.state;
   for (const t of triggers) {
-    if (st.triggered?.includes(t.id) || !met(world, t)) continue;
+    if (st.triggered?.includes(t.id)) continue;
+    if (!met(world, t)) {
+      // A flag lost again: the clock stands still until it's retaken.
+      if (st.triggerMet?.[t.id] !== undefined) st.triggerMet[t.id]!++;
+      continue;
+    }
     if (t.delaySeconds) {
       const met = (st.triggerMet ??= {});
       const since = met[t.id] ?? (met[t.id] = st.tick);
@@ -41,6 +47,17 @@ export function stepTriggers(world: World): void {
     if (gate && !gate.open) {
       gate.open = true;
       emit(world, { kind: 'gateChanged', tick: st.tick, id: gate.id, open: true });
+    }
+    // Two triggers may call the same squad: whichever comes first.
+    if (t.reinforce && !st.soldiers.some((s) => s.spawnPointId === t.reinforce)) {
+      reinforce(t.reinforce);
+      const vehicles = st.soldiers.some((s) => s.spawnPointId === t.reinforce && s.drive);
+      emit(world, {
+        kind: 'reinforced',
+        tick: st.tick,
+        id: t.reinforce,
+        ...(vehicles ? { vehicles } : {}),
+      });
     }
   }
 }

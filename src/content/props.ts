@@ -485,6 +485,54 @@ const defs = {
     brief:
       'German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge.',
   },
+  shingle_bank: {
+    label: 'Shingle',
+    where: 'battlefield',
+    size: [10, 4],
+    plays: 'halfWall',
+    repeats: true,
+    brief:
+      'Low bank of fist-sized grey beach stones, steep on the sea side; copies join end to end.',
+  },
+  bangalore: {
+    label: 'Bangalore',
+    where: 'battlefield',
+    size: [1.25, 6],
+    plays: 'drum',
+    brief:
+      'Bangalore torpedo: three olive steel tubes joined end to end, a fuse at the bottom edge.',
+  },
+  gun_88: {
+    label: '88',
+    where: 'battlefield',
+    size: [6, 12],
+    plays: 'none',
+    brief: 'German 8.8 cm gun on a fixed mount: wide shield, very long barrel at the bottom edge.',
+  },
+  landing_craft: {
+    label: 'Wrecked boat',
+    where: 'battlefield',
+    size: [11, 30],
+    plays: 'halfWall',
+    brief: 'Burnt-out wooden landing craft on the sand, steel ramp down at the top edge.',
+  },
+  bridge_girder: {
+    label: 'Girder',
+    where: 'battlefield',
+    size: [12, 1.5],
+    plays: 'halfWall',
+    repeats: true,
+    brief:
+      'Side girder of a steel road bridge from above: riveted top beam, grey paint, some rust.',
+  },
+  bridge_tower: {
+    label: 'Lift tower',
+    where: 'battlefield',
+    size: [5, 10],
+    plays: 'solid',
+    brief:
+      'Leg of a rolling bascule bridge from above: a tall riveted steel frame with its share of the counterweight.',
+  },
   church_pew: {
     label: 'Pew',
     where: 'battlefield',

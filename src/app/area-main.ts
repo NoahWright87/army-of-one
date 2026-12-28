@@ -34,6 +34,7 @@ import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
 import { pageWindow } from './campaign-frame';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
 import { coordinatePartyHq } from './multiplayer/hq';
+import { readMissionRuns, type MissionRun } from './mission-runs';
 import { multiplayerAvailable, partyRoom } from './multiplayer/room';
 import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
 import { HqLife } from './hq-life';
@@ -240,7 +241,21 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
   /** [D258] The one table: missions or the campaign, a tab each. */
   let tableTab: 'missions' | 'campaign' = readCampaign() ? 'campaign' : 'missions';
 
-  const pickMission = (missionId: string, label: string) => {
+  /** ([D269]) Missions with a run you could carry on with, the last one played first. */
+  let inProgress: MissionRun[] = [];
+  /** The one just picked that has a run: Continue or Start over? */
+  let asking: MissionRun | null = null;
+  const ask = (run: MissionRun | null) => {
+    asking = run;
+    signs?.rebuild();
+  };
+  void readMissionRuns(storage()).then((runs) => {
+    inProgress = runs;
+    signs?.rebuild();
+  });
+
+  const pickMission = (missionId: string, label: string, fresh = true) => {
+    asking = null;
     picked = {
       door: 'skirmish',
       label,
@@ -250,7 +265,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
         } catch {
           // just this visit
         }
-        go({ mission: missionId, go: '1' });
+        go({ mission: missionId, go: '1', ...(fresh ? { new: '1' } : {}) });
       },
     };
     party?.pick({ door: 'skirmish', mission: missionId, label });
@@ -396,13 +411,42 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
         });
         if (party?.guest) return { text: str('station.table.missions'), buttons: [] };
         if (tableTab === 'missions') {
+          // A co-op battle always starts fresh and leaves your own runs alone.
+          const saved = partyRoom().code ? [] : inProgress;
+          if (asking && saved.length) {
+            const { id: mission, label } = asking;
+            return {
+              text: str('hub.sign.skirmishSaved', { mission: label }),
+              tabs,
+              buttons: [
+                { label: str('title.continue'), run: () => pickMission(mission, label, false) },
+                {
+                  label: str('hub.btn.startOver'),
+                  run: () => {
+                    if (!window.confirm(str('hub.newMissionConfirm', { mission: label }))) return;
+                    pickMission(mission, label);
+                  },
+                },
+                { label: str('hub.btn.otherMissions'), run: () => ask(null) },
+              ],
+            };
+          }
           return {
             text: str('station.table.missions'),
             tabs,
             buttons: [
+              ...saved.slice(0, 1).map((m) => ({
+                // "Mission 3: Breach" doesn't fit after "Continue": just "Breach".
+                label: str('hub.btn.continueMission', { mission: m.label.replace(/^.*: /, '') }),
+                run: () => pickMission(m.id, m.label, false),
+              })),
               ...MISSIONS.map((m) => ({
                 label: strDynamic(m.nameKey),
-                run: () => pickMission(m.id, strDynamic(m.nameKey)),
+                run: () => {
+                  const run = saved.find((s) => s.id === m.id);
+                  if (run) ask(run);
+                  else pickMission(m.id, strDynamic(m.nameKey));
+                },
               })),
               {
                 label: str('hub.btn.random'),

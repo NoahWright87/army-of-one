@@ -24,7 +24,7 @@ import { rosterKey } from '../content/loadouts';
 import { isRoleId, roleDef, rosterOf } from '../content/roles';
 import { openLoadouts } from '../ui/loadout/loadout-screen';
 import { readLoadouts, writeLoadouts } from './loadout-storage';
-import { suppliers } from '../content/suppliers';
+import { photoSources, suppliers } from '../content/suppliers';
 import type { SignDef } from '../content/sign-styles';
 import { str, strDynamic } from '../content/strings';
 import type { Tuning } from '../content/tuning';
@@ -48,6 +48,8 @@ import { WeaponLab } from '../ui/weapon-lab/weapon-lab-panel';
 import { parseBests } from '../ui/results/results-model';
 import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
 import { coordinatePartyHq } from './multiplayer/hq';
+import { readMissionRuns, type MissionRun } from './mission-runs';
+import { partyCode } from './multiplayer/room';
 import type { PartyMenu } from './multiplayer/menu';
 import { HubDriver } from './hub';
 import { readLibrary, type LibraryEntry } from './replay-library';
@@ -102,7 +104,11 @@ export function hubRole() {
 }
 
 export function startHub(deps: HubDeps): void {
-  let skirmish: { id: string; label: string } | null = null;
+  let skirmish: { id: string; label: string; fresh: boolean } | null = null;
+  /** ([D269]) Missions you can carry on, the last one you played first. */
+  let inProgress: MissionRun[] = [];
+  /** The one of them you're asked about: continue, or start over? */
+  let asking: MissionRun | null = null;
   let campaign: 'continue' | 'new' | null = null;
   const role = hubRole();
 
@@ -114,7 +120,9 @@ export function startHub(deps: HubDeps): void {
       } catch {
         // just this visit
       }
-      pageWindow().location.assign(pageUrl({ mission: skirmish.id, go: '1' }));
+      pageWindow().location.assign(
+        pageUrl({ mission: skirmish.id, go: '1', ...(skirmish.fresh ? { new: '1' } : {}) }),
+      );
     }
     if (id === 'campaign' && campaign) {
       if (campaign === 'new') createCampaign();
@@ -227,7 +235,7 @@ export function startHub(deps: HubDeps): void {
     const library = readLibrary(storage());
     switch (id) {
       case 'suppliers': {
-        const artists = Object.values(suppliers);
+        const artists = [...Object.values(suppliers), ...Object.values(photoSources)];
         return {
           text: [
             '[gold]' + str('hub.sign.suppliers') + '[/]',
@@ -245,7 +253,29 @@ export function startHub(deps: HubDeps): void {
           })),
         };
       }
-      case 'skirmish':
+      case 'skirmish': {
+        // A co-op battle always starts fresh and leaves your own runs alone.
+        const saved = partyCode() ? [] : inProgress;
+        if (asking && saved.length) {
+          const { id: mission, label } = asking;
+          return {
+            text: str('hub.sign.skirmishSaved', { mission: label }),
+            buttons: [
+              {
+                label: str('title.continue'),
+                run: () => pickSkirmish(mission, label, false),
+              },
+              {
+                label: str('hub.btn.startOver'),
+                run: () => {
+                  if (!window.confirm(str('hub.newMissionConfirm', { mission: label }))) return;
+                  pickSkirmish(mission, label);
+                },
+              },
+              { label: str('hub.btn.otherMissions'), run: () => ask(null) },
+            ],
+          };
+        }
         return {
           text: skirmish
             ? str('hub.sign.skirmishPicked', { mission: skirmish.label })
@@ -253,9 +283,18 @@ export function startHub(deps: HubDeps): void {
           buttons: party?.guest
             ? []
             : [
+                ...saved.slice(0, 1).map((m) => ({
+                  // "Mission 3: Breach" doesn't fit after "Continue": just "Breach".
+                  label: str('hub.btn.continueMission', { mission: m.label.replace(/^.*: /, '') }),
+                  run: () => pickSkirmish(m.id, m.label, false),
+                })),
                 ...MISSIONS.map((m) => ({
                   label: strDynamic(m.nameKey),
-                  run: () => pickSkirmish(m.id, strDynamic(m.nameKey)),
+                  run: () => {
+                    const run = saved.find((s) => s.id === m.id);
+                    if (run) ask(run);
+                    else pickSkirmish(m.id, strDynamic(m.nameKey));
+                  },
                 })),
                 {
                   label: str('hub.btn.random'),
@@ -268,6 +307,7 @@ export function startHub(deps: HubDeps): void {
                 loadoutsButton(),
               ],
         };
+      }
       case 'skirmishTv':
       case 'campaignTv': {
         const want = id === 'campaignTv';
@@ -407,8 +447,13 @@ export function startHub(deps: HubDeps): void {
     }
   };
   const go = (p: Record<string, string>) => pageWindow().location.assign(pageUrl(p));
-  const pickSkirmish = (id: string, label: string) => {
-    skirmish = { id, label };
+  const ask = (mission: typeof asking) => {
+    asking = mission;
+    signs?.rebuild();
+  };
+  const pickSkirmish = (id: string, label: string, fresh = true) => {
+    skirmish = { id, label, fresh };
+    asking = null;
     party?.pick({ door: 'skirmish', mission: id, label });
     driver.openExit('skirmish');
     signs?.rebuild();
@@ -419,6 +464,11 @@ export function startHub(deps: HubDeps): void {
     driver.openExit('campaign');
     signs?.rebuild();
   };
+
+  void readMissionRuns(storage()).then((runs) => {
+    inProgress = runs;
+    signs?.rebuild();
+  });
 
   void deps.assetsReady.then(() => {
     let teammate: SoldierView | null = null;

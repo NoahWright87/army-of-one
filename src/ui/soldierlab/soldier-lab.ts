@@ -495,11 +495,13 @@ export class SoldierLab {
     panel.append(this.generateButton, this.note, this.output, save);
 
     const footer = el('footer', '', `${str('soldierLab.credits')}: `);
-    CREDITS.filter((c) => c.by !== 'Phaser Studio Inc').forEach((c, i) => {
-      const a = el('a', '', c.work);
-      a.href = c.url;
-      footer.append(i ? ', ' : '', a, ` (${c.by}, ${c.license})`);
-    });
+    CREDITS.filter((c) => c.by !== 'Phaser Studio Inc' && !c.use.includes('briefing:')).forEach(
+      (c, i) => {
+        const a = el('a', '', c.work);
+        a.href = c.url;
+        footer.append(i ? ', ' : '', a, ` (${c.by}, ${c.license})`);
+      },
+    );
     panel.append(footer);
   }
 
