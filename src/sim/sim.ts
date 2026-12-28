@@ -27,7 +27,8 @@ import {
   stepCapturePoints,
 } from './entities/capture-point';
 import { createGates, toggleGate } from './entities/gate';
-import { stepTriggers } from './world/triggers';
+import { countdownView, stepTriggers } from './world/triggers';
+import { stepRetreat } from './world/retreat';
 import { interact, isLeverOn } from './entities/lever';
 import { createMines, mineHidden, stepMines } from './entities/mine';
 import { buildRecharge } from './entities/sandbags';
@@ -148,6 +149,7 @@ function arriveSquads(world: World, only?: string): void {
         s.squadHp = hpScale;
         s.hp = fullHp(world.tuning, s);
       }
+      if (squad.team === 'player' && squad.reserve) s.viewRole = 'ally';
       quantizeSoldier(s);
       world.state.soldiers.push(s);
       return s;
@@ -442,6 +444,7 @@ export function step(
   stepCapturePoints(world);
   // (PHASE18) Mission rules: gates that open, squads that arrive when something is done.
   stepTriggers(world, (id) => arriveSquads(world, id));
+  stepRetreat(world);
 
   world.stepping = false;
   appendEvents(world.eventLog, st.events);
@@ -460,75 +463,81 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   const fire = fireView(world);
   const flares = flareView(world);
   const boats = boatViews(world);
+  const countdown = countdownView(world);
   const grenadeFuseTotal = Math.max(1, secondsToTicks(tuning.grenade.fuseSeconds));
   return {
     tick: st.tick,
     smoke: smokeView(world),
     ...(flares ? { flares } : {}),
     ...(boats ? { boats } : {}),
+    ...(countdown ? { countdown } : {}),
     ...(fire ? { fire } : {}),
     sight: worldSight(tuning),
-    soldiers: st.soldiers.map((s) => ({
-      kind: 'soldier',
-      id: s.id,
-      ordinal: s.ordinal,
-      x: s.x,
-      y: s.y,
-      facing: s.facing,
-      hp: s.hp,
-      maxHp: fullHp(tuning, s),
-      alive: s.alive,
-      visibility: soldierVisibility(world, s),
-      ...(s.groundStride ? { groundStride: s.groundStride } : {}),
-      ...(s.iceStep ? { iceStep: { ...s.iceStep } } : {}),
-      ...(s.alive &&
-        s.ladderClimb && {
-          climb:
-            s.ladderClimb.progress /
-            ladderEffort(
-              map.ladders!.find((l) => l.id === s.ladderClimb!.id)!,
-              tuning,
-            ),
-        }),
-      role:
-        s.team === 'enemy'
-          ? 'enemy'
-          : (s.viewRole ?? (s.controllable ? 'live' : s.interactive ? 'echo' : 'static')),
-      leadIn: s.minHp > 0,
-      ...(s.deathCause ? { deathCause: s.deathCause } : {}),
-      ...(s.deathDirection !== undefined ? { deathDirection: s.deathDirection } : {}),
-      ...(s.deathTick !== null ? { deathTick: s.deathTick } : {}),
-      ...(s.blastRemains ? { blastRemains: s.blastRemains } : {}),
-      ...(s.roleId ? { roleId: s.roleId } : {}),
-      ...(s.ai && alertOf(world, s, s.ai) ? { alert: alertOf(world, s, s.ai)! } : {}),
-      ...(s.alive && s.ai?.flareGun?.since !== undefined
-        ? { flareDraw: flareDraw(world, s.ai)! }
-        : {}),
-      ...(s.drive ? { turret: s.drive.turret } : {}),
-      ...(s.alive && s.healTick !== undefined && world.state.tick - s.healTick <= 1
-        ? { healing: true }
-        : {}),
-      ...(s.alive && s.burning ? { burning: s.burning } : {}),
-      ...(s.alive && s.stance === 'prone' ? { prone: true as const } : {}),
-      ...(s.alive &&
-      (s.stance === 'braced' || (s.stance === 'deployed' && roleDef(s.roleId).weapon === 'mg'))
-        ? { kneeling: true as const }
-        : {}),
-      ...(s.alive && (s.sidearm || (baseRole(s.roleId) === 'mortar' && s.settled !== 'deployed'))
-        ? { sidearm: true as const }
-        : {}),
-      ...(s.alive && s.reload ? { reloading: magazineReload(world, s)! } : {}),
-      // (PHASE18, [D159]) The Grenadier's reload fills the ring where it's aiming.
-      ...((roleDef(s.roleId).weapon === 'grenade' || s.roleId === 'molotov') &&
-      reloadProgress(world, s) !== null
-        ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
-        : {}),
-      // (PHASE24, [D184]) A set-up Mortar: the ring shows where the shell lands, filling as it reloads.
-      ...(baseRole(s.roleId) === 'mortar' && s.settled === 'deployed' && s.alive
-        ? { windup: mortarReload(world, s), windupAim: s.windupAim }
-        : {}),
-      ...aimView(world, s),
-    })),
+    soldiers: st.soldiers
+      .filter((s) => !s.gone)
+      .map((s) => ({
+        kind: 'soldier',
+        id: s.id,
+        ordinal: s.ordinal,
+        x: s.x,
+        y: s.y,
+        facing: s.facing,
+        hp: s.hp,
+        maxHp: fullHp(tuning, s),
+        alive: s.alive,
+        visibility: soldierVisibility(world, s),
+        ...(s.groundStride ? { groundStride: s.groundStride } : {}),
+        ...(s.iceStep ? { iceStep: { ...s.iceStep } } : {}),
+        ...(s.alive &&
+          s.ladderClimb && {
+            climb:
+              s.ladderClimb.progress /
+              ladderEffort(
+                map.ladders!.find((l) => l.id === s.ladderClimb!.id)!,
+                tuning,
+              ),
+          }),
+        role:
+          s.team === 'enemy'
+            ? 'enemy'
+            : s.viewRole === 'ally'
+              ? 'echo'
+              : (s.viewRole ?? (s.controllable ? 'live' : s.interactive ? 'echo' : 'static')),
+        leadIn: s.minHp > 0,
+        ...(s.deathCause ? { deathCause: s.deathCause } : {}),
+        ...(s.deathDirection !== undefined ? { deathDirection: s.deathDirection } : {}),
+        ...(s.deathTick !== null ? { deathTick: s.deathTick } : {}),
+        ...(s.blastRemains ? { blastRemains: s.blastRemains } : {}),
+        ...(s.roleId ? { roleId: s.roleId } : {}),
+        ...(s.ai && alertOf(world, s, s.ai) ? { alert: alertOf(world, s, s.ai)! } : {}),
+        ...(s.alive && s.ai?.flareGun?.since !== undefined
+          ? { flareDraw: flareDraw(world, s.ai)! }
+          : {}),
+        ...(s.drive ? { turret: s.drive.turret } : {}),
+        ...(s.alive && s.healTick !== undefined && world.state.tick - s.healTick <= 1
+          ? { healing: true }
+          : {}),
+        ...(s.alive && s.burning ? { burning: s.burning } : {}),
+        ...(s.alive && s.stance === 'prone' ? { prone: true as const } : {}),
+        ...(s.alive &&
+        (s.stance === 'braced' || (s.stance === 'deployed' && roleDef(s.roleId).weapon === 'mg'))
+          ? { kneeling: true as const }
+          : {}),
+        ...(s.alive && (s.sidearm || (baseRole(s.roleId) === 'mortar' && s.settled !== 'deployed'))
+          ? { sidearm: true as const }
+          : {}),
+        ...(s.alive && s.reload ? { reloading: magazineReload(world, s)! } : {}),
+        // (PHASE18, [D159]) The Grenadier's reload fills the ring where it's aiming.
+        ...((roleDef(s.roleId).weapon === 'grenade' || s.roleId === 'molotov') &&
+        reloadProgress(world, s) !== null
+          ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
+          : {}),
+        // (PHASE24, [D184]) A set-up Mortar: the ring shows where the shell lands, filling as it reloads.
+        ...(baseRole(s.roleId) === 'mortar' && s.settled === 'deployed' && s.alive
+          ? { windup: mortarReload(world, s), windupAim: s.windupAim }
+          : {}),
+        ...aimView(world, s),
+      })),
     // (PHASE17) Bullets in flight ([D145]).
     bullets: (st.bullets ?? []).map((b) => ({
       id: b.id,

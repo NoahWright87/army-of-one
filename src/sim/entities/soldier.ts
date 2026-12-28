@@ -163,6 +163,8 @@ export interface SoldierState {
   lastFlashTick?: Tick;
   trenchClimb?: TrenchClimb;
   ladderClimb?: LadderClimb;
+  /** ([D296]) Left the map alive (`alive` is false too): it isn't shown any more. */
+  gone?: true;
   /** ([D295]) On a gunboat: it goes where the boat goes, alive or dead. */
   deck?: DeckSpot;
   /** Its squad's own `skill.enemyHpScale`, if it has one (see `fullHp`). */
@@ -199,7 +201,8 @@ export interface SoldierState {
    * (controllable → live, interactive → echo, else static). 'live' marks the player's soldier
    * while an echo controller drives it through a lead-in; 'interrupted' marks a frozen echo.
    */
-  viewRole?: 'live' | 'interrupted';
+  /** 'ally' ([D296]): one of a squad on our side, played by the AI; drawn like an echo. */
+  viewRole?: 'live' | 'interrupted' | 'ally';
 }
 
 /** (PHASE12-b) A vehicle's driving state. Plain data (snapshots). */

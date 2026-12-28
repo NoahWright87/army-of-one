@@ -118,7 +118,10 @@ export function damageSoldier(
     // ([D272]) The last of a squad that has to die may have been the last objective.
     if (s.team === 'enemy' && !st.missionComplete) {
       const hunted = (world.map.squads ?? []).some((q) => q.objective && q.id === s.spawnPointId);
-      if (hunted && allObjectivesDone(world)) st.missionComplete = { tick, ...(by ? { by } : {}) };
+      // (Killed by a squad of ours: `stepRetreat` finds who gets the credit, [D296].)
+      const ally = st.soldiers.some((o) => o.id === by && o.viewRole === 'ally');
+      if (hunted && !ally && allObjectivesDone(world))
+        st.missionComplete = { tick, ...(by ? { by } : {}) };
     }
   }
 }

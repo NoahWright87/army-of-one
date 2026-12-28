@@ -347,9 +347,9 @@ const OVER_THE_RIVER = (dx: number) =>
  * TUNE: seconds after the canal bridge falls that each pair of tanks turns up at the junction.
  * Seventeen tried to reach the bridge that day; thirteen were destroyed.
  */
-const TANK_WAVES = [6, 45, 85, 125, 165, 205] as const;
+const TANK_WAVES = [6, 38, 70, 102, 134, 166] as const; // all before the commandos are here
 /** TUNE: ...and four infantry between them, on alternate sides of the road. */
-const FOOT_WAVES = [25, 65, 105, 145, 185] as const;
+const FOOT_WAVES = [22, 54, 86, 118, 150] as const;
 /** TUNE: seconds after the river bridge falls: smaller raids from the east. */
 const RAIDS = [35, 95, 155] as const;
 /**
@@ -457,6 +457,31 @@ const roadCut = (side: 'west' | 'east'): MapTrigger => ({
   say: { key: `say.pegasus.${side}Cut`, from: `cp-${side}-road` },
 });
 
+/**
+ * TUNE: "hold until relieved" ([D296]): seconds that both bridges have to be ours, in all, before
+ * help comes. Lose one and the clock stands still.
+ */
+const RELIEF = { paras: 90, commandos: 180 };
+/** TUNE: who comes. */
+const HELPERS: readonly RoleId[] = [
+  'rifleman',
+  'smg',
+  'gunner',
+  'rifleman',
+  'bazooka',
+  'smg',
+  'rifleman',
+  'rifleman',
+];
+const relief = (who: keyof typeof RELIEF, from: string): MapTrigger => ({
+  id: `peg-relief-${who}`,
+  when: { captured: ['cp-canal', 'cp-horsa'] },
+  delaySeconds: RELIEF[who],
+  reinforce: `peg-sq-${who}`,
+  countdown: { key: `hud.pegasus.${who}`, pausedKey: 'hud.pegasus.paused' },
+  say: { key: `say.pegasus.${who}`, from },
+});
+
 const glider = (id: keyof typeof GLIDERS, facing: number) => {
   const end = GLIDERS[id];
   const back = meters(75);
@@ -482,7 +507,7 @@ const base = scenarioContent(PEGASUS_DOC, 'pegasus', 'map.pegasus.name');
 
 export const MISSION_PEGASUS: MapDef = {
   ...base,
-  rev: 5, // a radio, flags on the enemy's roads, a flare for each bridge, gunboats
+  rev: 6, // ...gunboats, a clock with help at the end of it, and a way out for them
   economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
@@ -617,6 +642,8 @@ export const MISSION_PEGASUS: MapDef = {
       },
       call(`boat-${id}`, 'cp-canal', after),
     ]),
+    relief('paras', 'cp-horsa'),
+    { ...relief('commandos', 'cp-canal'), theyRetreat: true },
     roadCut('west'),
     roadCut('east'),
     ...CREWS.flatMap(({ id, flare, flag }): MapTrigger[] => [
@@ -644,6 +671,12 @@ export const MISSION_PEGASUS: MapDef = {
       reinforce: `peg-sq-alarm-${id}`,
       delaySeconds: after,
     })),
+  ],
+  // Back the way they came: left or right at the junction, or down the road to Ranville.
+  exits: [
+    [...[PEGASUS.nearFlag, 54, 40, 26, 14].map(road), at(25, 10), at(1, 10)],
+    [...[PEGASUS.nearFlag, 54, 40, 26, 14].map(road), at(40, 10), at(COLS - 2, 10)],
+    [92, 106, 118, 132, 147].map(road),
   ],
   boats: BOATS.map(({ id, from, stop }) => ({
     id: `peg-boat-${id}`,
@@ -799,6 +832,30 @@ export const MISSION_PEGASUS: MapDef = {
           reserve: true,
           order: { kind: 'advance', route: OVER_THE_RIVER(i % 2 ? 80 : -80) },
           capturePointId: 'cp-horsa',
+        },
+      ),
+    ),
+    // ---- Ours ([D296]): paratroopers over the river, then commandos through the village. ----
+    ...(['paras', 'commandos'] as const).map((who) =>
+      squad(
+        who,
+        HELPERS.map((role, n) => {
+          const across = ((n % 4) - 1.5) * 60;
+          const back = Math.floor(n / 4) * 2;
+          return who === 'paras'
+            ? [role, { x: ROAD.x + across, y: (143 + back) * CS }, up]
+            : [role, { x: ROAD.x + across, y: (9 - back) * CS }, down];
+        }),
+        {
+          team: 'player',
+          reserve: true,
+          order: {
+            kind: 'advance',
+            route: (who === 'paras'
+              ? [132, 118, 106, PEGASUS.horsaFlag]
+              : [24, 36, 47, 54, 63, PEGASUS.nearFlag]
+            ).map(road),
+          },
         },
       ),
     ),

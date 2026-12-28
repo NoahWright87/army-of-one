@@ -47,7 +47,7 @@ const ENTITY_LISTS = Object.keys({
 } satisfies Record<
   Exclude<
     keyof WorldView,
-    'tick' | 'events' | 'missionComplete' | 'sight' | 'fire' | 'fireGlobs' | 'targets'
+    'tick' | 'events' | 'missionComplete' | 'sight' | 'fire' | 'fireGlobs' | 'targets' | 'countdown'
   >,
   1
 >);

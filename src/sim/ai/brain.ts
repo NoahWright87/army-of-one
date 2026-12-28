@@ -25,6 +25,7 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
+import { wayOut } from '../world/retreat';
 import { vehicleOf } from '../../content/loadouts';
 import { gunStats, isGun, launcherStats, shellStats } from '../../content/gun-stats';
 import { CAMPAIGN_AUTOPILOT, type AiTactics, type Tuning } from '../../content/tuning';
@@ -117,6 +118,8 @@ export type Behavior =
 
 /** Plain-data AI state, kept on the soldier (so snapshots carry it). */
 export interface AiState {
+  /** ([D296]) Leaving the map: which point of its way out it's heading for. */
+  leavingBy?: number;
   squad: string;
   /** Its post: guard point, or where its patrol starts. */
   home: Vec2;
@@ -348,6 +351,10 @@ export function stepAi(
   for (const s of st.soldiers) {
     const ai = s.ai;
     if (!ai || !s.alive) continue;
+    if (st.retreatSince !== undefined && s.team === 'enemy' && !s.deck) {
+      out.set(s.id, fallBack(world, s, ai));
+      continue;
+    }
     const foes = s.team === 'enemy' ? ours : theirs;
     // (PHASE21) The reaction to a hit or whizz lands after its delay.
     if (ai.heard && st.tick >= ai.heard.at) {
@@ -2758,6 +2765,40 @@ function turnBody(
   const aim = look + wobble;
   ai.turn = { look, faced: aim };
   return { aim, round };
+}
+
+/** ([D296]) Beaten: it runs for the way out and leaves the map (`world/retreat.ts`). */
+function fallBack(world: World, s: SoldierState, ai: AiState): SoldierInput {
+  const way = wayOut(world, s);
+  if (!way) return { ...IDLE_INPUT, aim: s.facing };
+  if (ai.leavingBy === undefined) {
+    const near = way.map((p) => distance(s, p));
+    ai.leavingBy = near.indexOf(Math.min(...near));
+    ai.behavior = 'retreat';
+    ai.awake = true;
+    ai.targetId = null;
+    ai.path = null;
+    ai.dest = null;
+    ai.planTick = -9999;
+  }
+  while (ai.leavingBy < way.length - 1 && distance(s, way[ai.leavingBy]!) < meters(3)) {
+    ai.leavingBy++;
+  }
+  if ((world.state.tick + stagger(s.id, 15)) % 15 === 0 || !ai.path) {
+    setDest(world, s, ai, way[ai.leavingBy]!, true);
+  }
+  let move = followPath(s, ai);
+  const walking = move.x !== 0 || move.y !== 0;
+  if (s.drive) {
+    if (walking) move = giveWay(world, s, move);
+  } else move = steerClearOfFire(world, s, move)?.move ?? move;
+  const want = walking ? Math.atan2(move.y, move.x) : s.facing;
+  return {
+    ...IDLE_INPUT,
+    move,
+    aim: s.drive ? want : turnBody(world, s, ai, want, 0).aim,
+    ...(walking && !s.drive && world.tuning.ai.sprints ? { sprint: true } : {}),
+  };
 }
 
 /**

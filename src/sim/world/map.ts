@@ -378,6 +378,12 @@ export interface MapDef {
   capturePoints?: CapturePointDef[];
   /** (07-d) Enemy soldiers ([D44]). */
   squads?: SquadDef[];
+  /**
+   * ([D296]) Ways out for a retreat (`MapTrigger.theyRetreat`), each from the battlefield to where
+   * they leave the map. A soldier takes the one ending nearest to where its squad started. Points
+   * less than 1000 units apart.
+   */
+  exits?: Vec2[][];
   /** ([D295]) Gunboats. */
   boats?: BoatDef[];
   /**
@@ -427,7 +433,8 @@ export interface MapDef {
 export interface MapTrigger {
   id: string;
   when:
-    | { captured: string }
+    /** This point is ours, or all of these are at once. */
+    | { captured: string | readonly string[] }
     | { destroyed: readonly string[] }
     /** Every soldier of the squad (or of all these squads) is dead. */
     | { squadDead: string | readonly string[] }
@@ -446,6 +453,17 @@ export interface MapTrigger {
    * An `objective` squad that only such triggers could bring needn't come for the mission to be won.
    */
   unless?: { captured: string };
+  /**
+   * ([D296]) The HUD counts `delaySeconds` down from the moment the condition is first met: `key`
+   * (strings.ts) says what comes at 0:00, `pausedKey` what to do while the clock stands still.
+   * One countdown at a time, in map order.
+   */
+  countdown?: { key: string; pausedKey: string };
+  /**
+   * ([D296]) The other side gives up: no other trigger fires any more, its soldiers leave by
+   * `MapDef.exits`, and the mission is won when they're all dead or gone.
+   */
+  theyRetreat?: true;
   /** ([D292]) A line of words over a thing on the map, never off screen. */
   say?: {
     /** strings.ts key (speech markup works). */
@@ -521,6 +539,11 @@ export function validateMap(map: MapDef): void {
       throw new Error(`${map.id}: a trigger calls ${id}, which is not a reserve squad`);
     }
   }
+  for (const t of map.triggers ?? []) {
+    if (t.theyRetreat && !map.exits?.every((way) => way.length > 0)) {
+      throw new Error(`${map.id}: trigger ${t.id} has them retreat, but there is no way out`);
+    }
+  }
   for (const { id, when } of map.triggers ?? []) {
     if (!('flare' in when)) continue;
     if (!map.squads?.some((q) => q.id === when.flare && q.members.some((m) => m.flare))) {
@@ -528,8 +551,9 @@ export function validateMap(map: MapDef): void {
     }
   }
   const isPoint = (id: string) => (map.capturePoints ?? []).some((c) => c.id === id);
-  for (const { id, say, unless } of map.triggers ?? []) {
-    const points = [unless?.captured, say?.whileCaptured].filter((p) => p !== undefined);
+  for (const { id, say, unless, when } of map.triggers ?? []) {
+    const held = 'captured' in when ? [when.captured].flat() : [];
+    const points = [...held, unless?.captured, say?.whileCaptured].filter((p) => p !== undefined);
     if (
       !points.every(isPoint) ||
       (say && !isPoint(say.from) && !(map.cover ?? []).some((c) => c.id === say.from))

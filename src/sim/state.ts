@@ -78,6 +78,8 @@ export interface WorldState {
   triggered?: string[];
   /** (PHASE18) A delayed trigger's condition was first met at this tick, by trigger id. */
   triggerMet?: Record<string, number>;
+  /** ([D296]) The enemy gave up at this tick and is leaving the map. */
+  retreatSince?: Tick;
   /** (2026-12, [D202]) Each team's heat map (`src/sim/ai/field.ts`). Optional. */
   heat?: HeatMaps;
   /** Events emitted during the most recent tick. */

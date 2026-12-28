@@ -490,6 +490,7 @@ export function galleryView(tick: Tick): WorldView {
       },
     ],
     // (07-c) Cover arcs around the live soldier: a faint fence east, solid wall north-west.
+    countdown: { key: 'hud.pegasus.paras', ticks: 90 * 60, paused: false },
     boats: [
       {
         id: 'gallery-boat',

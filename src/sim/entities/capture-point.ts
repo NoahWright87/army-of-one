@@ -112,6 +112,7 @@ export function stepCapturePoints(world: World): void {
     const r2 = r * r;
     const ids: string[] = [];
     let foes = 0;
+    let helpers = 0;
     for (const s of st.soldiers) {
       if (!isEligible(s)) continue;
       // (PHASE12-b) Vehicles capture too, unless turned off ([D68]).
@@ -119,14 +120,16 @@ export function stepCapturePoints(world: World): void {
       const dx = s.x - def.position.x;
       const dy = s.y - def.position.y;
       if (dx * dx + dy * dy > r2) continue;
-      if (isOurEligible(s)) ids.push(s.id);
+      // ([D296]) A squad sent to help guards a flag; taking one is the player's.
+      if (s.viewRole === 'ally') helpers++;
+      else if (isOurEligible(s)) ids.push(s.id);
       else foes++;
     }
     const changed = ids.length !== cp.contributors.length;
     cp.contributors = ids;
     // (07-d) Enemy soldiers ([D45]): any present contest the point (nobody makes progress);
     // alone, they take it back one stage at a time at the same rate we capture.
-    if (foes > 0 && ids.length > 0) {
+    if (foes > 0 && ids.length + helpers > 0) {
       cp.emptyTicks = 0;
       continue;
     }

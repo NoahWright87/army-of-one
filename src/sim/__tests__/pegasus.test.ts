@@ -347,7 +347,7 @@ describe('pegasus bridge', () => {
   }, 30_000);
 
   it('about fifty men hold the bridges, as in 1944', () => {
-    const foot = MAP.squads!.filter((s) => !/foot|raid|boat/.test(s.id))
+    const foot = MAP.squads!.filter((s) => s.team !== 'player' && !/foot|raid|boat/.test(s.id))
       .flatMap((s) => s.members)
       .filter((m) => !['tank', 'truck', 'sidecar'].includes(m.role!));
     expect(foot.length).toBeGreaterThan(36);
@@ -488,9 +488,9 @@ describe('pegasus bridge', () => {
   const CLOCK: MapDef = { ...EMPTY, squads: EMPTY.squads!.map((s) => ({ ...s, members: [] })) };
 
   it('the captured radio gives every wave away a few seconds ahead', () => {
-    const { said, came } = listen(createWorld(CLOCK, T), 210, ...bothBridges);
+    const { said, came } = listen(createWorld(CLOCK, T), 179, ...bothBridges);
     expect(came).toHaveLength(17); // six pairs, five squads, the half-track, three raids, two boats
-    expect(said).toHaveLength(17);
+    expect(said).toHaveLength(18); // ...and the paratroopers
     expect(said.every((s) => hasString(s.key))).toBe(true);
     for (const c of came) {
       const kind = c.id.match(/tanks|foot|halftrack|raid|boat/)![0];

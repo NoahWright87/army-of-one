@@ -323,6 +323,8 @@ export interface WorldView {
   tick: Tick;
   soldiers: SoldierView[];
   smoke?: SmokeView[];
+  /** ([D296]) What the clock counts down to (a strings.ts key), and whether it stands still. */
+  countdown?: { key: string; ticks: Tick; paused: boolean };
   /** ([D295]) Gunboats, and their wrecks. */
   boats?: BoatView[];
   /** ([D294]) Alarm flares in the air. */

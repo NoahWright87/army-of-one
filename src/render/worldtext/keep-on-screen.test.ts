@@ -32,4 +32,13 @@ describe('words that never leave the screen', () => {
     expect(p.x + box.maxX).toBeLessThan(375);
     expect(p.y - gap + box.minY).toBeGreaterThan(map.bottom);
   });
+
+  it('stays under a clock on the HUD', () => {
+    const box = { minX: -50, maxX: 50, minY: -20 };
+    const screen = { width: 390, height: 660 };
+    const top = (hud: number) =>
+      keepOnScreen({ x: 200, y: -500 }, box, 10, screen, null, hud).y - 30;
+    expect(top(120)).toBeGreaterThan(120);
+    expect(top(0)).toBe(top(50));
+  });
 });

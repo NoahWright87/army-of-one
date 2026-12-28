@@ -20,13 +20,15 @@ export function keepOnScreen(
   gap: number,
   screen: { width: number; height: number },
   corner: TakenCorner | null = null,
+  /** How far down the HUD's middle reaches now (0: just its usual rows). */
+  hudBottom = 0,
 ): { x: number; y: number } {
   const lo = MARGIN - box.minX;
   const clampX = (right: number) => Math.max(lo, Math.min(at.x, Math.max(lo, right - box.maxX)));
   const clampY = (top: number) =>
     Math.max(top + MARGIN + gap - box.minY, Math.min(at.y, screen.height - MARGIN));
   const x = clampX(screen.width - MARGIN);
-  const y = clampY(HUD_TOP);
+  const y = clampY(Math.max(HUD_TOP, hudBottom));
   if (!corner) return { x, y };
   const free = screen.width - corner.width - MARGIN;
   const covered = x + box.maxX > free && y - gap + box.minY < corner.bottom + MARGIN;

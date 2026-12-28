@@ -122,7 +122,8 @@ export function stepBoats(world: World): void {
     const def = defOf(world, b.id);
     const crew = st.soldiers.filter((s) => s.deck?.boat === b.id);
     if (b.sunk === undefined) {
-      if (st.missionComplete || !crew.some((s) => s.alive)) b.leaving = true;
+      if (st.missionComplete || st.retreatSince !== undefined || !crew.some((s) => s.alive))
+        b.leaving = true;
       sail(world, b, def, t);
     }
     place(def, b, crew);
@@ -131,6 +132,7 @@ export function stepBoats(world: World): void {
         if (!s.alive) continue;
         // Got away: no longer in this battle, and nobody's kill.
         s.alive = false;
+        s.gone = true;
         s.deathTick = st.tick;
       }
     }

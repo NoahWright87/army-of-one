@@ -1593,7 +1593,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - More tanks than three, "a couple at a time, in intervals": twelve, in pairs. A half-track and
     raids come from the east.
   - It's called "Pegasus (beta)" until the rest is in: two timers (paratroopers arrive from the east,
-    then commandos from the west and no more enemies), a flare as the alarm, a radio in the captured
+    then commandos from the west and no more enemies; [D296]), a flare as the alarm, a radio in the captured
     camp that gives away what's coming, gunboats on the canal, roads you can take to stop
     reinforcements, and enemies who retreat off the map at the end (issues #144–#148).
   What is real and what isn't: `docs/history/pegasus-bridge.md`. First guesses: [Q91].
@@ -1627,8 +1627,23 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - Its sides stop some of the shots at the crew, and those shots damage the boat.
   - For other maps: `MapDef.boats` (path, crew squad, `stopAt`); without `stopAt` it sails the whole
     path and leaves ahead. Numbers: `tuning.boat`. First guesses: [Q91].
+- **[D296] Hold until relieved** (issue #144, and the retreat of #148). Holding both bridges starts a
+  clock, shown under the icons: "PARATROOPERS IN 1:30". Lose a bridge and it stands still, in red, with
+  what to do about it; it goes on from there once both are yours again.
+  - After 90 seconds, eight paratroopers of ours come from the east, over the river bridge.
+  - After 180, eight commandos come from the west, through the village. From then on nothing more comes
+    for the enemy. Everyone left runs for the road they came by, the boats too, and leaves the map. The
+    mission is won when all are dead or gone.
+  - Destroying all twelve tanks with both bridges yours still wins it early.
+  - A squad of ours is played by the AI and isn't yours to take over. It guards flags but doesn't take them:
+    cutting a road or taking a bridge back is the player's. Whoever is playing gets the win.
+  - For other maps: `captured` with several flags, `countdown` and `theyRetreat` on a trigger,
+    `MapDef.exits`, and a `reserve` squad with `team: 'player'`. Numbers: `tuning.retreat`. First
+    guesses: [Q91].
+- **Two gunboats at once is fine** (owner, 2026-12, on [D295]).
 - **Playtesting is the owner's.** You can't lose: respawns are infinite, it's all degrees of winning. Agents
   check that things work, not whether a mission is winnable or fun.
+
 ## Controls and HUD overhaul (owner, 2026-12)
 
 The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
@@ -1893,7 +1908,10 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   is ours ([D294]); otherwise the far bank would stay empty. Is that reward big enough? (12) Only seeing
   you makes a guard fire, not shooting he merely hears. (13) The gunboats come 60 and 140 seconds after
   the canal bridge falls, whether or not the first is still there, and stop about 5 m from the bridge
-  ([D295]). (14) Their sides stop 60% of the shots at the crew. Rockets always hit the hull.
+  ([D295]). (14) Their sides stop 60% of the shots at the crew. Rockets always hit the hull. (15) The
+  relief clock pauses while a bridge is lost ([D296]); or should it start over? (16) The tank waves are
+  closer together, so that all twelve come before the commandos do. (17) Enemies on the run don't
+  shoot, except the boats' crews.
 - **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
   any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White

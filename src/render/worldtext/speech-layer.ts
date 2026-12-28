@@ -61,6 +61,8 @@ export class SpeechLayer {
   onQuake: () => void = () => {};
   /** What covers the screen's top right corner, in canvas pixels ([D292]). */
   takenCorner: () => TakenCorner | null = () => null;
+  /** ([D296]) How far down the HUD's clock reaches, in screen pixels (0: no clock). */
+  hudBottom: () => number = () => 0;
   private readonly lines: LiveLine[] = [];
   private readonly widths = new Map<string, number>();
   private measurer: Phaser.GameObjects.Text | null = null;
@@ -244,6 +246,7 @@ export class SpeechLayer {
           t.headGapPx,
           { width: v.width * zoom, height: v.height * zoom },
           this.takenCorner(),
+          this.hudBottom(),
         );
         px = v.x + p.x / zoom;
         py = v.y + p.y / zoom;

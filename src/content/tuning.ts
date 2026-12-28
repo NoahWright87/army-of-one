@@ -972,6 +972,16 @@ export interface Tuning {
    * ([D219], [D220]) What a soldier sees: a cone the way it looks, clear in the middle and dim at
    * the edges. The same rules for enemy soldiers and for the player's fog of war.
    */
+  /** ([D296]) A retreat off the map. */
+  retreat: {
+    /** This close to the end of its way out, a soldier is gone. */
+    exitRadius: number;
+    /** The same for a vehicle: several leave at once, side by side. */
+    vehicleExitRadius: number;
+    /** After this long, whoever hasn't made it slips away, once ours are this far from it. */
+    giveUpSeconds: number;
+    unseenDistance: number;
+  };
   /** ([D295]) Gunboats. Distances in world units, speeds in units per second. */
   boat: {
     length: number;
@@ -2271,6 +2281,12 @@ export const DEFAULT_TUNING: Tuning = {
     fragments: 20, // TUNE [D71]: many …
     fragmentRange: 240, // TUNE [D71]: … reaching a lot further …
     fragmentDamage: 18, // TUNE [D71]: … a little damage each, 0 % pierce
+  },
+  retreat: {
+    exitRadius: meters(2.5), // TUNE
+    vehicleExitRadius: meters(5), // TUNE
+    giveUpSeconds: 100, // TUNE: a tank takes over a minute to get out
+    unseenDistance: meters(20), // TUNE
   },
   boat: {
     length: meters(12), // TUNE
