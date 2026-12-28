@@ -6,6 +6,7 @@
 import { str } from '../content/strings';
 import { firstVisitTraining } from './basic-training-route';
 import { SCENARIO_PREVIEW_ID } from './scenario-route';
+import { loadModule, loadedFine } from './load-module';
 import { campaignFrame } from './campaign-frame';
 import {
   installErrorHandling,
@@ -39,47 +40,48 @@ async function boot(): Promise<void> {
       }
     }
     // [D255] The HQ overview: pick an area of the base and zoom into it. Plain DOM, no Phaser.
-    const m = await import('./hq-main');
+    const m = await loadModule(() => import('./hq-main'));
     m.startHqOverview(document.getElementById('ui-root') ?? document.body);
   } else if (params.get('scene') === 'campaign' || campaignBattle) {
     // (PHASE13-d) The campaign map: plain DOM, no Phaser.
-    const m = await import('./campaign-main');
+    const m = await loadModule(() => import('./campaign-main'));
     m.startCampaignMap(
       document.getElementById('ui-root') ?? document.body,
       campaignBattle ? new URL(location.href) : undefined,
     );
   } else if (params.get('scene') === 'world') {
     // (PHASE13-c) World map generator viewer: plain DOM, no Phaser.
-    const m = await import('./world-main');
+    const m = await loadModule(() => import('./world-main'));
     await m.startWorldViewer(document.getElementById('ui-root') ?? document.body, params);
   } else if (params.get('scene') === 'sarge') {
     // (PHASE18) The drill sergeant's script editor: plain DOM, no Phaser.
-    const m = await import('./sarge-editor-main');
+    const m = await loadModule(() => import('./sarge-editor-main'));
     m.startSargeEditor(document.getElementById('ui-root') ?? document.body, params);
   } else if (params.get('scene') === 'soldier-lab') {
     // 3D soldiers that sprites are rendered from: three.js, no Phaser.
-    const m = await import('./soldier-lab-main');
+    const m = await loadModule(() => import('./soldier-lab-main'));
     await m.startSoldierLab(document.getElementById('ui-root') ?? document.body);
   } else if (
     params.get('scene') === 'editor' ||
     params.get('scene') === 'scenario' ||
     (params.get('mission') === SCENARIO_PREVIEW_ID &&
-      !(await import('./scenario-storage')).loadScenarioPreview())
+      !(await loadModule(() => import('./scenario-storage'))).loadScenarioPreview())
   ) {
     // (PHASE13-a) The map editor (blocks and scenarios): plain DOM, no Phaser.
-    const m = await import('./editor-main');
+    const m = await loadModule(() => import('./editor-main'));
     await m.startEditor(document.getElementById('ui-root') ?? document.body, params);
   } else if (params.get('screen') === 'respawn') {
-    const m = await import('./respawn-dev');
+    const m = await loadModule(() => import('./respawn-dev'));
     await m.startRespawnDevPage(params, document.getElementById('ui-root') ?? document.body);
   } else {
-    const m = await import('./main');
+    const m = await loadModule(() => import('./main'));
     await m.appReady;
   }
 }
 
 void boot().then(
   () => {
+    loadedFine();
     startup.stop();
     showLoading(null);
   },

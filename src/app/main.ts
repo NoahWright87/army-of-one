@@ -58,6 +58,7 @@ import { loadScript } from './sarge-script-store';
 import { Coach, firstVisible, type CoachStep } from '../ui/coach/coach';
 import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
+import { loadModule } from './load-module';
 import { withRoster } from './loadout-storage';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
@@ -830,10 +831,10 @@ function warmSoldier(textures: Phaser.Textures.TextureManager, roleId: RoleId): 
 }
 
 const [gallery, arena, textLab, hub] = await Promise.all([
-  mode === 'gallery' ? import('../render/phaser/gallery-scene') : null,
-  mode === 'arena' ? import('../render/phaser/arena-scene') : null,
-  mode === 'textlab' ? import('../render/phaser/textlab-scene') : null,
-  mode === 'hub' ? import('./hub-main') : null,
+  mode === 'gallery' ? loadModule(() => import('../render/phaser/gallery-scene')) : null,
+  mode === 'arena' ? loadModule(() => import('../render/phaser/arena-scene')) : null,
+  mode === 'textlab' ? loadModule(() => import('../render/phaser/textlab-scene')) : null,
+  mode === 'hub' ? loadModule(() => import('./hub-main')) : null,
 ]);
 const arenaScene = arena ? new arena.ArenaScene(services) : null;
 const textLabScene = textLab ? new textLab.TextLabScene(display) : null;
@@ -2225,7 +2226,7 @@ async function startGame(): Promise<void> {
   const stress = Math.floor(Number(params.get('stress') ?? 0));
   if (stress > 0) {
     busy.set(true, str('busy.stress', { done: 0, total: stress }));
-    const { generateStressMission } = await import('./stress');
+    const { generateStressMission } = await loadModule(() => import('./stress'));
     const gen = await generateStressMission(
       MISSION,
       gameTuning(),
@@ -2343,11 +2344,11 @@ const ARENA_REPEAT_MS = 2500;
 /** (PHASE17) The dev arena ([D142]): its panel drives the arena scene. */
 async function startArena(arenaScene: ArenaScene): Promise<void> {
   hud.setVisible(false);
-  const { ArenaPanel } = await import('../ui/arena/arena-panel');
-  const arena = await import('../gen/arena');
-  const { OFFICIAL_ARENAS } = await import('../content/arenas');
-  const { readLibrary, ARENA_SETUP_KEY: KEY } = await import('./editor-storage');
-  const { isArenaDoc } = await import('../gen/block');
+  const { ArenaPanel } = await loadModule(() => import('../ui/arena/arena-panel'));
+  const arena = await loadModule(() => import('../gen/arena'));
+  const { OFFICIAL_ARENAS } = await loadModule(() => import('../content/arenas'));
+  const { readLibrary, ARENA_SETUP_KEY: KEY } = await loadModule(() => import('./editor-storage'));
+  const { isArenaDoc } = await loadModule(() => import('../gen/block'));
   const defaults: ArenaConfig = {
     weather: 'clear',
     left: { preset: 'human', units: { rifleman: 1 } },
@@ -2479,7 +2480,7 @@ function libraryNameKey(missionId: string): string | null {
 /** The text lab: signposts, speech and chatter to try out (its panel drives the scene). */
 async function startTextLab(textLabScene: TextLabScene): Promise<void> {
   hud.setVisible(false);
-  const { TextLabPanel } = await import('../ui/textlab/textlab-panel');
+  const { TextLabPanel } = await loadModule(() => import('../ui/textlab/textlab-panel'));
   const href = (scene: string | null) => {
     const u = new URL(window.location.href);
     u.search = '';

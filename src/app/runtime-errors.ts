@@ -20,9 +20,7 @@ export function installErrorHandling(): void {
     if (event instanceof ErrorEvent) reportFatalError(event.error ?? event.message);
   });
   window.addEventListener('unhandledrejection', (event) => reportFatalError(event.reason));
-  window.addEventListener('vite:preloadError', (event) => {
-    reportFatalError((event as Event & { payload: unknown }).payload);
-  });
+  // (A script that fails to download is `loadModule`'s: it tries again, then throws.)
 }
 
 export function runtimeContext(read: () => unknown, stop: () => void): void {
