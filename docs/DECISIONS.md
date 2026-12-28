@@ -1512,6 +1512,16 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D240] The autopilot plays the whole roster:** it deploys every class and vehicle as configured
   (whatever it can afford and the spawn allows) and uses their gear, frag grenades and Molotovs
   included.
+- **[D299] The autopilot plays as a team, and nobody chases the dead.** (Owner, 2026-12.)
+  - It resumes rather than starting over, and prefers the **latest** echo. A new soldier comes when no echo
+    is fit to resume or after a couple of resumes in a row died at once for nothing.
+  - Health is weighed against the danger around the echo: at 20 % or less, only with no danger near.
+  - Friends stick together and **save each other before pushing on** (leapfrogging): it knows who dies where
+    next, goes there and faces the killer.
+  - Unnoticed, and facing a group about twice as strong as the friends there, it **steps out** and brings
+    another soldier nearby first. Once the shooting has started, it fights.
+  - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
+    to cover, reload and start healing before moving on.
 - **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a
   stand-in until loadouts shape enemy composition properly ([Q79]). Grenadiers still throw most.
 - **[D248] Houses are part of the campaign, on their street.** (Owner, 2026-12.) Each floor plan is

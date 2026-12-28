@@ -1,6 +1,6 @@
+import { registerMap } from '../content/maps';
 import { describe, expect, it } from 'vitest';
 import { CAMPAIGN_AUTOPILOT, DEFAULT_TUNING } from '../content/tuning';
-import type { LaneTruth, SpawnOption } from '../contracts/mission';
 import { arena } from '../sim/__tests__/helpers';
 import { damageSoldier } from '../sim/combat/damage';
 import { MISSION_03 } from '../content/maps/mission-03';
@@ -10,14 +10,8 @@ import { fieldOf, stepField } from '../sim/ai/field';
 import type { SoldierPerformance } from '../sim/tape/soldier-performance';
 import { AutoAimInput } from '../render/input/auto-aim';
 import { IDLE_INPUT } from '../sim/entities/soldier';
-import { createWorld, getView, spawnSoldier } from '../sim/sim';
-import { Tape, tapeFrame } from '../sim/tape/tape';
-import {
-  CampaignAutopilot,
-  chooseAutopilotRole,
-  healthyResume,
-  safeResume,
-} from './campaign-autopilot';
+import { createWorld, spawnSoldier } from '../sim/sim';
+import { CampaignAutopilot, chooseAutopilotRole } from './campaign-autopilot';
 import { rosterOf } from '../content/roles';
 import { defaultLoadouts, kitId, startLoadout, vehicleOf } from '../content/loadouts';
 import { createHarness } from './test-harness';
@@ -69,45 +63,6 @@ describe('campaign autopilot', () => {
       expect(run.drivenPointer).toEqual(human.pointerWorld());
     }
   });
-  it('resumes the newest legal soldier strictly above half health, skipping stalled endpoints', () => {
-    const options: SpawnOption[] = ['S1', 'S2', 'S3'].map((soldierId) => ({
-      kind: 'resume',
-      soldierId,
-      resumeTick: 100,
-      leadInFromTick: 0,
-    }));
-    const lanes: LaneTruth[] = [0.75, 0.51, 0.5].map((hp, i) => ({
-      soldierId: `S${i + 1}`,
-      recordedFrom: 0,
-      recordedTo: 100,
-      spans: [],
-      markers: [],
-      end: { kind: 'open', tick: 100, hp },
-    }));
-    const newest = ['S3', 'S2', 'S1'];
-    expect(healthyResume(options, lanes, newest, new Set())).toEqual(options[1]);
-    expect(healthyResume(options, lanes, newest, new Set(['S2']))).toEqual(options[0]);
-    expect(healthyResume(options.slice(2), lanes, newest, new Set())).toBeUndefined();
-    expect(healthyResume(options, lanes, newest, new Set(), () => true)).toEqual(options[2]);
-  });
-
-  it('uses the resume tick to reject nearby threats and recent damage', () => {
-    const world = createWorld(arena(), DEFAULT_TUNING);
-    const id = spawnSoldier(world, 'a');
-    const view = getView(world);
-    const pilot = view.soldiers[0]!;
-    const nearbyEnemy = { ...pilot, id: 'enemy', role: 'enemy' as const, x: pilot.x + 10 };
-    const tape = new Tape([
-      tapeFrame({ ...view, tick: 0, soldiers: [pilot, nearbyEnemy] }, []),
-      tapeFrame({ ...view, tick: 60 }, [{ kind: 'damaged', target: id, amount: 5, tick: 60 }]),
-      tapeFrame({ ...view, tick: 240 }, []),
-    ]);
-    expect(safeResume(tape, id, 0)).toBe(false);
-    expect(safeResume(tape, id, 60)).toBe(false);
-    expect(safeResume(tape, id, 240)).toBe(true);
-    expect(safeResume(tape, id, 241)).toBe(false);
-  });
-
   it('takes a flag through live inputs on a map with a squad and records the win', async () => {
     const map = arena({
       capturePoints: [
@@ -504,6 +459,7 @@ async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute'
       },
     ],
   });
+  registerMap(map); // resuming re-simulates the battle, which looks its map up
   const bot = new CampaignAutopilot(map, () => {});
   const h = createHarness({
     map,
@@ -552,7 +508,8 @@ describe('the whole roster ([D240])', () => {
     });
     const { h, bot } = await pilotGame([role], 'road', gear !== 'sandbags');
     let used = 0;
-    for (let life = 0; life < 4 && !used; life++) {
+    // The first ones may hold back and wait for company ([D299]).
+    for (let life = 0; life < 10 && !used; life++) {
       await bot.deploy(h.game);
       const { run } = h.runs.at(-1)!;
       for (let i = 0; i < 2400 && !run.ended; i++) {

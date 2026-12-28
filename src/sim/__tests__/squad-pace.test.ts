@@ -109,10 +109,15 @@ describe('moving as a squad', () => {
     // The hurt one (on the left) is the rear: the others wait for it on the way in.
     const advance = (squadPace: boolean) => {
       const w = squadWorld({ squadPace, secondRank: false }, [0]);
+      // It slips away alive after a second, and they go after it (not after one they saw die, [D299]).
+      const target = w.state.soldiers.find((s) => !s.ai)!;
+      const full = target.hp;
       const [, b, c] = reds(w);
       const y0 = (b!.y + c!.y) / 2;
       let seen = false;
       for (let i = 0; i < 60 * 3; i++) {
+        target.hp = full;
+        if (i === 60) Object.assign(target, { x: 40, y: 40 });
         run(w, 1, { S1: idle(Math.PI / 2) });
         seen ||= !!b!.ai!.targetId;
       }

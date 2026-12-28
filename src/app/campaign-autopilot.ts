@@ -2,7 +2,7 @@ import { gunStats } from '../content/gun-stats';
 import { baseRole, freeRole, hasGear, pickerRoster, roleDef, ROLES } from '../content/roles';
 import { str } from '../content/strings';
 import { CAMPAIGN_AUTOPILOT as defaults, type AutopilotTuning } from '../content/tuning';
-import type { LaneTruth, RoleId, SoldierId, SpawnOption } from '../contracts/mission';
+import type { RoleId, SoldierId, SpawnOption } from '../contracts/mission';
 import { coveredFrom, createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
 import {
   accessRevision,
@@ -18,7 +18,7 @@ import { buildRecharge, sandbagFits, sandbagRect } from '../sim/entities/sandbag
 import { gunOf } from '../sim/combat/guns';
 import { AutoAimInput } from '../render/input/auto-aim';
 import { hash01 } from '../sim/core/hash';
-import { secondsToTicks } from '../sim/core/time';
+import { secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { distance, type Vec2 } from '../sim/core/vec';
 import { CAPTURE_FULL } from '../sim/entities/capture-point';
 import { mineHidden } from '../sim/entities/mine';
@@ -31,6 +31,16 @@ import {
 } from '../sim/entities/soldier';
 import type { World } from '../sim/state';
 import type { Tape } from '../sim/tape/tape';
+import { strengthOf } from '../sim/ai/tactics';
+import {
+  bestResume,
+  canSave,
+  casualtiesOf,
+  fitAtEnd,
+  type Casualty,
+  type Muster,
+  type ResumeOption,
+} from './autopilot-teamwork';
 import type { WorldView } from '../sim/view';
 import type { MapDef } from '../sim/world/map';
 import { isSegmentWalkable } from '../sim/world/nav';
@@ -113,66 +123,6 @@ export function canArriveAt(map: MapDef, spawnPointId: string, role: RoleId): bo
 
 export function autopilotPerformance(controller: GameController): SoldierPerformance[] {
   return soldierPerformance(controller.performanceFrames());
-}
-
-export function healthyResume(
-  options: readonly SpawnOption[],
-  lanes: readonly LaneTruth[],
-  newestFirst: readonly SoldierId[],
-  stalled: ReadonlySet<SoldierId>,
-  safe: (option: Extract<SpawnOption, { kind: 'resume' }>) => boolean = () => false,
-): SpawnOption | undefined {
-  for (const id of newestFirst) {
-    if (stalled.has(id)) continue;
-    const end = lanes.find((lane) => lane.soldierId === id)?.end;
-    const option = options.find((o) => o.kind === 'resume' && o.soldierId === id);
-    if (option?.kind !== 'resume' || end?.kind !== 'open') continue;
-    if ((end.hp ?? 0) > 0.5 || safe(option)) return option;
-  }
-}
-
-export function clearOfDanger(view: WorldView, soldier: Vec2, limits = defaults): boolean {
-  return (
-    !view.soldiers.some(
-      (other) =>
-        other.alive &&
-        other.role === 'enemy' &&
-        distance(other, soldier) <= limits.safeEnemyDistance,
-    ) &&
-    !view.turrets.some(
-      (turret) => turret.state !== 'destroyed' && distance(turret, soldier) <= turret.range,
-    ) &&
-    !view.mines.some(
-      (mine) =>
-        !mine.hidden && mine.state !== 'detonated' && distance(mine, soldier) <= mine.triggerRadius,
-    ) &&
-    !view.bullets?.some(
-      (bullet) => bullet.hostile && distance(bullet, soldier) <= limits.safeProjectileDistance,
-    ) &&
-    !view.rockets?.some(
-      (rocket) => rocket.hostile && distance(rocket, soldier) <= limits.safeProjectileDistance,
-    ) &&
-    !view.grenades?.some((grenade) => distance(grenade, soldier) <= limits.safeProjectileDistance)
-  );
-}
-
-export function safeResume(
-  tape: Tape,
-  soldierId: SoldierId,
-  tick: number,
-  limits = defaults,
-): boolean {
-  const view = tape.viewAt(tick, tick - secondsToTicks(limits.safeDamageLookbackSeconds));
-  const soldier = view?.soldiers.find((s) => s.id === soldierId && s.alive);
-  return (
-    !!view &&
-    !!soldier &&
-    clearOfDanger(view, soldier, limits) &&
-    !view.events.some(
-      (event) =>
-        (event.kind === 'damaged' || event.kind === 'nearMiss') && event.target === soldierId,
-    )
-  );
 }
 
 function spawnThreat(
@@ -261,7 +211,16 @@ export class CampaignAutopilot {
   private readonly stalled = new Map<SoldierId, number>();
   private deployments = 0;
   private newLives = 0;
-  private freshSinceResume = Infinity;
+  /** Resumes in a row that died quickly for nothing. */
+  private failedResumes = 0;
+  private lastResume?: { id: SoldierId; tick: number; saving: SoldierId[]; started?: true };
+  /** Friends who die in the current truth, for this life to prevent. */
+  casualties: readonly Casualty[] = [];
+  private muster?: Muster;
+  /** The last life ended by joining the muster, so it's still on. */
+  private mustering = false;
+  /** Stepped out for friends once already: next time it fights. */
+  private readonly mustered = new Set<SoldierId>();
   private waveSpawn?: string;
   private lastDecision = '';
   stopped = false;
@@ -288,12 +247,44 @@ export class CampaignAutopilot {
     const recentlyStalled = new Set(
       [...this.stalled].filter(([, until]) => this.deployments < until).map(([id]) => id),
     );
-    const resume = healthyResume(
+    this.reviewResume(controller, limits);
+    if (!this.mustering) this.muster = undefined;
+    this.mustering = false;
+    const muster = this.muster;
+    this.casualties = casualtiesOf(controller.tape, controller.mission.lanes);
+    const speed = controller.tuning.soldier.speed;
+    const endOf = (o: ResumeOption) =>
+      controller.tape.viewAt(o.resumeTick)?.soldiers.find((s) => s.id === o.soldierId);
+    const savedBy = (o: ResumeOption) => {
+      const at = endOf(o);
+      return at
+        ? this.casualties.filter(
+            (c) => c.id !== o.soldierId && canSave(c, at, o.resumeTick, speed, limits),
+          )
+        : [];
+    };
+    /** With friends waiting for company: only someone who can be there about then. */
+    const joins = (o: ResumeOption) => {
+      if (!muster) return true;
+      if (muster.ids.includes(o.soldierId)) return false;
+      const at = endOf(o);
+      const ticks = muster.tick + secondsToTicks(limits.musterSlackSeconds) - o.resumeTick;
+      return (
+        !!at &&
+        ticks > 0 &&
+        distance(at, muster.at) <=
+          limits.musterRadius + (speed * limits.rescueSpeedShare * ticks) / TICKS_PER_SECOND
+      );
+    };
+    const resume = bestResume(
       options,
       controller.mission.lanes,
-      [...controller.mission.soldiers].sort((a, b) => b.ordinal - a.ordinal).map((s) => s.id),
-      recentlyStalled,
-      (o) => safeResume(controller.tape, o.soldierId, o.resumeTick, limits),
+      (o, hp) =>
+        !recentlyStalled.has(o.soldierId) &&
+        joins(o) &&
+        fitAtEnd(controller.tape, o.soldierId, o.resumeTick, hp, limits),
+      (o) => savedBy(o).length > 0,
+      limits,
     );
     const spawns = options
       .filter((o) => o.kind === 'new')
@@ -318,9 +309,19 @@ export class CampaignAutopilot {
               r.threat <= safest + limits.approachThreatMargin,
           )?.entry
         : undefined;
-    const fresh = sameApproach ?? (choices.length ? choices[wave % choices.length] : undefined);
+    const toMuster =
+      muster &&
+      entries
+        .map((entry) => ({
+          entry,
+          at: this.map.spawnPoints.find((p) => p.id === entry.spawnPointId)?.position,
+        }))
+        .filter(({ entry, at }) => at && entry.entryTick < muster.tick)
+        .sort((a, b) => distance(a.at!, muster.at) - distance(b.at!, muster.at))[0]?.entry;
+    const fresh =
+      toMuster ?? sameApproach ?? (choices.length ? choices[wave % choices.length] : undefined);
     const option =
-      (this.freshSinceResume >= limits.freshLivesBetweenResumes ? resume : undefined) ??
+      (this.failedResumes < limits.failedResumesBeforeFresh ? resume : undefined) ??
       fresh ??
       resume;
     if (!option) {
@@ -339,19 +340,53 @@ export class CampaignAutopilot {
         this.map.roles,
       );
       this.newLives++;
-      this.freshSinceResume++;
+      this.failedResumes = 0;
       this.waveSpawn = option.spawnPointId;
       this.lastDecision = `${controller.roleId} at ${option.spawnPointId}, tick ${option.entryTick}`;
     } else {
-      this.freshSinceResume = 0;
-      this.stalled.set(option.soldierId, this.deployments + limits.stalledResumeCooldown);
+      this.lastResume = {
+        id: option.soldierId,
+        tick: option.resumeTick,
+        saving: savedBy(option).map((c) => c.id),
+      };
       this.lastDecision = `resume ${option.soldierId} at tick ${option.resumeTick}`;
     }
     this.deployments++;
     await controller.deploy(option);
   }
 
+  /**
+   * Did the last resume come to nothing: dead at once without a kill or a friend saved, or never
+   * started (history shifted, [D23])? Then not that one for a while.
+   */
+  private reviewResume(controller: GameController, limits: AutopilotTuning): void {
+    const last = this.lastResume;
+    this.lastResume = undefined;
+    if (!last) return;
+    const lanes = controller.mission.lanes;
+    const end = lanes.find((lane) => lane.soldierId === last.id)?.end;
+    const quick =
+      end?.kind === 'death' && end.tick - last.tick < secondsToTicks(limits.quickDeathSeconds);
+    const saved = lanes.some((l) => last.saving.includes(l.soldierId) && l.end.kind !== 'death');
+    const killed = controller
+      .performanceFrames()
+      .some(
+        (f) =>
+          f.tick >= last.tick &&
+          f.view.events.some((e) => e.kind === 'soldierDied' && e.by === last.id),
+      );
+    if (last.started && (!quick || saved || killed)) {
+      this.failedResumes = 0;
+      return;
+    }
+    this.failedResumes++;
+    this.stalled.set(last.id, this.deployments + limits.stalledResumeCooldown);
+  }
+
   attach(run: LiveRun): void {
+    if (this.lastResume?.id === run.liveId) this.lastResume.started = true;
+    // Stepping out ends the life for everyone in the battle, so only when it's playing alone.
+    const alone = !run.deployment && !run.attempt.localLives.length;
     run.drive = this.driver(
       run.attempt.world,
       run.liveId,
@@ -359,6 +394,7 @@ export class CampaignAutopilot {
       (pointer) => {
         run.drivenPointer = pointer;
       },
+      alone,
     );
   }
 
@@ -372,6 +408,27 @@ export class CampaignAutopilot {
     this.deployments++;
     if (mode === 'new') this.newLives++;
     return this.driver(world, id, view);
+  }
+
+  /** Unnoticed, and what it sees is far stronger than it and the friends here (or waiting here). */
+  private outgunned(
+    world: World,
+    soldier: SoldierState,
+    foes: readonly SoldierState[],
+    limits: AutopilotTuning,
+  ): boolean {
+    if (!foes.length || this.mustered.has(soldier.id)) return false;
+    const waiting = this.muster?.ids ?? [];
+    if (waiting.length >= limits.musterMax) return false;
+    if (foes.some((foe) => foe.ai?.targetId)) return false;
+    let ours = strengthOf(world, soldier);
+    for (const other of world.state.soldiers) {
+      if (other === soldier || !other.alive || distance(other, soldier) > limits.musterRadius)
+        continue;
+      if (isOurEligible(other) || waiting.includes(other.id)) ours += strengthOf(world, other);
+    }
+    const theirs = foes.reduce((sum, foe) => sum + strengthOf(world, foe), 0);
+    return theirs >= limits.musterRatio * ours;
   }
 
   /** An Engineer waiting in the open puts sandbags up toward the enemy, then takes its gun back. */
@@ -403,6 +460,7 @@ export class CampaignAutopilot {
     liveId: SoldierId,
     view: () => WorldView,
     pointer?: (point: Vec2 | null) => void,
+    canMuster = false,
   ): () => SoldierInput | null {
     const limits = world.tuning.autopilot ?? defaults;
     const brain = createWaypointDriver();
@@ -439,6 +497,11 @@ export class CampaignAutopilot {
     let assembled = false;
     /** It knew of a foe last tick. */
     let contact = false;
+    let saving: { friend: Casualty; post: Vec2 } | undefined;
+    let nextSaveCheck = 0;
+    /** Last tick there was shooting at it or near it. */
+    let lastShots = -Infinity;
+    let joining = canMuster && !this.mustered.has(liveId) ? this.muster : undefined;
     const flags = (this.map.capturePoints ?? []).map((point) => ({
       ...point,
       kind: 'flag' as const,
@@ -474,6 +537,15 @@ export class CampaignAutopilot {
           ? capture?.stage === 'ours'
           : world.state.objectives.find((o) => o.id === goal?.id)?.destroyed;
       let changed = false;
+      if (
+        world.state.events.some(
+          (event) =>
+            ((event.kind === 'damaged' || event.kind === 'nearMiss') && event.target === liveId) ||
+            (event.kind === 'shotFired' &&
+              distance(soldier, { x: event.fromX, y: event.fromY }) <= limits.musterRadius),
+        )
+      )
+        lastShots = tick;
       if (!goal || goalDone) {
         let pending: NonNullable<typeof goal>[] = flags.filter(
           (point) => world.state.capturePoints.find((c) => c.id === point.id)?.stage !== 'ours',
@@ -524,13 +596,64 @@ export class CampaignAutopilot {
         fallback = posts[postIndex - 1] ?? start;
       }
       previousHp = hp;
-      const post = posts[postIndex];
+      // A friend about to die near enough to help comes before anything but saving itself.
+      if (saving) {
+        const friend = getSoldier(world, saving.friend.id);
+        if (!friend || !isOurEligible(friend) || tick > saving.friend.tick + TICKS_PER_SECOND) {
+          saving = undefined;
+          lastProgress = tick;
+          closest = Infinity;
+        }
+      }
+      if (!saving && tick >= nextSaveCheck) {
+        nextSaveCheck = tick + secondsToTicks(world.tuning.ai.thinkSeconds);
+        const friend = this.casualties.find((c) => {
+          const s = c.id === liveId ? undefined : getSoldier(world, c.id);
+          return (
+            !!s && isOurEligible(s) && canSave(c, soldier, tick, world.tuning.soldier.speed, limits)
+          );
+        });
+        if (friend) {
+          const cover =
+            friend.killer &&
+            !soldier.drive &&
+            findCoverSpot(
+              world,
+              { ...soldier, ...friend.at },
+              friend.killer,
+              limits.rallyCoverSearch,
+            );
+          saving = { friend, post: cover || friend.at };
+        }
+      }
+      // Friends stepped out up ahead to wait for company: join them first.
+      if (
+        joining &&
+        (tick > joining.tick + secondsToTicks(limits.musterSlackSeconds) ||
+          distance(soldier, joining.at) <= limits.formationDistance)
+      )
+        joining = undefined;
+      const meet =
+        saving?.post ??
+        (joining && distance(soldier, joining.at) <= limits.catchUpDistance
+          ? joining.at
+          : undefined);
+      const post = meet ? undefined : posts[postIndex];
       const gunner = baseRole(soldier.roleId) === 'gunner';
       const arrival = gunner ? limits.gunnerRallyArrival : limits.rallyArrival;
       const atPost = !!post && distance(soldier, post) <= arrival;
       const allies = world.state.soldiers.filter(
         (other) => other !== soldier && isOurEligible(other),
       );
+      const toGoal = distance(soldier, goal?.position ?? soldier);
+      const trailing = allies.some((other) => {
+        if (roleDef(other.roleId).ai.anchor) return false;
+        return (
+          distance(soldier, other) <= limits.catchUpDistance &&
+          !!goal &&
+          distance(other, goal.position) > toGoal + limits.formationDistance
+        );
+      });
       const assembledLive = allies.some(
         (other) => other.controllable && distance(other, soldier) <= limits.formationDistance,
       );
@@ -543,6 +666,7 @@ export class CampaignAutopilot {
       const assemblyHold =
         !assembled &&
         !fallback &&
+        !meet &&
         !gunner &&
         !!start &&
         (atPost || distance(soldier, start) >= limits.firstRallySpacing);
@@ -553,11 +677,12 @@ export class CampaignAutopilot {
             isOurEligible(other) &&
             distance(other, post) <= limits.formationDistance,
         );
-        const holdSeconds = gunner
-          ? limits.supportSeconds
-          : company
-            ? limits.rallyWithCompanySeconds
-            : limits.rallySeconds;
+        const holdSeconds =
+          (gunner
+            ? limits.supportSeconds
+            : company
+              ? limits.rallyWithCompanySeconds
+              : limits.rallySeconds) + (trailing ? limits.waitForFriendsSeconds : 0);
         pausedAt ??= tick;
         if (!assemblyHold && tick - pausedAt >= secondsToTicks(holdSeconds)) {
           postIndex++;
@@ -566,7 +691,7 @@ export class CampaignAutopilot {
       } else {
         pausedAt = undefined;
       }
-      const waypoint = fallback ?? posts[postIndex] ?? route?.destination;
+      const waypoint = fallback ?? meet ?? posts[postIndex] ?? route?.destination;
       if (waypoint) {
         if (lastWaypoint !== waypoint) {
           lastWaypoint = waypoint;
@@ -598,12 +723,15 @@ export class CampaignAutopilot {
       }
       // A Shotgunner or Flamethrower does nothing from a rally point: with a foe about, it goes in.
       const closeIn = contact && !fallback && shortRange(soldier);
+      const guarding =
+        !fallback && !!saving && distance(soldier, saving.post) <= limits.rallyArrival;
       const holding =
+        guarding ||
         (assemblyHold && !closeIn) ||
         (!fallback && !closeIn && pausedAt !== undefined) ||
         (!!fallback && distance(soldier, fallback) <= limits.rallyArrival);
       const objective = goal.position;
-      const gap = distance(soldier, objective);
+      const gap = toGoal;
       const catchingUp = allies.some((other) => {
         const separation = distance(soldier, other);
         return (
@@ -612,15 +740,8 @@ export class CampaignAutopilot {
           distance(other, objective) < gap - limits.formationDistance
         );
       });
-      const trailing = allies.some((other) => {
-        if (roleDef(other.roleId).ai.anchor) return false;
-        return (
-          distance(soldier, other) <= limits.catchUpDistance &&
-          distance(other, objective) > gap + limits.formationDistance
-        );
-      });
       const pace =
-        catchingUp || closeIn
+        catchingUp || closeIn || saving
           ? 1
           : trailing
             ? baseRole(soldier.roleId) === 'shield'
@@ -628,11 +749,26 @@ export class CampaignAutopilot {
               : limits.formationLeadPace
             : limits.infantryPace;
       const input = brain(world, soldier, waypoint, {
-        ...(holding ? { face: goal.position } : {}),
+        ...(holding ? { face: (guarding && saving?.friend.killer) || goal.position } : {}),
         fallBack: !!fallback && !holding,
         pace,
       });
       contact = input.aimDistance !== undefined;
+      if (
+        canMuster &&
+        !saving &&
+        !fallback &&
+        !soldier.drive &&
+        tick - lastShots >= secondsToTicks(limits.musterQuietSeconds) &&
+        this.outgunned(world, soldier, brain.sees(), limits)
+      ) {
+        const ids = [...(this.muster?.ids ?? []), liveId];
+        this.muster = { tick, at: { x: soldier.x, y: soldier.y }, ids };
+        this.mustered.add(liveId);
+        this.mustering = true;
+        this.lastDecision += `; stepped out at tick ${tick} for reinforcements (${ids.length})`;
+        return null;
+      }
       const open = !fallback && shouldOpenLever(world, soldier, route?.lever);
       tacticalInput = {
         ...input,

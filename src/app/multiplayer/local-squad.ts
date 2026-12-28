@@ -11,9 +11,8 @@ import {
   autopilotPerformance,
   canArriveAt,
   chooseAutopilotRole,
-  clearOfDanger,
-  safeResume,
 } from '../campaign-autopilot';
+import { casualtiesOf, fitAtEnd, fitToResume } from '../autopilot-teamwork';
 import type { GameController } from '../game';
 import type { PartyDeployment } from './battle';
 import { getSoldier } from '../../sim/sim';
@@ -78,8 +77,13 @@ export class LocalAutopilotSquad {
         )?.end;
         return (
           end?.kind === 'open' &&
-          ((end.hp ?? 0) > 0.5 ||
-            safeResume(controller.tape, option.soldierId, tick, controller.tuning.autopilot))
+          fitAtEnd(
+            controller.tape,
+            option.soldierId,
+            tick,
+            end.hp ?? 0,
+            controller.tuning.autopilot,
+          )
         );
       })
       .sort((a, b) => gap(position(a.soldierId)) - gap(position(b.soldierId)));
@@ -96,6 +100,8 @@ export class LocalAutopilotSquad {
     const owners = new Map<string, CampaignAutopilot>();
     const pending =
       primary.mode === 'new' ? [{ tick, roleId: primary.roleId ?? DEFAULT_ROLE }] : [];
+    const casualties = casualtiesOf(controller.tape, controller.mission.lanes);
+    for (const pilot of this.pilots) pilot.casualties = casualties;
     for (const [index, pilot] of this.pilots.entries()) {
       if (pilot.stopped) continue;
       const resume = resumes.shift();
@@ -184,7 +190,7 @@ export class LocalAutopilotSquad {
           const hp = soldier.hp / soldierMaxHp(world.tuning, soldier.roleId);
           if (
             hp < (rules.minResumeHp ?? 0) ||
-            (hp <= 0.5 && !clearOfDanger(attempt.view(), soldier, world.tuning.autopilot))
+            !fitToResume(attempt.view(), schedule.id, hp, world.tuning.autopilot)
           )
             return [];
           return [{ id: soldier.id, tick: schedule.endTick, gap: distance(player, soldier) }];

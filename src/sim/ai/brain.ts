@@ -125,8 +125,12 @@ export interface AiState {
   behavior: Behavior;
   behaviorSince: Tick;
   targetId: string | null;
-  /** Last place a target was seen (by it or its squad). */
-  lastSeen: { x: number; y: number; tick: Tick } | null;
+  /** Last place a target was seen (by it or its squad), and who it was, if known. */
+  lastSeen: { x: number; y: number; tick: Tick; id?: string } | null;
+  /** ([D299]) The last foe it knew of, seen dead: where, and until when it takes a breather. */
+  felled?: { id: string; x: number; y: number; tick: Tick; until: Tick; cover: Vec2 | null };
+  /** (The autopilot's private memory only) The foes in sight at its last decision. */
+  sees?: readonly SoldierState[];
   /** (Prototype tactics) Who last hit it, and when: squadmates fire back at them. */
   hurtBy?: { id: string; tick: Tick };
   /**
@@ -304,6 +308,7 @@ function stagger(id: string, n: number): number {
 }
 
 interface Perception {
+  visible: readonly SoldierState[];
   target: SoldierState | null;
   targetVisible: boolean;
   /** Where to aim/approach (the target, or its last seen position). */
@@ -539,11 +544,13 @@ function perceive(
       }
     }
     ai.targetId = target.id;
-    ai.lastSeen = { x: target.x, y: target.y, tick };
+    ai.lastSeen = { x: target.x, y: target.y, tick, id: target.id };
     if (reportSighting) shareWithSquad(world, s, ai);
   }
   if (target || !world.tuning.vision.enabled) delete ai.lost;
   else ai.lost = true;
+  // ([D299]) It can see that the foe it was after is dead: nothing to chase any more.
+  if (!target) forgetDead(world, s, ai, sightRange, look);
   // (PHASE21) Seeing opposition raises heat as well.
   noteSeen(world, ai, visible.length);
   // (2026-12, [D199]) Stronger (rushing) with tactics: it follows the trail longer.
@@ -573,7 +580,13 @@ function perceive(
     if (ft.investigate) {
       const spot = investigateSpot(world, s);
       const courage = courageOf(world, s) * (pilot ? limits.tactics.courageScale : 1);
-      if (spot && spot.peak <= courage * ft.investigateCourage) {
+      // ([D299]) The heat a foe it saw die left behind is no reason to go and look.
+      const ghost =
+        !!spot &&
+        !!ai.felled &&
+        tick - ai.felled.tick <= secondsToTicks(t.breather.ghostSeconds) &&
+        distance(spot.at, ai.felled) <= t.breather.ghostRadius;
+      if (spot && !ghost && spot.peak <= courage * ft.investigateCourage) {
         remembered = { x: spot.at.x, y: spot.at.y, tick };
         ai.looking = spot.at;
       }
@@ -604,6 +617,7 @@ function perceive(
   }
 
   return {
+    visible,
     target,
     targetVisible: !!target,
     targetPos: target ? { x: target.x, y: target.y } : remembered,
@@ -611,6 +625,44 @@ function perceive(
     hurt,
     grenade,
   };
+}
+
+/**
+ * ([D299]) The foe it remembers is dead and it can see the body: forget them. If that was the last
+ * one it knew of, it takes a breather (`tuning.ai.breather`): back to cover, reload, heal a bit.
+ * A foe that died out of its sight is still looked for, until it sees the body.
+ */
+function forgetDead(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  sightRange: number,
+  look: number,
+): void {
+  const id = ai.lastSeen?.id;
+  const foe = id ? soldierIndex(world.state.soldiers).get(id) : undefined;
+  if (!foe || foe.alive) return;
+  if (sightZone(world.tuning.vision, s, look, foe, sightRange) === null) return;
+  if (!hasLineOfSight(world, s, foe, 'enemy', s.id)) return;
+  ai.lastSeen = null;
+  ai.targetId = null;
+  if (ai.felled?.id === foe.id) return;
+  const b = world.tuning.ai.breather;
+  const tick = world.state.tick;
+  const hurt = s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId, s.team)) < b.hurtHp;
+  ai.felled = {
+    id: foe.id,
+    x: foe.x,
+    y: foe.y,
+    tick,
+    until: tick + secondsToTicks(hurt ? b.hurtSeconds : b.seconds),
+    cover: s.drive ? null : findCoverSpot(world, s, foe, b.coverRadius),
+  };
+}
+
+/** ([D299]) Taking a breather after the last foe it knew of went down. */
+function resting(ai: AiState, tick: Tick): boolean {
+  return !!ai.felled && tick < ai.felled.until;
 }
 
 /** Squadmates who know less learn where the target was seen. */
@@ -668,6 +720,7 @@ function think(
   const pilotEnabled =
     waypoint !== undefined || !!world.map.squads?.find((q) => q.id === ai.origSquad)?.autopilot;
   const p = perceive(world, s, ai, ours, waypoint === undefined, pilotEnabled);
+  if (waypoint) ai.sees = p.visible;
   const range = weaponRange(world, s);
   const squad = squadOf(world, ai);
   // (PHASE12-d) A patrol's "post" is its whole route, not where it started; (PHASE13) a roaming
@@ -1088,6 +1141,15 @@ function think(
   ) {
     best = 'engage';
   }
+  // ([D299]) The last foe it knew of is down: a breather in cover before moving on.
+  const rest =
+    resting(ai, tick) &&
+    !p.targetPos &&
+    !underFire &&
+    !marching &&
+    !s.drive &&
+    !holdsPost(world, ai, s);
+  if (rest && best !== 'evade' && best !== 'retreat') best = 'hold';
   if (best !== ai.behavior) {
     ai.behavior = best;
     ai.behaviorSince = tick;
@@ -1216,6 +1278,10 @@ function think(
       dest = !cautious && distance(s, ai.home) > arriveRadius(s, 24) ? ai.home : null;
       if (ai.rank) dest = distance(s, ai.rank) > arriveRadius(s, 40) ? ai.rank : null;
       if (waypoint && !p.targetPos && !ai.rank && !underFire) dest = waypoint;
+      if (rest) {
+        const spot = ai.felled!.cover;
+        dest = spot && distance(s, spot) > arriveRadius(s, 16) ? spot : null;
+      }
       break;
   }
   // (2026-12) Out of combat, roaming: hug cover facing the threat and spread out near its waypoint, by
@@ -1394,7 +1460,7 @@ export function createWaypointDriver() {
   let ai: AiState | undefined;
   let goal: Vec2 | undefined;
   let wasFallingBack = false;
-  return (
+  const drive = (
     world: World,
     s: SoldierState,
     waypoint: Vec2,
@@ -1447,6 +1513,11 @@ export function createWaypointDriver() {
       ai.nextThink = tick + Math.max(1, secondsToTicks(world.tuning.ai.thinkSeconds));
     }
     const input = execute(world, s, ai, true);
+    // ([D299]) Resting: it watches the way it's headed, not the body.
+    if (resting(ai, tick) && !ai.lastSeen && !input.fire && !input.move.x && !input.move.y) {
+      const at = face ?? waypoint;
+      return { ...input, aim: Math.atan2(at.y - s.y, at.x - s.x) };
+    }
     if (face && ai.behavior !== 'evade') {
       const idleAim = !ai.targetId && !input.fire;
       const gunner = baseRole(s.roleId) === 'gunner';
@@ -1463,6 +1534,10 @@ export function createWaypointDriver() {
     }
     return input;
   };
+  return Object.assign(drive, {
+    /** The foes in sight at its last decision. */
+    sees: (): readonly SoldierState[] => (ai?.sees ?? []).filter(isEligible),
+  });
 }
 
 /**
@@ -2138,7 +2213,7 @@ function hearHit(
   // A guess never replaces a fresh sighting of the real thing.
   const sighted =
     ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(world.tuning.ai.thinkSeconds * 2);
-  if (!(guessed && sighted)) ai.lastSeen = { x: from.x, y: from.y, tick };
+  if (!(guessed && sighted)) ai.lastSeen = { x: from.x, y: from.y, tick, id: byId };
   if (!ai.awake) ai.awake = true;
   ai.nextThink = Math.min(ai.nextThink, tick + 1);
   if (privateAi) return;
@@ -2976,6 +3051,9 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     aimDistance = distance(s, aimAt);
   } else if (move.x !== 0 || move.y !== 0) {
     aim = clean = Math.atan2(move.y, move.x);
+  } else if (ai.behavior === 'hold' && resting(ai, tick)) {
+    // Watching where that one came from.
+    aim = clean = Math.atan2(ai.felled!.y - s.y, ai.felled!.x - s.x);
   } else if (ai.behavior === 'hold' || ai.behavior === 'roam') {
     aim = clean = ai.homeFacing;
   } else {

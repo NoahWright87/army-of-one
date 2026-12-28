@@ -1103,6 +1103,19 @@ export interface Tuning {
     huntEngineSeconds: number;
     /** ± aim error (radians) on top of the gun's own spread; re-rolled each decision. */
     aimError: number;
+    /**
+     * ([D299]) After the last foe it knew of went down: back to cover (within `coverRadius`) for
+     * `seconds` (`hurtSeconds` under `hurtHp` of its health) to reload and start healing. The
+     * danger that foe left on the team's map (`ghostRadius`, `ghostSeconds`) isn't looked into.
+     */
+    breather: {
+      seconds: number;
+      hurtSeconds: number;
+      hurtHp: number;
+      coverRadius: number;
+      ghostRadius: number;
+      ghostSeconds: number;
+    };
     /** Sticks with a behaviour at least this long unless something urgent comes up. */
     commitSeconds: number;
     /** Looks for cover this far away. */
@@ -2293,6 +2306,14 @@ export const DEFAULT_TUNING: Tuning = {
     sightRange: 600, // TUNE [D137]: past the rifle's 520 again
     turnDegreesPerSecond: 360, // TUNE [D221]: right round in half a second
     memorySeconds: 4, // TUNE
+    breather: {
+      seconds: 2.5, // TUNE [D299]
+      hurtSeconds: 8, // TUNE: past `soldier.regen.delaySeconds`, so it does start healing
+      hurtHp: 0.6, // TUNE
+      coverRadius: meters(5), // TUNE
+      ghostRadius: meters(6), // TUNE
+      ghostSeconds: 20, // TUNE
+    },
     gear: {
       minRange: meters(5.5), // TUNE: out of its own fragments' reach
       friendMargin: meters(1), // TUNE
@@ -2949,7 +2970,30 @@ export const CAMPAIGN_AUTOPILOT = {
   infantryPace: 0.65,
   formationLeadPace: 0.4,
   shieldLeadPace: 0.65,
-  freshLivesBetweenResumes: 2,
+  // [D299] Resume rather than start over: after this many resumes in a row that died within
+  // `quickDeathSeconds` for nothing, one new soldier.
+  failedResumesBeforeFresh: 2,
+  quickDeathSeconds: 8,
+  // The later echo first; saving a friend counts as this many seconds later, full health as this many.
+  resumeRescueSeconds: 15,
+  resumeHealthSeconds: 5,
+  // Health (share) against the danger there: this low, only with no danger near at all; otherwise it
+  // needs this plus `resumeHpPerThreat` per foe its friends there don't make up for.
+  resumeLowHp: 0.2,
+  resumeHpPerThreat: 0.12,
+  resumeHpCap: 0.7,
+  resumeAllySupport: 0.5,
+  // Backing each other up: a friend known to die within `rescueSeconds` that it can get to.
+  rescueSeconds: 20,
+  rescueSpeedShare: 0.6,
+  rescueReach: meters(8),
+  waitForFriendsSeconds: 4,
+  // Unnoticed, facing at least `musterRatio` × our strength: step out and bring another one.
+  musterRatio: 2,
+  musterMax: 3,
+  musterRadius: meters(10),
+  musterQuietSeconds: 2,
+  musterSlackSeconds: 8,
   approachThreatMargin: 1,
   // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
   fallbackHp: 0.25,
