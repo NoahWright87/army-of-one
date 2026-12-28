@@ -61,6 +61,17 @@ export class WorldSpeech {
         this.things.set(e.id, { x: e.x, y: e.y });
         this.layer.say(e.id, strDynamic(e.key), { color: THING_COLOR, keepOnScreen: true });
       }
+      // ([D294]) Your cue to stop the guard with the flare: shown even when it's off the screen.
+      if (e.kind === 'flareDrawn' && !quiet) {
+        const guard = view.soldiers.find((s) => s.id === e.by);
+        if (guard) {
+          this.things.set(`flare:${e.by}`, { x: guard.x, y: guard.y });
+          this.layer.say(`flare:${e.by}`, str('say.flareGun'), {
+            color: THING_COLOR,
+            keepOnScreen: true,
+          });
+        }
+      }
       if (e.kind !== 'emote') continue;
       if (e.emote === 'countdown') {
         this.countdowns.set(e.by, { start: e.tick, beat: -1 });

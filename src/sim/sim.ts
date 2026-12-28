@@ -16,6 +16,8 @@ import { stepDrums } from './entities/drum';
 import { stepRunOver } from './entities/run-over';
 import { spawnSquads, stepAi } from './ai/brain';
 import { alertOf } from './ai/senses';
+import { flareDraw } from './ai/flare-gun';
+import { flareView } from './world/flare';
 import { bridgeRaised, createBridges, stepBridges } from './entities/bridge';
 import {
   CAPTURE_FULL,
@@ -40,7 +42,7 @@ import {
   isEligible,
   movementSolids,
   stepSoldierMovement,
-  soldierMaxHp,
+  fullHp,
   soldierSpeed,
   wallRadiusOf,
   IDLE_INPUT,
@@ -56,7 +58,7 @@ import type { SimEvent } from './events';
 import { emit, type World } from './state';
 import { currentSolids } from './world/blockers';
 import { moveCircle } from './world/collision';
-import { validateMap, type MapDef, type Rect, type SpawnPointId, type SquadDef } from './world/map';
+import { validateMap, type MapDef, type Rect, type SpawnPointId } from './world/map';
 import { createNavGrid } from './world/nav';
 import { legalCaptureArrival } from './world/spawn-points';
 import { separateSoldiers } from './world/separation';
@@ -142,7 +144,8 @@ function arriveSquads(world: World, only?: string): void {
       // (PHASE18) A squad's own `skill.enemyHpScale` (basic training: a fragile ambusher).
       const hpScale = squad.skill?.enemyHpScale;
       if (hpScale !== undefined && squad.team !== 'player') {
-        s.hp = Math.max(1, Math.round((s.hp / world.tuning.ai.enemyHpScale) * hpScale));
+        s.squadHp = hpScale;
+        s.hp = fullHp(world.tuning, s);
       }
       quantizeSoldier(s);
       world.state.soldiers.push(s);
@@ -451,11 +454,12 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
   const windupTotal = Math.max(1, secondsToTicks(tuning.turret.windupSeconds));
   const fire = fireView(world);
-  const ownHp = (map.squads ?? []).filter((q) => q.skill?.enemyHpScale !== undefined);
+  const flares = flareView(world);
   const grenadeFuseTotal = Math.max(1, secondsToTicks(tuning.grenade.fuseSeconds));
   return {
     tick: st.tick,
     smoke: smokeView(world),
+    ...(flares ? { flares } : {}),
     ...(fire ? { fire } : {}),
     sight: worldSight(tuning),
     soldiers: st.soldiers.map((s) => ({
@@ -466,7 +470,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       y: s.y,
       facing: s.facing,
       hp: s.hp,
-      maxHp: viewMaxHp(world, s, ownHp),
+      maxHp: fullHp(tuning, s),
       alive: s.alive,
       visibility: soldierVisibility(world, s),
       ...(s.groundStride ? { groundStride: s.groundStride } : {}),
@@ -491,6 +495,9 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       ...(s.blastRemains ? { blastRemains: s.blastRemains } : {}),
       ...(s.roleId ? { roleId: s.roleId } : {}),
       ...(s.ai && alertOf(world, s, s.ai) ? { alert: alertOf(world, s, s.ai)! } : {}),
+      ...(s.alive && s.ai?.flareGun?.since !== undefined
+        ? { flareDraw: flareDraw(world, s.ai)! }
+        : {}),
       ...(s.drive ? { turret: s.drive.turret } : {}),
       ...(s.alive && s.healTick !== undefined && world.state.tick - s.healTick <= 1
         ? { healing: true }
@@ -677,17 +684,6 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
     events: st.events.slice(),
     missionComplete: st.missionComplete ? { ...st.missionComplete } : null,
   };
-}
-
-/** A squad's own `skill.enemyHpScale` is its members' full health too, for their bars. */
-function viewMaxHp(world: World, s: SoldierState, squads: readonly SquadDef[]): number {
-  const { tuning } = world;
-  const max = soldierMaxHp(tuning, s.roleId, s.team);
-  const own = squads.length
-    ? squads.find((q) => q.id === s.spawnPointId)?.skill?.enemyHpScale
-    : undefined;
-  if (own === undefined || s.team !== 'enemy') return max;
-  return Math.max(1, Math.round((max / tuning.ai.enemyHpScale) * own));
 }
 
 /** ([D272]) Who must die to win, once they're on the map. */

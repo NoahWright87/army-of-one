@@ -162,6 +162,8 @@ export interface SoldierState {
   lastFlashTick?: Tick;
   trenchClimb?: TrenchClimb;
   ladderClimb?: LadderClimb;
+  /** Its squad's own `skill.enemyHpScale`, if it has one (see `fullHp`). */
+  squadHp?: number;
   /** (PHASE16) Last tick this soldier took damage ([D133]: regeneration waits after it). */
   hurtTick?: Tick;
   /** (PHASE24, [D185]) Last tick a Medic's aura healed this soldier (drawn, not used by rules). */
@@ -333,6 +335,19 @@ export function soldierMaxHp(
 ): number {
   const scale = team === 'enemy' ? tuning.ai.enemyHpScale : 1;
   return Math.round(tuning.soldier.maxHp * roleStat(tuning, roleId).hp * scale);
+}
+
+/**
+ * This soldier's own full health: `soldierMaxHp`, or what its squad was given
+ * (`skill.enemyHpScale`). A squad made weak isn't a wounded one: it doesn't flee or heal past it.
+ */
+export function fullHp(
+  tuning: Tuning,
+  s: Pick<SoldierState, 'roleId' | 'team' | 'squadHp'>,
+): number {
+  const max = soldierMaxHp(tuning, s.roleId, s.team);
+  if (s.squadHp === undefined || s.team !== 'enemy') return max;
+  return Math.max(1, Math.round((max / tuning.ai.enemyHpScale) * s.squadHp));
 }
 
 /** (PHASE12-a) Walking speed by role ([D62]: the Bazooka is slower). */

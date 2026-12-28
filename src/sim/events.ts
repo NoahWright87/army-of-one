@@ -190,6 +190,18 @@ export type SimEvent =
   | { kind: 'gateChanged'; tick: Tick; id: string; open: boolean }
   /** ([D272]) A reserve squad has arrived; `vehicles`: with armour. */
   | { kind: 'reinforced'; tick: Tick; id: string; vehicles?: true }
+  /** ([D294]) A guard starts getting its alarm flare out… */
+  | { kind: 'flareDrawn'; tick: Tick; by: SoldierId }
+  /** …and fires it from (x, y), to hang over (atX, atY). */
+  | {
+      kind: 'flareFired';
+      tick: Tick;
+      by: SoldierId;
+      x: number;
+      y: number;
+      atX: number;
+      atY: number;
+    }
   /** ([D292]) Words over a thing on the map: a strings.ts key; `id` is the trigger's. */
   | { kind: 'said'; tick: Tick; id: string; key: string; x: number; y: number }
   | { kind: 'bridgeChanged'; tick: Tick; id: string; state: BridgeState }

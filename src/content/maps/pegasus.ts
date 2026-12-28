@@ -324,6 +324,11 @@ const squad = (
   order: { kind: 'guard' },
   ...extra,
 });
+/** A squad whose first man fires a flare once he spots you ([D294]). */
+const lookout = (...args: Parameters<typeof squad>): SquadDef => {
+  const sq = squad(...args);
+  return { ...sq, members: sq.members.map((m, i) => (i ? m : { ...m, flare: true })) };
+};
 const man = (role: RoleId, col: number, row: number, facing?: number) =>
   [role, at(col, row), facing] as [RoleId, { x: number; y: number }, number?];
 
@@ -363,21 +368,31 @@ const HALF_TRACK = { enemyHpScale: 0.5 };
 const LOOKOUT = { sightRange: 660 }; // TUNE
 
 /**
- * The far bank sleeps too. When a trench by the bridge has fallen (or its flag), the gun crews across
- * the water run to their guns after this many seconds. Until then the near bank is safe.
+ * The far bank sleeps too. Once a guard's flare is up ([D294]), or the bridge's flag is ours, the gun
+ * crews across the water run to their guns after this many seconds. Until then the near bank is safe.
  */
 const TO_THE_GUNS = 3; // TUNE
 const CREWS = [
-  { id: 'west-gun-1', dead: 'near-left', flag: 'cp-canal', from: at(26, 41), gun: WEST_GUNS[0]! },
-  { id: 'west-gun-2', dead: 'near-right', flag: 'cp-canal', from: at(38, 42), gun: WEST_GUNS[1]! },
-  { id: 'horsa-gun', dead: 'river-near', flag: 'cp-horsa', from: at(41, 130), gun: HORSA_GUN },
+  { id: 'west-gun-1', flare: 'look-canal', flag: 'cp-canal', from: at(26, 41), gun: WEST_GUNS[0]! },
+  { id: 'west-gun-2', flare: 'look-canal', flag: 'cp-canal', from: at(38, 42), gun: WEST_GUNS[1]! },
+  { id: 'horsa-gun', flare: 'look-river', flag: 'cp-horsa', from: at(41, 130), gun: HORSA_GUN },
 ];
 
-/** When this part of the garrison is dead, these come running over the bridge. */
+/**
+ * A flare also brings these running over the bridge, `after` seconds later (TUNE). Stop the guard who
+ * has it and they sleep on.
+ */
 const ALARMS = [
-  { id: 'left', dead: 'near-left', dx: -60, row: 37, route: BESIDE(-60).slice(3) },
-  { id: 'right', dead: 'near-right', dx: 60, row: 37, route: BESIDE(60).slice(3) },
-  { id: 'river', dead: 'river-near', dx: 60, row: 132, route: OVER_THE_RIVER(60).slice(1) },
+  { id: 'left', flare: 'look-canal', after: 4, dx: -60, row: 37, route: BESIDE(-60).slice(3) },
+  { id: 'right', flare: 'look-canal', after: 14, dx: 60, row: 37, route: BESIDE(60).slice(3) },
+  {
+    id: 'river',
+    flare: 'look-river',
+    after: 4,
+    dx: 60,
+    row: 132,
+    route: OVER_THE_RIVER(60).slice(1),
+  },
 ];
 
 const call = (id: string, captured: string, delaySeconds: number, who = id): MapTrigger => ({
@@ -446,7 +461,7 @@ const base = scenarioContent(PEGASUS_DOC, 'pegasus', 'map.pegasus.name');
 
 export const MISSION_PEGASUS: MapDef = {
   ...base,
-  rev: 3, // a radio, and flags on the enemy's roads
+  rev: 4, // a radio, flags on the enemy's roads, a flare for each bridge
   economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
@@ -574,19 +589,30 @@ export const MISSION_PEGASUS: MapDef = {
     ...RAIDS.flatMap((s, i) => wave(`raid-${i + 1}`, 'cp-horsa', s, 'raid')),
     roadCut('west'),
     roadCut('east'),
-    ...CREWS.flatMap(({ id, dead, flag }): MapTrigger[] => [
+    ...CREWS.flatMap(({ id, flare, flag }): MapTrigger[] => [
       {
         id: `peg-call-${id}`,
-        when: { squadDead: `peg-sq-${dead}` },
+        when: { flare: `peg-sq-${flare}` },
         reinforce: `peg-sq-${id}`,
         delaySeconds: TO_THE_GUNS,
       },
       call(`${id}-flag`, flag, TO_THE_GUNS, id),
     ]),
-    ...ALARMS.map(({ id, dead }): MapTrigger => ({
+    // Why the far side woke up, said from over there.
+    ...[
+      { side: 'west', flare: 'look-canal', from: 'peg-west-1-front' },
+      { side: 'horsa', flare: 'look-river', from: 'peg-horsa-front' },
+    ].map(({ side, flare, from }): MapTrigger => ({
+      id: `peg-alarm-${side}`,
+      when: { flare: `peg-sq-${flare}` },
+      delaySeconds: 1.5, // TUNE: after "FLARE!"
+      say: { key: 'say.pegasus.gunCrews', from },
+    })),
+    ...ALARMS.map(({ id, flare, after }): MapTrigger => ({
       id: `peg-call-alarm-${id}`,
-      when: { squadDead: `peg-sq-${dead}` },
+      when: { flare: `peg-sq-${flare}` },
       reinforce: `peg-sq-alarm-${id}`,
+      delaySeconds: after,
     })),
   ],
   squads: [
@@ -602,8 +628,8 @@ export const MISSION_PEGASUS: MapDef = {
       skill: DROWSY,
     }),
     squad('near-gun', [['smg', NEAR_GUN]], { hold: true, skill: DROWSY }),
-    // "What was that noise?" A pair from each bridge strolls over to look.
-    squad('look-canal', [man('rifleman', 33, 67), man('rifleman', 34, 68)], {
+    // "What was that noise?" A pair from each bridge strolls over to look; the first has a flare gun.
+    lookout('look-canal', [man('rifleman', 33, 67), man('rifleman', 34, 68)], {
       order: { kind: 'patrol', route: [at(33, 68), at(27, 78)] },
       skill: DROWSY,
     }),
@@ -637,7 +663,7 @@ export const MISSION_PEGASUS: MapDef = {
       { capturePointId: 'cp-horsa', skill: DROWSY },
     ),
     squad('river-gun', [['smg', RIVER_GUN, up]], { hold: true, skill: DROWSY }),
-    squad('look-river', [man('rifleman', 33, 102, up), man('rifleman', 34, 103, up)], {
+    lookout('look-river', [man('rifleman', 33, 102, up), man('rifleman', 34, 103, up)], {
       order: { kind: 'patrol', route: [at(33, 102), at(38, 93)] },
       skill: DROWSY,
     }),
@@ -666,7 +692,7 @@ export const MISSION_PEGASUS: MapDef = {
         hold: true,
       }),
     ),
-    // The ones asleep further off come running, some for each part of the garrison that falls.
+    // The ones asleep further off come running, called by a flare.
     ...ALARMS.map(({ id, dx, row, route }) =>
       squad(
         `alarm-${id}`,

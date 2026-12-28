@@ -45,7 +45,7 @@ import {
   driveOf,
   isEligible,
   isOurEligible,
-  soldierMaxHp,
+  fullHp,
   teamOf,
   type SoldierInput,
   type SoldierState,
@@ -67,6 +67,7 @@ import { footingOf, groundCost } from '../world/ground';
 import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
+import { stepFlareGun, type FlareGun } from './flare-gun';
 import { heatNow, listen, noteSeen, type HeatState } from './senses';
 import {
   bestSpot,
@@ -211,6 +212,8 @@ export interface AiState {
   heard?: { at: Tick; by: string; x: number; y: number; guessed: boolean };
   /** (PHASE21) Suspicion from what it heard and saw; fades. See `senses.ts`. */
   heat?: HeatState;
+  /** ([D294]) It still has its alarm flare. */
+  flareGun?: FlareGun;
   /** ([D220]) It lost sight of its target: it only knows where it last saw it. */
   lost?: true;
   /**
@@ -288,6 +291,7 @@ export function spawnSquads(
         aimErr: 0,
         lastHp: s.hp,
         hurtTick: -9999,
+        ...(m.flare ? { flareGun: {} } : {}),
         // (PHASE13) Everyone starts loitering where they spawned, for a staggered while.
         ...(sq.rally?.length
           ? { loiterUntil: loiterTicks(`E${n}`, 0, roleDef(m.role).ai.roam), roamSpot: null }
@@ -383,7 +387,7 @@ export function stepAi(
       think(world, s, ai, foes);
       ai.nextThink = st.tick + Math.max(1, secondsToTicks(world.tuning.ai.thinkSeconds));
     }
-    out.set(s.id, execute(world, s, ai));
+    out.set(s.id, stepFlareGun(world, s, ai) ?? execute(world, s, ai));
   }
   return out;
 }
@@ -451,13 +455,14 @@ function perceive(
   const tick = world.state.tick;
   const sightRange = sightRangeOf(world, s);
   const { sprintBonus, firingBonus } = world.tuning.concealment;
+  const flareBonus = world.state.flares ? world.tuning.flare.visibilityBonus : 0;
   const vv = world.tuning.concealment.vehicleVisibility;
   const maxVisibility =
     (world.map.raisedGround?.length ? Math.max(1, world.tuning.ladder.visibility) : 1) *
     (ours.some((o) => o.drive) ? Math.max(1, vv.tank, vv.truck) : 1);
   const maxSight2 =
     (sightRange *
-      (maxVisibility + sprintBonus + firingBonus) *
+      (maxVisibility + sprintBonus + firingBonus + flareBonus) *
       weatherSight(world.map.weather, tick) *
       edgeReach(world)) **
     2;
@@ -505,7 +510,7 @@ function perceive(
       for (const a of world.state.soldiers) {
         if (a !== s && a.alive && a.ai?.targetId === o.id && teamOf(a) === side) on++;
       }
-      const hp = o.hp / Math.max(1, soldierMaxHp(world.tuning, o.roleId, o.team));
+      const hp = o.hp / Math.max(1, fullHp(world.tuning, o));
       return (
         distance(o, s) *
         (1 - 0.35 * focus.focus * Math.min(2, on)) *
@@ -688,7 +693,7 @@ function think(
   // (2026-12, [D199]) A chase goes this far from home at most.
   const chaseLeash = tacC ? Math.max(prof.leash * 2, meters(tacC.leashMeters)) : prof.leash * 2;
   const underFire = p.hurt || tick - ai.hurtTick < secondsToTicks(1.5);
-  const hpFrac = s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId, s.team));
+  const hpFrac = s.hp / Math.max(1, fullHp(world.tuning, s));
   const threatD = p.targetPos ? distance(s, p.targetPos) : Infinity;
   // (Prototype) Squad tactics, when on for its side.
   const tac = tacticsOf(world, s);
@@ -2184,10 +2189,7 @@ function squadStrength(world: World, sq: SquadDef): { strength: number; alive: S
   const members = world.state.soldiers.filter((o) => o.ai?.origSquad === sq.id);
   if (members.length === 0) return { strength: 0, alive: [] };
   const alive = members.filter((o) => o.alive);
-  const sum = alive.reduce(
-    (n, o) => n + o.hp / Math.max(1, soldierMaxHp(world.tuning, o.roleId, o.team)),
-    0,
-  );
+  const sum = alive.reduce((n, o) => n + o.hp / Math.max(1, fullHp(world.tuning, o)), 0);
   return { strength: sum / members.length, alive };
 }
 
@@ -2255,7 +2257,7 @@ function checkRegroups(world: World): void {
   for (const s of world.state.soldiers) {
     const ai = s.ai;
     if (!ai || !s.alive || !ai.wounded) continue;
-    if (s.hp < soldierMaxHp(world.tuning, s.roleId, s.team) * t.regroupHp) continue;
+    if (s.hp < fullHp(world.tuning, s) * t.regroupHp) continue;
     let best: { sq: SquadDef; where: Vec2; score: number } | null = null;
     for (const sq of squads) {
       const them = living.get(sq.id);
@@ -3186,7 +3188,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   }
   // (07-e) Sprint ([D49]) away from grenades, on a retreat, or to cover while under fire.
   const underFire = tick - ai.hurtTick < secondsToTicks(1.5);
-  const hpFrac = s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId, s.team));
+  const hpFrac = s.hp / Math.max(1, fullHp(world.tuning, s));
   // (Prototype) A fighting withdrawal: walking back and firing unless badly hurt or blind.
   const runBack = !tac?.hunker || hpFrac < 0.35 || !live;
   // (Prototype) Close-range roles sprint in until they're nearly in reach.

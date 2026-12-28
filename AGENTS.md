@@ -197,6 +197,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `SquadDef.objective` (must die to win), `hold` with `advance` (runs to a gun and digs in), and the `glider`
   arrival. `MapTrigger.say` ([D292])
   puts words over a thing on the map; `MapTrigger.unless` ([D293]) stops waves while a flag is ours.
+  `flare: true` on a squad's member ([D294]) gives it an alarm flare (`src/sim/ai/flare-gun.ts`,
+  `src/sim/world/flare.ts`), which `MapTrigger.when.flare` answers.
   It is a beta: what is missing is in [D273].
   Briefings ([D268]): a mission with an entry in `src/content/briefings.ts` opens with one
   (`src/ui/briefing/`); pictures in `assets/briefing/`, a photo also needs an entry in `credits.ts`

@@ -1605,7 +1605,16 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   the raids do. While you hold one, that side's waves stand still, and the flag tells you so. You don't need
   either to win, but with the tank road yours, only the tanks already on the map still have to die
   ([D291]). Any map can do it (`MapTrigger.unless`).
-
+- **[D294] The alarm flare** (issue #145). At each bridge one guard of the pair that strolls out has a
+  flare gun. When he sees you close by he stops, shouts "Flare gun!" and gets it out: a red ring fills
+  round him. Kill him before it's full and there is no flare. If it goes up it hangs over you for a few
+  seconds and lights the ground for both sides, wakes every enemy in earshot, and calls the gun crews
+  and the reinforcements across the water ("ALARM! To the guns!"). They used to come when a trench
+  fell. Each bridge has its own guard and its own alarm. For other maps: `flare: true` on a squad's
+  member, `when: { flare: <squad> }` on a trigger; numbers in `tuning.flare`. First guesses: [Q91].
+  With it, a squad made weak on purpose (`skill.enemyHpScale`) no longer counts as wounded: such
+  soldiers used to run to the nearest healthy squad (the guards left their bridge within ten seconds)
+  and healed to full health. That goes for Omaha's shaken men and basic training's ambusher too.
 ## Controls and HUD overhaul (owner, 2026-12)
 
 The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
@@ -1859,13 +1868,16 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   twelve tanks dead. (2) The tanks are weak: two rockets each, where a full one takes about seventeen
   head-on. Is a bazooka too weak against tanks everywhere else? (3) While the enemy has a bridge back,
   the clock for its next waves stands still (all missions: `MapTrigger.delaySeconds`). Pause, or start
-  over? (4) The gun crews across the water are asleep at first and run to their guns once a trench
-  falls: with them awake, nine riflemen never got near the canal bridge. (5) The café is a flag you don't
+  over? (4) The gun crews across the water are asleep at first and run to their guns once a flare
+  goes up: with them awake, nine riflemen never got near the canal bridge. (5) The café is a flag you don't
   need: it lets you land behind the tanks. (6) No night look yet, only the fog. (7) The hold is hard: 22 AI soldiers
   with nobody joining them lost the bridge after about three minutes, with 4–5 of the 12 tanks dead.
   (8) Take the tank road before the bridge and no tank ever comes, so both flags win it ([D293]). Fine for
   whoever pulls that off, or should the first pair always come? (9) You can't deploy at a road you took.
   (10) The radio says "canal bridge" and "river bridge", as you see them, not the flags' names.
+  (11) No flare means no reinforcements, but the gun crews still run to their guns once the bridge's flag
+  is ours ([D294]); otherwise the far bank would stay empty. Is that reward big enough? (12) Only seeing
+  you makes a guard fire, not shooting he merely hears.
 - **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
   any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White

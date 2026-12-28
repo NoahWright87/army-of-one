@@ -971,6 +971,25 @@ export interface Tuning {
    * ([D219], [D220]) What a soldier sees: a cone the way it looks, clear in the middle and dim at
    * the edges. The same rules for enemy soldiers and for the player's fog of war.
    */
+  /** ([D294]) The alarm flare a guard fires. Distances in world units. */
+  flare: {
+    /** It gets the flare out for someone it sees this close: near enough for a rifle to stop it. */
+    spotRange: number;
+    /** From then to the shot: the time you have. */
+    drawSeconds: number;
+    /** How far it flies at most, how long it takes to get up there, and burns (rise included). */
+    range: number;
+    riseSeconds: number;
+    burnSeconds: number;
+    /** It goes out over this long. */
+    fadeSeconds: number;
+    lightRadius: number;
+    /** Added to how visible anyone under it is, at full light. */
+    visibilityBonus: number;
+    /** Everyone of its side this close gets this much heat (`senses.heat.wake` wakes them). */
+    wakeRadius: number;
+    wakeHeat: number;
+  };
   vision: {
     /** Off: everyone sees all round, and there is no fog of war. */
     enabled: boolean;
@@ -2237,6 +2256,18 @@ export const DEFAULT_TUNING: Tuning = {
     fragments: 20, // TUNE [D71]: many …
     fragmentRange: 240, // TUNE [D71]: … reaching a lot further …
     fragmentDamage: 18, // TUNE [D71]: … a little damage each, 0 % pierce
+  },
+  flare: {
+    spotRange: meters(12), // TUNE: a rifle reaches 11.8 m
+    drawSeconds: 2.2, // TUNE
+    range: meters(25), // TUNE
+    riseSeconds: 0.7, // TUNE
+    burnSeconds: 9, // TUNE
+    fadeSeconds: 1.5, // TUNE
+    lightRadius: meters(10), // TUNE
+    visibilityBonus: 0.5, // TUNE
+    wakeRadius: meters(60), // TUNE
+    wakeHeat: 0.5, // TUNE: over `heat.wake`, under `heat.investigate`
   },
   vision: {
     enabled: true,

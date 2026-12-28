@@ -39,6 +39,7 @@ const ENTITY_LISTS = Object.keys({
   rockets: 1,
   bullets: 1,
   smoke: 1,
+  flares: 1,
   coverDestroyed: 1,
   builtCover: 1,
   coverArcs: 1,

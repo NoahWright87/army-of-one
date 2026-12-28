@@ -13,7 +13,7 @@ import {
   isEligible,
   isExplosiveDeath,
   isVehicleRole,
-  soldierMaxHp,
+  fullHp,
   type SoldierState,
 } from '../entities/soldier';
 import { laneInfo, vehicleRect } from '../entities/traffic';
@@ -378,7 +378,7 @@ export function stepRegen(world: World): void {
       : hasGear(s.roleId, 'medkit')
         ? r.perSecond * md.ownRegenMultiplier
         : r.perSecond;
-    const max = soldierMaxHp(world.tuning, s.roleId, s.team);
+    const max = fullHp(world.tuning, s);
     if (s.hp < max) {
       s.hp = Math.min(max, s.hp + rate / 60);
       if (healed) s.healTick = tick;

@@ -10,6 +10,8 @@ import { planArrival } from '../../timeline/arrivals';
 import { hasString } from '../../content/strings';
 import { damageSoldier } from '../combat/damage';
 import { hashState } from '../core/hash';
+import type { SimEvent } from '../events';
+import { soldierVisibility } from '../world/concealment';
 import { IDLE_INPUT, type SoldierInput } from '../entities/soldier';
 import type { World } from '../state';
 import { createWorld, getView, spawnSoldier, step } from '../sim';
@@ -39,7 +41,12 @@ const hold = (w: World, seconds: number, ...ids: string[]) => {
   }
 };
 /** The same map with only what comes later on it. */
-const EMPTY: MapDef = { ...MAP, squads: MAP.squads!.filter((s) => s.reserve) };
+const EMPTY: MapDef = {
+  ...MAP,
+  squads: MAP.squads!.filter((s) => s.reserve && !s.id.includes('alarm')),
+  // The crews still come to their guns once a flag falls; there's no guard to fire a flare.
+  triggers: MAP.triggers!.filter((t) => !('flare' in t.when)),
+};
 
 /** Seconds after the canal bridge falls that the `n`th pair of tanks is called. */
 const waveAt = (n: number) =>
@@ -129,16 +136,114 @@ describe('pegasus bridge', () => {
     }
   });
 
-  it('once a trench falls, the gun crew across the canal runs to its gun and sweeps the bank', () => {
+  /** Every wave called and every word said over `seconds`, with `flags` held and nobody fighting. */
+  const listen = (w: World, seconds: number, ...flags: string[]) => {
+    const said: { at: number; key: string }[] = [];
+    const came: { at: number; id: string }[] = [];
+    for (let i = 0; i < seconds * 60; i++) {
+      for (const id of flags) take(w, id);
+      for (const e of step(w, new Map())) {
+        if (e.kind === 'said') said.push({ at: e.tick / 60, key: e.key });
+        if (e.kind === 'reinforced' && /tanks|foot|half|raid/.test(e.id))
+          came.push({ at: e.tick / 60, id: e.id });
+      }
+    }
+    return { said, came };
+  };
+  /** The guard by this bridge who has the flare gun ([D294]). */
+  const guard = (w: World, bridge: 'canal' | 'river' = 'canal') => squadOf(w, `look-${bridge}`)[0]!;
+  /** Someone the guard sees at once; they stand there unhurt until its flare is up. */
+  const raiseAlarm = (w: World, bridge: 'canal' | 'river' = 'canal') => {
+    const g = guard(w, bridge);
+    const down = bridge === 'canal' ? 1 : -1;
+    const id = spawnSoldier(w, bridge, { position: { x: g.x, y: g.y + down * 180 } });
+    const seen: SimEvent[] = [];
+    for (let i = 0; i < 10 * 60 && !w.state.flares; i++) {
+      w.state.soldiers.find((s) => s.id === id)!.hp = 100;
+      seen.push(...step(w, new Map()));
+    }
+    return { id, seen };
+  };
+
+  it('left alone, the guards stay by their bridge, as weak as they were made', () => {
+    const w = createWorld(MAP, T);
+    const before = guard(w).hp;
+    run(w, 30);
+    for (const bridge of ['canal', 'river'] as const) {
+      const start = MAP.squads!.find((s) => s.id === `peg-sq-look-${bridge}`)!.members[0]!.position;
+      const g = guard(w, bridge);
+      expect(Math.abs(g.y - start.y) / cell, bridge).toBeLessThan(14);
+      expect(g.hp).toBe(before);
+    }
+  });
+
+  it('a guard who spots you fires a flare: it hangs over you and lights you up', () => {
+    const w = createWorld(MAP, T);
+    const { id, seen } = raiseAlarm(w);
+    const drawn = seen.find((e) => e.kind === 'flareDrawn')!;
+    const fired = seen.find((e) => e.kind === 'flareFired')!;
+    expect(drawn).toMatchObject({ by: guard(w).id });
+    // Time to stop it.
+    expect((fired.tick - drawn.tick) / 60).toBeCloseTo(T.flare.drawSeconds, 1);
+    const me = w.state.soldiers.find((s) => s.id === id)!;
+    expect(w.state.flares).toHaveLength(1);
+    expect(Math.hypot(w.state.flares![0]!.x - me.x, w.state.flares![0]!.y - me.y)).toBeLessThan(60);
+    me.alive = true; // whatever that second did to them: the dead are in plain sight
+    const before = soldierVisibility(w, me);
+    run(w, 1);
+    me.hp = 100;
+    me.alive = true;
+    expect(soldierVisibility(w, me)).toBeGreaterThan(before + 0.3);
+    // It burns out; nobody fires a second one.
+    run(w, T.flare.burnSeconds);
+    expect(getView(w).flares).toBeUndefined();
+    expect(w.state.flares).toHaveLength(1);
+  });
+
+  it('kill him before he fires and there is no flare; the far side sleeps on', () => {
+    const w = createWorld(MAP, T);
+    const g = guard(w);
+    const id = spawnSoldier(w, 'canal', { position: { x: g.x, y: g.y + 180 } });
+    let drawn = false;
+    for (let i = 0; i < 10 * 60 && !drawn; i++)
+      drawn = step(w, new Map()).some((e) => e.kind === 'flareDrawn');
+    expect(drawn).toBe(true);
+    run(w, 1);
+    expect(getView(w).soldiers.find((s) => s.id === g.id)!.flareDraw).toBeGreaterThan(0.4);
+    // The whole near bank falls, and still nobody comes.
+    for (const s of w.state.soldiers)
+      if (s.team === 'enemy' && s.y > PEGASUS.canal[1] * cell)
+        damageSoldier(w, s, 1e6, id, 'rifle');
+    const { said } = listen(w, 20);
+    expect(w.state.flares).toBeUndefined();
+    expect(said).toEqual([]);
+    for (const q of ['alarm-left', 'alarm-right', 'alarm-river', 'west-gun-1', 'horsa-gun'])
+      expect(squadOf(w, q)).toHaveLength(0);
+  });
+
+  it('each bridge has its own alarm, and the far side says why it is up', () => {
+    const w = createWorld(MAP, T);
+    raiseAlarm(w, 'river');
+    const { said } = listen(w, 6);
+    expect(said.map((s) => s.key)).toEqual(['say.pegasus.gunCrews']);
+    expect(squadOf(w, 'horsa-gun')).toHaveLength(1);
+    expect(squadOf(w, 'alarm-river')).toHaveLength(4);
+    expect(squadOf(w, 'west-gun-1')).toHaveLength(0);
+    expect(squadOf(w, 'alarm-left')).toHaveLength(0);
+  });
+
+  it('once the flare is up, the gun crew across the canal runs to its gun and sweeps the bank', () => {
     const w = createWorld(MAP, T);
     run(w, 4);
     expect(squadOf(w, 'west-gun-1')).toHaveLength(0); // asleep
+    raiseAlarm(w);
     for (const s of w.state.soldiers) damageSoldier(w, s, 1e6, undefined, 'rifle');
-    run(w, 1);
-    for (const s of ['alarm-left', 'alarm-right', 'alarm-river'].flatMap((id) => squadOf(w, id)))
-      damageSoldier(w, s, 1e6, undefined, 'rifle');
-    run(w, 9);
-    // Never twice, though both the trench and the flag call it.
+    for (let i = 0; i < 16; i++) {
+      run(w, 1);
+      for (const s of ['alarm-left', 'alarm-right'].flatMap((id) => squadOf(w, id)))
+        damageSoldier(w, s, 1e6, undefined, 'rifle');
+    }
+    // Never twice, though both the flare and the flag call it.
     take(w, 'cp-canal');
     const at = (y: number) =>
       spawnSoldier(w, 'bridge', { position: { x: 28.5 * cell, y: y * cell } });
@@ -176,8 +281,11 @@ describe('pegasus bridge', () => {
     expect(tanks(w)).toHaveLength(0);
     expect(getView(w).targets).toBeUndefined();
     const before = w.state.soldiers.map((s) => s.id);
-    take(w, 'cp-canal');
-    const events = Array.from({ length: 8 * 60 }, () => step(w, new Map())).flat();
+    // The garrison is still there and wants it back.
+    const events = Array.from({ length: 8 * 60 }, () => {
+      take(w, 'cp-canal');
+      return step(w, new Map());
+    }).flat();
     const came = events.filter((e) => e.kind === 'reinforced');
     expect(came.filter((e) => e.vehicles)).toMatchObject([{ id: 'peg-sq-tanks-1' }]);
     expect(tanks(w)).toHaveLength(2);
@@ -212,12 +320,21 @@ describe('pegasus bridge', () => {
     expect(w.state.capturePoints.find((c) => c.id === 'cp-canal')!.stage).toBe('enemy');
   }, 30_000);
 
-  it('clear the trenches and more of the garrison comes running over the bridge', () => {
+  it('the flare brings more of the garrison running over the bridge, one side after the other', () => {
     const w = createWorld(MAP, T);
     expect(squadOf(w, 'alarm-left')).toHaveLength(0);
-    for (const s of [...squadOf(w, 'near-left'), ...squadOf(w, 'near-right')])
-      damageSoldier(w, s, 1e6, undefined, 'rifle');
-    run(w, 1);
+    const { id } = raiseAlarm(w);
+    damageSoldier(
+      w,
+      w.state.soldiers.find((s) => s.id === id)!,
+      1e6,
+      undefined,
+      'rifle',
+    );
+    run(w, 6);
+    expect(squadOf(w, 'alarm-left')).toHaveLength(4);
+    expect(squadOf(w, 'alarm-right')).toHaveLength(0);
+    run(w, 10);
     const men = ['alarm-left', 'alarm-right'].flatMap((id) => squadOf(w, id));
     expect(men).toHaveLength(8);
     run(w, 25);
@@ -334,20 +451,6 @@ describe('pegasus bridge', () => {
     expect(play()).toBe(play());
   }, 30_000);
 
-  /** Every wave called and every word said over `seconds`, with `flags` held and nobody fighting. */
-  const listen = (w: World, seconds: number, ...flags: string[]) => {
-    const said: { at: number; key: string }[] = [];
-    const came: { at: number; id: string }[] = [];
-    for (let i = 0; i < seconds * 60; i++) {
-      for (const id of flags) take(w, id);
-      for (const e of step(w, new Map())) {
-        if (e.kind === 'said') said.push({ at: e.tick / 60, key: e.key });
-        if (e.kind === 'reinforced' && /tanks|foot|half|raid/.test(e.id))
-          came.push({ at: e.tick / 60, id: e.id });
-      }
-    }
-    return { said, came };
-  };
   const bothBridges = ['cp-canal', 'cp-horsa'];
   /** Nobody arrives to fight, so only the clock matters: the waves come as empty squads. */
   const CLOCK: MapDef = { ...EMPTY, squads: EMPTY.squads!.map((s) => ({ ...s, members: [] })) };

@@ -490,6 +490,17 @@ export function galleryView(tick: Tick): WorldView {
       },
     ],
     // (07-c) Cover arcs around the live soldier: a faint fence east, solid wall north-west.
+    flares: [
+      {
+        id: 'gallery-flare',
+        from: { x: 1080, y: 760 },
+        x: 1180,
+        y: 700,
+        radius: 90,
+        rise: 1,
+        light: 1,
+      },
+    ],
     smoke: [
       { id: 'gallery-smoke', x: 1080, y: 620, radius: 52, density: 0.65, transmission: 0.45 },
     ],

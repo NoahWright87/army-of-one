@@ -14,7 +14,7 @@ about ten minutes.
 | A glider for each bridge; you land between the two waterways | Three gliders were sent to each; five of the six came down close by |
 | It seats 28 | A Horsa carried up to 28 men with their kit |
 | A pair of guards strolls over to see what the noise was | The sentries heard the crash and took it for part of a shot-down bomber |
-| About 50 men, the near ones too sleepy to shoot straight; gun crews and others come running once a trench falls | About 50 men guarded the two bridges, mostly not on alert. A sentry's flare woke the machine guns |
+| About 50 men, the near ones too sleepy to shoot straight; a guard's flare brings gun crews and others running, if he lives to fire it | About 50 men guarded the two bridges, mostly not on alert. A sentry's flare woke the machine guns |
 | A pillbox and trenches, most guns facing east, a field gun nobody mans | A pillbox, machine guns, trenches along the banks, an anti-tank gun in an open pit |
 | Café Gondrée beside the west end, a T-junction beyond it, Bénouville and its church with a sniper in the tower | All there; snipers did use the church tower |
 | Two flags: the canal bridge and the river bridge | Later named Pegasus Bridge and Horsa Bridge. "Ham and Jam" was the signal that both had been taken |
@@ -42,7 +42,7 @@ about ten minutes.
 
 ## Not built yet
 
-It's a beta ([D273]). Real things still to come, see issues #144, #145, #147 and #148: the flare, the 7th Parachute Battalion
+It's a beta ([D273]). Real things still to come, see issues #144, #147 and #148: the 7th Parachute Battalion
 (about 03:00, from the east), the commandos (about midday, from the beach), and the two gunboats on the
 canal (about 09:00; one was hit by a PIAT and ran aground, the other turned back).
 

@@ -1,6 +1,6 @@
 /**
  * (PHASE18) Mission rules (`MapDef.triggers`): when a point is captured, targets are shot down or
- * a squad is wiped out, a gate opens, a reserve squad arrives ([D272]) or something speaks ([D292]). Checked at the end of
+ * a squad is wiped out or fires an alarm flare ([D294]), a gate opens, a reserve squad arrives ([D272]) or something speaks ([D292]). Checked at the end of
  * every tick; each fires once. A replayed life that did the deed does it again, so the gate opens again at the same moment.
  */
 import { emit, type World } from '../state';
@@ -40,6 +40,7 @@ function met(world: World, t: MapTrigger): boolean {
   if ('captured' in w) {
     return isOurs(world, w.captured);
   }
+  if ('flare' in w) return !!st.flares?.some((f) => f.squad === w.flare);
   if ('destroyed' in w) {
     const defs = world.map.objectives ?? [];
     return w.destroyed.every((id) => {

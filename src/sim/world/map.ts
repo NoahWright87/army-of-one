@@ -261,7 +261,8 @@ export type WeatherKind = Weather['kind'];
  */
 export interface SquadDef {
   id: string;
-  members: { role?: RoleId; position: Vec2; facing?: number }[];
+  /** `flare` ([D294]): it fires an alarm flare once it spots someone, unless it's killed first. */
+  members: { role?: RoleId; position: Vec2; facing?: number; flare?: true }[];
   /**
    * ([D272]) `advance`: along the route once, fighting on the way, then it guards the end. It never
    * sleeps on the march, so it comes whoever is near. Keep waypoints under 1000 units apart.
@@ -413,7 +414,9 @@ export interface MapTrigger {
     | { captured: string }
     | { destroyed: readonly string[] }
     /** Every soldier of the squad (or of all these squads) is dead. */
-    | { squadDead: string | readonly string[] };
+    | { squadDead: string | readonly string[] }
+    /** ([D294]) Someone of this squad has fired an alarm flare. */
+    | { flare: string };
   openGate?: string;
   /** ([D272]) The `reserve` squad that arrives. */
   reinforce?: string;
@@ -495,6 +498,12 @@ export function validateMap(map: MapDef): void {
   for (const id of called) {
     if (!(map.squads ?? []).some((q) => q.id === id && q.reserve)) {
       throw new Error(`${map.id}: a trigger calls ${id}, which is not a reserve squad`);
+    }
+  }
+  for (const { id, when } of map.triggers ?? []) {
+    if (!('flare' in when)) continue;
+    if (!map.squads?.some((q) => q.id === when.flare && q.members.some((m) => m.flare))) {
+      throw new Error(`${map.id}: trigger ${id} waits for a flare nobody has`);
     }
   }
   const isPoint = (id: string) => (map.capturePoints ?? []).some((c) => c.id === id);

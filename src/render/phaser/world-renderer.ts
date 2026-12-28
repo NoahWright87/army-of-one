@@ -218,6 +218,11 @@ type MutableVec2 = { x: number; y: number };
 const HEAL_COLOR = 0x7dffa0;
 const HEAL_PLUS_MS = 1400;
 
+/** ([D294]) PLACEHOLDER look: red, like the signal flares of the time. */
+const FLARE_COLOR = 0xff4326; // TUNE
+const FLARE_HEIGHT = 110; // TUNE
+const FLARE_RINGS = 14;
+
 export class WorldRenderer {
   /** (07-c) Cover arcs, grenades and the throw ring, redrawn each frame. */
   private readonly rainGfx?: Phaser.GameObjects.Graphics;
@@ -235,6 +240,7 @@ export class WorldRenderer {
   /** (PHASE26) */
   private readonly fire: FireLayer;
   private readonly smokeGfx: Phaser.GameObjects.Graphics;
+  private readonly flareGfx: Phaser.GameObjects.Graphics;
   private readonly projectileTrails = new ProjectileTrails();
   private readonly projectileTrailGfx: Phaser.GameObjects.Graphics;
   private readonly projectileCoreGfx: Phaser.GameObjects.Graphics;
@@ -439,6 +445,7 @@ export class WorldRenderer {
     this.coverGfx = scene.add.graphics().setDepth(DEPTH.icons);
     this.fire = new FireLayer(scene);
     this.smokeGfx = scene.add.graphics().setDepth(DEPTH.overlays - 1);
+    this.flareGfx = scene.add.graphics().setDepth(DEPTH.fog + 0.5); // it shines through the dark
     if (isRaining(map.weather) || map.weather?.kind === 'snow')
       this.rainGfx = scene.add.graphics().setDepth(DEPTH.overlays - 0.5);
     this.grenadeGfx = scene.add.graphics().setDepth(DEPTH.bridges + 0.5);
@@ -875,6 +882,7 @@ export class WorldRenderer {
     this.drawFog(a);
     this.drawRain(a);
     this.drawSmoke(a);
+    this.drawFlares(a);
     this.fire.render(
       this.cur,
       f.nowMs,
@@ -1611,6 +1619,45 @@ export class WorldRenderer {
     if (light > 0) {
       g.fillStyle(0xd9ebff, light * 0.32);
       for (const rect of outdoors) g.fillRect(rect.x, rect.y, rect.w, rect.h);
+    }
+  }
+
+  /** ([D294]) A guard getting its flare out (a ring that closes), and flares hanging over the field. */
+  private drawFlares(a: number): void {
+    const g = this.flareGfx;
+    g.clear();
+    const zoom = this.scene.cameras.main.zoom || 1;
+    for (const s of this.cur.soldiers) {
+      if (s.flareDraw === undefined || (this.fog && this.isHidden(s.id))) continue;
+      const p = this.soldierRenderPos(s.id, a) ?? s;
+      const r = this.opts.spriteRadius * 1.7;
+      g.lineStyle(4 / zoom, 0x1a0502, 0.7).strokeCircle(p.x, p.y, r);
+      g.lineStyle(4 / zoom, FLARE_COLOR, 1).beginPath();
+      g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + s.flareDraw * Math.PI * 2);
+      g.strokePath();
+    }
+    for (const f of this.cur.flares ?? []) {
+      const x = lerp(f.from.x, f.x, f.rise);
+      // It hangs high: drawn up the screen from what it lights, so it doesn't cover it.
+      const y = lerp(f.from.y, f.y - FLARE_HEIGHT, f.rise);
+      const flicker = 0.9 + 0.1 * Math.sin(this.cur.tick * 0.9);
+      if (f.rise < 1) {
+        const back = Math.max(0, f.rise - 0.35);
+        g.lineStyle(5 / zoom, 0xffd9c0, 0.6).lineBetween(
+          lerp(f.from.x, f.x, back),
+          lerp(f.from.y, f.y - FLARE_HEIGHT, back),
+          x,
+          y,
+        );
+      }
+      for (let k = 1; k <= FLARE_RINGS; k++) {
+        g.fillStyle(FLARE_COLOR, (0.22 / FLARE_RINGS) * f.light * flicker);
+        g.fillCircle(f.x, f.y, (f.radius * k) / FLARE_RINGS);
+      }
+      const size = 7 * Math.max(0.35, f.light) * flicker;
+      g.fillStyle(FLARE_COLOR, 0.35).fillCircle(x, y, size * 3);
+      g.fillStyle(0xff7a4a, 0.8).fillCircle(x, y, size * 1.6);
+      g.fillStyle(0xfff4e0, 1).fillCircle(x, y, size);
     }
   }
 

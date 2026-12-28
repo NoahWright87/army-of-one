@@ -10,6 +10,7 @@ import type { GateEntity } from './entities/gate';
 import type { GrenadeEntity } from './entities/grenade';
 import type { MineEntity } from './entities/mine';
 import type { BuiltCover } from './entities/sandbags';
+import type { Flare } from './world/flare';
 import type { ObjectiveEntity } from './entities/objective';
 import type { SoldierState } from './entities/soldier';
 import type { VehicleEntity } from './entities/traffic';
@@ -60,6 +61,8 @@ export interface WorldState {
   /** (PHASE17) Bullets in flight ([D145]), in firing order (ids rise). Optional. */
   bullets?: BulletEntity[];
   smoke?: SmokeCloud[];
+  /** ([D294]) Alarm flares fired, in order, burnt out ones too. Optional for older snapshots. */
+  flares?: Flare[];
   /** (PHASE26) What's on fire, and the bush already burnt away. Optional. */
   fire?: FireState;
   /** (PHASE26) Burning fuel in the air, in the order it was thrown. Optional. */
