@@ -1,0 +1,1 @@
+var e=`https://noahwright87.github.io/3d-to-2d/soldier.html`;export{e as t};
