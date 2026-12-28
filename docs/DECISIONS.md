@@ -1518,8 +1518,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - Health is weighed against the danger around the echo: at 20 % or less, only with no danger near.
   - Friends stick together and **save each other before pushing on** (leapfrogging): it knows who dies where
     next, goes there and faces the killer.
-  - Unnoticed, and facing a group about twice as strong as the friends there, it **steps out** and brings
-    another soldier nearby first. Once the shooting has started, it fights.
+  - Outgunned 3:1 before the shooting starts, it **steps out** and brings another soldier nearby first.
+    Outgunned 5:1, it steps out even in the middle of a fight. Otherwise, once the shooting has started, it fights.
   - A Shield closes in: up close it blocks more and its pistol reaches. A medkit doesn't stop it from leading.
   - Classes: not the same one over and over (each of the last four lives counts against its class), and
     short guns are picked less on open ground.

@@ -123,8 +123,8 @@ describe('waiting for friends ([D299])', () => {
     position: { x: 900, y: 500 },
     objective: true,
   };
-  /** Foes with their backs turned, well past the first rally stop. */
-  const play = async (foes: number, lives: number) => {
+  /** Foes well past the first rally stop, with their backs turned or (`facing` π) looking our way. */
+  const play = async (foes: number, lives: number, facing = 0, tune = {}) => {
     const map = arena({
       roles: ['rifleman'],
       capturePoints: [exit],
@@ -133,8 +133,8 @@ describe('waiting for friends ([D299])', () => {
           id: 'guards',
           order: { kind: 'guard' },
           members: Array.from({ length: foes }, (_, i) => ({
-            position: { x: 880, y: 380 + i * 40 },
-            facing: 0,
+            position: { x: 880, y: 300 + i * 40 },
+            facing,
           })),
         },
       ],
@@ -144,17 +144,26 @@ describe('waiting for friends ([D299])', () => {
     const bot = new CampaignAutopilot(map, (e) => errors.push(e));
     const h = createHarness({
       map,
-      tuning: withTuning(DEFAULT_TUNING, { senses: { enabled: false } }),
+      tuning: withTuning(DEFAULT_TUNING, {
+        senses: { enabled: false },
+        autopilot: { ...CAMPAIGN_AUTOPILOT, ...tune },
+      }),
       battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
     });
     await h.game.newMission();
-    const outs: { id: string; steppedOut: boolean; tick: number }[] = [];
+    const outs: { id: string; steppedOut: boolean; tick: number; shotAt: boolean }[] = [];
     for (let i = 0; i < lives && h.game.flow.kind === 'respawn'; i++) {
       await bot.deploy(h.game);
       const { run } = h.runs[i]!;
-      while (!run.ended) run.step(IDLE_INPUT);
+      let shotAt = false;
+      while (!run.ended) {
+        run.step(IDLE_INPUT);
+        shotAt ||= run.attempt.world.state.events.some(
+          (e) => (e.kind === 'damaged' || e.kind === 'nearMiss') && e.target === run.liveId,
+        );
+      }
       await h.settle();
-      outs.push({ id: run.liveId, steppedOut: run.steppedOut, tick: run.tick });
+      outs.push({ id: run.liveId, steppedOut: run.steppedOut, tick: run.tick, shotAt });
     }
     expect(errors).toEqual([]);
     return outs;
@@ -166,6 +175,15 @@ describe('waiting for friends ([D299])', () => {
     expect(outs[0]!.tick).toBeLessThan(CAMPAIGN_AUTOPILOT.stalledSeconds * 60);
     expect(outs[1]!.id).not.toBe(outs[0]!.id);
     expect(new Set(outs.map((o) => o.id)).size).toBe(3);
+  });
+
+  it('gets out of a hopeless fight that has already started, but stays in a merely bad one', async () => {
+    // Never on sight alone: only the rule for a fight in progress is left.
+    const underFire = { musterRatio: 1000 };
+    const [hopeless] = await play(10, 1, Math.PI, underFire);
+    expect(hopeless).toMatchObject({ steppedOut: true, shotAt: true });
+    const [bad] = await play(3, 1, Math.PI, underFire);
+    expect(bad).toMatchObject({ steppedOut: false, shotAt: true });
   });
 
   it('fights an even match', async () => {

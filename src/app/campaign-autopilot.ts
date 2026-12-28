@@ -236,7 +236,7 @@ export class CampaignAutopilot {
   /** The last life ended by joining the muster, so it's still on. */
   private mustering = false;
   /** Stepped out for friends once already: next time it fights. */
-  private readonly mustered = new Set<SoldierId>();
+  private readonly mustered = new Map<SoldierId, number>();
   private waveSpawn?: string;
   private lastDecision = '';
   stopped = false;
@@ -428,25 +428,30 @@ export class CampaignAutopilot {
     return this.driver(world, id, view);
   }
 
-  /** Unnoticed, and what it sees is far stronger than it and the friends here (or waiting here). */
-  private outgunned(
+  /**
+   * By guns, not health: how many times stronger the foes are than it and the friends here (or waiting here). 0 when it
+   * may not step out: enough friends wait already, or it did so itself a moment ago.
+   */
+  private odds(
     world: World,
     soldier: SoldierState,
     foes: readonly SoldierState[],
     limits: AutopilotTuning,
-  ): boolean {
-    if (!foes.length || this.mustered.has(soldier.id)) return false;
+  ): number {
+    const last = this.mustered.get(soldier.id);
+    if (last !== undefined && world.state.tick < last + secondsToTicks(limits.musterAgainSeconds))
+      return 0;
     const waiting = this.muster?.ids ?? [];
-    if (waiting.length >= limits.musterMax) return false;
-    if (foes.some((foe) => foe.ai?.targetId)) return false;
-    let ours = strengthOf(world, soldier);
+    if (waiting.length >= limits.musterMax) return 0;
+    let ours = strengthOf(world, soldier, false);
     for (const other of world.state.soldiers) {
       if (other === soldier || !other.alive || distance(other, soldier) > limits.musterRadius)
         continue;
-      if (isOurEligible(other) || waiting.includes(other.id)) ours += strengthOf(world, other);
+      if (isOurEligible(other) || waiting.includes(other.id))
+        ours += strengthOf(world, other, false);
     }
-    const theirs = foes.reduce((sum, foe) => sum + strengthOf(world, foe), 0);
-    return theirs >= limits.musterRatio * ours;
+    const theirs = foes.reduce((sum, foe) => sum + strengthOf(world, foe, false), 0);
+    return theirs / Math.max(0.01, ours);
   }
 
   /** An Engineer waiting in the open puts sandbags up toward the enemy, then takes its gun back. */
@@ -519,6 +524,8 @@ export class CampaignAutopilot {
     let nextSaveCheck = 0;
     /** Last tick there was shooting at it or near it. */
     let lastShots = -Infinity;
+    /** Foes it saw lately, and when: a narrow view never holds a whole crowd at once. */
+    const seen = new Map<SoldierId, number>();
     let joining = canMuster && !this.mustered.has(liveId) ? this.muster : undefined;
     const flags = (this.map.capturePoints ?? []).map((point) => ({
       ...point,
@@ -781,17 +788,24 @@ export class CampaignAutopilot {
         pace,
       });
       contact = input.aimDistance !== undefined;
+      for (const foe of brain.sees()) seen.set(foe.id, tick);
+      const known = world.state.soldiers.filter(
+        (s) =>
+          s.alive &&
+          tick - (seen.get(s.id) ?? -Infinity) <= secondsToTicks(limits.musterMemorySeconds),
+      );
+      const odds = canMuster && known.length ? this.odds(world, soldier, known, limits) : 0;
       if (
         canMuster &&
-        !saving &&
-        !fallback &&
         !soldier.drive &&
-        tick - lastShots >= secondsToTicks(limits.musterQuietSeconds) &&
-        this.outgunned(world, soldier, brain.sees(), limits)
+        odds >=
+          (!saving && !fallback && tick - lastShots >= secondsToTicks(limits.musterQuietSeconds)
+            ? limits.musterRatio
+            : limits.overwhelmedRatio)
       ) {
         const ids = [...(this.muster?.ids ?? []), liveId];
         this.muster = { tick, at: { x: soldier.x, y: soldier.y }, ids };
-        this.mustered.add(liveId);
+        this.mustered.set(liveId, tick);
         this.mustering = true;
         this.lastDecision += `; stepped out at tick ${tick} for reinforcements (${ids.length})`;
         return null;

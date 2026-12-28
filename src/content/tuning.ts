@@ -2997,9 +2997,13 @@ export const CAMPAIGN_AUTOPILOT = {
   rescueSpeedShare: 0.6,
   rescueReach: meters(8),
   waitForFriendsSeconds: 4,
-  // Unnoticed, facing at least `musterRatio` × our strength: step out and bring another one.
-  musterRatio: 2,
-  musterMax: 3,
+  // Facing `musterRatio` × our strength before any shooting, or `overwhelmedRatio` × at any time:
+  // step out and bring another one, up to `musterMax` waiting. Foes seen lately count too.
+  musterRatio: 3,
+  overwhelmedRatio: 5,
+  musterMemorySeconds: 8,
+  musterAgainSeconds: 20,
+  musterMax: 5,
   musterRadius: meters(10),
   musterQuietSeconds: 2,
   musterSlackSeconds: 8,

@@ -98,7 +98,8 @@ head start for one that can still save a friend; `fitToResume` weighs health aga
 `casualtiesOf` reads from the tape who dies where and to whom, and the driver goes there first. A stepped-out
 soldier is frozen (it can't fight or be hurt), so a group waiting for company (`Muster`) only works if its
 members step out at about the same battle time: the next deployment is someone who can be there about then.
-Stepping out ends the battle for everyone in it, so it's off with teammates or in co-op. A resume that dies
+The odds count every foe seen in the last few seconds; a soldier can do it again only `musterAgainSeconds`
+of battle later. Stepping out ends the battle for everyone in it, so it's off with teammates or in co-op. A resume that dies
 at once for nothing, or never starts because history shifted, isn't tried again for a few deployments
 (`stalledResumeCooldown`). The other step-out is the watchdog: 22 s without progress (being shot at counts as progress).
 There is no limit on a life. With every flag ours and the mission not won, the goal becomes `hold`: it guards a
