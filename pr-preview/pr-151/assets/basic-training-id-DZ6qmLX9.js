@@ -1,0 +1,1 @@
+var e=`basic-training`;export{e as t};
