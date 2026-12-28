@@ -59,6 +59,7 @@ import { Coach, firstVisible, type CoachStep } from '../ui/coach/coach';
 import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
 import { loadModule } from './load-module';
+import { countGraphicsReload, graphicsRecovery } from './graphics-recovery';
 import { withRoster } from './loadout-storage';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
@@ -1017,10 +1018,42 @@ runtimeContext(
     game.sound?.stopAll();
   },
 );
+/** What a battle adds to getting over lost graphics. `sharedTime`: others play on (co-op). */
+const onGraphicsLost: { sharedTime?: boolean; save?: () => void; pause?: () => void } = {};
 game.events.once(Phaser.Core.Events.READY, () => {
-  game.canvas.addEventListener('webglcontextlost', () => {
-    reportFatalError(new Error('WebGL graphics context lost. The browser stopped the renderer.'));
+  let cover: HTMLElement | null = null;
+  let slept = false;
+  const recovery = graphicsRecovery({
+    lost: () => {
+      console.warn('[Army of One] graphics lost, waiting for the browser');
+      onGraphicsLost.save?.();
+      slept = game.loop.running && !onGraphicsLost.sharedTime;
+      if (slept) game.loop.sleep();
+      cover = el('div', '', str('loading.graphics'));
+      cover.setAttribute('role', 'status');
+      cover.style.cssText =
+        'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#111418;color:#eee;font:18px system-ui';
+      document.body.append(cover);
+    },
+    restored: () => {
+      cover?.remove();
+      onGraphicsLost.pause?.(); // the player gets their hands back first
+      if (slept) game.loop.wake();
+    },
+    reload: () => {
+      if (onGraphicsLost.sharedTime || !countGraphicsReload(() => sessionStorage, Date.now()))
+        return false;
+      location.reload();
+      return true;
+    },
+    fail: () => {
+      cover?.remove();
+      reportFatalError(new Error('WebGL graphics context lost. The browser stopped the renderer.'));
+    },
   });
+  // Phaser's own events: on "restore" it has already uploaded everything again.
+  game.renderer.on(Phaser.Renderer.Events.LOSE_WEBGL, () => recovery.lost());
+  game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, () => recovery.restored());
 });
 
 // (06-c) Render resolution (`display.renderScale`): the canvas host is sized `scale` × the window
@@ -2127,6 +2160,12 @@ async function startGame(): Promise<void> {
     if (document.visibilityState === 'hidden') controller.saveInProgressNow('hidden');
   });
   window.addEventListener('pagehide', () => controller.saveInProgressNow('hidden'));
+  onGraphicsLost.sharedTime = !!party;
+  onGraphicsLost.save = () => controller.saveInProgressNow('hidden');
+  onGraphicsLost.pause = () => {
+    const piloted = autopilot.active || (campaignPilot && !campaignPilot.stopped);
+    if (!piloted && controller.flow.kind === 'live') pauseUi.onPause?.();
+  };
 
   // Dev tools.
   const tlPanel = DEV ? new TimelineJsonPanel(uiRoot, params.get('debugTimeline') === '1') : null;

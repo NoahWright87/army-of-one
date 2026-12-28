@@ -96,6 +96,7 @@ export const STRINGS = {
   'loading.images': 'Rallying the troops…',
   'loading.level': 'Checking the gear…',
   'loading.progress': 'Loading progress',
+  'loading.graphics': 'Getting the picture back…',
   'error.offline': 'Couldn’t load the game. Check your connection, then refresh.',
   'error.title': 'The game couldn’t start or continue',
   'error.description':

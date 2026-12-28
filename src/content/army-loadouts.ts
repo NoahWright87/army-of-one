@@ -3,13 +3,15 @@
  * that fits the day and does the job. The player's own loadouts are for the other missions.
  * One loadout per class; a first step toward armies (issue #123). The nearest guns we have.
  */
-import { defaultLoadouts, type Loadout, type LoadoutSet } from './loadouts';
+import { defaultLoadouts, parseKit, type Loadout, type LoadoutSet } from './loadouts';
 import { rosterOf } from './roles';
 import type { ClassId, RoleId } from '../contracts/mission';
 
 type Kit = Omit<Loadout, 'classId'>;
 
-function army(kits: Record<ClassId, Kit>): readonly RoleId[] {
+type Kits = Record<ClassId, Kit>;
+
+function army(kits: Kits): readonly RoleId[] {
   const set: LoadoutSet = defaultLoadouts(); // the vehicles as they come
   for (const [classId, kit] of Object.entries(kits) as [ClassId, Kit][]) {
     set[classId] = { classId, ...kit };
@@ -25,7 +27,7 @@ const SNIPER: Kit = {
   gear: ['binoculars', 'boots'],
 };
 
-/** British glider troops, June 1944. */
+/** British glider troops, June 1944. On foot: a glider brings no trucks or tanks ([D298]). */
 export const BRITISH_AIRBORNE: readonly RoleId[] = army({
   infantry: { ...medium, weapon: 'rifle', gear: ['frag', 'bandolier'] }, // Lee-Enfield
   heavy: { ...medium, weapon: 'lmg', gear: ['frag', 'bandolier'] }, // Bren
@@ -33,14 +35,21 @@ export const BRITISH_AIRBORNE: readonly RoleId[] = army({
   engineer: { ...medium, weapon: 'smg', gear: ['sandbags', 'mineDetector'] }, // Sten
   demolitions: { ...medium, weapon: 'bazooka', gear: ['frag', 'bandolier'] }, // PIAT
   recon: SNIPER,
-});
+}).filter((role) => parseKit(role));
 
 /** US infantry and paratroopers on D-Day. */
-export const US_ARMY: readonly RoleId[] = army({
+const US_KITS: Kits = {
   infantry: { ...medium, weapon: 'rifle', gear: ['frag', 'bandolier'] }, // M1 Garand
   heavy: { ...medium, weapon: 'mg', gear: ['frag', 'bandolier'] }, // M1919
   support: { ...medium, weapon: 'carbine', gear: ['medkit', 'bandolier'] }, // M1 carbine
   engineer: { ...medium, weapon: 'carbine', gear: ['sandbags', 'mineDetector'] },
   demolitions: { ...medium, weapon: 'bazooka', gear: ['frag', 'bandolier'] },
   recon: SNIPER,
+};
+export const US_ARMY: readonly RoleId[] = army(US_KITS);
+
+/** Omaha has bunkers and no armour, so a flamethrower there ([D298]). */
+export const US_ARMY_OMAHA: readonly RoleId[] = army({
+  ...US_KITS,
+  demolitions: { ...medium, weapon: 'flamethrower', gear: ['frag', 'boots'] },
 });
