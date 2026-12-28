@@ -1,6 +1,12 @@
 import Phaser from 'phaser';
 import { ASSET_MANIFEST, imageAsset, type ImageKey } from '../../content/assets';
-import { RUBBLE_IMAGES, missingStartupImages, startupImages } from '../assets/startup-assets';
+import {
+  IMAGE_RETRY_WAITS_MS,
+  RUBBLE_IMAGES,
+  missingStartupImages,
+  retryUrl,
+  startupImages,
+} from '../assets/startup-assets';
 import { runtimePhase, watchForStall } from '../../app/runtime-errors';
 import { assetUrl } from '../assets/asset-urls';
 import { IMPACT_SHEET, impactAnimationKey, impactFrames } from '../../content/combat-art';
@@ -18,6 +24,7 @@ import {
 export class PreloadScene extends Phaser.Scene {
   private deadline?: ReturnType<typeof watchForStall>;
   private completed = 0;
+  private retries = 0;
   private readonly failed = new Set<string>();
 
   constructor(
@@ -48,17 +55,35 @@ export class PreloadScene extends Phaser.Scene {
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.deadline?.stop());
     this.onProgress?.(0, this.images.length);
-    for (const key of this.images) {
-      const { sheet } = imageAsset(key);
-      if (sheet) this.load.spritesheet(key, assetUrl(key), sheet);
-      else this.load.image(key, assetUrl(key));
-    }
+    for (const key of this.images) this.request(key, assetUrl(key));
     this.warm?.(this.textures);
   }
 
+  private request(key: ImageKey, url: string): void {
+    const { sheet } = imageAsset(key);
+    if (sheet) this.load.spritesheet(key, url, sheet);
+    else this.load.image(key, url);
+  }
+
+  /**
+   * One failed request must not stop the game. Phaser never retries an HTTP error, and retries a
+   * dropped connection at once, inside the same hiccup: so ask again for what's missing, later.
+   */
   create(): void {
-    this.deadline?.stop();
     const missing = missingStartupImages(this.images, (key) => this.textures.exists(key));
+    const wait = IMAGE_RETRY_WAITS_MS[this.retries];
+    if (missing.length && wait !== undefined) {
+      const attempt = ++this.retries;
+      runtimePhase(`retrying images (${attempt}): ${missing.join(', ')}`);
+      this.deadline?.progress();
+      this.time.delayedCall(wait, () => {
+        for (const key of missing) this.request(key, retryUrl(assetUrl(key), attempt));
+        this.load.once(Phaser.Loader.Events.COMPLETE, () => this.create());
+        this.load.start();
+      });
+      return;
+    }
+    this.deadline?.stop();
     if (missing.length) {
       this.onFailure(
         new Error(
