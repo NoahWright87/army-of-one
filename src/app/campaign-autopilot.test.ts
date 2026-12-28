@@ -476,12 +476,15 @@ describe('the whole roster ([D240])', () => {
   it.each(['road', 'parachute'] as const)('deploys the classes as configured by %s', async (by) => {
     const { h, bot } = await pilotGame(roster, by);
     const picks = new Set<string>();
-    for (let life = 0; life < 24; life++) {
+    // Counted in new soldiers: most turns resume someone ([D299]).
+    let sentNew = 0;
+    for (let life = 0; life < 100 && sentNew < 12; life++) {
       await bot.deploy(h.game);
       picks.add(h.game.roleId);
       const { run } = h.runs.at(-1)!;
       const id = run.liveId;
-      const fresh = run.option.kind === 'new';
+      const fresh = run.option.kind === 'new' && !run.ended;
+      if (fresh) sentNew++;
       // A short life each: what matters is who was sent.
       for (let i = 0; i < 1200 && !run.ended; i++) {
         run.step(IDLE_INPUT);

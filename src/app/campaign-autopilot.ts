@@ -1,7 +1,11 @@
 import { gunStats } from '../content/gun-stats';
 import { baseRole, freeRole, hasGear, pickerRoster, roleDef, ROLES } from '../content/roles';
 import { str } from '../content/strings';
-import { CAMPAIGN_AUTOPILOT as defaults, type AutopilotTuning } from '../content/tuning';
+import {
+  CAMPAIGN_AUTOPILOT as defaults,
+  type AutopilotTuning,
+  type Tuning,
+} from '../content/tuning';
 import type { RoleId, SoldierId, SpawnOption } from '../contracts/mission';
 import { coveredFrom, createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
 import {
@@ -41,6 +45,7 @@ import {
   type Muster,
   type ResumeOption,
 } from './autopilot-teamwork';
+import { openGround, rangeFit, rolesSent } from './autopilot-roles';
 import type { WorldView } from '../sim/view';
 import type { MapDef } from '../sim/world/map';
 import { isSegmentWalkable } from '../sim/world/nav';
@@ -80,6 +85,10 @@ export function chooseAutopilotRole(
   limits = defaults,
   /** (PHASE27) The map's roster: the classes and vehicles as configured. */
   roles: readonly RoleId[] | undefined,
+  /** The ground it will fight on: short guns are for close quarters. */
+  ground?: { map: MapDef; tuning: Tuning },
+  /** Classes already sent, oldest first: it doesn't send the same one over and over. */
+  sent: readonly RoleId[] = [],
 ): RoleId {
   const roster = pickerRoster(roles);
   const choices = (roster.length < ROLES.length ? roster : AUTOPILOT_ROLES).filter(affordable);
@@ -93,6 +102,8 @@ export function chooseAutopilotRole(
     allies.reduce((sum, row) => sum + impact(row), 0) / Math.max(1, allies.length),
   );
   const maxCost = Math.max(1, ...choices.map((role) => roleDef(role).cost));
+  const open = ground && openGround(ground.map, limits.roleOpenGround);
+  const recent = limits.roleRepeatLives > 0 ? sent.slice(-limits.roleRepeatLives) : [];
   const weighted = choices.map((role) => {
     const samples = allies.filter((row) => row.role === role);
     const score =
@@ -105,7 +116,11 @@ export function chooseAutopilotRole(
     const exploration = limits.roleExplorationWeight / (1 + samples.length);
     const savings = Math.min(1, balance / (maxCost * limits.roleSavingsCostMultiple));
     const investment = 1 + (savings * roleDef(role).cost) / maxCost;
-    return { role, weight: (performance + exploration) * investment };
+    const fit = ground ? rangeFit(role, open!, ground.tuning, limits) : 1;
+    // The free class is the standard one: sending it again is no waste.
+    const repeats = roleDef(role).cost > 0 ? recent.filter((r) => r === role).length : 0;
+    const repeat = limits.roleRepeatWeight ** repeats;
+    return { role, weight: (performance + exploration) * investment * fit * repeat };
   });
   let pick = hash01(seed) * weighted.reduce((sum, choice) => sum + choice.weight, 0);
   for (const choice of weighted) {
@@ -204,7 +219,8 @@ function shootMine(world: World, soldier: SoldierState, input: SoldierInput): So
 
 function shortRange(s: SoldierState): boolean {
   const weapon = roleDef(s.roleId).weapon;
-  return weapon === 'shotgun' || weapon === 'flame';
+  // A Shield too: up close it covers more, and its pistol reaches.
+  return weapon === 'shotgun' || weapon === 'flame' || baseRole(s.roleId) === 'shield';
 }
 
 export class CampaignAutopilot {
@@ -338,6 +354,8 @@ export class CampaignAutopilot {
         balanceAt(controller.ledger(), option.entryTick),
         limits,
         this.map.roles,
+        { map: this.map, tuning: controller.tuning },
+        rolesSent(controller.mission.soldiers),
       );
       this.newLives++;
       this.failedResumes = 0;

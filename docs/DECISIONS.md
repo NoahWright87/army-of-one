@@ -1520,6 +1520,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     next, goes there and faces the killer.
   - Unnoticed, and facing a group about twice as strong as the friends there, it **steps out** and brings
     another soldier nearby first. Once the shooting has started, it fights.
+  - A Shield closes in: up close it blocks more and its pistol reaches. A medkit doesn't stop it from leading.
+  - Classes: not the same one over and over (each of the last four lives counts against its class), and
+    short guns are picked less on open ground.
   - Living long is never a reason to step out. With every flag taken and the battle still on, it defends them.
   - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
     to cover, reload and start healing before moving on.

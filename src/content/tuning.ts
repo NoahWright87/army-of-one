@@ -2962,6 +2962,12 @@ export const CAMPAIGN_AUTOPILOT = {
   roleKillCredit: 25,
   roleInteractionCredit: 25,
   roleSavingsCostMultiple: 3,
+  // [D299] Each of the last `roleRepeatLives` soldiers of a class that costs money makes it this much less likely.
+  roleRepeatLives: 4,
+  roleRepeatWeight: 0.3,
+  // A gun that can't reach across the ground here (looked at up to `roleOpenGround`) is picked less.
+  roleOpenGround: meters(12),
+  roleRangePower: 2,
   rallyArrival: meters(1),
   gunnerRallyArrival: meters(0.3),
   rallyCoverSearch: meters(3),

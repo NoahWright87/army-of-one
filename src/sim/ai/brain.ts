@@ -749,8 +749,10 @@ function think(
   const hunker = !!tac?.hunker;
   // Indoors there are no long sight lines to hold: anchors move like everyone else.
   const anchor = hunker && !!prof.anchor && !roofAt(world.map, s);
-  const assault = pilot && !anchor && !hasGear(s.roleId, 'medkit');
-  const shield = assault && baseRole(s.roleId) === 'shield';
+  // A medic doesn't lead the charge; one with a shield does ([D299]).
+  const carriesShield = baseRole(s.roleId) === 'shield';
+  const assault = pilot && !anchor && (carriesShield || !hasGear(s.roleId, 'medkit'));
+  const shield = assault && carriesShield;
   const preferredRange = shield
     ? pilot.shieldPreferredRange
     : prof.preferredRange * (assault ? pilot.preferredRangeScale : 1);

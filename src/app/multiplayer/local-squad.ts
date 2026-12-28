@@ -12,6 +12,7 @@ import {
   canArriveAt,
   chooseAutopilotRole,
 } from '../campaign-autopilot';
+import { rolesSent } from '../autopilot-roles';
 import { casualtiesOf, fitAtEnd, fitToResume } from '../autopilot-teamwork';
 import type { GameController } from '../game';
 import type { PartyDeployment } from './battle';
@@ -120,6 +121,8 @@ export class LocalAutopilotSquad {
           balanceAt(controller.ledger(pending), entryTick),
           controller.tuning.autopilot,
           this.map.roles,
+          { map: this.map, tuning: controller.tuning },
+          rolesSent([...controller.mission.soldiers, ...pending]),
         );
         live = {
           mode: 'new',
@@ -259,6 +262,8 @@ export class LocalAutopilotSquad {
             balanceAt(ledger, spawn.entryTick),
             world.tuning.autopilot,
             this.map.roles,
+            { map: this.map, tuning: world.tuning },
+            rolesSent([...history.soldiers, ...purchases.values()]),
           );
           live = {
             mode: 'new',
