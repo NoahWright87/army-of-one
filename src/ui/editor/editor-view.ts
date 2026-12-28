@@ -236,6 +236,7 @@ const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
   run: '#ffe28a',
   road: '#ffb35c',
   beach: '#7fd3ff',
+  glider: '#c9b8ff',
 };
 
 type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place' | 'line';
@@ -941,7 +942,7 @@ export class EditorView {
         'width',
       ),
     );
-    if (a.kind === 'road' || a.kind === 'beach') {
+    if (a.kind === 'road' || a.kind === 'beach' || a.kind === 'glider') {
       box.append(
         optional('editor.arrival.vehicleGap', a.vehicleGapSeconds, 'vehicleGapSeconds'),
         optional('editor.arrival.disembark', a.disembarkSeconds, 'disembarkSeconds'),

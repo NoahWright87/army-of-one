@@ -13,6 +13,8 @@ export interface FlagIcon {
   progress: number;
   /** ([D255]) A thing to blow up, not a flag to take. */
   destroy?: true;
+  /** ([D272]) ...and it's a vehicle (or a soldier) that has to die. */
+  target?: 'vehicle' | 'soldier';
 }
 
 /** (PHASE17) Flag icons for the objective capture points ([D140]). */
@@ -38,8 +40,25 @@ export function destroyIcons(objectives: readonly ObjectiveView[]): FlagIcon[] {
     .map((o) => ({ state: o.destroyed ? 'ours' : 'theirs', progress: 0, destroy: true }));
 }
 
-const withDestroyIcons = (flags: FlagIcon[], objectives: readonly ObjectiveView[]): FlagIcon[] =>
-  flags.length > 0 ? [...flags, ...destroyIcons(objectives)] : flags;
+/** More targets than this and the dead ones' icons make room: a phone's top row is short. */
+const TARGET_ICONS = 6;
+
+/** ([D272]) Whoever has to die, from the moment they're on the map. */
+export function targetIcons(targets: WorldView['targets'] = []): FlagIcon[] {
+  let extra = targets.length - TARGET_ICONS;
+  const shown = targets.filter((t) => !(t.dead && extra-- > 0));
+  return shown.map((t) => ({
+    state: t.dead ? 'ours' : 'theirs',
+    progress: 0,
+    destroy: true,
+    target: t.vehicle ? 'vehicle' : 'soldier',
+  }));
+}
+
+const withDestroyIcons = (flags: FlagIcon[], view: WorldView): FlagIcon[] =>
+  flags.length > 0
+    ? [...flags, ...destroyIcons(view.objectives), ...targetIcons(view.targets)]
+    : flags;
 
 /** (PHASE17) Enemy soldiers alive, or null if the map never had any ([D140]). */
 export function enemiesLeft(view: WorldView): number | null {
@@ -128,7 +147,7 @@ export function buildHudModel(
     clock: formatBattleTime(view.tick),
     status: soldierStatus(s),
     objective: objectiveText(view.objectives, complete, view.capturePoints),
-    flags: withDestroyIcons(flagIcons(view.capturePoints), view.objectives),
+    flags: withDestroyIcons(flagIcons(view.capturePoints), view),
     enemiesLeft: enemiesLeft(view),
     missionComplete: complete,
     money: money ? formatMoney(money.balance) : null,

@@ -40,8 +40,10 @@ export interface SpawnPointDef {
   arrival?: SpawnArrival;
 }
 
-/** (PHASE25, [D210]) The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat). */
-export type ArrivalKind = 'parachute' | 'run' | 'road' | 'beach';
+/** (PHASE25, [D210]) The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat);
+ * ([D271]) glider: many seats, foot soldiers only, and it stays where it slides to a stop.
+ */
+export type ArrivalKind = 'parachute' | 'run' | 'road' | 'beach' | 'glider';
 
 /** (PHASE25) An entrance's arrival settings. Times in seconds, lengths in world units. */
 export interface SpawnArrival {
@@ -57,6 +59,8 @@ export interface SpawnArrival {
   width?: number;
   /** Gap between new soldiers for parachutes and run-ins. Absent: `tuning.spawn.intervalSeconds`. */
   intervalSeconds?: number;
+  /** ([D270]) No vehicles come this way. */
+  onFoot?: true;
   /** [D211] Gap between rides (trucks, boats, vehicles driving in). */
   vehicleGapSeconds?: number;
   /** [D211] Gap between soldiers getting off one ride. */
@@ -199,6 +203,11 @@ export interface CoverDef {
   lobbed?: number;
   /** ([D255]) How much it takes to break it (default: its material's). */
   hp?: number;
+  /**
+   * ([D270]) Drums only: an engineer's charge. Breaks what a drum breaks, but there's no burning
+   * fuel after it and it's easier on whoever stands by (`tuning.fire.drum.chargeDamage`).
+   */
+  charge?: true;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
   /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
@@ -253,7 +262,17 @@ export type WeatherKind = Weather['kind'];
 export interface SquadDef {
   id: string;
   members: { role?: RoleId; position: Vec2; facing?: number }[];
-  order: { kind: 'guard' } | { kind: 'patrol'; route: Vec2[] };
+  /**
+   * ([D272]) `advance`: along the route once, fighting on the way, then it guards the end. It never
+   * sleeps on the march, so it comes whoever is near. Keep waypoints under 1000 units apart.
+   */
+  order: { kind: 'guard' } | { kind: 'patrol'; route: Vec2[] } | { kind: 'advance'; route: Vec2[] };
+  /**
+   * ([D272]) Not on the map at first: it appears when a trigger calls it (`MapTrigger.reinforce`).
+   */
+  reserve?: true;
+  /** ([D272]) Every member must die for the mission to be won (icons on the HUD once it's here). */
+  objective?: true;
   /** Retreat / regroup point (default: where the squad starts). */
   fallback?: Vec2;
   /** Hold (and retake) this capture point. */
@@ -384,7 +403,7 @@ export interface MapDef {
   triggers?: MapTrigger[];
 }
 
-/** (PHASE18) "When this happens, open that gate." */
+/** (PHASE18) "When this happens, open that gate." ([D272]) Or: "that reserve squad arrives." */
 export interface MapTrigger {
   id: string;
   when:
@@ -392,8 +411,13 @@ export interface MapTrigger {
     | { destroyed: readonly string[] }
     /** Every soldier of the squad (or of all these squads) is dead. */
     | { squadDead: string | readonly string[] };
-  openGate: string;
-  /** Opens this many seconds after the condition is first met (default at once). */
+  openGate?: string;
+  /** ([D272]) The `reserve` squad that arrives. */
+  reinforce?: string;
+  /**
+   * Happens once the condition has held for this many seconds in all (default at once): lose the
+   * flag and the clock pauses, so waves don't pile up behind it.
+   */
   delaySeconds?: number;
 }
 
@@ -448,6 +472,17 @@ export function validateMap(map: MapDef): void {
     if (sp.kind !== 'capture') continue;
     if (!(map.capturePoints ?? []).some((c) => c.id === sp.capturePointId)) {
       throw new Error(`${map.id}: capture spawn ${sp.id} needs a known capturePointId`);
+    }
+  }
+  const called = new Set((map.triggers ?? []).flatMap((t) => t.reinforce ?? []));
+  for (const id of called) {
+    if (!(map.squads ?? []).some((q) => q.id === id && q.reserve)) {
+      throw new Error(`${map.id}: a trigger calls ${id}, which is not a reserve squad`);
+    }
+  }
+  for (const q of map.squads ?? []) {
+    if (q.reserve && !called.has(q.id)) {
+      throw new Error(`${map.id}: nothing calls reserve squad ${q.id}`);
     }
   }
   for (const cp of map.capturePoints ?? []) {
