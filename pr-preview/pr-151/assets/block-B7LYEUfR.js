@@ -1,0 +1,1 @@
+export{g as isArenaDoc}from"./block-CgWgS-lc.js";
