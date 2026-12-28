@@ -1,8 +1,9 @@
 import type { Tuning } from '../../content/tuning';
 import { distance, type Vec2 } from '../core/vec';
 import type { World } from '../state';
-import { dynamicBlockers } from './blockers';
+import { dynamicBlockers, fixedSolids } from './blockers';
 import { circleOverlapsRect } from './collision';
+import { destroyedCoverRects } from './cover';
 import type { Rect } from './map';
 import { simPerf } from '../perf';
 
@@ -11,7 +12,8 @@ import { simPerf } from '../perf';
  * (`wallRadius` circle) centered on it touches no static solid and no active dynamic blocker
  * (closed gate, non-walkable bridge, turret, halted vehicle/wreck, objective).
  *
- * Static cells are computed once. Dynamic blockers are tracked as per-cell counters and synced
+ * Static cells are computed once, and again when cover is destroyed ([D270]: a hole blown in a wall
+ * or in wire is a way through). Dynamic blockers are tracked as per-cell counters and synced
  * incrementally: only blockers that appeared/disappeared since the last sync touch the grid. The
  * grid lives outside `world.state` (it's derived), and syncing from state means a restored
  * snapshot just works.
@@ -23,6 +25,10 @@ export interface NavGrid {
   /** Soldier radius the grid is built for. */
   clearance: number;
   staticBlocked: Uint8Array;
+  /** What `staticBlocked` was made from. */
+  solids: readonly Rect[];
+  /** The world's standing solids at that time (`fixedSolids`: a new list when cover goes). */
+  standing?: readonly Rect[];
   /** Number of active dynamic blockers covering each cell. */
   dynCount: Uint16Array;
   /** Blockers currently applied: id → (rect key, covered cells). */
@@ -44,11 +50,26 @@ export function createNavGrid(
     rows,
     clearance: tuning.soldier.wallRadius,
     staticBlocked: new Uint8Array(cols * rows),
+    solids: staticSolids,
     dynCount: new Uint16Array(cols * rows),
     applied: new Map(),
   };
-  for (const r of staticSolids) for (const c of cellsCovered(nav, r)) nav.staticBlocked[c] = 1;
+  blockStatic(nav, staticSolids);
   return nav;
+}
+
+function blockStatic(nav: NavGrid, solids: readonly Rect[]): void {
+  nav.staticBlocked.fill(0);
+  for (const r of solids) for (const c of cellsCovered(nav, r)) nav.staticBlocked[c] = 1;
+}
+
+/** Opens the cells of cover that's gone (or closes them again: a restored snapshot). */
+function syncStanding(nav: NavGrid, world: World): void {
+  const standing = fixedSolids(world);
+  if ((nav.standing ?? world.solids) === standing) return;
+  nav.standing = standing;
+  const gone = destroyedCoverRects(world);
+  blockStatic(nav, gone.size ? nav.solids.filter((r) => !gone.has(r)) : nav.solids);
 }
 
 /** Cells whose soldier-sized circle overlaps `r`. */
@@ -113,6 +134,7 @@ export function syncNavBlockers(
 /** Brings the world's nav grid up to date with its current state. Cheap when nothing changed. */
 export function syncNav(world: World, vehicle = false): NavGrid {
   const nav = (vehicle && world.vehicleNav) || world.nav;
+  syncStanding(nav, world);
   syncNavBlockers(nav, dynamicBlockers(world));
   return nav;
 }

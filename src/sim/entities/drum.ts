@@ -46,6 +46,8 @@ export function stepDrums(world: World): void {
 function explode(world: World, d: LitDrum): void {
   const dt = world.tuning.fire.drum;
   const by = d.by ?? d.id;
+  const charge = world.map.cover?.find((c) => c.id === d.id)?.charge;
+  const damage = charge ? dt.chargeDamage : dt.blastDamage;
   addSmoke(world, d.id, d, dt.blastRadius);
   const blast: Extract<BlastEvent, { kind: 'drumExploded' }> = {
     kind: 'drumExploded',
@@ -57,11 +59,12 @@ function explode(world: World, d: LitDrum): void {
     radius: dt.blastRadius,
   };
   emit(world, blast);
-  blastSoldiers(world, d, dt.blastRadius, dt.blastDamage, by, (s, amount) =>
+  blastSoldiers(world, d, dt.blastRadius, damage, by, (s, amount) =>
     damageSoldier(world, s, amount, by, 'drum', d),
   );
-  if (scatterCorpses(world, d, dt.blastRadius, dt.blastDamage)) blast.crater = true;
+  if (scatterCorpses(world, d, dt.blastRadius, damage)) blast.crater = true;
   blastCover(world, d, dt.blastRadius, dt.hazardDamage, 'drum', by);
   damageHazards(world, d, dt.blastRadius, dt.hazardDamage, by);
+  if (charge) return;
   pourFire(world, d, { radius: dt.poolRadius, heat: dt.poolHeat, edgeShare: 0.4 }, by);
 }

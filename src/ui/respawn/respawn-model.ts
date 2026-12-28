@@ -537,7 +537,9 @@ export function roleCantArrive(
   if (o?.kind !== 'new') return null;
   const sp = p.map.spawnPoints.find((x) => x.id === o.spawnPointId);
   if (!sp || canArriveAs(sp, roleId)) return null;
-  return arrivalOf(sp).kind === 'parachute' ? 'role.card.noAirdrop' : 'role.card.noLanding';
+  const { kind } = arrivalOf(sp);
+  if (kind === 'glider') return 'role.card.noGlider';
+  return kind === 'parachute' ? 'role.card.noAirdrop' : 'role.card.noLanding';
 }
 
 /** (PHASE14) A role not open in this mission ([D120]). */

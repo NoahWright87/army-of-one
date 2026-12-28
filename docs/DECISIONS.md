@@ -1558,6 +1558,46 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   with nobody in sight. Somebody in sight comes first, so one soldier can draw a bunker's fire off
   another. Nobody there: they're silent.
 
+- **[D268] Historical missions open with a briefing.** (Owner, 2026-12: "telling the player about the
+  goal of the missions similar to how a real soldier would be briefed".) A manila folder: a few short
+  orders on the left, pictures on the right (real photos, the game, an annotated map), several pages,
+  DEPLOY on the last one. Photos must be free for commercial use and are always credited: "Source: …" in
+  the corner, and in the acknowledgements. The maps say what intelligence suspects, never where the
+  enemy really is. First guesses: it shows on every new start, not when you carry on; DEPLOY leads to
+  the usual choice of class and landing spot; co-op skips it (it's on the pause card).
+- **[D269] The skirmish sign asks, like the campaign's.** (Owner, 2026-12: "it should show 'Continue XYZ'
+  if you had one in progress and give options to pick another", with a warning before starting over.)
+  "Continue <mission>" comes first, for the one you played last. Every mission keeps its own run, so
+  picking another loses nothing; picking one that's in progress asks Continue or Start over, and
+  Start over warns first. The missions table in Mission Command does the same. A mission you've won starts fresh. A link with `&new=1` starts over too.
+- **[D270] D-Day is a series, one battle a mission. Omaha Beach first.** (Owner, 2026-12: "Doing it all
+  at once is the bad idea, so let's break it up into sensible chunks.") A mission ends "where it stops
+  being fun": where the real attack slowed and troops regrouped. Agreed: Omaha Beach (boats, wire,
+  trenches up the bluff, the 88s, the road off the beach, the first village), then Brécourt Manor
+  (paratroopers at night, hedgerows, the howitzers), then Pointe du Hoc (Rangers, the cliff), beside
+  Pegasus Bridge. The combined Normandy mission goes once Omaha and Brécourt are both in. Later a
+  campaign map links them: these are the first choices, and winning them unlocks more. What is real
+  about Omaha and what isn't: `docs/history/omaha.md`. First guesses: [Q92].
+- **[D271] Gliders.** A fifth way in: one glider seats 28, so life after life climbs out of the same
+  one. It swoops in over the lead-in, slides to a stop and stays there. Foot soldiers only. The map
+  editor offers it too.
+- **[D272] Enemies can come later.** A squad marked `reserve` isn't on the map until a trigger calls it
+  (a flag taken, something destroyed, a squad dead; with a delay). With an `advance` order it drives
+  its route once, never sleeps and never turns back. A squad marked `objective` has to die to win;
+  each member gets an icon on the HUD when it arrives.
+- **[D273] Pegasus Bridge, a beta.** (Owner, 2026-12: "So we capture one side of the bridge, they roll
+  tanks across to attack us afterwards?? Hell yeah, go for it".) Land by glider at night, take the inner
+  end of both bridges, then hold them against what comes over. After playing, the owner reshaped it:
+  - A glider for each bridge, and the land between shrunk so it's one defence.
+  - The bridges are short, so machine guns fire across the water at each other, "*just barely* in reach".
+  - More tanks than three, "a couple at a time, in intervals": twelve, in pairs. A half-track and
+    raids come from the east.
+  - It's called "Pegasus (beta)" until the rest is in: two timers (paratroopers arrive from the east,
+    then commandos from the west and no more enemies), a flare as the alarm, a radio in the captured
+    camp that gives away what's coming, gunboats on the canal, roads you can take to stop
+    reinforcements, and enemies who retreat off the map at the end (issues #144–#148).
+  What is real and what isn't: `docs/history/pegasus-bridge.md`. First guesses: [Q91].
+
 ## Controls and HUD overhaul (owner, 2026-12)
 
 The owner's gripes: clunky on phones, reloads that interrupt you, throw buttons with no room to
@@ -1807,6 +1847,19 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   beach until they're silenced? (4) The blown culvert is a ford: should an Engineer bridge it?
   (5) The owner dislikes turrets altogether. Breach, missions 4 and 5 and eleven campaign blocks
   still have them. (Owner: later.)
+- **[Q91] Pegasus Bridge: first guesses ([D273]).** (1) To win you need both bridges' flags and all
+  twelve tanks dead. (2) The tanks are weak: two rockets each, where a full one takes about seventeen
+  head-on. Is a bazooka too weak against tanks everywhere else? (3) While the enemy has a bridge back,
+  the clock for its next waves stands still (all missions: `MapTrigger.delaySeconds`). Pause, or start
+  over? (4) The gun crews across the water are asleep at first and run to their guns once a trench
+  falls: with them awake, nine riflemen never got near the canal bridge. (5) The café is a flag you don't
+  need: it lets you land behind the tanks. (6) No night look yet, only the fog. (7) The hold is hard: 22 AI soldiers
+  with nobody joining them lost the bridge after about three minutes, with 4–5 of the 12 tanks dead.
+- **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
+  any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
+  beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White
+  and never clears. (4) Charges are already under the wire, so everyone can open a gap; a class that
+  carries them could come later. (5) Taking the top of the bluff brings five men from the village.
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.

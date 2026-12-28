@@ -22,7 +22,10 @@ import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weap
 import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { meters } from '../content/units';
+import { ridesThatStay } from '../render/recorded-arrivals';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
+import { BriefingScreen } from '../ui/briefing/briefing-screen';
+import { BRIEFINGS } from '../content/briefings';
 import { BattleScene } from '../render/phaser/battle-scene';
 import type { ArenaScene } from '../render/phaser/arena-scene';
 import type { TextLabScene } from '../render/phaser/textlab-scene';
@@ -640,6 +643,13 @@ const options = new PlayerSettingsScreen(
   DEV || buildInfo().preview ? () => panel.toggle(true) : undefined,
 );
 pauseUi.addAction({ label: str('pause.settings'), run: () => options.open() });
+// ([D268]) The orders again.
+const briefing = BRIEFINGS[MISSION.id];
+if (briefing)
+  pauseUi.addAction({
+    label: str('brief.open'),
+    run: () => void new BriefingScreen(uiRoot, briefing, MISSION, { onDeploy: null }),
+  });
 pauseUi.addAction({
   label: str('duo.title'),
   run: () => partyUi.open(),
@@ -1252,8 +1262,14 @@ async function startGame(): Promise<void> {
   /** (PHASE19) Respawn in the battle scene (one continuous view) instead of the respawn screen. */
   const unifiedOn = () =>
     !!party || (settings.getBool(GAME_SETTING_IDS.inWorldRespawn) && !autopilot.active);
+  /** ([D268]) A new go at a historical mission opens with its briefing. */
+  const briefed = (start: () => void) => {
+    if (!briefing || party || autopilot.active || campaignPilot || params.has('stress')) start();
+    else new BriefingScreen(uiRoot, briefing, MISSION, { onDeploy: start });
+  };
   const ui: GameUi = {
-    showTitle: (p) => {
+    showTitle: (shown) => {
+      const p = { ...shown, onNew: () => briefed(shown.onNew) };
       // (PHASE13-d) A campaign battle goes straight in (or carries on where you left it).
       // (PHASE18) So does a skirmish picked in the HQ.
       if (campaignBattle || fromHub || training || scenarioMap || campaignPilot) {
@@ -1640,6 +1656,7 @@ async function startGame(): Promise<void> {
         rate: died !== null ? 0.25 : 0,
         frontier: () => tape.end ?? end,
         snapCamera: openingCamera && died === null,
+        rides: () => ridesThatStay(MISSION, controller.mission.soldiers),
       });
       // A fresh mission opens on the suggested spawn's card: the winning move is one tap away.
       overlay.attach(controls, died === null);
@@ -2220,6 +2237,13 @@ async function startGame(): Promise<void> {
     Object.assign(aoo, { stressMs: gen.ms });
     await controller.adoptMission(gen.state, gen.snapshots);
     return;
+  }
+  // ([D269]) A new go picked in the HQ drops the old one first (only once: a reload carries on).
+  if (fromHub && !training && params.get('new') === '1') {
+    await clearMission(store, MISSION.id);
+    const u = new URL(window.location.href);
+    u.searchParams.delete('new');
+    window.history.replaceState(null, '', u.toString());
   }
   await controller.boot();
   startHiddenCampaign();
