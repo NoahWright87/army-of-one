@@ -96,9 +96,20 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
     return dirty() ? 'dirty' : 'new';
   };
 
+  let draftTimer = 0;
+  const saveDraft = () => {
+    clearTimeout(draftTimer);
+    writeDraft(draft);
+  };
   model.onChange(() => {
     draft = { ...draft, block: model.block };
-    writeDraft(draft);
+    // Saving writes the whole map: wait for a pause, not once per painted tile.
+    clearTimeout(draftTimer);
+    draftTimer = window.setTimeout(saveDraft, 300);
+  });
+  window.addEventListener('pagehide', saveDraft);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveDraft();
   });
   writeDraft(draft);
 
@@ -153,6 +164,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   };
 
   const go = (set: Record<string, string>) => {
+    saveDraft();
     const url = new URL(window.location.href);
     for (const k of ['scene', 'mission', 'open', 'pool', 'arena']) url.searchParams.delete(k);
     for (const [k, v] of Object.entries(set)) url.searchParams.set(k, v);

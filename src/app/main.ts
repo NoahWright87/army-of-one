@@ -58,6 +58,7 @@ import {
   courseOverlay,
 } from './basic-training-overlay';
 import { CourseDirector } from './course';
+import { BOOT_CAMP_ID } from '../content/basic-training-id';
 import { BASIC_TRAINING, BASIC_TRAINING_ID } from '../content/maps/basic-training';
 import { applyGateDelays, applyStation, btStation } from '../content/maps/basic-training-stations';
 import { loadScript } from './sarge-script-store';
@@ -1445,6 +1446,13 @@ async function startGame(): Promise<void> {
         return;
       }
       if (party) showResults(extra, openHub, { playLabel: str('hub.back') });
+      else if (MISSION.id === BOOT_CAMP_ID)
+        // [D269] Graduated: on to the HQ, or once more from the start.
+        showResults(extra, openHub, {
+          title: str('bt.graduated'),
+          playLabel: str('bt.toHq'),
+          onRepeat: onPlayAgain,
+        });
       else showResults(extra, onPlayAgain);
     },
     hideScreens: () => {
@@ -1515,7 +1523,7 @@ async function startGame(): Promise<void> {
   const showResults = (
     r: CompleteResults,
     onPlayAgain: () => void,
-    labels: { title?: string; playLabel?: string; autopilot?: boolean } = {},
+    labels: { title?: string; playLabel?: string; autopilot?: boolean; onRepeat?(): void } = {},
   ) => {
     const m = r.mission;
     const endTick = (m.completed?.tick ?? 0) + 2 * 60;
@@ -1563,6 +1571,14 @@ async function startGame(): Promise<void> {
       },
       {
         ...labels,
+        ...(labels.onRepeat
+          ? {
+              onRepeat: () => {
+                stopReplay();
+                labels.onRepeat?.();
+              },
+            }
+          : {}),
         // (PHASE19, owner 2026-11-21) Share links are hidden until there's a backend.
         ...(SHARE_LINKS
           ? {

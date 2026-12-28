@@ -86,10 +86,12 @@ import {
   rethickened,
   namedStamps,
   propStamp,
+  scaledStamp,
   stampRect,
+  stampScale,
   withLength,
 } from './piece-shapes';
-import { ScenarioGroundCache } from './scenario-ground-cache';
+import { ScenarioGroundCache, grown, union, type CellBounds } from './scenario-ground-cache';
 import { coverTiles, terrainTiles, tileStamp, wallTile } from './scenario-tiles';
 
 /** (PHASE13) Where the open draft stands against My blocks. */
@@ -370,6 +372,10 @@ export class EditorView {
   private paintedConcealment: { block: BlockDef; areas: ConcealmentArea[] } | null = null;
   private framePending = false;
   private sharpDue = false;
+  /** Tiles were painted, or the brush moved: only that bit is drawn again. */
+  private patchDue = false;
+  /** What the last frame showed. */
+  private drawn: { block: BlockDef; brush: CellBounds | null } | null = null;
   /** Something on the map changed (not just where we're looking). */
   private contentDirty = true;
   /** Where the map was in the last sharp frame. */
@@ -506,11 +512,11 @@ export class EditorView {
       const changed = hover?.x !== this.hoverCell?.x || hover?.y !== this.hoverCell?.y;
       this.hoverCell = hover;
       if (this.stroke) this.moveStroke(event);
-      else if (changed && this.tool === 'paint') this.draw();
+      else if (changed && this.tool === 'paint') this.drawPatchSoon();
     };
     this.canvas.onpointerleave = () => {
       this.hoverCell = null;
-      if (this.tool === 'paint') this.draw();
+      if (this.tool === 'paint') this.drawPatchSoon();
     };
     this.canvas.onpointerup = (event) => this.finishStroke(event);
     this.canvas.onlostpointercapture = (event) => this.finishStroke(event, true);
@@ -527,7 +533,8 @@ export class EditorView {
       { passive: false },
     );
     window.addEventListener('keydown', (event) => this.onKey(event));
-    model.onChange(() => this.refresh());
+    // While painting, the panels wait for the end of the stroke.
+    model.onChange(() => (this.painting ? this.drawPatchSoon() : this.refresh()));
     this.refresh();
   }
 
@@ -961,6 +968,26 @@ export class EditorView {
       } else if (shape === 'area') {
         num('editor.prop.width', w, (v) => set([x, y, v, h]));
         num('editor.prop.height', h, (v) => set([x, y, w, v]));
+      } else if (it.kind !== 'station') {
+        const image =
+          'prop' in it && it.prop
+            ? propImage(it.prop)
+            : it.kind === 'prop'
+              ? it.image
+              : 'target_dummy';
+        const cs = scenarioCellSize(m.block);
+        const scale = stampScale(image, it.rect, cs);
+        const resize = (v: number) => {
+          if (v >= 0.25 && v <= 10) set(scaledStamp(image, it.rect, v, cs, this.world));
+          else this.refresh();
+        };
+        num('editor.prop.scale', Math.round(scale * 100) / 100, resize);
+        const sizes = el('div', 'row');
+        sizes.append(
+          this.button('editor.smaller', () => resize(Math.max(0.25, scale / 1.25))),
+          this.button('editor.bigger', () => resize(Math.min(10, scale * 1.25))),
+        );
+        box.append(sizes);
       }
     } else {
       const [x, y] = it.at;
@@ -970,6 +997,7 @@ export class EditorView {
     box.append(at);
     const row = el('div', 'row');
     row.append(
+      this.button('editor.duplicate', () => this.duplicate()),
       this.button('editor.rotate', () => m.rotateSelected()),
       this.button('editor.delete', () => m.deleteSelected()),
     );
@@ -1866,6 +1894,11 @@ export class EditorView {
 
   /** Redraws everything after the model or the tool changed. */
   refresh(): void {
+    this.refreshPanels();
+    this.draw();
+  }
+
+  private refreshPanels(): void {
     const m = this.model;
     const scenario = isScenario(m.block);
     this.docTitle.replaceChildren(
@@ -1898,7 +1931,6 @@ export class EditorView {
     for (const [button, active] of this.tools)
       button.setAttribute('aria-pressed', String(active()));
     this.renderDynamic();
-    this.draw();
   }
 
   private helpText(): string {
@@ -1952,6 +1984,12 @@ export class EditorView {
     this.model.touch();
   }
 
+  private duplicate(): void {
+    if (!this.model.selectedItem) return;
+    if (this.model.duplicateSelected()) this.showStatus();
+    else this.showStatus('editor.duplicateFull');
+  }
+
   private onKey(e: KeyboardEvent): void {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
@@ -1972,6 +2010,8 @@ export class EditorView {
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && m.selected) {
       e.preventDefault();
       m.deleteSelected();
+    } else if (e.key.toLowerCase() === 'd' && !mod && !e.altKey) {
+      if (!this.stroke) this.duplicate();
     } else if (e.key.toLowerCase() === 'r' && !mod) {
       m.rotateSelected();
     } else if (e.key === 'Escape') {
@@ -2129,7 +2169,7 @@ export class EditorView {
       this.hoverCell = null;
       this.canvas.classList.add('panning');
       this.canvas.setPointerCapture(event.pointerId);
-      if (this.tool === 'paint') this.draw(); // without the brush's square
+      if (this.tool === 'paint') this.drawPatchSoon(); // without the brush's square
       return;
     }
     const m = this.model;
@@ -2208,7 +2248,9 @@ export class EditorView {
         m.beginGesture();
         this.stroke = { id: event.pointerId, start: cell, last: cell };
         this.paint(cell, cell);
-        break;
+        this.canvas.setPointerCapture(event.pointerId);
+        this.drawPatchSoon();
+        return;
       }
       case 'draw':
         this.stroke = { id: event.pointerId, start: p, last: p };
@@ -2264,7 +2306,10 @@ export class EditorView {
     if (this.tool === 'paint' || stroke.hold) {
       m.endGesture();
       if (cancel && m.canUndo) m.undo();
-      this.refresh();
+      if (this.tool === 'paint' && !cancel) {
+        this.refreshPanels();
+        this.drawPatchSoon();
+      } else this.refresh();
       return;
     }
     if (this.tool === 'draw' && !cancel) {
@@ -2381,6 +2426,15 @@ export class EditorView {
     this.requestFrame();
   }
 
+  private get painting(): boolean {
+    return this.tool === 'paint' && !!this.stroke && 'start' in this.stroke;
+  }
+
+  private drawPatchSoon(): void {
+    this.patchDue = true;
+    this.requestFrame();
+  }
+
   /** Only the view moved: slide the picture we have, and draw it sharp once the view rests. */
   private moveView(): void {
     clearTimeout(this.settleTimer);
@@ -2395,6 +2449,7 @@ export class EditorView {
     requestAnimationFrame(() => {
       this.framePending = false;
       if (this.contentDirty || this.sharpDue) this.drawFrame();
+      else if (this.patchDue) this.drawPatch();
       else this.slideFrame();
     });
   }
@@ -2452,19 +2507,81 @@ export class EditorView {
     this.overview.fresh = true;
   }
 
+  /** The coarse picture isn't needed until the view moves: made in a quiet moment. */
+  private overviewSoon(): void {
+    this.overview.fresh = false;
+    clearTimeout(this.overviewTimer);
+    this.overviewTimer = window.setTimeout(() => {
+      if (this.stroke) this.overviewSoon();
+      else this.drawOverview();
+    }, OVERVIEW_DELAY_MS);
+  }
+
+  /** The brush's square, if it shows. */
+  private brushCells(): CellBounds | null {
+    if (this.tool !== 'paint' || !this.hoverCell || (this.stroke && 'client' in this.stroke))
+      return null;
+    const { x, y, w, h } = this.brushRect(this.hoverCell);
+    return { left: x, top: y, right: x + w, bottom: y + h };
+  }
+
+  /** Draws only the tiles that changed since the last frame, and where the brush was and is. */
+  private drawPatch(): void {
+    const { drawn, ctx, screen } = this;
+    const { block } = this.model;
+    const old = drawn?.block;
+    const same =
+      old &&
+      !screen.style.transform &&
+      old.items === block.items &&
+      old.groups === block.groups &&
+      old.ground.length === block.ground.length &&
+      old.ground[0]!.length === block.ground[0]!.length &&
+      old.mist === block.mist;
+    if (!same) {
+      this.drawFrame();
+      return;
+    }
+    this.patchDue = false;
+    const brush = this.brushCells();
+    const cells = this.groundCache.changed(old.ground, block.ground);
+    const around = union(drawn.brush, brush);
+    if (old !== block) this.overviewSoon();
+    this.drawn = { block, brush };
+    const all = union(cells, around && grown(around, 1));
+    if (!all) return;
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    const { x, y, size } = this.grid;
+    // Whole pixels, so the patch leaves no seam.
+    const px = Math.floor((x + all.left * size) * dpr);
+    const py = Math.floor((y + all.top * size) * dpr);
+    ctx.save();
+    ctx.resetTransform();
+    ctx.beginPath();
+    ctx.rect(
+      px,
+      py,
+      Math.ceil((x + all.right * size) * dpr) - px,
+      Math.ceil((y + all.bottom * size) * dpr) - py,
+    );
+    ctx.clip();
+    ctx.clearRect(0, 0, screen.width, screen.height);
+    this.drawScene(width, height, dpr, grown(all, 1));
+    this.drawLabels(dpr);
+    ctx.restore();
+  }
+
   private drawFrame(): void {
     const { screen, ctx } = this;
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;
     if (!width || !height) return;
-    if (this.contentDirty) {
-      // Not needed until the view moves: made in a quiet moment, so nothing waits for it.
-      this.overview.fresh = false;
-      clearTimeout(this.overviewTimer);
-      this.overviewTimer = window.setTimeout(() => this.drawOverview(), OVERVIEW_DELAY_MS);
-    }
+    if (this.contentDirty || this.patchDue) this.overviewSoon();
     this.contentDirty = false;
     this.sharpDue = false;
+    this.patchDue = false;
     clearTimeout(this.settleTimer);
     const dpr = window.devicePixelRatio || 1;
     const pixelWidth = Math.round(width * dpr);
@@ -2477,12 +2594,13 @@ export class EditorView {
     this.drawScene(width, height, dpr);
     this.drawLabels(dpr);
     this.sharp = { ...this.grid };
+    this.drawn = { block: this.model.block, brush: this.brushCells() };
     screen.style.transform = '';
     this.overview.canvas.style.visibility = 'hidden';
   }
 
-  /** The map on `ctx` at `grid`. */
-  private drawScene(width: number, height: number, dpr: number): void {
+  /** The map on `ctx` at `grid` (`only`: nothing outside these tiles matters). */
+  private drawScene(width: number, height: number, dpr: number, only?: CellBounds): void {
     const { ctx } = this;
     const m = this.model;
     const block = m.block;
@@ -2495,10 +2613,10 @@ export class EditorView {
     ctx.rect(0, 0, world.x, world.y);
     ctx.clip();
     const { cols, rows } = m;
-    const left = Math.max(0, Math.floor(-x / size));
-    const top = Math.max(0, Math.floor(-y / size));
-    const right = Math.min(cols, Math.ceil((width - x) / size));
-    const bottom = Math.min(rows, Math.ceil((height - y) / size));
+    const left = Math.max(0, only?.left ?? 0, Math.floor(-x / size));
+    const top = Math.max(0, only?.top ?? 0, Math.floor(-y / size));
+    const right = Math.min(cols, only?.right ?? cols, Math.ceil((width - x) / size));
+    const bottom = Math.min(rows, only?.bottom ?? rows, Math.ceil((height - y) / size));
     const view = { left, top, right, bottom };
     this.groundCache.draw(ctx, block.ground, size * dpr, view);
 

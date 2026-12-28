@@ -66,3 +66,9 @@ it back, then it replaces the file above.
 - The editor was slow because every pan or zoom frame drew the whole map again. Now those frames only
   slide pictures with CSS (`slideFrame` in `editor-view.ts`): the last sharp frame over a coarse one of the
   whole map. It's drawn sharp again when the view rests.
+- Painting was slow for the same reason, not because of the blending: each tile drew a 16×16 patch of
+  ground and the whole screen again, rebuilt the side panel and saved the whole map. Now only the tiles
+  near the brush are drawn (`drawPatch`, `ScenarioGroundCache.changed`), the panel waits for the end of
+  the stroke and the draft is saved after a pause.
+- The editor can duplicate a piece (**D**: settings included, one step along) and resize stamps (Size ×).
+- First visits go to this course. Finishing it offers "Report to HQ", with Play again beside it.

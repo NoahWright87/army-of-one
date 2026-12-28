@@ -20,6 +20,7 @@ const startup = watchStartup();
 const params = new URLSearchParams(window.location.search);
 
 async function boot(): Promise<void> {
+  if (params.has('mission')) firstVisitTraining(new URL(location.href), () => window.localStorage);
   showLoading(str('loading.orders'), 'boot', 10);
   const campaignBattle = params.get('from') === 'campaign' && !campaignFrame();
   const landing =

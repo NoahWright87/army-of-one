@@ -386,6 +386,63 @@ export class EditorModel {
     return it;
   }
 
+  /**
+   * A copy of the selected thing, all its settings included, one step along from it (east, or
+   * whichever way is free and on the map), and selected: do it again and you get a row.
+   * Null: nothing selected, nowhere to put it, or a scenario's one starting spawn.
+   */
+  duplicateSelected(): BlockItem | null {
+    const it = this.selectedItem;
+    if (!it || (it.kind === 'spawn' && this.block.kind === 'scenario')) return null;
+    const [x, y, w, h] = isRectItem(it) ? it.rect : [...it.at, 0, 0];
+    const taken = (nx: number, ny: number) =>
+      this.block.items.some((o) => {
+        if (o.kind !== it.kind) return false;
+        const [ox, oy] = isRectItem(o) ? o.rect : o.at;
+        return Math.abs(ox - nx) < 0.01 && Math.abs(oy - ny) < 0.01;
+      });
+    // Whole half tiles, so copies line up with everything else.
+    const step = (size: number) => Math.max(SNAP, Math.ceil(size / SNAP - 1e-6) * SNAP) || 1;
+    const dx = isRectItem(it) ? step(w) : 1;
+    const dy = isRectItem(it) ? step(h) : 1;
+    const ways = [
+      [dx, 0],
+      [0, dy],
+      [-dx, 0],
+      [0, -dy],
+    ] as const;
+    for (const [sx, sy] of ways) {
+      for (let n = 1; ; n++) {
+        const nx = x + sx * n;
+        const ny = y + sy * n;
+        const inside = isRectItem(it)
+          ? nx >= 0 && ny >= 0 && nx + w <= this.cols + 1e-8 && ny + h <= this.rows + 1e-8
+          : nx >= 0 && ny >= 0 && nx < this.cols && ny < this.rows;
+        if (!inside) break;
+        if (taken(nx, ny)) continue;
+        const by = ([px, py]: CellPoint): CellPoint => [px + sx * n, py + sy * n];
+        const copy = { ...it, id: this.copyId(it.id) } as BlockItem;
+        if (isRectItem(copy)) copy.rect = [nx, ny, w, h];
+        else copy.at = [nx, ny];
+        // Places it points at come along.
+        if (copy.kind === 'cue' && copy.stand) copy.stand = by(copy.stand);
+        if (copy.kind === 'npc' && copy.to) copy.to = by(copy.to);
+        if ((copy.kind === 'entrance' || copy.kind === 'spawn') && copy.arrival?.line)
+          copy.arrival = { ...copy.arrival, line: copy.arrival.line.map(by) };
+        this.selected = copy.id;
+        this.edit({ ...this.block, items: [...this.block.items, copy] });
+        return copy;
+      }
+    }
+    return null;
+  }
+
+  /** `t-near` → `t-near-2`, `target-3` → the next free `target-n`. */
+  private copyId(id: string): string {
+    const base = id.replace(/-\d+$/, '');
+    for (let n = 2; ; n++) if (!this.item(`${base}-${n}`)) return `${base}-${n}`;
+  }
+
   /** Deletes one thing by id. */
   deleteItem(id: string): void {
     if (this.selected === id) this.selected = null;

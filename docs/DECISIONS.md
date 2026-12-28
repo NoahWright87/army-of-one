@@ -2249,9 +2249,9 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q84] The Heavy's starter gear is now a Molotov, not a frag grenade (boot camp, [D269]).** The
   course needs a Molotov and may only use starter gear, so the Heavy's default changed everywhere,
   campaign included. Is that right, or should another class carry it?
-- **[Q85] When does the new course replace the old basic training?** The HQ's training sign opens the
-  new one (owner, 2026-12). First-time visitors still get the old one until the owner has tweaked
-  this, and the HQ board still pictures the old map (the new one doesn't fit its slot).
+- **[Q85] When does the new course replace the old basic training?** Answered (owner, 2026-12): now. The
+  HQ's training sign and a player's first visit open the new one. Still open: the HQ board pictures the
+  old map (the new one doesn't fit its slot).
 - **[Q86] "Bunker" targets (boot camp).** A target can have armor, so bullets barely scratch it and
   explosives don't care. Only the course uses it. Should campaign levels have them?
 - **[Q87] Must the last house be burned?** Fire opens its boarded front, but a machine gun alone also

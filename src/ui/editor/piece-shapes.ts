@@ -117,6 +117,32 @@ export function stampRect(image: ImageKey, at: Vec2, cellSize: number, world: Ve
   ];
 }
 
+/** How big a stamp is next to its usual size (1 = as stamped), whichever way it's turned. */
+export function stampScale(image: ImageKey, rect: CellRect, cellSize: number): number {
+  const { w, h } = stampSize(image, cellSize);
+  return Math.max(rect[2], rect[3]) / Math.max(w, h);
+}
+
+/** A stamp at `scale` × its usual size: same centre and proportions, pushed back onto the map. */
+export function scaledStamp(
+  image: ImageKey,
+  rect: CellRect,
+  scale: number,
+  cellSize: number,
+  world: Vec2,
+): CellRect {
+  const k = scale / stampScale(image, rect, cellSize);
+  const round = (v: number) => Math.round(v * 1000) / 1000;
+  const w = round(rect[2] * k);
+  const h = round(rect[3] * k);
+  return [
+    round(clamp(rect[0] + rect[2] / 2 - w / 2, 0, Math.max(0, world.x - w))),
+    round(clamp(rect[1] + rect[3] / 2 - h / 2, 0, Math.max(0, world.y - h))),
+    w,
+    h,
+  ];
+}
+
 /** A line piece with a new length (tiles), keeping its start, direction and thickness. */
 export function withLength(rect: CellRect, length: number): CellRect {
   const [x, y, w, h] = rect;
