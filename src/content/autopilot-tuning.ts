@@ -108,7 +108,8 @@ export const AUTOPILOT_KNOB_GROUPS = [
     knobs: [
       knob('maxDeployments', 1, 10000, 1),
       knob('stalledSeconds', 1, 600, 1, 's'),
-      knob('lifeSeconds', 1, 1800, 1, 's'),
+      knob('guardRadius', 0.5, 40, 0.5, 'm'),
+      knob('quietSeconds', 1, 1800, 1, 's'),
       knob('progressDistance', 0.05, 10, 0.05, 'm'),
       knob('safeEnemyDistance', 0, 100, 0.1, 'm'),
       knob('safeProjectileDistance', 0, 30, 0.1, 'm'),

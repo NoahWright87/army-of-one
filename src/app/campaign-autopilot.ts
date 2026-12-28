@@ -483,7 +483,7 @@ export class CampaignAutopilot {
     let lastProgress = 0;
     let closest = Infinity;
     let bestCapture = 0;
-    let goal: { id: string; position: Vec2; kind: 'flag' | 'target' } | undefined;
+    let goal: { id: string; position: Vec2; kind: 'flag' | 'target' | 'hold' } | undefined;
     let route: AccessRoute | undefined;
     let topology = '';
     let posts: Vec2[] = [];
@@ -509,6 +509,10 @@ export class CampaignAutopilot {
     const targets = (this.map.objectives ?? [])
       .filter((point) => !point.target)
       .map((point) => ({ ...point, kind: 'target' as const }));
+    const isOurs = (id: string) =>
+      world.state.capturePoints.find((c) => c.id === id)?.stage === 'ours';
+    /** Last tick anyone fired, anywhere. */
+    let lastFight = 0;
     return () => {
       const soldier = getSoldier(world, liveId);
       if (!soldier?.alive) return IDLE_INPUT;
@@ -518,7 +522,9 @@ export class CampaignAutopilot {
           (event) =>
             (event.kind === 'damaged' && event.by === liveId && event.amount > 0) ||
             (event.kind === 'interacted' && event.by === liveId) ||
-            (event.kind === 'soldierDied' && event.by === liveId),
+            (event.kind === 'soldierDied' && event.by === liveId) ||
+            // Under fire and still alive isn't stuck.
+            ((event.kind === 'damaged' || event.kind === 'nearMiss') && event.target === liveId),
         )
       )
         lastProgress = tick;
@@ -535,7 +541,9 @@ export class CampaignAutopilot {
       const goalDone =
         goal?.kind === 'flag'
           ? capture?.stage === 'ours'
-          : world.state.objectives.find((o) => o.id === goal?.id)?.destroyed;
+          : goal?.kind === 'hold'
+            ? flags.some((f) => !isOurs(f.id))
+            : world.state.objectives.find((o) => o.id === goal?.id)?.destroyed;
       let changed = false;
       if (
         world.state.events.some(
@@ -547,13 +555,13 @@ export class CampaignAutopilot {
       )
         lastShots = tick;
       if (!goal || goalDone) {
-        let pending: NonNullable<typeof goal>[] = flags.filter(
-          (point) => world.state.capturePoints.find((c) => c.id === point.id)?.stage !== 'ours',
-        );
+        let pending: NonNullable<typeof goal>[] = flags.filter((point) => !isOurs(point.id));
         if (!pending.length)
           pending = targets.filter(
             (point) => !world.state.objectives.find((o) => o.id === point.id)?.destroyed,
           );
+        // Everything taken and the battle isn't over: defend what we hold.
+        if (!pending.length) pending = flags.map((flag) => ({ ...flag, kind: 'hold' as const }));
         pending.sort((a, b) => distance(soldier, a.position) - distance(soldier, b.position));
         const wave = Math.floor(Math.max(0, this.newLives - 1) / limits.livesPerApproach);
         goal = pending.length ? pending[wave % pending.length] : undefined;
@@ -710,12 +718,13 @@ export class CampaignAutopilot {
           lastProgress = tick;
         }
       }
-      if (
-        !goal ||
-        !waypoint ||
-        tick - lastProgress >= secondsToTicks(limits.stalledSeconds) ||
-        tick - began >= secondsToTicks(limits.lifeSeconds)
-      ) {
+      if (world.state.events.some((event) => event.kind === 'shotFired')) lastFight = tick;
+      // Standing guard is the job: only a battle that has gone quiet for good ends it.
+      const onGuard =
+        goal?.kind === 'hold' && distance(soldier, goal.position) <= limits.guardRadius;
+      if (onGuard && tick - Math.max(began, lastFight) < secondsToTicks(limits.quietSeconds))
+        lastProgress = tick;
+      if (!goal || !waypoint || tick - lastProgress >= secondsToTicks(limits.stalledSeconds)) {
         this.stalled.set(liveId, this.deployments + limits.stalledResumeCooldown);
         this.lastDecision += `; stepped out at tick ${tick}, objective ${goal?.id ?? 'unavailable'}`;
         if (!goal) this.stop(str('campaign.autopilotNoWaypoint'));

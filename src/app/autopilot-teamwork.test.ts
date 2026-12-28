@@ -173,3 +173,47 @@ describe('waiting for friends ([D299])', () => {
     expect(first!.steppedOut).toBe(false);
   });
 });
+
+it('defends what it took for as long as it lives, and never gives up on a won position', async () => {
+  const map = arena({
+    roles: ['rifleman'],
+    capturePoints: [
+      {
+        id: 'bridge',
+        nameKey: 'capture.gallery.name' as const,
+        position: { x: 400, y: 500 },
+        objective: true,
+      },
+    ],
+    // Has to die to win, and never comes: the battle stays open.
+    squads: [
+      {
+        id: 'far',
+        order: { kind: 'guard' },
+        objective: true,
+        members: [{ position: { x: 950, y: 950 }, facing: 0 }],
+      },
+    ],
+    walls: [
+      { x: 850, y: 850, w: 150, h: 20 },
+      { x: 850, y: 850, w: 20, h: 150 },
+    ],
+  });
+  registerMap(map);
+  const errors: string[] = [];
+  const bot = new CampaignAutopilot(map, (e) => errors.push(e));
+  const h = createHarness({
+    map,
+    tuning: DEFAULT_TUNING,
+    battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
+  });
+  await h.game.newMission();
+  await bot.deploy(h.game);
+  const { run } = h.runs[0]!;
+  while (!run.ended && run.tick < 60 * 170) run.step(IDLE_INPUT);
+  expect(errors).toEqual([]);
+  expect(run.ended).toBe(false);
+  expect(run.attempt.world.state.capturePoints[0]!.stage).toBe('ours');
+  const s = run.attempt.liveSoldier()!;
+  expect(Math.hypot(s.x - 400, s.y - 500)).toBeLessThan(CAMPAIGN_AUTOPILOT.guardRadius);
+});

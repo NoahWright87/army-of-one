@@ -2944,7 +2944,10 @@ export const CAMPAIGN_AUTOPILOT = {
   resultsMs: 3500,
   // TUNE: recovery limits in battle time, independent of pause and frame rate.
   stalledSeconds: 22,
-  lifeSeconds: 150,
+  // [D299] Everything taken: it defends within this far of a flag, unless nobody anywhere has fired
+  // for this long.
+  guardRadius: meters(8),
+  quietSeconds: 180,
   maxDeployments: 120,
   progressDistance: meters(0.75),
   safeEnemyDistance: meters(12),

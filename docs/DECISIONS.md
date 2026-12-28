@@ -1520,6 +1520,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     next, goes there and faces the killer.
   - Unnoticed, and facing a group about twice as strong as the friends there, it **steps out** and brings
     another soldier nearby first. Once the shooting has started, it fights.
+  - Living long is never a reason to step out. With every flag taken and the battle still on, it defends them.
   - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
     to cover, reload and start healing before moving on.
 - **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a

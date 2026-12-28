@@ -100,6 +100,8 @@ soldier is frozen (it can't fight or be hurt), so a group waiting for company (`
 members step out at about the same battle time: the next deployment is someone who can be there about then.
 Stepping out ends the battle for everyone in it, so it's off with teammates or in co-op. A resume that dies
 at once for nothing, or never starts because history shifted, isn't tried again for a few deployments
-(`stalledResumeCooldown`). The other step-outs are the watchdogs: 22 s without progress, or a 150 s life.
+(`stalledResumeCooldown`). The other step-out is the watchdog: 22 s without progress (being shot at counts as progress).
+There is no limit on a life. With every flag ours and the mission not won, the goal becomes `hold`: it guards a
+flag, and the watchdog waits until nobody anywhere has fired for `quietSeconds`.
 In the AI's brain, `lastSeen.id` says who was seen, `forgetDead` drops them once the body is in sight, and
 `felled` is the breather (`tuning.ai.breather`), for enemies too.
