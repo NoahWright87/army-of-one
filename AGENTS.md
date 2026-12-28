@@ -195,7 +195,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   Pegasus Bridge ([D271]–[D273], `?mission=pegasus&go=1`, `src/content/maps/pegasus.ts`) shows how to
   bring enemies in later: `SquadDef.reserve` + `MapTrigger.reinforce`, `order: { kind: 'advance' }`,
   `SquadDef.objective` (must die to win), `hold` with `advance` (runs to a gun and digs in), and the `glider`
-  arrival. It is a beta: what is missing is in [D273].
+  arrival. `MapTrigger.say` ([D292])
+  puts words over a thing on the map; `MapTrigger.unless` ([D293]) stops waves while a flag is ours.
+  It is a beta: what is missing is in [D273].
   Briefings ([D268]): a mission with an entry in `src/content/briefings.ts` opens with one
   (`src/ui/briefing/`); pictures in `assets/briefing/`, a photo also needs an entry in `credits.ts`
   naming its file.

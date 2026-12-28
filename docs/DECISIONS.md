@@ -1597,6 +1597,14 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     camp that gives away what's coming, gunboats on the canal, roads you can take to stop
     reinforcements, and enemies who retreat off the map at the end (issues #144–#148).
   What is real and what isn't: `docs/history/pegasus-bridge.md`. First guesses: [Q91].
+- **[D292] The captured radio** (issue #146). A radio by the canal bridge's flag reads out German
+  messages, one short line each: what is coming, and to which bridge, a few seconds before it turns up.
+  Only while you hold that flag, and never again once it's destroyed. Any map can do it
+  (`MapTrigger.say`). It isn't chatter, so turning the chatter off keeps it.
+- **[D293] Take their roads** (issue #148, first half). A flag where the tanks come in and one where
+  the raids do. While you hold one, that side's waves stand still, and the flag tells you so. You don't need
+  either to win, but with the tank road yours, only the tanks already on the map still have to die
+  ([D291]). Any map can do it (`MapTrigger.unless`).
 
 ## Controls and HUD overhaul (owner, 2026-12)
 
@@ -1855,6 +1863,9 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   falls: with them awake, nine riflemen never got near the canal bridge. (5) The café is a flag you don't
   need: it lets you land behind the tanks. (6) No night look yet, only the fog. (7) The hold is hard: 22 AI soldiers
   with nobody joining them lost the bridge after about three minutes, with 4–5 of the 12 tanks dead.
+  (8) Take the tank road before the bridge and no tank ever comes, so both flags win it ([D293]). Fine for
+  whoever pulls that off, or should the first pair always come? (9) You can't deploy at a road you took.
+  (10) The radio says "canal bridge" and "river bridge", as you see them, not the flags' names.
 - **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
   any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White

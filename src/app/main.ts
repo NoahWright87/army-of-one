@@ -772,6 +772,7 @@ settings.subscribe((id, v) => {
 const services: SceneServices = {
   display,
   hud,
+  takenCorner: () => minimap.cornerTaken(),
   countdown,
   pauseUi,
   chat,

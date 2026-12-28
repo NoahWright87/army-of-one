@@ -403,7 +403,10 @@ export interface MapDef {
   triggers?: MapTrigger[];
 }
 
-/** (PHASE18) "When this happens, open that gate." ([D272]) Or: "that reserve squad arrives." */
+/**
+ * (PHASE18) "When this happens, open that gate." ([D272]) Or: "that reserve squad arrives."
+ * ([D292]) Or: "somebody says something."
+ */
 export interface MapTrigger {
   id: string;
   when:
@@ -419,6 +422,20 @@ export interface MapTrigger {
    * flag and the clock pauses, so waves don't pile up behind it.
    */
   delaySeconds?: number;
+  /**
+   * ([D293]) Not while this capture point is ours: the clock pauses, as if the condition were lost.
+   * An `objective` squad that only such triggers could bring needn't come for the mission to be won.
+   */
+  unless?: { captured: string };
+  /** ([D292]) A line of words over a thing on the map, never off screen. */
+  say?: {
+    /** strings.ts key (speech markup works). */
+    key: string;
+    /** Who says it: a cover piece (nothing once it's destroyed) or a capture point. */
+    from: string;
+    /** Only while this capture point is ours; otherwise nobody hears it, then or later. */
+    whileCaptured?: string;
+  };
 }
 
 /** Throws on authoring mistakes: duplicate entity ids, bad lever targets, bad lanes/bridges. */
@@ -478,6 +495,16 @@ export function validateMap(map: MapDef): void {
   for (const id of called) {
     if (!(map.squads ?? []).some((q) => q.id === id && q.reserve)) {
       throw new Error(`${map.id}: a trigger calls ${id}, which is not a reserve squad`);
+    }
+  }
+  const isPoint = (id: string) => (map.capturePoints ?? []).some((c) => c.id === id);
+  for (const { id, say, unless } of map.triggers ?? []) {
+    const points = [unless?.captured, say?.whileCaptured].filter((p) => p !== undefined);
+    if (
+      !points.every(isPoint) ||
+      (say && !isPoint(say.from) && !(map.cover ?? []).some((c) => c.id === say.from))
+    ) {
+      throw new Error(`${map.id}: trigger ${id} names something that is not on the map`);
     }
   }
   for (const q of map.squads ?? []) {

@@ -755,7 +755,7 @@ export class WorldRenderer {
     }
     if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.sounds.weatherGain);
     this.speech.enabled = this.settings.speech !== false;
-    this.speech.onStep(cur, liveId, this.lastPointer, this.now);
+    this.speech.onStep(cur, liveId, this.lastPointer, this.now, quiet);
   }
 
   /** Shots and reloads, for the soldiers' arms and the vehicles' guns. */

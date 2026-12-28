@@ -1,17 +1,44 @@
 /**
  * (PHASE18) Mission rules (`MapDef.triggers`): when a point is captured, targets are shot down or
- * a squad is wiped out, a gate opens or a reserve squad arrives ([D272]). Checked at the end of every tick; each fires once. A
- * replayed life that did the deed does it again, so the gate opens again at the same moment.
+ * a squad is wiped out, a gate opens, a reserve squad arrives ([D272]) or something speaks ([D292]). Checked at the end of
+ * every tick; each fires once. A replayed life that did the deed does it again, so the gate opens again at the same moment.
  */
 import { emit, type World } from '../state';
 import type { MapTrigger } from './map';
 import { secondsToTicks } from '../core/time';
 
+const isOurs = (world: World, pointId: string): boolean =>
+  world.state.capturePoints.find((c) => c.id === pointId)?.stage === 'ours';
+
+/** ([D293]) Held off by a point of ours, for as long as we have it. */
+const heldOff = (world: World, t: MapTrigger): boolean =>
+  !!t.unless && isOurs(world, t.unless.captured);
+
+/** ([D293]) Nothing can bring this reserve squad now: every trigger that calls it is held off. */
+export function isCutOff(world: World, squadId: string): boolean {
+  const calls = (world.map.triggers ?? []).filter((t) => t.reinforce === squadId);
+  return calls.length > 0 && calls.every((t) => heldOff(world, t));
+}
+
+/** ([D292]) The words, if whoever says them still can. */
+function speak(world: World, { id, say }: MapTrigger): void {
+  if (!say) return;
+  const st = world.state;
+  if (say.whileCaptured && !isOurs(world, say.whileCaptured)) return;
+  if (st.coverDestroyed?.includes(say.from)) return;
+  const r = world.map.cover?.find((c) => c.id === say.from)?.rect;
+  const at = r
+    ? { x: r.x + r.w / 2, y: r.y + r.h / 2 }
+    : world.map.capturePoints?.find((c) => c.id === say.from)?.position;
+  if (at) emit(world, { kind: 'said', tick: st.tick, id, key: say.key, x: at.x, y: at.y });
+}
+
 function met(world: World, t: MapTrigger): boolean {
+  if (heldOff(world, t)) return false;
   const st = world.state;
   const w = t.when;
   if ('captured' in w) {
-    return st.capturePoints.find((c) => c.id === w.captured)?.stage === 'ours';
+    return isOurs(world, w.captured);
   }
   if ('destroyed' in w) {
     const defs = world.map.objectives ?? [];
@@ -33,7 +60,7 @@ export function stepTriggers(world: World, reinforce: (squadId: string) => void)
   for (const t of triggers) {
     if (st.triggered?.includes(t.id)) continue;
     if (!met(world, t)) {
-      // A flag lost again: the clock stands still until it's retaken.
+      // A flag lost again, or their road cut: the clock stands still meanwhile.
       if (st.triggerMet?.[t.id] !== undefined) st.triggerMet[t.id]!++;
       continue;
     }
@@ -43,6 +70,7 @@ export function stepTriggers(world: World, reinforce: (squadId: string) => void)
       if (st.tick - since < secondsToTicks(t.delaySeconds)) continue;
     }
     st.triggered = [...(st.triggered ?? []), t.id].sort();
+    speak(world, t);
     const gate = st.gates.find((g) => g.id === t.openGate);
     if (gate && !gate.open) {
       gate.open = true;

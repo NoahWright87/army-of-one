@@ -7,12 +7,14 @@ import { meters } from '../../content/units';
 import type { SoldierRecord } from '../../contracts/mission';
 import { validateBlock } from '../../gen/block';
 import { planArrival } from '../../timeline/arrivals';
+import { hasString } from '../../content/strings';
 import { damageSoldier } from '../combat/damage';
 import { hashState } from '../core/hash';
 import { IDLE_INPUT, type SoldierInput } from '../entities/soldier';
 import type { World } from '../state';
 import { createWorld, getView, spawnSoldier, step } from '../sim';
 import { canArriveAs } from '../world/arrivals';
+import { damageCover } from '../world/cover';
 import { arrivalPlacement } from '../world/spawn-points';
 import { findPath, isWalkable } from '../world/nav';
 import { validateMap, type MapDef } from '../world/map';
@@ -331,6 +333,97 @@ describe('pegasus bridge', () => {
     };
     expect(play()).toBe(play());
   }, 30_000);
+
+  /** Every wave called and every word said over `seconds`, with `flags` held and nobody fighting. */
+  const listen = (w: World, seconds: number, ...flags: string[]) => {
+    const said: { at: number; key: string }[] = [];
+    const came: { at: number; id: string }[] = [];
+    for (let i = 0; i < seconds * 60; i++) {
+      for (const id of flags) take(w, id);
+      for (const e of step(w, new Map())) {
+        if (e.kind === 'said') said.push({ at: e.tick / 60, key: e.key });
+        if (e.kind === 'reinforced' && /tanks|foot|half|raid/.test(e.id))
+          came.push({ at: e.tick / 60, id: e.id });
+      }
+    }
+    return { said, came };
+  };
+  const bothBridges = ['cp-canal', 'cp-horsa'];
+  /** Nobody arrives to fight, so only the clock matters: the waves come as empty squads. */
+  const CLOCK: MapDef = { ...EMPTY, squads: EMPTY.squads!.map((s) => ({ ...s, members: [] })) };
+
+  it('the captured radio gives every wave away a few seconds ahead', () => {
+    const { said, came } = listen(createWorld(CLOCK, T), 210, ...bothBridges);
+    expect(came).toHaveLength(15); // six pairs, five squads, the half-track, three raids
+    expect(said).toHaveLength(15);
+    expect(said.every((s) => hasString(s.key))).toBe(true);
+    for (const c of came) {
+      const kind = c.id.match(/tanks|foot|halftrack|raid/)![0];
+      const lead = said.filter((s) => s.key.includes(kind)).map((s) => c.at - s.at);
+      expect(lead.some((l) => l > 4.5 && l < 5.5)).toBe(true);
+    }
+  });
+
+  it('is silent once destroyed, and while the canal flag is not ours', () => {
+    const broken = createWorld(CLOCK, T);
+    damageCover(broken, 'peg-radio', 1e6, 'grenade', undefined);
+    const heard = listen(broken, 50, ...bothBridges);
+    expect(heard.said).toEqual([]);
+    expect(heard.came.length).toBeGreaterThan(3);
+    const without = listen(createWorld(CLOCK, T), 40, 'cp-horsa');
+    expect(without.said).toEqual([]);
+    expect(without.came).toHaveLength(2);
+  });
+
+  it('two grenades or a rocket silence the radio, a few stray bullets do not', () => {
+    const hits = (n: number, amount: number, kind: string) => {
+      const w = createWorld(MAP, T);
+      for (let i = 0; i < n; i++) damageCover(w, 'peg-radio', amount, kind, undefined);
+      return w.state.coverDestroyed?.includes('peg-radio') ?? false;
+    };
+    expect(hits(3, T.rifle.damage, 'rifle')).toBe(false);
+    expect(hits(1, T.grenade.blastDamage, 'grenade')).toBe(false);
+    expect(hits(2, T.grenade.blastDamage, 'grenade')).toBe(true);
+    expect(hits(1, T.rocket.hazardDamage, 'rocket')).toBe(true);
+  });
+
+  it('holding a road stops its waves and says so; the other road goes on', () => {
+    const w = createWorld(CLOCK, T);
+    listen(w, 7, ...bothBridges); // the first pair is already here
+    const cut = listen(w, 60, ...bothBridges, 'cp-west-road');
+    expect(cut.came.map((c) => c.id)).toEqual(['peg-sq-halftrack', 'peg-sq-raid-1']);
+    expect(cut.said.map((s) => s.key)).toEqual(
+      expect.arrayContaining(['say.pegasus.westCut', 'say.pegasus.raid']),
+    );
+    expect(cut.said.some((s) => /tanks|foot/.test(s.key))).toBe(false);
+    // Lost again: the clock goes on from where it stood.
+    w.state.capturePoints.find((c) => c.id === 'cp-west-road')!.stage = 'enemy';
+    const again = listen(w, 20, ...bothBridges);
+    expect(again.came.map((c) => c.id)).toContain('peg-sq-foot-1');
+  });
+
+  it('with the tank road taken, the tanks already here are the last to destroy', () => {
+    const w = createWorld(EMPTY, T);
+    hold(w, 8, ...bothBridges);
+    expect(tanks(w)).toHaveLength(2);
+    hold(w, 1, ...bothBridges, 'cp-west-road');
+    expect(w.state.missionComplete).toBeNull();
+    const me = spawnSoldier(w, 'canal');
+    for (const t of tanks(w)) damageSoldier(w, t, 99_999, me, 'rocket');
+    expect(w.state.missionComplete?.by).toBe(me);
+  });
+
+  it('taking the tank road last wins it too, by really standing there', () => {
+    const w = createWorld(EMPTY, T);
+    hold(w, 8, ...bothBridges);
+    for (const s of w.state.soldiers) damageSoldier(w, s, 99_999, undefined, 'rocket');
+    expect(w.state.missionComplete).toBeNull();
+    const me = spawnSoldier(w, 'canal', {
+      position: { x: PEGASUS.roadX, y: PEGASUS.westRoad * cell },
+    });
+    run(w, 8, new Map([[me, IDLE_INPUT]]));
+    expect(w.state.missionComplete?.by).toBe(me);
+  });
 
   it('raiders come over the river and take that bridge back if nobody stops them', () => {
     const w = createWorld(EMPTY, T);

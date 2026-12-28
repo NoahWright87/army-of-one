@@ -34,12 +34,15 @@ about ten minutes.
 - **The tanks are weak**: two rockets each. A tank at full strength takes about seventeen.
 - **The bridges are wider**, 7 m instead of about 4 and 6, so a tank fits past a wreck, and the canal
   bridge doesn't lift. The cover on them is invented.
+- **The radio.** Nobody listened in on one. Its news is real: a panzer division was ordered in at about
+  01:20, and a battalion set off for the bridges at 02:00.
+- **Taking the enemy's roads** to stop the counterattack.
 - **Paratroopers at the café** and what the buildings look like inside are invented.
 - **It isn't darker than other missions.** The fog of war stands in for the night.
 
 ## Not built yet
 
-It's a beta ([D273]). Real things still to come, see issues #144–#148: the flare, the 7th Parachute Battalion
+It's a beta ([D273]). Real things still to come, see issues #144, #145, #147 and #148: the flare, the 7th Parachute Battalion
 (about 03:00, from the east), the commandos (about midday, from the beach), and the two gunboats on the
 canal (about 09:00; one was hit by a PIAT and ran aground, the other turned back).
 

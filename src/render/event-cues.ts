@@ -324,6 +324,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         break;
       case 'soldierSpawned':
       case 'reinforced':
+      case 'said': // the words are the speech layer's (`world-speech.ts`)
         break;
     }
   }

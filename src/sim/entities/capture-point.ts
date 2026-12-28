@@ -20,6 +20,7 @@ import { TICKS_PER_SECOND } from '../core/time';
 import { emit, type World } from '../state';
 import type { CapturePointDef, CaptureStage } from '../world/map';
 import { isEligible, isOurEligible } from './soldier';
+import { isCutOff } from '../world/triggers';
 
 /** Progress units per stage (progress is an integer in [0, CAPTURE_FULL)). */
 export const CAPTURE_FULL = 1_000_000;
@@ -172,7 +173,9 @@ export function stepCapturePoints(world: World): void {
           stage: next,
           contributors: [...ids],
         });
-        if (next === 'ours' && def.objective) completeIfAllObjectivesDone(world, ids);
+        // ([D293]) A road of theirs taken may leave nobody to wait for.
+        const cutsOff = world.map.triggers?.some((r) => r.unless?.captured === def.id);
+        if (next === 'ours' && (def.objective || cutsOff)) completeIfAllObjectivesDone(world, ids);
         continue;
       }
     } else {
@@ -194,7 +197,8 @@ export function stepCapturePoints(world: World): void {
 
 /**
  * Every objective done: all destroy targets destroyed, every flag point ours ([D17]) and every
- * `objective` squad come and gone ([D272]; not with enemies off: then there are none).
+ * `objective` squad come and gone, or cut off ([D272], [D293]; not with enemies off: then there are
+ * none).
  * A map with no objectives at all never completes.
  */
 export function allObjectivesDone(world: World): boolean {
@@ -208,6 +212,7 @@ export function allObjectivesDone(world: World): boolean {
   if (!real.every((o) => o.destroyed)) return false;
   for (const q of hunted) {
     const here = st.soldiers.filter((s) => s.spawnPointId === q.id);
+    if (here.length === 0 && isCutOff(world, q.id)) continue;
     if (here.length < q.members.length || here.some((s) => s.alive)) return false;
   }
   const ours = (id: string) => st.capturePoints.find((c) => c.id === id)?.stage === 'ours';

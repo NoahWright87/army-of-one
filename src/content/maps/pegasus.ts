@@ -24,9 +24,10 @@ import { church, cottage } from './norman-buildings';
  * them, and the land between until one squad can defend both bridges (owner's calls).
  *
  * Take the inner end of both bridges, then stop what comes over them: tanks from the west, a
- * half-track and raids from the east.
+ * half-track and raids from the east. Take the road they use and they stop ([D293]). The radio by the
+ * canal flag says who is on the way ([D292]).
  *
- *   row  9 │ ═══▶ tanks ══╦═══════════════════  │  the T-junction: Caen left, the sea right
+ *   row  9 │ ═══▶ tanks ══⚑═══════════════════  │  the T-junction: Caen left, the sea right
  *       12 │  church      ║   houses            │  Bénouville
  *       44 │      [Café]  ║   ⚑ café            │
  *       53 │  ─── mg ─────║──── mg ───────────  │  trenches
@@ -36,7 +37,8 @@ import { church, cottage } from './norman-buildings';
  *       88 │              ║    ✈                │
  *      101 │              ⚑    nest             │  the river bridge's inner end
  *      108 │~~~~~~~~~~~~~~║~~~~~~~~~~~~~~~~~~~  │  the river Orne, 12 m
- *      117 │  pillbox     ║    mg               │  Ranville is off the bottom
+ *      117 │  pillbox     ║    mg               │
+ *      138 │              ⚑                     │  Ranville is off the bottom
  */
 const CS = BLOCK_TUNING.cellSize;
 const COLS = 64;
@@ -53,6 +55,8 @@ export const PEGASUS = {
   nearFlag: 68,
   river: [108, 115],
   horsaFlag: 101,
+  westRoad: 11,
+  eastRoad: 138,
   roadX: ROAD.x,
   cell: CS,
 } as const;
@@ -383,6 +387,40 @@ const call = (id: string, captured: string, delaySeconds: number, who = id): Map
   delaySeconds,
 });
 
+/** The radio in the camp we take ([D292]), by the canal flag and clear of the way over the bridge. */
+const RADIO = solidProp('field_radio', 39.5 * CS, 70 * CS).rect;
+/** TUNE: it gives a wave away this many seconds before it turns up on the map. */
+const RADIO_LEAD = 5;
+
+/** A wave down one of their roads: the radio gives it away, and holding the road stops both. */
+const wave = (
+  id: string,
+  captured: 'cp-canal' | 'cp-horsa',
+  delaySeconds: number,
+  line: string,
+): MapTrigger[] => {
+  const unless = { captured: captured === 'cp-canal' ? 'cp-west-road' : 'cp-east-road' };
+  return [
+    {
+      id: `peg-radio-${id}`,
+      when: { captured },
+      unless,
+      delaySeconds: delaySeconds - RADIO_LEAD,
+      say: { key: `say.pegasus.${line}`, from: 'peg-radio', whileCaptured: 'cp-canal' },
+    },
+    { ...call(id, captured, delaySeconds), unless },
+  ];
+};
+const tankLine = (i: number) =>
+  i === 0 ? 'tanks.0' : i === TANK_WAVES.length - 1 ? 'tanks.last' : `tanks.${1 + (i % 2)}`;
+
+/** Tells you what taking their road did. */
+const roadCut = (side: 'west' | 'east'): MapTrigger => ({
+  id: `peg-${side}-cut`,
+  when: { captured: `cp-${side}-road` },
+  say: { key: `say.pegasus.${side}Cut`, from: `cp-${side}-road` },
+});
+
 const glider = (id: keyof typeof GLIDERS, facing: number) => {
   const end = GLIDERS[id];
   const back = meters(75);
@@ -408,7 +446,7 @@ const base = scenarioContent(PEGASUS_DOC, 'pegasus', 'map.pegasus.name');
 
 export const MISSION_PEGASUS: MapDef = {
   ...base,
-  rev: 2, // short bridges, a glider for each, a dozen tanks
+  rev: 3, // a radio, and flags on the enemy's roads
   economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
@@ -440,6 +478,15 @@ export const MISSION_PEGASUS: MapDef = {
       cover(`canal-bank-${i + 1}`, 'sandbags', col * CS, 62.1 * CS, 130, 24),
       cover(`river-bank-${i + 1}`, 'sandbags', col * CS, 107.4 * CS, 130, 24),
     ]),
+    // Two grenades or a rocket silence it; stray bullets rarely do.
+    {
+      id: 'peg-radio',
+      material: 'furniture',
+      hp: 110,
+      rect: RADIO,
+      prop: 'field_radio',
+      facing: 90,
+    },
     // Good places to wait for a tank.
     cover('near-3', 'crate', 36 * CS, 70 * CS, 56, 56),
     cover('near-4', 'sandbags', 27 * CS, 72.6 * CS, 130, 24),
@@ -508,12 +555,25 @@ export const MISSION_PEGASUS: MapDef = {
     },
     // Not needed to win: a way to get behind the tanks.
     { id: 'cp-cafe', nameKey: 'capture.pegasus.cafe', position: road(46) },
+    // Not needed either: where their waves come in ([D293]).
+    {
+      id: 'cp-west-road',
+      nameKey: 'capture.pegasus.westRoad',
+      position: road(PEGASUS.westRoad),
+    },
+    {
+      id: 'cp-east-road',
+      nameKey: 'capture.pegasus.eastRoad',
+      position: road(PEGASUS.eastRoad),
+    },
   ],
   triggers: [
-    ...TANK_WAVES.map((s, i) => call(`tanks-${i + 1}`, 'cp-canal', s)),
-    ...FOOT_WAVES.map((s, i) => call(`foot-${i + 1}`, 'cp-canal', s)),
-    call('halftrack', 'cp-horsa', 10),
-    ...RAIDS.map((s, i) => call(`raid-${i + 1}`, 'cp-horsa', s)),
+    ...TANK_WAVES.flatMap((s, i) => wave(`tanks-${i + 1}`, 'cp-canal', s, tankLine(i))),
+    ...FOOT_WAVES.flatMap((s, i) => wave(`foot-${i + 1}`, 'cp-canal', s, `foot.${i % 2}`)),
+    ...wave('halftrack', 'cp-horsa', 10, 'halftrack'),
+    ...RAIDS.flatMap((s, i) => wave(`raid-${i + 1}`, 'cp-horsa', s, 'raid')),
+    roadCut('west'),
+    roadCut('east'),
     ...CREWS.flatMap(({ id, dead, flag }): MapTrigger[] => [
       {
         id: `peg-call-${id}`,
