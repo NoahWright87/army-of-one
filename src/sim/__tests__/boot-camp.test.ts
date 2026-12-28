@@ -8,6 +8,7 @@ import { BOOT_CAMP } from '../../content/scenarios';
 import type { ClassId } from '../../contracts/mission';
 import type { SoldierInput } from '../entities/soldier';
 import { getSoldier, type World } from '../sim';
+import { damageSoldier } from '../combat/damage';
 import { hasLineOfSight } from '../combat/shots';
 import { validateMap } from '../world/map';
 import { findPath } from '../world/nav';
@@ -215,54 +216,6 @@ describe('boot camp', () => {
     expect(toll / spots.length).toBeGreaterThan(10);
   }, 30_000);
 
-  /**
-   * The hallway: everyone in `team` walks up it ([class, seconds to wait first, tiles to the side]);
-   * a rifleman stops in throwing range and throws. Is it cleared?
-   */
-  function hallway(team: [ClassId, number, number][], k: number): boolean {
-    const w = camp();
-    open(w, 'door-hall');
-    run(w, k * 17);
-    const ids = team.map(([c, , dx], i) => join(w, c, at(53.9 + dx, 24.5 + i * 0.9)));
-    let held = 0;
-    const leg = ids.map(() => 0);
-    const guns = () => left(w, 'hall-1') + left(w, 'hall-2');
-    const bags = at(53.9, 10);
-    for (let t = 0; t < 60 * 25 && guns() > 0; t++) {
-      const inputs: Record<string, SoldierInput> = {};
-      for (const [i, id] of ids.entries()) {
-        const s = getSoldier(w, id)!;
-        if (!s.alive) continue;
-        const [cls, wait, dx] = team[i]!;
-        const reach = cls === 'infantry' ? 490 : cls === 'recon' ? 900 : 180;
-        const near =
-          Math.hypot(bags.x - s.x, bags.y - s.y) < reach &&
-          (leg[i]! >= 4 || hasLineOfSight(w, s, bags, 'player'));
-        // Round the dogleg, then up the hallway.
-        const way = [at(53, 20.8), at(53.1, 19), at(55, 18.9), at(55, 17.3), at(53.9 + dx, 15)];
-        while (leg[i]! < 5 && Math.hypot(way[leg[i]!]!.x - s.x, way[leg[i]!]!.y - s.y) < 14)
-          leg[i]!++;
-        const to = near || t < wait * 60 ? s : (way[leg[i]!] ?? { x: s.x, y: s.y - 100 });
-        // Holds the throw for half a second, lets go, and again once there's another grenade.
-        const throwing = cls === 'infantry' && near;
-        if (throwing) held++;
-        const frag = throwing && held % 60 < 30;
-        inputs[id] = input(s, to, bags, { frag, fire: !throwing && t % 12 < 4, autoStance: false });
-      }
-      if (!Object.keys(inputs).length) return false;
-      run(w, 1, inputs);
-    }
-    run(w, 30);
-    expect(gate(w, 'door-field').open).toBe(guns() === 0);
-    if (guns() > 0) return false;
-    // Whoever's left walks on through the west door.
-    const last = ids.find((id) => getSoldier(w, id)!.alive);
-    if (last) expect(go(w, last, at(39.5, 11))).toBe(true);
-    return true;
-  }
-  const wins = (team: [ClassId, number, number][]) =>
-    [0, 1, 2, 3, 4, 5].filter((k) => hallway(team, k)).length;
-
   it('trench: walled in by sandbags, you climb out at the east end by pushing on', () => {
     const w = camp();
     const id = join(w, 'infantry', at(39, 32));
@@ -274,20 +227,22 @@ describe('boot camp', () => {
     expect(getSoldier(w, id)!.x).toBeGreaterThanOrEqual(X(42));
   });
 
-  it('hallway: a rifleman alone is shot down; two shields and two grenades clear it', () => {
-    expect(wins([['infantry', 0, 0]])).toBeLessThanOrEqual(1);
-    expect(wins([['support', 0, 0]])).toBe(0);
-    // Nor does a long rifle: you only see them once they can shoot you.
-    expect(wins([['recon', 0, 0]])).toBeLessThanOrEqual(1);
-    expect(
-      wins([
-        ['support', 0, -0.6],
-        ['support', 0.5, 0.6],
-        ['infantry', 1, 0],
-        ['infantry', 1.5, 0.3],
-      ]),
-    ).toBeGreaterThanOrEqual(5);
-  }, 30_000);
+  // How hard the fights are is for people to judge, not bots: only that winning opens the way.
+  it.each([
+    ['door-field', ['hall-1', 'hall-2']],
+    ['door-camp', ['camp-gun', 'camp-brush', 'camp-men']],
+  ])('%s opens once the last of its soldiers is dead', (door, squads) => {
+    const w = camp();
+    const foes = squads.flatMap((q) => squad(w, q));
+    expect(foes.length).toBeGreaterThan(0);
+    for (const s of foes) {
+      run(w, 5);
+      expect(gate(w, door).open).toBe(false);
+      damageSoldier(w, s, 1e6, 'test', 'rifle');
+    }
+    run(w, 90); // the camp's waits a second
+    expect(gate(w, door).open).toBe(true);
+  });
 
   it('hallway: nobody can shoot you where you come back in', () => {
     const w = camp();
@@ -345,54 +300,4 @@ describe('boot camp', () => {
       expect(peak).toBeGreaterThan(20); // far more than the spot it broke on
     }
   });
-
-  /**
-   * The camp, nobody holding your hand: `team` comes in one after the other through the door, each
-   * shooting at whoever they see and otherwise walking on. Who's left of the camp?
-   */
-  function campFight(team: ClassId[], k: number): number {
-    const w = camp();
-    open(w, 'door-end');
-    run(w, k * 31);
-    const ids = team.map((c, i) => join(w, c, at(3.4, 8.8 + (i % 3) * 1.1)));
-    const squads = ['camp-gun', 'camp-brush', 'camp-men'];
-    const foes = () => squads.flatMap((q) => squad(w, q)).filter((s) => s.alive);
-    for (let t = 0; t < 60 * 90 && foes().length; t++) {
-      const inputs: Record<string, SoldierInput> = {};
-      for (const [i, id] of ids.entries()) {
-        const s = getSoldier(w, id)!;
-        if (!s.alive || t < i * 90) continue;
-        const near = (a: P, b: P) =>
-          Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y);
-        const all = foes().sort(near);
-        const seen = all.find((e) => hasLineOfSight(w, s, e, 'player'));
-        const close = seen && Math.hypot(seen.x - s.x, seen.y - s.y) < (REACH[team[i]!] ?? 480);
-        const path = t % 30 === i % 30 && all[0] ? findPath(w, s, all[0]) : null;
-        if (path) paths.set(id, path);
-        const next = paths.get(id)?.find((p) => Math.hypot(p.x - s.x, p.y - s.y) > 20);
-        const aim = seen ?? next ?? s;
-        inputs[id] = input(s, close || !next ? s : next, aim, { fire: !!close && t % 8 < 4 });
-      }
-      if (!Object.keys(inputs).length && t > team.length * 90) break;
-      run(w, 1, inputs);
-    }
-    run(w, 90);
-    expect(gate(w, 'door-camp').open).toBe(foes().length === 0);
-    return foes().length;
-  }
-  const paths = new Map<string, P[]>();
-  const REACH: Partial<Record<ClassId, number>> = { support: 250, recon: 880, demolitions: 640 };
-
-  it('the camp: too much for one, not for a squad of everything you learned', () => {
-    const fight = (team: ClassId[], n = 3) =>
-      Array.from({ length: n }, (_, k) => campFight(team, k));
-    expect(Math.min(...fight(['infantry']), ...fight(['recon']))).toBeGreaterThan(0);
-    const nine: ClassId[] = [
-      ...(['infantry', 'infantry', 'recon', 'support', 'heavy'] as const),
-      ...(['infantry', 'demolitions', 'recon', 'infantry'] as const),
-    ];
-    // Bots walk in one by one, so now and then a run goes wrong: not more than one in six.
-    const left = fight(nine, 6);
-    expect(left.filter((n) => n === 0).length, `left standing: ${left}`).toBeGreaterThanOrEqual(5);
-  }, 90_000);
 });

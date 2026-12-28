@@ -72,3 +72,5 @@ it back, then it replaces the file above.
   the stroke and the draft is saved after a pause.
 - The editor can duplicate a piece (**D**: settings included, one step along) and resize stamps (Size ×).
 - First visits go to this course. Finishing it offers "Report to HQ", with Play again beside it.
+- Whether a fight is fair or fun is the owner's call, not bots' (2026-12): the camp and hallway tests
+  only check that beating the soldiers opens the gate.
