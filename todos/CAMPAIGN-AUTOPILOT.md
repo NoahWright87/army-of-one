@@ -100,7 +100,9 @@ soldier is frozen (it can't fight or be hurt), so a group waiting for company (`
 members step out at about the same battle time: the next deployment is someone who can be there about then.
 `ally-plans.ts` reads the forecast behind the player's dotted lines (`crowd*` knobs): it helps on open maps and
 changes little in narrow lanes (Breach). `src/sim/bots/breach.ts` is the route search that goes through breakable cover, priced in seconds
-(`breach*` knobs); `findPath` itself is unchanged, so echoes and enemies walk as before. The odds count every foe seen in the last few seconds; a soldier can do it again only `musterAgainSeconds`
+(`breach*` knobs); `findPath` itself is unchanged, so echoes and enemies walk as before. `src/sim/ai/trade.ts` picks the good trades (`trade*` knobs, `tradeRadius` 0 turns it off). Unproven: in small
+fights riflemen beat a foe behind a slit or window 32 of 60 times with it, 24 without; no change for the SMG
+or in the open. Next to try: a grenade through the slit, and waiting beside it for the reload. The odds count every foe seen in the last few seconds; a soldier can do it again only `musterAgainSeconds`
 of battle later. Stepping out ends the battle for everyone in it, so it's off with teammates or in co-op. A resume that dies
 at once for nothing, or never starts because history shifted, isn't tried again for a few deployments
 (`stalledResumeCooldown`). The other step-out is the watchdog: 22 s without progress (being shot at counts as progress).

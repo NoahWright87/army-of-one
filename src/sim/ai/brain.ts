@@ -1466,7 +1466,18 @@ export function createWaypointDriver() {
     world: World,
     s: SoldierState,
     waypoint: Vec2,
-    { face, fallBack = false, pace = 1 }: { face?: Vec2; fallBack?: boolean; pace?: number } = {},
+    {
+      face,
+      fallBack = false,
+      pace = 1,
+      press,
+    }: {
+      face?: Vec2;
+      fallBack?: boolean;
+      pace?: number;
+      /** A better place to fight from: it goes there, shooting on the way. */
+      press?: Vec2;
+    } = {},
   ): SoldierInput => {
     const tick = world.state.tick;
     if (fieldOn(world)) enablePilotField(world);
@@ -1511,6 +1522,9 @@ export function createWaypointDriver() {
       if (fallBack && ai.behavior !== 'evade') {
         ai.behavior = 'retreat';
         setDest(world, s, ai, waypoint, true);
+      } else if (press && ai.behavior !== 'evade' && !ai.wounded) {
+        ai.behavior = 'approach';
+        setDest(world, s, ai, press);
       }
       ai.nextThink = tick + Math.max(1, secondsToTicks(world.tuning.ai.thinkSeconds));
     }

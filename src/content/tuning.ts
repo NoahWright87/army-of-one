@@ -3023,6 +3023,16 @@ export const CAMPAIGN_AUTOPILOT = {
   breachClearShare: 0.3,
   breachReach: 0.6, // of the weapon's own reach: closer hits better
   breachUnderFireSeconds: 3,
+  // Good trades: it goes where it puts a foe down for the least health, within `tradeRadius` (0: off),
+  // if that saves `tradeGain` of its health and costs no more than `tradeMaxCost` of it.
+  tradeRadius: meters(9),
+  tradeClearShare: 0.5, // already this share of its shots gets to a foe: it stays and shoots
+  tradeGain: 0.25,
+  tradeMaxCost: 0.9,
+  tradeFalloff: 0.75,
+  tradeMovingHits: 0.5,
+  tradeSlowTurnSeconds: 1.5,
+  tradeMemorySeconds: 4,
   approachThreatMargin: 1,
   // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
   fallbackHp: 0.25,

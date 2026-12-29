@@ -1530,6 +1530,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - Wire, fences, crates and the like aren't dead ends: going through one costs the time this soldier's
     weapons need to break it, against walking round. An explosive beside it counts as a way to break it.
     With no way at all it gets as near as it can. Autopilot only; enemies still take open ways.
+  - Good trades: when a foe's cover stops most of its bullets, it goes where it would put that foe down for
+    the least health (up against the window, round the side, while the foe reloads). Being tried.
   - Living long is never a reason to step out. With every flag taken and the battle still on, it defends them.
   - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
     to cover, reload and start healing before moving on.

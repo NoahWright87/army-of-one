@@ -17,6 +17,7 @@ import {
 } from '../sim/bots/access-route';
 import { breachInput, breachPending } from '../sim/bots/breach';
 import { castRay } from '../sim/combat/shots';
+import { bestTrade } from '../sim/ai/trade';
 import { spoilOpportunity } from '../sim/ai/field';
 import { gearFor } from '../sim/ai/gear';
 import { canArriveAs } from '../sim/world/arrivals';
@@ -539,7 +540,9 @@ export class CampaignAutopilot {
     /** Last tick there was shooting at it or near it. */
     let lastShots = -Infinity;
     /** Foes it saw lately, and when: a narrow view never holds a whole crowd at once. */
-    const seen = new Map<SoldierId, number>();
+    const seen = new Map<SoldierId, { tick: number; at: Vec2 }>();
+    /** Where it's going to get a better trade. */
+    let press: Vec2 | undefined;
     let joining = canMuster && !this.mustered.has(liveId) ? this.muster : undefined;
     const flags = (this.map.capturePoints ?? []).map((point) => ({
       ...point,
@@ -812,18 +815,28 @@ export class CampaignAutopilot {
           limits.crowdRadius,
         );
         spoilOpportunity(world, liveId, crowd ? (p) => limits.crowdOpportunity * crowd(p) : null);
+        const foes = world.state.soldiers.flatMap((s) => {
+          const last = s.alive ? seen.get(s.id) : undefined;
+          return last && tick - last.tick <= secondsToTicks(limits.tradeMemorySeconds)
+            ? [{ soldier: s, at: last.at }]
+            : [];
+        });
+        press = fallback ? undefined : bestTrade(world, soldier, foes)?.at;
       }
       const input = brain(world, soldier, waypoint, {
-        ...(holding ? { face: (guarding && saving?.friend.killer) || goal.position } : {}),
+        ...(press ? { press } : {}),
+        ...(holding && !press
+          ? { face: (guarding && saving?.friend.killer) || goal.position }
+          : {}),
         fallBack: !!fallback && !holding,
         pace,
       });
       contact = input.aimDistance !== undefined;
-      for (const foe of brain.sees()) seen.set(foe.id, tick);
+      for (const foe of brain.sees()) seen.set(foe.id, { tick, at: { x: foe.x, y: foe.y } });
       const known = world.state.soldiers.filter(
         (s) =>
           s.alive &&
-          tick - (seen.get(s.id) ?? -Infinity) <= secondsToTicks(limits.musterMemorySeconds),
+          tick - (seen.get(s.id)?.tick ?? -Infinity) <= secondsToTicks(limits.musterMemorySeconds),
       );
       const odds = canMuster && known.length ? this.odds(world, soldier, known, limits) : 0;
       if (
