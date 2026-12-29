@@ -15,6 +15,7 @@ import {
   shouldOpenLever,
   type AccessRoute,
 } from '../sim/bots/access-route';
+import { breachInput, breachPending } from '../sim/bots/breach';
 import { castRay } from '../sim/combat/shots';
 import { spoilOpportunity } from '../sim/ai/field';
 import { gearFor } from '../sim/ai/gear';
@@ -533,6 +534,8 @@ export class CampaignAutopilot {
     let saving: { friend: Casualty; post: Vec2 } | undefined;
     let nextSaveCheck = 0;
     let nextPlanCheck = 0;
+    /** What was left of the thing it's breaking (< 0: not started). */
+    let breachLeft = -1;
     /** Last tick there was shooting at it or near it. */
     let lastShots = -Infinity;
     /** Foes it saw lately, and when: a narrow view never holds a whole crowd at once. */
@@ -605,15 +608,19 @@ export class CampaignAutopilot {
         changed = true;
         bestCapture = 0;
       }
-      const revision = accessRevision(world);
+      // A hole opened, by anyone: only matters to one with something in its way.
+      const access = () =>
+        accessRevision(world) +
+        (route?.breach || route?.partial ? `:${world.state.coverDestroyed?.length ?? 0}` : '');
+      const revision = access();
       if (goal && (changed || revision !== topology || !route)) {
-        topology = revision;
         // Beside the way friends are about to take, not in their footsteps.
         const extra = this.plans?.routeCost(world, liveId, soldier, goal.position, limits);
         route =
           goal.kind === 'target'
-            ? attackRoute(world, soldier, goal, extra)
-            : accessRoute(world, soldier, goal.position, extra);
+            ? attackRoute(world, soldier, goal, extra, true)
+            : accessRoute(world, soldier, goal.position, extra, true);
+        topology = access();
         const path = route.path;
         posts =
           path && !soldier.drive
@@ -635,6 +642,7 @@ export class CampaignAutopilot {
             : [];
         postIndex = 0;
         pausedAt = undefined;
+        breachLeft = -1;
       }
       const hp = soldier.hp / soldierMaxHp(world.tuning, soldier.roleId, soldier.team);
       if (fallback && hp >= limits.regroupHp) fallback = undefined;
@@ -879,6 +887,24 @@ export class CampaignAutopilot {
       const launcher = roleDef(soldier.roleId).weapon;
       if (combat.fire && target && (launcher === 'rocket' || launcher === 'shell')) {
         if (!clearLane(world, soldier, target, launcher)) combat = { ...combat, fire: false };
+      }
+      // Something in the way: break it, unless there's fighting to do first.
+      const breach = route?.breach;
+      if (
+        breach &&
+        breachPending(world, breach) &&
+        !fallback &&
+        !saving &&
+        !input.frag &&
+        (!target || breach.seconds <= limits.breachUnderFireSeconds)
+      ) {
+        const work = breachInput(world, soldier, breach);
+        if (work) {
+          combat = { ...combat, fire: false, sprint: false, ...work, move: { x: 0, y: 0 } };
+          const left = world.state.coverHp?.[breach.target] ?? Infinity;
+          if (left < breachLeft || breachLeft < 0 || work.frag) lastProgress = tick;
+          breachLeft = left;
+        }
       }
       const reach = combat.aimDistance ?? limits.idleAimDistance;
       idlePointer = {

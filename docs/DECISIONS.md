@@ -1527,6 +1527,9 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
     (from then on in the battle, as far as it has been seen). No rocket when cover or a wall is in its way.
   - Not in a friend's footsteps: where friends are about to walk (the player's dotted lines) a route costs
     more and a place to fight from is worth less.
+  - Wire, fences, crates and the like aren't dead ends: going through one costs the time this soldier's
+    weapons need to break it, against walking round. An explosive beside it counts as a way to break it.
+    With no way at all it gets as near as it can. Autopilot only; enemies still take open ways.
   - Living long is never a reason to step out. With every flag taken and the battle still on, it defends them.
   - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
     to cover, reload and start healing before moving on.

@@ -10,12 +10,20 @@ import type { SoldierState } from '../entities/soldier';
 import type { World } from '../state';
 import type { LeverDef } from '../world/map';
 import { findPath, isWalkable, pathLength } from '../world/nav';
+import { breachRoute, type BreachPlan } from './breach';
 
 export interface AccessRoute {
   path: Vec2[] | null;
   destination: Vec2;
   lever?: LeverDef;
+  /** Something to break first, from the end of `path`. */
+  breach?: BreachPlan;
+  /** Nothing gets there: `path` only gets nearer. */
+  partial?: true;
 }
+
+/** A way this many times the straight line isn't worth improving on. */
+const STRAIGHT_ENOUGH = 1.1;
 
 /** Work out whether to take a direct route or detour through an accessible closed gate's lever. */
 export function accessRoute(
@@ -24,6 +32,8 @@ export function accessRoute(
   goal: Vec2,
   /** What a place costs on top of the walk (× the distance). */
   extra?: (p: Vec2) => number,
+  /** Ways through things it can break count too, and getting nearer when there's no way at all. */
+  breach = false,
 ): AccessRoute {
   const options = { vehicle: !!soldier.drive, ...(extra ? { extra } : {}) };
   const direct = findPath(world, soldier, goal, options);
@@ -40,7 +50,17 @@ export function accessRoute(
     cost = estimate;
     best = { path, destination: lever.position, lever };
   }
-  return best;
+  // Nearly straight there already: nothing to gain by breaking anything.
+  if (!breach || cost <= distance(soldier, goal) * STRAIGHT_ENOUGH) return best;
+  const through = breachRoute(world, soldier, goal, extra, cost);
+  if (!through || (best.path && !(through.breach && through.arrives && through.cost < cost)))
+    return best;
+  return {
+    path: through.path,
+    destination: through.path[through.path.length - 1]!,
+    ...(through.breach ? { breach: through.breach } : {}),
+    ...(through.arrives ? {} : { partial: true as const }),
+  };
 }
 
 export function pilotWeaponRange(world: World, soldier: SoldierState): number {
@@ -61,6 +81,7 @@ export function attackRoute(
   soldier: SoldierState,
   target: { id: string; position: Vec2 },
   extra?: (p: Vec2) => number,
+  breach = false,
 ): AccessRoute {
   const limits = world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT;
   const range = pilotWeaponRange(world, soldier);
@@ -84,9 +105,9 @@ export function attackRoute(
   candidates.sort((a, b) => distance(soldier, a) - distance(soldier, b));
   for (const candidate of candidates) {
     const route = accessRoute(world, soldier, candidate, extra);
-    if (route.path) return route;
+    if (route.path) return breach ? accessRoute(world, soldier, candidate, extra, true) : route;
   }
-  return accessRoute(world, soldier, target.position, extra);
+  return accessRoute(world, soldier, (breach && candidates[0]) || target.position, extra, breach);
 }
 
 /** The ordinary interact input activates the nearest lever. Never accidentally close one. */

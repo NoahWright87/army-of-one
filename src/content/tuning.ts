@@ -3015,6 +3015,14 @@ export const CAMPAIGN_AUTOPILOT = {
   crowdRouteCost: 1,
   crowdSeconds: 5,
   crowdOpportunity: 0.6,
+  // A way through something breakable counts as the seconds it takes to break, times this; never a
+  // job longer than `breachMaxSeconds`. It breaks things from where at least this share of shots gets
+  // to them, and with foes in sight only when it's quick.
+  breachCost: 1,
+  breachMaxSeconds: 45,
+  breachClearShare: 0.3,
+  breachReach: 0.6, // of the weapon's own reach: closer hits better
+  breachUnderFireSeconds: 3,
   approachThreatMargin: 1,
   // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
   fallbackHp: 0.25,
