@@ -2,12 +2,15 @@
 export const RELIEF = {
   /** World units per pixel of the shading. */
   pixel: 2, // TUNE
-  /** Lighter for every step up, darker for every step down (opacity). */
-  lightPerStep: 0.11, // TUNE
-  darkPerStep: 0.17, // TUNE
+  /**
+   * Lighter for every step up, darker for every step down: each covers this share of what's left of
+   * the ground's own colour. The main cue, so it's stronger than the light on slopes.
+   */
+  lightPerStep: 0.24, // TUNE
+  darkPerStep: 0.42, // TUNE
   /** Slopes: the side facing the light (top left) is lit, the other in shade. */
-  slopeLight: 0.3, // TUNE
-  slopeDark: 0.42, // TUNE
+  slopeLight: 0.22, // TUNE
+  slopeDark: 0.2, // TUNE
   /** World units the light on slopes is smoothed over, or every tile would show. */
   slopeBlur: 30, // TUNE
   /** Cliffs: a band of rock at the foot (world units per step), a shadow away from the light. */

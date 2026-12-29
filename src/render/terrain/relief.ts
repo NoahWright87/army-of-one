@@ -74,8 +74,8 @@ export function reliefPixels(
         b = mix(color & 255, b);
         a = next;
       };
-      if (here > 0) lay(0xfff4d0, here * RELIEF.lightPerStep);
-      else if (here < 0) lay(0x0a0c14, -here * RELIEF.darkPerStep);
+      if (here > 0) lay(0xfff4d0, 1 - (1 - RELIEF.lightPerStep) ** here);
+      else if (here < 0) lay(0x0a0c14, 1 - (1 - RELIEF.darkPerStep) ** -here);
 
       const lit = light[k]!;
       if (lit > 0) lay(0xfff0c0, Math.min(1.2, lit) * RELIEF.slopeLight);
