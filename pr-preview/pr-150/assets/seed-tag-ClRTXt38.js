@@ -1,4 +1,4 @@
-import{t as e}from"./strings-Bk64n912.js";import{n as t,r as n}from"./mission-id-tZYW915U.js";import{n as r,t as i}from"./dom-BcI45D-U.js";var a=`debug.seedTag`;function o(t){return{id:a,group:`settings.group.debug`,label:e(`settings.seedTag`),type:`boolean`,default:t}}var s=`
+import{t as e}from"./strings-H_jDDf7z.js";import{n as t,r as n}from"./mission-id-tZYW915U.js";import{n as r,t as i}from"./dom-BcI45D-U.js";var a=`debug.seedTag`;function o(t){return{id:a,group:`settings.group.debug`,label:e(`settings.seedTag`),type:`boolean`,default:t}}var s=`
 .aoo-seed-tag { position: fixed; left: 10px; top: 60px; z-index: 30; max-width: 215px;
   box-sizing: border-box; pointer-events: none; font: 12px/1.3 ui-monospace, monospace; color: #fff;
   background: rgba(0,0,0,.7); padding: 2px 6px; border-radius: 3px; white-space: pre-line;

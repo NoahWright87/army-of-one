@@ -1,4 +1,4 @@
-import{a as e,l as t}from"./world-speech-C3RcjN6H.js";import{r as n,t as r}from"./strings-Bk64n912.js";import{f as i,o as a,p as o,s,t as c}from"./markup-CW-CwcPH.js";import{t as l}from"./textlab-scene-IavjPpiS.js";import{n as u,t as d}from"./dom-BcI45D-U.js";var f=`
+import{a as e,l as t}from"./world-speech-Bl3MeFcz.js";import{r as n,t as r}from"./strings-H_jDDf7z.js";import{f as i,o as a,p as o,s,t as c}from"./markup-CW-CwcPH.js";import{t as l}from"./textlab-scene-8q4ItM8F.js";import{n as u,t as d}from"./dom-BcI45D-U.js";var f=`
 .aoo-lab { position: fixed; top: 0; right: 0; bottom: 0; width: 340px; overflow-y: auto;
   background: #161a1f; color: #e7e9ec; font: 13px/1.35 system-ui, sans-serif; padding: 10px;
   border-left: 1px solid #262c33; box-sizing: border-box; z-index: 20; }
