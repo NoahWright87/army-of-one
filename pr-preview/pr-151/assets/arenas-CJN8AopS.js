@@ -1,1 +1,0 @@
-export{t as OFFICIAL_ARENAS}from"./arenas-Vyv3GJqE.js";
