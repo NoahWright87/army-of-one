@@ -13,6 +13,8 @@ import { addHeat } from './senses';
 /** On a soldier who still has its flare. `since`: getting it out from this tick. */
 export interface FlareGun {
   since?: Tick;
+  /** Where it last saw whom it's for: it still goes up there if they have died since. */
+  over?: Vec2;
 }
 
 /** This tick's input while it's busy with the flare; null: it does what it would do anyway. */
@@ -26,7 +28,8 @@ export function stepFlareGun(world: World, s: SoldierState, ai: AiState): Soldie
     gun.since = tick;
     emit(world, { kind: 'flareDrawn', tick, by: s.id });
   }
-  const over = ai.lastSeen ?? s;
+  if (ai.lastSeen) gun.over = { x: ai.lastSeen.x, y: ai.lastSeen.y };
+  const over = gun.over ?? s;
   if (tick - gun.since >= secondsToTicks(world.tuning.flare.drawSeconds)) {
     delete ai.flareGun;
     fire(world, s, ai, over);

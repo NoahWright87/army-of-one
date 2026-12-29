@@ -32,10 +32,12 @@ export function blastSoldiers(
   hit: (s: SoldierState, amount: number) => void,
   /** Share at the edge (default `tuning.blast.edgeShare`; a mine is lethal to its edge). */
   edgeShare?: number,
+  /** The cover piece it went off against ([D301]). */
+  hitCover?: string,
 ): void {
   for (const s of world.state.soldiers) {
     if (!isEligible(s)) continue;
-    const { share, sheltered } = blastReach(world, c, s, radius, edgeShare);
+    const { share, sheltered } = blastReach(world, c, s, radius, edgeShare, hitCover);
     if (share > 0) hit(s, amount * share);
     else if (sheltered) {
       emit(world, {
@@ -53,9 +55,10 @@ export function blastSoldiers(
 export function blastReach(
   world: World,
   c: Vec2,
-  s: SoldierState,
+  s: Pick<SoldierState, 'x' | 'y' | 'drive' | 'deck'>,
   radius: number,
   edgeShare?: number,
+  hitCover?: string,
 ): BlastReach {
   const dx = s.x - c.x;
   const dy = s.y - c.y;
@@ -73,6 +76,9 @@ export function blastReach(
   }
   let sheltered = false;
   for (const piece of coverGrid(standingCover(world)).along(c, dir, d)) {
+    // ([D301]) What a rocket goes off against doesn't shelter whoever is behind it, unless it stops
+    // nearly everything (a bunker's slit, a tree).
+    if (piece.id === hitCover && piece.bullet < world.tuning.blast.hitCoverBelow) continue;
     if (crossesRect(c, dx, dy, piece.rect)) {
       share *= 1 - Math.min(1, Math.max(0, piece.bullet));
       sheltered = true;

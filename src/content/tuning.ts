@@ -916,7 +916,12 @@ export interface Tuning {
    * centre to `edgeShare` of it at the edge; cover in the way absorbs its `bullet` share; walls
    * and rocks stop it.
    */
-  blast: { edgeShare: number; mineEdgeShare: number };
+  blast: {
+    edgeShare: number;
+    mineEdgeShare: number;
+    /** ([D301]) A rocket or shell ignores the cover it hits if that stops less than this (0: never). */
+    hitCoverBelow: number;
+  };
   /** (07-c) Real-time cover ([D32]–[D34]). */
   cover: {
     /**
@@ -1165,12 +1170,31 @@ export interface Tuning {
     huntEngineSeconds: number;
     /** ± aim error (radians) on top of the gun's own spread; re-rolled each decision. */
     aimError: number;
+    /**
+     * ([D303]) After the last foe it knew of went down: back to cover (within `coverRadius`) for
+     * `seconds` (`hurtSeconds` under `hurtHp` of its health) to reload and start healing. The
+     * danger that foe left on the team's map (`ghostRadius`, `ghostSeconds`) isn't looked into.
+     */
+    breather: {
+      seconds: number;
+      hurtSeconds: number;
+      hurtHp: number;
+      coverRadius: number;
+      ghostRadius: number;
+      ghostSeconds: number;
+    };
     /** Sticks with a behaviour at least this long unless something urgent comes up. */
     commitSeconds: number;
     /** Looks for cover this far away. */
     coverSearchRadius: number;
     /** Scatters from a grenade this close. */
     evadeRadius: number;
+    /**
+     * ([D302]) It notices a grenade this long after it lands, and up to `overwhelmed` later the
+     * more fire it's under: rattled by near misses and hits (all of `shake.maxSeconds`), or this
+     * much `danger` where it stands. Not the autopilot.
+     */
+    grenadeReactSeconds: { calm: number; overwhelmed: number; danger: number };
     /** Enemies of ours within this count toward its danger; allies within `allyRadius`. */
     dangerRadius: number;
     allyRadius: number;
@@ -2277,6 +2301,7 @@ export const DEFAULT_TUNING: Tuning = {
   },
   blast: {
     edgeShare: 0.35, // TUNE [D193]
+    hitCoverBelow: 0.9, // TUNE [D301]
     mineEdgeShare: 1, // TUNE [D193]: a mine is lethal to its edge (levels are built round it)
   },
   cover: {
@@ -2405,6 +2430,14 @@ export const DEFAULT_TUNING: Tuning = {
     sightRange: 600, // TUNE [D137]: past the rifle's 520 again
     turnDegreesPerSecond: 360, // TUNE [D221]: right round in half a second
     memorySeconds: 4, // TUNE
+    breather: {
+      seconds: 2.5, // TUNE [D303]
+      hurtSeconds: 8, // TUNE: past `soldier.regen.delaySeconds`, so it does start healing
+      hurtHp: 0.6, // TUNE
+      coverRadius: meters(5), // TUNE
+      ghostRadius: meters(6), // TUNE
+      ghostSeconds: 20, // TUNE
+    },
     gear: {
       minRange: meters(5.5), // TUNE: out of its own fragments' reach
       friendMargin: meters(1), // TUNE
@@ -2429,6 +2462,7 @@ export const DEFAULT_TUNING: Tuning = {
     commitSeconds: 0.8, // TUNE
     coverSearchRadius: 260, // TUNE
     evadeRadius: 140, // TUNE
+    grenadeReactSeconds: { calm: 0.15, overwhelmed: 1, danger: 4 }, // TUNE [D302]
     dangerRadius: 500, // TUNE
     allyRadius: 260, // TUNE
     maxCandidates: 6, // TUNE
@@ -3041,7 +3075,10 @@ export const CAMPAIGN_AUTOPILOT = {
   resultsMs: 3500,
   // TUNE: recovery limits in battle time, independent of pause and frame rate.
   stalledSeconds: 22,
-  lifeSeconds: 150,
+  // [D303] Everything taken: it defends within this far of a flag, unless nobody anywhere has fired
+  // for this long.
+  guardRadius: meters(8),
+  quietSeconds: 180,
   maxDeployments: 120,
   progressDistance: meters(0.75),
   safeEnemyDistance: meters(12),
@@ -3056,6 +3093,12 @@ export const CAMPAIGN_AUTOPILOT = {
   roleKillCredit: 25,
   roleInteractionCredit: 25,
   roleSavingsCostMultiple: 3,
+  // [D303] Each of the last `roleRepeatLives` soldiers of a class that costs money makes it this much less likely.
+  roleRepeatLives: 4,
+  roleRepeatWeight: 0.3,
+  // A gun that can't reach across the ground here (looked at up to `roleOpenGround`) is picked less.
+  roleOpenGround: meters(12),
+  roleRangePower: 2,
   rallyArrival: meters(1),
   gunnerRallyArrival: meters(0.3),
   rallyCoverSearch: meters(3),
@@ -3067,7 +3110,72 @@ export const CAMPAIGN_AUTOPILOT = {
   infantryPace: 0.65,
   formationLeadPace: 0.4,
   shieldLeadPace: 0.65,
-  freshLivesBetweenResumes: 2,
+  // [D303] Resume rather than start over: after this many resumes in a row that died within
+  // `quickDeathSeconds` for nothing, one new soldier.
+  failedResumesBeforeFresh: 2,
+  quickDeathSeconds: 8,
+  // The later echo first; saving a friend counts as this many seconds later, full health as this many.
+  resumeRescueSeconds: 15,
+  resumeHealthSeconds: 5,
+  // Health (share) against the danger there: this low, only with no danger near at all; otherwise it
+  // needs this plus `resumeHpPerThreat` per foe its friends there don't make up for.
+  resumeLowHp: 0.2,
+  resumeHpPerThreat: 0.12,
+  resumeHpCap: 0.7,
+  resumeAllySupport: 0.5,
+  // Backing each other up: a friend known to die within `rescueSeconds` that it can get to.
+  rescueSeconds: 20,
+  rescueSpeedShare: 0.6,
+  rescueReach: meters(8),
+  waitForFriendsSeconds: 4,
+  // Facing `musterRatio` × our strength before any shooting, or `overwhelmedRatio` × at any time:
+  // step out and bring another one, up to `musterMax` waiting. Foes seen lately count too.
+  musterRatio: 3,
+  overwhelmedRatio: 5,
+  musterMemorySeconds: 8,
+  musterAgainSeconds: 20,
+  musterMax: 5,
+  musterRadius: meters(10),
+  musterQuietSeconds: 2,
+  musterSlackSeconds: 8,
+  // Not in a friend's footsteps: within `crowdRadius` of where one is about to walk, a route costs up
+  // to this much more per metre (looking `crowdRouteSeconds` ahead), and a place to fight from is
+  // worth up to this share less (`crowdSeconds` ahead).
+  crowdRadius: meters(3),
+  crowdRouteSeconds: 20,
+  crowdRouteCost: 1,
+  crowdSeconds: 5,
+  crowdOpportunity: 0.6,
+  // A way through something breakable counts as the seconds it takes to break, times this; never a
+  // job longer than `breachMaxSeconds`. It breaks things from where at least this share of shots gets
+  // to them, and with foes in sight only when it's quick.
+  breachCost: 1,
+  breachMaxSeconds: 45,
+  breachClearShare: 0.3,
+  breachReach: 0.6, // of the weapon's own reach: closer hits better
+  breachUnderFireSeconds: 3,
+  // Good trades: it goes where it puts a foe down for the least health, within `tradeRadius` (0: off),
+  // if that saves `tradeGain` of its health and costs no more than `tradeMaxCost` of it.
+  tradeRadius: meters(9),
+  tradeClearShare: 0.5, // already this share of its shots gets to a foe: it stays and shoots
+  tradeGain: 0.25,
+  tradeMaxCost: 0.9,
+  tradeFalloff: 0.75,
+  tradeMovingHits: 0.5,
+  tradeSlowTurnSeconds: 1.5,
+  tradeMemorySeconds: 4,
+  // Danger from a foe it knows is reloading or facing away drops by up to `quietRelief` at once: in
+  // full when it needs `quietDelaySeconds` or more to shoot there again.
+  quietRelief: 0.9, // 0: off
+  quietDelaySeconds: 1,
+  // Grenades and rockets go where they do the most: a grenade when it beats what the gun would do in
+  // `ordnanceSeconds` by `ordnanceGain`, a rocket when it's worth `ordnanceMinDamage`. 0 seconds: off.
+  ordnanceSeconds: 2,
+  ordnanceGain: 0, // 0: whenever it's worth `ordnanceMinDamage` (waiting for a better one did worse)
+  ordnanceMinDamage: 15,
+  ordnanceFriend: 2, // hurting a friend counts this many times against it
+  ordnanceCalm: 0.4, // ([D302]) a grenade at a foe that isn't under fire (it runs): this share of it
+  ordnanceMoving: 0.4, // a foe on the move, or out of sight: this share of it
   approachThreatMargin: 1,
   // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
   fallbackHp: 0.25,

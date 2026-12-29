@@ -3,7 +3,7 @@
 - [x] Offer an Autopilot checkbox alongside the campaign's Attack or Resume button.
 - [x] Choose legal attacks, buy role unlocks with tech, and advance through the normal results screen.
 - [x] Reuse the soldier AI with capture waypoints and record its inputs as a normal live soldier.
-- [x] Prefer the newest eligible saved soldier above half health or clear of danger at their resume tick.
+- [x] Prefer the latest saved soldier that is healthy enough for the danger around them ([D303]).
 - [x] Use rally stops, cover, fallback and catch-up pacing. Randomize affordable classes by attempt.
 - [x] Draw the live reticle from the bot's own aim and point at Back to campaign on the results card.
 - [x] Report a blocking failure with the mission and the last deployment decision.
@@ -53,7 +53,7 @@ distance is estimated from battle tape samples.
 Local Autopilots share the primary player's `Attempt` and world. Each teammate drives one soldier
 through ordinary sim inputs and records its own movements and actions. Surviving teammates step
 out when the primary life ends, and wait for the next primary deployment. They prefer a nearby
-healthy or safe O at the same battle tick, otherwise the nearest available entry. Their new role
+O healthy enough for the danger there at the same battle tick, otherwise the nearest available entry. Their new role
 purchases are budgeted alongside the primary's purchases. Partial companion recordings are included
 in the primary autosave. A local group supports up to four participants. An online party can include
 the two existing human seats and up to two host-local Autopilots, whose inputs and recordings are
@@ -92,3 +92,25 @@ just went out of sight, a turret; in reach, no wall between, no friend near), wi
 `tuning.ai.gear`; the AI's brain uses the same rules for any soldier that carries some. An Engineer
 waiting in the open puts up sandbags. With a foe about, Shotgunners and Flamethrowers skip the
 rally stops and close in.
+
+Teamwork ([D303], `src/app/autopilot-teamwork.ts`): `bestResume` ranks echoes by battle time, with a
+head start for one that can still save a friend; `fitToResume` weighs health against danger;
+`casualtiesOf` reads from the tape who dies where and to whom, and the driver goes there first. A stepped-out
+soldier is frozen (it can't fight or be hurt), so a group waiting for company (`Muster`) only works if its
+members step out at about the same battle time: the next deployment is someone who can be there about then.
+`ally-plans.ts` reads the forecast behind the player's dotted lines (`crowd*` knobs): it helps on open maps and
+changes little in narrow lanes (Breach). `src/sim/bots/breach.ts` is the route search that goes through breakable cover, priced in seconds
+(`breach*` knobs); `findPath` itself is unchanged, so echoes and enemies walk as before. `src/sim/ai/trade.ts` picks the good trades (`trade*` knobs, `tradeRadius` 0 turns it off). Unproven: in small
+fights riflemen beat a foe behind a slit or window 32 of 60 times with it, 24 without; no change for the SMG
+or in the open. `quietDanger` (same file, `quiet*` knobs) and `ordnance.ts` (`ordnance*` knobs) are on but
+showed no gain: 50 short missions (Breach, Pegasus) gave 46 to 51 kills per setting with all, none or one of
+the three on. That was before [D302]: enemies
+ran from every grenade then. Since, it throws whenever it's worth it; holding out for a better moment did worse. In small fights riflemen
+win 252 of 336 with it, 227 with the enemy AI's own throwing (`ordnanceSeconds` 0). Letting a Bazooka walk to a better trade, or pick grenades this way, made it worse. The odds count every foe seen in the last few seconds; a soldier can do it again only `musterAgainSeconds`
+of battle later. Stepping out ends the battle for everyone in it, so it's off with teammates or in co-op. A resume that dies
+at once for nothing, or never starts because history shifted, isn't tried again for a few deployments
+(`stalledResumeCooldown`). The other step-out is the watchdog: 22 s without progress (being shot at counts as progress).
+There is no limit on a life. With every flag ours and the mission not won, the goal becomes `hold`: it guards a
+flag, and the watchdog waits until nobody anywhere has fired for `quietSeconds`.
+In the AI's brain, `lastSeen.id` says who was seen, `forgetDead` drops them once the body is in sight, and
+`felled` is the breather (`tuning.ai.breather`), for enemies too.

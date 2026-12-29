@@ -1512,6 +1512,42 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D240] The autopilot plays the whole roster:** it deploys every class and vehicle as configured
   (whatever it can afford and the spawn allows) and uses their gear, frag grenades and Molotovs
   included.
+- **[D303] The autopilot plays as a team, and nobody chases the dead.** (Owner, 2026-12.)
+  - It resumes rather than starting over, and prefers the **latest** echo. A new soldier comes when no echo
+    is fit to resume or after a couple of resumes in a row died at once for nothing.
+  - Health is weighed against the danger around the echo: at 20 % or less, only with no danger near.
+  - Friends stick together and **save each other before pushing on** (leapfrogging): it knows who dies where
+    next, goes there and faces the killer.
+  - Outgunned 3:1 before the shooting starts, it **steps out** and brings another soldier nearby first.
+    Outgunned 5:1, it steps out even in the middle of a fight. Otherwise, once the shooting has started, it fights.
+  - A Shield closes in: up close it blocks more and its pistol reaches. A medkit doesn't stop it from leading.
+  - Classes: not the same one over and over (each of the last four lives counts against its class), and
+    short guns are picked less on open ground.
+  - Demolitions only when there's something to blow up: an enemy vehicle, a turret or an objective to destroy
+    (from then on in the battle, as far as it has been seen). No rocket when cover or a wall is in its way.
+  - Not in a friend's footsteps: where friends are about to walk (the player's dotted lines) a route costs
+    more and a place to fight from is worth less.
+  - Wire, fences, crates and the like aren't dead ends: going through one costs the time this soldier's
+    weapons need to break it, against walking round. An explosive beside it counts as a way to break it.
+    With no way at all it gets as near as it can. Autopilot only; enemies still take open ways.
+  - Good trades: when a foe's cover stops most of its bullets, it goes where it would put that foe down for
+    the least health (up against the window, round the side, while the foe reloads). Being tried.
+  - Danger from a gun it knows is reloading or facing away drops at once instead of fading. Being tried.
+  - Grenades and rockets go where they do the most: grenades first at foes pinned by fire ([D302]), rockets at those beside
+    something they go off against (a wall, a doorway, inside a room) rather than behind cover. Being tried.
+  - Living long is never a reason to step out. With every flag taken and the battle still on, it defends them.
+  - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
+    to cover, reload and start healing before moving on.
+- **[D301] Cover a rocket goes off against doesn't shelter whoever is behind it.** (Owner, 2026-12.) Rockets
+  and tank shells, everyone's; amends [D193]. Walls still stop the blast, and so does cover that stops 90 %
+  or more of shots (a bunker's slit, a tree): `blast.hitCoverBelow`. Grenades are unchanged.
+
+- **[D302] Fire overwhelms enemies: they notice a grenade late.** (Owner, 2026-12.) They used to run while it
+  was still in the air. Now they notice it a moment after it lands, and up to a second later the more fire
+  they're under (near misses, hits, the danger where they stand; `ai.grenadeReactSeconds`). So a grenade out
+  of nowhere mostly flushes them out, and one after covering fire kills. The autopilot is never overwhelmed.
+  Mortar shells and Molotovs, which go off as they land, are still dodged in the air.
+
 - **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a
   stand-in until loadouts shape enemy composition properly ([Q79]). Grenadiers still throw most.
 - **[D248] Houses are part of the campaign, on their street.** (Owner, 2026-12.) Each floor plan is

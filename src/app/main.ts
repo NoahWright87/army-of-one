@@ -135,6 +135,7 @@ import { addToLibrary, readLibrary } from './replay-library';
 import { offerLink, packedFromHash, packRun, shareUrl, unpackRun, type SharedRun } from './share';
 import { Autopilot } from './autoplay';
 import { CampaignAutopilot } from './campaign-autopilot';
+import { keepScreenOn } from './keep-screen-on';
 import { AUTO_LIVES, parseAutoplay } from './autoplay-lives';
 import { createDefaultSession } from './battle-setup';
 import { BattleParty, rebuildPartyHistory } from './multiplayer/battle';
@@ -2115,6 +2116,12 @@ async function startGame(): Promise<void> {
     log: (m) => console.warn(`[game] ${m}`),
   });
   autopilot.attach(controller);
+  // Not while paused, nor on a screen that waits for the player: a phone left there may sleep.
+  keepScreenOn(() => {
+    const at = controller.flow.kind;
+    if (pauseUi.paused || at === 'title' || at === 'complete') return false;
+    return at !== 'respawn' || (!!campaignPilot && !campaignPilot.stopped);
+  });
   // (PHASE24, [D181]) X / the pause card's Step out: leave the live soldier alive.
   services.commands.stepOut = () => controller.stepOut();
   pauseUi.onDetails = () =>

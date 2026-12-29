@@ -182,7 +182,11 @@ export function boatsAlong(
 }
 
 /** The share of a blast at `c` the hull keeps from a crewman: none if it went off on board. */
-export function hullShelter(world: World, s: SoldierState, c: Vec2): number {
+export function hullShelter(
+  world: World,
+  s: Pick<SoldierState, 'x' | 'y' | 'deck'>,
+  c: Vec2,
+): number {
   const b = s.deck && world.state.boats?.find((x) => x.id === s.deck!.boat);
   if (!b || b.sunk !== undefined) return 0;
   const at = toDeck(boatPose(defOf(world, b.id), b.along), c);
