@@ -149,6 +149,13 @@ export class BattleScene extends Phaser.Scene {
     });
     if (this.session.seenBefore) this.worldRenderer.recallSights(this.session.seenBefore());
     this.worldRenderer.onCue = (c) => this.onCue(c);
+    this.worldRenderer.speech.layer.takenCorner = () => {
+      const c = this.services.takenCorner?.();
+      const k = this.scale.width / window.innerWidth;
+      return c ? { width: c.width * k, bottom: c.bottom * k } : null;
+    };
+    this.worldRenderer.speech.layer.hudBottom = () =>
+      this.services.hud.countdownBottom() * (this.scale.width / window.innerWidth);
     this.cameras.main.setBounds(0, 0, this.world.map.width, this.world.map.height);
     this.ghost = this.add.graphics().setDepth(1000);
     this.forecastLayer = new ForecastLayer(this);

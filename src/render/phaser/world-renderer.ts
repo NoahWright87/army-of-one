@@ -1,3 +1,4 @@
+import type { BoatView } from '../../sim/entities/boat';
 import { flagCanvas } from '../../ui/flags/flag';
 import { vehicleOf } from '../../content/loadouts';
 import type { SoldierView } from '../../sim/view';
@@ -218,6 +219,11 @@ type MutableVec2 = { x: number; y: number };
 const HEAL_COLOR = 0x7dffa0;
 const HEAL_PLUS_MS = 1400;
 
+/** ([D294]) PLACEHOLDER look: red, like the signal flares of the time. */
+const FLARE_COLOR = 0xff4326; // TUNE
+const FLARE_HEIGHT = 110; // TUNE
+const FLARE_RINGS = 14;
+
 export class WorldRenderer {
   /** (07-c) Cover arcs, grenades and the throw ring, redrawn each frame. */
   private readonly rainGfx?: Phaser.GameObjects.Graphics;
@@ -235,6 +241,7 @@ export class WorldRenderer {
   /** (PHASE26) */
   private readonly fire: FireLayer;
   private readonly smokeGfx: Phaser.GameObjects.Graphics;
+  private readonly flareGfx: Phaser.GameObjects.Graphics;
   private readonly projectileTrails = new ProjectileTrails();
   private readonly projectileTrailGfx: Phaser.GameObjects.Graphics;
   private readonly projectileCoreGfx: Phaser.GameObjects.Graphics;
@@ -288,6 +295,7 @@ export class WorldRenderer {
   private readonly turretGuns: KeyedPool<Img>;
   private readonly mines: KeyedPool<Img>;
   private readonly vehicles: KeyedPool<Img>;
+  private readonly boats: KeyedPool<Img>;
   private readonly gates: KeyedPool<Img>;
   private readonly levers: KeyedPool<Img>;
   private readonly bridgeBases: KeyedPool<Tile>;
@@ -384,6 +392,7 @@ export class WorldRenderer {
     this.turretGuns = new KeyedPool(img(DEPTH.turrets + 0.5));
     this.mines = new KeyedPool(img(DEPTH.mines));
     this.vehicles = new KeyedPool(img(DEPTH.vehicles));
+    this.boats = new KeyedPool(img(DEPTH.boats));
     this.gates = new KeyedPool(img(DEPTH.gates));
     this.levers = new KeyedPool(img(DEPTH.levers));
     this.bridgeBases = new KeyedPool(tile(DEPTH.bridges));
@@ -420,6 +429,7 @@ export class WorldRenderer {
       this.turretGuns,
       this.mines,
       this.vehicles,
+      this.boats,
       this.gates,
       this.levers,
       this.bridgeBases,
@@ -439,6 +449,7 @@ export class WorldRenderer {
     this.coverGfx = scene.add.graphics().setDepth(DEPTH.icons);
     this.fire = new FireLayer(scene);
     this.smokeGfx = scene.add.graphics().setDepth(DEPTH.overlays - 1);
+    this.flareGfx = scene.add.graphics().setDepth(DEPTH.fog + 0.5); // it shines through the dark
     if (isRaining(map.weather) || map.weather?.kind === 'snow')
       this.rainGfx = scene.add.graphics().setDepth(DEPTH.overlays - 0.5);
     this.grenadeGfx = scene.add.graphics().setDepth(DEPTH.bridges + 0.5);
@@ -755,7 +766,7 @@ export class WorldRenderer {
     }
     if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.sounds.weatherGain);
     this.speech.enabled = this.settings.speech !== false;
-    this.speech.onStep(cur, liveId, this.lastPointer, this.now);
+    this.speech.onStep(cur, liveId, this.lastPointer, this.now, quiet);
   }
 
   /** Shots and reloads, for the soldiers' arms and the vehicles' guns. */
@@ -870,11 +881,13 @@ export class WorldRenderer {
     this.drawObjectives();
     this.drawNpcs(f.nowMs);
     this.drawCapturePoints(f.nowMs);
+    this.drawBoats(a);
     this.drawVehicles(a);
     this.drawTurrets(a, f);
     this.drawFog(a);
     this.drawRain(a);
     this.drawSmoke(a);
+    this.drawFlares(a);
     this.fire.render(
       this.cur,
       f.nowMs,
@@ -1614,6 +1627,45 @@ export class WorldRenderer {
     }
   }
 
+  /** ([D294]) A guard getting its flare out (a ring that closes), and flares hanging over the field. */
+  private drawFlares(a: number): void {
+    const g = this.flareGfx;
+    g.clear();
+    const zoom = this.scene.cameras.main.zoom || 1;
+    for (const s of this.cur.soldiers) {
+      if (s.flareDraw === undefined || (this.fog && this.isHidden(s.id))) continue;
+      const p = this.soldierRenderPos(s.id, a) ?? s;
+      const r = this.opts.spriteRadius * 1.7;
+      g.lineStyle(4 / zoom, 0x1a0502, 0.7).strokeCircle(p.x, p.y, r);
+      g.lineStyle(4 / zoom, FLARE_COLOR, 1).beginPath();
+      g.arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + s.flareDraw * Math.PI * 2);
+      g.strokePath();
+    }
+    for (const f of this.cur.flares ?? []) {
+      const x = lerp(f.from.x, f.x, f.rise);
+      // It hangs high: drawn up the screen from what it lights, so it doesn't cover it.
+      const y = lerp(f.from.y, f.y - FLARE_HEIGHT, f.rise);
+      const flicker = 0.9 + 0.1 * Math.sin(this.cur.tick * 0.9);
+      if (f.rise < 1) {
+        const back = Math.max(0, f.rise - 0.35);
+        g.lineStyle(5 / zoom, 0xffd9c0, 0.6).lineBetween(
+          lerp(f.from.x, f.x, back),
+          lerp(f.from.y, f.y - FLARE_HEIGHT, back),
+          x,
+          y,
+        );
+      }
+      for (let k = 1; k <= FLARE_RINGS; k++) {
+        g.fillStyle(FLARE_COLOR, (0.22 / FLARE_RINGS) * f.light * flicker);
+        g.fillCircle(f.x, f.y, (f.radius * k) / FLARE_RINGS);
+      }
+      const size = 7 * Math.max(0.35, f.light) * flicker;
+      g.fillStyle(FLARE_COLOR, 0.35).fillCircle(x, y, size * 3);
+      g.fillStyle(0xff7a4a, 0.8).fillCircle(x, y, size * 1.6);
+      g.fillStyle(0xfff4e0, 1).fillCircle(x, y, size);
+    }
+  }
+
   private drawSmoke(a: number): void {
     const g = this.smokeGfx;
     g.clear();
@@ -2319,6 +2371,38 @@ export class WorldRenderer {
         g.lineStyle(1, 0xffc040, 0.3).strokeCircle(m.x, m.y, m.triggerRadius);
       }
     }
+  }
+
+  /** ([D295]) Gunboats, under their crews; hidden like any enemy while none of us sees them. */
+  private drawBoats(a: number): void {
+    for (const b of this.cur.boats ?? []) {
+      const prev = this.prev.boats?.find((p) => p.id === b.id);
+      const p = interpPos(prev, b, a);
+      const spr = this.boats.get(b.id);
+      const sunk = b.sunk !== undefined;
+      const seen = sunk || this.boatInSight(b, p);
+      spr.setVisible(seen);
+      if (!seen) continue;
+      spr
+        .setTexture('gunboat')
+        .setPosition(p.x, p.y)
+        // PLACEHOLDER wreck: the same boat, low in the water and off its line.
+        .setRotation(b.angle + (sunk ? 0.12 : 0))
+        .setDisplaySize(b.length, b.beam)
+        .setAlpha(sunk ? 0.75 : 1);
+      if (sunk) spr.setTint(0x3a3f42);
+      else if (!this.applyHitFlash(spr, b.id, this.now)) this.clearTint(spr);
+      if (!sunk && b.hp < b.maxHp) this.hpBar(p.x, p.y - b.beam / 2 - 14, 70, b.hp, b.maxHp);
+    }
+  }
+
+  private boatInSight(b: BoatView, p: { x: number; y: number }): boolean {
+    return [-0.4, -0.2, 0, 0.2, 0.4].some((k) =>
+      this.inSight(
+        { x: p.x + Math.cos(b.angle) * b.length * k, y: p.y + Math.sin(b.angle) * b.length * k },
+        b.beam / 2,
+      ),
+    );
   }
 
   private drawVehicles(a: number): void {

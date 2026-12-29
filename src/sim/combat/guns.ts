@@ -507,10 +507,18 @@ export function gunRange(
   shooter?: SoldierState,
 ): number {
   const t = world.tuning;
-  const base = gunStats(t, gun, shooter?.roleId).range;
+  const mount = gun === 'mg' && shooter?.heavyGuns ? t.heavyGuns.mg.range : 1; // [D299]
+  const base = gunStats(t, gun, shooter?.roleId).range * mount;
   if (!shooter || (gun !== 'sniper' && gun !== 'mg')) return base;
   const bonus = (gun === 'sniper' ? t.sniper : t.mg).coverRangeMultiplier - 1;
   return base * (1 + bonus * stanceBonus(world, { ...shooter, x: from.x, y: from.y }, angle));
+}
+
+/** How near and how far this soldier's mortar lands its shells ([D299]: a heavy one, further). */
+export function mortarBand(t: Tuning, s?: SoldierState): { min: number; max: number } {
+  return s?.heavyGuns
+    ? { min: t.heavyGuns.mortar.minRange, max: t.heavyGuns.mortar.maxRange }
+    : { min: t.mortar.minRange, max: t.mortar.maxRange };
 }
 
 // ---------- firing ----------

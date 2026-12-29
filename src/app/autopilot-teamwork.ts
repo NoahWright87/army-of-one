@@ -1,5 +1,5 @@
 /**
- * ([D299]) How the autopilot plays as a team: which echo to carry on with (the later the better,
+ * ([D303]) How the autopilot plays as a team: which echo to carry on with (the later the better,
  * unless it's too hurt for the danger around it), and which friends are about to die where, so the
  * next life can go and prevent it, as a player who has just watched it happen would.
  */

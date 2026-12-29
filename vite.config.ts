@@ -1,6 +1,7 @@
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
+import { str } from './src/content/strings';
 
 /** The command's output, or '' (no git, shallow clones and the like). */
 function git(args: string): string {
@@ -30,6 +31,12 @@ const BUILD_INFO = {
 
 export default defineConfig({
   base: './',
+  plugins: [
+    {
+      name: 'aoo-load-failed-text',
+      transformIndexHtml: (html) => html.replace('%LOAD_FAILED%', str('error.offline')),
+    },
+  ],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2000,

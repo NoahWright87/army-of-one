@@ -248,7 +248,7 @@ export interface AutoAimOptions {
   enabledFor?(roleId: SoldierView['roleId']): boolean;
   /** ([D219]) Can the player see this enemy? Auto-aim doesn't point out the others. */
   inSight?(id: string): boolean;
-  /** ([D299]) The autopilot's pick, taken if it's a valid target (vehicles still come first). */
+  /** ([D303]) The autopilot's pick, taken if it's a valid target (vehicles still come first). */
   prefer?(): string | null;
 }
 

@@ -6,6 +6,7 @@
  */
 import type { Vec2 } from '../core/vec';
 import { isEligible, type SoldierState } from '../entities/soldier';
+import { hullShelter } from '../entities/boat';
 import { emit, type World } from '../state';
 import { coverGrid, standingCover } from '../world/cover';
 import { wallGrid } from '../world/rect-grid';
@@ -54,7 +55,7 @@ export function blastSoldiers(
 export function blastReach(
   world: World,
   c: Vec2,
-  s: Pick<SoldierState, 'x' | 'y' | 'drive'>,
+  s: Pick<SoldierState, 'x' | 'y' | 'drive' | 'deck'>,
   radius: number,
   edgeShare?: number,
   hitCover?: string,
@@ -66,6 +67,8 @@ export function blastReach(
   if (s.drive) return { share: 1, sheltered: false };
   const edge = edgeShare ?? world.tuning.blast.edgeShare;
   let share = 1 - (1 - edge) * (radius > 0 ? d / radius : 0);
+  // ([D295]) Behind a gunboat's side.
+  if (s.deck) share *= 1 - hullShelter(world, s, c);
   if (d < 1) return { share, sheltered: false };
   const dir = { x: dx / d, y: dy / d };
   for (const w of wallGrid(world.map.walls).along(c, dir, d)) {

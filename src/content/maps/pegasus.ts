@@ -1,5 +1,6 @@
+import { BRITISH_AIRBORNE } from '../army-loadouts';
 import { PROPS, type PropKey } from '../props';
-import { BLOCK_TUNING } from '../tuning';
+import { BLOCK_TUNING, DEFAULT_TUNING } from '../tuning';
 import { meters } from '../units';
 import type { RoleId } from '../../contracts/mission';
 import { BLOCK_VERSION, type BlockDef, type BlockItem, type CellRect } from '../../gen/block';
@@ -24,9 +25,10 @@ import { church, cottage } from './norman-buildings';
  * them, and the land between until one squad can defend both bridges (owner's calls).
  *
  * Take the inner end of both bridges, then stop what comes over them: tanks from the west, a
- * half-track and raids from the east.
+ * half-track and raids from the east. Take the road they use and they stop ([D293]). The radio by the
+ * canal flag says who is on the way ([D292]).
  *
- *   row  9 │ ═══▶ tanks ══╦═══════════════════  │  the T-junction: Caen left, the sea right
+ *   row  9 │ ═══▶ tanks ══⚑═══════════════════  │  the T-junction: Caen left, the sea right
  *       12 │  church      ║   houses            │  Bénouville
  *       44 │      [Café]  ║   ⚑ café            │
  *       53 │  ─── mg ─────║──── mg ───────────  │  trenches
@@ -36,7 +38,8 @@ import { church, cottage } from './norman-buildings';
  *       88 │              ║    ✈                │
  *      101 │              ⚑    nest             │  the river bridge's inner end
  *      108 │~~~~~~~~~~~~~~║~~~~~~~~~~~~~~~~~~~  │  the river Orne, 12 m
- *      117 │  pillbox     ║    mg               │  Ranville is off the bottom
+ *      117 │  pillbox     ║    mg               │
+ *      138 │              ⚑                     │  Ranville is off the bottom
  */
 const CS = BLOCK_TUNING.cellSize;
 const COLS = 64;
@@ -53,6 +56,8 @@ export const PEGASUS = {
   nearFlag: 68,
   river: [108, 115],
   horsaFlag: 101,
+  westRoad: 11,
+  eastRoad: 138,
   roadX: ROAD.x,
   cell: CS,
 } as const;
@@ -320,6 +325,11 @@ const squad = (
   order: { kind: 'guard' },
   ...extra,
 });
+/** A squad whose first man fires a flare once he spots you ([D294]). */
+const lookout = (...args: Parameters<typeof squad>): SquadDef => {
+  const sq = squad(...args);
+  return { ...sq, members: sq.members.map((m, i) => (i ? m : { ...m, flare: true })) };
+};
 const man = (role: RoleId, col: number, row: number, facing?: number) =>
   [role, at(col, row), facing] as [RoleId, { x: number; y: number }, number?];
 
@@ -338,9 +348,9 @@ const OVER_THE_RIVER = (dx: number) =>
  * TUNE: seconds after the canal bridge falls that each pair of tanks turns up at the junction.
  * Seventeen tried to reach the bridge that day; thirteen were destroyed.
  */
-const TANK_WAVES = [6, 45, 85, 125, 165, 205] as const;
+const TANK_WAVES = [6, 38, 70, 102, 134, 166] as const; // all before the commandos are here
 /** TUNE: ...and four infantry between them, on alternate sides of the road. */
-const FOOT_WAVES = [25, 65, 105, 145, 185] as const;
+const FOOT_WAVES = [22, 54, 86, 118, 150] as const;
 /** TUNE: seconds after the river bridge falls: smaller raids from the east. */
 const RAIDS = [35, 95, 155] as const;
 /**
@@ -359,28 +369,118 @@ const HALF_TRACK = { enemyHpScale: 0.5 };
 const LOOKOUT = { sightRange: 660 }; // TUNE
 
 /**
- * The far bank sleeps too. When a trench by the bridge has fallen (or its flag), the gun crews across
- * the water run to their guns after this many seconds. Until then the near bank is safe.
+ * The far bank sleeps too. Once a guard's flare is up ([D294]), or the bridge's flag is ours, the gun
+ * crews across the water run to their guns after this many seconds. Until then the near bank is safe.
  */
 const TO_THE_GUNS = 3; // TUNE
 const CREWS = [
-  { id: 'west-gun-1', dead: 'near-left', flag: 'cp-canal', from: at(26, 41), gun: WEST_GUNS[0]! },
-  { id: 'west-gun-2', dead: 'near-right', flag: 'cp-canal', from: at(38, 42), gun: WEST_GUNS[1]! },
-  { id: 'horsa-gun', dead: 'river-near', flag: 'cp-horsa', from: at(41, 130), gun: HORSA_GUN },
+  { id: 'west-gun-1', flare: 'look-canal', flag: 'cp-canal', from: at(26, 41), gun: WEST_GUNS[0]! },
+  { id: 'west-gun-2', flare: 'look-canal', flag: 'cp-canal', from: at(38, 42), gun: WEST_GUNS[1]! },
+  { id: 'horsa-gun', flare: 'look-river', flag: 'cp-horsa', from: at(41, 130), gun: HORSA_GUN },
 ];
 
-/** When this part of the garrison is dead, these come running over the bridge. */
+/**
+ * A flare also brings these running over the bridge, `after` seconds later (TUNE). Stop the guard who
+ * has it and they sleep on.
+ */
 const ALARMS = [
-  { id: 'left', dead: 'near-left', dx: -60, row: 37, route: BESIDE(-60).slice(3) },
-  { id: 'right', dead: 'near-right', dx: 60, row: 37, route: BESIDE(60).slice(3) },
-  { id: 'river', dead: 'river-near', dx: 60, row: 132, route: OVER_THE_RIVER(60).slice(1) },
+  { id: 'left', flare: 'look-canal', after: 4, dx: -60, row: 37, route: BESIDE(-60).slice(3) },
+  { id: 'right', flare: 'look-canal', after: 14, dx: 60, row: 37, route: BESIDE(60).slice(3) },
+  {
+    id: 'river',
+    flare: 'look-river',
+    after: 4,
+    dx: 60,
+    row: 132,
+    route: OVER_THE_RIVER(60).slice(1),
+  },
 ];
+
+/**
+ * Two gunboats on the canal ([D295]), one from each side. They stop short of the bridge, since they
+ * can't pass under it. TUNE: seconds after the canal bridge is ours, when the tanks are busy too.
+ */
+const BOAT_LENGTH = DEFAULT_TUNING.boat.length;
+const CANAL_Y = ((PEGASUS.canal[0] + PEGASUS.canal[1] + 1) / 2) * CS;
+const BOATS = [
+  { id: 'sea', after: 60, from: COLS * CS - BOAT_LENGTH / 2, bow: -1 }, // from the sea: right
+  { id: 'caen', after: 140, from: BOAT_LENGTH / 2, bow: 1 },
+].map((b) => ({ ...b, stop: ROAD.x - b.bow * meters(11) }));
+/** Who is aboard: metres from the middle, toward the bow and to the right as you look at it. */
+const BOAT_CREW: [RoleId, number, number, number][] = [
+  ['gunner', 3.4, 0.4, down],
+  ['rifleman', 1.8, -0.8, up],
+  ['mortar', 0, 0, down],
+  ['smg', -1.8, 0.8, down],
+  ['rifleman', -3, 0.8, down],
+];
+/** The bank they keep under fire: ours, as far as a mortar reaches. */
+const OUR_BANK = { x: 0, y: 62 * CS, w: COLS * CS, h: 20 * CS };
 
 const call = (id: string, captured: string, delaySeconds: number, who = id): MapTrigger => ({
   id: `peg-call-${id}`,
   when: { captured },
   reinforce: `peg-sq-${who}`,
   delaySeconds,
+});
+
+/** The radio in the camp we take ([D292]), by the canal flag and clear of the way over the bridge. */
+const RADIO = solidProp('field_radio', 39.5 * CS, 70 * CS).rect;
+/** TUNE: it gives a wave away this many seconds before it turns up on the map. */
+const RADIO_LEAD = 5;
+
+/** A wave down one of their roads: the radio gives it away, and holding the road stops both. */
+const wave = (
+  id: string,
+  captured: 'cp-canal' | 'cp-horsa',
+  delaySeconds: number,
+  line: string,
+): MapTrigger[] => {
+  const unless = { captured: captured === 'cp-canal' ? 'cp-west-road' : 'cp-east-road' };
+  return [
+    {
+      id: `peg-radio-${id}`,
+      when: { captured },
+      unless,
+      delaySeconds: delaySeconds - RADIO_LEAD,
+      say: { key: `say.pegasus.${line}`, from: 'peg-radio', whileCaptured: 'cp-canal' },
+    },
+    { ...call(id, captured, delaySeconds), unless },
+  ];
+};
+const tankLine = (i: number) =>
+  i === 0 ? 'tanks.0' : i === TANK_WAVES.length - 1 ? 'tanks.last' : `tanks.${1 + (i % 2)}`;
+
+/** Tells you what taking their road did. */
+const roadCut = (side: 'west' | 'east'): MapTrigger => ({
+  id: `peg-${side}-cut`,
+  when: { captured: `cp-${side}-road` },
+  say: { key: `say.pegasus.${side}Cut`, from: `cp-${side}-road` },
+});
+
+/**
+ * TUNE: "hold until relieved" ([D296]): seconds that both bridges have to be ours, in all, before
+ * help comes. Lose one and the clock stands still.
+ */
+const RELIEF = { paras: 90, commandos: 180 };
+/** TUNE: who comes. */
+const HELPERS: readonly RoleId[] = [
+  'rifleman',
+  'smg',
+  'gunner',
+  'rifleman',
+  'bazooka',
+  'smg',
+  'rifleman',
+  'rifleman',
+];
+const relief = (who: keyof typeof RELIEF, from: string): MapTrigger => ({
+  id: `peg-relief-${who}`,
+  when: { captured: ['cp-canal', 'cp-horsa'] },
+  delaySeconds: RELIEF[who],
+  reinforce: `peg-sq-${who}`,
+  countdown: { key: `hud.pegasus.${who}`, pausedKey: 'hud.pegasus.paused' },
+  say: { key: `say.pegasus.${who}`, from },
 });
 
 const glider = (id: keyof typeof GLIDERS, facing: number) => {
@@ -408,7 +508,8 @@ const base = scenarioContent(PEGASUS_DOC, 'pegasus', 'map.pegasus.name');
 
 export const MISSION_PEGASUS: MapDef = {
   ...base,
-  rev: 2, // short bridges, a glider for each, a dozen tanks
+  rev: 6, // ...gunboats, a clock with help at the end of it, and a way out for them
+  roles: BRITISH_AIRBORNE, // [D297]
   economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
@@ -440,6 +541,15 @@ export const MISSION_PEGASUS: MapDef = {
       cover(`canal-bank-${i + 1}`, 'sandbags', col * CS, 62.1 * CS, 130, 24),
       cover(`river-bank-${i + 1}`, 'sandbags', col * CS, 107.4 * CS, 130, 24),
     ]),
+    // Two grenades or a rocket silence it; stray bullets rarely do.
+    {
+      id: 'peg-radio',
+      material: 'furniture',
+      hp: 110,
+      rect: RADIO,
+      prop: 'field_radio',
+      facing: 90,
+    },
     // Good places to wait for a tank.
     cover('near-3', 'crate', 36 * CS, 70 * CS, 56, 56),
     cover('near-4', 'sandbags', 27 * CS, 72.6 * CS, 130, 24),
@@ -508,27 +618,77 @@ export const MISSION_PEGASUS: MapDef = {
     },
     // Not needed to win: a way to get behind the tanks.
     { id: 'cp-cafe', nameKey: 'capture.pegasus.cafe', position: road(46) },
+    // Not needed either: where their waves come in ([D293]).
+    {
+      id: 'cp-west-road',
+      nameKey: 'capture.pegasus.westRoad',
+      position: road(PEGASUS.westRoad),
+    },
+    {
+      id: 'cp-east-road',
+      nameKey: 'capture.pegasus.eastRoad',
+      position: road(PEGASUS.eastRoad),
+    },
   ],
   triggers: [
-    ...TANK_WAVES.map((s, i) => call(`tanks-${i + 1}`, 'cp-canal', s)),
-    ...FOOT_WAVES.map((s, i) => call(`foot-${i + 1}`, 'cp-canal', s)),
-    call('halftrack', 'cp-horsa', 10),
-    ...RAIDS.map((s, i) => call(`raid-${i + 1}`, 'cp-horsa', s)),
-    ...CREWS.flatMap(({ id, dead, flag }): MapTrigger[] => [
+    ...TANK_WAVES.flatMap((s, i) => wave(`tanks-${i + 1}`, 'cp-canal', s, tankLine(i))),
+    ...FOOT_WAVES.flatMap((s, i) => wave(`foot-${i + 1}`, 'cp-canal', s, `foot.${i % 2}`)),
+    ...wave('halftrack', 'cp-horsa', 10, 'halftrack'),
+    ...RAIDS.flatMap((s, i) => wave(`raid-${i + 1}`, 'cp-horsa', s, 'raid')),
+    ...BOATS.flatMap(({ id, after }, i): MapTrigger[] => [
+      {
+        id: `peg-radio-boat-${id}`,
+        when: { captured: 'cp-canal' },
+        delaySeconds: after - RADIO_LEAD,
+        say: { key: `say.pegasus.boat.${i}`, from: 'peg-radio', whileCaptured: 'cp-canal' },
+      },
+      call(`boat-${id}`, 'cp-canal', after),
+    ]),
+    relief('paras', 'cp-horsa'),
+    { ...relief('commandos', 'cp-canal'), theyRetreat: true },
+    roadCut('west'),
+    roadCut('east'),
+    ...CREWS.flatMap(({ id, flare, flag }): MapTrigger[] => [
       {
         id: `peg-call-${id}`,
-        when: { squadDead: `peg-sq-${dead}` },
+        when: { flare: `peg-sq-${flare}` },
         reinforce: `peg-sq-${id}`,
         delaySeconds: TO_THE_GUNS,
       },
       call(`${id}-flag`, flag, TO_THE_GUNS, id),
     ]),
-    ...ALARMS.map(({ id, dead }): MapTrigger => ({
+    // Why the far side woke up, said from over there.
+    ...[
+      { side: 'west', flare: 'look-canal', from: 'peg-west-1-front' },
+      { side: 'horsa', flare: 'look-river', from: 'peg-horsa-front' },
+    ].map(({ side, flare, from }): MapTrigger => ({
+      id: `peg-alarm-${side}`,
+      when: { flare: `peg-sq-${flare}` },
+      delaySeconds: 1.5, // TUNE: after "FLARE!"
+      say: { key: 'say.pegasus.gunCrews', from },
+    })),
+    ...ALARMS.map(({ id, flare, after }): MapTrigger => ({
       id: `peg-call-alarm-${id}`,
-      when: { squadDead: `peg-sq-${dead}` },
+      when: { flare: `peg-sq-${flare}` },
       reinforce: `peg-sq-alarm-${id}`,
+      delaySeconds: after,
     })),
   ],
+  // Back the way they came: left or right at the junction, or down the road to Ranville.
+  exits: [
+    [...[PEGASUS.nearFlag, 54, 40, 26, 14].map(road), at(25, 10), at(1, 10)],
+    [...[PEGASUS.nearFlag, 54, 40, 26, 14].map(road), at(40, 10), at(COLS - 2, 10)],
+    [92, 106, 118, 132, 147].map(road),
+  ],
+  boats: BOATS.map(({ id, from, stop }) => ({
+    id: `peg-boat-${id}`,
+    squad: `peg-sq-boat-${id}`,
+    path: [
+      { x: from, y: CANAL_Y },
+      { x: stop, y: CANAL_Y },
+    ],
+    stopAt: Math.abs(stop - from),
+  })),
   squads: [
     // ---- The canal bridge, inner end. Most guns faced east (down): there they expected trouble. ----
     squad('sentries', [man('rifleman', 31, 66), man('rifleman', 33, 59, up)], { skill: DROWSY }),
@@ -542,8 +702,8 @@ export const MISSION_PEGASUS: MapDef = {
       skill: DROWSY,
     }),
     squad('near-gun', [['smg', NEAR_GUN]], { hold: true, skill: DROWSY }),
-    // "What was that noise?" A pair from each bridge strolls over to look.
-    squad('look-canal', [man('rifleman', 33, 67), man('rifleman', 34, 68)], {
+    // "What was that noise?" A pair from each bridge strolls over to look; the first has a flare gun.
+    lookout('look-canal', [man('rifleman', 33, 67), man('rifleman', 34, 68)], {
       order: { kind: 'patrol', route: [at(33, 68), at(27, 78)] },
       skill: DROWSY,
     }),
@@ -577,7 +737,7 @@ export const MISSION_PEGASUS: MapDef = {
       { capturePointId: 'cp-horsa', skill: DROWSY },
     ),
     squad('river-gun', [['smg', RIVER_GUN, up]], { hold: true, skill: DROWSY }),
-    squad('look-river', [man('rifleman', 33, 102, up), man('rifleman', 34, 103, up)], {
+    lookout('look-river', [man('rifleman', 33, 102, up), man('rifleman', 34, 103, up)], {
       order: { kind: 'patrol', route: [at(33, 102), at(38, 93)] },
       skill: DROWSY,
     }),
@@ -606,7 +766,7 @@ export const MISSION_PEGASUS: MapDef = {
         hold: true,
       }),
     ),
-    // The ones asleep further off come running, some for each part of the garrison that falls.
+    // The ones asleep further off come running, called by a flare.
     ...ALARMS.map(({ id, dx, row, route }) =>
       squad(
         `alarm-${id}`,
@@ -675,6 +835,41 @@ export const MISSION_PEGASUS: MapDef = {
           order: { kind: 'advance', route: OVER_THE_RIVER(i % 2 ? 80 : -80) },
           capturePointId: 'cp-horsa',
         },
+      ),
+    ),
+    // ---- Ours ([D296]): paratroopers over the river, then commandos through the village. ----
+    ...(['paras', 'commandos'] as const).map((who) =>
+      squad(
+        who,
+        HELPERS.map((role, n) => {
+          const across = ((n % 4) - 1.5) * 60;
+          const back = Math.floor(n / 4) * 2;
+          return who === 'paras'
+            ? [role, { x: ROAD.x + across, y: (143 + back) * CS }, up]
+            : [role, { x: ROAD.x + across, y: (9 - back) * CS }, down];
+        }),
+        {
+          team: 'player',
+          reserve: true,
+          order: {
+            kind: 'advance',
+            route: (who === 'paras'
+              ? [132, 118, 106, PEGASUS.horsaFlag]
+              : [24, 36, 47, 54, 63, PEGASUS.nearFlag]
+            ).map(road),
+          },
+        },
+      ),
+    ),
+    ...BOATS.map(({ id, from, bow }) =>
+      squad(
+        `boat-${id}`,
+        BOAT_CREW.map(([role, ahead, down, facing]) => [
+          role,
+          { x: from + bow * meters(ahead), y: CANAL_Y + meters(down) },
+          facing,
+        ]),
+        { reserve: true, hold: true, fireZone: OUR_BANK },
       ),
     ),
   ],

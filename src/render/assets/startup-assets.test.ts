@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MISSION_03 } from '../../content/maps/mission-03';
-import { missingStartupImages, RUBBLE_IMAGES, startupImages } from './startup-assets';
+import { missingStartupImages, RUBBLE_IMAGES, startupImages, retryUrl } from './startup-assets';
 
 describe('visual startup requirements', () => {
   it('loads shadows and defers optional art', () => {
@@ -37,5 +37,13 @@ describe('visual startup requirements', () => {
   it('reports requested textures missing from the cache', () => {
     expect(missingStartupImages(['terrain_grass'], () => false)).toEqual(['terrain_grass']);
     expect(missingStartupImages(['terrain_grass'], () => true)).toEqual([]);
+  });
+});
+
+describe('retrying a failed image', () => {
+  it('asks a new address each time, and leaves inlined images alone', () => {
+    expect(retryUrl('/a/wall.png', 1)).toBe('/a/wall.png?retry=1');
+    expect(retryUrl('/a/wall.png?v=2', 3)).toBe('/a/wall.png?v=2&retry=3');
+    expect(retryUrl('data:image/png;base64,AA', 1)).toBe('data:image/png;base64,AA');
   });
 });

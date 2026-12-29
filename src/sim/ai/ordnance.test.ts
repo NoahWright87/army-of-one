@@ -36,7 +36,7 @@ const bags = (material: CoverMaterial, x = 400) => ({
   cover: [{ id: 'c', material, rect: { x, y: 400, w: 200, h: 24 } }],
 });
 
-describe('what a rocket or grenade is worth ([D299])', () => {
+describe('what a rocket or grenade is worth ([D303])', () => {
   it('cover hardly takes from a grenade', () => {
     const a = setup(bags('sandbags'), [{ x: 500, y: 370 }]);
     expect(fragWorth(a.world, a.me, a.me, a.known[0]!.at, a.known)).toBeGreaterThan(70);

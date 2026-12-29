@@ -58,6 +58,8 @@ import { loadScript } from './sarge-script-store';
 import { Coach, firstVisible, type CoachStep } from '../ui/coach/coach';
 import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
+import { loadModule } from './load-module';
+import { countGraphicsReload, graphicsRecovery } from './graphics-recovery';
 import { withRoster } from './loadout-storage';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
@@ -773,6 +775,7 @@ settings.subscribe((id, v) => {
 const services: SceneServices = {
   display,
   hud,
+  takenCorner: () => minimap.cornerTaken(),
   countdown,
   pauseUi,
   chat,
@@ -830,10 +833,10 @@ function warmSoldier(textures: Phaser.Textures.TextureManager, roleId: RoleId): 
 }
 
 const [gallery, arena, textLab, hub] = await Promise.all([
-  mode === 'gallery' ? import('../render/phaser/gallery-scene') : null,
-  mode === 'arena' ? import('../render/phaser/arena-scene') : null,
-  mode === 'textlab' ? import('../render/phaser/textlab-scene') : null,
-  mode === 'hub' ? import('./hub-main') : null,
+  mode === 'gallery' ? loadModule(() => import('../render/phaser/gallery-scene')) : null,
+  mode === 'arena' ? loadModule(() => import('../render/phaser/arena-scene')) : null,
+  mode === 'textlab' ? loadModule(() => import('../render/phaser/textlab-scene')) : null,
+  mode === 'hub' ? loadModule(() => import('./hub-main')) : null,
 ]);
 const arenaScene = arena ? new arena.ArenaScene(services) : null;
 const textLabScene = textLab ? new textLab.TextLabScene(display) : null;
@@ -1016,10 +1019,42 @@ runtimeContext(
     game.sound?.stopAll();
   },
 );
+/** What a battle adds to getting over lost graphics. `sharedTime`: others play on (co-op). */
+const onGraphicsLost: { sharedTime?: boolean; save?: () => void; pause?: () => void } = {};
 game.events.once(Phaser.Core.Events.READY, () => {
-  game.canvas.addEventListener('webglcontextlost', () => {
-    reportFatalError(new Error('WebGL graphics context lost. The browser stopped the renderer.'));
+  let cover: HTMLElement | null = null;
+  let slept = false;
+  const recovery = graphicsRecovery({
+    lost: () => {
+      console.warn('[Army of One] graphics lost, waiting for the browser');
+      onGraphicsLost.save?.();
+      slept = game.loop.running && !onGraphicsLost.sharedTime;
+      if (slept) game.loop.sleep();
+      cover = el('div', '', str('loading.graphics'));
+      cover.setAttribute('role', 'status');
+      cover.style.cssText =
+        'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:#111418;color:#eee;font:18px system-ui';
+      document.body.append(cover);
+    },
+    restored: () => {
+      cover?.remove();
+      onGraphicsLost.pause?.(); // the player gets their hands back first
+      if (slept) game.loop.wake();
+    },
+    reload: () => {
+      if (onGraphicsLost.sharedTime || !countGraphicsReload(() => sessionStorage, Date.now()))
+        return false;
+      location.reload();
+      return true;
+    },
+    fail: () => {
+      cover?.remove();
+      reportFatalError(new Error('WebGL graphics context lost. The browser stopped the renderer.'));
+    },
   });
+  // Phaser's own events: on "restore" it has already uploaded everything again.
+  game.renderer.on(Phaser.Renderer.Events.LOSE_WEBGL, () => recovery.lost());
+  game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, () => recovery.restored());
 });
 
 // (06-c) Render resolution (`display.renderScale`): the canvas host is sized `scale` × the window
@@ -2132,6 +2167,12 @@ async function startGame(): Promise<void> {
     if (document.visibilityState === 'hidden') controller.saveInProgressNow('hidden');
   });
   window.addEventListener('pagehide', () => controller.saveInProgressNow('hidden'));
+  onGraphicsLost.sharedTime = !!party;
+  onGraphicsLost.save = () => controller.saveInProgressNow('hidden');
+  onGraphicsLost.pause = () => {
+    const piloted = autopilot.active || (campaignPilot && !campaignPilot.stopped);
+    if (!piloted && controller.flow.kind === 'live') pauseUi.onPause?.();
+  };
 
   // Dev tools.
   const tlPanel = DEV ? new TimelineJsonPanel(uiRoot, params.get('debugTimeline') === '1') : null;
@@ -2231,7 +2272,7 @@ async function startGame(): Promise<void> {
   const stress = Math.floor(Number(params.get('stress') ?? 0));
   if (stress > 0) {
     busy.set(true, str('busy.stress', { done: 0, total: stress }));
-    const { generateStressMission } = await import('./stress');
+    const { generateStressMission } = await loadModule(() => import('./stress'));
     const gen = await generateStressMission(
       MISSION,
       gameTuning(),
@@ -2349,11 +2390,11 @@ const ARENA_REPEAT_MS = 2500;
 /** (PHASE17) The dev arena ([D142]): its panel drives the arena scene. */
 async function startArena(arenaScene: ArenaScene): Promise<void> {
   hud.setVisible(false);
-  const { ArenaPanel } = await import('../ui/arena/arena-panel');
-  const arena = await import('../gen/arena');
-  const { OFFICIAL_ARENAS } = await import('../content/arenas');
-  const { readLibrary, ARENA_SETUP_KEY: KEY } = await import('./editor-storage');
-  const { isArenaDoc } = await import('../gen/block');
+  const { ArenaPanel } = await loadModule(() => import('../ui/arena/arena-panel'));
+  const arena = await loadModule(() => import('../gen/arena'));
+  const { OFFICIAL_ARENAS } = await loadModule(() => import('../content/arenas'));
+  const { readLibrary, ARENA_SETUP_KEY: KEY } = await loadModule(() => import('./editor-storage'));
+  const { isArenaDoc } = await loadModule(() => import('../gen/block'));
   const defaults: ArenaConfig = {
     weather: 'clear',
     left: { preset: 'human', units: { rifleman: 1 } },
@@ -2485,7 +2526,7 @@ function libraryNameKey(missionId: string): string | null {
 /** The text lab: signposts, speech and chatter to try out (its panel drives the scene). */
 async function startTextLab(textLabScene: TextLabScene): Promise<void> {
   hud.setVisible(false);
-  const { TextLabPanel } = await import('../ui/textlab/textlab-panel');
+  const { TextLabPanel } = await loadModule(() => import('../ui/textlab/textlab-panel'));
   const href = (scene: string | null) => {
     const u = new URL(window.location.href);
     u.search = '';

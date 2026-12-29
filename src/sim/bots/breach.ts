@@ -1,5 +1,5 @@
 /**
- * ([D299]) Ways that go through things that can be broken: wire, fences, crates, a weak spot in a
+ * ([D303]) Ways that go through things that can be broken: wire, fences, crates, a weak spot in a
  * wall. Such a thing costs the time this soldier needs to break it, as if that were walking, so a
  * way round, a hole that's already there and a new hole are compared by the clock. What it carries
  * decides: a rifle barely scratches wire, a charge lying under it makes it cheap for everyone.

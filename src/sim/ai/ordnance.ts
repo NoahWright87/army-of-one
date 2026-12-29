@@ -1,5 +1,5 @@
 /**
- * ([D299]) What a grenade or a rocket is worth: the damage it can be expected to do to every foe it
+ * ([D303]) What a grenade or a rocket is worth: the damage it can be expected to do to every foe it
  * knows of, less the harm to our own, by the game's own rules for where it goes off and what
  * shelters whom. So a grenade is for foes behind cover, and a rocket for those beside something it
  * goes off against (a wall, a doorway, the inside of a room) without being named.
@@ -37,7 +37,12 @@ function worthAt(
 ): number {
   const reach = (at: Vec2, who: SoldierState) => {
     const d = distance(at, c);
-    const body = { x: at.x, y: at.y, ...(who.drive ? { drive: who.drive } : {}) };
+    const body = {
+      x: at.x,
+      y: at.y,
+      ...(who.drive ? { drive: who.drive } : {}),
+      ...(who.deck ? { deck: who.deck } : {}),
+    };
     const hit = blastReach(world, c, body, charge.radius, undefined, hitCover).share;
     return hit * charge.damage + (charge.beyond?.(d) ?? 0) * (d > charge.radius ? 1 : hit);
   };

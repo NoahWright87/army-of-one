@@ -347,6 +347,29 @@ export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> =
     r.shape(circle(16, 16, 10), '#3d4436', OUT, 2.5);
     return r.paint(circle(16, 16, 5), '#ff3030');
   },
+  // ([D295]) Bow to the right: grey hull, raised sides, open deck, engine hatch.
+  gunboat: (r) => {
+    const hull: [number, number][] = [
+      [6, 20],
+      [430, 6],
+      [522, 75],
+      [430, 144],
+      [6, 130],
+    ];
+    r.shape(polygon(hull), '#5b646b', OUT, 5);
+    r.paint(
+      polygon([
+        [22, 34],
+        [424, 22],
+        [494, 75],
+        [424, 128],
+        [22, 116],
+      ]),
+      '#8d8570',
+    );
+    for (let x = 60; x < 440; x += 38) r.paint(box(x, 75, 1.2, 44, 0), hex('#3a352a', 0.45));
+    return r.shape(box(62, 75, 26, 30, 4), '#454c52', OUT, 3);
+  },
   // ([D271]) Nose to the right: wings, tail, fuselage, invasion stripes.
   arrival_glider: (r) => {
     const wood = '#5f6447';

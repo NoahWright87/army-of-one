@@ -3,7 +3,7 @@
 - [x] Offer an Autopilot checkbox alongside the campaign's Attack or Resume button.
 - [x] Choose legal attacks, buy role unlocks with tech, and advance through the normal results screen.
 - [x] Reuse the soldier AI with capture waypoints and record its inputs as a normal live soldier.
-- [x] Prefer the latest saved soldier that is healthy enough for the danger around them ([D299]).
+- [x] Prefer the latest saved soldier that is healthy enough for the danger around them ([D303]).
 - [x] Use rally stops, cover, fallback and catch-up pacing. Randomize affordable classes by attempt.
 - [x] Draw the live reticle from the bot's own aim and point at Back to campaign on the results card.
 - [x] Report a blocking failure with the mission and the last deployment decision.
@@ -93,7 +93,7 @@ just went out of sight, a turret; in reach, no wall between, no friend near), wi
 waiting in the open puts up sandbags. With a foe about, Shotgunners and Flamethrowers skip the
 rally stops and close in.
 
-Teamwork ([D299], `src/app/autopilot-teamwork.ts`): `bestResume` ranks echoes by battle time, with a
+Teamwork ([D303], `src/app/autopilot-teamwork.ts`): `bestResume` ranks echoes by battle time, with a
 head start for one that can still save a friend; `fitToResume` weighs health against danger;
 `casualtiesOf` reads from the tape who dies where and to whom, and the driver goes there first. A stepped-out
 soldier is frozen (it can't fight or be hurt), so a group waiting for company (`Muster`) only works if its

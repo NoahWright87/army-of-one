@@ -5,6 +5,8 @@
  * PHASE01 implements soldiers. The other entity views are defined now so PHASE02-b can render
  * them while PHASE02-a implements them. Changes should be additive.
  */
+import type { BoatView } from './entities/boat';
+import type { FlareView } from './world/flare';
 import type { VariantId } from '../content/loadouts';
 import type { Tick } from './core/time';
 import type { BridgeState, SimEvent } from './events';
@@ -109,6 +111,8 @@ export interface SoldierView {
    * calm ([D161]). Drives the "?" / "!" and the chatter.
    */
   alert?: 1 | 2 | 3;
+  /** ([D294]) Getting an alarm flare out: 0 … 1 (it fires). */
+  flareDraw?: number;
   /** (PHASE24, [D185]) A Medic's aura is healing it right now (a faint ring and pluses). */
   healing?: boolean;
   /** (PHASE26) On fire, 0..1; absent: not. */
@@ -319,6 +323,12 @@ export interface WorldView {
   tick: Tick;
   soldiers: SoldierView[];
   smoke?: SmokeView[];
+  /** ([D296]) What the clock counts down to (a strings.ts key), and whether it stands still. */
+  countdown?: { key: string; ticks: Tick; paused: boolean };
+  /** ([D295]) Gunboats, and their wrecks. */
+  boats?: BoatView[];
+  /** ([D294]) Alarm flares in the air. */
+  flares?: FlareView[];
   /** (PHASE26) What's burning, and what has burnt away. Absent: nothing ever did. */
   fire?: FireView;
   /** Same sight settings used by the simulation, for views without access to tuning. */

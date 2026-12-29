@@ -478,7 +478,7 @@ describe('the whole roster ([D240])', () => {
     async (by) => {
       const { h, bot } = await pilotGame(roster, by);
       const picks = new Set<string>();
-      // Counted in new soldiers: most turns resume someone ([D299]).
+      // Counted in new soldiers: most turns resume someone ([D303]).
       let sentNew = 0;
       for (let life = 0; life < 100 && sentNew < 12; life++) {
         await bot.deploy(h.game);
@@ -515,7 +515,7 @@ describe('the whole roster ([D240])', () => {
     });
     const { h, bot } = await pilotGame([role], 'road', gear !== 'sandbags');
     let used = 0;
-    // The first ones may hold back and wait for company ([D299]).
+    // The first ones may hold back and wait for company ([D303]).
     for (let life = 0; life < 10 && !used; life++) {
       await bot.deploy(h.game);
       const { run } = h.runs.at(-1)!;

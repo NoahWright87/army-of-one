@@ -161,6 +161,9 @@ export class FogLayer {
     if (look) {
       this.model.update(f.view, f.eye, f.liveId);
       this.remember(this.model.fresh);
+      for (const l of f.view.flares ?? []) {
+        if (l.light > 0.3) fillDisc(this.memory, l.x, l.y, l.radius);
+      }
     }
     if (f.on) this.easeEnemies(f.view, dt);
     const showing = this.strength > 0.001;
@@ -321,6 +324,8 @@ export class FogLayer {
       dim.lineTo(b.to?.x ?? b.from.x + 0.01, b.to?.y ?? b.from.y);
       dim.stroke();
     }
+    // ([D294]) An alarm flare lights the ground under it.
+    for (const l of f.view.flares ?? []) fillDisc(dim, l.x, l.y, l.radius * Math.sqrt(l.light));
     const bodies = f.view.soldiers.filter((s) => seen.has(s.id));
     for (const s of bodies) fillDisc(dim, s.x, s.y, FOG_LOOK.bodyRadius);
 

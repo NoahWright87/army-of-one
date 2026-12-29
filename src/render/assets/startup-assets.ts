@@ -40,6 +40,15 @@ export function startupImages(map?: MapDef): ImageKey[] {
 export function missingStartupImages(
   keys: readonly ImageKey[],
   exists: (key: string) => boolean,
-): string[] {
+): ImageKey[] {
   return keys.filter((key) => !exists(key));
+}
+
+/** Images that failed are asked for again after each of these waits; then it's an error. */
+export const IMAGE_RETRY_WAITS_MS: readonly number[] = [500, 1500, 4000, 8000];
+
+/** A new address each time, so that a bad answer kept in a cache isn't served again. */
+export function retryUrl(url: string, attempt: number): string {
+  if (url.startsWith('data:')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}retry=${attempt}`;
 }
