@@ -443,6 +443,7 @@ const beach = (id: string, x: number) => ({
     ],
     width: BEACH_WIDTH,
     vehicleGapSeconds: 1, // TUNE: wave after wave
+    onFoot: true as const, // [D299]
     disembarkSeconds: 0.3, // TUNE
   },
 });
@@ -459,7 +460,7 @@ const gun = (id: string, prop: PropKey, x: number, y: number, facing: number) =>
 
 export const MISSION_OMAHA: MapDef = {
   ...base,
-  rev: 1,
+  rev: 2, // ...the guns reach the boats
   roles: US_ARMY_OMAHA, // [D297], [D298]
   economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BOXES.flatMap(boxWalls), ...PILLBOXES.flatMap(pillboxWalls)],
@@ -614,7 +615,8 @@ export const MISSION_OMAHA: MapDef = {
         ]),
         ...MORTARS.map((m): [RoleId, number, number] => ['mortar', m.x, m.y]),
       ],
-      { hold: true, fireZone: SAND },
+      // TUNE [D299]: the boats are 31 m from the nearest pillbox, 43 m from the nearest mortar.
+      { hold: true, fireZone: SAND, heavyGuns: { mg: 1.4, mortar: 1.7 } },
     ),
     // Each 88 has a machine gun beside it, looking the same way: along the shingle.
     ...BOXES.map((b) =>

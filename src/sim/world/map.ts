@@ -292,10 +292,21 @@ export interface SquadDef {
    */
   fireZone?: Rect;
   /**
+   * ([D299]) Guns on heavy mounts: its Machine Gunners and Mortars reach this many times as far, and
+   * its Mortars zero in on whoever stays put in its `fireZone` (`tuning.ai.zone`).
+   */
+  heavyGuns?: HeavyGuns;
+  /**
    * (PHASE13) Rally points ([Q54]): idle members wander between them (each role by its
    * `roam` temperament), retreat to the best of them, and chase within their leash of any.
    */
   rally?: Vec2[];
+}
+
+export interface HeavyGuns {
+  /** × range. */
+  mg: number;
+  mortar: number;
 }
 
 /** A solid wall face can sit below an adjacent raised firing surface. */

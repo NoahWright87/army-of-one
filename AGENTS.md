@@ -188,7 +188,8 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   Normandy ([D255], `?mission=normandy&go=1`, `src/content/maps/normandy.ts`) is the first mission from a
   real battle: `docs/history/normandy.md` has the sources, the liberties taken and how to do another.
   `ObjectiveDef.prop` gives a thing to blow up a picture of its own. `SquadDef.fireZone` ([D256]): ground
-  its Machine Gunners and Mortars keep under fire while any of ours is on it. No turrets in new missions.
+  its Machine Gunners and Mortars keep under fire while any of ours is on it;
+  `heavyGuns` ([D299]) makes them reach further and the Mortars zero in on whoever stays put. No turrets in new missions.
   Omaha Beach ([D270], `?mission=omaha&go=1`, `src/content/maps/omaha.ts`) is the first of the D-Day series:
   one battle a mission. `CoverDef.charge` is an explosive that opens wire without starting a fire,
   `SpawnArrival.onFoot` keeps vehicles off an entrance, `mist` in the map's doc is smoke.

@@ -331,6 +331,7 @@ export function stepAi(
   const out = new Map<string, SoldierInput>();
   const st = world.state;
   // (PHASE17) Each side's AI fights the other ([D142]: arena squads can be ours).
+  watchStays(world);
   const ours = st.soldiers.filter(isOurEligible);
   const theirs = st.soldiers.filter((o) => o.team === 'enemy' && isEligible(o));
   // (PHASE13) A hit tells the soldier (and its squad) where the shot came from.
@@ -649,8 +650,12 @@ function weaponRange(world: World, s: SoldierState): number {
   const w = roleDef(s.roleId).weapon;
   const t = world.tuning;
   // (Prototype tactics) A Mortar fights at its tube's reach, not its pistol's.
-  if (baseRole(s.roleId) === 'mortar' && tacticsOf(world, s)) return t.mortar.maxRange;
-  if (isGun(w)) return gunStats(t, w, s.roleId).range;
+  if (baseRole(s.roleId) === 'mortar' && tacticsOf(world, s)) {
+    return t.mortar.maxRange * (s.heavyGuns?.mortar ?? 1);
+  }
+  if (isGun(w)) {
+    return gunStats(t, w, s.roleId).range * (w === 'mg' ? (s.heavyGuns?.mg ?? 1) : 1);
+  }
   switch (w) {
     case 'grenade':
       return t.grenade.maxRange;
@@ -2867,6 +2872,24 @@ function followPath(s: SoldierState, ai: AiState): Vec2 {
   return { x: dx * k, y: dy * k };
 }
 
+/** ([D299]) Keeps track of who stays where on the ground that heavy guns cover. */
+function watchStays(world: World): void {
+  const zones = (world.map.squads ?? []).filter((q) => q.heavyGuns && q.fireZone);
+  if (zones.length === 0) return;
+  for (const s of world.state.soldiers) {
+    const covered =
+      isEligible(s) &&
+      zones.some(
+        (q) => (q.team === 'player') === (s.team === 'enemy') && rectContains(q.fireZone!, s),
+      );
+    if (!covered) {
+      if (s.stay) delete s.stay;
+    } else if (!s.stay || distance(s, s.stay) > world.tuning.ai.zone.stayRadius) {
+      s.stay = { x: s.x, y: s.y, since: world.state.tick };
+    }
+  }
+}
+
 /**
  * ([D256]) Nobody in sight, but someone in its squad's `fireZone`: where a Machine Gunner's sweep
  * points now, or where a Mortar's next shell goes (its own spot, a new one every shot).
@@ -2893,8 +2916,24 @@ function zoneFire(
   });
   const roll = (key: string) => hash01(`${salt(world)}${s.id}:${key}`);
   if (mortar) {
-    const { minRange, maxRange, cooldownSeconds } = world.tuning.mortar;
+    const { minRange, cooldownSeconds } = world.tuning.mortar;
+    const maxRange = world.tuning.mortar.maxRange * (s.heavyGuns?.mortar ?? 1);
     const shot = Math.floor(tick / secondsToTicks(cooldownSeconds));
+    // ([D299]) Someone who stays put gets the next shell, if it won't hit its own side.
+    const staying = world.state.soldiers.filter((o) => {
+      if (!o.stay || !isEligible(o) || o.team === s.team || !rectContains(zone, o)) return false;
+      if (tick - o.stay.since < secondsToTicks(t.staySeconds)) return false;
+      const d = distance(s, o);
+      return d >= minRange && d <= maxRange && !friendInBlast(world, s, o);
+    });
+    const still = staying[Math.floor(roll(`stay${shot}`) * staying.length)];
+    if (still && s.heavyGuns) {
+      return {
+        aim: Math.atan2(still.y - s.y, still.x - s.x),
+        distance: distance(s, still),
+        fire: !gunOf(s),
+      };
+    }
     for (let i = 0; i < 6; i++) {
       const aim = ai.homeFacing + (roll(`zone${shot}/${i}a`) * 2 - 1) * arc;
       const d = minRange + roll(`zone${shot}/${i}d`) * (maxRange - minRange);
@@ -3098,7 +3137,8 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   ) {
     const d = distance(s, ai.lastSeen);
     const mortar = baseRole(s.roleId) === 'mortar';
-    const max = world.tuning[mortar ? 'mortar' : thrown].maxRange;
+    const max =
+      world.tuning[mortar ? 'mortar' : thrown].maxRange * (mortar ? (s.heavyGuns?.mortar ?? 1) : 1);
     const min = mortar ? world.tuning.mortar.minRange : 0;
     const allyNear = friendInBlast(world, s, ai.lastSeen);
     // A grenade bounces off walls (a shell flies over them).
@@ -3157,8 +3197,9 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       // Grenadier: don't throw onto its own squad. Fire throws (PHASE18, [D159]).
       const allyNear = friendInBlast(world, s, live);
       // (Prototype) A set-up Mortar reaches as far as its tube does.
+      const tube = tac && baseRole(s.roleId) === 'mortar';
       const reach =
-        world.tuning[tac && baseRole(s.roleId) === 'mortar' ? 'mortar' : thrown].maxRange;
+        world.tuning[tube ? 'mortar' : thrown].maxRange * (tube ? (s.heavyGuns?.mortar ?? 1) : 1);
       fire = !allyNear && d <= reach;
     }
   }

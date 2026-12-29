@@ -1182,6 +1182,9 @@ export interface Tuning {
       sweepSeconds: number;
       burstSeconds: number;
       pauseSeconds: number;
+      /** ([D299]) Heavy mortars zero in on whoever stays within `stayRadius` for this long. */
+      staySeconds: number;
+      stayRadius: number;
     };
     /**
      * (PHASE16) Many weaker enemies ([D136]): enemy soldiers' max HP × this, and the damage
@@ -2397,7 +2400,14 @@ export const DEFAULT_TUNING: Tuning = {
     distanceAimError: 0.02, // TUNE [D132], [D137]: ±1.1° more at 500 units
     burstSeconds: 1.5, // TUNE [D132]
     burstPauseSeconds: 0.4, // TUNE [D137]
-    zone: { sweepDegrees: 70, sweepSeconds: 5, burstSeconds: 1.6, pauseSeconds: 0.5 }, // TUNE [D256]
+    zone: {
+      sweepDegrees: 70, // TUNE [D256]
+      sweepSeconds: 5, // TUNE
+      burstSeconds: 1.6, // TUNE
+      pauseSeconds: 0.5, // TUNE
+      staySeconds: 4, // TUNE [D299]
+      stayRadius: meters(3), // TUNE [D299]
+    },
     enemyHpScale: 1, // TUNE [D136], [D137]: full strength again
     enemyDamageScale: 1, // TUNE [D136], [D137]
     numbersRadius: 450, // TUNE [D137]

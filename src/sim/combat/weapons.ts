@@ -236,16 +236,16 @@ function stepBazooka(
 }
 
 /** (PHASE24, [D184], [D190]) The aimed shell distance, clamped to the Mortar's band. */
-export function mortarDistance(world: World, input: SoldierInput): number {
+export function mortarDistance(world: World, input: SoldierInput, s?: SoldierState): number {
   const mt = world.tuning.mortar;
   const d = input.aimDistance ?? (mt.minRange + mt.maxRange) / 2;
-  return Math.max(mt.minRange, Math.min(mt.maxRange, d));
+  return Math.max(mt.minRange, Math.min(mt.maxRange * (s?.heavyGuns?.mortar ?? 1), d));
 }
 
 /** One live tick of a set-up Mortar: fire launches a shell (with a little scatter), then reloads. */
 function stepMortar(world: World, s: SoldierState, input: SoldierInput): void {
   const mt = world.tuning.mortar;
-  const aimDist = mortarDistance(world, input);
+  const aimDist = mortarDistance(world, input, s);
   s.windupAim = aimDist;
   const tick = world.state.tick;
   if (!input.fire || tick < s.nextFireTick) return;

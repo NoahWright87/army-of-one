@@ -1649,6 +1649,11 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   They could drive in at a spawn from off the map if that were realistic; there is none, because the first
   vehicles came with the relief, and that ends the mission. At Omaha, Demolitions has a flamethrower
   instead of the bazooka (the owner's suggestion: bunkers, no armour) and Heavy keeps the machine gun.
+- **[D299] Omaha's boats are under fire** (owner, 2026-12): stand where you landed and you die, get off the
+  boat and move and you're fine. The pillboxes' machine guns and the mortars there have heavy mounts
+  (`SquadDef.heavyGuns`) that just reach the boats; bullets are weak that far out. Those mortars zero in on
+  whoever stays within 3 m for 4 seconds. Nobody dies as they spawn. No trucks, motorcycles or tanks land
+  on a D-Day beach (Omaha or Utah); they come by road later. Guns you can man yourself: issue #152.
 - **Two gunboats at once is fine** (owner, 2026-12, on [D295]).
 - **Playtesting is the owner's.** You can't lose: respawns are infinite, it's all degrees of winning. Agents
   check that things work, not whether a mission is winnable or fun.
@@ -1928,6 +1933,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White
   and never clears. (4) Charges are already under the wire, so everyone can open a gap; a class that
   carries them could come later. (5) Taking the top of the bluff brings five men from the village.
+  (6) Utah's guns fall short of its boats in the same way: give them [D299]'s heavy mounts too?
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.

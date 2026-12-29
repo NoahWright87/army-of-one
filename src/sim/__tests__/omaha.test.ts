@@ -144,6 +144,38 @@ describe('omaha', () => {
     }
   });
 
+  it.each(['white', 'green'])(
+    '%s: a moment to get off the boat, but whoever stays there dies; running gets you to the stones',
+    (id) => {
+      const spots = landings(id, 6);
+      const play = (n: number, run: boolean, seconds: number) => {
+        const w = createWorld(MAP, T);
+        const s = spawnSoldier(w, id, { position: spots[n]! });
+        const go = { ...IDLE_INPUT, move: { x: 0, y: -1 }, aim: -Math.PI / 2, sprint: true };
+        const me = () => w.state.soldiers.find((q) => q.id === s)!;
+        let t = 0;
+        while (t < seconds * 60 && me().alive && !(run && me().y < OMAHA.shingleY + 60)) {
+          step(w, run ? new Map([[s, go]]) : new Map());
+          t++;
+        }
+        return { alive: me().alive, seconds: t / 60, y: me().y };
+      };
+      const stayed = spots.map((_, n) => play(n, false, 40));
+      const ran = spots.map((_, n) => play(n, true, 12));
+      expect(Math.min(...stayed.map((p) => p.seconds))).toBeGreaterThan(6);
+      expect(stayed.filter((p) => p.alive)).toEqual([]);
+      expect(ran.filter((p) => p.alive).length).toBeGreaterThanOrEqual(4);
+    },
+    30_000,
+  );
+
+  it('nothing on wheels or tracks lands on the beach', () => {
+    for (const id of ['white', 'green'])
+      for (const role of ['sidecar', 'truck', 'tank'] as const)
+        expect(canArriveAs(spawn(id), role), `${id} ${role}`).toBe(false);
+    expect(canArriveAs(spawn('draw'), 'truck')).toBe(true);
+  });
+
   it('the 88s cannot be hurt from the sand in front of them', () => {
     const w = createWorld(MAP, T);
     for (const o of MAP.objectives!.filter((g) => g.id.startsWith('oma-gun-'))) {

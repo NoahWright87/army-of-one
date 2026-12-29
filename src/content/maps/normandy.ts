@@ -441,6 +441,7 @@ const beach = (id: string, x: number) => ({
     ],
     width: BEACH_WIDTH,
     vehicleGapSeconds: 1, // TUNE: wave after wave
+    onFoot: true as const, // [D299]
     disembarkSeconds: 0.3, // TUNE
   },
 });
