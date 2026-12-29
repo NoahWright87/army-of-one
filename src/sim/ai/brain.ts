@@ -83,6 +83,7 @@ import {
   stepField,
   teamThreat,
 } from './field';
+import type { GrenadeEntity } from '../entities/grenade';
 import {
   coverHop,
   fanOut,
@@ -609,6 +610,7 @@ function perceive(
   let grenade: Vec2 | null = null;
   let gBest = t.evadeRadius * t.evadeRadius;
   for (const g of world.state.grenades ?? []) {
+    if (!pilot && !noticed(world, s, ai, g)) continue;
     const d2 = distanceSq(g, s);
     if (d2 <= gBest) {
       gBest = d2;
@@ -625,6 +627,28 @@ function perceive(
     hurt,
     grenade,
   };
+}
+
+/** ([D302]) It has noticed this grenade: a moment after it lands, later the more fire it's under. */
+function noticed(world: World, s: SoldierState, ai: AiState, g: GrenadeEntity): boolean {
+  // What goes off as it lands is heard coming.
+  if (g.mortar || g.molotov) return true;
+  if (g.landedTick === undefined) return false;
+  const react = skillOf(world, s).grenadeReactSeconds;
+  const wait = react.calm + react.overwhelmed * overwhelmed(world, s, ai);
+  return world.state.tick - g.landedTick >= secondsToTicks(wait);
+}
+
+/** ([D302]) How overwhelmed it is by the fire around it, 0 (calm) to 1. */
+export function overwhelmed(world: World, s: SoldierState, ai = s.ai): number {
+  if (!ai) return 0;
+  const t = skillOf(world, s);
+  const rattled =
+    ((ai.rattledUntil ?? 0) - world.state.tick) / Math.max(1, secondsToTicks(t.shake.maxSeconds));
+  const f = fieldOf(world, teamOf(s));
+  const i = f ? cellIndex(f, s) : -1;
+  const heat = f && i >= 0 ? fieldDanger(f, i) / f.peak / t.grenadeReactSeconds.danger : 0;
+  return Math.max(0, Math.min(1, Math.max(rattled, heat)));
 }
 
 /**

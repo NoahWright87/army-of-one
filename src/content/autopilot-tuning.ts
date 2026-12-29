@@ -120,6 +120,7 @@ export const AUTOPILOT_KNOB_GROUPS = [
       knob('ordnanceGain', 0, 10, 0.05),
       knob('ordnanceMinDamage', 0, 100, 1),
       knob('ordnanceFriend', 0, 10, 0.1),
+      knob('ordnanceCalm', 0, 1),
       knob('ordnanceMoving', 0, 1),
       knob('musterRatio', 0.5, 20, 0.1),
       knob('overwhelmedRatio', 0.5, 50, 0.1),

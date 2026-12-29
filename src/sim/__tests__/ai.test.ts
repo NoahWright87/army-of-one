@@ -146,7 +146,8 @@ describe('enemy squads ([D44])', () => {
     const g = throwGrenade(w, 'S9', { x: 610, y: 505 }, 0, 0);
     g.vx = 0;
     g.vy = 0;
-    run(w, 40);
+    // ([D302]) Nobody is shooting at it: it notices once it lands, and is clear before it goes off.
+    run(w, g.fuseTicks - 2);
     const e = getSoldier(w, 'E1')!;
     expect(Math.hypot(e.x - 610, e.y - 505)).toBeGreaterThan(60);
   });

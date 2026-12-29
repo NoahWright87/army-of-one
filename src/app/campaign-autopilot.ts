@@ -7,7 +7,13 @@ import {
   type Tuning,
 } from '../content/tuning';
 import type { RoleId, SoldierId, SpawnOption } from '../contracts/mission';
-import { clearLane, coveredFrom, createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
+import {
+  clearLane,
+  coveredFrom,
+  createWaypointDriver,
+  findCoverSpot,
+  overwhelmed,
+} from '../sim/ai/brain';
 import {
   accessRevision,
   accessRoute,
@@ -999,7 +1005,10 @@ function bestLob(
   let most = 0;
   for (const foe of foes) {
     if (foe.soldier.drive || gearFor(world, soldier, foe.at) !== 'frag') continue;
-    const worth = fragWorth(world, soldier, soldier, foe.at, foes) * steady(foe);
+    // Pinned down, it won't notice in time.
+    const caught =
+      limits.ordnanceCalm + (1 - limits.ordnanceCalm) * overwhelmed(world, foe.soldier);
+    const worth = fragWorth(world, soldier, soldier, foe.at, foes) * steady(foe) * caught;
     const gun = Math.min(
       foe.soldier.hp,
       damageRate(world, soldier, soldier, foe.at, limits) * limits.ordnanceSeconds,

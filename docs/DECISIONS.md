@@ -1533,7 +1533,7 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - Good trades: when a foe's cover stops most of its bullets, it goes where it would put that foe down for
     the least health (up against the window, round the side, while the foe reloads). Being tried.
   - Danger from a gun it knows is reloading or facing away drops at once instead of fading. Being tried.
-  - Grenades and rockets go where they do the most: grenades at foes behind cover, rockets at those beside
+  - Grenades and rockets go where they do the most: grenades first at foes pinned by fire ([D302]), rockets at those beside
     something they go off against (a wall, a doorway, inside a room) rather than behind cover. Being tried.
   - Living long is never a reason to step out. With every flag taken and the battle still on, it defends them.
   - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
@@ -1541,6 +1541,12 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D301] Cover a rocket goes off against doesn't shelter whoever is behind it.** (Owner, 2026-12.) Rockets
   and tank shells, everyone's; amends [D193]. Walls still stop the blast, and so does cover that stops 90 %
   or more of shots (a bunker's slit, a tree): `blast.hitCoverBelow`. Grenades are unchanged.
+
+- **[D302] Fire overwhelms enemies: they notice a grenade late.** (Owner, 2026-12.) They used to run while it
+  was still in the air. Now they notice it a moment after it lands, and up to a second later the more fire
+  they're under (near misses, hits, the danger where they stand; `ai.grenadeReactSeconds`). So a grenade out
+  of nowhere mostly flushes them out, and one after covering fire kills. The autopilot is never overwhelmed.
+  Mortar shells and Molotovs, which go off as they land, are still dodged in the air.
 
 - **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a
   stand-in until loadouts shape enemy composition properly ([Q79]). Grenadiers still throw most.

@@ -1127,6 +1127,12 @@ export interface Tuning {
     coverSearchRadius: number;
     /** Scatters from a grenade this close. */
     evadeRadius: number;
+    /**
+     * ([D302]) It notices a grenade this long after it lands, and up to `overwhelmed` later the
+     * more fire it's under: rattled by near misses and hits (all of `shake.maxSeconds`), or this
+     * much `danger` where it stands. Not the autopilot.
+     */
+    grenadeReactSeconds: { calm: number; overwhelmed: number; danger: number };
     /** Enemies of ours within this count toward its danger; allies within `allyRadius`. */
     dangerRadius: number;
     allyRadius: number;
@@ -2344,6 +2350,7 @@ export const DEFAULT_TUNING: Tuning = {
     commitSeconds: 0.8, // TUNE
     coverSearchRadius: 260, // TUNE
     evadeRadius: 140, // TUNE
+    grenadeReactSeconds: { calm: 0.15, overwhelmed: 1, danger: 4 }, // TUNE [D302]
     dangerRadius: 500, // TUNE
     allyRadius: 260, // TUNE
     maxCandidates: 6, // TUNE
@@ -3046,9 +3053,10 @@ export const CAMPAIGN_AUTOPILOT = {
   // Grenades and rockets go where they do the most: a grenade when it beats what the gun would do in
   // `ordnanceSeconds` by `ordnanceGain`, a rocket when it's worth `ordnanceMinDamage`. 0 seconds: off.
   ordnanceSeconds: 2,
-  ordnanceGain: 1.25,
+  ordnanceGain: 0, // 0: whenever it's worth `ordnanceMinDamage` (waiting for a better one did worse)
   ordnanceMinDamage: 15,
   ordnanceFriend: 2, // hurting a friend counts this many times against it
+  ordnanceCalm: 0.4, // ([D302]) a grenade at a foe that isn't under fire (it runs): this share of it
   ordnanceMoving: 0.4, // a foe on the move, or out of sight: this share of it
   approachThreatMargin: 1,
   // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
