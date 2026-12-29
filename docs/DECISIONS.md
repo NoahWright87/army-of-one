@@ -1575,7 +1575,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   being fun": where the real attack slowed and troops regrouped. Agreed: Omaha Beach (boats, wire,
   trenches up the bluff, the 88s, the road off the beach, the first village), then Brécourt Manor
   (paratroopers at night, hedgerows, the howitzers), then Pointe du Hoc (Rangers, the cliff), beside
-  Pegasus Bridge. The combined Normandy mission goes once Omaha and Brécourt are both in. Later a
+  Pegasus Bridge. The combined Normandy mission goes once Omaha and Brécourt are both in; until then its
+  title says "(deprecated)" (owner, 2026-12). Brécourt is issue #153. Later a
   campaign map links them: these are the first choices, and winning them unlocks more. What is real
   about Omaha and what isn't: `docs/history/omaha.md`. First guesses: [Q92].
 - **[D271] Gliders.** A fifth way in: one glider seats 28, so life after life climbs out of the same
@@ -1933,7 +1934,6 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White
   and never clears. (4) Charges are already under the wire, so everyone can open a gap; a class that
   carries them could come later. (5) Taking the top of the bluff brings five men from the village.
-  (6) Utah's guns fall short of its boats in the same way: give them [D299]'s heavy mounts too?
 - **[Q79] How should loadouts shape the enemy's side?** The owner wants to think this through
   properly later; until then [D241] stands in for it.
   The arena's side of this is issue #90.

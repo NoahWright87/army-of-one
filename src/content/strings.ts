@@ -360,7 +360,7 @@ export const STRINGS = {
   'capture.omaha.crest': 'Top of the bluff',
   'capture.omaha.draw': 'Road off the beach',
   'capture.omaha.village': 'Vierville',
-  'map.normandy.name': 'Normandy',
+  'map.normandy.name': 'Normandy (deprecated)',
   'spawn.normandy.red': 'Uncle Red beach',
   'spawn.normandy.green': 'Tare Green beach',
   'spawn.normandy.drop': 'Drop Zone C',
