@@ -1,1 +1,0 @@
-var e=`scenario-preview`;export{e as t};
