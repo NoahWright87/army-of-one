@@ -47,8 +47,16 @@ export const TWIN = {
   throwViewShare: 1.15, // TUNE
   /** A tap-throw with no target and no earlier throw lands ahead, this share of the range out. */
   throwFacingShare: 0.5, // TUNE
-  /** Scope mode: one screen px of drag moves the reticle this × the px's world size. */
-  scopeDragGain: 1, // TUNE
+  /**
+   * ([D295]) Scope mode: one screen px of drag moves the reticle this × the px's world size. A
+   * slow finger is finer (`slow`, up to `slowPx` a tick), a quick one crosses the field (`fast`,
+   * from `fastPx` a tick).
+   */
+  scopeDragGain: { slow: 0.45, fast: 1.5, slowPx: 1.5, fastPx: 14 }, // TUNE
+  /** ([D295]) Tapping the field in scope mode fires too, as well as the FIRE button. */
+  scopeTapFires: false, // TUNE
+  /** ([D295]) Aim stick reach (world units) of a rifle with a scope, unscoped: far shots need the scope. */
+  unscopedReach: meters(12), // TUNE
 } as const;
 
 /**

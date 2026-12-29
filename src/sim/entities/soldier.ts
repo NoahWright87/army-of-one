@@ -359,9 +359,13 @@ function roleStat(t: Tuning, roleId: RoleId | undefined): { hp: number; speed: n
 /** (PHASE27) How far this soldier sees, × the usual range: its role's eyes, or its binoculars. */
 export function sightShare(t: Tuning, roleId: RoleId | undefined): number {
   const own = roleDef(roleId).ai.sight ?? 1;
-  return parseKit(roleId)?.gear.includes('binoculars')
+  const kit = parseKit(roleId);
+  if (!kit) return own;
+  // ([D294]) And its class's: Recon sees further, whatever it carries.
+  const eyes = kit.gear.includes('binoculars')
     ? Math.max(own, t.loadout.gear.binoculars.sight)
     : own;
+  return eyes * t.loadout.classes[kit.classId].sight;
 }
 
 /** Static geometry that blocks soldier movement. */

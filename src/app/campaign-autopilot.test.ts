@@ -441,7 +441,7 @@ it('gives live Autopilots a shared allied tactics field', () => {
     world.state.soldiers.find((s) => s.id === second)!,
     goal,
   );
-  stepField(world, []);
+  stepField(world);
   expect(fieldOf(world, 'player')).not.toBeNull();
 });
 

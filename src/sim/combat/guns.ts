@@ -41,6 +41,7 @@ import { moveCircle, rayRect } from '../world/collision';
 import { currentSolids } from '../world/blockers';
 import { canFireOver, coverGrid, distanceToRect, standingCover } from '../world/cover';
 import { trenchAt, trenchExitDistance } from '../world/concealment';
+import { heightShare, withHeight } from '../world/elevation';
 import type { Rect } from '../world/map';
 import { fireShot, type ShotResult } from './shots';
 
@@ -497,7 +498,8 @@ export function rocketSteadiness(world: World, s: SoldierState, aim: number): nu
 /**
  * A gun's reach from `from` at `angle` (the Sniper's cover range bonus, [D59]; the Machine
  * Gunner's, PHASE18 [D158]). (PHASE20) Follows the shooter's stance ([D160]): the full bonus
- * across cover, a share prone or deployed without. With no `shooter`, the plain range.
+ * across cover, a share prone or deployed without. With no `shooter`, no stance counts. Every gun
+ * reaches further from high ground ([D292]).
  */
 export function gunRange(
   world: World,
@@ -507,7 +509,9 @@ export function gunRange(
   shooter?: SoldierState,
 ): number {
   const t = world.tuning;
-  const base = gunStats(t, gun, shooter?.roleId).range;
+  const base =
+    gunStats(t, gun, shooter?.roleId).range *
+    withHeight(heightShare(world.map, t.elevation, from), t.elevation.range);
   if (!shooter || (gun !== 'sniper' && gun !== 'mg')) return base;
   const bonus = (gun === 'sniper' ? t.sniper : t.mg).coverRangeMultiplier - 1;
   return base * (1 + bonus * stanceBonus(world, { ...shooter, x: from.x, y: from.y }, angle));
@@ -546,6 +550,10 @@ export function fireGun(
     damageKind: gunDamageKind(t, gun, shooter?.roleId),
     ...(v?.silencer ? { silencer: v.silencer } : {}),
     ...(v?.coverShare !== undefined ? { coverShare: v.coverShare } : {}),
+    // ([D292]) A Sniper's rifle hits whom it's aimed at, and harder in the middle.
+    ...(gun === 'sniper' && (!shooter?.ai || t.sniper.aiMarksmen)
+      ? { marksman: true as const }
+      : {}),
     ...(gun === 'shotgun' ? { falloffTo: world.tuning.shotgun.falloffTo } : {}),
     // (PHASE17) Bullets fly ([D145]).
     ...(world.tuning.bullets.enabled

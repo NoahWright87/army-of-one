@@ -169,6 +169,16 @@ export function throwCooldown(cooldown: number | undefined): number {
 }
 
 /**
+ * ([D295]) How far a drag of `px` in one tick moves the scope's reticle, × the px's world size: a
+ * slow finger settles on a helmet, a quick one crosses the field.
+ */
+export function scopeDragGain(px: number): number {
+  const { slow, fast, slowPx, fastPx } = TWIN.scopeDragGain;
+  const k = Math.max(0, Math.min(1, (px - slowPx) / (fastPx - slowPx)));
+  return slow + (fast - slow) * k;
+}
+
+/**
  * Scope mode, battlefield drag: the reticle moves by the drag in world units (relative, so the
  * finger never covers it) and stays inside `maxRange` of the soldier.
  */

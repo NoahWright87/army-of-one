@@ -19,6 +19,7 @@ import { roofAt, weatherSight, type Atmosphere } from './atmosphere';
 import { fireScape, type FireScape } from './fire-view';
 import { cornerClip } from './collision';
 import {
+  bothPierce,
   groundVisibility,
   pierceFor,
   worldSight,
@@ -26,7 +27,8 @@ import {
   type SightSettings,
   type SmokeView,
 } from './concealment';
-import { canFireOver, resolveCover, type CoverPiece } from './cover';
+import { bulletCover, canFireOver, resolveCover, type CoverPiece } from './cover';
+import { heightOver, heightShare, withHeight } from './elevation';
 import { rectContains, squareAround, type ConcealmentArea, type MapDef, type Rect } from './map';
 
 /** 'clear': in plain view. 'edge': seen dimly (the corner of the eye, or far off). */
@@ -193,7 +195,8 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
   const v = tuning.vision;
   // Lightning lights up the field, unless you're indoors.
   const bright = roofAt(map, eye) ? 1 : weatherSight(map.weather, scene.tick);
-  const high = map.raisedGround?.some((r) => rectContains(r, eye)) ? tuning.ladder.sight : 1;
+  const up = heightShare(map, tuning.elevation, eye);
+  const high = withHeight(up, tuning.elevation.sight);
   const clearRange = eye.range * high * bright;
   const edgeRange = clearRange * v.edgeReach;
   const far = edgeRange * FAR;
@@ -205,7 +208,9 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
   );
   const solids = scene.solids.filter(near);
   const cover = tuning.cover.obscuresSight
-    ? scene.cover.filter((c) => near(c.rect) && !canFireOver(eye, c, c.bullet, tuning))
+    ? scene.cover
+        .filter((c) => near(c.rect) && !canFireOver(eye, c, c.bullet, tuning))
+        .map((c) => ({ rect: c.rect, stops: bulletCover(map, tuning, eye, c) }))
     : [];
   const areas: ConcealmentArea[] = (map.concealment ?? []).filter(
     (a) => (a.kind === 'bush' || a.kind === 'outcrop') && near(a.rect),
@@ -242,7 +247,7 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
     // Each piece of cover cuts the rest of the sight past it by its value ([D33]).
     crossed.length = 0;
     for (const c of cover) {
-      if (slab(eye, dir, c.rect) && T0 < solid) crossed.push({ at: T0, stops: c.bullet });
+      if (slab(eye, dir, c.rect) && T0 < solid) crossed.push({ at: T0, stops: c.stops });
     }
     if (crossed.length > 1) crossed.sort((a, b) => a.at - b.at);
     let open = limit;
@@ -265,7 +270,9 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
     const sees = (d: number) => {
       p.x = eye.x + dir.x * d;
       p.y = eye.y + dir.y * d;
-      return d <= range * groundVisibility(eye, p, areas, smokes, sight, air, pierce);
+      const over = up > 0 ? heightOver(map, tuning.elevation, eye, p) * tuning.elevation.pierce : 0;
+      const through = over > 0 ? bothPierce(pierce, over) : pierce;
+      return d <= range * groundVisibility(eye, p, areas, smokes, sight, air, through);
     };
     if (sees(to)) return to;
     let lo = 0;

@@ -38,6 +38,8 @@ export function damageSoldier(
   /** (PHASE12-b) Damage kind for pierce (default `cause`), e.g. 'fragment' for shrapnel. */
   kind: string = cause,
   directBlast = false,
+  /** ([D292]) A Sniper's shot through the middle. */
+  deadCenter = false,
 ): void {
   if (!isEligible(s) || amount <= 0) return;
   // (PHASE16) Enemies hit softer ([D136]).
@@ -81,6 +83,7 @@ export function damageSoldier(
       ...(by ? { by } : {}),
       // (PHASE12-b) Armor ate most of it: the renderer shows a ricochet.
       ...(through < 0.3 ? { armored: true as const } : {}),
+      ...(deadCenter ? { deadCenter: true as const } : {}),
     });
   }
   if (s.hp <= 0) {

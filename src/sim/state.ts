@@ -1,3 +1,4 @@
+import type { TravellingSound } from './ai/senses';
 import type { HeatMaps } from './ai/field';
 import type { RocketEntity } from './entities/rocket';
 import type { BulletEntity } from './combat/shots';
@@ -60,6 +61,8 @@ export interface WorldState {
   /** (PHASE17) Bullets in flight ([D145]), in firing order (ids rise). Optional. */
   bullets?: BulletEntity[];
   smoke?: SmokeCloud[];
+  /** ([D293]) Noises still on their way to those who will hear them. Optional. */
+  sounds?: TravellingSound[];
   /** (PHASE26) What's on fire, and the bush already burnt away. Optional. */
   fire?: FireState;
   /** (PHASE26) Burning fuel in the air, in the order it was thrown. Optional. */

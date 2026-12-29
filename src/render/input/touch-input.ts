@@ -12,7 +12,8 @@
  *   fires, a tap fires at the auto-aim target, letting go hands back to auto-aim); throw buttons
  *   (drag to aim a throw, release to throw, back to the start to cancel; tap: at the target or
  *   along the last throw); the
- *   scope toggle (settles the soldier, then dragging the field moves the reticle and a tap fires).
+ *   scope toggle (settles the soldier, then dragging anywhere moves the reticle, finer when slow,
+ *   and the aim stick is a FIRE button, [D295]). Unscoped, a scoped rifle's stick aims close by.
  *   Sprint and fire: the one started last wins.
  * Usually wrapped in `AutoAimInput`, which overrides the aim when it has a target.
  */
@@ -39,6 +40,7 @@ import {
   burstTicks,
   dragCancels,
   dragReticle,
+  scopeDragGain,
   SprintFireOrder,
   tapThrowOffset,
   throwCooldown,
@@ -161,7 +163,6 @@ export class TouchInput implements InputSource {
     const c = this.controls;
     this.lastPos = me;
     const live = this.liveSoldier();
-    const tuning = this.opts.tuning;
     let stance = this.tappedStance();
     // The scope toggle: settle (prone / set up) on the way in; stand on the
     // way out so the normal controls work again.
@@ -186,22 +187,23 @@ export class TouchInput implements InputSource {
     let sprint = c.sprintHeld;
     this.manual = false;
     if (this.scoped) {
-      // Drag the field: the reticle moves; tap: fire at it. No walking.
+      // Drag the field: the reticle moves; the FIRE button fires at it. No walking.
       this.manual = true;
       move = { x: 0, y: 0 };
       sprint = false;
       const d = c.consumeScopeDrag();
-      const k = this.pxToWorld() * TWIN.scopeDragGain;
+      const k = this.pxToWorld() * scopeDragGain(Math.hypot(d.x, d.y));
       const r = this.reticle ?? { x: me.x, y: me.y - 220 };
       this.reticle = dragReticle(r, me, { x: d.x * k, y: d.y * k }, this.scopeRange());
       this.aim = Math.atan2(this.reticle.y - me.y, this.reticle.x - me.x);
       this.aimDistance = Math.max(30, Math.hypot(this.reticle.x - me.x, this.reticle.y - me.y));
-      fire = c.scopeTapLatch.consume();
+      const tapped = c.scopeTapLatch.consume() && TWIN.scopeTapFires;
+      fire = c.scopeFire() || tapped;
     } else {
       const a = c.aim;
       const len = a ? Math.hypot(a.x, a.y) : 0;
       const ring = aimRing(len);
-      const reach = live ? autoAimRange(tuning, live.roleId, live.gun) : 520;
+      const reach = live ? this.stickReach(live) : 520;
       if (a && ring !== 'none') {
         this.aim = Math.atan2(a.y, a.x);
         this.aimDistance = Math.max(60, len * reach * TWIN.aimReachShare);
@@ -312,6 +314,20 @@ export class TouchInput implements InputSource {
     return a && b ? Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y) / 100) : 1;
   }
 
+  /** ([D295]) How far the aim stick reaches: the gun's range, but close by for a scoped rifle. */
+  private stickReach(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): number {
+    const range = autoAimRange(this.opts.tuning, live.roleId, live.gun);
+    return this.hasScope(live) ? Math.min(range, TWIN.unscopedReach) : range;
+  }
+
+  /** The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob. */
+  private hasScope(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): boolean {
+    const role = baseRole(live.roleId ?? 'rifleman');
+    return (
+      PRECISION_ROLES.includes(role) && (role !== 'sniper' || live.loadout?.weapon === 'sniper')
+    );
+  }
+
   /** How far the scope's reticle may go: the Mortar's lob, else the gun's reach (and a bit). */
   private scopeRange(): number {
     const live = this.liveSoldier();
@@ -370,11 +386,7 @@ export class TouchInput implements InputSource {
       const left = t.gear ? lo?.[t.gear] : lo?.weapon === t.weapon ? lo.cooldown : undefined;
       c.setThrowCooldown(t.id, left ? throwCooldown(left) : 0);
     }
-    // The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob.
-    const precise =
-      !!role &&
-      PRECISION_ROLES.includes(baseRole(role)) &&
-      (baseRole(role) !== 'sniper' || live?.loadout?.weapon === 'sniper');
+    const precise = !!live?.alive && this.hasScope(live);
     c.setScopeAvailable(precise);
     if (!precise && this.scoped) {
       this.scoped = false;

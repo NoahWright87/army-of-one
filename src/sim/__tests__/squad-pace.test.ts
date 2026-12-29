@@ -75,7 +75,7 @@ describe('moving as a squad', () => {
   const contact = (cfg: ArenaConfig) => {
     let sprint = 0;
 
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
       const w = createArenaWorld(cfg, seed);
       for (let i = 0; i < 60 * 20; i++) {
         arenaStep(w);

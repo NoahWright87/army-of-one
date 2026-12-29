@@ -81,8 +81,8 @@ describe('sight past cover ([D33])', () => {
     // Viewer at x=100, range 400; cover at 500 is beyond range anyway.
     const from = { x: 100, y: 500 };
     // Cover entered at d=400 (x=500). Range 600: reach = 400 + 200 × 0.5 = 500.
-    expect(seesThroughCover(w.cover, from, { x: 590, y: 500 }, 600, T)).toBe(true);
-    expect(seesThroughCover(w.cover, from, { x: 610, y: 500 }, 600, T)).toBe(false);
+    expect(seesThroughCover(w.cover, from, { x: 590, y: 500 }, 600, T, w.map)).toBe(true);
+    expect(seesThroughCover(w.cover, from, { x: 610, y: 500 }, 600, T, w.map)).toBe(false);
   });
 
   it('turrets do not pick targets hidden far behind half cover, but do see ones hugging it', () => {
@@ -101,7 +101,9 @@ describe('sight past cover ([D33])', () => {
   it('obscuresSight off: cover is see-through for targeting', () => {
     const T2 = { ...T, cover: { ...T.cover, obscuresSight: false } };
     const w = world(arena({ cover: [wallOfCover(0.9)] }));
-    expect(seesThroughCover(w.cover, { x: 100, y: 500 }, { x: 600, y: 500 }, 600, T2)).toBe(true);
+    expect(seesThroughCover(w.cover, { x: 100, y: 500 }, { x: 600, y: 500 }, 600, T2, w.map)).toBe(
+      true,
+    );
   });
 });
 

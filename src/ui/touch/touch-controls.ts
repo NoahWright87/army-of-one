@@ -97,6 +97,11 @@ const CSS = `
   margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(255,211,77,0.7); display: none; }
 .aoo-touch .throw.dragging:not(.cancels) .thumb { display: block; }
 .aoo-touch:not(.tap):not(.twin) .ring { display: none; }
+/* ([D295]) Scoped: the aim stick is a FIRE button, right where it was. */
+.aoo-touch .scopefire { width: 104px; height: 104px; margin: -52px 0 0 -52px; display: none; color: #fff;
+  font-size: 20px; letter-spacing: .06em; background: rgba(255,90,60,0.55); border: 3px solid rgba(255,150,120,0.95); }
+.aoo-touch.scoped .scopefire { display: block; }
+.aoo-touch .scopefire.held { background: rgba(255,90,60,0.9); }
 .aoo-touch.aiming .throw, .aoo-touch.scoped .throw,
 .aoo-touch:has(.throw.dragging) .throw:not(.dragging) { opacity: 0; pointer-events: none; }
 /* ([D260]) The scope toggle, in the row of weapons ('LoadoutHud.addTool'). */
@@ -172,13 +177,17 @@ export class TouchControls {
   /** Throws to make this tick: released drags (with their offset) and taps (null offset). */
   readonly throws: { id: string; drag: Vec2 | null }[] = [];
   private throwPointer: { id: number; origin: Vec2; ms: number; travel: number } | null = null;
-  /** (#79) The scope toggle and scope mode (drag the field to move the reticle, tap to fire). */
+  /** (#79) The scope toggle and scope mode (drag the field to move the reticle). */
   readonly scopeBtn = el('button', 'aoo-scope', '👁️');
   readonly scopeLatch = new PressLatch();
   private scopeOn = false;
   /** Scope mode: drag since last read (client px), and taps on the field. */
   scopeDrag: Vec2 = { x: 0, y: 0 };
   readonly scopeTapLatch = new PressLatch();
+  /** ([D295]) The FIRE button in scope mode, where the aim stick rests; the finger on it. */
+  private readonly fireBtn = el('button', 'scopefire', str('touch.fire'));
+  private firePointer: number | null = null;
+  private readonly fireLatch = new PressLatch();
   private scopePointer: { id: number; last: Vec2; ms: number; travel: number } | null = null;
 
   constructor(parent: HTMLElement) {
@@ -210,7 +219,15 @@ export class TouchControls {
       rings.append(el('div', side === 'left' ? 'ring' : 'firering'));
       this.stickEl[side].append(rings, el('div', 'knob'));
     }
-    this.root.append(leftZone, rightZone, this.stickEl.left, this.stickEl.right, this.sprintBtn);
+    this.bindFire();
+    this.root.append(
+      leftZone,
+      rightZone,
+      this.stickEl.left,
+      this.stickEl.right,
+      this.sprintBtn,
+      this.fireBtn,
+    );
     this.place();
     window.addEventListener('resize', () => {
       const wide = window.innerWidth > window.innerHeight;
@@ -283,11 +300,10 @@ export class TouchControls {
       this.stickEl[side].style.left = `${at.x}px`;
       this.stickEl[side].style.top = `${at.y}px`;
     }
-    const arc = throwArc(
-      stickRest('right', this.leftAt.right, screen),
-      this.throwBtns.size,
-      screen,
-    );
+    const aim = stickRest('right', this.leftAt.right, screen);
+    this.fireBtn.style.left = `${aim.x}px`;
+    this.fireBtn.style.top = `${aim.y}px`;
+    const arc = throwArc(aim, this.throwBtns.size, screen);
     [...this.throwBtns.values()].forEach((b, i) => {
       b.style.left = `${arc[i]!.x}px`;
       b.style.top = `${arc[i]!.y}px`;
@@ -383,7 +399,7 @@ export class TouchControls {
     if (!on) this.setScopeMode(false);
   }
 
-  /** (#79) Scope mode: no sticks; the field drags the reticle and a tap fires. */
+  /** (#79, [D295]) Scope mode: no sticks; the field drags the reticle, the FIRE button fires. */
   setScopeMode(on: boolean): void {
     if (this.scopeOn === on) return;
     this.scopeOn = on;
@@ -395,7 +411,36 @@ export class TouchControls {
     } else this.endScopeTouch();
   }
 
+  private bindFire(): void {
+    const b = this.fireBtn;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (this.firePointer !== null) return;
+      b.setPointerCapture?.(e.pointerId);
+      this.firePointer = e.pointerId;
+      this.fireLatch.press();
+      b.classList.add('held');
+    });
+    const end = (e: PointerEvent) => {
+      if (this.firePointer === e.pointerId) this.endScopeFire();
+    };
+    b.addEventListener('pointerup', end);
+    b.addEventListener('pointercancel', end);
+  }
+
+  private endScopeFire(): void {
+    this.firePointer = null;
+    this.fireBtn.classList.remove('held');
+  }
+
+  /** ([D295]) The FIRE button is down, or was pressed since last asked. */
+  scopeFire(): boolean {
+    return this.fireLatch.consume() || this.firePointer !== null;
+  }
+
   private endScopeTouch(): void {
+    this.endScopeFire();
+    this.fireLatch.consume();
     this.scopePointer = null;
     this.scopeDrag = { x: 0, y: 0 };
   }
@@ -448,7 +493,7 @@ export class TouchControls {
 
   private bindStick(zone: HTMLDivElement, side: Side): void {
     zone.addEventListener('pointerdown', (e) => {
-      // (#79) Scope mode: any finger on the field drags the reticle; a tap fires.
+      // (#79) Scope mode: any finger on the field drags the reticle.
       if (this.twinOn && this.scopeOn) {
         e.preventDefault();
         if (this.scopePointer) return;

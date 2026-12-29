@@ -60,6 +60,8 @@ export type SimEvent =
       by?: string;
       /** (PHASE12-b) Armor stopped most of the hit (a ricochet, [D70]). */
       armored?: true;
+      /** ([D292]) A Sniper's shot through the middle: extra damage. */
+      deadCenter?: true;
       /** (PHASE26) Burning: no blood, no thud. */
       burn?: true;
       /** Infantry impact at the time it happened, independent of later tape samples. */

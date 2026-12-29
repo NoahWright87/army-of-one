@@ -69,6 +69,7 @@ import type { DisplaySettings } from '../../ui/settings/display-settings';
 import { DEPTH } from '../depth';
 import { ROOF_LOOK } from '../../content/fog';
 import { BLOCK_TUNING } from '../../content/tuning';
+import { hearingShare } from '../../sim/ai/senses';
 import { PROPS, propImage, propPixels } from '../../content/props';
 import { isNpcKey, npcImage } from '../../content/npcs';
 import { NPC_LIFE } from '../../content/tuning';
@@ -217,6 +218,9 @@ type MutableVec2 = { x: number; y: number };
 /** (PHASE24) Medic healing marks: colour and how long a plus takes to drift up. */
 const HEAL_COLOR = 0x7dffa0;
 const HEAL_PLUS_MS = 1400;
+
+/** Contour lines up the side of a hill. */
+const HILL_BANDS = 3;
 
 export class WorldRenderer {
   /** (07-c) Cover arcs, grenades and the throw ring, redrawn each frame. */
@@ -613,6 +617,23 @@ export class WorldRenderer {
         }
       }
     }
+    // ([D292]) Hills: bands of lighter ground up to the top, like contours on a map.
+    if (map.hills?.length) {
+      const g = scene.add.graphics().setDepth(DEPTH.water + 0.2);
+      const { slope } = DEFAULT_TUNING.elevation;
+      for (const { rect: r } of map.hills) {
+        const rise = Math.min(slope, r.w / 2, r.h / 2);
+        g.fillStyle(0x10140c, 0.22).fillRoundedRect(r.x + 8, r.y + 12, r.w, r.h, rise * 0.6);
+        for (let i = 0; i <= HILL_BANDS; i++) {
+          const d = (rise * i) / HILL_BANDS;
+          const [w, h] = [r.w - 2 * d, r.h - 2 * d];
+          if (w <= 0 || h <= 0) break;
+          const round = Math.min(rise * 0.6, w / 2, h / 2);
+          g.fillStyle(0xe6d9a0, 0.09).fillRoundedRect(r.x + d, r.y + d, w, h, round);
+          g.lineStyle(2, 0x3a3420, 0.3).strokeRoundedRect(r.x + d, r.y + d, w, h, round);
+        }
+      }
+    }
     if (map.raisedGround?.length) {
       const g = scene.add.graphics().setDepth(DEPTH.walls - 0.4);
       for (const { x, y, w, h } of map.raisedGround ?? []) {
@@ -723,6 +744,12 @@ export class WorldRenderer {
     }
   }
 
+  /** How loud far noises are for this soldier: the weather's hush × its class's ears ([D294]). */
+  private hearing(liveId: string | null): number {
+    const me = liveId ? this.cur.soldiers.find((s) => s.id === liveId) : undefined;
+    return this.sounds.weatherGain * hearingShare(DEFAULT_TUNING, me?.roleId);
+  }
+
   /** Call once per sim step with the views before/after it. Queues effects for that tick. */
   onStep(prev: WorldView, cur: WorldView, liveId: string | null, quiet = false): void {
     this.cur = cur;
@@ -753,7 +780,7 @@ export class WorldRenderer {
         if (!quiet || c.type !== 'blood') this.pendingCues.push(c);
       }
     }
-    if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.sounds.weatherGain);
+    if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.hearing(liveId));
     this.speech.enabled = this.settings.speech !== false;
     this.speech.onStep(cur, liveId, this.lastPointer, this.now);
   }
@@ -847,7 +874,7 @@ export class WorldRenderer {
     const tick = f.scarTick ?? this.cur.tick;
     this.flushCues(f.nowMs, tick);
     if (this.distant) {
-      const hearing = this.sounds.weatherGain;
+      const hearing = this.hearing(f.liveId);
       for (const s of this.distant.arrived(this.cur.tick, viewer, hearing)) {
         this.sounds.playFar(s.key, s.gain, f.nowMs);
       }

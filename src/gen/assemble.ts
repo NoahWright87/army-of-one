@@ -23,6 +23,7 @@ import {
   type GateDef,
   type LadderDef,
   type LeverDef,
+  type HillDef,
   type MapDef,
   type ObjectiveDef,
   type MineDef,
@@ -220,6 +221,7 @@ export interface Content {
   /** Placed exact areas and pieces (the scenario editor's). `water` adds to the painted water. */
   water: Rect[];
   raisedGround: Rect[];
+  hills: HillDef[];
   groundMist: Rect[];
   ladders: LadderDef[];
   scenery: { image: ImageKey; rect: Rect }[];
@@ -244,6 +246,7 @@ export function emptyContent(): Content {
     spawnPoints: [],
     water: [],
     raisedGround: [],
+    hills: [],
     groundMist: [],
     ladders: [],
     scenery: [],
@@ -260,6 +263,7 @@ export function extraContent(
 ): Pick<
   MapDef,
   | 'raisedGround'
+  | 'hills'
   | 'groundMist'
   | 'ladders'
   | 'scenery'
@@ -272,6 +276,7 @@ export function extraContent(
   return {
     ...(acc.roofs.length ? { roofs: acc.roofs } : {}),
     ...(acc.raisedGround.length ? { raisedGround: acc.raisedGround } : {}),
+    ...(acc.hills.length ? { hills: acc.hills } : {}),
     ...(acc.groundMist.length ? { groundMist: acc.groundMist } : {}),
     ...(acc.ladders.length ? { ladders: acc.ladders } : {}),
     ...(acc.scenery.length ? { scenery: acc.scenery } : {}),
@@ -357,6 +362,9 @@ export function addBlockContent(
           break;
         case 'raised':
           acc.raisedGround.push(rect(it.rect));
+          break;
+        case 'hill':
+          acc.hills.push({ rect: rect(it.rect) });
           break;
         case 'mist':
           acc.groundMist.push(rect(it.rect));

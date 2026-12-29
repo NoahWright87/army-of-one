@@ -12,11 +12,19 @@ import { emit, type World } from '../state';
 import { dynamicBlockers, type Blocker } from '../world/blockers';
 import { cornerClip, rayCircle, rayRect, rayRectSpan } from '../world/collision';
 import { wallGrid } from '../world/rect-grid';
-import { coverCrossings, coverStops, damageCover, standingCover } from '../world/cover';
+import {
+  bulletCover,
+  coverCrossings,
+  coverFromAbove,
+  coverStops,
+  damageCover,
+  standingCover,
+} from '../world/cover';
 import { markFired, trenchAt, trenchExitDistance } from '../world/concealment';
 import { fireScapeOf } from '../world/fire-state';
 import { bushLeftBetween } from '../world/fire-view';
-import { rectContains } from '../world/map';
+import { rectContains, type Rect } from '../world/map';
+import { POSITION_QUANTUM } from '../../contracts/quantize';
 import { hash01 } from '../core/hash';
 import { allocateId } from '../core/ids';
 import type { ShotWeapon } from '../../contracts/mission';
@@ -81,6 +89,12 @@ export interface RayOptions {
    * into them as soon as the bullet was a tick out.)
    */
   fireOverFrom?: Vec2;
+  /**
+   * ([D292]) A marksman's bullet: with one of the other side in its line within this distance, it
+   * passes whatever they could be shot over or past (partial cover, a wall's corner, a trench, a
+   * hedge) and hits them.
+   */
+  marksmanReach?: number;
 }
 
 /**
@@ -108,6 +122,10 @@ export function castRay(
 
   const origin = opts.fireOverFrom ?? opts.bulletOrigin ?? from;
   const corner = tuning.cover.corner;
+  const aimedAt =
+    opts.marksmanReach !== undefined && opts.coverKey !== undefined
+      ? soldierInLine(world, from, dir, opts.marksmanReach, team, opts.ignoreId)
+      : 0;
   for (const w of wallGrid(map.walls).along(from, dir, range)) {
     if (w.fireOverFrom && rectContains(w.fireOverFrom, origin)) continue;
     const span = rayRectSpan(from, dir, w);
@@ -119,7 +137,7 @@ export function castRay(
       const ox = origin.x - clip.at.x;
       const oy = origin.y - clip.at.y;
       if (ox * ox + oy * oy <= corner.standReach * corner.standReach) continue;
-      if (opts.coverKey === undefined) continue;
+      if (opts.coverKey === undefined || span[0] < aimedAt) continue;
       const key = `w${map.walls.indexOf(w)}c${clip.index}`;
       if (!coverStops(opts.coverKey, key, corner.bullet)) continue;
     }
@@ -137,7 +155,10 @@ export function castRay(
       opts.fireOverFrom,
     )) {
       if (c.distance >= best) break;
-      if (coverStops(opts.coverKey, c.piece.id, c.piece.bullet * (opts.coverShare ?? 1))) {
+      if (c.distance < aimedAt && c.piece.bullet < tuning.cover.fireOverBelow) continue;
+      const stops =
+        opts.fireOver === false ? c.piece.bullet : bulletCover(map, tuning, origin, c.piece);
+      if (coverStops(opts.coverKey, c.piece.id, stops * (opts.coverShare ?? 1))) {
         consider(c.distance, {
           kind: 'cover',
           id: c.piece.id,
@@ -147,20 +168,24 @@ export function castRay(
       }
     }
   }
-  if (opts.coverKey !== undefined && opts.bulletOrigin) {
+  const shotFrom = opts.bulletOrigin;
+  if (opts.coverKey !== undefined && shotFrom) {
+    const fromAbove = ({ x, y, w, h }: Rect) =>
+      coverFromAbove(map, tuning, shotFrom, { x: x + w / 2, y: y + h / 2 });
     for (const { id, kind, rect } of map.concealment ?? []) {
       if (kind !== 'bush' && kind !== 'outcrop') continue;
-      if (rectContains(rect, opts.bulletOrigin)) continue;
+      if (rectContains(rect, shotFrom)) continue;
       const entry = rayRect(from, dir, rect);
       if (
         entry !== null &&
         entry < best &&
+        entry >= aimedAt &&
         (kind !== 'bush' ||
           bushLeftBetween(fireScapeOf(world), rect, from, {
             x: from.x + dir.x * best,
             y: from.y + dir.y * best,
           })) &&
-        coverStops(opts.coverKey, id, tuning.concealment[kind].bullet)
+        coverStops(opts.coverKey, id, tuning.concealment[kind].bullet * fromAbove(rect))
       ) {
         consider(entry, { kind: 'cover', id });
       }
@@ -215,24 +240,50 @@ export function castRay(
       if (team !== 'neutral' && teamOf(s) === team) return;
       const t = rayCircle(from, dir, s, hitRadiusOf(tuning, s));
       if (t === null || t >= best) return;
-      if (opts.bulletOrigin && opts.coverKey !== undefined && !s.drive) {
+      const dodges = shotFrom && opts.coverKey !== undefined && !(t < aimedAt);
+      if (dodges && !s.drive) {
         const trench = trenchAt(map.concealment, s);
         if (
           trench &&
-          !shotInsideTrench(world, s, opts.bulletOrigin) &&
-          coverStops(opts.coverKey, `trench:${trench.id}:${s.id}`, tuning.concealment.trench.dodge)
+          !shotInsideTrench(world, s, shotFrom) &&
+          coverStops(
+            opts.coverKey!,
+            `trench:${trench.id}:${s.id}`,
+            tuning.concealment.trench.dodge * coverFromAbove(map, tuning, shotFrom, s),
+          )
         )
           return;
       }
       // (PHASE20) Prone and deployed soldiers are a little harder to hit ([D160]).
-      if (opts.bulletOrigin && opts.coverKey !== undefined && s.settled && s.settled !== 'braced') {
+      if (dodges && s.settled && s.settled !== 'braced') {
         const dodge = tuning.stance.dodge[s.settled];
-        if (coverStops(opts.coverKey, `stance:${s.id}`, dodge)) return;
+        if (coverStops(opts.coverKey!, `stance:${s.id}`, dodge)) return;
       }
       consider(t, { kind: 'soldier', id: s.id, index });
     });
   }
   return { distance: best, target };
+}
+
+/**
+ * ([D292]) How far along the ray it has gone into the first soldier it may hurt: everything up to
+ * there is "in front of" them. 0: nobody in line.
+ */
+function soldierInLine(
+  world: World,
+  from: Vec2,
+  dir: Vec2,
+  reach: number,
+  team: Team,
+  ignoreId: string | undefined,
+): number {
+  let nearest = Infinity;
+  for (const s of world.state.soldiers) {
+    if (!isEligible(s) || s.id === ignoreId || teamOf(s) === team) continue;
+    const t = rayCircle(from, dir, s, hitRadiusOf(world.tuning, s));
+    if (t !== null && t <= reach && t < nearest) nearest = t;
+  }
+  return nearest === Infinity ? 0 : nearest + POSITION_QUANTUM;
 }
 
 function shotInsideTrench(world: World, target: Vec2, origin: Vec2): boolean {
@@ -298,6 +349,8 @@ export interface ShotParams {
   silencer?: { loudness: number; danger: number };
   /** ([D233]) Partial cover stops this share of what it usually would. */
   coverShare?: number;
+  /** ([D292]) It hits whom it's aimed at, past their cover, and harder in the middle. */
+  marksman?: true;
   /** (PHASE12-a) Damage falls off linearly to this share at full range (the shotgun, [D61]). */
   falloffTo?: number;
   /**
@@ -386,6 +439,7 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
     ...(p.coverShare !== undefined ? { coverShare: p.coverShare } : {}),
     ...(p.damageKind !== 'fragment' ? { bulletOrigin: p.from } : {}),
     ...(p.fireOver === false ? { fireOver: false } : {}),
+    ...(p.marksman ? { marksmanReach: p.range } : {}),
   });
   const end = fromAngle(p.angle, hit.distance);
   const tgt = hit.target as RayTarget | null;
@@ -411,6 +465,12 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
   return result;
 }
 
+/** How far a shot's line passes from the middle of `at`. */
+function offLine(p: ShotParams, at: Vec2): number {
+  const dir = fromAngle(p.angle);
+  return Math.abs((at.x - p.from.x) * dir.y - (at.y - p.from.y) * dir.x);
+}
+
 /** A shot's (or a bullet's, PHASE17) effect on what it hit, `dist` from where it was fired. */
 function applyShotHit(
   world: World,
@@ -431,14 +491,19 @@ function applyShotHit(
     return;
   }
   if (tgt.kind === 'soldier') {
+    const s = world.state.soldiers[tgt.index]!;
+    const { deadCenter } = world.tuning.sniper;
+    const center = !!p.marksman && !s.drive && offLine(p, s) <= deadCenter.radius;
     damageSoldier(
       world,
-      world.state.soldiers[tgt.index]!,
-      damage,
+      s,
+      center ? damage * deadCenter.damageMultiplier : damage,
       p.by,
       p.cause,
       p.from,
       p.damageKind ?? p.cause,
+      false,
+      center,
     );
     return;
   }
@@ -524,6 +589,8 @@ export function stepBullets(world: World): void {
       ...(p.coverShare !== undefined ? { coverShare: p.coverShare } : {}),
       ...(p.damageKind !== 'fragment' ? { bulletOrigin: p.from } : {}),
       ...(p.fireOver === false ? { fireOver: false } : { fireOverFrom: p.from }),
+      // Past its range it still flies: as far again is further than it gets.
+      ...(p.marksman ? { marksmanReach: p.range * 2 } : {}),
     });
     const d = fromAngle(p.angle, hit.distance);
     b.x += d.x;

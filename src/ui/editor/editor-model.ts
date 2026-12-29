@@ -487,6 +487,8 @@ export function defaultItem(
     case 'spawn':
     case 'entrance':
       return { ...base, kind, at: [x, y] };
+    case 'hill':
+      return { ...base, priority: 0, kind, rect: rectAround(x, y, 5, 4) };
     case 'raised':
     case 'water':
     case 'mist':

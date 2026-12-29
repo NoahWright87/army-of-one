@@ -107,7 +107,10 @@ describe('gun variants ([D233])', () => {
         const foe = soldierAt(w, { x: 600, y: 500 }, { team: 'enemy' });
         const s = getSoldier(w, id)!;
         const hp = getSoldier(w, foe)!.hp;
+        // An enemy sniper's shot: ours hit whoever they're aimed at ([D292]).
+        s.ai = {} as NonNullable<typeof s.ai>;
         fireGun(w, id, s, 0, 'sniper', 'player', undefined, s);
+        delete s.ai;
         run(w, 40);
         if (getSoldier(w, foe)!.hp < hp) hits++;
       }
@@ -151,7 +154,7 @@ describe('gun variants ([D233])', () => {
       b.travelled = 100;
       const seen = soldierVisibility(w, s) - hidden;
       w.state.soldiers = w.state.soldiers.filter((x) => x.id !== id);
-      stepField(w, []);
+      stepField(w);
       const f = fieldOf(w, 'enemy')!;
       const danger = dangerAt(f, cellIndex(f, { x: b.x, y: b.y }));
       const stopped = ofKind(run(w, 300), 'bulletStopped');

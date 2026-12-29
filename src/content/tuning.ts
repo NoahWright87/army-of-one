@@ -559,7 +559,11 @@ export interface Tuning {
    * 0.7 × 0.9 through).
    */
   loadout: {
-    classes: Record<ClassId, { hp: number; speed: number; armor: number }>;
+    /** `sight` and `hearing`: how far this class sees and hears, × the usual ([D294]). */
+    classes: Record<
+      ClassId,
+      { hp: number; speed: number; armor: number; sight: number; hearing: number }
+    >;
     /** ([D233]) Guns that are a basic gun with other numbers. */
     variants: Record<VariantId, GunVariant>;
     /** Walking speed × this: heavy weapons slow you down. */
@@ -637,6 +641,13 @@ export interface Tuning {
     coverRangeMultiplier: number;
     /** Fire counts as "across the cover" if the aim ray enters a piece this close. */
     braceReach: number;
+    /**
+     * ([D292]) Marksman: a shot in line with a foe hits them, not the cover they're behind. Passing
+     * within `deadCenter.radius` (a helmet) of their middle, it does × `damageMultiplier`.
+     * `aiMarksmen`: AI Snipers too (off: a player behind sandbags would be no safer than in the open).
+     */
+    deadCenter: { radius: number; damageMultiplier: number };
+    aiMarksmen: boolean;
     /**
      * Aim error against a moving target, × its speed (a walk = 1), radians: for AI snipers on
      * top of `ai.movingTargetError`, and for the player's auto-aim ([D59]).
@@ -728,7 +739,22 @@ export interface Tuning {
   ladder: {
     reach: number;
     visibility: number;
+  };
+  /** ([D292]) High ground (`src/sim/world/elevation.ts`). Bonuses grow with height up to `full`. */
+  elevation: {
+    /** World units: how high a hill's top and raised ground (a tower) are, and what counts as all. */
+    hill: number;
+    raised: number;
+    full: number;
+    /** A hill rises over this far from its edge. */
+    slope: number;
+    /** × how far you see, and × how far guns reach. */
     sight: number;
+    range: number;
+    /** Cover below you (sandbags, a trench, rocks) stops this × what it usually would. */
+    cover: number;
+    /** You see through this share of what bushes, smoke, mist… below you hide. */
+    pierce: number;
   };
   concealment: {
     /**
@@ -1000,6 +1026,10 @@ export interface Tuning {
     hearingScale: number;
     /** Seconds from hearing something to acting on it. */
     reactSeconds: number;
+    /** ([D293]) Noises take time to reach an ear: this fast. */
+    soundMetersPerSecond: number;
+    /** ([D293]) Seconds before a muzzle flash gives the shooter away to the AI. */
+    flashNoticeSeconds: number;
     /** How long after last seeing a foe a soldier still counts as in contact (shows a "!"). */
     contactSeconds: number;
     /** Where a sound seemed to come from: ± this many radians, plus this much per metre, capped. */
@@ -1545,11 +1575,17 @@ export const GROUND_MARKS = {
   snowLifetimeScale: 0.32, // TUNE
 };
 
+/**
+ * ([D245], [D293]) How fast sound travels, for the player's ears and the enemies'. A rifle's bullet
+ * (`bullets.speed`) is faster: it gets there before its bang.
+ */
+export const SOUND_METERS_PER_SECOND = 40; // TUNE
+
 export const DEFAULT_TUNING: Tuning = {
   bullets: {
     enabled: true,
     // TUNE [D145]: a rifle bullet takes ~0.25 s to its full range; a sprinter can step out of it
-    speed: { rifle: 2100, smg: 1800, mg: 2300, pistol: 1600, sniper: 3600, shotgun: 1500 },
+    speed: { rifle: 2100, smg: 1800, mg: 2300, pistol: 1600, sniper: 6000, shotgun: 1500 },
     // TUNE [D146]: about how much further each carries past its range before landing:
     // rifle ~490, MG ~640, pistol ~220, sniper ~840, shotgun ~130
     drag: { rifle: 3, smg: 6, mg: 2.5, pistol: 5, sniper: 3, shotgun: 8 },
@@ -1580,12 +1616,12 @@ export const DEFAULT_TUNING: Tuning = {
   },
   loadout: {
     classes: {
-      infantry: { hp: 1, speed: 1, armor: 0 }, // TUNE
-      heavy: { hp: 1.25, speed: 0.88, armor: 0.1 }, // TUNE: tougher, slower
-      support: { hp: 1.05, speed: 1, armor: 0 }, // TUNE
-      engineer: { hp: 1.1, speed: 1, armor: 0 }, // TUNE
-      demolitions: { hp: 1, speed: 1, armor: 0 }, // TUNE
-      recon: { hp: 0.9, speed: 1.05, armor: 0 }, // TUNE
+      infantry: { hp: 1, speed: 1, armor: 0, sight: 1, hearing: 1 }, // TUNE
+      heavy: { hp: 1.25, speed: 0.88, armor: 0.1, sight: 1, hearing: 1 }, // TUNE: tougher, slower
+      support: { hp: 1.05, speed: 1, armor: 0, sight: 1, hearing: 1 }, // TUNE
+      engineer: { hp: 1.1, speed: 1, armor: 0, sight: 1, hearing: 1 }, // TUNE
+      demolitions: { hp: 1, speed: 1, armor: 0, sight: 1, hearing: 1 }, // TUNE
+      recon: { hp: 0.9, speed: 1.05, armor: 0, sight: 1.25, hearing: 1.5 }, // TUNE [D294]
     },
     // Damage, range and spread are in the basic guns' units: compare with `rifle`, `mg`, `pistol`
     // and `sniper` below. What pierces armor also has a row in `armor.pierce`.
@@ -1821,7 +1857,9 @@ export const DEFAULT_TUNING: Tuning = {
     recoveryPerSecond: 0.3, // TUNE
   },
   sniper: {
-    damage: 80, // TUNE: two hits kill
+    damage: 80, // TUNE: two hits kill, or one through the middle
+    deadCenter: { radius: meters(0.14), damageMultiplier: 1.5 }, // TUNE [D292]
+    aiMarksmen: false, // [Q93]
     range: 900, // TUNE: well past the rifle's 520
     cooldownSeconds: 1.2, // TUNE
     setupSeconds: 0.25, // TUNE (PHASE20): going prone
@@ -2003,7 +2041,16 @@ export const DEFAULT_TUNING: Tuning = {
   ladder: {
     reach: 12, // TUNE: distance from either landing that accepts movement toward the ladder
     visibility: 1.3, // TUNE: raised occupants are easier to spot
-    sight: 1.15, // TUNE: observer range on raised ground
+  },
+  elevation: {
+    hill: meters(3), // TUNE
+    raised: meters(3), // TUNE
+    full: meters(3), // TUNE
+    slope: meters(2.5), // TUNE
+    sight: 1.25, // TUNE [D292]
+    range: 1.2, // TUNE [D292]
+    cover: 0.4, // TUNE [D292]: sandbags stopping 50 % stop 20 %
+    pierce: 0.6, // TUNE [D292]
   },
   concealment: {
     pierce: { sniper: 0.2, scout: 0.5 }, // TUNE [D188]: 0.8× and 0.5× what concealment hides
@@ -2251,6 +2298,8 @@ export const DEFAULT_TUNING: Tuning = {
     enabled: true,
     hearingScale: 1, // TUNE
     reactSeconds: 0.25, // TUNE [D161]: a sound takes a beat to register
+    soundMetersPerSecond: SOUND_METERS_PER_SECOND,
+    flashNoticeSeconds: 0.25, // TUNE [D293]
     contactSeconds: 0.6, // TUNE [D161]
     bearingErrorBase: 0.1, // TUNE [D161]: about ±6° right next to it…
     bearingErrorPerMeter: 0.012, // TUNE [D161]: …and 0.7° worse for every metre
@@ -2340,8 +2389,8 @@ export const DEFAULT_TUNING: Tuning = {
     suppressReach: 1.8, // TUNE [D146]: about where its bullets land
     suppressAimError: 0.12, // TUNE [D146]: ±7°, firing at a place, not a person
     nearMissRadius: meters(0.9), // TUNE [D161]: was 70 units (1.6 m)
-    hurtReactSeconds: 0.05, // TUNE [D161]: it felt it, so nearly instant
-    nearMissReactSeconds: 0.15, // TUNE [D161]: a whizz takes a beat to register
+    hurtReactSeconds: 0.15, // TUNE [D161], [D293]: it felt it, so sooner
+    nearMissReactSeconds: 0.25, // TUNE [D161], [D293]: a whizz takes a beat to register
     nearMissBearingError: 0.35, // TUNE [D161]: about ±20°
     screenRadius: 500, // TUNE
     screenAhead: 70, // TUNE

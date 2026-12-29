@@ -190,6 +190,12 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
           sound('sfx_hit', p, 0.25);
           break;
         }
+        // ([D292]) Your shot through the middle: a spark off the helmet, and a crisper hit.
+        if (e.deadCenter && e.by === ctx.liveId) {
+          const p = ctx.positionOf(e.target);
+          if (p) out.push({ type: 'impact', x: p.x, y: p.y, metal: true });
+          sound('sfx_hit', p, 1);
+        }
         out.push({ type: 'hitFlash', targetId: e.target });
         const isLive = e.target === ctx.liveId;
         if (isLive) {

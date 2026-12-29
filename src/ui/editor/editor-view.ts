@@ -255,6 +255,7 @@ function itemLayer(item: BlockItem): Layer {
     case 'cover':
     case 'gate':
     case 'raised':
+    case 'hill':
     case 'roof':
     case 'ladder':
       return 'structures';
@@ -307,6 +308,7 @@ const PROP_IMAGES: readonly { image: ImageKey; label: StringKey }[] = [
 ];
 const AREA_COLORS: Partial<Record<ItemKind, string>> = {
   raised: '#937d5e',
+  hill: '#b9a56a66',
   mist: '#d1d9c47a',
   roof: '#5462769c',
 };
@@ -536,9 +538,9 @@ export class EditorView {
     }
     panel('terrain').append(brushes, paint, eraser());
 
-    // Build: walls, gates, ladders, raised ground, cover.
+    // Build: walls, gates, ladders, raised ground, hills, cover.
     const objects = el('div', 'row');
-    for (const kind of ['wall', 'gate', 'ladder', 'raised', 'roof'] as const) {
+    for (const kind of ['wall', 'gate', 'ladder', 'raised', 'hill', 'roof'] as const) {
       const button = this.drawButton(kind, `editor.kind.${kind}`);
       if (kind === 'wall') {
         button.classList.add('swatch');
@@ -2027,7 +2029,7 @@ export class EditorView {
           const y1 = Math.min(world.y, Math.max(y0 + 0.5, hi(Math.max(start.y, last.y))));
           rect = [x0, y0, x1 - x0, y1 - y0];
         }
-        return { kind: kind as 'raised' | 'water' | 'mist', rect };
+        return { kind: kind as 'raised' | 'hill' | 'water' | 'mist', rect };
       }
     }
   }

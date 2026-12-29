@@ -245,11 +245,11 @@ it('uses the shared Autopilot combat tuning only for preset sides and updates it
   const first = createArenaWorld(setup, 4);
   expect(first.map.squads?.find((s) => s.id === 'left')?.autopilot).toBe(true);
   expect(first.map.squads?.find((s) => s.id === 'right')?.autopilot).toBeUndefined();
-  stepField(first, []);
+  stepField(first);
   const changed = structuredClone(setup);
   changed.autopilot!.tactics.allyOpportunityScale = 8;
   const second = createArenaWorld(changed, 4);
-  stepField(second, []);
+  stepField(second);
   const opportunity = (world: typeof first, team: 'player' | 'enemy') =>
     world.state.heat!.teams[team]!.world.v.reduce((sum, v, i) => sum + (i % 4 === 0 ? 0 : v), 0);
   expect(opportunity(second, 'player')).toBeGreaterThan(opportunity(first, 'player'));

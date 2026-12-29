@@ -302,6 +302,12 @@ export interface WallDef extends Rect {
   fireOverFrom?: Rect;
 }
 
+export interface HillDef {
+  rect: Rect;
+  /** How high the top is (default `tuning.elevation.hill`). */
+  height?: number;
+}
+
 export interface LadderDef {
   id: string;
   bottom: Vec2;
@@ -320,6 +326,8 @@ export interface MapDef {
   ladders?: LadderDef[];
   /** Walkable elevated surfaces, with a movement-only barrier at their perimeter. */
   raisedGround?: Rect[];
+  /** ([D292]) High ground you walk up from any side (`elevation.ts`). `height`: world units. */
+  hills?: HillDef[];
   id: string;
   nameKey: string;
   width: number;
@@ -522,6 +530,11 @@ export function uncoveredRects(rect: Rect, cutouts: readonly Rect[]): Rect[] {
     });
   }
   return pieces;
+}
+
+/** How far inside `r` the point is, to its nearest edge (negative outside). */
+export function depthInRect(p: Vec2, r: Rect): number {
+  return Math.min(p.x - r.x, r.x + r.w - p.x, p.y - r.y, r.y + r.h - p.y);
 }
 
 export function rectContains(r: Rect, p: Vec2): boolean {

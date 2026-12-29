@@ -19,6 +19,7 @@ import type { Vec2 } from '../core/vec';
 import { rayRect } from './collision';
 import { builtPieces } from '../entities/sandbags';
 import { gridOver, type RectGrid } from './rect-grid';
+import { heightOver, withHeight } from './elevation';
 import { rectContains, type CoverDef, type MapDef, type Rect } from './map';
 
 /** A cover piece with its material numbers resolved. */
@@ -89,6 +90,22 @@ export function coverStops(shotKey: string, coverId: string, value: number): boo
   return hash01(`${shotKey}|${coverId}`) < value;
 }
 
+/**
+ * ([D292]) The share of its value cover at `at` keeps against someone at `from`: less, the higher
+ * they are above it. What nobody could fire over standing beside it (a wall) keeps all of it.
+ */
+export function coverFromAbove(map: MapDef, tuning: Tuning, from: Vec2, at: Vec2): number {
+  const over = heightOver(map, tuning.elevation, from, at);
+  return over > 0 ? withHeight(over, tuning.elevation.cover) : 1;
+}
+
+/** What `piece` stops of straight shots (or sight) from `from`, counting height ([D292]). */
+export function bulletCover(map: MapDef, tuning: Tuning, from: Vec2, piece: CoverPiece): number {
+  if (piece.bullet >= tuning.cover.fireOverBelow) return piece.bullet;
+  const { x, y, w, h } = piece.rect;
+  return piece.bullet * coverFromAbove(map, tuning, from, { x: x + w / 2, y: y + h / 2 });
+}
+
 /** One crossing of a ray through a cover piece. */
 export interface CoverCrossing {
   piece: CoverPiece;
@@ -133,6 +150,8 @@ export function seesThroughCover(
   to: Vec2,
   range: number,
   tuning: Tuning,
+  /** ([D292]) The map, for its high ground. */
+  map: MapDef,
 ): boolean {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
@@ -142,7 +161,7 @@ export function seesThroughCover(
   const dir = { x: dx / d, y: dy / d };
   let reach = range;
   for (const c of coverCrossings(cover, from, dir, d, tuning, 'bullet')) {
-    reach = c.distance + (reach - c.distance) * (1 - c.piece.bullet);
+    reach = c.distance + (reach - c.distance) * (1 - bulletCover(map, tuning, from, c.piece));
     if (d > reach) return false;
   }
   return d <= reach;

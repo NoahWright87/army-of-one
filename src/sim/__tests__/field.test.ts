@@ -35,7 +35,7 @@ describe('heat map ([D202])', () => {
     const map = arena({ walls: [{ x: 380, y: 440, w: 240, h: 40 }], squads: [squad] });
     const w = world(map, T);
     soldierAt(w, { x: 500, y: 250 });
-    stepField(w, []);
+    stepField(w);
     const f = fieldOf(w, 'enemy')!;
     const behind = cellIndex(f, { x: 500, y: 600 });
     const open = cellIndex(f, { x: 220, y: 600 });
@@ -50,7 +50,7 @@ describe('heat map ([D202])', () => {
     const trench = { id: 't', kind: 'trench' as const, rect: { x: 150, y: 550, w: 150, h: 100 } };
     const w = world(arena({ squads: [squad], concealment: [trench] }), T);
     soldierAt(w, { x: 500, y: 250 });
-    stepField(w, []);
+    stepField(w);
     const f = fieldOf(w, 'enemy')!;
     const inside = cellIndex(f, { x: 220, y: 600 });
     const open = cellIndex(f, { x: 780, y: 600 });
@@ -61,7 +61,7 @@ describe('heat map ([D202])', () => {
   it('fades by a share each second', () => {
     const w = world(arena({ squads: [squad] }), T);
     soldierAt(w, { x: 500, y: 250 });
-    stepField(w, []);
+    stepField(w);
     const at = cellIndex(fieldOf(w, 'enemy')!, { x: 500, y: 400 });
     const now = dangerAt(fieldOf(w, 'enemy')!, at);
     w.state.tick += 60;
@@ -92,7 +92,7 @@ describe('heat map ([D202])', () => {
       const w = world(arena({ squads: [squad] }), T);
       w.state.tick = 1; // not a presence tick
       w.state.bullets = [shot(damage)];
-      stepField(w, []);
+      stepField(w);
       const f = fieldOf(w, 'enemy')!;
       return {
         on: dangerAt(f, cellIndex(f, { x: 390, y: 700 })),
@@ -105,16 +105,16 @@ describe('heat map ([D202])', () => {
     expect(danger(50).on).toBeCloseTo(one.on * 2, 5);
   });
 
-  it('a spotted heavy gun: danger down its lane, tapering; none for a rifleman', () => {
-    const lane = (roleId: 'sniper' | 'rifleman', spotLine: number) => {
+  it('a spotted heavy gun: danger down its lane, tapering; none for a rifle', () => {
+    const lane = (roleId: 'gunner' | 'sniper' | 'rifleman', spotLine: number) => {
       const w = world(arena({ squads: [squad] }), {
         ai: { tactics: { enabled: true, field: { spotLine } } },
       });
       const red = w.state.soldiers.find((s) => s.ai)!;
       const id = soldierAt(w, { x: 150, y: 250 }, { roleId });
       const o = w.state.soldiers.find((s) => s.id === id)!;
-      if (roleId === 'sniper') {
-        o.settled = 'prone';
+      if (roleId !== 'rifleman') {
+        o.settled = roleId === 'gunner' ? 'deployed' : 'prone';
         o.arcCenter = 0; // pointing +x
       }
       noteFoe(w, red, o);
@@ -123,13 +123,15 @@ describe('heat map ([D202])', () => {
       const at = (x: number, y: number) => shared.v[cellIndex(f, { x, y }) * 4]!;
       return { near: at(350, 250), far: at(800, 250), off: at(150, 700) };
     };
-    const on = lane('sniper', 0.2);
-    const off = lane('sniper', 0);
+    const on = lane('gunner', 0.2);
+    const off = lane('gunner', 0);
     expect(on.near - off.near).toBeGreaterThan(0);
     expect(on.near - off.near).toBeGreaterThan(on.far - off.far);
     expect(on.off - off.off).toBeCloseTo(0, 6);
-    const rifle = lane('rifleman', 0.2);
-    expect(rifle.near).toBeCloseTo(lane('rifleman', 0).near, 6);
+    // Nor for a sniper: nobody can tell where a rifle points from across the map ([D293]).
+    for (const role of ['rifleman', 'sniper'] as const) {
+      expect(lane(role, 0.2).near, role).toBeCloseTo(lane(role, 0).near, 6);
+    }
   });
 
   it('plays the same fight the same way', () => {
@@ -206,7 +208,7 @@ describe('heat map ([D202])', () => {
         ai: { tactics: { enabled: true, field: { opportunityPerCover: per } } },
       });
       soldierAt(w, { x: 500, y: 250 });
-      stepField(w, []);
+      stepField(w);
       const f = fieldOf(w, 'enemy')!;
       return oppAt(f, 1, cellIndex(f, at));
     };
@@ -219,7 +221,7 @@ describe('heat map ([D202])', () => {
     expect(opp('sandbags', 1, front)).toBeCloseTo(opp('sandbags', 0, front), 6);
     // No foe, nothing to multiply.
     const w = world(arena({ squads: [squad] }), T);
-    stepField(w, []);
+    stepField(w);
     const f = fieldOf(w, 'enemy')!;
     expect(oppAt(f, 1, cellIndex(f, { x: 500, y: 660 }))).toBe(0);
   });
@@ -231,7 +233,7 @@ describe('heat map ([D202])', () => {
     const w = world(arena({ squads: [squad] }), {
       ai: { tactics: { enabled: true, field: { auras: { rifleman: { opportunity, danger } } } } },
     });
-    stepField(w, []);
+    stepField(w);
     const red = w.state.soldiers.find((s) => s.ai)!;
     const f = fieldOf(w, 'enemy')!;
     const at = (m: number) => oppAt(f, 1, cellIndex(f, { x: red.x + m * 44, y: red.y }));
@@ -242,7 +244,7 @@ describe('heat map ([D202])', () => {
     expect(dangerAt(f, cellIndex(f, red))).toBe(0);
     // By default a foot soldier writes a little danger where it stands and no opportunity.
     const plain = world(arena({ squads: [squad] }), T);
-    stepField(plain, []);
+    stepField(plain);
     const pf = fieldOf(plain, 'enemy')!;
     const pr = plain.state.soldiers.find((s) => s.ai)!;
     expect(oppAt(pf, 1, cellIndex(pf, { x: pr.x + 6 * 44, y: pr.y }))).toBe(0);
@@ -260,7 +262,7 @@ describe('heat map ([D202])', () => {
       const w = world(arena({ squads: [squad], concealment: [bush], ...extra }), {
         ai: { tactics: { enabled: true, field } },
       });
-      stepField(w, []);
+      stepField(w);
       if (smoke) addSmoke(w, 'x', { x: 700, y: 200 }, 100);
       // The same danger and opportunity everywhere, so there's some to scale.
       const h = w.state.heat!;
@@ -294,7 +296,7 @@ describe('heat map ([D202])', () => {
       { id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material: 'sandbags' as const },
     ];
     const w = world(arena({ squads: [squad], cover }), T);
-    stepField(w, []);
+    stepField(w);
     const red = w.state.soldiers.find((s) => s.ai)!;
     const north = { x: 500, y: 100 };
     const at = idleSpot(w, red, { x: 500, y: 612 }, north, false)!;

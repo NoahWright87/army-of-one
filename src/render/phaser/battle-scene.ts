@@ -22,6 +22,7 @@ import { lerpAngle, smoothFollow } from '../interp';
 import type { BattleSession, SceneServices } from './services';
 import { SoundBank } from './sound-bank';
 import { LoadoutControls } from '../input/loadout-controls';
+import { heightShare, withHeight } from '../../sim/world/elevation';
 import { scopeCone, scopeDimQuads } from '../input/twin-aim';
 import { SCOPE_LOOK, SCOPE_RADIUS } from '../../content/touch';
 import { tapeMoments } from '../fog/fog-model';
@@ -1017,8 +1018,10 @@ export class BattleScene extends Phaser.Scene {
           ? this.world.tuning[weapon].maxRange
           : CAMERA.minReach);
       const move = this.lastInput.move;
+      const { elevation } = this.world.tuning;
+      const up = heightShare(this.world.map, elevation, live);
       const v = lookView({
-        range,
+        range: range * withHeight(up, elevation.range),
         // A Sniper's pistol has no scope: no zoom.
         look:
           live.gun === 'pistol'

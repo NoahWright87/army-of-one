@@ -11,7 +11,9 @@
  * Plain data only.
  */
 import type { BaseRoleId, RoleId } from '../contracts/mission';
+import { parseKit } from './loadouts';
 import { baseRole, hasGear } from './roles';
+import { DEFAULT_TUNING } from './tuning';
 
 export interface ClassLook {
   /** × the weapon's range. */
@@ -89,7 +91,11 @@ export const CLASS_LOOK: Record<BaseRoleId, ClassLook> = {
 
 /** (PHASE27) How far this soldier's camera looks: its weapon's, and binoculars look like a Scout. */
 export function classLook(roleId: RoleId | undefined): ClassLook {
-  const own = CLASS_LOOK[baseRole(roleId)];
+  const base = CLASS_LOOK[baseRole(roleId)];
+  // ([D294]) Recon sees further, so its camera looks further.
+  const kit = parseKit(roleId);
+  const sight = kit ? DEFAULT_TUNING.loadout.classes[kit.classId].sight : 1;
+  const own = sight === 1 ? base : { ...base, reach: base.reach * sight };
   if (!hasGear(roleId, 'binoculars')) return own;
   const far = CLASS_LOOK.scout;
   return {

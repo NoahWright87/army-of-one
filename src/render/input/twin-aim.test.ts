@@ -13,6 +13,7 @@ import {
   isTap,
   scopeCone,
   scopeConeAngle,
+  scopeDragGain,
   scopeDimQuads,
   SprintFireOrder,
   stickRest,
@@ -165,6 +166,10 @@ function fakeControls() {
     aimTapLatch: new PressLatch(),
     scopeLatch: new PressLatch(),
     scopeTapLatch: new PressLatch(),
+    fireDown: false,
+    scopeFire() {
+      return this.fireDown;
+    },
     throws: [] as { id: string; drag: { x: number; y: number } | null }[],
     throwDrag: null as { id: string; drag: { x: number; y: number } } | null,
     scopeMode: false,
@@ -351,7 +356,7 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(r.aimDistance).toBeCloseTo(200);
   });
 
-  it('scope (rifle only): enter settles the soldier; no walking; drag moves, tap fires; exit stands', () => {
+  it('scope (rifle only): enter settles the soldier; no walking; drag moves, FIRE fires; exit stands', () => {
     const c = fakeControls();
     const t = twin(c);
     t.observe(viewOf('sniper', { weapon: 'pistol', canSwap: true }));
@@ -366,18 +371,46 @@ describe('TouchInput, twin sticks (#79)', () => {
     t.observe(viewOf('sniper', { weapon: 'sniper', stance: 'prone' }));
     c.move = { x: 1, y: 0 };
     const before = t.pointerWorld()!;
-    c.scopeDrag = { x: 10, y: 0 }; // 20 world units
+    c.scopeDrag = { x: 10, y: 0 }; // 20 world units at gain 1
     r = t.read(me);
     expect(r.move).toEqual({ x: 0, y: 0 });
     expect(r.fire).toBe(false);
-    expect(t.pointerWorld()!.x).toBeCloseTo(before.x + 20);
+    expect(t.pointerWorld()!.x).toBeCloseTo(before.x + 20 * scopeDragGain(10));
+    // A tap on the field doesn't fire ([D295]): lifting a finger mid-aim must not waste the shot.
     c.scopeTapLatch.press();
+    expect(t.read(me).fire).toBe(false);
+    // The FIRE button does, for as long as it's held, while another finger aims.
+    c.fireDown = true;
+    c.scopeDrag = { x: 0, y: -4 };
+    const y = t.pointerWorld()!.y;
     expect(t.read(me).fire).toBe(true);
+    expect(t.pointerWorld()!.y).toBeLessThan(y);
+    c.fireDown = false;
     c.scopeLatch.press();
     r = t.read(me);
     expect(r.stance).toBe(true); // stand up
     expect(t.scope).toBe(false);
     expect(c.scopeMode).toBe(false);
+  });
+
+  it('unscoped, a scoped rifle aims close by; its pistol and other guns are unchanged ([D295])', () => {
+    const out = (roleId: string, weapon: string) => {
+      const c = fakeControls();
+      const t = twin(c);
+      t.observe(viewOf(roleId, { weapon }));
+      c.aim = { x: 0, y: -1 };
+      return t.read(me).aimDistance!;
+    };
+    expect(out('sniper', 'sniper')).toBeLessThanOrEqual(TWIN.unscopedReach);
+    expect(out('rifleman', 'rifle')).toBeCloseTo(DEFAULT_TUNING.rifle.range);
+  });
+
+  it('a slow finger moves the scope finely, a quick one crosses the field ([D295])', () => {
+    const { slow, fast } = TWIN.scopeDragGain;
+    expect(scopeDragGain(0.5)).toBe(slow);
+    expect(scopeDragGain(40)).toBe(fast);
+    expect(scopeDragGain(6)).toBeGreaterThan(slow);
+    expect(scopeDragGain(6)).toBeLessThan(fast);
   });
 
   it('the Mortar gets the scope toggle too; a new life starts without it', () => {

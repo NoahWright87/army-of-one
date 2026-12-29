@@ -25,6 +25,7 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
+import { heightShare, withHeight } from '../world/elevation';
 import { vehicleOf } from '../../content/loadouts';
 import { gunStats, isGun, launcherStats, shellStats } from '../../content/gun-stats';
 import { CAMPAIGN_AUTOPILOT, type AiTactics, type Tuning } from '../../content/tuning';
@@ -55,19 +56,14 @@ import type { World } from '../state';
 import { coverCrossings, coverGrid, seesThroughCover, standingCover } from '../world/cover';
 import { wallGrid } from '../world/rect-grid';
 import { fireNear, heatAt } from '../world/fire';
-import {
-  concealmentAimError,
-  onRaisedGround,
-  perceivedVisibility,
-  trenchAt,
-} from '../world/concealment';
+import { concealmentAimError, perceivedVisibility, trenchAt } from '../world/concealment';
 import { rectContains, type SquadDef } from '../world/map';
 import { lookAngle, sightZone } from '../world/vision';
 import { footingOf, groundCost } from '../world/ground';
 import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
-import { heatNow, listen, noteSeen, type HeatState } from './senses';
+import { heatNow, carrySounds, listen, noteSeen, type HeatState } from './senses';
 import {
   bestSpot,
   cellIndex,
@@ -334,9 +330,10 @@ export function stepAi(
   }
   // (PHASE21) Gunfire, blasts and cries raise heat on whoever is in earshot.
   // (Prototype) With tactics, impacts and cries point back at whoever caused them.
-  listen(world, lastEvents, (s) => !!tacticsOf(world, s));
+  carrySounds(world, lastEvents);
+  listen(world, (s) => !!tacticsOf(world, s));
   // (2026-12, [D202]) The battle writes itself into each team's heat map.
-  if (fieldOn(world)) stepField(world, lastEvents);
+  if (fieldOn(world)) stepField(world);
   if (st.tick % 60 === 0) {
     checkRouts(world);
     checkRegroups(world); // (PHASE17) [D138]
@@ -428,7 +425,8 @@ function updateDormancy(
 // ---------- perception ----------
 
 function sightRangeOf(world: World, s: SoldierState): number {
-  const heightBonus = onRaisedGround(world, s) ? world.tuning.ladder.sight : 1;
+  const { elevation } = world.tuning;
+  const heightBonus = withHeight(heightShare(world.map, elevation, s), elevation.sight);
   return skillOf(world, s).sightRange * sightShare(world.tuning, s.roleId) * heightBonus;
 }
 
@@ -475,7 +473,7 @@ function perceive(
   const noting = fieldOn(world);
   for (const { o, reach, zone } of cands) {
     const far = zone === 'edge' ? reach * edgeReach(world) : reach;
-    if (!seesThroughCover(standingCover(world), s, o, far, world.tuning)) continue;
+    if (!seesThroughCover(standingCover(world), s, o, far, world.tuning, world.map)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     visible.push(o);
     if (noting) noteFoe(world, s, o);
@@ -638,7 +636,10 @@ function weaponRange(world: World, s: SoldierState): number {
   const t = world.tuning;
   // (Prototype tactics) A Mortar fights at its tube's reach, not its pistol's.
   if (baseRole(s.roleId) === 'mortar' && tacticsOf(world, s)) return t.mortar.maxRange;
-  if (isGun(w)) return gunStats(t, w, s.roleId).range;
+  if (isGun(w)) {
+    const up = withHeight(heightShare(world.map, t.elevation, s), t.elevation.range);
+    return gunStats(t, w, s.roleId).range * up;
+  }
   switch (w) {
     case 'grenade':
       return t.grenade.maxRange;
