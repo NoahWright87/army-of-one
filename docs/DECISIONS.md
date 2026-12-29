@@ -1687,6 +1687,11 @@ drag, one button for reload and swap, a busy screen.
   not if you're heading past it, or if it starts up on the far side of that wall.
 - **[D294] Infantry starts with a frag grenade and a Molotov.** (Owner, 2026-12.) Everywhere, not only in
   boot camp. The bandolier (faster reloads) made way: medium armor has two slots.
+- **[D295] The Heavy starts with a frag grenade and the bandolier again.** (Owner, 2026-12: "swap heavy to
+  bandolier".) Infantry carries the Molotov now ([D294]). Answers [Q84].
+- **[D296] Recon's starter sidearm is the silenced pistol.** (Owner, 2026-12, for boot camp's house: "swap to
+  his silenced pistol and quietly take guys out".) At 13 damage it took eight hits, plenty of time to shout
+  and shoot back, so it became a slow, quiet two-hit gun (tuning).
 
 ## What the WW2 theme stands for (owner, 2026-12)
 
@@ -2260,9 +2265,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   ([D160]: "we'll fix it later").
 - **[Q70] (Resolved by the 3D soldiers, on by default, [Q78].)** A prone soldier looks standing
   (PHASE20). Only the old art (F2 → Soldiers) still does.
-- **[Q84] The Heavy's starter gear is now a Molotov, not a frag grenade (boot camp, [D269]).** The
-  course needs a Molotov and may only use starter gear, so the Heavy's default changed everywhere,
-  campaign included. Is that right, or should another class carry it?
+- **[Q84] Who carries the Molotov?** Answered by [D294] and [D295]: Infantry.
 - **[Q85] When does the new course replace the old basic training?** Answered (owner, 2026-12): now. The
   HQ's training sign and a player's first visit open the new one. Still open: the HQ board pictures the
   old map (the new one doesn't fit its slot).

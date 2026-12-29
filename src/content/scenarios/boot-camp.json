@@ -33,9 +33,9 @@
     "DDDDDXCCXCCXCCCCCCXCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXCCCCCCCCCCCCCCCCCCCCGGGTGGGGGGGGGGG",
     "DDDDDXCCXCCXCCCCCCXCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXCCXCCCCCCCCCCCCCCCCXGGGTTTTTTTTTGGG",
     "DDDDDXCCCCCCCCCCCCCCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXCCXCCCCCCCCCCCCCCCCXGGGGGGGGGGGGGGG",
-    "DDDDDXCCXXXXXXXXXXXXXXXXXXDDDDDDDDDDDDDDDXGGGGGGGGXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXCCX",
-    "DDDDDXCCCCCCCCCCCCCCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXGGGGGGGGGGGXXXXXXCCCCCCCCCXCCCCCCCC",
-    "DDDDDXCCCCCCCCCCCCCCCCCCCXDDDDDDDDDDDDDDDXGGGGGGGGXGGGGGGGGGGGGGGGXXCCCCCCCCCXCCCCCCCC",
+    "DDDDDXCCXXXXXXCCXXXXXXXXXXDDDDDDDDDDDDDDDXGGGGGGGGXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXCCX",
+    "DDDDDXGGGGGGGUUUUGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXGGGGGGGGGGGXXXXXXCCCCCCCCCXCCCCCCCC",
+    "DDDDDXGGGGGGGGGGGGGGGGGGGXDDDDDDDDDDDDDDDXGGGGGGGGXGGGGGGGGGGGGGGGXXCCCCCCCCCXCCCCCCCC",
     "DDDDDXXXXXXXXXXXXXXXXXXCCXDDDDDDDDDDDDDDDXGGGGGGGGDGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCCCC",
     "DDDDDXDDDDDXDDDDDDDDDDCCCXXXDDXDDXDDXDDXXXGGGGGGGGDGGGGGGGGGGGGGGGGGCCCCCCCCCCCCCCCCCC",
     "DDDDDXDDDDDXDDDDDDDDDDCCCXCCCCCCCCCCCCCCCGGGGGGGGGXGGGGGGGGGGGGGGGXXCCCCCCCCCXCCCCCCCC",
@@ -448,7 +448,7 @@
       "priority": 0
     },
     { "id": "rally-1", "priority": 0, "kind": "rally", "at": [38, 33.5], "group": "mg-4" },
-    { "id": "capture-2", "priority": 0, "kind": "capture", "at": [15.5, 30] },
+    { "id": "capture-2", "priority": 0, "kind": "capture", "at": [20.5, 30] },
     { "id": "lever-1", "priority": 0, "kind": "lever", "at": [7.5, 29.5], "target": "gate-3" },
     { "kind": "gate", "rect": [6, 28.25, 2, 0.5], "open": false, "id": "gate-3", "priority": 0 },
     {
@@ -552,8 +552,8 @@
       "facing": 0
     },
     { "id": "rally-6", "priority": 0, "kind": "rally", "at": [15, 24.5], "group": "cqc-2" },
-    { "id": "rally-7", "priority": 0, "kind": "rally", "at": [13.5, 27.5], "group": "cqc-2" },
-    { "id": "rally-8", "priority": 0, "kind": "rally", "at": [16.5, 27.5], "group": "cqc-2" },
+    { "id": "rally-7", "priority": 0, "kind": "rally", "at": [14.5, 22.5], "group": "cqc-2" },
+    { "id": "rally-8", "priority": 0, "kind": "rally", "at": [16.5, 22.5], "group": "cqc-2" },
     { "id": "rally-10", "priority": 0, "kind": "rally", "at": [24, 27.5], "group": "cqc-3" },
     { "id": "rally-12", "priority": 0, "kind": "rally", "at": [20, 27.5], "group": "cqc-3" },
     {
@@ -590,10 +590,14 @@
       "kind": "cue",
       "rect": [8, 29, 17, 2],
       "on": "enter",
-      "say": ["You can hear them walking around in there.", "Shields can lead the way"],
+      "say": [
+        "You can hear them walking around in there.",
+        "We can do this [gold]quiet[/]. [p=200]Or we can do it [big][red]LOUD.[/]"
+      ],
       "id": "cue-2",
       "priority": 0,
-      "offer": "support"
+      "stand": [12, 30.2],
+      "until": "gate-3"
     },
     {
       "kind": "cue",
@@ -602,7 +606,8 @@
       "say": ["Time to get loud", "If you don't make it... bring a friend with a shotgun"],
       "id": "cue-3",
       "priority": 0,
-      "offer": "engineer"
+      "offer": "engineer",
+      "as": "support"
     },
     {
       "kind": "cue",
@@ -2370,12 +2375,15 @@
       "priority": 0,
       "kind": "cue",
       "on": "event",
-      "rect": [22.5, 33, 2, 2],
+      "rect": [4, 38.5, 2, 2],
       "say": [
         "Not bad. [p=200]Not [gold]good[/]. [p=200]But not bad.",
-        "Door's open. [p=200]Get in there."
+        "Door's open, back [gold]east[/]. [p=200][big]Follow me!"
       ],
-      "of": "gate-4"
+      "of": "gate-4",
+      "stand": [23.6, 39.5],
+      "arrows": "walk",
+      "until": "capture-2"
     },
     {
       "id": "house-flag",
@@ -3182,6 +3190,117 @@
       "until": "target-5",
       "light": "target-5",
       "as": "recon"
+    },
+    {
+      "id": "house-slit",
+      "priority": 0,
+      "kind": "cover",
+      "material": "bunkerWindow",
+      "rect": [14, 28, 2, 1]
+    },
+    {
+      "id": "targets-north",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [22, 37, 3.2, 5],
+      "say": ["Up here, soldier! [p=200]Through the [gold]door.[/]"],
+      "of": "gate-4",
+      "until": "capture-2",
+      "stand": [23.6, 30],
+      "arrows": "walk",
+      "light": "capture-2"
+    },
+    {
+      "id": "targets-done-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [0, 31.5, 25.6, 10.5],
+      "say": [
+        "Range is closed! [p=200]Follow the [gold]arrows[/].",
+        "The [gold]door[/], soldier! [p=200]East end, then north."
+      ],
+      "seconds": 7,
+      "of": "gate-4",
+      "until": "capture-2"
+    },
+    {
+      "id": "house-quiet",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [13, 29, 9, 2],
+      "say": ["Quiet: [p=200]get in that [green]bush[/] and look through the [gold]slit[/]."],
+      "until": "cqc-2",
+      "paint": "swap",
+      "as": "recon"
+    },
+    {
+      "id": "house-bush",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [13, 29, 4, 1.5],
+      "say": [
+        "Shh. [p=200]They can't see you in there. [p=200]Have a look.",
+        "Now swap to your [gold]pistol[/]. [p=200]It's [gold]silenced[/]."
+      ],
+      "until": "cqc-2",
+      "as": "recon"
+    },
+    {
+      "id": "house-hurt",
+      "priority": 0,
+      "kind": "cue",
+      "on": "hurt",
+      "rect": [6, 21, 19, 10],
+      "say": [
+        "So much for quiet! [p=200][big]Now we do it LOUD!",
+        "[gold]Step out[/] and bring a [gold]shield[/]. [p=200]Then a [gold]shotgun[/] behind it."
+      ],
+      "until": "gate-5",
+      "offer": "support",
+      "as": "recon"
+    },
+    {
+      "id": "house-room",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [14, 26, 2, 1],
+      "say": [
+        "Nobody heard a thing. [p=200]I'm almost [gold]proud[/].",
+        "There's more further in. [p=200]You won't reach them from [gold]here[/]."
+      ],
+      "of": "cqc-2",
+      "until": "gate-3"
+    },
+    {
+      "id": "house-loud",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [14, 29, 2, 2],
+      "say": [
+        "Loud it is. [p=200][gold]Step out[/], and come back with a [gold]shield[/].",
+        "The [gold]lever[/] at the west end opens the door."
+      ],
+      "of": ["cqc-2", "capture-2"],
+      "until": "gate-3",
+      "offer": "support"
+    },
+    {
+      "id": "house-door-first",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [6, 29, 2, 2],
+      "say": ["Not with that rifle. [p=200][gold]Step out[/], and lead with a [gold]shield[/]."],
+      "until": "gate-3",
+      "offer": "support",
+      "paint": "stepOut",
+      "as": "recon"
     }
   ],
   "groups": [
@@ -3220,22 +3339,22 @@
       ],
       "fireZone": [26, 21.5, 15, 13.5]
     },
-    { "id": "cqc-1", "units": [{ "role": "shotgun", "priority": 1 }] },
+    { "id": "cqc-1", "units": [{ "role": "rifleman", "priority": 1 }], "noGrenades": true },
     {
       "id": "cqc-2",
       "units": [
-        { "role": "smg", "priority": 1 },
-        { "role": "rifleman", "priority": 2 },
-        { "role": "scout", "priority": 2 }
-      ]
+        { "role": "rifleman", "priority": 1 },
+        { "role": "rifleman", "priority": 1 }
+      ],
+      "noGrenades": true
     },
     {
       "id": "cqc-3",
       "units": [
-        { "role": "smg", "priority": 1 },
-        { "role": "shotgun", "priority": 2 },
-        { "role": "rifleman", "priority": 2 }
-      ]
+        { "role": "rifleman", "priority": 1 },
+        { "role": "rifleman", "priority": 1 }
+      ],
+      "noGrenades": true
     },
     {
       "id": "truck-loop",

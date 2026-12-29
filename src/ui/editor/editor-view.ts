@@ -1303,6 +1303,9 @@ export class EditorView {
       checkbox(str('editor.squad.hold'), !!g.hold, (on) =>
         m.setGroupOrders(g.id, { ...g, hold: on || undefined }),
       ),
+      checkbox(str('editor.squad.noGrenades'), !!g.noGrenades, (on) =>
+        m.setGroupOrders(g.id, { ...g, noGrenades: on || undefined }),
+      ),
     );
     if (!isScenario(m.block)) return box;
     box.append(

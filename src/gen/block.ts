@@ -83,6 +83,8 @@ export interface BlockGroup {
   units: GroupUnit[];
   /** They never leave their posts (a gun in a bunker): `SquadDef.hold`. */
   hold?: true;
+  /** None of them carries grenades (`SquadDef.noGrenades`). */
+  noGrenades?: true;
   /** Scenarios only: not on the map until this happens (`SquadDef.reserve`). */
   arrives?: GateRule;
   /** Scenarios only: ground its machine guns and mortars keep under fire (`SquadDef.fireZone`). */
@@ -190,6 +192,7 @@ export const CUE_PAINTS = [
   'grenade',
   'molotov',
   'reload',
+  'swap',
   'stepOut',
 ] as const;
 

@@ -1,6 +1,6 @@
 # PHASE29 — Boot camp: basic training for the six classes
 
-Rulings [D268], [D269], [D292]–[D294]; open questions [Q84]–[Q87]. New players get this course; the old one is
+Rulings [D268], [D269], [D292]–[D296]; open questions [Q84]–[Q87]. New players get this course; the old one is
 still at `?mission=basic-training` ([Q85]).
 
 ## Tasks
@@ -96,3 +96,9 @@ it back, then it replaces the file above.
   two moments: `throw` (you threw something) and `empty` (your gun ran dry). An `event` cue is silent
   once its `until` is done. New floor sign: `reload`.
 - Infantry's kit and the ladder slide are game-wide: [D293], [D294].
+- **Eighth round.** Off the range, Sarge runs ahead with arrows to the door, then north into the hall. The hall is
+  grass, with a bush in front of a slit into the house's middle room. Sarge offers quiet (Recon: bush, slit,
+  silenced pistol) or loud (shield, then shotgun). Five riflemen inside, not seven close-quarters men. The slit
+  fills the wall (1 tile deep) so nobody can stand in it, and `cqc-2`'s patrol stays off it: guards who walked right
+  up to it found you in the bush. New floor sign: `swap`.
+  The house's squads have the new `noGrenades` order (editor: a checkbox on the squad), or one comes through the slit.

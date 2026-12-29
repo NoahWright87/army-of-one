@@ -145,7 +145,7 @@ export const CLASSES: readonly ClassDef[] = [
     cost: 50, // TUNE (was the Machine Gunner's)
     weapons: ['mg', 'lmg', 'flamethrower'],
     armor: BODY,
-    start: { weapon: 'mg', sidearm: null, armor: 'medium', gear: ['molotov', 'bandolier'] },
+    start: { weapon: 'mg', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
   },
   {
     id: 'support',
@@ -186,7 +186,12 @@ export const CLASSES: readonly ClassDef[] = [
     cost: 40, // TUNE (was the Sniper's)
     weapons: ['sniper', 'scopedRifle', 'silencedSniper', 'antiTankRifle'],
     armor: ['light', 'medium', 'ghillie'],
-    start: { weapon: 'sniper', sidearm: 'pistol', armor: 'ghillie', gear: ['binoculars', 'boots'] },
+    start: {
+      weapon: 'sniper',
+      sidearm: 'silencedPistol',
+      armor: 'ghillie',
+      gear: ['binoculars', 'boots'],
+    },
   },
 ];
 

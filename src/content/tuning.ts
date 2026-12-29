@@ -1684,15 +1684,15 @@ export const DEFAULT_TUNING: Tuning = {
         reloadSeconds: 2.2, // TUNE
       },
       silencedPistol: {
-        damage: 13, // TUNE
+        damage: 50, // TUNE [D296]: two hits, like a Welrod
         range: 300, // TUNE
-        cooldownSeconds: 0.35, // TUNE
+        cooldownSeconds: 0.9, // TUNE [D296]
         baseSpread: 0.02, // TUNE
         movingSpread: 0.12, // TUNE
         kick: 0.05, // TUNE
         maxRecoil: 0.15, // TUNE
         recoveryPerSecond: 0.3, // TUNE
-        rounds: 10, // TUNE
+        rounds: 6, // TUNE [D296]
         reloadSeconds: 1.2, // TUNE
         silencer: { loudness: 0.2, danger: 0.3 }, // TUNE: heard from 4 m, not 20
       },

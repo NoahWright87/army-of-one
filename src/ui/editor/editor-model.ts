@@ -312,17 +312,18 @@ export class EditorModel {
   /** Whether a squad holds its posts, and the ground its guns keep under fire. */
   setGroupOrders(
     id: string,
-    orders: { hold?: true; fireZone?: CellRect; arrives?: GateRule },
+    orders: { hold?: true; noGrenades?: true; fireZone?: CellRect; arrives?: GateRule },
   ): void {
     this.edit({
       ...this.block,
       groups: this.block.groups.map((g) => {
         if (g.id !== id) return g;
-        const { hold: _hold, fireZone: _zone, arrives: _arrives, ...rest } = g;
-        void [_hold, _zone, _arrives];
+        const { hold: _hold, noGrenades: _none, fireZone: _zone, arrives: _arrives, ...rest } = g;
+        void [_hold, _none, _zone, _arrives];
         return {
           ...rest,
           ...(orders.hold ? { hold: true as const } : {}),
+          ...(orders.noGrenades ? { noGrenades: true as const } : {}),
           ...(orders.fireZone ? { fireZone: orders.fireZone } : {}),
           ...(orders.arrives ? { arrives: orders.arrives } : {}),
         };

@@ -8,6 +8,7 @@ import { kitId, startLoadout } from '../../content/loadouts';
 import { BOOT_CAMP } from '../../content/scenarios';
 import type { ClassId } from '../../contracts/mission';
 import { damageSoldier } from '../combat/damage';
+import { carriesGear } from '../combat/weapons';
 import type { SoldierInput } from '../entities/soldier';
 import { getSoldier, type World } from '../sim';
 import { validateMap } from '../world/map';
@@ -169,6 +170,38 @@ describe('boot camp', () => {
     }
     run(w, 90);
     expect(gate(w, door).open).toBe(true);
+  });
+
+  it('nobody in the house carries a grenade to throw through the slit', () => {
+    const w = camp();
+    w.tuning.ai.gear.riflemanFragShare = 1;
+    const armed = (q: string) => squad(w, q).filter((s) => carriesGear(w, s, 'frag'));
+    for (const q of ['cqc-1', 'cqc-2', 'cqc-3']) {
+      expect(squad(w, q).length, q).toBeGreaterThan(0);
+      expect(armed(q), q).toEqual([]);
+    }
+  });
+
+  it('the bush by the slit hides you, and the silenced pistol drops a guard without a fuss', () => {
+    const w = camp();
+    const id = join(w, 'recon', at(15, 29.3));
+    const manual = { autoWeapon: false, autoStance: false, autoReload: false };
+    const me = getSoldier(w, id)!;
+    const look = at(15, 20);
+    const shots = (events: ReturnType<typeof run>) =>
+      events.filter((e) => e.kind === 'shotFired' && e.by !== id);
+    expect(shots(run(w, 60 * 45, { [id]: input(me, me, look, manual) }))).toEqual([]);
+    run(w, 1, { [id]: input(me, me, look, { ...manual, swap: true }) });
+    run(w, 60, { [id]: input(me, me, look, manual) });
+    // One guard, right there in the gap, looking the other way.
+    const [guard] = squad(w, 'cqc-2');
+    Object.assign(guard!, { x: 15 * T, y: 26 * T, aim: -Math.PI / 2 });
+    const heard = [];
+    for (let t = 0; t < 120 && guard!.alive; t++)
+      heard.push(...run(w, 1, { [id]: input(me, me, guard!, { ...manual, fire: t % 6 < 3 }) }));
+    expect(guard!.alive).toBe(false);
+    expect(heard.filter((e) => e.kind === 'shotFired' && e.by === id)).toHaveLength(2);
+    expect(shots(heard)).toEqual([]);
   });
 
   it('a grenade thrown at a target behind the barriers goes over them and lands on it', () => {

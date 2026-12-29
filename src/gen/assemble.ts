@@ -552,6 +552,7 @@ function blockSquads(
       order: { kind: 'guard' },
       // Holding their posts, they don't roam between points.
       ...(g.hold ? { hold: true as const } : { rally }),
+      ...(g.noGrenades ? { noGrenades: true as const } : {}),
       ...(g.fireZone ? { fireZone: zoneRect(g.fireZone, pt) } : {}),
       ...(hold ? { capturePointId: id(hold.id) } : {}),
       ...(g.arrives?.ids.length ? { reserve: true as const } : {}),

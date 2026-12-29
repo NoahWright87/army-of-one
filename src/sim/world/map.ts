@@ -226,7 +226,8 @@ export interface CourseCue {
   /** Chevrons on the floor from the middle of the area to where he stands. */
   arrows?: 'walk' | 'sprint';
   /** Controls painted on the floor in the middle of the area. */
-  paint?: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'reload' | 'stepOut';
+  paint?:
+    'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'reload' | 'swap' | 'stepOut';
   /** Shows this flag, gate or target through the fog, from when he gets to this until it's done. */
   light?: string;
   /** `die` and `respawn`: only from this time it happens (counting from 1) up to that one. */
@@ -335,6 +336,8 @@ export interface SquadDef {
   autopilot?: boolean;
   /** (PHASE18) Members never move from their posts: they turn, aim and fire (a gun nest). */
   hold?: true;
+  /** Its Riflemen never carry a frag grenade (else some do, [D241]). */
+  noGrenades?: true;
   /**
    * ([D256]) Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
    * to shoot at, its Machine Gunners sweep it and its Mortars shell it. Someone in sight comes first.
