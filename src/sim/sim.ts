@@ -1,5 +1,6 @@
 import { parseRig } from '../content/loadouts';
 import { variantId, shellStats } from '../content/gun-stats';
+import { climbSpeed } from './world/elevation';
 import { footingOf, recordGroundTracks, terrainSpeed } from './world/ground';
 import type { Tuning } from '../content/tuning';
 import type { RoleId } from '../contracts/mission';
@@ -41,6 +42,7 @@ import {
   movementSolids,
   stepSoldierMovement,
   soldierMaxHp,
+  moveFraction,
   soldierSpeed,
   wallRadiusOf,
   IDLE_INPUT,
@@ -373,12 +375,16 @@ export function step(
   for (let i = 0; i < n; i++) {
     const s = st.soldiers[i]!;
     if (!s.alive || s.controllable) continue;
+    const from = { x: prevX[i]!, y: prevY[i]! };
+    const way = { x: s.x - from.x, y: s.y - from.y };
+    const level = soldierSpeed(t, s.roleId) / 60;
     const walk =
-      (soldierSpeed(t, s.roleId) *
-        terrainSpeed(world.map, { x: prevX[i]!, y: prevY[i]! }, footingOf(s.roleId))) /
-      60;
+      level *
+      terrainSpeed(world.map, from, footingOf(s.roleId)) *
+      climbSpeed(world.map, t.elevation, from, way);
     const moved = Math.hypot(s.x - prevX[i]!, s.y - prevY[i]!);
-    s.moveFrac = Math.min(t.soldier.sprintMultiplier, moved / walk);
+    // The same as when it was played live, or enemies would aim at the echo a hair differently.
+    s.moveFrac = moveFraction(moved, level, t);
     // Only sprint-sized recorded steps count. A fall from a trench rim can be much longer.
     const slop = POSITION_QUANTUM * 2;
     s.sprinting =
@@ -487,6 +493,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
       leadIn: s.minHp > 0,
       ...(s.deathCause ? { deathCause: s.deathCause } : {}),
       ...(s.deathDirection !== undefined ? { deathDirection: s.deathDirection } : {}),
+      ...(s.deathCritical ? { deathCritical: true as const } : {}),
       ...(s.deathTick !== null ? { deathTick: s.deathTick } : {}),
       ...(s.blastRemains ? { blastRemains: s.blastRemains } : {}),
       ...(s.roleId ? { roleId: s.roleId } : {}),

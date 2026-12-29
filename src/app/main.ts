@@ -169,6 +169,7 @@ import {
   resolvePace,
 } from './game-settings';
 import { AutoAimInput, type AutoFireMode } from '../render/input/auto-aim';
+import { AimWatch, GripAimInput } from '../render/input/aim-cue';
 import type { InputSource } from '../render/input/input-source';
 import { TouchInput } from '../render/input/touch-input';
 import { TouchControls } from '../ui/touch/touch-controls';
@@ -697,14 +698,22 @@ function makeControls(
     return { x: p.x, y: p.y };
   };
   let auto: InputSource | null = null;
-  const base: InputSource = sc.touch
+  const watch = new AimWatch({
+    map,
+    tuning,
+    inSight: (id) => (game.scene.getScene('battle') as BattleScene).enemyInSight(id) !== false,
+  });
+  const device: InputSource = sc.touch
     ? new TouchInput(touchControls, {
         tuning,
         toWorld,
         twin,
         autoTarget: () => auto?.aimTarget?.() ?? null,
+        watch,
       })
     : new KeyboardMouseInput(scene);
+  // ([D298]) The aim holds on to enemies a little. Not in the HQ: nobody to shoot.
+  const base = opts.autoAim === false ? device : new GripAimInput(device, watch);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source = opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
   if (source !== base) auto = source;

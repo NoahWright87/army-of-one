@@ -996,6 +996,12 @@ export const SOUND_ASSETS = {
     'Rising electronic whine, about 0.5 s, unmistakable warning.',
   ),
   sfx_hit: snd('sfx_hit', 90, 'A soldier takes damage.', 'Short meaty hit/thud.'),
+  sfx_headshot: snd(
+    'sfx_headshot',
+    420,
+    'A headshot: yours, or on you.',
+    'A bullet cracking through a steel helmet: a sharp bright ping over a wet thud. Unmistakable.',
+  ),
   sfx_death: snd('sfx_death', 600, 'A soldier dies.', 'Short falling tone or grunt, 0.6 s.'),
   sfx_explosion: snd(
     'sfx_explosion',

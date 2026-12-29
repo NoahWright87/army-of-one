@@ -349,8 +349,10 @@ export interface ShotParams {
   silencer?: { loudness: number; danger: number };
   /** ([D233]) Partial cover stops this share of what it usually would. */
   coverShare?: number;
-  /** ([D292]) It hits whom it's aimed at, past their cover, and harder in the middle. */
+  /** ([D292]) It hits whom it's aimed at, past their cover. */
   marksman?: true;
+  /** ([D296]) Through the middle it does more: a soldier's gun, not a turret or a fragment. */
+  headshots?: true;
   /** (PHASE12-a) Damage falls off linearly to this share at full range (the shotgun, [D61]). */
   falloffTo?: number;
   /**
@@ -492,18 +494,18 @@ function applyShotHit(
   }
   if (tgt.kind === 'soldier') {
     const s = world.state.soldiers[tgt.index]!;
-    const { deadCenter } = world.tuning.sniper;
-    const center = !!p.marksman && !s.drive && offLine(p, s) <= deadCenter.radius;
+    const { radius, damageMultiplier } = world.tuning.critical;
+    const critical = !!p.headshots && !s.drive && offLine(p, s) <= radius;
     damageSoldier(
       world,
       s,
-      center ? damage * deadCenter.damageMultiplier : damage,
+      critical ? damage * damageMultiplier : damage,
       p.by,
       p.cause,
       p.from,
       p.damageKind ?? p.cause,
       false,
-      center,
+      critical,
     );
     return;
   }
@@ -542,6 +544,7 @@ export function fireRifle(world: World, shooterId: string, from: Vec2, angle: nu
     range: rt.range,
     damage: rt.damage,
     cause: 'rifle',
+    headshots: true,
   });
 }
 

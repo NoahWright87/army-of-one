@@ -1,3 +1,4 @@
+import { climbSpeed } from '../world/elevation';
 import { footingOf, terrainSpeed } from '../world/ground';
 import { WEATHER_TUNING, type Tuning, type VehicleDrive } from '../../content/tuning';
 import { DT, type Tick } from '../core/time';
@@ -181,6 +182,8 @@ export interface SoldierState {
   deathCause: string | null;
   /** Presentation only: direction away from the lethal damage source. */
   deathDirection?: number;
+  /** ([D296]) Killed by a headshot: the helmet goes flying. */
+  deathCritical?: true;
   /** Visual state of infantry remains scattered by an explosion. */
   blastRemains?: {
     tick: Tick;
@@ -391,6 +394,15 @@ export function movementSolids(map: MapDef, vehicle = false): Rect[] {
   ];
 }
 
+/**
+ * How fast someone went this tick, × a walk on level ground. In steps, so that a life played live
+ * and its recording (whose positions are rounded) agree.
+ */
+export function moveFraction(moved: number, walk: number, tuning: Tuning): number {
+  if (walk <= 0) return 0;
+  return Math.round(Math.min(tuning.soldier.sprintMultiplier, moved / walk) * 32) / 32;
+}
+
 /** Applies one tick of movement + facing from input. Mutates `s`. */
 export function stepSoldierMovement(
   s: SoldierState,
@@ -411,13 +423,17 @@ export function stepSoldierMovement(
       ? snowDepth(map, tick)
       : 0;
   const drive = driveOf(tuning, s.roleId);
-  const speedScale =
+  let speedScale =
     terrainSpeed(map, s, footingOf(s.roleId)) * (1 - depth * WEATHER_TUNING.snowMaxSlowdown);
   if (drive) {
+    const back = (s.drive?.speed ?? 0) < 0 ? -1 : 1;
+    const way = { x: Math.cos(s.facing) * back, y: Math.sin(s.facing) * back };
+    speedScale *= climbSpeed(map, tuning.elevation, s, way);
     stepVehicleMovement(s, input, solids, tuning, drive, speedScale);
     return;
   }
   const dir = clampLength(input.move, 1);
+  speedScale *= climbSpeed(map, tuning.elevation, s, dir);
   const walk = soldierSpeed(tuning, s.roleId) * DT;
   // (PHASE24, [D179]) A Shotgunner's trigger ends its sprint, so it fires this tick.
   const triggerStops =
@@ -446,11 +462,7 @@ export function stepSoldierMovement(
   const moved = Math.hypot(next.x - s.x, next.y - s.y);
   if (!ladderPosition && onIce(next)) s.iceStep = { x: next.x - s.x, y: next.y - s.y };
   else if (s.iceStep) delete s.iceStep;
-  s.moveFrac = ladderPosition
-    ? 0
-    : walk > 0
-      ? Math.min(tuning.soldier.sprintMultiplier, moved / walk)
-      : 0;
+  s.moveFrac = ladderPosition ? 0 : moveFraction(moved, walk, tuning);
   s.sprinting = sprinting && moved > 0 && !wasClimbing && !s.trenchClimb && !s.ladderClimb;
   s.x = next.x;
   s.y = next.y;

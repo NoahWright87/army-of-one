@@ -62,14 +62,23 @@ export function autoAimRange(
   }
 }
 
-/** Bullets lose damage in proportion to speed. Integrating the exponential drag gives
- * the extra distance travelled by the time the bullet reaches the desired power. */
 export function autoAimRetainRange(tuning: Tuning, range: number, gun: SoldierView['gun']): number {
+  return rangeAtPower(tuning, range, gun, tuning.aimAssist.retainDamageShare);
+}
+
+/** Bullets lose damage in proportion to speed. Integrating the exponential drag gives
+ * the extra distance travelled by the time the bullet is down to `share` of its power. */
+export function rangeAtPower(
+  tuning: Tuning,
+  range: number,
+  gun: SoldierView['gun'],
+  share: number,
+): number {
   if (!tuning.bullets.enabled || !gun || !(gun in tuning.bullets.drag)) return range;
   const kind = gun as keyof Tuning['bullets']['drag'];
   const drag = tuning.bullets.drag[kind];
   if (drag <= 0) return range;
-  const power = Math.max(tuning.aimAssist.retainDamageShare, tuning.bullets.minSpeedShare);
+  const power = Math.max(share, tuning.bullets.minSpeedShare);
   return Math.min(range * 6, range + (tuning.bullets.speed[kind] / drag) * (1 - power));
 }
 

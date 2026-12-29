@@ -550,7 +550,8 @@ export function fireGun(
     damageKind: gunDamageKind(t, gun, shooter?.roleId),
     ...(v?.silencer ? { silencer: v.silencer } : {}),
     ...(v?.coverShare !== undefined ? { coverShare: v.coverShare } : {}),
-    // ([D292]) A Sniper's rifle hits whom it's aimed at, and harder in the middle.
+    headshots: true,
+    // ([D292]) A Sniper's rifle hits whom it's aimed at.
     ...(gun === 'sniper' && (!shooter?.ai || t.sniper.aiMarksmen)
       ? { marksman: true as const }
       : {}),

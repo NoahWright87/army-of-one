@@ -86,7 +86,10 @@ import { UNITS_PER_METER } from '../../content/units';
 import { ARMY_PRESETS, type ArmyColors } from '../../content/army-colors';
 import { classOf } from '../../content/class-colors';
 import { classColors } from '../../ui/settings/class-colors-store';
-import { droppedGun, fallOf, fallProgress } from '../soldier-pack/death';
+import { droppedGun, fallOf, fallProgress, lostHelmet } from '../soldier-pack/death';
+import { HELMET_PIECE, pieceSet } from '../../content/soldier-deaths';
+import { AIM_CUE } from '../../content/aim-assist';
+import { aimCue, aimMarks, type AimCue } from '../input/aim-cue';
 import { bleed, flight, lumpsOf, messRadius, place } from '../soldier-pack/dismember';
 import {
   along,
@@ -1301,11 +1304,11 @@ export class WorldRenderer {
           if (c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1) break;
           this.spawnEffect(
             'fx_blood_splatter',
-            c.x + Math.cos(c.angle) * r * 0.65,
-            c.y + Math.sin(c.angle) * r * 0.65,
+            c.x + Math.cos(c.angle) * r * 0.65 * (c.size ?? 1),
+            c.y + Math.sin(c.angle) * r * 0.65 * (c.size ?? 1),
             nowMs,
-            165,
-            (r * 2.25) / fitPx('fx_blood_splatter'),
+            165 * (c.size ?? 1),
+            ((r * 2.25) / fitPx('fx_blood_splatter')) * (c.size ?? 1),
             0.36,
             c.angle,
             c.tick,
@@ -2071,6 +2074,13 @@ export class WorldRenderer {
       put(this.remains.get(`${s.id}:gun`), guns, { move: `gun.${look.gun}`, at: 0 }, lying);
     }
     if (s.blastRemains) return this.drawBlown(pieces, s, { ...at, tick }, put);
+    // ([D296]) A headshot knocks his helmet off.
+    if (s.deathCritical) {
+      const { height, landed, ...to } = lostHelmet(s, tick);
+      const lift = { y: to.y - height, depth: landed ? DEPTH.corpses : DEPTH.effects - 0.1 };
+      const shown = { move: pieceSet(HELMET_PIECE), at: 0 };
+      put(this.remains.get(`${s.id}:helmet`), pieces, shown, { ...to, ...lift });
+    }
     const { fall, flip } = fallOf(s);
     const depth = at.depth;
     const body = this.soldiers;
@@ -2626,7 +2636,17 @@ export class WorldRenderer {
         live.facing,
         Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
       );
-    const color = outsideArc ? 0x8c929a : mounted ? 0x4dd8ff : 0xffffff;
+    // ([D298]) Red: this shot would hit them. Brighter, with a dot: in the head.
+    const cue = live && !outsideArc ? this.aimedAt(live, pointer) : null;
+    const color = outsideArc
+      ? 0x8c929a
+      : cue
+        ? cue.headshot
+          ? AIM_CUE.headshot
+          : AIM_CUE.enemy
+        : mounted
+          ? 0x4dd8ff
+          : 0xffffff;
     const { x, y } = pointer;
     const tick = 7;
     const stroke = (w: number, c: number, a: number) => {
@@ -2637,10 +2657,11 @@ export class WorldRenderer {
       g.lineBetween(x - r - tick, y, x - r + 3, y);
       g.lineBetween(x + r - 3, y, x + r + tick, y);
     };
-    stroke(4, 0x000000, 0.45);
-    stroke(2, color, 0.95);
+    const line = cue?.headshot ? AIM_CUE.headshotLine : AIM_CUE.line;
+    stroke(line + 2, 0x000000, 0.45);
+    stroke(line, color, 0.95);
     g.fillStyle(color, 0.9);
-    g.fillCircle(x, y, 1.5);
+    g.fillCircle(x, y, cue?.headshot ? AIM_CUE.headshotDot : 1.5);
     // (2026-12, [D198]) A set-up gun's arc: two faint dotted lines at its edges.
     if (live?.arc && pos) {
       g.fillStyle(0xffffff, 0.35);
@@ -2657,6 +2678,16 @@ export class WorldRenderer {
       g.arc(x, y, r + tick + 5, -Math.PI / 2, -Math.PI / 2 + live.mount * 2 * Math.PI, false);
       g.strokePath();
     }
+  }
+
+  /** Whom a shot at `pointer` would hit. */
+  private aimedAt(live: SoldierView, pointer: Vec2): AimCue | null {
+    const tuning = this.opts.fog;
+    if (!tuning) return null;
+    const { cur: view, prev, map } = this;
+    const inSight = (id: string) => this.enemyInSight(id) !== false;
+    const marks = aimMarks({ view, prev, map, tuning, inSight }, live);
+    return aimCue(marks, live, Math.atan2(pointer.y - live.y, pointer.x - live.x), tuning);
   }
 
   /** Loops follow the nearest source: vehicle engines, static hum. */

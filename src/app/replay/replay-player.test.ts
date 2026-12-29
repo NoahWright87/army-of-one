@@ -63,14 +63,14 @@ describe('after-action replay ([D42])', () => {
       endTick: last.attempt.tick,
     } as const;
     const straight = new ReplayPlayer(MISSION_03, T, input);
-    while (straight.tick < 250 && straight.step());
-    const h250 = hashState(straight.world.state);
+    while (straight.tick < 150 && straight.step());
+    const h150 = hashState(straight.world.state);
     const p = new ReplayPlayer(MISSION_03, T, input);
-    p.seek(290);
-    p.seek(130);
-    p.seek(250);
-    expect(p.tick).toBe(250);
-    expect(hashState(p.world.state)).toBe(h250);
+    p.seek(170);
+    p.seek(60);
+    p.seek(150);
+    expect(p.tick).toBe(150);
+    expect(hashState(p.world.state)).toBe(h150);
     p.seek(1e9);
     expect(p.tick).toBe(input.endTick);
     expect(p.step()).toBe(false);

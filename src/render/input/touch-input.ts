@@ -34,6 +34,7 @@ import {
   type ThrowableDef,
 } from '../../content/touch';
 import type { RoleId } from '../../contracts/mission';
+import { gripScope, type AimWatch } from './aim-cue';
 import { autoAimRange } from './auto-aim';
 import {
   aimRing,
@@ -86,6 +87,8 @@ export class TouchInput implements InputSource {
       twin?: boolean;
       /** (#79) The auto-aim target, if the source is wrapped in auto-aim (tap-to-throw). */
       autoTarget?: () => Vec2 | null;
+      /** ([D298]) Who's in sight and where they're heading: the scope's grip on them. */
+      watch?: AimWatch;
     },
   ) {}
 
@@ -192,9 +195,11 @@ export class TouchInput implements InputSource {
       move = { x: 0, y: 0 };
       sprint = false;
       const d = c.consumeScopeDrag();
-      const k = this.pxToWorld() * scopeDragGain(Math.hypot(d.x, d.y));
       const r = this.reticle ?? { x: me.x, y: me.y - 220 };
-      this.reticle = dragReticle(r, me, { x: d.x * k, y: d.y * k }, this.scopeRange());
+      const grip = gripScope(r, this.opts.watch?.marks() ?? []);
+      const k = this.pxToWorld() * scopeDragGain(Math.hypot(d.x, d.y)) * (grip?.gain ?? 1);
+      const by = { x: d.x * k + (grip?.drift.x ?? 0), y: d.y * k + (grip?.drift.y ?? 0) };
+      this.reticle = dragReticle(r, me, by, this.scopeRange());
       this.aim = Math.atan2(this.reticle.y - me.y, this.reticle.x - me.x);
       this.aimDistance = Math.max(30, Math.hypot(this.reticle.x - me.x, this.reticle.y - me.y));
       const tapped = c.scopeTapLatch.consume() && TWIN.scopeTapFires;
@@ -316,7 +321,7 @@ export class TouchInput implements InputSource {
 
   /** ([D295]) How far the aim stick reaches: the gun's range, but close by for a scoped rifle. */
   private stickReach(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): number {
-    const range = autoAimRange(this.opts.tuning, live.roleId, live.gun);
+    const range = this.gunReach(live);
     return this.hasScope(live) ? Math.min(range, TWIN.unscopedReach) : range;
   }
 
@@ -328,12 +333,17 @@ export class TouchInput implements InputSource {
     );
   }
 
+  /** How far the gun reaches from where the soldier is: high ground and stance count. */
+  private gunReach(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): number {
+    return live.maxDamageRange ?? autoAimRange(this.opts.tuning, live.roleId, live.gun);
+  }
+
   /** How far the scope's reticle may go: the Mortar's lob, else the gun's reach (and a bit). */
   private scopeRange(): number {
     const live = this.liveSoldier();
     const t = this.opts.tuning;
     if (baseRole(live?.roleId) === 'mortar') return t.mortar.maxRange;
-    return live ? autoAimRange(t, live.roleId, live.gun) * 1.2 : 600;
+    return live ? this.gunReach(live) * 1.2 : 600;
   }
 
   /** The reticle sits along the aim, at the aim distance. */

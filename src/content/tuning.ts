@@ -630,6 +630,11 @@ export interface Tuning {
    * for it, with or without cover. Set up next to non-solid cover and firing across it, the
    * spread and range improve further. Moving swaps back to the pistol at once.
    */
+  /**
+   * ([D296]) A headshot, with any gun, by anyone: a bullet passing within `radius` (a helmet) of a
+   * soldier's middle does × `damageMultiplier`. Not on vehicles; not from turrets or fragments.
+   */
+  critical: { radius: number; damageMultiplier: number };
   sniper: {
     damage: number;
     range: number;
@@ -642,11 +647,9 @@ export interface Tuning {
     /** Fire counts as "across the cover" if the aim ray enters a piece this close. */
     braceReach: number;
     /**
-     * ([D292]) Marksman: a shot in line with a foe hits them, not the cover they're behind. Passing
-     * within `deadCenter.radius` (a helmet) of their middle, it does × `damageMultiplier`.
+     * ([D292]) Marksman: a shot in line with a foe hits them, not the cover they're behind.
      * `aiMarksmen`: AI Snipers too (off: a player behind sandbags would be no safer than in the open).
      */
-    deadCenter: { radius: number; damageMultiplier: number };
     aiMarksmen: boolean;
     /**
      * Aim error against a moving target, × its speed (a walk = 1), radians: for AI snipers on
@@ -748,6 +751,8 @@ export interface Tuning {
     full: number;
     /** A hill rises over this far from its edge. */
     slope: number;
+    /** ([D297]) × speed straight up a slope, on foot and on wheels alike. Down it: no difference. */
+    uphillSpeed: number;
     /** × how far you see, and × how far guns reach. */
     sight: number;
     range: number;
@@ -1670,7 +1675,7 @@ export const DEFAULT_TUNING: Tuning = {
         damage: 42, // TUNE
         range: 760, // TUNE
         cooldownSeconds: 0.5, // TUNE
-        baseSpread: 0.02, // TUNE
+        baseSpread: 0.012, // TUNE
         movingSpread: 0.15, // TUNE
         kick: 0.04, // TUNE
         maxRecoil: 0.1, // TUNE
@@ -1679,10 +1684,10 @@ export const DEFAULT_TUNING: Tuning = {
         reloadSeconds: 2, // TUNE
       },
       silencedSniper: {
-        damage: 60, // TUNE
+        damage: 68, // TUNE: a headshot (`critical`) just kills
         range: 760, // TUNE
         cooldownSeconds: 1.5, // TUNE
-        baseSpread: 0.02, // TUNE
+        baseSpread: 0.012, // TUNE
         movingSpread: 0.15, // TUNE
         kick: 0.06, // TUNE
         maxRecoil: 0.06, // TUNE
@@ -1856,14 +1861,14 @@ export const DEFAULT_TUNING: Tuning = {
     maxRecoil: 0.15, // TUNE
     recoveryPerSecond: 0.3, // TUNE
   },
+  critical: { radius: meters(0.14), damageMultiplier: 1.5 }, // TUNE [D296]
   sniper: {
     damage: 80, // TUNE: two hits kill, or one through the middle
-    deadCenter: { radius: meters(0.14), damageMultiplier: 1.5 }, // TUNE [D292]
     aiMarksmen: false, // [Q93]
     range: 900, // TUNE: well past the rifle's 520
     cooldownSeconds: 1.2, // TUNE
     setupSeconds: 0.25, // TUNE (PHASE20): going prone
-    baseSpread: 0.02, // TUNE (PHASE20): the rifle standing; prone and braced tighten it
+    baseSpread: 0.012, // TUNE: prone, a headshot lined up lands at full range ([D296]); braced is tighter still
     movingSpread: 0.15, // TUNE (PHASE20): the rifle on the move is a wild guess
     kick: 0.06, // TUNE
     maxRecoil: 0.06, // TUNE
@@ -1875,7 +1880,7 @@ export const DEFAULT_TUNING: Tuning = {
     lookAheadMultiplier: 1.8, // TUNE
   },
   shotgun: {
-    pelletDamage: 14, // TUNE: 8 × 14 = 112 point blank
+    pelletDamage: 18, // TUNE: 8 × 18 = 144 point blank; was 14 before rifles got headshots ([D296])
     pellets: 8, // TUNE
     pelletSpread: 0.16, // TUNE: ±9°
     range: 300, // TUNE: useless at long range [D61]
@@ -2047,6 +2052,7 @@ export const DEFAULT_TUNING: Tuning = {
     raised: meters(3), // TUNE
     full: meters(3), // TUNE
     slope: meters(2.5), // TUNE
+    uphillSpeed: 0.5, // TUNE [D297]
     sight: 1.25, // TUNE [D292]
     range: 1.2, // TUNE [D292]
     cover: 0.4, // TUNE [D292]: sandbags stopping 50 % stop 20 %

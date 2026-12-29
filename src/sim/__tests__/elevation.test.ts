@@ -5,7 +5,7 @@ import { findMap } from '../../content/maps';
 import { gunRange } from '../combat/guns';
 import { castRay } from '../combat/shots';
 import { getSoldier } from '../sim';
-import { heightAt, heightOver, heightShare } from '../world/elevation';
+import { climbSpeed, heightAt, heightOver, heightShare } from '../world/elevation';
 import { visibilityFrom, worldSight } from '../world/concealment';
 import { arena, idle, run, soldierAt, world } from './helpers';
 
@@ -77,5 +77,31 @@ describe('high ground', () => {
     const w = world(map);
     expect(map.hills).toHaveLength(1);
     expect(w.state.soldiers.filter((s) => s.team === 'enemy')).toHaveLength(4);
+  });
+
+  it('slows you up the slope, less at a slant, not along it, down it or on top ([D297])', () => {
+    const map = { hills: [hill] };
+    const side = { x: 50 + T.slope / 2, y: 500 };
+    const at = (p: { x: number; y: number }, x: number, y: number) =>
+      climbSpeed(map, T, p, { x, y });
+    expect(at(side, 1, 0)).toBeCloseTo(T.uphillSpeed);
+    expect(at(side, 1, 1)).toBeGreaterThan(T.uphillSpeed);
+    expect(at(side, 1, 1)).toBeLessThan(1);
+    expect(at(side, 0, 1)).toBe(1);
+    expect(at(side, -1, 0)).toBe(1);
+    expect(at(top, 1, 0)).toBe(1);
+    // Towers are climbed by ladder, not walked up.
+    expect(climbSpeed({}, T, side, { x: 1, y: 0 })).toBe(1);
+    const walk = (roleId: string, hills: (typeof hill)[]) => {
+      const w = world(arena({ hills }), { ai: { enabled: false } });
+      const s = getSoldier(w, soldierAt(w, { x: 480, y: 500 }, { roleId: roleId as never }))!;
+      s.facing = Math.PI;
+      let n = 0;
+      while (s.x > 330 && n++ < 1000)
+        run(w, 1, { [s.id]: { ...idle(Math.PI), move: { x: -1, y: 0 } } });
+      return n;
+    };
+    for (const role of ['rifleman', 'truck'])
+      expect(walk(role, [hill])).toBeGreaterThan(walk(role, []) * 1.3);
   });
 });

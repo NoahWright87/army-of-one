@@ -141,9 +141,10 @@ describe('weapon lab ([D238])', () => {
       }
       return 0;
     };
-    expect(hit()).toBe(T.rifle.damage);
+    // Dead centre.
+    expect(hit()).toBe(T.rifle.damage * T.critical.damageMultiplier);
     d.retune(withStats(T, { 'rifle.damage': 7 }));
-    expect(hit()).toBe(7);
+    expect(hit()).toBe(7 * T.critical.damageMultiplier);
     expect(d.world.tuning.ai.enabled).toBe(false);
   });
 });

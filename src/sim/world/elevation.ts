@@ -31,6 +31,24 @@ export function heightAt(map: HighGround, t: ElevationTuning, p: Vec2): number {
   return high;
 }
 
+/**
+ * ([D297]) × speed for going up a hill from `p` in direction `dir` (any length): `uphillSpeed`
+ * straight up the slope, less of it at a slant, none along it, down it or on the flat.
+ */
+export function climbSpeed(
+  map: Pick<MapDef, 'hills'> | undefined,
+  t: ElevationTuning,
+  p: Vec2,
+  dir: Vec2,
+): number {
+  const length = Math.hypot(dir.x, dir.y);
+  if (!map?.hills?.length || length === 0) return 1;
+  const hills = { hills: map.hills };
+  const ahead = { x: p.x + dir.x / length, y: p.y + dir.y / length };
+  const steepness = (heightAt(hills, t, ahead) - heightAt(hills, t, p)) / (t.hill / t.slope);
+  return withHeight(Math.max(0, Math.min(1, steepness)), t.uphillSpeed);
+}
+
 /** How high `p` is, 0..1. */
 export function heightShare(map: HighGround, t: ElevationTuning, p: Vec2): number {
   return Math.min(1, heightAt(map, t, p) / t.full);

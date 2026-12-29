@@ -65,7 +65,8 @@ describe('marksman shots ([D292])', () => {
   it('are ours only: an enemy sniper still has cover to reckon with ([Q93])', () => {
     const theirs = shoot({ cover: [bags] }, 0, { ai: true });
     expect(theirs.hits).toBeLessThan(1);
-    expect(shoot({}, 0, { ai: true }).kills).toBe(0);
+    // Headshots are for everybody ([D296]).
+    expect(shoot({}, 0, { ai: true }).kills).toBe(1);
   });
 });
 
@@ -110,5 +111,41 @@ describe('Recon senses ([D294])', () => {
     const w = world(arena());
     expect(hearingShare(w.tuning, recon)).toBeGreaterThan(1);
     expect(hearingShare(w.tuning, kitId(startLoadout('infantry')))).toBe(1);
+  });
+});
+
+describe('headshots ([D296])', () => {
+  const kinds = ['rifle', 'smg', 'mg', 'pistol', 'sniper'] as const;
+  const damage = (gun: (typeof kinds)[number], off: number, enemy: boolean) => {
+    const w = world(arena());
+    const by = soldierAt(w, { x: 400, y: 500 + off }, enemy ? { team: 'enemy' } : {});
+    const at = soldierAt(w, { x: 600, y: 500 }, enemy ? {} : { team: 'enemy' });
+    const s = getSoldier(w, by)!;
+    fireGun(w, by, s, 0, gun, enemy ? 'enemy' : 'player', undefined, s);
+    const hit = ofKind(run(w, 20), 'damaged').find((d) => d.target === at)!;
+    return { amount: hit.amount, critical: !!hit.critical };
+  };
+
+  it('are the same for every gun and both sides', () => {
+    for (const gun of kinds)
+      for (const enemy of [false, true]) {
+        const middle = damage(gun, 0, enemy);
+        const edge = damage(gun, 9, enemy);
+        expect(middle.critical).toBe(true);
+        expect(edge.critical).toBe(false);
+        expect(middle.amount).toBeCloseTo(Math.min(100, edge.amount * 1.5), 3);
+      }
+  });
+
+  it('kill with either bolt-action rifle, and the body remembers how', () => {
+    for (const weapon of ['sniper', 'silencedSniper'] as const) {
+      const w = world(arena());
+      const roleId = kitId({ ...startLoadout('recon'), weapon });
+      const by = getSoldier(w, soldierAt(w, { x: 200, y: 500 }, { roleId }))!;
+      const foe = soldierAt(w, { x: 600, y: 500 }, { team: 'enemy' });
+      fireGun(w, by.id, by, 0, 'sniper', 'player', undefined, by);
+      run(w, 20);
+      expect(getSoldier(w, foe)).toMatchObject({ alive: false, deathCritical: true });
+    }
   });
 });

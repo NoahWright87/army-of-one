@@ -251,7 +251,6 @@ export function statKey(path: string): string {
   if (path.startsWith('bullets.')) return path.startsWith('bullets.speed.') ? 'speed' : 'drag';
   if (path.startsWith('senses.sounds.') && k === 'heat') return 'soundHeat';
   if (path.startsWith('fire.blast.')) return `blast.${k}`;
-  if (path.includes('.deadCenter.')) return `center.${k}`;
   if (path.includes('.mounted.')) return `mounted.${k}`;
   return k;
 }

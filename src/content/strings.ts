@@ -1770,8 +1770,6 @@ export const STRINGS = {
   'lab.stat.coverRangeMultiplier': 'Range over cover (×)',
   'lab.stat.coverSpreadMultiplier': 'Spread over cover (×)',
   'lab.stat.braceReach': 'Reach to cover',
-  'lab.stat.center.radius': 'Dead centre: how close',
-  'lab.stat.center.damageMultiplier': 'Dead centre: damage (×)',
   'lab.stat.mounted.baseSpread': 'Deployed: spread',
   'lab.stat.mounted.kick': 'Deployed: recoil per shot',
   'lab.stat.mounted.maxRecoil': 'Deployed: most recoil',
