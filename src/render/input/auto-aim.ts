@@ -18,7 +18,7 @@ import { aimWithinVehicleArc, isVehicleRole } from '../../sim/entities/soldier';
  * - Sticky: keep the current target while it's still a valid candidate, unless a turret starts
  *   winding up on you.
  */
-import type { Tuning } from '../../content/tuning';
+import { DEFAULT_TUNING, type Tuning } from '../../content/tuning';
 import { concealmentAimError, sideVisibility, viewScouts } from '../../sim/world/concealment';
 import { roleDef } from '../../content/roles';
 import { hash01 } from '../../sim/core/hash';
@@ -27,6 +27,7 @@ import { leadPoint, type Vec2 } from '../../sim/core/vec';
 export { leadPoint };
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierView, WorldView } from '../../sim/view';
+import { terrainClear } from '../../sim/world/elevation';
 import { rayRect } from '../../sim/world/collision';
 import type { MapDef, Rect } from '../../sim/world/map';
 import { fireScape } from '../../sim/world/fire-view';
@@ -150,6 +151,7 @@ export function rankTargets(
 ): Candidate[] {
   const blockers = solidBlockers(map, view);
   const out: Candidate[] = [];
+  const overHill = (a: Vec2, b: Vec2) => !terrainClear(map, DEFAULT_TUNING.elevation, a, b);
   // (PHASE24) Our role's concealment piercing, and what our Scouts see ([D182], [D188]).
   const meRole = view.soldiers.find((s) => s.id === me.id)?.roleId;
   const eye = { x: me.x, y: me.y, ...(meRole ? { roleId: meRole } : {}) };
@@ -174,6 +176,7 @@ export function rankTargets(
       },
     );
     if (sight <= 0 || d > reach * sight || !clearLine(me, t, blockers)) return;
+    if (overHill(me, t)) return;
     out.push({ id, x, y, tier, d });
   };
   for (const t of view.turrets) {

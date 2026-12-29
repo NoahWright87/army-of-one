@@ -10,6 +10,7 @@ import { leadPoint, type Vec2 } from '../../sim/core/vec';
 import { hitRadiusOf, isVehicleRole, type SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierView, WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
+import { terrainClear } from '../../sim/world/elevation';
 import { autoAimRange, clearLine, rangeAtPower, solidBlockers } from './auto-aim';
 import type { InputSource } from './input-source';
 
@@ -54,7 +55,7 @@ export function aimMarks(
     if (s.role !== 'enemy' || !s.alive || Math.hypot(s.x - me.x, s.y - me.y) > reach) continue;
     if (inSight?.(s.id) === false) continue;
     walls ??= solidBlockers(map, view);
-    if (!clearLine(me, s, walls)) continue;
+    if (!clearLine(me, s, walls) || !terrainClear(map, tuning.elevation, me, s)) continue;
     const was = ticks > 0 ? prev!.soldiers.find((o) => o.id === s.id) : undefined;
     let velocity = { x: 0, y: 0 };
     if (was) {

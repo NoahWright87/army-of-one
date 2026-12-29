@@ -25,7 +25,7 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
-import { heightShare, withHeight } from '../world/elevation';
+import { hasTerrain, heightShare, withHeight } from '../world/elevation';
 import { wayOut } from '../world/retreat';
 import { vehicleOf } from '../../content/loadouts';
 import { gunStats, isGun, launcherStats, shellStats } from '../../content/gun-stats';
@@ -495,6 +495,7 @@ function perceive(
   const vv = world.tuning.concealment.vehicleVisibility;
   const maxVisibility =
     (world.map.raisedGround?.length ? Math.max(1, world.tuning.ladder.visibility) : 1) *
+    (hasTerrain(world.map) ? Math.max(1, world.tuning.elevation.visibility) : 1) *
     (ours.some((o) => o.drive) ? Math.max(1, vv.tank, vv.truck) : 1);
   const maxSight2 =
     (sightRange *

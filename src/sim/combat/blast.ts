@@ -11,6 +11,7 @@ import { emit, type World } from '../state';
 import { coverGrid, standingCover } from '../world/cover';
 import { wallGrid } from '../world/rect-grid';
 import type { Rect } from '../world/map';
+import { terrainClear } from '../world/elevation';
 
 export interface BlastReach {
   /** Share of the blast's damage that reaches it, 0..1 (0: outside, or sheltered entirely). */
@@ -70,6 +71,7 @@ export function blastReach(
   // ([D295]) Behind a gunboat's side.
   if (s.deck) share *= 1 - hullShelter(world, s, c);
   if (d < 1) return { share, sheltered: false };
+  if (!terrainClear(world.map, world.tuning.elevation, c, s)) return { share: 0, sheltered: true };
   const dir = { x: dx / d, y: dy / d };
   for (const w of wallGrid(world.map.walls).along(c, dir, d)) {
     if (crossesRect(c, dx, dy, w)) return { share: 0, sheltered: true };

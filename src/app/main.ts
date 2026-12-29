@@ -60,7 +60,8 @@ import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
 import { loadModule } from './load-module';
 import { countGraphicsReload, graphicsRecovery } from './graphics-recovery';
-import { withRoster } from './loadout-storage';
+import { readLoadouts, withRoster, writeLoadouts } from './loadout-storage';
+import { openLoadouts } from '../ui/loadout/loadout-screen';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
 import { BackgroundPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
@@ -320,8 +321,11 @@ function regenTargets(map: MapDef, id: 'range' | 'vehicles'): MapDef {
   });
   return { ...map, spawnPoints, ...(objectives ? { objectives } : {}) };
 }
-const onRange = Boolean(rangeMap);
-const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
+const ASKED = params.get('mission') ?? readStoredMission();
+// Old links to the elevation test map: it's part of the sniper range now.
+const PICKED = missionOrDefault(ASKED === 'elevation' ? 'sniper-range' : ASKED);
+/** A practice range: Respawn, falling or another loadout starts it afresh, without echoes. */
+const onRange = Boolean(rangeMap ?? PICKED.range);
 /**
  * (PHASE27) You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
  * training's). Scripted dev lives keep the plain built-in roles they were written for.
@@ -1155,20 +1159,22 @@ async function startGame(): Promise<void> {
         })
       : null;
   const tuningForMission = () =>
-    onRange
+    rangeMap
       ? withTuning(gameTuning(), {
           ai: { enabled: false },
           economy: { enabled: false },
           vision: { enabled: false }, // no fog of war at home
         })
-      : shared
-        ? {
-            ...(campaignBattle
-              ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
-              : DEFAULT_TUNING),
-            autopilot: readAutopilotTuning(),
-          }
-        : gameTuning();
+      : PICKED.range
+        ? withTuning(gameTuning(), { economy: { enabled: false } }) // every class is free
+        : shared
+          ? {
+              ...(campaignBattle
+                ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
+                : DEFAULT_TUNING),
+              autopilot: readAutopilotTuning(),
+            }
+          : gameTuning();
   const resolver = makeResolver(shared);
   const party = shared
     ? new BattleParty(partyRoom(), scope, MISSION, tuningForMission(), resolver)
@@ -1231,16 +1237,18 @@ async function startGame(): Promise<void> {
   const backTo: { label: string; run(): void } | null =
     training && params.get('from') === 'sarge'
       ? { label: str('sarge.back'), run: openSargeEditor }
-      : fromHub && !previewEditor
-        ? { label: str('hq.exit'), run: () => openHub() }
-        : previewEditor
-          ? { label: str('editor.backToEditor'), run: openEditor }
-          : worldPlaytest
-            ? {
-                label: str(campaignBattle ? 'campaign.back' : 'world.back'),
-                run: campaignBattle ? returnToCampaign : () => openWorld(worldPlaytest.seed),
-              }
-            : null;
+      : PICKED.range
+        ? { label: str('hub.back'), run: openHub }
+        : fromHub && !previewEditor
+          ? { label: str('hq.exit'), run: () => openHub() }
+          : previewEditor
+            ? { label: str('editor.backToEditor'), run: openEditor }
+            : worldPlaytest
+              ? {
+                  label: str(campaignBattle ? 'campaign.back' : 'world.back'),
+                  run: campaignBattle ? returnToCampaign : () => openWorld(worldPlaytest.seed),
+                }
+              : null;
 
   if (backTo && (scenarioMap || onRange || (fromHub && training))) {
     // The layout has no win condition, so the exit must be available during play.
@@ -1259,7 +1267,7 @@ async function startGame(): Promise<void> {
     button.onclick = backTo.run;
     hud.root.append(button);
     if (onRange) {
-      hud.quiet = true;
+      hud.quiet = Boolean(rangeMap);
       // [D256] Top left, under the soldier's name, like the walk-around areas' EXIT.
       Object.assign(button.style, { top: '72px', left: '12px', transform: 'none' });
       // Back to the spawn screen: another class, another range.
@@ -1267,6 +1275,26 @@ async function startGame(): Promise<void> {
       Object.assign(respawnButton.style, { top: '124px', left: '12px', transform: 'none' });
       respawnButton.onclick = () => void controller.newMission({ deploy: false });
       hud.root.append(respawnButton);
+      if (PICKED.range) {
+        const kitButton = el('button', 'scenario-back', str('hub.btn.loadouts'));
+        Object.assign(kitButton.style, { top: '176px', left: '12px', transform: 'none' });
+        kitButton.onclick = () => {
+          void controller.newMission({ deploy: false });
+          let changed = false;
+          openLoadouts(uiRoot, {
+            set: readLoadouts(),
+            settings,
+            tuning: gameTuning(),
+            onChange: (set) => {
+              writeLoadouts(set);
+              changed = true;
+            },
+            // The battle takes its classes as the page loads, and nothing here is saved.
+            onClose: () => changed && window.location.reload(),
+          });
+        };
+        hud.root.append(kitButton);
+      }
     }
   } else if (backTo) panel.addAction(backTo);
   pauseUi.addAction({ ...(backTo ?? { label: str('hub.back'), run: openHub }), leaves: true });

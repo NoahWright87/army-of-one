@@ -1855,10 +1855,10 @@ Agreed in conversation, not built yet: the work is in GitHub issues.
   headshot, for every class. For someone running, that's ahead of them, where the bullet will be. It also holds on
   to them a little, as in most shooters: slower across them, and along with them as they move.
 - **[D311] Heights get painted, tile by tile, apart from the kind of ground** (owner, 2026-12): from -2 to +3, half
-  steps too. The rest of the direction, not built yet: you walk up half a step (slowly), and climb a whole one,
-  except in heavy armor. Hills affect sight: up there you see further and are easier to see, and nobody sees
-  through one. So far there is only the look (shading over any ground), to judge whether it reads:
-  `?mission=elevation&go=1`. Open: [Q94].
+  steps too. You walk up half a step (slowly), and climb a whole one, except in heavy armor or a vehicle. Hills
+  affect sight: up there you see further and are easier to see, and nobody sees (or shoots) through one.
+- **[D312] The sniper range and the elevation test map are one map** (owner, 2026-12), and it works like the HQ's
+  firing range: dying, Respawn or another loadout starts it afresh, without echoes. `?mission=sniper-range&go=1`.
 
 ## Platform & process
 
@@ -2382,11 +2382,15 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q70] (Resolved by the 3D soldiers, on by default, [Q78].)** A prone soldier looks standing
   (PHASE20). Only the old art (F2 → Soldiers) still does.
 - **[Q93] Sniping and high ground: first guesses ([D304]–[D307]).** (1) Enemy Snipers don't get [D304]'s sure hit
-  through cover (`sniper.aiMarksmen`: off), or no cover would save you from one. (Headshots: answered, [D308].) (2) A hill doesn't hide what's
-  behind it. (3) The AI uses the bonuses when it happens to be up high, but doesn't look for high ground. (4) No
+  through cover (`sniper.aiMarksmen`: off), or no cover would save you from one. (Headshots: answered, [D308].) (2) (Hills hide what's behind
+  them now, [D311].) (3) The AI uses the bonuses when it happens to be up high, but doesn't look for high ground. (4) No
   existing mission or campaign block has a hill yet, only `?mission=sniper-range&go=1`: where should they go?
   (5) Enemy Snipers and Scouts don't get Recon's senses ([D306]); only the player's Recon class does.
-- **[Q94] Painted heights ([D311]).** (1) Does the look read at a glance, under the fog of war too? (2) Do trenches
+- **[Q94] Painted heights ([D311]).** (1) (The look: "alright".) (2) Do trenches
   stay a thing of their own (they're cover, at any height), or does a painted ditch replace them? (3) How do blocks
   join: does the generator lift or lower a whole block so that its edge meets its neighbour's? (4) Hopping down
-  cliffs, over sandbags and through windows: one "climb" move for all of it, and not in heavy armor?
+  cliffs, over sandbags and through windows: one "climb" move for all of it, and not in heavy armor? First
+  guess for cliffs only: you let yourself down a whole step in half the time it takes to climb one
+  (`elevation.dropSeconds`); higher cliffs are walls both ways. No animation yet. (5) Grenades and mortar shells
+  ignore heights so far, flames mostly do, and a tank's turret sees no further over a hill than a soldier. (6) The editor can't
+  paint heights yet, and no other map or campaign block has any.

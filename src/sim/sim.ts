@@ -44,6 +44,7 @@ import {
   createSoldier,
   isEligible,
   movementSolids,
+  vehicleSolidsOf,
   stepSoldierMovement,
   moveFraction,
   fullHp,
@@ -61,7 +62,8 @@ import { appendEvents, createEventLog, eventLogContents } from './event-log';
 import type { SimEvent } from './events';
 import { emit, type World } from './state';
 import { currentSolids } from './world/blockers';
-import { moveCircle } from './world/collision';
+import { alsoSolid, moveCircle } from './world/collision';
+import { cliffsOf } from './world/height-map';
 import { validateMap, type MapDef, type Rect, type SpawnPointId } from './world/map';
 import { createNavGrid } from './world/nav';
 import { legalCaptureArrival } from './world/spawn-points';
@@ -104,7 +106,7 @@ export function createWorld(map: MapDef, tuning: Tuning): World {
     solids,
     cover: resolveCover(map, tuning),
     nav: createNavGrid(map.width, map.height, solids, tuning),
-    ...(map.ice && map.water.length
+    ...((map.ice && map.water.length) || cliffsOf(map.heights).ledges.length
       ? { vehicleNav: createNavGrid(map.width, map.height, movementSolids(map, true), tuning) }
       : {}),
     eventLog: createEventLog(tuning.eventLogCapacity),
@@ -353,7 +355,7 @@ export function step(
     inputs = merged;
   }
   let solids = currentSolids(world);
-  let vehicleSolids = world.map.ice ? [...solids, ...world.map.water] : solids;
+  let vehicleSolids = vehicleSolidsOf(world.map, solids);
   // (07-e) Where uncontrolled soldiers (echoes) start the tick, to know how fast they move.
   const n = st.soldiers.length;
   const prevX = new Float64Array(n);
@@ -400,7 +402,8 @@ export function step(
     s.sprinting =
       !s.drive && moved > walk + slop && moved <= walk * t.soldier.sprintMultiplier + slop;
   }
-  separateSoldiers(st.soldiers, solids, t, vehicleSolids);
+  const ledges = cliffsOf(world.map.heights).ledges;
+  separateSoldiers(st.soldiers, alsoSolid(solids, ledges), t, vehicleSolids);
   for (const s of st.soldiers) if (s.alive) quantizeSoldier(s);
   for (let i = 0; i < n; i++) {
     recordGroundTracks(world.map, st.soldiers[i]!, prevX[i]!, prevY[i]!, st.tick, st.events);
@@ -435,9 +438,9 @@ export function step(
 
   // Anything that became solid this tick (gate closed, wreck, bridge rising) pushes soldiers out.
   solids = currentSolids(world);
-  vehicleSolids = world.map.ice ? [...solids, ...world.map.water] : solids;
+  vehicleSolids = vehicleSolidsOf(world.map, solids);
   for (const s of st.soldiers) {
-    if (!isEligible(s) || s.ladderClimb || s.deck) continue;
+    if (!isEligible(s) || s.ladderClimb || s.ledgeClimb || s.deck) continue;
     const p = moveCircle(s, { x: 0, y: 0 }, wallRadiusOf(t, s), s.drive ? vehicleSolids : solids);
     s.x = p.x;
     s.y = p.y;
@@ -504,6 +507,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
                 tuning,
               ),
           }),
+        ...(s.alive && s.ledgeClimb && { climb: s.ledgeClimb.progress }),
         role:
           s.team === 'enemy'
             ? 'enemy'
@@ -842,7 +846,7 @@ function loadoutView(
     fitted === 'lmg' || fitted === 'lightCannon' ? fitted : inHand && variantId(s.roleId, inHand);
   const own = weapon === 'mg' || weapon === 'sniper' || baseRole(s.roleId) === 'mortar';
   const stance: LoadoutView['stance'] =
-    s.trenchClimb || s.ladderClimb
+    s.trenchClimb || s.ladderClimb || s.ledgeClimb
       ? 'climbing'
       : (s.stance ?? (s.sprinting ? 'sprinting' : 'standing'));
   const driving = !!s.drive;
@@ -864,7 +868,7 @@ function loadoutView(
       : {}),
     coverNear,
     canStance: !driving && (own || s.stance !== undefined || coverNear),
-    stanceEnabled: !driving && !s.trenchClimb && !s.ladderClimb,
+    stanceEnabled: !driving && !s.trenchClimb && !s.ladderClimb && !s.ledgeClimb,
     weapon: kind,
     ...(cooldown !== undefined ? { cooldown } : {}),
     ...(inHand && mag ? { rounds: { left: roundsLeft(t, s, inHand)!, size: mag.size } } : {}),

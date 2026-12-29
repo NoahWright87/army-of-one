@@ -28,7 +28,16 @@ import {
   type SmokeView,
 } from './concealment';
 import { bulletCover, canFireOver, resolveCover, type CoverPiece } from './cover';
-import { heightOver, heightShare, withHeight } from './elevation';
+import {
+  hasTerrain,
+  heightAt,
+  heightOver,
+  heightShare,
+  TERRAIN_STEP,
+  terrainClear,
+  terrainLookup,
+  withHeight,
+} from './elevation';
 import { rectContains, squareAround, type ConcealmentArea, type MapDef, type Rect } from './map';
 
 /** 'clear': in plain view. 'edge': seen dimly (the corner of the eye, or far off). */
@@ -178,6 +187,11 @@ export interface SightFan {
   open: Float32Array;
   /** Per ray: how far it would be seen if there were no smoke (absent: smoke hides nothing). */
   unsmoked?: Float32Array;
+  /**
+   * ([D311]) Per ray: the stretches [from, to, from, to…] where a hill hides whoever stands there.
+   * Absent: the land is flat.
+   */
+  hidden?: number[][];
   /** The ring: evenly spaced rays from angle 0. */
   near: Float32Array;
 }
@@ -285,6 +299,8 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
     return lo;
   };
 
+  const hillsHide = hasTerrain(map) ? hiddenStretches(map, tuning, eye) : undefined;
+  const hidden: number[][] | undefined = hillsHide && [];
   const half = halfAngle(v.edgeConeDegrees);
   const n = Math.max(3, Math.ceil(v.edgeConeDegrees / Math.max(0.1, stepDegrees)) + 1);
   const start = eye.look - half;
@@ -307,6 +323,7 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
     } else if (unsmoked) unsmoked[i] = edge[i]!;
     clear[i] = Math.min(edge[i]!, face(through(hit.clear, clearRange)));
     open[i] = hit.open;
+    hidden?.push(hillsHide!(dir, edge[i]!));
   }
   const ring = new Float32Array(NEAR_RAYS);
   const nearTo = Math.min(v.nearRadius, clearRange);
@@ -329,8 +346,50 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
     clear,
     open,
     ...(unsmoked ? { unsmoked } : {}),
+    ...(hidden ? { hidden } : {}),
     near: ring,
   };
+}
+
+/** Where along a ray from `eye` hills hide people (`terrainClear`, all along it at once). */
+function hiddenStretches(map: MapDef, tuning: Tuning, eye: Vec2) {
+  const t = tuning.elevation;
+  const ground = terrainLookup(map, t);
+  const height = heightAt(map, t, eye) + t.eyes;
+  return (dir: Vec2, to: number): number[] => {
+    const out: number[] = [];
+    // The steepest line of sight that clears the land so far.
+    let horizon = -Infinity;
+    let from = -1;
+    for (let d = TERRAIN_STEP; d < to; d += TERRAIN_STEP) {
+      const land = ground(eye.x + dir.x * d, eye.y + dir.y * d) - height;
+      const seen = (land + t.eyes) / d >= horizon;
+      if (seen && from >= 0) out.push(from, d);
+      if (seen) from = -1;
+      else if (from < 0) from = d;
+      horizon = Math.max(horizon, land / d);
+    }
+    if (from >= 0) out.push(from, to);
+    return out;
+  };
+}
+
+function isHidden(stretches: readonly number[] | undefined, d: number): boolean {
+  if (stretches)
+    for (let k = 0; k < stretches.length; k += 2)
+      if (d > stretches[k]! && d < stretches[k + 1]!) return true;
+  return false;
+}
+
+/** The parts of ray `i` in sight, up to `reach`: [from, to, from, to…]. */
+export function sightStretches(fan: SightFan, i: number, reach: number): number[] {
+  const out = [0];
+  for (const d of fan.hidden?.[i] ?? []) {
+    if (d >= reach) break;
+    out.push(d);
+  }
+  if (out.length % 2 === 1) out.push(reach);
+  return out;
 }
 
 /** Entry and exit distances of the last `slab` hit (kept out here so a ray allocates nothing). */
@@ -377,7 +436,7 @@ export function seesGround(fan: SightFan, p: Vec2, slack = 0): boolean {
   if (d <= ringAt(fan, dx, dy)) return true;
   if (d > fan.edgeRange + FACE) return false;
   const i = rayIndex(fan, Math.atan2(dy, dx));
-  return i >= 0 && d <= fan.edge[i]!;
+  return i >= 0 && d <= fan.edge[i]! && !isHidden(fan.hidden?.[i], d);
 }
 
 function ringAt(fan: SightFan, dx: number, dy: number): number {
@@ -403,6 +462,7 @@ export function seesBody(
   const i = rayIndex(fan, Math.atan2(dy, dx));
   const near = scene.tuning.vision.nearRadius;
   if (d - radius > (i >= 0 ? fan.open[i]! : ringAt(fan, dx, dy))) return null;
+  if (!terrainClear(scene.map, scene.tuning.elevation, eye, p)) return null;
   const share = visibilityFrom(
     eye,
     p,

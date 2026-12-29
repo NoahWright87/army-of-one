@@ -750,6 +750,10 @@ export interface Tuning {
     hill: number;
     raised: number;
     full: number;
+    /** ([D311]) How high one step of painted height is. */
+    step: number;
+    /** ([D311]) Eyes, guns and heads are this far over the ground: a higher hill hides who's behind it. */
+    eyes: number;
     /** A hill rises over this far from its edge. */
     slope: number;
     /** ([D309]) × speed straight up a slope, on foot and on wheels alike. Down it: no difference. */
@@ -761,6 +765,11 @@ export interface Tuning {
     cover: number;
     /** You see through this share of what bushes, smoke, mist… below you hide. */
     pierce: number;
+    /** × how visible you are up there. */
+    visibility: number;
+    /** ([D311]) Seconds to climb a whole step up, and to let yourself down one. */
+    climbSeconds: number;
+    dropSeconds: number;
   };
   concealment: {
     /**
@@ -2143,12 +2152,17 @@ export const DEFAULT_TUNING: Tuning = {
     hill: meters(3), // TUNE
     raised: meters(3), // TUNE
     full: meters(3), // TUNE
+    step: meters(1), // TUNE [D311]: +3 is as good as a tower
+    eyes: meters(0.9), // TUNE [D311]: just under a step, so a +1 hill hides
     slope: meters(2.5), // TUNE
     uphillSpeed: 0.5, // TUNE [D309]
     sight: 1.25, // TUNE [D304]
     range: 1.2, // TUNE [D304]
     cover: 0.4, // TUNE [D304]: sandbags stopping 50 % stop 20 %
     pierce: 0.6, // TUNE [D304]
+    visibility: 1.3, // TUNE [D311]: as on a tower
+    climbSeconds: 0.8, // TUNE [D311]
+    dropSeconds: 0.4, // TUNE [D311]
   },
   concealment: {
     pierce: { sniper: 0.2, scout: 0.5 }, // TUNE [D188]: 0.8× and 0.5× what concealment hides

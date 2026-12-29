@@ -45,7 +45,13 @@ import { compareIds } from '../core/ids';
 import { DT, secondsToTicks, type Tick } from '../core/time';
 import { distance, type Vec2 } from '../core/vec';
 import { interact, isLeverOn } from '../entities/lever';
-import { driveOf, soldierSpeed, wallRadiusOf, type SoldierState } from '../entities/soldier';
+import {
+  driveOf,
+  soldierSpeed,
+  vehicleSolidsOf,
+  wallRadiusOf,
+  type SoldierState,
+} from '../entities/soldier';
 import { emit, type World } from '../state';
 import { getSoldier, soldierIndex, spawnSoldier, type StepHooks } from '../sim';
 import { recordedLadderStep } from '../world/ladder';
@@ -318,7 +324,7 @@ export class EchoController {
   // ---------- movement ----------
 
   private move(world: World, infantrySolids: readonly Rect[]): void {
-    const vehicleSolids = world.map.ice ? [...infantrySolids, ...world.map.water] : infantrySolids;
+    const vehicleSolids = vehicleSolidsOf(world.map, infantrySolids);
     const t = world.state.tick;
     const find = soldierLookup(world);
     for (const e of this.state.echoes) {

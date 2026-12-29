@@ -11,7 +11,7 @@ import type { Vec2 } from '../../sim/core/vec';
 import type { WorldView } from '../../sim/view';
 import { roofAt } from '../../sim/world/atmosphere';
 import { rectContains, type MapDef } from '../../sim/world/map';
-import type { Eye, SightFan } from '../../sim/world/vision';
+import { sightStretches, type Eye, type SightFan } from '../../sim/world/vision';
 import { DEPTH } from '../depth';
 import { JUMP_TICKS } from '../distant-sounds';
 import { FogGrid, placeGrid } from './fog-grid';
@@ -425,6 +425,7 @@ function fillSight(g: CanvasRenderingContext2D, fan: SightFan): void {
 
 /** The cone, as far as `reach` along each ray. */
 function fillFan(g: CanvasRenderingContext2D, fan: SightFan, reach: Float32Array): void {
+  if (fan.hidden) return fillStretches(g, fan, reach, 0, reach.length - 1);
   const { x, y } = fan.eye;
   g.beginPath();
   g.moveTo(x, y);
@@ -436,11 +437,47 @@ function fillFan(g: CanvasRenderingContext2D, fan: SightFan, reach: Float32Array
   g.fill();
 }
 
+/** The same over hilly land ([D311]): ray by ray, without what hills hide. */
+function fillStretches(
+  g: CanvasRenderingContext2D,
+  fan: SightFan,
+  reach: Float32Array,
+  first: number,
+  last: number,
+): void {
+  const { x, y } = fan.eye;
+  const half = fan.step * 0.6; // a little over: no gaps between them
+  g.beginPath();
+  for (let i = first; i <= last; i++) {
+    const a = fan.start + i * fan.step;
+    const [c0, s0, c1, s1] = [
+      Math.cos(a - half),
+      Math.sin(a - half),
+      Math.cos(a + half),
+      Math.sin(a + half),
+    ];
+    const parts = sightStretches(fan, i, reach[i]!);
+    for (let k = 0; k < parts.length; k += 2) {
+      const [near, far] = [parts[k]!, parts[k + 1]!];
+      g.moveTo(x + c0 * near, y + s0 * near);
+      g.lineTo(x + c0 * far, y + s0 * far);
+      g.lineTo(x + c1 * far, y + s1 * far);
+      g.lineTo(x + c1 * near, y + s1 * near);
+      g.closePath();
+    }
+  }
+  g.fill();
+}
+
 /** Its clear cone. */
 function fillCone(g: CanvasRenderingContext2D, fan: SightFan): void {
   const { x, y } = fan.eye;
   const mid = (fan.clear.length - 1) / 2;
   const rays = fan.clearHalf / fan.step;
+  if (fan.hidden) {
+    const first = Math.ceil(mid - rays - 1e-6);
+    return fillStretches(g, fan, fan.clear, first, Math.floor(mid + rays + 1e-6));
+  }
   g.beginPath();
   g.moveTo(x, y);
   for (let i = Math.ceil(mid - rays - 1e-6); i <= mid + rays + 1e-6; i++) {

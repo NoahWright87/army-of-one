@@ -381,7 +381,7 @@ export function stepStance(world: World, s: SoldierState, input: SoldierInput): 
   const swapPressed = !!input.swap && !s.swapHeld;
   s.stanceHeld = !!input.stance;
   s.swapHeld = !!input.swap;
-  if (s.trenchClimb || s.ladderClimb) {
+  if (s.trenchClimb || s.ladderClimb || s.ledgeClimb) {
     standUp(s);
     return;
   }

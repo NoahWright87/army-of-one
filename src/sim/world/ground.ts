@@ -87,7 +87,7 @@ export function recordGroundTracks(
   tick: Tick,
   events: SimEvent[],
 ): void {
-  if (!s.alive || s.minHp > 0 || s.ladderClimb || s.deck) return;
+  if (!s.alive || s.minHp > 0 || s.ladderClimb || s.ledgeClimb || s.deck) return;
   const dx = s.x - fromX;
   const dy = s.y - fromY;
   const distance = Math.hypot(dx, dy);

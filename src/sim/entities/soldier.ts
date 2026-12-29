@@ -4,7 +4,7 @@ import { footingOf, terrainSpeed } from '../world/ground';
 import { WEATHER_TUNING, type Tuning, type VehicleDrive } from '../../content/tuning';
 import { DT, type Tick } from '../core/time';
 import { clampLength, type Vec2 } from '../core/vec';
-import { moveCircle } from '../world/collision';
+import { alsoSolid, moveCircle } from '../world/collision';
 import {
   rectContains,
   type ConcealmentArea,
@@ -20,6 +20,8 @@ import { parseKit, parseRig, vehicleOf } from '../../content/loadouts';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
+import { canClimb, ledgesNear, startLedge, stepLedge, type LedgeClimb } from '../world/ledge';
+import { cliffsOf } from '../world/height-map';
 import { climbLadder, raisedEdges, type LadderClimb } from '../world/ladder';
 
 export type SoldierId = string;
@@ -164,6 +166,7 @@ export interface SoldierState {
   lastFlashTick?: Tick;
   trenchClimb?: TrenchClimb;
   ladderClimb?: LadderClimb;
+  ledgeClimb?: LedgeClimb;
   /** ([D296]) Left the map alive (`alive` is false too): it isn't shown any more. */
   gone?: true;
   /** ([D295]) On a gunboat: it goes where the boat goes, alive or dead. */
@@ -411,10 +414,17 @@ export function movementSolids(map: MapDef, vehicle = false): Rect[] {
   return [
     ...map.walls,
     ...(map.raisedGround ?? []).flatMap(raisedEdges),
+    ...cliffsOf(map.heights).walls,
+    ...(vehicle ? cliffsOf(map.heights).ledges : []),
     ...(map.ice && !vehicle ? shelteredWater(map) : map.water),
     ...(map.bounds ?? []),
     ...(map.cover ?? []).map((c) => c.rect),
   ];
+}
+
+/** What stops a vehicle: what stops soldiers (`solids`), and frozen water and climbable cliffs. */
+export function vehicleSolidsOf(map: MapDef, solids: readonly Rect[]): readonly Rect[] {
+  return alsoSolid(alsoSolid(solids, map.ice ? map.water : []), cliffsOf(map.heights).ledges);
 }
 
 /**
@@ -473,20 +483,30 @@ export function stepSoldierMovement(
     delta.x = (s.iceStep?.x ?? 0) * (1 - grip) + delta.x * grip;
     delta.y = (s.iceStep?.y ?? 0) * (1 - grip) + delta.y * grip;
   }
-  const wasClimbing = !!(s.trenchClimb || s.ladderClimb);
-  const ladderPosition = ladders?.length && climbLadder(s, dir, walk, solids, tuning, ladders);
+  const wasClimbing = !!(s.trenchClimb || s.ladderClimb || s.ledgeClimb);
+  const radius = tuning.soldier.wallRadius;
+  const ledges = map?.heights && !s.ladderClimb ? ledgesNear(map, s, radius + step + 2) : [];
+  if (map && ledges.length && !s.ledgeClimb && canClimb(s.roleId))
+    startLedge(s, dir, radius, ledges, solids, map, tuning);
+  const onLedge = stepLedge(s, dir, DT);
+  if (onLedge) delete s.trenchClimb;
+  const around = alsoSolid(solids, ledges);
+  const ladderPosition =
+    !onLedge && ladders?.length && climbLadder(s, dir, walk, around, tuning, ladders);
   if (ladderPosition) delete s.trenchClimb;
   const next =
+    onLedge ||
     ladderPosition ||
     (areas?.length
-      ? moveInConcealment(s, dir, delta, walk, solids, tuning, areas)
-      : moveCircle(s, delta, tuning.soldier.wallRadius, solids));
+      ? moveInConcealment(s, dir, delta, walk, around, tuning, areas)
+      : moveCircle(s, delta, radius, around));
   // (07-e) Relative to a walk: a sprint is above 1 (more spread, harder to hit, [D49], [D50]).
   const moved = Math.hypot(next.x - s.x, next.y - s.y);
   if (!ladderPosition && onIce(next)) s.iceStep = { x: next.x - s.x, y: next.y - s.y };
   else if (s.iceStep) delete s.iceStep;
   s.moveFrac = ladderPosition ? 0 : moveFraction(moved, walk, tuning);
-  s.sprinting = sprinting && moved > 0 && !wasClimbing && !s.trenchClimb && !s.ladderClimb;
+  s.sprinting =
+    sprinting && moved > 0 && !wasClimbing && !onLedge && !s.trenchClimb && !s.ladderClimb;
   s.x = next.x;
   s.y = next.y;
   s.facing = input.aim;

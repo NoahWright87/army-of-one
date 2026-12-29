@@ -346,8 +346,10 @@ export interface MapDef {
   raisedGround?: Rect[];
   /** ([D304]) High ground you walk up from any side (`elevation.ts`). `height`: world units. */
   hills?: HillDef[];
-  /** ([Q94]) Painted heights. Only drawn so far: no rule reads them yet. */
+  /** ([D311]) Painted heights: slopes and cliffs (`height-map.ts`). */
   heights?: HeightGrid;
+  /** A practice range, like the HQ's: every class free, and each deployment starts it afresh. */
+  range?: true;
   id: string;
   nameKey: string;
   width: number;

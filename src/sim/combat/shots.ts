@@ -25,6 +25,13 @@ import { markFired, trenchAt, trenchExitDistance } from '../world/concealment';
 import { fireScapeOf } from '../world/fire-state';
 import { bushLeftBetween } from '../world/fire-view';
 import { rectContains, type Rect } from '../world/map';
+import {
+  hasTerrain,
+  heightAt,
+  TERRAIN_STEP,
+  terrainClear,
+  terrainLookup,
+} from '../world/elevation';
 import { POSITION_QUANTUM } from '../../contracts/quantize';
 import { hash01 } from '../core/hash';
 import { allocateId } from '../core/ids';
@@ -98,6 +105,8 @@ export interface RayOptions {
    * hedge) and hits them.
    */
   marksmanReach?: number;
+  /** ([D311]) Not stopped by hills: the caller asks `terrainClear` itself. */
+  overHills?: boolean;
 }
 
 /**
@@ -125,6 +134,11 @@ export function castRay(
 
   const origin = opts.fireOverFrom ?? opts.bulletOrigin ?? from;
   const corner = tuning.cover.corner;
+  // ([D311]) A shot meets the ground where that's higher than the gun and out of its sight, and
+  // nobody out of its sight.
+  const hills = !opts.overHills && hasTerrain(map);
+  const overHill = (p: Vec2) => hills && !terrainClear(map, tuning.elevation, origin, p);
+  if (hills) consider(intoHill(world, origin, from, dir, range), { kind: 'wall' });
   const aimedAt =
     opts.marksmanReach !== undefined && opts.coverKey !== undefined
       ? soldierInLine(world, from, dir, opts.marksmanReach, team, opts.ignoreId)
@@ -223,7 +237,7 @@ export function castRay(
     });
   });
   (map.objectives ?? []).forEach((def, index) => {
-    if (st.objectives[index]!.destroyed) return;
+    if (st.objectives[index]!.destroyed || overHill(def.position)) return;
     const r = objectiveRadius(def, tuning);
     consider(rayCircle(from, dir, def.position, r), { kind: 'objective', id: def.id, index });
   });
@@ -231,6 +245,7 @@ export function castRay(
   if (team !== 'enemy') {
     (map.turrets ?? []).forEach((def, index) => {
       if (st.turrets[index]!.mode === 'destroyed' || def.id === opts.ignoreId) return;
+      if (overHill(def.position)) return;
       const t = rayCircle(from, dir, def.position, tuning.turret.radius);
       consider(t, { kind: 'turret', id: def.id, index });
     });
@@ -251,7 +266,7 @@ export function castRay(
       if (!isEligible(s) || s.id === opts.ignoreId) return;
       if (team !== 'neutral' && teamOf(s) === team) return;
       const t = rayCircle(from, dir, s, hitRadiusOf(tuning, s));
-      if (t === null || t >= best) return;
+      if (t === null || t >= best || overHill(s)) return;
       const dodges = shotFrom && opts.coverKey !== undefined && !(t < aimedAt);
       if (dodges && !s.drive) {
         const trench = trenchAt(map.concealment, s);
@@ -275,6 +290,19 @@ export function castRay(
     });
   }
   return { distance: best, target };
+}
+
+/** How far a shot from `origin`, now at `from`, flies before it hits the side of a hill. */
+function intoHill(world: World, origin: Vec2, from: Vec2, dir: Vec2, range: number): number | null {
+  const { map } = world;
+  const t = world.tuning.elevation;
+  const ground = terrainLookup(map, t);
+  const gun = heightAt(map, t, origin) + t.eyes;
+  for (let d = Math.min(TERRAIN_STEP, range); ; d = Math.min(range, d + TERRAIN_STEP)) {
+    const p = { x: from.x + dir.x * d, y: from.y + dir.y * d };
+    if (ground(p.x, p.y) > gun && !terrainClear(map, t, origin, p)) return Math.max(0, d - 1e-6);
+    if (d >= range) return null;
+  }
 }
 
 /**
@@ -327,10 +355,12 @@ export function hasLineOfSight(
 ): boolean {
   const d = distance(from, to);
   if (d === 0) return true;
+  if (!terrainClear(world.map, world.tuning.elevation, from, to)) return false;
   const angle = Math.atan2(to.y - from.y, to.x - from.x);
   const hit = castRay(world, from, angle, d, team, {
     ignoreId,
     ignoreSoldiers: true,
+    overHills: true,
     ...(blockers ? { blockers } : {}),
   });
   return hit.target === null;

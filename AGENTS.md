@@ -294,8 +294,13 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   anyone hears it. Class sight and hearing: `tuning.loadout.classes`.
 - Red reticle and grip ([D310]): `src/render/input/aim-cue.ts` (whom the next shot would hit, led for runners; the
   hold on them for mouse, stick and scope), numbers in `src/content/aim-assist.ts`. Uphill is slower: `climbSpeed`
-  ([D309]). Painted heights ([D311]) are only a look so far: `map.heights` (`src/sim/world/height-map.ts`), shaded by
-  `src/render/terrain/relief.ts` (numbers in `src/content/relief.ts`); `?mission=elevation&go=1`. A recording must move the AI's aim the same as the live life did: use `moveFraction`.
+  ([D309]). A recording must move the AI's aim the same as the live life did: use `moveFraction`.
+- Painted heights ([D311]): `map.heights` (`src/sim/world/height-map.ts`, half steps, -2 to +3; `cliffsOf` is where
+  they're too steep to walk). One-step cliffs are climbed (`ledge.ts`; not in heavy armor or by vehicle), higher ones are
+  walls. `terrainClear` (`elevation.ts`) says whether land hides two people from each other: the AI, the fog
+  (`SightFan.hidden`), auto-aim, bullets and blasts all ask it. Look: `src/render/terrain/relief.ts`, `src/content/relief.ts`.
+  Try it on the sniper range. `MapDef.range` ([D312]) makes a map a practice range: free classes, a Respawn and a
+  Loadouts button, and every deployment starts afresh.
 - Fog of war and sight cones ([D219], [D220]): `src/sim/world/vision.ts` is what a soldier sees
   (50° clear, 90° dim and 20% further, `tuning.vision`; walls, cover, smoke and weather count), for
   the AI (`perceive` in `brain.ts`) and the player's fog alike. `src/render/fog/` keeps who sees what

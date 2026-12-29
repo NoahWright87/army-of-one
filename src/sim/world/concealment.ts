@@ -14,7 +14,7 @@ import { rayCircle, rayRect } from './collision';
 import { fireScapeOf } from './fire-state';
 import { bushLeftBetween, isBurnt, type FireScape } from './fire-view';
 import { atmosphericTransmission, roofAt, weatherSight, type Atmosphere } from './atmosphere';
-import { heightOver, type ElevationTuning } from './elevation';
+import { heightOver, heightShare, withHeight, type ElevationTuning } from './elevation';
 import { depthInRect, rectContains, type ConcealmentArea } from './map';
 
 export { depthInRect };
@@ -112,6 +112,13 @@ export function onRaisedGround(world: World, p: Vec2): boolean {
   return world.map.raisedGround?.some((r) => rectContains(r, p)) ?? false;
 }
 
+/** The higher you stand, the easier you are to see ([D311]). */
+function highVisibility(world: World, p: Vec2): number {
+  if (onRaisedGround(world, p)) return world.tuning.ladder.visibility;
+  const t = world.tuning.elevation;
+  return withHeight(heightShare(world.map, t, p), t.visibility);
+}
+
 /**
  * (2026-12, [D202]) How much of `s` shows through what hides it (bushes, smoke; 1: nothing):
  * not a trench, lying prone or firing, only what stands between it and whoever looks.
@@ -145,7 +152,7 @@ export function soldierVisibility(
 ): number {
   if (!s.alive) return 1;
   const t = world.tuning.concealment;
-  let visibility = onRaisedGround(world, s) ? world.tuning.ladder.visibility : 1;
+  let visibility = highVisibility(world, s);
   // (PHASE21) Lying prone is a little harder to see ([D161]); bracing against cover isn't.
   if (s.settled === 'prone') visibility *= t.proneVisibility;
   // (PHASE27, [D229]) A ghillie suit.
@@ -175,7 +182,7 @@ export function soldierVisibility(
  * fog, rain lie between: see `atmosphericTransmission`).
  */
 export function placeVisibility(world: World, p: Vec2): number {
-  return hiddenAt(world, p, true, onRaisedGround(world, p) ? world.tuning.ladder.visibility : 1);
+  return hiddenAt(world, p, true, highVisibility(world, p));
 }
 
 /** `visibility` × what hides at `p` (map concealment on foot; smoke always). */

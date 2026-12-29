@@ -9,7 +9,7 @@ import { rectContains, type FogBank, type MapDef, type Rect, type Weather } from
 
 /** Lightweight context shared by the renderer, aim assist and the simulation. */
 export interface Atmosphere {
-  map: Pick<MapDef, 'mist' | 'weather' | 'roofs' | 'hills' | 'raisedGround'>;
+  map: Pick<MapDef, 'mist' | 'weather' | 'roofs' | 'hills' | 'heights' | 'raisedGround'>;
   tick: Tick;
   /** (PHASE26, [D225]) What's burning: it lights up fog and rain, and burnt bush hides nobody. */
   fire?: FireScape | undefined;

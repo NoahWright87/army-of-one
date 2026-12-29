@@ -77,7 +77,7 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
       aim: s.drive.turret,
     };
   }
-  if (s.ladderClimb) input = { ...input, fire: false, frag: false, molotov: false };
+  if (s.ladderClimb || s.ledgeClimb) input = { ...input, fire: false, frag: false, molotov: false };
   // (PHASE20, [D160]) Every soldier can steady itself; nobody fires while settling or swapping.
   if (!s.drive) {
     stepStance(world, s, input);

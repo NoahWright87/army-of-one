@@ -44,6 +44,7 @@ import {
 import { mortarBand } from '../combat/guns';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
+import { terrainClear } from '../world/elevation';
 import { obscuredShare, placeVisibility, trenchAt } from '../world/concealment';
 import { canFireOver, coverCrossings, coverGrid, standingCover } from '../world/cover';
 import { wallGrid } from '../world/rect-grid';
@@ -499,7 +500,7 @@ function emit(
       const d = distance(p, e);
       if (d > R || d < 1) continue;
       const dir = { x: (e.x - p.x) / d, y: (e.y - p.y) / d };
-      let blocked = false;
+      let blocked = !terrainClear(world.map, t.elevation, p, e);
       for (const w of walls.along(p, dir, d)) {
         const hit = rayRect(p, dir, w);
         if (hit !== null && hit < d) {
