@@ -187,6 +187,36 @@ describe('boot camp', () => {
       }
   });
 
+  it('one grenade and one Molotov, the kit you start with, clear the targets behind the barrier', () => {
+    const w = camp();
+    const id = join(w, 'infantry', at(8.4, 39));
+    const toss = (name: string, more: Partial<SoldierInput>, seconds: number) => {
+      const s = getSoldier(w, id)!;
+      run(w, 20, { [id]: input(s, s, spot(name), more) });
+      run(w, seconds * 60);
+    };
+    toss('target-4', { frag: true }, 3);
+    toss('target-1', { molotov: true }, 6);
+    for (const n of [1, 2, 3, 4]) expect(target(w, `target-${n}`).destroyed, `${n}`).toBe(true);
+  });
+
+  it('crosses the river with rough steering: only west and north, never lined up', () => {
+    for (const y of [40, 40.4, 41.2, 41.6]) {
+      const w = camp();
+      const id = join(w, 'infantry', at(48.5, y));
+      const hold = (x: number, dy: number, seconds: number) =>
+        run(w, seconds * 60, {
+          [id]: { move: { x, y: dy }, aim: 0, fire: false, interact: false },
+        });
+      hold(-1, 0, 3);
+      hold(0, -1, 0.6);
+      hold(-1, 0, 4);
+      hold(0, -1, 0.6);
+      hold(-1, 0, 3);
+      expect(getSoldier(w, id)!.x / T, `from y ${y}`).toBeLessThan(43);
+    }
+  });
+
   it('the far target is out of a rifle’s reach, and in a scope’s', () => {
     const hit = (c: ClassId) => {
       const w = camp();

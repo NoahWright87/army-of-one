@@ -727,6 +727,8 @@ export interface Tuning {
   roleStats: Record<BaseRoleId, { hp: number; speed: number }>;
   ladder: {
     reach: number;
+    /** (2026-12) Slides you over to a ladder you're walking at but aren't lined up with. */
+    assist: { reach: number; probe: number; minPush: number };
     visibility: number;
     sight: number;
   };
@@ -2002,6 +2004,11 @@ export const DEFAULT_TUNING: Tuning = {
   },
   ladder: {
     reach: 12, // TUNE: distance from either landing that accepts movement toward the ladder
+    assist: {
+      reach: meters(1.6), // TUNE: how far to the side
+      probe: meters(0.7), // TUNE: how close to the wall it starts
+      minPush: 0.4, // TUNE: share of your movement that must be toward it (diagonals count)
+    },
     visibility: 1.3, // TUNE: raised occupants are easier to spot
     sight: 1.15, // TUNE: observer range on raised ground
   },

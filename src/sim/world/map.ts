@@ -206,10 +206,12 @@ export interface CourseCue {
    * wounded in there; die: you die in there; respawn: picking where to go back in after a life that
    * ended in there; event: the flag, gate, target, cover or squad `of` is taken, opens, is destroyed or dies; spray: you
    * fire without bracing in there (once `of` is done, if given), at most every `seconds`; shoot: the
-   * same, however you fire. Both work through `say` as you keep at it, then stay on the later lines.
+   * same, however you fire. Both work through `say` as you keep at it, then stay on the later lines. throw: you throw something in there; empty:
+   * your gun runs dry in there.
    */
   on: CueMoment;
-  of?: string;
+  /** `event`: what happens. Any other: not before this has. Several: all of them. */
+  of?: string | string[];
   seconds?: number;
   /** One speech bubble each, in order (a `stay` cue says one a time, in turn). Speech markup. */
   say: string[];
@@ -217,14 +219,14 @@ export interface CourseCue {
   one?: true;
   /** Who says it: an NPC on the map (default: the drill sergeant). */
   by?: string;
-  /** Nothing more to say once this flag is taken, gate open, target down, cover gone or squad dead. */
-  until?: string;
+  /** Nothing more to say once this flag is taken, gate open, target down, cover gone or squad dead (several: all). */
+  until?: string | string[];
   /** Where he runs to and waits. */
   stand?: Vec2;
   /** Chevrons on the floor from the middle of the area to where he stands. */
   arrows?: 'walk' | 'sprint';
   /** Controls painted on the floor in the middle of the area. */
-  paint?: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'stepOut';
+  paint?: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'reload' | 'stepOut';
   /** Shows this flag, gate or target through the fog, from when he gets to this until it's done. */
   light?: string;
   /** `die` and `respawn`: only from this time it happens (counting from 1) up to that one. */
@@ -235,7 +237,8 @@ export interface CourseCue {
   /** Unlocks this class (its starter kit) and suggests it at the next respawn (`die`: every time). */
   offer?: ClassId;
 }
-export type CueMoment = 'enter' | 'stay' | 'hurt' | 'die' | 'respawn' | 'event' | 'spray' | 'shoot';
+export type CueMoment =
+  'enter' | 'stay' | 'hurt' | 'die' | 'respawn' | 'event' | 'spray' | 'shoot' | 'throw' | 'empty';
 
 /**
  * (07-c) A piece of partial cover ([D32]): blocks movement like a wall, but only stops a share of

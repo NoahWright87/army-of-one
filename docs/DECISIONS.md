@@ -1680,6 +1680,13 @@ drag, one button for reload and swap, a busy screen.
 - **[D292] Thrown grenades clear half walls, and drop onto practice targets.** (Owner, 2026-12: "sometimes the
   grenades bounce off the concrete half walls instead of going over.") In every battle, not just boot
   camp: a half wall's 15 % chance to stop a throw is gone. A practice target no longer bounces one back.
+- **[D293] Ladders come to you.** (Owner, 2026-12: "if I'm moving in a direction and would otherwise be
+  stopped but there's a ladder, my guy should get onto the ladder", and "make it hard for a player to fuck
+  up accidentally".) Walk at a wall near a ladder and you slide over to it (`tuning.ladder.assist`), at either
+  end. On it, any direction that is more or less up or down climbs at full speed. Players and echoes only;
+  not if you're heading past it, or if it starts up on the far side of that wall.
+- **[D294] Infantry starts with a frag grenade and a Molotov.** (Owner, 2026-12.) Everywhere, not only in
+  boot camp. The bandolier (faster reloads) made way: medium armor has two slots.
 
 ## What the WW2 theme stands for (owner, 2026-12)
 

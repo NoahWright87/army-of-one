@@ -272,6 +272,42 @@ describe('course director: who, which and what', () => {
     expect(dies('E2', ['E1', 'E2', 'E3'])).toEqual(['won']);
   });
 
+  it('waits for all of several things, whichever goes last, and not once it is too late', () => {
+    const cues = [
+      cue('both', 'event', { of: ['t', 'u'] }),
+      cue('late', 'event', { of: ['t', 'u'], until: 'g' }),
+      cue('then', 'enter', { of: ['t', 'u'] }),
+    ];
+    const world = (t: boolean, u: boolean, g: boolean, more: object = {}) =>
+      view(50, {
+        objectives: [
+          { id: 't', destroyed: t },
+          { id: 'u', destroyed: u },
+        ],
+        gates: [{ id: 'g', open: g }],
+        ...more,
+      } as never);
+    for (const [first, last] of ['tu', 'ut'] as const) {
+      const d = course(cues);
+      expect(said(d.startLife('S1', world(false, false, true), 0))).toEqual([]);
+      const down = (id: string) => event({ kind: 'objectiveDestroyed', id });
+      expect(said(d.step(world(first === 't', first === 'u', true, down(first!)), 1))).toEqual([]);
+      expect(said(d.step(world(true, true, true, down(last!)), 2))).toEqual(['both', 'then']);
+    }
+  });
+
+  it('hears you throw something and run dry, once each', () => {
+    const d = course([cue('threw', 'throw'), cue('dry', 'empty')]);
+    d.startLife('S1', view(50), 0);
+    const step = (e: object) => said(d.step(view(50, event({ by: 'S1', ...e })), 1));
+    expect(step({ kind: 'grenadeThrown', by: 'S2' })).toEqual([]);
+    expect(step({ kind: 'grenadeThrown' })).toEqual(['threw']);
+    expect(step({ kind: 'grenadeThrown' })).toEqual([]);
+    expect(step({ kind: 'reloading' })).toEqual([]); // topping up
+    expect(step({ kind: 'reloading', empty: true })).toEqual(['dry']);
+    expect(step({ kind: 'reloading', empty: true })).toEqual([]);
+  });
+
   it('has Sarge come along again once you leave the place he was waiting at', () => {
     const d = course([cue('here', 'enter', { stand: { x: 5, y: 5 } })]);
     d.startLife('S1', view(50), 0);
@@ -294,6 +330,7 @@ describe('boot camp’s document', () => {
     const m = new EditorModel(BOOT_CAMP_DOC);
     m.renameItem('bunker', 'big-one');
     m.renameItem('target-5', 'paper-man');
+    m.renameItem('target-6', 'easy-one');
     m.renameItem('flag-yard', 'yard-flag');
     m.renameItem('flag-yard-2', 'flag-2');
     m.renameItem('cover-2', 'barrel');
@@ -307,8 +344,10 @@ describe('boot camp’s document', () => {
     expect(ids('gate-7')).toEqual(['flag-2']);
     expect(item('guns-wait')).toMatchObject({ of: 'yard-flag' });
     expect(ids('gate-5')).toContain('house-guards');
+    expect(item('scope-first')).toMatchObject({ until: 'paper-man' });
     expect(item('barrels-boom')).toMatchObject({ of: 'barrel', by: 'joker' });
     expect(item('n-pillbox-done')).toMatchObject({ of: 'slit' });
+    expect((item('open-done') as { of?: string[] }).of).toContain('easy-one');
     const depot = m.block.groups.find((g) => g.id === 'depot')!;
     expect(depot.arrives).toEqual({ when: 'flag', ids: ['flag-2'] });
     expect(validateBlock(m.block)).toEqual([]);

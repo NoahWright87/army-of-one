@@ -10,7 +10,7 @@ import { str, type StringKey } from '../content/strings';
 export interface Paint {
   x: number;
   y: number;
-  kind: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'stepOut';
+  kind: 'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'reload' | 'stepOut';
 }
 
 /** Where the paint is (world units; the text under each picture is in strings.ts). */
@@ -28,6 +28,7 @@ const WORD: Record<Paint['kind'], StringKey> = {
   brace: 'bt.paint.brace',
   grenade: 'bt.paint.grenade',
   molotov: 'bt.paint.molotov',
+  reload: 'bt.paint.reload',
   stepOut: 'bt.paint.stepOut',
 };
 
@@ -135,7 +136,7 @@ export function drawGroundPaint(
           g.fillRect(x + 3, y - 13, 8, 26);
         } else g.fillCircle(x, y, 11);
       } else {
-        key(x, y, 56, 56, { grenade: 'G', molotov: 'T', stepOut: 'X' }[m.kind]);
+        key(x, y, 56, 56, { grenade: 'G', molotov: 'T', reload: 'R', stepOut: 'X' }[m.kind]);
       }
       text(x, y + 62, str(WORD[m.kind]), 34);
     } else {

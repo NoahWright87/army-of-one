@@ -179,6 +179,8 @@ export const CUE_MOMENTS: readonly CueMoment[] = [
   'event',
   'spray',
   'shoot',
+  'throw',
+  'empty',
 ];
 export const CUE_PAINTS = [
   'move',
@@ -187,6 +189,7 @@ export const CUE_PAINTS = [
   'brace',
   'grenade',
   'molotov',
+  'reload',
   'stepOut',
 ] as const;
 
@@ -579,7 +582,8 @@ function ruleTarget(block: BlockDef, when: GateRule['when'], id: string): boolea
 }
 
 /** Does `id` name something a cue can wait for? */
-function cueRef(block: BlockDef, id: string | undefined): boolean {
+function cueRef(block: BlockDef, id: string | readonly string[] | undefined): boolean {
+  if (typeof id === 'object') return id.length > 0 && id.every((x) => cueRef(block, x));
   const kind = block.items.find((i) => i.id === id)?.kind;
   if (!kind) return block.groups.some((g) => g.id === id);
   return ['gate', 'capture', 'objective', 'target', 'cover'].includes(kind);
@@ -608,8 +612,8 @@ function validCourseItem(i: BlockItem): boolean {
   return (
     CUE_MOMENTS.includes(i.on) &&
     strings(i.say) &&
-    optional(i.of, (v) => typeof v === 'string') &&
-    optional(i.until, (v) => typeof v === 'string') &&
+    optional(i.of, (v) => typeof v === 'string' || strings(v)) &&
+    optional(i.until, (v) => typeof v === 'string' || strings(v)) &&
     optional(i.by, (v) => typeof v === 'string') &&
     optional(i.one, (v) => v === true) &&
     optional(i.light, (v) => typeof v === 'string') &&
@@ -658,10 +662,7 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
       );
     case 'cue':
       return (
-        (it.on === 'event'
-          ? cueRef(block, it.of)
-          : it.of === undefined ||
-            (['stay', 'spray', 'shoot'].includes(it.on) && cueRef(block, it.of))) &&
+        ((it.of === undefined && it.on !== 'event') || cueRef(block, it.of)) &&
         (it.until === undefined || cueRef(block, it.until)) &&
         (it.by === undefined || block.items.some((n) => n.kind === 'npc' && n.id === it.by)) &&
         (it.light === undefined || cueRef(block, it.light))

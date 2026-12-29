@@ -328,39 +328,32 @@
       "priority": 0
     },
     {
-      "kind": "cover",
-      "rect": [6, 33, 5, 0.5],
-      "material": "halfWall",
-      "id": "cover-22",
-      "priority": 0
-    },
-    {
       "kind": "target",
-      "rect": [8.1875, 32.1875, 0.625, 0.625],
+      "rect": [8.1875, 32.6875, 0.625, 0.625],
       "id": "target-1",
       "priority": 0,
-      "hp": 200
+      "hp": 100
     },
     {
       "kind": "target",
       "rect": [7.1875, 34.1875, 0.625, 0.625],
       "id": "target-2",
       "priority": 0,
-      "hp": 200
+      "hp": 100
     },
     {
       "kind": "target",
       "rect": [9.1875, 34.1875, 0.625, 0.625],
       "id": "target-3",
       "priority": 0,
-      "hp": 200
+      "hp": 100
     },
     {
       "kind": "target",
       "rect": [8.1875, 34.1875, 0.625, 0.625],
       "id": "target-4",
       "priority": 0,
-      "hp": 200,
+      "hp": 100,
       "armor": 0
     },
     {
@@ -585,15 +578,13 @@
       "kind": "cue",
       "rect": [1, 37, 3, 3],
       "on": "enter",
-      "say": [
-        "No way you'll hit that target without a scope",
-        "Brace against the sandbags to steady your aim"
-      ],
+      "say": ["No way you'll hit that target without a scope"],
       "id": "cue-1",
       "priority": 0,
       "offer": "recon",
       "stand": [1.5, 37.5],
-      "light": "target-5"
+      "light": "target-5",
+      "as": "infantry"
     },
     {
       "kind": "cue",
@@ -2266,7 +2257,16 @@
       "rect": [11, 38, 14, 4],
       "say": ["Practice targets ahead. [p=200][big][shake]Give 'em HELL!"],
       "paint": "fire",
-      "until": "gate-4"
+      "until": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13"
+      ]
     },
     {
       "id": "targets-wait",
@@ -2276,7 +2276,16 @@
       "rect": [11.6, 31.5, 14, 10.5],
       "say": ["C'mon soldier, shoot the [gold]targets![/]", "Every last one of 'em, private!"],
       "seconds": 8,
-      "until": "gate-4"
+      "until": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13"
+      ]
     },
     {
       "id": "grenades",
@@ -2290,7 +2299,7 @@
       ],
       "paint": "grenade",
       "light": "target-4",
-      "until": "target-4"
+      "until": ["target-1", "target-2", "target-3", "target-4"]
     },
     {
       "id": "grenades-wait",
@@ -2303,7 +2312,7 @@
         "Aim [big]past[/] the wall. [p=200]Let it fly!"
       ],
       "seconds": 7,
-      "until": "target-1"
+      "until": ["target-1", "target-2", "target-3", "target-4"]
     },
     {
       "id": "scope-recon",
@@ -2337,10 +2346,24 @@
       "priority": 0,
       "kind": "cue",
       "on": "respawn",
-      "rect": [1, 37, 3, 3],
+      "rect": [0, 31.5, 25.6, 10.5],
       "say": ["[gold]Recon.[/] [p=200]Now [big]that[/] is a rifle."],
       "until": "target-5",
-      "to": 1
+      "to": 1,
+      "of": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13",
+        "target-1",
+        "target-2",
+        "target-3",
+        "target-4"
+      ]
     },
     {
       "id": "targets-done",
@@ -2934,6 +2957,231 @@
       "rect": [41.5, 21, 8.4, 14],
       "say": ["Take this flag, then take them down"],
       "until": "flag-yard"
+    },
+    {
+      "id": "empty",
+      "priority": 0,
+      "kind": "cue",
+      "on": "empty",
+      "rect": [8, 31.5, 17.6, 10.5],
+      "say": [
+        "Empty! [p=200]Those targets eat more lead than one [gold]magazine[/] holds.",
+        "Next time, [gold]reload[/] while it's quiet. [p=200]Not while it's shooting back."
+      ],
+      "paint": "reload",
+      "until": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13"
+      ]
+    },
+    {
+      "id": "open-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [17.6, 36, 2, 2],
+      "say": [
+        "That's the easy ones. [p=200][big]Keep moving!",
+        "More targets [gold]west[/], behind the concrete."
+      ],
+      "of": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13"
+      ],
+      "until": ["target-1", "target-2", "target-3", "target-4"]
+    },
+    {
+      "id": "open-done-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [11.6, 31.5, 14, 10.5],
+      "say": [
+        "West, soldier! [p=200]Behind the [gold]concrete![/]",
+        "Four more targets. [p=200]They ain't gonna walk over [big]here."
+      ],
+      "seconds": 6,
+      "of": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13"
+      ],
+      "until": ["target-1", "target-2", "target-3", "target-4"]
+    },
+    {
+      "id": "thrown",
+      "priority": 0,
+      "kind": "cue",
+      "on": "throw",
+      "rect": [5, 36, 11, 6],
+      "say": [
+        "Grenades [gold]come back[/] after a while. [p=200]Lucky for you, you've got [big]two kinds.",
+        "So throw the [red]other one[/] too! [p=200][big][shake]BURN IT DOWN!"
+      ],
+      "paint": "molotov",
+      "until": ["target-1", "target-2", "target-3", "target-4"]
+    },
+    {
+      "id": "wall-done",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [7.2, 36, 2, 2],
+      "say": [
+        "Now [big]that's[/] how you knock on a door.",
+        "You missed some out in the open. [p=200]Back [gold]east![/]"
+      ],
+      "of": ["target-1", "target-2", "target-3", "target-4"],
+      "until": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13"
+      ]
+    },
+    {
+      "id": "wall-done-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [0, 36, 11.6, 6],
+      "say": ["There's more targets [gold]east[/], soldier!"],
+      "seconds": 6,
+      "of": ["target-1", "target-2", "target-3", "target-4"],
+      "until": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13"
+      ]
+    },
+    {
+      "id": "scope-first",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [0, 31.5, 25.6, 10.5],
+      "say": [
+        "One left, way up [gold]north[/]. [p=200]Your rifle won't reach it.",
+        "[gold]Step out[/], and come back as [gold]Recon[/]. [p=200]They get a [big]scope."
+      ],
+      "of": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13",
+        "target-1",
+        "target-2",
+        "target-3",
+        "target-4"
+      ],
+      "until": "target-5",
+      "offer": "recon",
+      "paint": "stepOut",
+      "light": "target-5",
+      "as": "infantry"
+    },
+    {
+      "id": "scope-first-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [4, 31.5, 21.6, 10.5],
+      "say": [
+        "You need a [gold]scope[/] for the last one. [p=200][gold]Step out[/], come back as [gold]Recon[/]."
+      ],
+      "seconds": 8,
+      "of": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13",
+        "target-1",
+        "target-2",
+        "target-3",
+        "target-4"
+      ],
+      "until": "target-5",
+      "as": "infantry"
+    },
+    {
+      "id": "scope-climb",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [18, 36, 7.6, 6],
+      "say": ["That's more like it. [p=200]West end, up the [gold]ladder[/]."],
+      "of": [
+        "target-6",
+        "target-7",
+        "target-8",
+        "target-9",
+        "target-10",
+        "target-11",
+        "target-12",
+        "target-13",
+        "target-1",
+        "target-2",
+        "target-3",
+        "target-4"
+      ],
+      "until": "target-5",
+      "as": "recon"
+    },
+    {
+      "id": "scope-climb-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [4, 31.5, 21.6, 10.5],
+      "say": ["Up the [gold]ladder[/], west end! [p=200]One target, all the way north."],
+      "seconds": 8,
+      "until": "target-5",
+      "as": "recon"
+    },
+    {
+      "id": "scope-perch",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [1, 37, 3, 3],
+      "say": ["Brace against the sandbags to steady your aim"],
+      "until": "target-5",
+      "light": "target-5",
+      "as": "recon"
     }
   ],
   "groups": [

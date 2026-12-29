@@ -39,6 +39,10 @@ const renamed = (r: GateRule, id: string, to: string): GateRule => ({
   ids: r.ids.map((x) => (x === id ? to : x)),
 });
 
+/** What a cue waits for, with one of its things renamed. */
+const renamedRef = (r: string | string[], id: string, to: string) =>
+  typeof r === 'string' ? (r === id ? to : r) : r.map((x) => (x === id ? to : x));
+
 export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
 export class EditorModel {
@@ -343,8 +347,8 @@ export class EditorModel {
         if (i.kind === 'cue' && !this.item(id))
           return {
             ...i,
-            ...(i.of === id ? { of: to } : {}),
-            ...(i.until === id ? { until: to } : {}),
+            ...(i.of ? { of: renamedRef(i.of, id, to) } : {}),
+            ...(i.until ? { until: renamedRef(i.until, id, to) } : {}),
           };
         return i.group === id ? ({ ...i, group: to } as BlockItem) : i;
       }),
@@ -496,8 +500,8 @@ export class EditorModel {
       if (out.kind === 'cue')
         out = {
           ...out,
-          ...(out.of === id ? { of: to } : {}),
-          ...(out.until === id ? { until: to } : {}),
+          ...(out.of ? { of: renamedRef(out.of, id, to) } : {}),
+          ...(out.until ? { until: renamedRef(out.until, id, to) } : {}),
           ...(out.light === id ? { light: to } : {}),
           ...(out.by === id ? { by: to } : {}),
         };

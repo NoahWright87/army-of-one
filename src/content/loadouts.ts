@@ -136,7 +136,7 @@ export const CLASSES: readonly ClassDef[] = [
     cost: 0,
     weapons: ['rifle', 'assaultRifle', 'smg'],
     armor: BODY,
-    start: { weapon: 'rifle', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
+    start: { weapon: 'rifle', sidearm: null, armor: 'medium', gear: ['frag', 'molotov'] },
   },
   {
     id: 'heavy',

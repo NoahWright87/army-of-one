@@ -1096,23 +1096,28 @@ export class EditorView {
         select(
           CUE_MOMENTS.map((k) => [k, str(`editor.cue.on.${k}`)]),
           it.on,
-          (v) =>
-            set({
-              on: v as CueMoment,
-              ...(['event', 'stay', 'spray', 'shoot'].includes(v) ? {} : { of: undefined }),
-            }),
+          (v) => set({ on: v as CueMoment }),
         ),
       ),
     );
     const firing = it.on === 'spray' || it.on === 'shoot';
     const repeats = firing || it.on === 'stay';
-    if (it.on === 'event' || repeats)
-      box.append(
-        field(
-          str(repeats ? 'editor.cue.after' : 'editor.cue.of'),
-          select([none, ...refs()], it.of ?? '', (v) => set({ of: v || undefined })),
-        ),
-      );
+    /** One thing, or several: a picker each, and an empty one to add another. */
+    const waitsFor = (label: StringKey, key: 'of' | 'until') => {
+      const now = [it[key] ?? []].flat();
+      const all = refs();
+      const wrap = el('div');
+      for (let i = 0; i <= now.length; i++) {
+        const more: [string, string] = i ? ['', str('editor.cue.another')] : none;
+        const pick = select([i < now.length ? none : more, ...all], now[i] ?? '', (v) => {
+          const next = [...now.slice(0, i), ...(v ? [v] : []), ...now.slice(i + 1)];
+          set({ [key]: next.length > 1 ? [...new Set(next)] : next[0] });
+        });
+        wrap.append(pick);
+      }
+      return field(str(label), wrap);
+    };
+    box.append(waitsFor(it.on === 'event' ? 'editor.cue.of' : 'editor.cue.after', 'of'));
     if (repeats)
       box.append(
         this.optionalNumber('editor.cue.seconds', it.seconds, (seconds) => set({ seconds })),
@@ -1169,10 +1174,7 @@ export class EditorView {
           (v) => set({ paint: (v || undefined) as typeof it.paint }),
         ),
       ),
-      field(
-        str('editor.cue.until'),
-        select([none, ...refs()], it.until ?? '', (v) => set({ until: v || undefined })),
-      ),
+      waitsFor('editor.cue.until', 'until'),
       field(
         str('editor.cue.light'),
         select([none, ...places()], it.light ?? '', (v) => set({ light: v || undefined })),

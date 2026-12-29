@@ -433,12 +433,13 @@ export function addBlockContent(
           void [_id, _p, _g, _k];
           // A thing on the map, else a squad.
           const ref = (x: string) => id(items.some((i) => i.id === x) ? x : `sq-${x}`);
+          const refs = (x: string | string[]) => (typeof x === 'string' ? ref(x) : x.map(ref));
           acc.cues.push({
             ...cue,
             id: id(it.id),
             rect: rect(r),
-            ...(of ? { of: ref(of) } : {}),
-            ...(until ? { until: ref(until) } : {}),
+            ...(of ? { of: refs(of) } : {}),
+            ...(until ? { until: refs(until) } : {}),
             ...(by ? { by: id(by) } : {}),
             ...(light ? { light: id(light) } : {}),
             ...(stand ? { stand: pt(stand) } : {}),

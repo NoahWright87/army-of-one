@@ -69,7 +69,7 @@ export class CourseDirector {
     if (this.map.training) this.applyRoles();
     // The first signs are lit before you even land.
     const start = this.map.spawnPoints[0]?.position;
-    for (const c of this.cues) if (start && inRect(c.rect, start)) this.reached.add(c.id);
+    for (const c of this.cues) if (start && !c.of && inRect(c.rect, start)) this.reached.add(c.id);
   }
 
   /** "Play again": nothing said, nothing unlocked, and the first soldier is Infantry. */
@@ -142,13 +142,13 @@ export class CourseDirector {
         this.diedIds.add(e.id);
         if (e.id === this.liveId) died = true;
         for (const [id, members] of this.squads)
-          if (members.includes(e.id) && this.done(view, id)) out.push(...this.event(id));
+          if (members.includes(e.id) && this.done(view, id)) out.push(...this.event(view, id));
       } else if (e.kind === 'captureStageChanged' && e.stage === 'ours') {
         if (!this.flags.includes(e.id)) this.flags.push(e.id);
-        out.push(...this.event(e.id));
-      } else if (e.kind === 'gateChanged' && e.open) out.push(...this.event(e.id));
+        out.push(...this.event(view, e.id));
+      } else if (e.kind === 'gateChanged' && e.open) out.push(...this.event(view, e.id));
       else if (e.kind === 'objectiveDestroyed' || e.kind === 'coverDestroyed')
-        out.push(...this.event(e.id));
+        out.push(...this.event(view, e.id));
     }
     if (died) {
       this.alive = false;
@@ -168,7 +168,11 @@ export class CourseDirector {
     if (this.standing?.until && this.done(view, this.standing.until)) this.standing = null;
     for (const c of this.cues)
       if ([c.until, c.light].some((id) => id && this.done(view, id))) this.over.add(c.id);
-    const fired = view.events.some((e) => e.kind === 'shotFired' && e.by === this.liveId);
+    const mine = (kind: 'shotFired' | 'grenadeThrown' | 'reloading') =>
+      view.events.some(
+        (e) => e.kind === kind && e.by === this.liveId && (e.kind !== 'reloading' || e.empty),
+      );
+    const fired = mine('shotFired');
     // Sent somewhere to wait for you with nothing to wait for: once you've left there, he comes along.
     const spot = this.standing;
     if (spot && !spot.until && !inRect(spot.rect, me) && this.inside.has(spot.id))
@@ -177,7 +181,10 @@ export class CourseDirector {
     for (const c of this.cues) {
       const was = this.inside.has(c.id);
       const over = !!c.until && this.done(view, c.until);
-      if (over || !inRect(c.rect, me) || (c.as && c.as !== this.liveClass)) {
+      // Its turn hasn't come yet. (One that repeats counts your time in there all the same.)
+      const early =
+        !!c.of && !['event', 'stay', 'spray', 'shoot'].includes(c.on) && !this.done(view, c.of);
+      if (over || early || !inRect(c.rect, me) || (c.as && c.as !== this.liveClass)) {
         this.inside.delete(c.id);
         continue;
       }
@@ -188,6 +195,11 @@ export class CourseDirector {
           break;
         case 'hurt':
           if (me.hp < me.maxHp) out.push(...this.fire(c, false));
+          break;
+        case 'throw':
+        case 'empty':
+          if (mine(c.on === 'throw' ? 'grenadeThrown' : 'reloading') && !this.said.has(c.id))
+            out.push(...this.fire(c, c.on === 'throw'));
           break;
         case 'stay': {
           const wait = (c.seconds ?? STAY_SECONDS) * 1000;
@@ -237,9 +249,15 @@ export class CourseDirector {
     return n >= (c.from ?? 1) && n <= (c.to ?? Infinity);
   }
 
-  private event(id: string): BtSay[] {
+  private event(view: WorldView, id: string): BtSay[] {
     return this.cues
-      .filter((c) => c.on === 'event' && c.of === id && (!c.as || c.as === this.liveClass))
+      .filter(
+        (c) =>
+          c.on === 'event' &&
+          this.happened(view, c.of, id) &&
+          !(c.until && this.done(view, c.until)) &&
+          (!c.as || c.as === this.liveClass),
+      )
       .flatMap((c) => this.fire(c, true));
   }
 
@@ -346,8 +364,15 @@ export class CourseDirector {
       .flatMap((c) => this.lines(c));
   }
 
-  /** Is that flag ours, gate open, target down, cover gone or squad dead, as the world stands now? */
-  private done(view: WorldView, id: string): boolean {
+  /** `id` just happened: is that what the cue waits for, or the last of several? */
+  private happened(view: WorldView, of: CourseCue['of'], id: string): boolean {
+    if (typeof of !== 'object') return of === id;
+    return of.includes(id) && of.every((x) => x === id || this.done(view, x));
+  }
+
+  /** Is that flag ours, gate open, target down, cover gone or squad dead (or all of them), as the world stands now? */
+  private done(view: WorldView, id: string | readonly string[]): boolean {
+    if (typeof id === 'object') return id.every((x) => this.done(view, x));
     const squad = this.squads.get(id);
     if (squad) return squad.every((m) => view.soldiers.some((s) => s.id === m && !s.alive));
     return (

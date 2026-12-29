@@ -1,6 +1,6 @@
 # PHASE29 — Boot camp: basic training for the six classes
 
-Rulings [D268], [D269], [D292]; open questions [Q84]–[Q87]. New players get this course; the old one is
+Rulings [D268], [D269], [D292]–[D294]; open questions [Q84]–[Q87]. New players get this course; the old one is
 still at `?mission=basic-training` ([Q85]).
 
 ## Tasks
@@ -88,3 +88,11 @@ it back, then it replaces the file above.
   after about 12 seconds it's out. Sarge's lines count on that.
 - `garden-wall-*` keeps the patrolling truck off the lawn (vehicles take the quickest way, [D266]).
 - "TANKS!" was shouted for any vehicle that arrived; now only for tanks.
+- **Seventh round (owner played it).** Range order: open targets → "more west, behind the concrete" → a grenade
+  and a Molotov → "one left, step out, come back as Recon" (before the climb) → ladder. It works either way
+  round. The second concrete row is gone, the four targets there have 100 HP like the rest (were 200), and
+  the back one (`target-1`) stands half a tile nearer, so a Molotov reaches it.
+- New on a cue: `of` and `until` can list several things (all of them), any moment can have an `of`, and
+  two moments: `throw` (you threw something) and `empty` (your gun ran dry). An `event` cue is silent
+  once its `until` is done. New floor sign: `reload`.
+- Infantry's kit and the ladder slide are game-wide: [D293], [D294].
