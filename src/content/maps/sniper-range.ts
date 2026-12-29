@@ -1,7 +1,7 @@
 import { borderWalls, type MapDef } from '../../sim/world/map';
 
 /**
- * "Sniper range" ([D292]-[D295]): a test mission for long shots and high ground. Hidden:
+ * "Sniper range" ([D304]-[D307]): a test mission for long shots and high ground. Hidden:
  * `?mission=sniper-range&go=1`. You start behind a hill. Four foes look your way: one behind
  * sandbags, one in a trench, one behind a hedge, and one with a machine gun at the back, which only
  * reaches you, or you it, from up there. Kill them all to win.

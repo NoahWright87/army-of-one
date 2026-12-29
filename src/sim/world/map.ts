@@ -326,7 +326,7 @@ export interface MapDef {
   ladders?: LadderDef[];
   /** Walkable elevated surfaces, with a movement-only barrier at their perimeter. */
   raisedGround?: Rect[];
-  /** ([D292]) High ground you walk up from any side (`elevation.ts`). `height`: world units. */
+  /** ([D304]) High ground you walk up from any side (`elevation.ts`). `height`: world units. */
   hills?: HillDef[];
   id: string;
   nameKey: string;

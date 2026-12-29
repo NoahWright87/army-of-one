@@ -107,7 +107,7 @@ describe('gun variants ([D233])', () => {
         const foe = soldierAt(w, { x: 600, y: 500 }, { team: 'enemy' });
         const s = getSoldier(w, id)!;
         const hp = getSoldier(w, foe)!.hp;
-        // An enemy sniper's shot: ours hit whoever they're aimed at ([D292]).
+        // An enemy sniper's shot: ours hit whoever they're aimed at ([D304]).
         s.ai = {} as NonNullable<typeof s.ai>;
         fireGun(w, id, s, 0, 'sniper', 'player', undefined, s);
         delete s.ai;

@@ -97,7 +97,7 @@ const CSS = `
   margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(255,211,77,0.7); display: none; }
 .aoo-touch .throw.dragging:not(.cancels) .thumb { display: block; }
 .aoo-touch:not(.tap):not(.twin) .ring { display: none; }
-/* ([D295]) Scoped: the aim stick is a FIRE button, right where it was. */
+/* ([D307]) Scoped: the aim stick is a FIRE button, right where it was. */
 .aoo-touch .scopefire { width: 104px; height: 104px; margin: -52px 0 0 -52px; display: none; color: #fff;
   font-size: 20px; letter-spacing: .06em; background: rgba(255,90,60,0.55); border: 3px solid rgba(255,150,120,0.95); }
 .aoo-touch.scoped .scopefire { display: block; }
@@ -184,7 +184,7 @@ export class TouchControls {
   /** Scope mode: drag since last read (client px), and taps on the field. */
   scopeDrag: Vec2 = { x: 0, y: 0 };
   readonly scopeTapLatch = new PressLatch();
-  /** ([D295]) The FIRE button in scope mode, where the aim stick rests; the finger on it. */
+  /** ([D307]) The FIRE button in scope mode, where the aim stick rests; the finger on it. */
   private readonly fireBtn = el('button', 'scopefire', str('touch.fire'));
   private firePointer: number | null = null;
   private readonly fireLatch = new PressLatch();
@@ -399,7 +399,7 @@ export class TouchControls {
     if (!on) this.setScopeMode(false);
   }
 
-  /** (#79, [D295]) Scope mode: no sticks; the field drags the reticle, the FIRE button fires. */
+  /** (#79, [D307]) Scope mode: no sticks; the field drags the reticle, the FIRE button fires. */
   setScopeMode(on: boolean): void {
     if (this.scopeOn === on) return;
     this.scopeOn = on;
@@ -433,7 +433,7 @@ export class TouchControls {
     this.fireBtn.classList.remove('held');
   }
 
-  /** ([D295]) The FIRE button is down, or was pressed since last asked. */
+  /** ([D307]) The FIRE button is down, or was pressed since last asked. */
   scopeFire(): boolean {
     return this.fireLatch.consume() || this.firePointer !== null;
   }

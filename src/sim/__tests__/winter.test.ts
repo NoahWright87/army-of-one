@@ -78,7 +78,7 @@ describe('winter weather and roofs', () => {
       );
       const shooter = soldierAt(w, { x: 950, y: 500 });
       w.state.tick = 90;
-      // From 535 units off: it takes a moment to get there ([D293]).
+      // From 535 units off: it takes a moment to get there ([D305]).
       carrySounds(w, [
         {
           kind: 'shotFired',

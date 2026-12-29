@@ -273,18 +273,18 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `armor.pierce` and `loadout.weaponSpeed`; a non-gun one also in the lab's `OTHER_WEAPONS`.
 - Twin-stick touch aiming (issue #79, [D216]–[D218], [D260], [D261]), the default touch scheme: aim
   stick bottom right (inner ring aims, outer fires, tap fires at the auto-aim target; sticks stay
-  where you leave them), throw buttons in an arc beside it (`THROWABLES`), the 👁️ scope for Sniper/Mortar (drag anywhere to aim, the aim stick becomes FIRE, [D295]) with the cone mask (`SCOPE_RADIUS`); tuning in
+  where you leave them), throw buttons in an arc beside it (`THROWABLES`), the 👁️ scope for Sniper/Mortar (drag anywhere to aim, the aim stick becomes FIRE, [D307]) with the cone mask (`SCOPE_RADIUS`); tuning in
   `src/content/touch.ts`, rules in `src/render/input/twin-aim.ts`, wiring in `touch-input.ts` /
   `src/ui/touch/touch-controls.ts`. Nothing new is recorded: it all becomes aim/fire/stance/swap.
-- Sniping, high ground, senses ([D292]–[D295]): try them on `?mission=sniper-range&go=1`. A sniper shot in line
+- Sniping, high ground, senses ([D304]–[D307]): try them on `?mission=sniper-range&go=1`. A sniper shot in line
   with a foe skips partial cover, trenches and bushes (`marksman` in `src/sim/combat/shots.ts`; players and
-  echoes only, [Q93]). Headshots are for every gun and both sides (`tuning.critical`, [D296]). Height: `src/sim/world/elevation.ts`
+  echoes only, [Q93]). Headshots are for every gun and both sides (`tuning.critical`, [D308]). Height: `src/sim/world/elevation.ts`
   (`map.hills` you walk up, `map.raisedGround`), numbers in `tuning.elevation`; ask it, don't check rects. Noises
   travel (`carrySounds`, then `listen`, in `senses.ts`): a test that makes a noise must run some ticks before
   anyone hears it. Class sight and hearing: `tuning.loadout.classes`.
-- Red reticle and grip ([D298]): `src/render/input/aim-cue.ts` (whom the next shot would hit, led for runners; the
+- Red reticle and grip ([D310]): `src/render/input/aim-cue.ts` (whom the next shot would hit, led for runners; the
   hold on them for mouse, stick and scope), numbers in `src/content/aim-assist.ts`. Uphill is slower: `climbSpeed`
-  ([D297]). A recording must move the AI's aim the same as the live life did: use `moveFraction`.
+  ([D309]). A recording must move the AI's aim the same as the live life did: use `moveFraction`.
 - Fog of war and sight cones ([D219], [D220]): `src/sim/world/vision.ts` is what a soldier sees
   (50° clear, 90° dim and 20% further, `tuning.vision`; walls, cover, smoke and weather count), for
   the AI (`perceive` in `brain.ts`) and the player's fog alike. `src/render/fog/` keeps who sees what

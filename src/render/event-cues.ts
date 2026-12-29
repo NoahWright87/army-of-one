@@ -61,7 +61,7 @@ export interface CueContext {
   ): { x: number; y: number; roleId?: RoleId; visibility?: number } | undefined;
 }
 
-/** ([D296]) A headshot's burst of blood, × the usual. */
+/** ([D308]) A headshot's burst of blood, × the usual. */
 const HEADSHOT_BLOOD = 2.2; // TUNE
 
 /** Shots passing within this distance of the live soldier count as incoming fire. */
@@ -193,7 +193,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
           sound('sfx_hit', p, 0.25);
           break;
         }
-        // ([D296]) A headshot: a burst of blood, and a sound of its own if it's yours (or you).
+        // ([D308]) A headshot: a burst of blood, and a sound of its own if it's yours (or you).
         if (e.critical) {
           const p = ctx.positionOf(e.target);
           const angle = e.wound?.angle ?? 0;

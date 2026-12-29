@@ -90,7 +90,7 @@ export interface RayOptions {
    */
   fireOverFrom?: Vec2;
   /**
-   * ([D292]) A marksman's bullet: with one of the other side in its line within this distance, it
+   * ([D304]) A marksman's bullet: with one of the other side in its line within this distance, it
    * passes whatever they could be shot over or past (partial cover, a wall's corner, a trench, a
    * hedge) and hits them.
    */
@@ -266,7 +266,7 @@ export function castRay(
 }
 
 /**
- * ([D292]) How far along the ray it has gone into the first soldier it may hurt: everything up to
+ * ([D304]) How far along the ray it has gone into the first soldier it may hurt: everything up to
  * there is "in front of" them. 0: nobody in line.
  */
 function soldierInLine(
@@ -349,9 +349,9 @@ export interface ShotParams {
   silencer?: { loudness: number; danger: number };
   /** ([D233]) Partial cover stops this share of what it usually would. */
   coverShare?: number;
-  /** ([D292]) It hits whom it's aimed at, past their cover. */
+  /** ([D304]) It hits whom it's aimed at, past their cover. */
   marksman?: true;
-  /** ([D296]) Through the middle it does more: a soldier's gun, not a turret or a fragment. */
+  /** ([D308]) Through the middle it does more: a soldier's gun, not a turret or a fragment. */
   headshots?: true;
   /** (PHASE12-a) Damage falls off linearly to this share at full range (the shotgun, [D61]). */
   falloffTo?: number;

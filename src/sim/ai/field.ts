@@ -131,7 +131,7 @@ export function reachClass(s: SoldierState): ReachClass {
 
 /**
  * Where a slow gun points and half its arc (radians), or null: free aim. Not a prone Sniper's rifle:
- * nobody can tell where that points, so nobody steps out of its line ([D293]).
+ * nobody can tell where that points, so nobody steps out of its line ([D305]).
  */
 export function slowGun(world: World, o: SoldierState): { aim: number; half: number } | null {
   const arc = (world.tuning.stance.arc.degrees * Math.PI) / 360;
@@ -286,7 +286,7 @@ export function stepField(world: World): void {
   }
   // Noises (gunfire, blasts, impacts, footsteps, engines): a patch of danger, wider the louder.
   const st = world.tuning.senses;
-  // ([D293]) Not before the sound has got there.
+  // ([D305]) Not before the sound has got there.
   const perTick = soundUnitsPerTick(world.tuning);
   for (const { sound, tick: made } of world.state.sounds ?? []) {
     const row = st.sounds[sound.kind];

@@ -128,7 +128,7 @@ describe('heat map ([D202])', () => {
     expect(on.near - off.near).toBeGreaterThan(0);
     expect(on.near - off.near).toBeGreaterThan(on.far - off.far);
     expect(on.off - off.off).toBeCloseTo(0, 6);
-    // Nor for a sniper: nobody can tell where a rifle points from across the map ([D293]).
+    // Nor for a sniper: nobody can tell where a rifle points from across the map ([D305]).
     for (const role of ['rifleman', 'sniper'] as const) {
       expect(lane(role, 0.2).near, role).toBeCloseTo(lane(role, 0).near, 6);
     }

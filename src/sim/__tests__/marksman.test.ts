@@ -1,6 +1,6 @@
 /**
- * Sniping ([D292]): a shot lined up on a foe hits that foe, whatever they're hiding behind, unless
- * it's something solid; through their middle it kills. [D293]: nobody reacts to a shot before they
+ * Sniping ([D304]): a shot lined up on a foe hits that foe, whatever they're hiding behind, unless
+ * it's something solid; through their middle it kills. [D305]: nobody reacts to a shot before they
  * could have noticed it.
  */
 import { describe, expect, it } from 'vitest';
@@ -43,7 +43,7 @@ function shoot(map: Partial<MapDef>, off = 0, opts: { ai?: boolean; role?: strin
   return { hits: hits / n, kills: kills / n };
 }
 
-describe('marksman shots ([D292])', () => {
+describe('marksman shots ([D304])', () => {
   it('hit the foe they are aimed at behind sandbags, in a trench or in a bush, every time', () => {
     expect(shoot({}).hits).toBe(1);
     expect(shoot({ cover: [bags] }).hits).toBe(1);
@@ -65,12 +65,12 @@ describe('marksman shots ([D292])', () => {
   it('are ours only: an enemy sniper still has cover to reckon with ([Q93])', () => {
     const theirs = shoot({ cover: [bags] }, 0, { ai: true });
     expect(theirs.hits).toBeLessThan(1);
-    // Headshots are for everybody ([D296]).
+    // Headshots are for everybody ([D308]).
     expect(shoot({}, 0, { ai: true }).kills).toBe(1);
   });
 });
 
-describe('reacting to a sniper ([D293])', () => {
+describe('reacting to a sniper ([D305])', () => {
   it('nobody hears the shot, or moves, before the bullet has arrived', () => {
     const w = world(
       arena({
@@ -106,7 +106,7 @@ describe('reacting to a sniper ([D293])', () => {
   });
 });
 
-describe('Recon senses ([D294])', () => {
+describe('Recon senses ([D306])', () => {
   it('hears further than the other classes', () => {
     const w = world(arena());
     expect(hearingShare(w.tuning, recon)).toBeGreaterThan(1);
@@ -114,7 +114,7 @@ describe('Recon senses ([D294])', () => {
   });
 });
 
-describe('headshots ([D296])', () => {
+describe('headshots ([D308])', () => {
   const kinds = ['rifle', 'smg', 'mg', 'pistol', 'sniper'] as const;
   const damage = (gun: (typeof kinds)[number], off: number, enemy: boolean) => {
     const w = world(arena());

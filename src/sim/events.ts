@@ -60,7 +60,7 @@ export type SimEvent =
       by?: string;
       /** (PHASE12-b) Armor stopped most of the hit (a ricochet, [D70]). */
       armored?: true;
-      /** ([D296]) A headshot: extra damage. */
+      /** ([D308]) A headshot: extra damage. */
       critical?: true;
       /** (PHASE26) Burning: no blood, no thud. */
       burn?: true;

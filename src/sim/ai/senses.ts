@@ -190,7 +190,7 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
   return out;
 }
 
-/** ([D293]) A sound on its way: heard by each soldier when it gets there. */
+/** ([D305]) A sound on its way: heard by each soldier when it gets there. */
 export interface TravellingSound {
   sound: Sound;
   /** When it was made. */
@@ -202,7 +202,7 @@ export function soundUnitsPerTick(t: Tuning): number {
   return meters(t.senses.soundMetersPerSecond) / 60;
 }
 
-/** ([D293]) Sends this tick's sounds on their way, and forgets those everyone has heard. */
+/** ([D305]) Sends this tick's sounds on their way, and forgets those everyone has heard. */
 export function carrySounds(world: World, events: readonly SimEvent[]): void {
   const t = world.tuning;
   const tick = world.state.tick;
@@ -219,7 +219,7 @@ export function carrySounds(world: World, events: readonly SimEvent[]): void {
   world.state.sounds = left;
 }
 
-/** ([D294]) How far this soldier hears, × the usual: Recon has the ears for it. */
+/** ([D306]) How far this soldier hears, × the usual: Recon has the ears for it. */
 export function hearingShare(t: Tuning, roleId: RoleId | undefined): number {
   const kit = parseKit(roleId);
   return kit ? t.loadout.classes[kit.classId].hearing : 1;

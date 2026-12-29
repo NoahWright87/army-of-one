@@ -499,7 +499,7 @@ export function rocketSteadiness(world: World, s: SoldierState, aim: number): nu
  * A gun's reach from `from` at `angle` (the Sniper's cover range bonus, [D59]; the Machine
  * Gunner's, PHASE18 [D158]). (PHASE20) Follows the shooter's stance ([D160]): the full bonus
  * across cover, a share prone or deployed without. With no `shooter`, no stance counts. Every gun
- * reaches further from high ground ([D292]).
+ * reaches further from high ground ([D304]).
  */
 export function gunRange(
   world: World,
@@ -551,7 +551,7 @@ export function fireGun(
     ...(v?.silencer ? { silencer: v.silencer } : {}),
     ...(v?.coverShare !== undefined ? { coverShare: v.coverShare } : {}),
     headshots: true,
-    // ([D292]) A Sniper's rifle hits whom it's aimed at.
+    // ([D304]) A Sniper's rifle hits whom it's aimed at.
     ...(gun === 'sniper' && (!shooter?.ai || t.sniper.aiMarksmen)
       ? { marksman: true as const }
       : {}),

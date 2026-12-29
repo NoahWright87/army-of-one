@@ -94,7 +94,7 @@ export interface SoldierView {
   deathCause?: string;
   /** Presentation only: corpse falls along this direction, away from the lethal hit. */
   deathDirection?: number;
-  /** ([D296]) Killed by a headshot. */
+  /** ([D308]) Killed by a headshot. */
   deathCritical?: true;
   deathTick?: Tick;
   blastRemains?: {

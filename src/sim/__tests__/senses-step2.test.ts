@@ -38,7 +38,7 @@ function setup(gap: number, xs = [2000], tuning = T) {
   return { w, me, x, e: getSoldier(w, 'E1')! };
 }
 
-/** Runs until a noise `gap` metres off has got here ([D293]). */
+/** Runs until a noise `gap` metres off has got here ([D305]). */
 const arrive = (w: ReturnType<typeof createWorld>, me: string, gap: number) =>
   run(w, Math.ceil(meters(gap) / soundUnitsPerTick(w.tuning)), { [me]: idle(0) });
 

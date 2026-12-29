@@ -92,7 +92,7 @@ export const CLASS_LOOK: Record<BaseRoleId, ClassLook> = {
 /** (PHASE27) How far this soldier's camera looks: its weapon's, and binoculars look like a Scout. */
 export function classLook(roleId: RoleId | undefined): ClassLook {
   const base = CLASS_LOOK[baseRole(roleId)];
-  // ([D294]) Recon sees further, so its camera looks further.
+  // ([D306]) Recon sees further, so its camera looks further.
   const kit = parseKit(roleId);
   const sight = kit ? DEFAULT_TUNING.loadout.classes[kit.classId].sight : 1;
   const own = sight === 1 ? base : { ...base, reach: base.reach * sight };

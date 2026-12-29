@@ -1,5 +1,5 @@
 /**
- * High ground ([D292]): how high a place is, and what being higher than someone is worth. Two things
+ * High ground ([D304]): how high a place is, and what being higher than someone is worth. Two things
  * are high:
  * - **Hills** (`map.hills`): you walk up them from any side. The height rises over
  *   `elevation.slope` from the edge to a flat top.
@@ -32,7 +32,7 @@ export function heightAt(map: HighGround, t: ElevationTuning, p: Vec2): number {
 }
 
 /**
- * ([D297]) × speed for going up a hill from `p` in direction `dir` (any length): `uphillSpeed`
+ * ([D309]) × speed for going up a hill from `p` in direction `dir` (any length): `uphillSpeed`
  * straight up the slope, less of it at a slant, none along it, down it or on the flat.
  */
 export function climbSpeed(

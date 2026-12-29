@@ -13,7 +13,7 @@
  *   (drag to aim a throw, release to throw, back to the start to cancel; tap: at the target or
  *   along the last throw); the
  *   scope toggle (settles the soldier, then dragging anywhere moves the reticle, finer when slow,
- *   and the aim stick is a FIRE button, [D295]). Unscoped, a scoped rifle's stick aims close by.
+ *   and the aim stick is a FIRE button, [D307]). Unscoped, a scoped rifle's stick aims close by.
  *   Sprint and fire: the one started last wins.
  * Usually wrapped in `AutoAimInput`, which overrides the aim when it has a target.
  */
@@ -87,7 +87,7 @@ export class TouchInput implements InputSource {
       twin?: boolean;
       /** (#79) The auto-aim target, if the source is wrapped in auto-aim (tap-to-throw). */
       autoTarget?: () => Vec2 | null;
-      /** ([D298]) Who's in sight and where they're heading: the scope's grip on them. */
+      /** ([D310]) Who's in sight and where they're heading: the scope's grip on them. */
       watch?: AimWatch;
     },
   ) {}
@@ -319,7 +319,7 @@ export class TouchInput implements InputSource {
     return a && b ? Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y) / 100) : 1;
   }
 
-  /** ([D295]) How far the aim stick reaches: the gun's range, but close by for a scoped rifle. */
+  /** ([D307]) How far the aim stick reaches: the gun's range, but close by for a scoped rifle. */
   private stickReach(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): number {
     const range = this.gunReach(live);
     return this.hasScope(live) ? Math.min(range, TWIN.unscopedReach) : range;

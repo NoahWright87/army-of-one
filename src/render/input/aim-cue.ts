@@ -1,5 +1,5 @@
 /**
- * ([D298]) Who the player is aiming at: for the red reticle, and for the reticle's grip on them.
+ * ([D310]) Who the player is aiming at: for the red reticle, and for the reticle's grip on them.
  * Pure, from the read-only view. Everything is judged where a bullet fired now would meet them, so
  * a red reticle ahead of a runner is right, and one on their back is not.
  */

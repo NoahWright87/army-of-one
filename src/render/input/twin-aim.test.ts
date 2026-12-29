@@ -376,7 +376,7 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(r.move).toEqual({ x: 0, y: 0 });
     expect(r.fire).toBe(false);
     expect(t.pointerWorld()!.x).toBeCloseTo(before.x + 20 * scopeDragGain(10));
-    // A tap on the field doesn't fire ([D295]): lifting a finger mid-aim must not waste the shot.
+    // A tap on the field doesn't fire ([D307]): lifting a finger mid-aim must not waste the shot.
     c.scopeTapLatch.press();
     expect(t.read(me).fire).toBe(false);
     // The FIRE button does, for as long as it's held, while another finger aims.
@@ -393,7 +393,7 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(c.scopeMode).toBe(false);
   });
 
-  it('unscoped, a scoped rifle aims close by; its pistol and other guns are unchanged ([D295])', () => {
+  it('unscoped, a scoped rifle aims close by; its pistol and other guns are unchanged ([D307])', () => {
     const out = (roleId: string, weapon: string) => {
       const c = fakeControls();
       const t = twin(c);
@@ -405,7 +405,7 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(out('rifleman', 'rifle')).toBeCloseTo(DEFAULT_TUNING.rifle.range);
   });
 
-  it('a slow finger moves the scope finely, a quick one crosses the field ([D295])', () => {
+  it('a slow finger moves the scope finely, a quick one crosses the field ([D307])', () => {
     const { slow, fast } = TWIN.scopeDragGain;
     expect(scopeDragGain(0.5)).toBe(slow);
     expect(scopeDragGain(40)).toBe(fast);

@@ -139,7 +139,7 @@ export function obscuredShare(world: World, s: SoldierState): number {
 export function soldierVisibility(
   world: World,
   s: SoldierState,
-  /** ([D293]) Whoever looks notices a muzzle flash this many ticks late (the AI's eyes). */
+  /** ([D305]) Whoever looks notices a muzzle flash this many ticks late (the AI's eyes). */
   noticeTicks = 0,
 ): number {
   if (!s.alive) return 1;
@@ -212,7 +212,7 @@ export interface SightSettings {
   pierce?: Partial<Record<BaseRoleId, number>>;
   /** (PHASE27) What binoculars pierce, for a kit that has them. */
   binoculars?: number;
-  /** ([D292]) What looking down from high ground is worth. */
+  /** ([D304]) What looking down from high ground is worth. */
   elevation?: ElevationTuning;
   /** (PHASE24, [D182]) How far a Scout reveals for its team (world units). */
   scoutReach?: number;
@@ -271,7 +271,7 @@ export function visibilityFrom(
         ? weatherSight(atmosphere.map.weather, atmosphere.tick)
         : 1)
     : 1;
-  // ([D292]) From high ground you look down past some of it.
+  // ([D304]) From high ground you look down past some of it.
   if (from && atmosphere && sight.elevation) {
     const over = heightOver(atmosphere.map, sight.elevation, from, to);
     if (over > 0) pierce = bothPierce(pierce, over * sight.elevation.pierce);

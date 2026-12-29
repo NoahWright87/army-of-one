@@ -38,7 +38,7 @@ export function damageSoldier(
   /** (PHASE12-b) Damage kind for pierce (default `cause`), e.g. 'fragment' for shrapnel. */
   kind: string = cause,
   directBlast = false,
-  /** ([D296]) A headshot. */
+  /** ([D308]) A headshot. */
   critical = false,
 ): void {
   if (!isEligible(s) || amount <= 0) return;

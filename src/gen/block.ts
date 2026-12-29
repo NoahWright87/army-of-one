@@ -100,7 +100,7 @@ export type BlockItem =
   | (ItemBase & { kind: 'roof'; rect: CellRect })
   /**
    * Exact areas (painted tiles cover most needs): walkable raised ground, a hill (you walk up it
-   * from any side, [D292]), water, ground mist.
+   * from any side, [D304]), water, ground mist.
    */
   | (ItemBase & { kind: 'raised' | 'hill' | 'water' | 'mist'; rect: CellRect })
   /** A ladder from `bottom` to `top`, both as fractions (0..1) of `rect`. */

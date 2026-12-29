@@ -620,7 +620,7 @@ export class WorldRenderer {
         }
       }
     }
-    // ([D292]) Hills: bands of lighter ground up to the top, like contours on a map.
+    // ([D304]) Hills: bands of lighter ground up to the top, like contours on a map.
     if (map.hills?.length) {
       const g = scene.add.graphics().setDepth(DEPTH.water + 0.2);
       const { slope } = DEFAULT_TUNING.elevation;
@@ -747,7 +747,7 @@ export class WorldRenderer {
     }
   }
 
-  /** How loud far noises are for this soldier: the weather's hush × its class's ears ([D294]). */
+  /** How loud far noises are for this soldier: the weather's hush × its class's ears ([D306]). */
   private hearing(liveId: string | null): number {
     const me = liveId ? this.cur.soldiers.find((s) => s.id === liveId) : undefined;
     return this.sounds.weatherGain * hearingShare(DEFAULT_TUNING, me?.roleId);
@@ -2074,7 +2074,7 @@ export class WorldRenderer {
       put(this.remains.get(`${s.id}:gun`), guns, { move: `gun.${look.gun}`, at: 0 }, lying);
     }
     if (s.blastRemains) return this.drawBlown(pieces, s, { ...at, tick }, put);
-    // ([D296]) A headshot knocks his helmet off.
+    // ([D308]) A headshot knocks his helmet off.
     if (s.deathCritical) {
       const { height, landed, ...to } = lostHelmet(s, tick);
       const lift = { y: to.y - height, depth: landed ? DEPTH.corpses : DEPTH.effects - 0.1 };
@@ -2636,7 +2636,7 @@ export class WorldRenderer {
         live.facing,
         Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
       );
-    // ([D298]) Red: this shot would hit them. Brighter, with a dot: in the head.
+    // ([D310]) Red: this shot would hit them. Brighter, with a dot: in the head.
     const cue = live && !outsideArc ? this.aimedAt(live, pointer) : null;
     const color = outsideArc
       ? 0x8c929a

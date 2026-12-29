@@ -44,7 +44,7 @@ describe('alert in the view', () => {
       hitY: 500,
     });
     stepAi(w, [shot()]);
-    expect(alertOf(w)).toBeUndefined(); // it hasn't got there yet ([D293])
+    expect(alertOf(w)).toBeUndefined(); // it hasn't got there yet ([D305])
     run(w, 20, { [me]: idle(0) });
     expect(alertOf(w)).toBe(1);
     for (let i = 0; i < 30; i++) {

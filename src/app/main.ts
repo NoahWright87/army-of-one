@@ -712,7 +712,7 @@ function makeControls(
         watch,
       })
     : new KeyboardMouseInput(scene);
-  // ([D298]) The aim holds on to enemies a little. Not in the HQ: nobody to shoot.
+  // ([D310]) The aim holds on to enemies a little. Not in the HQ: nobody to shoot.
   const base = opts.autoAim === false ? device : new GripAimInput(device, watch);
   // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source = opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);

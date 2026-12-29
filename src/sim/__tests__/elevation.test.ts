@@ -1,4 +1,4 @@
-/** High ground ([D292]): further sight and range, and less cover and hiding for whoever is below. */
+/** High ground ([D304]): further sight and range, and less cover and hiding for whoever is below. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { findMap } from '../../content/maps';
@@ -79,7 +79,7 @@ describe('high ground', () => {
     expect(w.state.soldiers.filter((s) => s.team === 'enemy')).toHaveLength(4);
   });
 
-  it('slows you up the slope, less at a slant, not along it, down it or on top ([D297])', () => {
+  it('slows you up the slope, less at a slant, not along it, down it or on top ([D309])', () => {
     const map = { hills: [hill] };
     const side = { x: 50 + T.slope / 2, y: 500 };
     const at = (p: { x: number; y: number }, x: number, y: number) =>

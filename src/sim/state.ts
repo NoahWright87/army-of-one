@@ -61,7 +61,7 @@ export interface WorldState {
   /** (PHASE17) Bullets in flight ([D145]), in firing order (ids rise). Optional. */
   bullets?: BulletEntity[];
   smoke?: SmokeCloud[];
-  /** ([D293]) Noises still on their way to those who will hear them. Optional. */
+  /** ([D305]) Noises still on their way to those who will hear them. Optional. */
   sounds?: TravellingSound[];
   /** (PHASE26) What's on fire, and the bush already burnt away. Optional. */
   fire?: FireState;

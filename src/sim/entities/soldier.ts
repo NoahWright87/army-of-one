@@ -182,7 +182,7 @@ export interface SoldierState {
   deathCause: string | null;
   /** Presentation only: direction away from the lethal damage source. */
   deathDirection?: number;
-  /** ([D296]) Killed by a headshot: the helmet goes flying. */
+  /** ([D308]) Killed by a headshot: the helmet goes flying. */
   deathCritical?: true;
   /** Visual state of infantry remains scattered by an explosion. */
   blastRemains?: {
@@ -364,7 +364,7 @@ export function sightShare(t: Tuning, roleId: RoleId | undefined): number {
   const own = roleDef(roleId).ai.sight ?? 1;
   const kit = parseKit(roleId);
   if (!kit) return own;
-  // ([D294]) And its class's: Recon sees further, whatever it carries.
+  // ([D306]) And its class's: Recon sees further, whatever it carries.
   const eyes = kit.gear.includes('binoculars')
     ? Math.max(own, t.loadout.gear.binoculars.sight)
     : own;

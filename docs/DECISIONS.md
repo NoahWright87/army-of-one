@@ -1724,27 +1724,27 @@ Agreed in conversation, not built yet: the work is in GitHub issues.
 
 ## Sniping, high ground and senses (owner, 2026-12)
 
-- **[D292] A sniper's shot lands on who it's aimed at.** Lined up on a foe, it hits them, not the sandbags in
+- **[D304] A sniper's shot lands on who it's aimed at.** Lined up on a foe, it hits them, not the sandbags in
   front of them and not over their heads in a trench. Walls and solid cover still stop it. Through the middle it's
-  a headshot ([D296]), enough to kill a full-health soldier. **High ground** helps
+  a headshot ([D308]), enough to kill a full-health soldier. **High ground** helps
   anyone, not only snipers: you see and shoot further, and the cover, bushes and smoke of whoever is below you
   help them less. There was no elevation in the game before, so it's new: *hills* you walk up (`map.hills`, the
   editor's Build tab) and raised ground (towers) count.
-- **[D293] Nobody reacts to a bullet before they could have seen or heard it** ("this isn't The Matrix"). Sound
+- **[D305] Nobody reacts to a bullet before they could have seen or heard it** ("this isn't The Matrix"). Sound
   travels, slower than the bullet; a muzzle flash takes a moment to notice; the AI no longer senses where a
   sniper's rifle points. (Set-up machine guns and vehicles still are, [D202].)
-- **[D294] Recon has better senses** than the other classes: sees further and hears from further.
-- **[D295] Scoped touch controls.** To aim at range, use the scope. In it, dragging anywhere moves the reticle (a
+- **[D306] Recon has better senses** than the other classes: sees further and hears from further.
+- **[D307] Scoped touch controls.** To aim at range, use the scope. In it, dragging anywhere moves the reticle (a
   slow finger is finer) and never the move stick, and the aim stick is a plain FIRE button. A tap on the field no
   longer fires (changes [D218]). Out of it, a scoped rifle's aim stick only reaches close by, so it doesn't jump
   about.
-- **[D296] Headshots are for everybody:** any gun, ours and theirs, the same rule: through the middle (a circle
+- **[D308] Headshots are for everybody:** any gun, ours and theirs, the same rule: through the middle (a circle
   about the size of a helmet) a bullet does +50 %. "Snipers will just be better at it": a bolt-action rifle, prone,
   is steady enough to land one at its full range, and one kills. It shows: a sharp ping of its own, a burst of
   blood, and the helmet of whoever it kills goes flying.
-- **[D297] Running uphill is slower** (half speed straight up the slope, less at a slant), on foot and on wheels.
+- **[D309] Running uphill is slower** (half speed straight up the slope, less at a slant), on foot and on wheels.
   Down it and on top: no difference.
-- **[D298] The reticle goes red on an enemy the shot would hit**, brighter and with a dot when lined up for a
+- **[D310] The reticle goes red on an enemy the shot would hit**, brighter and with a dot when lined up for a
   headshot, for every class. For someone running, that's ahead of them, where the bullet will be. It also holds on
   to them a little, as in most shooters: slower across them, and along with them as they move.
 
@@ -2256,8 +2256,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   ([D160]: "we'll fix it later").
 - **[Q70] (Resolved by the 3D soldiers, on by default, [Q78].)** A prone soldier looks standing
   (PHASE20). Only the old art (F2 → Soldiers) still does.
-- **[Q93] Sniping and high ground: first guesses ([D292]–[D295]).** (1) Enemy Snipers don't get [D292]'s sure hit
-  through cover (`sniper.aiMarksmen`: off), or no cover would save you from one. (Headshots: answered, [D296].) (2) A hill doesn't hide what's
+- **[Q93] Sniping and high ground: first guesses ([D304]–[D307]).** (1) Enemy Snipers don't get [D304]'s sure hit
+  through cover (`sniper.aiMarksmen`: off), or no cover would save you from one. (Headshots: answered, [D308].) (2) A hill doesn't hide what's
   behind it. (3) The AI uses the bonuses when it happens to be up high, but doesn't look for high ground. (4) No
   existing mission or campaign block has a hill yet, only `?mission=sniper-range&go=1`: where should they go?
-  (5) Enemy Snipers and Scouts don't get Recon's senses ([D294]); only the player's Recon class does.
+  (5) Enemy Snipers and Scouts don't get Recon's senses ([D306]); only the player's Recon class does.

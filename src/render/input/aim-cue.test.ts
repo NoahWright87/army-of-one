@@ -1,4 +1,4 @@
-/** ([D298]) The red reticle says what the shot would do; its grip slows and follows, never jumps. */
+/** ([D310]) The red reticle says what the shot would do; its grip slows and follows, never jumps. */
 import { describe, expect, it } from 'vitest';
 import { AIM_GRIP } from '../../content/aim-assist';
 import { DEFAULT_TUNING } from '../../content/tuning';

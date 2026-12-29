@@ -169,7 +169,7 @@ export function throwCooldown(cooldown: number | undefined): number {
 }
 
 /**
- * ([D295]) How far a drag of `px` in one tick moves the scope's reticle, × the px's world size: a
+ * ([D307]) How far a drag of `px` in one tick moves the scope's reticle, × the px's world size: a
  * slow finger settles on a helmet, a quick one crosses the field.
  */
 export function scopeDragGain(px: number): number {

@@ -91,7 +91,7 @@ export function coverStops(shotKey: string, coverId: string, value: number): boo
 }
 
 /**
- * ([D292]) The share of its value cover at `at` keeps against someone at `from`: less, the higher
+ * ([D304]) The share of its value cover at `at` keeps against someone at `from`: less, the higher
  * they are above it. What nobody could fire over standing beside it (a wall) keeps all of it.
  */
 export function coverFromAbove(map: MapDef, tuning: Tuning, from: Vec2, at: Vec2): number {
@@ -99,7 +99,7 @@ export function coverFromAbove(map: MapDef, tuning: Tuning, from: Vec2, at: Vec2
   return over > 0 ? withHeight(over, tuning.elevation.cover) : 1;
 }
 
-/** What `piece` stops of straight shots (or sight) from `from`, counting height ([D292]). */
+/** What `piece` stops of straight shots (or sight) from `from`, counting height ([D304]). */
 export function bulletCover(map: MapDef, tuning: Tuning, from: Vec2, piece: CoverPiece): number {
   if (piece.bullet >= tuning.cover.fireOverBelow) return piece.bullet;
   const { x, y, w, h } = piece.rect;
@@ -150,7 +150,7 @@ export function seesThroughCover(
   to: Vec2,
   range: number,
   tuning: Tuning,
-  /** ([D292]) The map, for its high ground. */
+  /** ([D304]) The map, for its high ground. */
   map: MapDef,
 ): boolean {
   const dx = to.x - from.x;
