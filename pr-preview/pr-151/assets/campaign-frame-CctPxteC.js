@@ -1,1 +1,0 @@
-function e(){return window.frameElement?.campaign}function t(){let t=e();return t?.kind===`hq`?t:void 0}function n(){return t()?window.parent:window}export{t as n,n as r,e as t};
