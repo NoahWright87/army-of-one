@@ -473,32 +473,36 @@ async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute'
 describe('the whole roster ([D240])', () => {
   const roster = rosterOf(defaultLoadouts());
 
-  it.each(['road', 'parachute'] as const)('deploys the classes as configured by %s', async (by) => {
-    const { h, bot } = await pilotGame(roster, by);
-    const picks = new Set<string>();
-    // Counted in new soldiers: most turns resume someone ([D299]).
-    let sentNew = 0;
-    for (let life = 0; life < 100 && sentNew < 12; life++) {
-      await bot.deploy(h.game);
-      picks.add(h.game.roleId);
-      const { run } = h.runs.at(-1)!;
-      const id = run.liveId;
-      const fresh = run.option.kind === 'new' && !run.ended;
-      if (fresh) sentNew++;
-      // A short life each: what matters is who was sent.
-      for (let i = 0; i < 1200 && !run.ended; i++) {
-        run.step(IDLE_INPUT);
-        const s = run.attempt.liveSoldier();
-        if (s && run.willHonorInput) damageSoldier(run.attempt.world, s, 1e6, undefined, 'test');
+  it.each(['road', 'parachute'] as const)(
+    'deploys the classes as configured by %s',
+    async (by) => {
+      const { h, bot } = await pilotGame(roster, by);
+      const picks = new Set<string>();
+      // Counted in new soldiers: most turns resume someone ([D299]).
+      let sentNew = 0;
+      for (let life = 0; life < 100 && sentNew < 12; life++) {
+        await bot.deploy(h.game);
+        picks.add(h.game.roleId);
+        const { run } = h.runs.at(-1)!;
+        const id = run.liveId;
+        const fresh = run.option.kind === 'new' && !run.ended;
+        if (fresh) sentNew++;
+        // A short life each: what matters is who was sent.
+        for (let i = 0; i < 1200 && !run.ended; i++) {
+          run.step(IDLE_INPUT);
+          const s = run.attempt.liveSoldier();
+          if (s && run.willHonorInput) damageSoldier(run.attempt.world, s, 1e6, undefined, 'test');
+        }
+        await h.settle();
+        const sent = h.game.mission.soldiers.find((s) => s.id === id);
+        if (fresh) expect(sent?.roleId ?? 'rifleman').toBe(h.game.roleId);
       }
-      await h.settle();
-      const sent = h.game.mission.soldiers.find((s) => s.id === id);
-      if (fresh) expect(sent?.roleId ?? 'rifleman').toBe(h.game.roleId);
-    }
-    expect([...picks].every((role) => (roster as string[]).includes(role))).toBe(true);
-    expect([...picks].filter((r) => !vehicleOf(r as never)).length).toBeGreaterThanOrEqual(5);
-    expect([...picks].some((r) => !!vehicleOf(r as never))).toBe(by === 'road');
-  });
+      expect([...picks].every((role) => (roster as string[]).includes(role))).toBe(true);
+      expect([...picks].filter((r) => !vehicleOf(r as never)).length).toBeGreaterThanOrEqual(5);
+      expect([...picks].some((r) => !!vehicleOf(r as never))).toBe(by === 'road');
+    },
+    20_000,
+  ); // dozens of deployments: a slow CI machine needs over 5 s
 
   it.each([
     ['frag', 'grenadeThrown'],
