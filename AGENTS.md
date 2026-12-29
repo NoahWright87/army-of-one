@@ -188,14 +188,24 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   Normandy ([D255], `?mission=normandy&go=1`, `src/content/maps/normandy.ts`) is the first mission from a
   real battle: `docs/history/normandy.md` has the sources, the liberties taken and how to do another.
   `ObjectiveDef.prop` gives a thing to blow up a picture of its own. `SquadDef.fireZone` ([D256]): ground
-  its Machine Gunners and Mortars keep under fire while any of ours is on it. No turrets in new missions.
+  its Machine Gunners rake while any of ours is on it; `heavyGuns` ([D299], [D300], `tuning.heavyGuns`) makes its MGs and
+  Mortars see or reach further, less accurately. AI Mortars only shell what someone on their side sees (`spottedFor`). No turrets in new missions.
   Omaha Beach ([D270], `?mission=omaha&go=1`, `src/content/maps/omaha.ts`) is the first of the D-Day series:
   one battle a mission. `CoverDef.charge` is an explosive that opens wire without starting a fire,
   `SpawnArrival.onFoot` keeps vehicles off an entrance, `mist` in the map's doc is smoke.
   Pegasus Bridge ([D271]–[D273], `?mission=pegasus&go=1`, `src/content/maps/pegasus.ts`) shows how to
   bring enemies in later: `SquadDef.reserve` + `MapTrigger.reinforce`, `order: { kind: 'advance' }`,
   `SquadDef.objective` (must die to win), `hold` with `advance` (runs to a gun and digs in), and the `glider`
-  arrival. It is a beta: what is missing is in [D273].
+  arrival. `MapTrigger.say` ([D292])
+  puts words over a thing on the map; `MapTrigger.unless` ([D293]) stops waves while a flag is ours.
+  `flare: true` on a squad's member ([D294]) gives it an alarm flare (`src/sim/ai/flare-gun.ts`,
+  `src/sim/world/flare.ts`), which `MapTrigger.when.flare` answers.
+  `MapDef.boats` ([D295], `src/sim/entities/boat.ts`): a gunboat on a path, crewed by a squad whose soldiers
+  ride at fixed deck spots (`SoldierState.deck`).
+  `countdown` and `theyRetreat` on a trigger ([D296], `src/sim/world/retreat.ts`): a clock on the HUD, then the
+  enemy leaves by `MapDef.exits`; a `reserve` squad with `team: 'player'` is help for us (`viewRole: 'ally'`).
+  Preset loadouts ([D297]): `MapDef.roles` from `src/content/army-loadouts.ts`; without it a map uses the player's.
+  Lost WebGL context: `src/app/graphics-recovery.ts` holds the battle, saves, waits, and reloads only if it stays lost.
   Briefings ([D268]): a mission with an entry in `src/content/briefings.ts` opens with one
   (`src/ui/briefing/`); pictures in `assets/briefing/`, a photo also needs an entry in `credits.ts`
   naming its file.

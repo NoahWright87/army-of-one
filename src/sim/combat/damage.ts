@@ -13,7 +13,7 @@ import {
   isEligible,
   isExplosiveDeath,
   isVehicleRole,
-  soldierMaxHp,
+  fullHp,
   type SoldierState,
 } from '../entities/soldier';
 import { laneInfo, vehicleRect } from '../entities/traffic';
@@ -122,7 +122,10 @@ export function damageSoldier(
     // ([D272]) The last of a squad that has to die may have been the last objective.
     if (s.team === 'enemy' && !st.missionComplete) {
       const hunted = (world.map.squads ?? []).some((q) => q.objective && q.id === s.spawnPointId);
-      if (hunted && allObjectivesDone(world)) st.missionComplete = { tick, ...(by ? { by } : {}) };
+      // (Killed by a squad of ours: `stepRetreat` finds who gets the credit, [D296].)
+      const ally = st.soldiers.some((o) => o.id === by && o.viewRole === 'ally');
+      if (hunted && !ally && allObjectivesDone(world))
+        st.missionComplete = { tick, ...(by ? { by } : {}) };
     }
   }
 }
@@ -382,7 +385,7 @@ export function stepRegen(world: World): void {
       : hasGear(s.roleId, 'medkit')
         ? r.perSecond * md.ownRegenMultiplier
         : r.perSecond;
-    const max = soldierMaxHp(world.tuning, s.roleId, s.team);
+    const max = fullHp(world.tuning, s);
     if (s.hp < max) {
       s.hp = Math.min(max, s.hp + rate / 60);
       if (healed) s.healTick = tick;

@@ -1,3 +1,4 @@
+import { loadImage } from './load-image';
 import type Phaser from 'phaser';
 import type { ImageKey } from '../../content/assets';
 import type { MapDef } from '../../sim/world/map';
@@ -29,12 +30,11 @@ export async function loadMapArt(
 }
 
 async function loadProp(textures: Phaser.Textures.TextureManager, key: ImageKey): Promise<void> {
-  const image = new Image();
-  image.src = assetUrl(key);
+  let image: HTMLImageElement;
   let deadline: ReturnType<typeof watchForStall> | undefined;
   try {
-    await Promise.race([
-      image.decode(),
+    image = await Promise.race([
+      loadImage(assetUrl(key)),
       new Promise<never>((_, reject) => {
         deadline = watchForStall(`map texture ${key}`, 60_000, reject);
       }),

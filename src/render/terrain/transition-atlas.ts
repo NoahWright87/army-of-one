@@ -1,3 +1,4 @@
+import { loadImage } from '../assets/load-image';
 import { TERRAIN_ART } from '../../content/terrain-art';
 import type { GroundKind } from '../../content/ground';
 import { drawPaintedFeatures } from './concealment-art';
@@ -259,9 +260,7 @@ export async function loadTerrainImages(
 ): Promise<TerrainImages> {
   const entries = await Promise.all(
     TERRAIN_LAYERS.map(async (kind) => {
-      const img = new Image();
-      img.src = url(TERRAIN_ART[kind]);
-      await img.decode();
+      const img = await loadImage(url(TERRAIN_ART[kind]));
       return [kind, img] as const;
     }),
   );

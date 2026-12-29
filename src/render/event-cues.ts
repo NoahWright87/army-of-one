@@ -82,6 +82,7 @@ export function cueContextFromView(view: WorldView, liveId: string | null): CueC
   add(view.turrets, 'turret');
   add(view.mines, 'mine');
   add(view.vehicles, 'vehicle');
+  add(view.boats ?? [], 'vehicle');
   add(view.levers, 'lever');
   add(view.objectives, 'objective');
   for (const g of [...view.gates, ...view.bridges]) {
@@ -253,6 +254,10 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         break;
       }
       // (PHASE12-a) Rockets ([D62]): a launch flash, then a bigger blast.
+      // ([D294]) PLACEHOLDER sound: a whoosh. Heard wherever you are: it's an alarm.
+      case 'flareFired':
+        sound('sfx_molotov', { x: e.x, y: e.y }, 1);
+        break;
       case 'rocketLaunched': {
         out.push({
           type: 'muzzle',
@@ -337,6 +342,8 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         break;
       case 'soldierSpawned':
       case 'reinforced':
+      case 'flareDrawn':
+      case 'said': // the words are the speech layer's (`world-speech.ts`)
         break;
     }
   }

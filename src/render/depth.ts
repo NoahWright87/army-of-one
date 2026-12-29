@@ -7,6 +7,7 @@ export const DEPTH = {
   walls: 2,
   spawnMarkers: 3,
   decals: 10,
+  boats: 10.5, // gunboats, under their crews, the dead too
   corpses: 11,
   bridges: 12,
   gates: 14,

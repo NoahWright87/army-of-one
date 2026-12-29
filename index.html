@@ -18,6 +18,37 @@
         height: 100%;
       }
     </style>
+    <script>
+      // The game's first scripts failed to download, so nothing of ours is running yet: reload, at
+      // most twice (the counter is src/app/load-module.ts's), then say so. The words: strings.ts.
+      addEventListener(
+        'error',
+        function (e) {
+          var t = e.target;
+          if (!t || t.tagName !== 'SCRIPT' || t.type !== 'module') return;
+          var n = 2;
+          try {
+            n = Number(sessionStorage.getItem('aoo:reloads') || 0);
+            sessionStorage.setItem('aoo:reloads', String(n + 1));
+          } catch (_) {}
+          if (n < 2)
+            return setTimeout(
+              function () {
+                location.reload();
+              },
+              1000 + n * 3000,
+            );
+          try {
+            sessionStorage.removeItem('aoo:reloads');
+          } catch (_) {}
+          var p = document.createElement('p');
+          p.style.cssText = 'color:#eee;font:18px system-ui;text-align:center;margin:30vh 24px 0';
+          p.textContent = '%LOAD_FAILED%';
+          document.body.prepend(p);
+        },
+        true,
+      );
+    </script>
   </head>
   <body>
     <div id="game"></div>

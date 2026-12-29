@@ -13,8 +13,9 @@
  */
 import { compareIds, allocateId } from '../core/ids';
 import { hash01 } from '../core/hash';
-import { DT, secondsToTicks } from '../core/time';
+import { DT, secondsToTicks, type Tick } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
+import { blastBoats } from './boat';
 import { scatterCorpses, damageHazards, damageSoldier } from '../combat/damage';
 import { fireShot } from '../combat/shots';
 import { blastSoldiers } from '../combat/blast';
@@ -41,6 +42,8 @@ export interface GrenadeEntity {
   fuseTicks: number;
   /** Still in its first flight (before the first landing): the thrower's cover is ignored. */
   firstFlight: boolean;
+  /** ([D302]) When it was first on the ground: only then do AI soldiers notice it. */
+  landedTick?: Tick;
   /** Cover ids the thrower threw over (ignored during the first flight). */
   thrownOver: string[];
   /** Cover ids it's passing through right now (an airborne roll said "over"). */
@@ -237,6 +240,7 @@ function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): 
       }
     }
   }
+  if (g.z === 0) g.landedTick ??= world.state.tick;
   const airborne = g.z > gt.groundedHeight;
   if (!airborne && g.z === 0 && g.vz === 0) {
     // Rolling: friction.
@@ -387,6 +391,7 @@ function explode(world: World, g: GrenadeEntity): void {
   if (scatterCorpses(world, c, gt.blastRadius, gt.blastDamage)) blast.crater = true;
   // (PHASE12-b) The blast damages breakable cover ([Q40]); the fragments hit it as shots.
   blastCover(world, c, gt.blastRadius, gt.blastDamage, 'grenade', g.by);
+  blastBoats(world, c, gt.blastRadius, gt.blastDamage, g.by, 'grenade');
   damageHazards(world, c, gt.blastRadius, gt.hazardDamage, g.by);
   blastFire(world, g.mortar ? 'mortar' : 'grenade', g.id, c, gt.blastRadius, g.by);
 }

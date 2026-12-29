@@ -5,12 +5,14 @@ import type { BulletEntity } from './combat/shots';
 import type { Tuning } from '../content/tuning';
 import type { IdCounters } from './core/ids';
 import type { Tick } from './core/time';
+import type { BoatState } from './entities/boat';
 import type { BridgeEntity } from './entities/bridge';
 import type { CapturePointEntity } from './entities/capture-point';
 import type { GateEntity } from './entities/gate';
 import type { GrenadeEntity } from './entities/grenade';
 import type { MineEntity } from './entities/mine';
 import type { BuiltCover } from './entities/sandbags';
+import type { Flare } from './world/flare';
 import type { ObjectiveEntity } from './entities/objective';
 import type { SoldierState } from './entities/soldier';
 import type { VehicleEntity } from './entities/traffic';
@@ -63,6 +65,10 @@ export interface WorldState {
   smoke?: SmokeCloud[];
   /** ([D305]) Noises still on their way to those who will hear them. Optional. */
   sounds?: TravellingSound[];
+  /** ([D295]) Gunboats that have come, in the order they did. Optional for older snapshots. */
+  boats?: BoatState[];
+  /** ([D294]) Alarm flares fired, in order, burnt out ones too. Optional for older snapshots. */
+  flares?: Flare[];
   /** (PHASE26) What's on fire, and the bush already burnt away. Optional. */
   fire?: FireState;
   /** (PHASE26) Burning fuel in the air, in the order it was thrown. Optional. */
@@ -75,6 +81,8 @@ export interface WorldState {
   triggered?: string[];
   /** (PHASE18) A delayed trigger's condition was first met at this tick, by trigger id. */
   triggerMet?: Record<string, number>;
+  /** ([D296]) The enemy gave up at this tick and is leaving the map. */
+  retreatSince?: Tick;
   /** (2026-12, [D202]) Each team's heat map (`src/sim/ai/field.ts`). Optional. */
   heat?: HeatMaps;
   /** Events emitted during the most recent tick. */

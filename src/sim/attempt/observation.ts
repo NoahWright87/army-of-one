@@ -93,7 +93,7 @@ export class ObservationBuilder {
       const s = simPerf.soldierIndex
         ? soldierIndex(world.state.soldiers).get(id)
         : world.state.soldiers.find((x) => x.id === id);
-      return !!s && s.team === undefined;
+      return !!s && s.team === undefined && s.viewRole !== 'ally';
     };
     let damagedThisTick: Set<string> | null = null;
     for (const e of events) {
@@ -171,9 +171,9 @@ export class ObservationBuilder {
             pointId: e.id,
             stage: e.stage,
             tick: e.tick,
-            by: [...e.contributors],
+            by: e.contributors.filter(isOurs),
           });
-          for (const id of e.contributors) {
+          for (const id of e.contributors.filter(isOurs)) {
             this.mark(
               id,
               e.tick,

@@ -41,6 +41,8 @@ export type BarkCategory =
   // ([D272]) Armour has arrived.
   | 'tanks'
   | 'coverBlown'
+  // ([D294]) One of ours sees an alarm flare go up.
+  | 'flare'
   // ([D235]) Changing magazines: run dry, or topping up.
   | 'reloadEmpty'
   | 'reload';
@@ -86,6 +88,7 @@ export const CATEGORY_RULES: Record<BarkCategory, CategoryRule> = {
   allyHit: { chance: 0.35, cooldownMs: 2500 },
   rocketWarn: { info: true, cooldownMs: 1000 },
   tanks: { info: true, cooldownMs: 6000, anySpeaker: true },
+  flare: { info: true, cooldownMs: 0, anySpeaker: true },
   mineBoom: { chance: 0.8, cooldownMs: 2500 },
   coverBlown: { chance: 0.5, cooldownMs: 4000 },
   // ([D235]) The player's own soldier nearly always says it; the rest now and then.
@@ -301,6 +304,11 @@ export class BarkDirector {
           if (!e.vehicles) break;
           const us = f.liveId ?? f.view.soldiers.find((s) => s.alive && teamOf(s) === 'player')?.id;
           if (us) want('tanks', us);
+          break;
+        }
+        case 'flareFired': {
+          const us = f.liveId ?? f.view.soldiers.find((s) => s.alive && teamOf(s) === 'player')?.id;
+          if (us) want('flare', us);
           break;
         }
         case 'soldierSpawned': {

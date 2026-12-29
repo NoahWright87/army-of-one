@@ -30,7 +30,13 @@ const HUD_CSS = `
 .aoo-hud .icons .helmets.many { letter-spacing: 0; font-size: 15px; font-weight: 700; }
 .aoo-hud .icons svg { display: block; }
 /* A narrow phone: the objective goes under the money and the clock. */
-@media (max-width: 520px) { .aoo-hud .obj, .aoo-hud .icons { top: 58px; } }
+.aoo-hud .countdown { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); font-size: 17px;
+  font-weight: 800; color: #ffd34d; background: rgba(0,0,0,.45); padding: 3px 10px; border-radius: 6px;
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+.aoo-hud .countdown.paused { color: #ff8a80; }
+.aoo-hud .countdown[hidden] { display: none; }
+@media (max-width: 520px) { .aoo-hud .obj, .aoo-hud .icons { top: 58px; } .aoo-hud .countdown { top: 92px; left: 12px;
+  transform: none; font-size: 14px; } }
 .aoo-hud .vignette { position: absolute; inset: 0; opacity: 0; transition: opacity .35s ease-out; will-change: opacity;
   box-shadow: inset 0 0 120px 40px rgba(255, 30, 30, .85); }
 .aoo-hud .banner { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-size: 44px;
@@ -59,6 +65,8 @@ export class Hud {
   private readonly flagsEl = el('div', 'flags');
   private readonly helmetsEl = el('div', 'helmets');
   private iconKey = '';
+  /** ([D296]) "PARATROOPERS IN 1:23". */
+  private readonly countdown = el('div', 'countdown');
   private readonly vignette = el('div', 'vignette');
   private readonly banner = el('div', 'banner');
   private vignetteTimer: ReturnType<typeof setTimeout> | null = null;
@@ -75,9 +83,23 @@ export class Hud {
     this.banner.hidden = true;
     this.icons.append(this.flagsEl, this.helmetsEl);
     this.icons.hidden = true;
-    this.root.append(this.vignette, tl, this.obj, this.icons, this.clock, this.banner);
+    this.countdown.hidden = true;
+    this.root.append(
+      this.vignette,
+      tl,
+      this.obj,
+      this.icons,
+      this.countdown,
+      this.clock,
+      this.banner,
+    );
     parent.appendChild(this.root);
     this.loadout = new LoadoutHud(parent);
+  }
+
+  /** How far down the countdown reaches (CSS px), 0 when there is none. */
+  countdownBottom(): number {
+    return this.countdown.hidden ? 0 : this.countdown.getBoundingClientRect().bottom;
   }
 
   update(m: HudModel): void {
@@ -97,6 +119,11 @@ export class Hud {
     if (this.obj.hidden !== (useIcons || this.quiet)) this.obj.hidden = useIcons || this.quiet;
     if (useIcons) this.renderIcons(m);
     else setText(this.obj, m.objective);
+    if (this.countdown.hidden !== !m.countdown) this.countdown.hidden = !m.countdown;
+    if (m.countdown) {
+      setText(this.countdown, `${m.countdown.text} ${m.countdown.time}`);
+      this.countdown.classList.toggle('paused', m.countdown.paused);
+    }
     if (this.banner.hidden === m.missionComplete) this.banner.hidden = !m.missionComplete;
     if (m.missionComplete) setText(this.banner, str('mission.complete'));
   }

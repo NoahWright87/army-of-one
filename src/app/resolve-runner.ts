@@ -174,15 +174,26 @@ export type FromWorker =
 /**
  * Resolve in a Web Worker. One worker per pass: cancel terminates it outright (instant, and
  * nothing can arrive late); snapshots already received stay with the caller.
+ *
+ * The browser fetches the worker's file for each pass. An update of the site deletes the one an
+ * open page knows, so a worker that can't load hands this pass and all later ones to `fallback`.
  */
-export function createWorkerResolveRunner(makeWorker: () => Worker): ResolveRunner {
+export function createWorkerResolveRunner(
+  makeWorker: () => Worker,
+  fallback: ResolveRunner = createInlineResolveRunner(),
+): ResolveRunner {
+  let cannotLoad = false;
   return {
     kind: 'worker',
     start(req, cb) {
+      if (cannotLoad) return fallback.start(req, cb);
       const w = makeWorker();
       let live = true;
+      let heard = false;
+      let instead: ResolveJob | null = null;
       w.onmessage = (ev: MessageEvent<FromWorker>) => {
         if (!live) return;
+        heard = true;
         const m = ev.data;
         if (m.type === 'progress') cb.onProgress(m.obs, m.snapshots, m.frames);
         else if (m.type === 'done') {
@@ -198,12 +209,17 @@ export function createWorkerResolveRunner(makeWorker: () => Worker): ResolveRunn
       w.onerror = (e) => {
         if (!live) return;
         live = false;
-        cb.onError?.(e.message);
         w.terminate();
+        // Code that throws says what went wrong; a file that didn't load says nothing.
+        if (!heard && !e.message) {
+          cannotLoad = true;
+          instead = fallback.start(req, cb);
+        } else cb.onError?.(e.message || 'worker error');
       };
       w.postMessage({ type: 'start', req } satisfies ToWorker);
       return {
         cancel() {
+          instead?.cancel();
           if (!live) return;
           live = false;
           w.terminate();

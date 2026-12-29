@@ -153,6 +153,12 @@ export class Minimap {
     this.root.addEventListener('pointercancel', up);
   }
 
+  /** How far it reaches in from the right and down, in CSS pixels; null while it isn't shown. */
+  cornerTaken(): { width: number; bottom: number } | null {
+    const r = this.root.getBoundingClientRect();
+    return r.width > 0 ? { width: window.innerWidth - r.left, bottom: r.bottom } : null;
+  }
+
   /** ([D263]) The level's name, shown under the map during a battle. */
   setLevel(name: string): void {
     this.level.textContent = name;
