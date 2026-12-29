@@ -17,13 +17,14 @@ import {
 } from '../sim/bots/access-route';
 import { breachInput, breachPending } from '../sim/bots/breach';
 import { castRay } from '../sim/combat/shots';
-import { bestTrade } from '../sim/ai/trade';
-import { spoilOpportunity } from '../sim/ai/field';
+import { bestShell, fragWorth, rocketWorth } from '../sim/ai/ordnance';
+import { bestTrade, damageRate, quietDanger, type KnownFoe } from '../sim/ai/trade';
+import { calmDanger, spoilOpportunity } from '../sim/ai/field';
 import { gearFor } from '../sim/ai/gear';
 import { canArriveAs } from '../sim/world/arrivals';
 import { buildRecharge, sandbagFits, sandbagRect } from '../sim/entities/sandbags';
 import { gunOf } from '../sim/combat/guns';
-import { AutoAimInput } from '../render/input/auto-aim';
+import { AutoAimInput, autoAimError } from '../render/input/auto-aim';
 import { hash01 } from '../sim/core/hash';
 import { secondsToTicks, TICKS_PER_SECOND } from '../sim/core/time';
 import { distance, type Vec2 } from '../sim/core/vec';
@@ -512,6 +513,7 @@ export class CampaignAutopilot {
         tuning: world.tuning,
         liveId,
         fireMode: () => 'auto',
+        prefer: () => shellAt?.soldier.id ?? null,
       },
     );
     let began: number | undefined;
@@ -543,6 +545,14 @@ export class CampaignAutopilot {
     const seen = new Map<SoldierId, { tick: number; at: Vec2 }>();
     /** Where it's going to get a better trade. */
     let press: Vec2 | undefined;
+    /** Foes it knows of, where it last saw them; and the one its rocket or grenade does the most to. */
+    let foes: KnownFoe[] = [];
+    let shellAt: KnownFoe | undefined;
+    const steady = (foe: KnownFoe) =>
+      (seen.get(foe.soldier.id)?.tick ?? -1) >= world.state.tick - 1 &&
+      foe.soldier.moveFrac <= world.tuning.ai.gear.stillFrac
+        ? 1
+        : limits.ordnanceMoving;
     let joining = canMuster && !this.mustered.has(liveId) ? this.muster : undefined;
     const flags = (this.map.capturePoints ?? []).map((point) => ({
       ...point,
@@ -815,12 +825,14 @@ export class CampaignAutopilot {
           limits.crowdRadius,
         );
         spoilOpportunity(world, liveId, crowd ? (p) => limits.crowdOpportunity * crowd(p) : null);
-        const foes = world.state.soldiers.flatMap((s) => {
+        foes = world.state.soldiers.flatMap((s) => {
           const last = s.alive ? seen.get(s.id) : undefined;
           return last && tick - last.tick <= secondsToTicks(limits.tradeMemorySeconds)
             ? [{ soldier: s, at: last.at }]
             : [];
         });
+        shellAt = bestShell(world, soldier, foes)?.foe;
+        calmDanger(world, liveId, quietDanger(world, foes));
         press = fallback ? undefined : bestTrade(world, soldier, foes)?.at;
       }
       const input = brain(world, soldier, waypoint, {
@@ -883,6 +895,7 @@ export class CampaignAutopilot {
       const emplacement =
         target && this.map.turrets?.some((t) => t.id === target.id) ? target : undefined;
       const thrown = emplacement && !fallback ? gearFor(world, soldier, emplacement) : null;
+      const lob = !fallback && !emplacement ? bestLob(world, soldier, foes, steady, limits) : null;
       if (thrown && emplacement) {
         combat = {
           ...combat,
@@ -891,6 +904,22 @@ export class CampaignAutopilot {
           aimDistance: distance(soldier, emplacement),
           [thrown]: true,
         };
+      } else if (lob) {
+        combat = {
+          ...combat,
+          fire: false,
+          sprint: false,
+          aim: Math.atan2(lob.at.y - soldier.y, lob.at.x - soldier.x),
+          aimDistance: distance(soldier, lob.at),
+          frag: true,
+        };
+      } else if (
+        input.frag &&
+        limits.ordnanceSeconds > 0 &&
+        gunOf(soldier, world.tuning) &&
+        !foes.some((f) => f.soldier.drive)
+      ) {
+        combat = { ...combat, frag: false }; // the gun does more
       } else if (input.frag || input.molotov) {
         combat = { ...combat, fire: false, aim: input.aim, aimDistance: input.aimDistance };
       } else if (holding && !target && !soldier.stance && hasGear(soldier.roleId, 'sandbags')) {
@@ -899,7 +928,29 @@ export class CampaignAutopilot {
       // A rocket that would go off on cover or a wall on the way only hurts our own side.
       const launcher = roleDef(soldier.roleId).weapon;
       if (combat.fire && target && (launcher === 'rocket' || launcher === 'shell')) {
-        if (!clearLane(world, soldier, target, launcher)) combat = { ...combat, fire: false };
+        const person = foes.find((f) => f.soldier.id === target.id && !f.soldier.drive);
+        const good =
+          person && limits.ordnanceSeconds > 0
+            ? rocketWorth(world, soldier, soldier, person.at, foes) > 0
+            : clearLane(world, soldier, target, launcher);
+        if (!good) combat = { ...combat, fire: false };
+      } else if (!target && shellAt && launcher === 'rocket' && !fallback && !input.sprint) {
+        // Out of sight a moment ago: what it hides behind may do.
+        const worth = rocketWorth(world, soldier, soldier, shellAt.at, foes);
+        if (worth * limits.ordnanceMoving >= limits.ordnanceMinDamage)
+          combat = {
+            ...combat,
+            fire: true,
+            aim:
+              Math.atan2(shellAt.at.y - soldier.y, shellAt.at.x - soldier.x) +
+              autoAimError(
+                world.tuning,
+                'rocket',
+                { id: shellAt.soldier.id, soldier: true, speedFrac: 0 },
+                tick,
+              ),
+            aimDistance: distance(soldier, shellAt.at),
+          };
       }
       // Something in the way: break it, unless there's fighting to do first.
       const breach = route?.breach;
@@ -908,7 +959,7 @@ export class CampaignAutopilot {
         breachPending(world, breach) &&
         !fallback &&
         !saving &&
-        !input.frag &&
+        !combat.frag &&
         (!target || breach.seconds <= limits.breachUnderFireSeconds)
       ) {
         const work = breachInput(world, soldier, breach);
@@ -931,4 +982,32 @@ export class CampaignAutopilot {
       };
     };
   }
+}
+
+/** The foe a grenade does clearly more to than its gun would meanwhile, if it can throw one now. */
+function bestLob(
+  world: World,
+  soldier: SoldierState,
+  foes: readonly KnownFoe[],
+  steady: (foe: KnownFoe) => number,
+  limits: AutopilotTuning,
+): KnownFoe | null {
+  // A launcher's own rockets are worth more than stopping to throw.
+  if (!gunOf(soldier, world.tuning)) return null;
+  if (limits.ordnanceSeconds <= 0 || !hasGear(soldier.roleId, 'frag')) return null;
+  let best: KnownFoe | null = null;
+  let most = 0;
+  for (const foe of foes) {
+    if (foe.soldier.drive || gearFor(world, soldier, foe.at) !== 'frag') continue;
+    const worth = fragWorth(world, soldier, soldier, foe.at, foes) * steady(foe);
+    const gun = Math.min(
+      foe.soldier.hp,
+      damageRate(world, soldier, soldier, foe.at, limits) * limits.ordnanceSeconds,
+    );
+    if (worth > most && worth >= limits.ordnanceMinDamage && worth > gun * limits.ordnanceGain) {
+      best = foe;
+      most = worth;
+    }
+  }
+  return best;
 }

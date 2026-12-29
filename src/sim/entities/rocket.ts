@@ -93,7 +93,7 @@ export function launchRocket(
 export function stepRockets(world: World): void {
   const list = world.state.rockets;
   if (!list || list.length === 0) return;
-  const done: { r: RocketEntity; at: Vec2; directId?: string }[] = [];
+  const done: { r: RocketEntity; at: Vec2; directId?: string; cover?: string }[] = [];
   for (const r of list) {
     const rt = statsOf(world, r);
     const step = Math.min(rt.speed * DT, Math.max(0, rt.range - r.travelled));
@@ -112,7 +112,12 @@ export function stepRockets(world: World): void {
     r.travelled += hit.distance;
     if (hit.target) {
       const tgt = hit.target as { kind: string; id?: string };
-      done.push({ r, at, ...(tgt.kind === 'soldier' && tgt.id ? { directId: tgt.id } : {}) });
+      done.push({
+        r,
+        at,
+        ...(tgt.kind === 'soldier' && tgt.id ? { directId: tgt.id } : {}),
+        ...(tgt.kind === 'cover' && tgt.id ? { cover: tgt.id } : {}),
+      });
     } else if (r.travelled >= rt.range - 1e-6) {
       done.push({ r, at });
     }
@@ -120,7 +125,7 @@ export function stepRockets(world: World): void {
   if (done.length === 0) return;
   const gone = new Set(done.map((x) => x.r.id));
   world.state.rockets = list.filter((r) => !gone.has(r.id));
-  for (const x of done) explode(world, x.r, x.at, x.directId);
+  for (const x of done) explode(world, x.r, x.at, x.directId, x.cover);
 }
 
 /** (PHASE12-b) Rocket or shell numbers. */
@@ -129,7 +134,7 @@ function statsOf(world: World, r: RocketEntity) {
   return r.kind === 'shell' ? world.tuning.shell : world.tuning.rocket;
 }
 
-function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): void {
+function explode(world: World, r: RocketEntity, c: Vec2, directId?: string, cover?: string): void {
   const { map, state: st, tuning } = world;
   const rt = statsOf(world, r);
   const cause = r.kind === 'shell' ? 'shell' : 'rocket';
@@ -150,8 +155,15 @@ function explode(world: World, r: RocketEntity, c: Vec2, directId?: string): voi
   }
   // The blast hurts everyone in it: friendly fire ([D62]).
   // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
-  blastSoldiers(world, c, rt.blastRadius, rt.blastDamage, r.by, (s, amount) =>
-    damageSoldier(world, s, amount, r.by, cause, c, cause, s.id === directId),
+  blastSoldiers(
+    world,
+    c,
+    rt.blastRadius,
+    rt.blastDamage,
+    r.by,
+    (s, amount) => damageSoldier(world, s, amount, r.by, cause, c, cause, s.id === directId),
+    undefined,
+    cover,
   );
   if (scatterCorpses(world, c, rt.blastRadius, rt.blastDamage)) blast.crater = true;
   blastCover(world, c, rt.blastRadius, rt.hazardDamage, cause, r.by); // [Q40]

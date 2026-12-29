@@ -1045,6 +1045,17 @@ export function spoilOpportunity(
   else of.delete(id);
 }
 
+/** Per soldier: the share of a place's danger that's quiet for now (0..1). */
+const calmed = new WeakMap<World, Map<string, (p: Vec2) => number>>();
+
+/** ([D299]) Danger from guns an autopilot knows are reloading or facing away. Null: none. */
+export function calmDanger(world: World, id: string, share: ((p: Vec2) => number) | null): void {
+  let of = calmed.get(world);
+  if (!of) calmed.set(world, (of = new Map()));
+  if (share) of.set(id, share);
+  else of.delete(id);
+}
+
 export type SpotMode = 'fight' | 'safe';
 
 export interface SpotChoice {
@@ -1107,6 +1118,7 @@ export function bestSpot(
   });
   const shields = allies.filter((o) => baseRole(o.roleId) === 'shield');
   const spoil = spoiled.get(world)?.get(s.id);
+  const calm = calmed.get(world)?.get(s.id);
   // Falling back means away: a safe spot must be farther from the nearest sensed foe than here.
   const known = sensedFoes(world, s);
   const nearestFoe = (p: Vec2) => {
@@ -1121,7 +1133,7 @@ export function bestSpot(
   let best: SpotChoice | null = null;
   let stay: SpotChoice | null = null;
   // Walking under fire costs more (and it can't shoot well on the move).
-  const dangerHere = here >= 0 ? dangerAt(f, here) / f.peak : 0;
+  const dangerHere = (here >= 0 ? dangerAt(f, here) / f.peak : 0) * (calm ? 1 - calm(s) : 1);
   const walkCost = ft.travelCost * (1 + 2 * Math.min(2, dangerHere));
   for (let r = r0 - span; r <= r0 + span; r++) {
     if (r < 0 || r >= f.rows) continue;
@@ -1133,6 +1145,7 @@ export function bestSpot(
       const d = distance(p, s);
       if (d > R && i !== here) continue;
       let danger = f.danger[i]! / f.peak;
+      if (calm && danger > 0) danger *= 1 - calm(p);
       for (const sh of shields) {
         if (distance(sh, p) < meters(2.5)) danger *= 1 - ft.shieldShare;
       }

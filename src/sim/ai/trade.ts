@@ -13,7 +13,7 @@ import { distance, type Vec2 } from '../core/vec';
 import type { SoldierState } from '../entities/soldier';
 import type { World } from '../state';
 import { coverCrossings, coverGrid, standingCover } from '../world/cover';
-import { isWalkable } from '../world/nav';
+import { isSegmentOpen, isWalkable, syncNav } from '../world/nav';
 import { TICKS_PER_SECOND } from '../core/time';
 import { slowGun } from './field';
 
@@ -43,7 +43,7 @@ export function passShare(world: World, a: Vec2, b: Vec2): number {
 }
 
 /** Damage a second `s` does from `from` to someone at `to`. */
-function damageRate(
+export function damageRate(
   world: World,
   s: SoldierState,
   from: Vec2,
@@ -74,6 +74,43 @@ function delayOf(world: World, foe: SoldierState, at: Vec2, p: Vec2, limits: Aut
       : 0
     : (off(foe.facing) * 180) / Math.PI / world.tuning.ai.turnDegreesPerSecond;
   return Math.max(reload, turn);
+}
+
+/**
+ * How much of the danger at a place is quiet for now (0..1, at most `quietRelief`): the share that
+ * comes from foes it knows are reloading, or whose set-up gun points elsewhere. Null: nobody is.
+ */
+export function quietDanger(world: World, foes: readonly KnownFoe[]): ((p: Vec2) => number) | null {
+  const limits: AutopilotTuning = world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT;
+  const tick = world.state.tick;
+  if (
+    limits.quietRelief <= 0 ||
+    !foes.some((f) => (f.soldier.reload?.until ?? 0) > tick || slowGun(world, f.soldier))
+  )
+    return null;
+  return (p) => {
+    let all = 0;
+    let quiet = 0;
+    for (const f of foes) {
+      const rate = damageRate(world, f.soldier, f.at, p, limits);
+      all += rate;
+      quiet +=
+        rate * Math.min(1, delayOf(world, f.soldier, f.at, p, limits) / limits.quietDelaySeconds);
+    }
+    return all > 0 ? (limits.quietRelief * quiet) / all : 0;
+  };
+}
+
+/** It can walk straight from `a` to `b`: no wall, and nothing standing across the way. */
+function straightWalk(world: World, a: Vec2, b: Vec2): boolean {
+  const d = distance(a, b);
+  if (d < 1) return true;
+  const dir = { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
+  return (
+    !castRay(world, a, Math.atan2(dir.y, dir.x), d, 'player', { ignoreSoldiers: true }).target &&
+    coverCrossings(standingCover(world), a, dir, d, world.tuning, 'bullet', false).length === 0 &&
+    isSegmentOpen(syncNav(world), a, b)
+  );
 }
 
 function tradeAt(
@@ -146,7 +183,7 @@ export function bestTrade(world: World, s: SoldierState, foes: readonly KnownFoe
   for (const p of spots) {
     if (distance(p, s) > R * 1.01 || !isWalkable(world, p)) continue;
     const cost = tradeAt(world, s, p, foes, speed, limits);
-    if (cost < (best?.cost ?? Infinity)) best = { at: p, cost };
+    if (cost < (best?.cost ?? Infinity) && straightWalk(world, s, p)) best = { at: p, cost };
   }
   if (!best || best.cost > limits.tradeMaxCost) return null;
   return best.cost < here - limits.tradeGain || (here === Infinity && best.cost < Infinity)

@@ -102,7 +102,10 @@ members step out at about the same battle time: the next deployment is someone w
 changes little in narrow lanes (Breach). `src/sim/bots/breach.ts` is the route search that goes through breakable cover, priced in seconds
 (`breach*` knobs); `findPath` itself is unchanged, so echoes and enemies walk as before. `src/sim/ai/trade.ts` picks the good trades (`trade*` knobs, `tradeRadius` 0 turns it off). Unproven: in small
 fights riflemen beat a foe behind a slit or window 32 of 60 times with it, 24 without; no change for the SMG
-or in the open. Next to try: a grenade through the slit, and waiting beside it for the reload. The odds count every foe seen in the last few seconds; a soldier can do it again only `musterAgainSeconds`
+or in the open. `quietDanger` (same file, `quiet*` knobs) and `ordnance.ts` (`ordnance*` knobs) are on but
+showed no gain: 50 short missions (Breach, Pegasus) gave 46 to 51 kills per setting with all, none or one of
+the three on. Enemies always run from a grenade (about 9 damage a throw, 75-100 standing still), so
+`fragWorth` is too hopeful. Letting a Bazooka walk to a better trade, or pick grenades this way, made it worse. The odds count every foe seen in the last few seconds; a soldier can do it again only `musterAgainSeconds`
 of battle later. Stepping out ends the battle for everyone in it, so it's off with teammates or in co-op. A resume that dies
 at once for nothing, or never starts because history shifted, isn't tried again for a few deployments
 (`stalledResumeCooldown`). The other step-out is the watchdog: 22 s without progress (being shot at counts as progress).

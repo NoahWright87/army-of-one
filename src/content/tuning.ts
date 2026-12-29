@@ -897,7 +897,12 @@ export interface Tuning {
    * centre to `edgeShare` of it at the edge; cover in the way absorbs its `bullet` share; walls
    * and rocks stop it.
    */
-  blast: { edgeShare: number; mineEdgeShare: number };
+  blast: {
+    edgeShare: number;
+    mineEdgeShare: number;
+    /** ([D301]) A rocket or shell ignores the cover it hits if that stops less than this (0: never). */
+    hitCoverBelow: number;
+  };
   /** (07-c) Real-time cover ([D32]–[D34]). */
   cover: {
     /**
@@ -2206,6 +2211,7 @@ export const DEFAULT_TUNING: Tuning = {
   },
   blast: {
     edgeShare: 0.35, // TUNE [D193]
+    hitCoverBelow: 0.9, // TUNE [D301]
     mineEdgeShare: 1, // TUNE [D193]: a mine is lethal to its edge (levels are built round it)
   },
   cover: {
@@ -3033,6 +3039,17 @@ export const CAMPAIGN_AUTOPILOT = {
   tradeMovingHits: 0.5,
   tradeSlowTurnSeconds: 1.5,
   tradeMemorySeconds: 4,
+  // Danger from a foe it knows is reloading or facing away drops by up to `quietRelief` at once: in
+  // full when it needs `quietDelaySeconds` or more to shoot there again.
+  quietRelief: 0.9, // 0: off
+  quietDelaySeconds: 1,
+  // Grenades and rockets go where they do the most: a grenade when it beats what the gun would do in
+  // `ordnanceSeconds` by `ordnanceGain`, a rocket when it's worth `ordnanceMinDamage`. 0 seconds: off.
+  ordnanceSeconds: 2,
+  ordnanceGain: 1.25,
+  ordnanceMinDamage: 15,
+  ordnanceFriend: 2, // hurting a friend counts this many times against it
+  ordnanceMoving: 0.4, // a foe on the move, or out of sight: this share of it
   approachThreatMargin: 1,
   // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
   fallbackHp: 0.25,
