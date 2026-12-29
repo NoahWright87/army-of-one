@@ -1,1 +1,0 @@
-import{A as e,L as t,S as n}from"./block-AmfEA7XR.js";var r=[].map(r=>{let i=e(r);if(!i.ok||!n(i.block))throw Error(`official arena map: not one`);let a=t(i.block);if(a.length)throw Error(`official arena ${i.block.id}: ${a.map(e=>e.key).join(`, `)}`);return i.block});export{r as t};
