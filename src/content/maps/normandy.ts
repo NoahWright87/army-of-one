@@ -1,3 +1,4 @@
+import { US_ARMY } from '../army-loadouts';
 import { defaultFacing, PROPS, type PropKey } from '../props';
 import { ARRIVAL, BLOCK_TUNING } from '../tuning';
 import { meters } from '../units';
@@ -440,6 +441,7 @@ const beach = (id: string, x: number) => ({
     ],
     width: BEACH_WIDTH,
     vehicleGapSeconds: 1, // TUNE: wave after wave
+    onFoot: true as const, // [D299]
     disembarkSeconds: 0.3, // TUNE
   },
 });
@@ -461,6 +463,7 @@ const gun = (
 export const MISSION_NORMANDY: MapDef = {
   ...base,
   rev: 3,
+  roles: US_ARMY, // [D297]
   economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BUNKERS.flatMap(bunkerWalls)],
   roofs: [

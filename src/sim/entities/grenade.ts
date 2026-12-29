@@ -15,6 +15,7 @@ import { compareIds, allocateId } from '../core/ids';
 import { hash01 } from '../core/hash';
 import { DT, secondsToTicks } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
+import { blastBoats } from './boat';
 import { scatterCorpses, damageHazards, damageSoldier } from '../combat/damage';
 import { fireShot } from '../combat/shots';
 import { blastSoldiers } from '../combat/blast';
@@ -387,6 +388,7 @@ function explode(world: World, g: GrenadeEntity): void {
   if (scatterCorpses(world, c, gt.blastRadius, gt.blastDamage)) blast.crater = true;
   // (PHASE12-b) The blast damages breakable cover ([Q40]); the fragments hit it as shots.
   blastCover(world, c, gt.blastRadius, gt.blastDamage, 'grenade', g.by);
+  blastBoats(world, c, gt.blastRadius, gt.blastDamage, g.by, 'grenade');
   damageHazards(world, c, gt.blastRadius, gt.hazardDamage, g.by);
   blastFire(world, g.mortar ? 'mortar' : 'grenade', g.id, c, gt.blastRadius, g.by);
 }

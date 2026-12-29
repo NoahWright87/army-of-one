@@ -36,11 +36,12 @@ import { distance, type Vec2 } from '../core/vec';
 import { mineHidden } from '../entities/mine';
 import {
   sightShare,
-  soldierMaxHp,
+  fullHp,
   teamOf,
   type SoldierState,
   type SoldierTeam,
 } from '../entities/soldier';
+import { mortarBand } from '../combat/guns';
 import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
@@ -103,9 +104,11 @@ export interface Field {
 /** A soldier's weapon reach, world units (vehicles: the cannon / MG). */
 export function reachOf(world: World, s: SoldierState): number {
   const t = world.tuning;
-  if (baseRole(s.roleId) === 'mortar') return t.mortar.maxRange;
+  if (baseRole(s.roleId) === 'mortar') return mortarBand(t, s).max;
   const w = roleDef(s.roleId).weapon;
-  if (isGun(w)) return gunStats(t, w, s.roleId).range;
+  if (isGun(w)) {
+    return gunStats(t, w, s.roleId).range * (w === 'mg' && s.heavyGuns ? t.heavyGuns.mg.range : 1);
+  }
   switch (w) {
     case 'grenade':
       return t.grenade.maxRange;
@@ -310,7 +313,7 @@ export function stepField(world: World, events: readonly SimEvent[]): void {
       else emit(world, h, layer, s, ft.presenceDanger * scale, ft.presenceOpportunity * scale, ft);
     }
     // A call for help: there's a chance someone could help it.
-    const maxHp = soldierMaxHp(world.tuning, s.roleId, s.team);
+    const maxHp = fullHp(world.tuning, s);
     const mine = h.teams[own];
     const ft = fts[own];
     if (mine && s.ai && s.hp < maxHp * ft.retreatHp) {
@@ -466,7 +469,7 @@ function emit(
   const [kd, ko] = keeps(ft);
   const reach = reaches(world);
   const own = reachOf(world, e);
-  const hp = e.hp / Math.max(1, soldierMaxHp(t, e.roleId, e.team));
+  const hp = e.hp / Math.max(1, fullHp(t, e));
   const gun = slowGun(world, e);
   // Bushes, smoke, mist: harder to see, so less of a threat and less of a target.
   const seen = obscuredShare(world, e) * Math.min(1, weatherSight(world.map.weather, tick));
@@ -898,7 +901,7 @@ export function dangerNear(world: World, side: SoldierTeam, p: Vec2): number {
 /** (2026-12, [D203]) How brave `s` is right now, in danger ÷ unit (see `field.courage`). */
 export function courageOf(world: World, s: SoldierState): number {
   const ft = sideTuningFor(world, s);
-  const hp = s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId, s.team));
+  const hp = s.hp / Math.max(1, fullHp(world.tuning, s));
   const side = teamOf(s);
   const r = meters(ft.courageAlliesMeters);
   let friends = 0;

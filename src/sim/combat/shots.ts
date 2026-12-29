@@ -7,6 +7,7 @@ import {
   teamOf,
   type SoldierState,
 } from '../entities/soldier';
+import { boatsAlong, damageBoat } from '../entities/boat';
 import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
 import { dynamicBlockers, type Blocker } from '../world/blockers';
@@ -42,7 +43,7 @@ export type RayTarget =
   | { kind: 'wall' }
   | { kind: 'cover'; id: string; metal?: true }
   | {
-      kind: 'soldier' | 'turret' | 'mine' | 'vehicle' | 'objective' | 'charge';
+      kind: 'soldier' | 'turret' | 'mine' | 'vehicle' | 'objective' | 'charge' | 'boat';
       id: string;
       index: number;
     };
@@ -73,6 +74,8 @@ export interface RayOptions {
   coverShare?: number;
   /** Original launch position, even when casting one segment of a flying bullet. */
   bulletOrigin?: Vec2;
+  /** ([D295]) A boat's side always stops it (rockets), not just some of the time. */
+  hullStops?: boolean;
   /** (07-c) Default true: ignore cover the origin can fire over. Fragments pass false. */
   fireOver?: boolean;
   /**
@@ -173,6 +176,15 @@ export function castRay(
         id: b.id,
         ...(b.metal ? { metal: b.metal } : {}),
       });
+    }
+  }
+
+  // ([D295]) A gunboat's sides stop some shots at its crew; sight goes over them.
+  if (st.boats && team !== 'enemy' && opts.coverKey !== undefined) {
+    for (const { index, id, distance: d } of boatsAlong(world, from, dir)) {
+      if (opts.hullStops || coverStops(opts.coverKey, id, tuning.boat.stops)) {
+        consider(d, { kind: 'boat', id, index });
+      }
     }
   }
 
@@ -341,7 +353,8 @@ function metalImpact(world: World, target: RayTarget | null): boolean {
     target.kind === 'turret' ||
     target.kind === 'vehicle' ||
     target.kind === 'mine' ||
-    target.kind === 'charge'
+    target.kind === 'charge' ||
+    target.kind === 'boat'
   );
 }
 
@@ -455,6 +468,9 @@ function applyShotHit(
       break;
     case 'objective':
       damageObjective(world, tgt.index, damage, p.by);
+      break;
+    case 'boat':
+      damageBoat(world, tgt.index, damage, p.by, p.damageKind ?? p.cause, p.from);
       break;
     case 'charge':
       damageCharge(world, tgt.index, damage, p.by);

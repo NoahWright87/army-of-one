@@ -1,3 +1,4 @@
+import type { ArmorProfile } from '../sim/combat/armor';
 import type { BaseRoleId, ClassId, VehicleRoleId } from '../contracts/mission';
 import type { ArmorId, BodyId, VariantId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
@@ -844,6 +845,24 @@ export interface Tuning {
     fragmentRange: number;
     fragmentDamage: number;
   };
+  /** ([D299], [D300]) The fixed guns of a `SquadDef.heavyGuns`: what is different from the ordinary ones. */
+  heavyGuns: {
+    mg: {
+      /** × `mg.range`. Bullets carry on past it, slower and weaker. */
+      range: number;
+      sight: number;
+      /** It swings its fire ± this far across a target, once every `sprayWaveSeconds`. */
+      sprayDegrees: number;
+      sprayWaveSeconds: number;
+      /** Cover this close in front of someone hides them, unless they're within `nearSight`. */
+      hideDistance: number;
+      nearSight: number;
+      /** Out of sight: it goes on this long, this far to either side of where they were. */
+      searchSeconds: number;
+      searchRadius: number;
+    };
+    mortar: { minRange: number; maxRange: number; spread: number; distanceSpread: number };
+  };
   /** (PHASE24, [D185], [D191]) The Medic's aura. */
   medic: {
     /** Our soldiers this close to a live Medic (the Medic too) regen faster. */
@@ -971,6 +990,49 @@ export interface Tuning {
    * ([D219], [D220]) What a soldier sees: a cone the way it looks, clear in the middle and dim at
    * the edges. The same rules for enemy soldiers and for the player's fog of war.
    */
+  /** ([D296]) A retreat off the map. */
+  retreat: {
+    /** This close to the end of its way out, a soldier is gone. */
+    exitRadius: number;
+    /** The same for a vehicle: several leave at once, side by side. */
+    vehicleExitRadius: number;
+    /** After this long, whoever hasn't made it slips away, once ours are this far from it. */
+    giveUpSeconds: number;
+    unseenDistance: number;
+  };
+  /** ([D295]) Gunboats. Distances in world units, speeds in units per second. */
+  boat: {
+    length: number;
+    beam: number;
+    hp: number;
+    /** By direction, like everyone's ([D70]). */
+    armor: ArmorProfile;
+    /** The share of shots at the crew that its sides stop (rockets: all), and of blasts outside. */
+    stops: number;
+    /** Coming in, with the crew shooting; and getting away. */
+    speed: number;
+    leaveSpeed: number;
+    accel: number;
+  };
+  /** ([D294]) The alarm flare a guard fires. Distances in world units. */
+  flare: {
+    /** It gets the flare out for someone it sees this close: near enough for a rifle to stop it. */
+    spotRange: number;
+    /** From then to the shot: the time you have. */
+    drawSeconds: number;
+    /** How far it flies at most, how long it takes to get up there, and burns (rise included). */
+    range: number;
+    riseSeconds: number;
+    burnSeconds: number;
+    /** It goes out over this long. */
+    fadeSeconds: number;
+    lightRadius: number;
+    /** Added to how visible anyone under it is, at full light. */
+    visibilityBonus: number;
+    /** Everyone of its side this close gets this much heat (`senses.heat.wake` wakes them). */
+    wakeRadius: number;
+    wakeHeat: number;
+  };
   vision: {
     /** Off: everyone sees all round, and there is no fog of war. */
     enabled: boolean;
@@ -1139,6 +1201,10 @@ export interface Tuning {
       burstSeconds: number;
       pauseSeconds: number;
     };
+    /**
+     * ([D300]) A Mortar shells what anyone on its side has seen this recently.
+     */
+    spotterSeconds: number;
     /**
      * (PHASE16) Many weaker enemies ([D136]): enemy soldiers' max HP × this, and the damage
      * they deal to ours × `enemyDamageScale`. Turrets and mines are unchanged.
@@ -2165,6 +2231,24 @@ export const DEFAULT_TUNING: Tuning = {
     fragmentRange: 110, // TUNE
     fragmentDamage: 15, // TUNE
   },
+  heavyGuns: {
+    mg: {
+      range: 1.4, // TUNE: Omaha's boats are 31 m from the nearest pillbox
+      sight: meters(62), // TUNE: past the boats, with the stakes and tank traps in between
+      sprayDegrees: 3.5, // TUNE: ±2 m at the boats
+      sprayWaveSeconds: 1.1, // TUNE
+      searchSeconds: 15, // TUNE
+      hideDistance: meters(1.8), // TUNE
+      nearSight: meters(12), // TUNE
+      searchRadius: meters(2), // TUNE
+    },
+    mortar: {
+      minRange: meters(35), // TUNE: the boats are in reach, the trenches aren't, unless it's far off
+      maxRange: meters(51), // TUNE
+      spread: 0.1, // TUNE: ±4 m at the boats: near misses, now and then a hit
+      distanceSpread: 0.12, // TUNE
+    },
+  },
   medic: {
     auraRadius: meters(4), // TUNE
     regenMultiplier: 4, // TUNE [D185]
@@ -2237,6 +2321,34 @@ export const DEFAULT_TUNING: Tuning = {
     fragments: 20, // TUNE [D71]: many …
     fragmentRange: 240, // TUNE [D71]: … reaching a lot further …
     fragmentDamage: 18, // TUNE [D71]: … a little damage each, 0 % pierce
+  },
+  retreat: {
+    exitRadius: meters(2.5), // TUNE
+    vehicleExitRadius: meters(5), // TUNE
+    giveUpSeconds: 100, // TUNE: a tank takes over a minute to get out
+    unseenDistance: meters(20), // TUNE
+  },
+  boat: {
+    length: meters(12), // TUNE
+    beam: meters(3.4), // TUNE
+    hp: 110, // TUNE: a rocket and a half (one does 72 to its side, 84 to its bow); 44 rifle shots
+    armor: { front: 0.8, side: 0.9, rear: 0.8, frontArc: 60, rearArc: 60 }, // TUNE
+    stops: 0.6, // TUNE
+    speed: meters(1), // TUNE
+    leaveSpeed: meters(5), // TUNE
+    accel: meters(1.5), // TUNE
+  },
+  flare: {
+    spotRange: meters(12), // TUNE: a rifle reaches 11.8 m
+    drawSeconds: 2.2, // TUNE
+    range: meters(25), // TUNE
+    riseSeconds: 0.7, // TUNE
+    burnSeconds: 9, // TUNE
+    fadeSeconds: 1.5, // TUNE
+    lightRadius: meters(10), // TUNE
+    visibilityBonus: 0.5, // TUNE
+    wakeRadius: meters(60), // TUNE
+    wakeHeat: 0.5, // TUNE: over `heat.wake`, under `heat.investigate`
   },
   vision: {
     enabled: true,
@@ -2325,7 +2437,13 @@ export const DEFAULT_TUNING: Tuning = {
     distanceAimError: 0.02, // TUNE [D132], [D137]: ±1.1° more at 500 units
     burstSeconds: 1.5, // TUNE [D132]
     burstPauseSeconds: 0.4, // TUNE [D137]
-    zone: { sweepDegrees: 70, sweepSeconds: 5, burstSeconds: 1.6, pauseSeconds: 0.5 }, // TUNE [D256]
+    zone: {
+      sweepDegrees: 70, // TUNE [D256]
+      sweepSeconds: 5, // TUNE
+      burstSeconds: 1.6, // TUNE
+      pauseSeconds: 0.5, // TUNE
+    },
+    spotterSeconds: 3, // TUNE [D300]
     enemyHpScale: 1, // TUNE [D136], [D137]: full strength again
     enemyDamageScale: 1, // TUNE [D136], [D137]
     numbersRadius: 450, // TUNE [D137]

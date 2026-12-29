@@ -84,6 +84,8 @@ export interface HudModel {
   /** (PHASE17) Enemy soldiers left, or null on a map without any ([D140]). */
   enemiesLeft: number | null;
   missionComplete: boolean;
+  /** ([D296]) What help is on its way and when, or null. */
+  countdown: { text: string; time: string; paused: boolean } | null;
   /** (PHASE11) "$120", or null with the economy off / no driver. */
   money: string | null;
   moneyRate?: string;
@@ -150,6 +152,14 @@ export function buildHudModel(
     flags: withDestroyIcons(flagIcons(view.capturePoints), view),
     enemiesLeft: enemiesLeft(view),
     missionComplete: complete,
+    countdown: view.countdown
+      ? {
+          text: strDynamic(view.countdown.key),
+          // Rounded up, so that 0:00 is the moment they come.
+          time: formatBattleTime(Math.ceil(view.countdown.ticks / 60) * 60),
+          paused: view.countdown.paused,
+        }
+      : null,
     money: money ? formatMoney(money.balance) : null,
     ...(money
       ? {

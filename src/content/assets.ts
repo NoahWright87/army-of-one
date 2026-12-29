@@ -282,6 +282,14 @@ export const IMAGE_ASSETS = {
     'Landing craft used for beach reinforcements.',
     'Directly overhead painted landing craft with an open well and a bow ramp.',
   ),
+  gunboat: img(
+    'gunboat',
+    528,
+    150,
+    'German gunboat on the canal, its crew drawn on top ([D295]).',
+    `${TOPDOWN}. Small armed German river patrol boat of 1944 seen from straight above, bow to the right: narrow grey steel hull, pointed bow, blunt stern, raised armored sides round an open flat deck, a small engine hatch near the stern, nobody aboard, no guns, no flag and no markings. 528×150, transparent.`,
+    300,
+  ),
   arrival_glider: img(
     'arrival_glider',
     300,

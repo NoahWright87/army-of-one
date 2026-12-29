@@ -4,7 +4,7 @@
  * scene that draws a battle (game, arena, replay) gets chatter.
  */
 import type Phaser from 'phaser';
-import { str } from '../../content/strings';
+import { str, strDynamic } from '../../content/strings';
 import { EMOTE_COUNTDOWN_BEAT_SECONDS } from '../../content/tuning';
 import { secondsToTicks, type Tick } from '../../sim/core/time';
 import { fillVars, identityVars, soldierIdentity } from '../../content/soldier-names';
@@ -20,6 +20,9 @@ export function identityOf(s: Pick<SoldierView, 'id' | 'roleId'>) {
   return soldierIdentity(s.id, s.roleId ?? 'rifleman');
 }
 
+/** Words over a thing ([D292]) rather than a soldier: friendly amber. */
+const THING_COLOR = '#ffe2a0'; // TUNE
+
 const COUNTDOWN = ['emote.three', 'emote.two', 'emote.one', 'emote.go'] as const;
 const BEAT_TICKS = secondsToTicks(EMOTE_COUNTDOWN_BEAT_SECONDS);
 
@@ -28,6 +31,9 @@ export class WorldSpeech {
   readonly director: BarkDirector;
   enabled = true;
   private readonly countdowns = new Map<string, { start: Tick; beat: number }>();
+
+  /** Where the things that spoke are, by speaker id. */
+  private readonly things = new Map<string, { x: number; y: number }>();
 
   constructor(scene: Phaser.Scene, tuning: WorldTextTuning = DEFAULT_WORLD_TEXT) {
     this.layer = new SpeechLayer(scene, tuning);
@@ -39,16 +45,33 @@ export class WorldSpeech {
     this.director.tuning = t.barks;
   }
 
-  /** Once per sim step. */
+  /** Once per sim step. `quiet`: time is flying past, so nothing on the map speaks. */
   onStep(
     view: WorldView,
     liveId: string | null,
     aim: { x: number; y: number } | null,
     nowMs: number,
+    quiet = false,
   ): void {
     if (this.enabled && view.events.length) this.barkOnStep(view, liveId, aim, nowMs);
 
     for (const e of view.events) {
+      // Not chatter: it says what's coming, so the chatter switch doesn't hide it.
+      if (e.kind === 'said' && !quiet) {
+        this.things.set(e.id, { x: e.x, y: e.y });
+        this.layer.say(e.id, strDynamic(e.key), { color: THING_COLOR, keepOnScreen: true });
+      }
+      // ([D294]) Your cue to stop the guard with the flare: shown even when it's off the screen.
+      if (e.kind === 'flareDrawn' && !quiet) {
+        const guard = view.soldiers.find((s) => s.id === e.by);
+        if (guard) {
+          this.things.set(`flare:${e.by}`, { x: guard.x, y: guard.y });
+          this.layer.say(`flare:${e.by}`, str('say.flareGun'), {
+            color: THING_COLOR,
+            keepOnScreen: true,
+          });
+        }
+      }
       if (e.kind !== 'emote') continue;
       if (e.emote === 'countdown') {
         this.countdowns.set(e.by, { start: e.tick, beat: -1 });
@@ -108,7 +131,7 @@ export class WorldSpeech {
   }
 
   render(nowMs: number, posOf: (id: string) => { x: number; y: number } | null): void {
-    this.layer.update(nowMs, posOf);
+    this.layer.update(nowMs, (id) => this.things.get(id) ?? posOf(id));
   }
 
   destroy(): void {

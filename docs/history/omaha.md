@@ -34,7 +34,7 @@ Division and the Rangers landed. Up the screen is inland (south), so right is we
   | Height of the bluff | 30–50 m | flat: rock faces stand for the steep places |
   | Beach to Vierville | 500–1,000 m | 130 m |
 
-  A machine gun here reaches about 26 m, so the sand is as deep as the pillboxes can cover.
+  A machine gun here reaches about 26 m; the pillboxes' heavy ones just reach the boats ([D299]).
 - **Both 88s are on one map.** The second was at the far end, about 6 km east. That there were two, and
   where, is the usual account but not checked against a source here: the Army's book only says eight
   concrete bunkers held guns of 75 to 88 mm. The pillbox in the briefing's photo is the one at Vierville.

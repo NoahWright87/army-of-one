@@ -516,6 +516,14 @@ const defs = {
     plays: 'halfWall',
     brief: 'Burnt-out wooden landing craft on the sand, steel ramp down at the top edge.',
   },
+  field_radio: {
+    label: 'Radio',
+    where: 'battlefield',
+    size: [4, 2.5],
+    plays: 'furniture',
+    brief:
+      'Field radio on a folding table from above: grey-green metal set, headphones, cable, no emblems.',
+  },
   bridge_girder: {
     label: 'Girder',
     where: 'battlefield',

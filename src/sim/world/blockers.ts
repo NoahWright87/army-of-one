@@ -51,7 +51,7 @@ export function dynamicBlockers(world: World): Blocker[] {
   }
   // (PHASE12-b) Destroyed vehicles leave wrecks that block movement and shots ([D67]).
   for (const s of st.soldiers) {
-    if (s.alive || !s.drive) continue;
+    if (s.alive || !s.drive || s.gone) continue;
     const d = driveOf(tuning, s.roleId);
     if (d)
       out.push({
