@@ -3007,6 +3007,14 @@ export const CAMPAIGN_AUTOPILOT = {
   musterRadius: meters(10),
   musterQuietSeconds: 2,
   musterSlackSeconds: 8,
+  // Not in a friend's footsteps: within `crowdRadius` of where one is about to walk, a route costs up
+  // to this much more per metre (looking `crowdRouteSeconds` ahead), and a place to fight from is
+  // worth up to this share less (`crowdSeconds` ahead).
+  crowdRadius: meters(3),
+  crowdRouteSeconds: 20,
+  crowdRouteCost: 1,
+  crowdSeconds: 5,
+  crowdOpportunity: 0.6,
   approachThreatMargin: 1,
   // TUNE: a player has reinforcements and can take more risks than a finite enemy squad.
   fallbackHp: 0.25,

@@ -98,7 +98,8 @@ head start for one that can still save a friend; `fitToResume` weighs health aga
 `casualtiesOf` reads from the tape who dies where and to whom, and the driver goes there first. A stepped-out
 soldier is frozen (it can't fight or be hurt), so a group waiting for company (`Muster`) only works if its
 members step out at about the same battle time: the next deployment is someone who can be there about then.
-The odds count every foe seen in the last few seconds; a soldier can do it again only `musterAgainSeconds`
+`ally-plans.ts` reads the forecast behind the player's dotted lines (`crowd*` knobs): it helps on open maps and
+changes little in narrow lanes (Breach). The odds count every foe seen in the last few seconds; a soldier can do it again only `musterAgainSeconds`
 of battle later. Stepping out ends the battle for everyone in it, so it's off with teammates or in co-op. A resume that dies
 at once for nothing, or never starts because history shifted, isn't tried again for a few deployments
 (`stalledResumeCooldown`). The other step-out is the watchdog: 22 s without progress (being shot at counts as progress).

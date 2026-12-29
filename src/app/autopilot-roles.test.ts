@@ -6,7 +6,7 @@ import { baseRole, roleDef, rosterOf } from '../content/roles';
 import { CAMPAIGN_AUTOPILOT, DEFAULT_TUNING } from '../content/tuning';
 import type { SoldierPerformance } from '../sim/tape/soldier-performance';
 import { arena } from '../sim/__tests__/helpers';
-import { openGround } from './autopilot-roles';
+import { heavyTargets, isForHeavy, openGround } from './autopilot-roles';
 import { chooseAutopilotRole } from './campaign-autopilot';
 
 const life = (id: string, role: RoleId): SoldierPerformance => ({
@@ -65,4 +65,52 @@ it('tells open fields from close quarters', () => {
   ];
   expect(openGround(arena({ squads, walls: [] }), cap)).toBeGreaterThan(cap * 0.9);
   expect(openGround(arena({ squads, walls: room }), cap)).toBeLessThan(cap / 3);
+});
+
+it('sends demolitions only when something needs blowing up', () => {
+  const none = { viewAt: () => null };
+  const guard = (role?: 'tank') => ({
+    squads: [
+      {
+        id: 'q',
+        order: { kind: 'guard' as const },
+        members: [{ position: { x: 500, y: 500 }, ...(role ? { role } : {}) }],
+      },
+    ],
+  });
+  expect(heavyTargets(arena(guard()), none, 0)).toBe(false);
+  expect(heavyTargets(arena(guard('tank')), none, 0)).toBe(true);
+  // On tape: a tank that only turns up later counts, one that's already dead doesn't.
+  const tank = (alive: (t: number) => boolean) => ({
+    viewAt: (t: number) =>
+      t > 600
+        ? null
+        : ({
+            soldiers: [{ role: 'enemy', roleId: 'tank', alive: alive(t) }],
+            turrets: [],
+            objectives: [],
+          } as never),
+  });
+  expect(
+    heavyTargets(
+      arena(guard()),
+      tank((t) => t >= 300),
+      0,
+    ),
+  ).toBe(true);
+  expect(
+    heavyTargets(
+      arena(guard('tank')),
+      tank((t) => t < 300),
+      360,
+    ),
+  ).toBe(false);
+
+  const roles = rosterOf(defaultLoadouts());
+  const picks = (heavy: boolean) =>
+    Array.from({ length: 200 }, (_, i) =>
+      chooseAutopilotRole(`h${i}`, () => true, [], 1000, undefined, roles, undefined, [], heavy),
+    );
+  expect(picks(false).some(isForHeavy)).toBe(false);
+  expect(picks(true).some(isForHeavy)).toBe(true);
 });

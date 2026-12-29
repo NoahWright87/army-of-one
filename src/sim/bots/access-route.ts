@@ -18,8 +18,14 @@ export interface AccessRoute {
 }
 
 /** Work out whether to take a direct route or detour through an accessible closed gate's lever. */
-export function accessRoute(world: World, soldier: SoldierState, goal: Vec2): AccessRoute {
-  const options = { vehicle: !!soldier.drive };
+export function accessRoute(
+  world: World,
+  soldier: SoldierState,
+  goal: Vec2,
+  /** What a place costs on top of the walk (× the distance). */
+  extra?: (p: Vec2) => number,
+): AccessRoute {
+  const options = { vehicle: !!soldier.drive, ...(extra ? { extra } : {}) };
   const direct = findPath(world, soldier, goal, options);
   let best: AccessRoute = { path: direct, destination: goal };
   let cost = direct ? pathLength(direct) : Infinity;
@@ -54,6 +60,7 @@ export function attackRoute(
   world: World,
   soldier: SoldierState,
   target: { id: string; position: Vec2 },
+  extra?: (p: Vec2) => number,
 ): AccessRoute {
   const limits = world.tuning.autopilot ?? CAMPAIGN_AUTOPILOT;
   const range = pilotWeaponRange(world, soldier);
@@ -76,10 +83,10 @@ export function attackRoute(
   }
   candidates.sort((a, b) => distance(soldier, a) - distance(soldier, b));
   for (const candidate of candidates) {
-    const route = accessRoute(world, soldier, candidate);
+    const route = accessRoute(world, soldier, candidate, extra);
     if (route.path) return route;
   }
-  return accessRoute(world, soldier, target.position);
+  return accessRoute(world, soldier, target.position, extra);
 }
 
 /** The ordinary interact input activates the nearest lever. Never accidentally close one. */

@@ -1826,7 +1826,7 @@ function steerClearOfFire(
   return { move: { x: 0, y: 0 }, run: false };
 }
 
-function clearLane(world: World, from: Vec2, to: Vec2, weapon: 'rocket' | 'shell'): boolean {
+export function clearLane(world: World, from: Vec2, to: Vec2, weapon: 'rocket' | 'shell'): boolean {
   const d = distance(from, to);
   if (d === 0) return true;
   const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d };

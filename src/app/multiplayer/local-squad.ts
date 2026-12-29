@@ -12,7 +12,8 @@ import {
   canArriveAt,
   chooseAutopilotRole,
 } from '../campaign-autopilot';
-import { rolesSent } from '../autopilot-roles';
+import { AllyPlans } from '../ally-plans';
+import { heavyTargets, rolesSent } from '../autopilot-roles';
 import { casualtiesOf, fitAtEnd, fitToResume } from '../autopilot-teamwork';
 import type { GameController } from '../game';
 import type { PartyDeployment } from './battle';
@@ -102,7 +103,11 @@ export class LocalAutopilotSquad {
     const pending =
       primary.mode === 'new' ? [{ tick, roleId: primary.roleId ?? DEFAULT_ROLE }] : [];
     const casualties = casualtiesOf(controller.tape, controller.mission.lanes);
-    for (const pilot of this.pilots) pilot.casualties = casualties;
+    const plans = new AllyPlans(controller.mission.soldiers, controller.mission.lanes);
+    for (const pilot of this.pilots) {
+      pilot.casualties = casualties;
+      pilot.plans = plans;
+    }
     for (const [index, pilot] of this.pilots.entries()) {
       if (pilot.stopped) continue;
       const resume = resumes.shift();
@@ -123,6 +128,7 @@ export class LocalAutopilotSquad {
           this.map.roles,
           { map: this.map, tuning: controller.tuning },
           rolesSent([...controller.mission.soldiers, ...pending]),
+          heavyTargets(this.map, controller.tape, entryTick),
         );
         live = {
           mode: 'new',
@@ -264,6 +270,7 @@ export class LocalAutopilotSquad {
             this.map.roles,
             { map: this.map, tuning: world.tuning },
             rolesSent([...history.soldiers, ...purchases.values()]),
+            heavyTargets(this.map, controller.tape, spawn.entryTick),
           );
           live = {
             mode: 'new',

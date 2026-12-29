@@ -1030,6 +1030,21 @@ function sensedFoes(world: World, s: SoldierState): SoldierState[] {
 
 // ---------- picking a spot ----------
 
+/** Per soldier: the share of a place's opportunity lost there (0..1). */
+const spoiled = new WeakMap<World, Map<string, (p: Vec2) => number>>();
+
+/** ([D299]) An autopilot finds less opportunity where friends are about to walk. Null: none. */
+export function spoilOpportunity(
+  world: World,
+  id: string,
+  share: ((p: Vec2) => number) | null,
+): void {
+  let of = spoiled.get(world);
+  if (!of) spoiled.set(world, (of = new Map()));
+  if (share) of.set(id, share);
+  else of.delete(id);
+}
+
 export type SpotMode = 'fight' | 'safe';
 
 export interface SpotChoice {
@@ -1091,6 +1106,7 @@ export function bestSpot(
     );
   });
   const shields = allies.filter((o) => baseRole(o.roleId) === 'shield');
+  const spoil = spoiled.get(world)?.get(s.id);
   // Falling back means away: a safe spot must be farther from the nearest sensed foe than here.
   const known = sensedFoes(world, s);
   const nearestFoe = (p: Vec2) => {
@@ -1129,7 +1145,7 @@ export function bestSpot(
       )
         continue;
       if (i !== here && danger > courage) continue;
-      const o = f.opp[cls][i]! / f.peak;
+      const o = (f.opp[cls][i]! / f.peak) * (spoil ? 1 - spoil(p) : 1);
       let score =
         mode === 'fight' ? keen * o - caution * danger : -2 * danger + ft.safeOpportunity * o;
       score -= walkCost * (d / Math.max(1, R));

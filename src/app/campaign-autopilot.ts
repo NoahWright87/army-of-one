@@ -7,7 +7,7 @@ import {
   type Tuning,
 } from '../content/tuning';
 import type { RoleId, SoldierId, SpawnOption } from '../contracts/mission';
-import { coveredFrom, createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
+import { clearLane, coveredFrom, createWaypointDriver, findCoverSpot } from '../sim/ai/brain';
 import {
   accessRevision,
   accessRoute,
@@ -16,6 +16,7 @@ import {
   type AccessRoute,
 } from '../sim/bots/access-route';
 import { castRay } from '../sim/combat/shots';
+import { spoilOpportunity } from '../sim/ai/field';
 import { gearFor } from '../sim/ai/gear';
 import { canArriveAs } from '../sim/world/arrivals';
 import { buildRecharge, sandbagFits, sandbagRect } from '../sim/entities/sandbags';
@@ -45,7 +46,8 @@ import {
   type Muster,
   type ResumeOption,
 } from './autopilot-teamwork';
-import { openGround, rangeFit, rolesSent } from './autopilot-roles';
+import { AllyPlans } from './ally-plans';
+import { heavyTargets, isForHeavy, openGround, rangeFit, rolesSent } from './autopilot-roles';
 import type { WorldView } from '../sim/view';
 import type { MapDef } from '../sim/world/map';
 import { isSegmentWalkable } from '../sim/world/nav';
@@ -89,9 +91,13 @@ export function chooseAutopilotRole(
   ground?: { map: MapDef; tuning: Tuning },
   /** Classes already sent, oldest first: it doesn't send the same one over and over. */
   sent: readonly RoleId[] = [],
+  /** Something out there needs a rocket. */
+  heavy = true,
 ): RoleId {
   const roster = pickerRoster(roles);
-  const choices = (roster.length < ROLES.length ? roster : AUTOPILOT_ROLES).filter(affordable);
+  const payable = (roster.length < ROLES.length ? roster : AUTOPILOT_ROLES).filter(affordable);
+  const useful = payable.filter((role) => heavy || !isForHeavy(role));
+  const choices = useful.length ? useful : payable;
   const allies = rows.filter((row) => row.team === 'player');
   const impact = (row: SoldierPerformance) =>
     row.damageDone +
@@ -232,6 +238,8 @@ export class CampaignAutopilot {
   private lastResume?: { id: SoldierId; tick: number; saving: SoldierId[]; started?: true };
   /** Friends who die in the current truth, for this life to prevent. */
   casualties: readonly Casualty[] = [];
+  /** Where our recorded soldiers go from here. */
+  plans?: AllyPlans;
   private muster?: Muster;
   /** The last life ended by joining the muster, so it's still on. */
   private mustering = false;
@@ -268,6 +276,7 @@ export class CampaignAutopilot {
     this.mustering = false;
     const muster = this.muster;
     this.casualties = casualtiesOf(controller.tape, controller.mission.lanes);
+    this.plans = new AllyPlans(controller.mission.soldiers, controller.mission.lanes);
     const speed = controller.tuning.soldier.speed;
     const endOf = (o: ResumeOption) =>
       controller.tape.viewAt(o.resumeTick)?.soldiers.find((s) => s.id === o.soldierId);
@@ -356,6 +365,7 @@ export class CampaignAutopilot {
         this.map.roles,
         { map: this.map, tuning: controller.tuning },
         rolesSent(controller.mission.soldiers),
+        heavyTargets(this.map, controller.tape, option.entryTick),
       );
       this.newLives++;
       this.failedResumes = 0;
@@ -522,6 +532,7 @@ export class CampaignAutopilot {
     let contact = false;
     let saving: { friend: Casualty; post: Vec2 } | undefined;
     let nextSaveCheck = 0;
+    let nextPlanCheck = 0;
     /** Last tick there was shooting at it or near it. */
     let lastShots = -Infinity;
     /** Foes it saw lately, and when: a narrow view never holds a whole crowd at once. */
@@ -597,10 +608,12 @@ export class CampaignAutopilot {
       const revision = accessRevision(world);
       if (goal && (changed || revision !== topology || !route)) {
         topology = revision;
+        // Beside the way friends are about to take, not in their footsteps.
+        const extra = this.plans?.routeCost(world, liveId, soldier, goal.position, limits);
         route =
           goal.kind === 'target'
-            ? attackRoute(world, soldier, goal)
-            : accessRoute(world, soldier, goal.position);
+            ? attackRoute(world, soldier, goal, extra)
+            : accessRoute(world, soldier, goal.position, extra);
         const path = route.path;
         posts =
           path && !soldier.drive
@@ -782,6 +795,16 @@ export class CampaignAutopilot {
               ? limits.shieldLeadPace
               : limits.formationLeadPace
             : limits.infantryPace;
+      if (tick >= nextPlanCheck) {
+        nextPlanCheck = tick + secondsToTicks(world.tuning.ai.thinkSeconds);
+        const crowd = this.plans?.crowding(
+          world,
+          liveId,
+          secondsToTicks(limits.crowdSeconds),
+          limits.crowdRadius,
+        );
+        spoilOpportunity(world, liveId, crowd ? (p) => limits.crowdOpportunity * crowd(p) : null);
+      }
       const input = brain(world, soldier, waypoint, {
         ...(holding ? { face: (guarding && saving?.friend.killer) || goal.position } : {}),
         fallBack: !!fallback && !holding,
@@ -851,6 +874,11 @@ export class CampaignAutopilot {
         combat = { ...combat, fire: false, aim: input.aim, aimDistance: input.aimDistance };
       } else if (holding && !target && !soldier.stance && hasGear(soldier.roleId, 'sandbags')) {
         combat = this.digIn(world, soldier, goal.position, combat);
+      }
+      // A rocket that would go off on cover or a wall on the way only hurts our own side.
+      const launcher = roleDef(soldier.roleId).weapon;
+      if (combat.fire && target && (launcher === 'rocket' || launcher === 'shell')) {
+        if (!clearLane(world, soldier, target, launcher)) combat = { ...combat, fire: false };
       }
       const reach = combat.aimDistance ?? limits.idleAimDistance;
       idlePointer = {

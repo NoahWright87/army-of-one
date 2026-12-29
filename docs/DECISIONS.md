@@ -1523,6 +1523,10 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - A Shield closes in: up close it blocks more and its pistol reaches. A medkit doesn't stop it from leading.
   - Classes: not the same one over and over (each of the last four lives counts against its class), and
     short guns are picked less on open ground.
+  - Demolitions only when there's something to blow up: an enemy vehicle, a turret or an objective to destroy
+    (from then on in the battle, as far as it has been seen). No rocket when cover or a wall is in its way.
+  - Not in a friend's footsteps: where friends are about to walk (the player's dotted lines) a route costs
+    more and a place to fight from is worth less.
   - Living long is never a reason to step out. With every flag taken and the battle still on, it defends them.
   - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
     to cover, reload and start healing before moving on.
