@@ -223,11 +223,9 @@ describe('course director', () => {
     expect(d.respawnHint(options)).toMatchObject({ role: support });
     const s3 = { id: 'S3', x: 500, y: 50, alive: true, hp: 1, maxHp: 1, roleId: support };
     d.startLife('S3', view(500, { soldiers: [s3] } as never), 4);
-    // The one who died was saved: pick them up again (once).
+    // Someone lost was saved, maybe rooms ago: no word from Sarge about them, so still the newest flag.
     const saved = [...options, { kind: 'resume', soldierId: 'S1' } as unknown as SpawnOption];
-    expect(d.respawnHint(saved)).toMatchObject({ kind: 'resume', soldierId: 'S1' });
-    d.followed(d.respawnHint(saved)!);
-    expect(d.respawnHint(saved)).toMatchObject({ kind: 'spawn' });
+    expect(d.respawnHint(saved)).toMatchObject({ kind: 'spawn', spawnPointId: 'spawn-flag-yard' });
   });
 });
 
@@ -321,6 +319,17 @@ describe('course director: two soldiers, one plan (the side door)', () => {
     expect(pick(d, 'S1', 'S2')).toEqual(['S2', ['blast']]);
     d.startLife('S2', at([me('S2', 250, heavy, { steady: true })], true), 0);
     expect(pick(d, 'S2')).toEqual(['S2', ['blast']]); // stepped out of the gun: still the way
+  });
+
+  it('a sign on the floor is only for the class it was meant for', () => {
+    const step = cue('step', 'enter', { as: 'heavy', paint: 'stepOut', offer: 'infantry' });
+    const d = course([step]);
+    d.startLife('S1', at([me('S1', 50, heavy)]), 0);
+    expect([d.painted(step), d.stepOutNow]).toEqual([true, true]);
+    const shield = me('S2', 50, kitId(startLoadout('support')));
+    d.startLife('S2', at([shield]), 2);
+    d.step(at([shield]), 3);
+    expect([d.painted(step), d.stepOutNow]).toEqual([false, false]);
   });
 
   it('tells a Heavy at the lever nothing about fetching a Heavy', () => {

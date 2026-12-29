@@ -115,8 +115,9 @@ export class CourseDirector {
     return this.reached.has(c.id) && !this.over.has(c.id);
   }
 
-  /** Its controls on the floor: not `stepOut` for the class you already came back as. */
+  /** Its controls on the floor: if they're for your class, and not `stepOut` for the one you came back as. */
   painted(c: CourseCue): boolean {
+    if ((c.as && c.as !== this.liveClass) || (c.not && c.not === this.liveClass)) return false;
     return this.lit(c) && !(c.paint === 'stepOut' && c.offer && c.offer === this.liveClass);
   }
 
@@ -415,15 +416,6 @@ export class CourseDirector {
     this.pointed ??= this.saved();
     if (this.pointed && this.resumable.includes(this.pointed.soldierId))
       return { kind: 'resume', soldierId: this.pointed.soldierId, text: 'bt.coach.resume' };
-    // Someone who died and has since been saved (not one you stepped out of).
-    if (!this.offered) {
-      const saved = options.find(
-        (o) =>
-          o.kind === 'resume' && this.diedIds.has(o.soldierId) && !this.resumed.has(o.soldierId),
-      );
-      if (saved?.kind === 'resume')
-        return { kind: 'resume', soldierId: saved.soldierId, text: 'bt.coach.resume' };
-    }
     const newest = [...this.flags]
       .reverse()
       .map((f) => this.map.spawnPoints.find((s) => s.capturePointId === f))

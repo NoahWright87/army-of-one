@@ -657,7 +657,7 @@
       ],
       "id": "cue-6",
       "priority": 0,
-      "until": "gate-6",
+      "until": "guns-open",
       "as": "heavy"
     },
     { "kind": "roof", "rect": [26, 32.5, 15.5, 2.5], "id": "mg-nest-roof", "priority": 0 },
@@ -2462,7 +2462,8 @@
       "say": ["Close quarters is a [red]messy[/] business."],
       "until": "gate-5",
       "offer": "support",
-      "to": 1
+      "to": 1,
+      "not": "support"
     },
     {
       "id": "house-back-1",
@@ -2472,7 +2473,8 @@
       "rect": [6, 21, 19, 7],
       "say": ["Send in a [gold]shield[/]. [p=200]It soaks up what's waiting behind the door."],
       "until": "gate-5",
-      "to": 1
+      "to": 1,
+      "not": "support"
     },
     {
       "id": "house-die-2",
@@ -2483,8 +2485,8 @@
       "say": ["You found 'em. [p=200]Good. [p=200]Now they're [gold]busy[/]."],
       "until": "gate-5",
       "offer": "engineer",
-      "from": 2,
-      "to": 2
+      "to": 1,
+      "as": "support"
     },
     {
       "id": "house-back-2",
@@ -2494,8 +2496,8 @@
       "rect": [6, 21, 19, 7],
       "say": ["Now follow yourself in with a [big]SHOTGUN![/]"],
       "until": "gate-5",
-      "from": 2,
-      "to": 2
+      "to": 1,
+      "as": "support"
     },
     {
       "id": "house-die-3",
@@ -2647,7 +2649,8 @@
         "That [red]bunker[/] ain't gonna knock itself down!"
       ],
       "seconds": 9,
-      "until": "bunker"
+      "until": "bunker",
+      "not": "demolitions"
     },
     {
       "id": "bunker-shoot",
@@ -3470,7 +3473,7 @@
         "[big]Beautiful.[/] [p=200]Leave it right there.",
         "Now [gold]step out[/]. [p=200]Somebody else has to open that door."
       ],
-      "until": "gate-6",
+      "until": "guns-open",
       "offer": "infantry",
       "paint": "stepOut",
       "as": "heavy"

@@ -119,3 +119,8 @@ it back, then it replaces the file above.
   or when the timeline redrew, and never lit before the first flag.
 - Back on the gun, you wait until the door opens at the time it did before: as long as the first soldier dawdled
   at the lever.
+- **Eleventh round (played through in a browser).** Without a `saved` cue the respawn view points at the newest flag: it
+  used to point at anyone lost and saved since, rooms back. A cue's floor sign shows only to the class it's for. In
+  the house, the shotgun lines follow a lost Shield, however many lives that took.
+- Known: Recon lying down a step short of the perch's wall shoots into it; nothing says to go in after the last two
+  machine gun crews; one good grenade skips the Molotov lesson; the friendly guard is still a placeholder disc.
