@@ -1482,6 +1482,7 @@ export const STRINGS = {
   'editor.cue.on.hurt': 'You get hurt here',
   'editor.cue.on.die': 'You die here',
   'editor.cue.on.respawn': 'Picking a spawn after this area',
+  'editor.cue.on.saved': 'Same, and someone lost was saved (or that class can be resumed)',
   'editor.cue.on.event': 'Something happens',
   'editor.cue.on.spray': 'You fire without bracing',
   'editor.cue.on.shoot': 'You fire at all (he gets angrier line by line)',

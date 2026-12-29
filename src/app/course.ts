@@ -37,6 +37,12 @@ export class CourseDirector {
   private alive = false;
   private readonly diedIds = new Set<string>();
   private readonly resumed = new Set<string>();
+  /** What each of your soldiers is. */
+  private readonly classes = new Map<string, ClassId>();
+  /** Who can be picked up again, as the respawn view last heard. */
+  private resumable: readonly string[] = [];
+  /** The soldier a `saved` cue points at on this respawn view. */
+  private pointed: { cue: CourseCue; soldierId: string } | null = null;
   /** Cues whose area your soldier is (or, between lives, ended) in, and since when. */
   private inside = new Map<string, number>();
   private readonly sprayedAt = new Map<string, number>();
@@ -49,6 +55,7 @@ export class CourseDirector {
   private lastTalkMs = 0;
   /** Each squad's soldiers: enemies are numbered in map order. */
   private readonly squads = new Map<string, readonly string[]>();
+  private pointedSaid = false;
   private respawn: { spot: { x: number; y: number }; fresh: boolean } | null = null;
 
   constructor(
@@ -75,7 +82,9 @@ export class CourseDirector {
   /** "Play again": nothing said, nothing unlocked, and the first soldier is Infantry. */
   restart(): void {
     for (const s of [this.said, this.diedIds, this.resumed, this.reached, this.over]) s.clear();
-    for (const m of [this.turn, this.inside, this.sprayedAt]) m.clear();
+    for (const m of [this.turn, this.inside, this.sprayedAt, this.classes]) m.clear();
+    this.resumable = [];
+    this.pointed = null;
     this.flags.length = 0;
     this.offered = this.liveId = this.liveClass = this.standing = this.respawn = null;
     this.alive = false;
@@ -129,6 +138,7 @@ export class CourseDirector {
     this.standing = null;
     const role = view.soldiers.find((s) => s.id === liveId)?.roleId;
     this.liveClass = (role && parseKit(role)?.classId) || null;
+    if (this.liveClass) this.classes.set(liveId, this.liveClass);
     // Missed the new class? It's suggested again next time.
     if (role === this.offered) this.offered = null;
     return cutInOnce(this.walk(view, nowMs));
@@ -153,6 +163,7 @@ export class CourseDirector {
     if (died) {
       this.alive = false;
       for (const c of this.cues) {
+        if (c.on === 'saved' && this.inside.has(c.id)) this.due(c);
         if (c.on === 'die' && this.inside.has(c.id) && this.due(c)) out.push(...this.fire(c, true));
       }
       return cutInOnce(out);
@@ -184,7 +195,12 @@ export class CourseDirector {
       // Its turn hasn't come yet. (One that repeats counts your time in there all the same.)
       const early =
         !!c.of && !['event', 'stay', 'spray', 'shoot'].includes(c.on) && !this.done(view, c.of);
-      if (over || early || !inRect(c.rect, me) || (c.as && c.as !== this.liveClass)) {
+      if (
+        over ||
+        early ||
+        !inRect(c.rect, me) ||
+        (c.as && c.on !== 'saved' && c.as !== this.liveClass)
+      ) {
         this.inside.delete(c.id);
         continue;
       }
@@ -247,6 +263,23 @@ export class CourseDirector {
     const n = (this.turn.get(c.id) ?? 0) + 1;
     this.turn.set(c.id, n);
     return n >= (c.from ?? 1) && n <= (c.to ?? Infinity);
+  }
+
+  /** Someone a `saved` cue has a word about: each soldier once. */
+  private saved(): { cue: CourseCue; soldierId: string } | null {
+    for (const cue of this.cues) {
+      const n = this.turn.get(cue.id) ?? 0;
+      if (cue.on !== 'saved' || !this.inside.has(cue.id)) continue;
+      if (n < (cue.from ?? 0) || n > (cue.to ?? Infinity)) continue;
+      const soldierId = this.resumable.find(
+        (id) =>
+          id !== this.liveId &&
+          !this.resumed.has(id) &&
+          (cue.as ? this.classes.get(id) === cue.as : this.diedIds.has(id)),
+      );
+      if (soldierId) return { cue, soldierId };
+    }
+    return null;
   }
 
   private event(view: WorldView, id: string): BtSay[] {
@@ -314,6 +347,10 @@ export class CourseDirector {
   respawnHint(options: readonly SpawnOption[]): BtHint | null {
     if (!this.map.training) return null;
     if (this.liveId === null) return { kind: 'deploy', text: 'bt.coach.deploy' };
+    this.resumable = options.flatMap((o) => (o.kind === 'resume' ? [o.soldierId] : []));
+    this.pointed ??= this.saved();
+    if (this.pointed && this.resumable.includes(this.pointed.soldierId))
+      return { kind: 'resume', soldierId: this.pointed.soldierId, text: 'bt.coach.resume' };
     // Someone who died and has since been saved (not one you stepped out of).
     if (!this.offered) {
       const saved = options.find(
@@ -349,6 +386,9 @@ export class CourseDirector {
 
   leaveRespawn(): void {
     this.respawn = null;
+    if (this.pointed) this.resumed.add(this.pointed.soldierId);
+    this.pointed = null;
+    this.pointedSaid = false;
   }
 
   respawnGuide(): BtGuide | null {
@@ -357,8 +397,18 @@ export class CourseDirector {
   }
 
   respawnSays(): BtSay[] {
-    if (!this.respawn?.fresh) return [];
+    if (!this.respawn) return [];
+    const fresh = this.respawn.fresh;
     this.respawn.fresh = false;
+    const respawns = fresh ? this.respawnLines() : [];
+    // Someone to pick up again comes first, also when that turns out a moment later.
+    if (!this.pointed || this.pointedSaid) return respawns;
+    this.pointedSaid = true;
+    const [first, ...rest] = this.lines(this.pointed.cue);
+    return first ? [{ ...first, urgent: true }, ...rest] : [];
+  }
+
+  private respawnLines(): BtSay[] {
     return this.cues
       .filter((c) => c.on === 'respawn' && this.inside.has(c.id) && this.due(c))
       .flatMap((c) => this.lines(c));

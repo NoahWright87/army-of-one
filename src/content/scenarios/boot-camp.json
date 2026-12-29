@@ -98,7 +98,7 @@
       "kind": "rally",
       "group": "mg-1",
       "at": [29, 33.5],
-      "facing": 90
+      "facing": 270
     },
     {
       "priority": 0,
@@ -106,7 +106,7 @@
       "kind": "rally",
       "group": "mg-2",
       "at": [32, 33.5],
-      "facing": 90
+      "facing": 270
     },
     {
       "priority": 0,
@@ -114,7 +114,7 @@
       "kind": "rally",
       "group": "mg-3",
       "at": [35, 33.5],
-      "facing": 90
+      "facing": 270
     },
     { "priority": 0, "id": "flag-yard-2", "kind": "capture", "at": [74, 32] },
     {
@@ -447,7 +447,14 @@
       "id": "cover-26",
       "priority": 0
     },
-    { "id": "rally-1", "priority": 0, "kind": "rally", "at": [38, 33.5], "group": "mg-4" },
+    {
+      "id": "rally-1",
+      "priority": 0,
+      "kind": "rally",
+      "at": [38, 33.5],
+      "group": "mg-4",
+      "facing": 270
+    },
     { "id": "capture-2", "priority": 0, "kind": "capture", "at": [20.5, 30] },
     { "id": "lever-1", "priority": 0, "kind": "lever", "at": [7.5, 29.5], "target": "gate-3" },
     { "kind": "gate", "rect": [6, 28.25, 2, 0.5], "open": false, "id": "gate-3", "priority": 0 },
@@ -542,27 +549,37 @@
       "id": "cover-32",
       "priority": 0
     },
-    { "id": "rally-4", "priority": 0, "kind": "rally", "at": [10, 22], "group": "cqc-1" },
     {
-      "id": "rally-5",
+      "id": "rally-4",
       "priority": 0,
       "kind": "rally",
-      "at": [10, 27],
+      "at": [9.65, 22],
       "group": "cqc-1",
+      "facing": 180
+    },
+    {
+      "id": "rally-6",
+      "priority": 0,
+      "kind": "rally",
+      "at": [14.1, 23.4],
+      "group": "cqc-2",
+      "facing": 270
+    },
+    {
+      "id": "rally-10",
+      "priority": 0,
+      "kind": "rally",
+      "at": [19.2, 27.5],
+      "group": "cqc-3",
       "facing": 0
     },
-    { "id": "rally-6", "priority": 0, "kind": "rally", "at": [15, 24.5], "group": "cqc-2" },
-    { "id": "rally-7", "priority": 0, "kind": "rally", "at": [14.5, 22.5], "group": "cqc-2" },
-    { "id": "rally-8", "priority": 0, "kind": "rally", "at": [16.5, 22.5], "group": "cqc-2" },
-    { "id": "rally-10", "priority": 0, "kind": "rally", "at": [24, 27.5], "group": "cqc-3" },
-    { "id": "rally-12", "priority": 0, "kind": "rally", "at": [20, 27.5], "group": "cqc-3" },
     {
       "kind": "gate",
       "rect": [25.25, 22, 0.5, 2],
       "open": false,
       "id": "gate-5",
       "priority": 0,
-      "opens": { "when": "squads", "ids": ["cqc-1", "cqc-2", "cqc-3"] }
+      "opens": { "when": "squads", "ids": ["cqc-1", "cqc-2", "cqc-3", "cqc-4"] }
     },
     {
       "kind": "cover",
@@ -2480,7 +2497,9 @@
       "rect": [6, 21, 19, 7],
       "say": ["Closer every time!"],
       "until": "gate-5",
-      "from": 3
+      "from": 3,
+      "to": 3,
+      "offer": "infantry"
     },
     {
       "id": "house-back-3",
@@ -2488,9 +2507,12 @@
       "kind": "cue",
       "on": "respawn",
       "rect": [6, 21, 19, 7],
-      "say": ["Everybody goes in [gold]again[/]. [p=200]So bring [big]one more."],
+      "say": [
+        "Try [gold]Infantry[/] again. [p=200]Don't go in. [p=200]Throw something [big][red]nasty[/] in."
+      ],
       "until": "gate-5",
-      "from": 3
+      "from": 3,
+      "to": 3
     },
     {
       "id": "house-done",
@@ -3232,7 +3254,7 @@
       "on": "enter",
       "rect": [13, 29, 9, 2],
       "say": ["Quiet: [p=200]get in that [green]bush[/] and look through the [gold]slit[/]."],
-      "until": "cqc-2",
+      "until": ["cqc-2", "cqc-4"],
       "paint": "swap",
       "as": "recon"
     },
@@ -3246,7 +3268,7 @@
         "Shh. [p=200]They can't see you in there. [p=200]Have a look.",
         "Now swap to your [gold]pistol[/]. [p=200]It's [gold]silenced[/]."
       ],
-      "until": "cqc-2",
+      "until": ["cqc-2", "cqc-4"],
       "as": "recon"
     },
     {
@@ -3273,7 +3295,7 @@
         "Nobody heard a thing. [p=200]I'm almost [gold]proud[/].",
         "There's more further in. [p=200]You won't reach them from [gold]here[/]."
       ],
-      "of": "cqc-2",
+      "of": ["cqc-2", "cqc-4"],
       "until": "gate-3"
     },
     {
@@ -3286,7 +3308,7 @@
         "Loud it is. [p=200][gold]Step out[/], and come back with a [gold]shield[/].",
         "The [gold]lever[/] at the west end opens the door."
       ],
-      "of": ["cqc-2", "capture-2"],
+      "of": ["cqc-2", "capture-2", "cqc-4"],
       "until": "gate-3",
       "offer": "support"
     },
@@ -3301,6 +3323,97 @@
       "offer": "support",
       "paint": "stepOut",
       "as": "recon"
+    },
+    {
+      "id": "rally-7",
+      "kind": "rally",
+      "at": [16.2, 26.2],
+      "group": "cqc-4",
+      "facing": 180,
+      "priority": 0
+    },
+    {
+      "id": "house-saved",
+      "priority": 0,
+      "kind": "cue",
+      "on": "saved",
+      "rect": [6, 21, 19, 7],
+      "say": [
+        "Well, look at that. [p=200]One of the people you lost [green]made it![/]",
+        "Jump [gold]back in[/] as them, and pick up where they left off."
+      ],
+      "until": "gate-5",
+      "from": 2
+    },
+    {
+      "id": "house-recon",
+      "priority": 0,
+      "kind": "cue",
+      "on": "saved",
+      "rect": [6, 21, 19, 7],
+      "say": [
+        "Your [gold]Recon[/] is still out there. [p=200]Jump [gold]back in[/].",
+        "There's a [gold]window[/] inside the door. [p=200]Shoot down the hall from there."
+      ],
+      "until": "gate-5",
+      "as": "recon",
+      "from": 3
+    },
+    {
+      "id": "house-window-go",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [6, 29, 19, 2],
+      "say": ["Door's open, Recon. [p=200]Move up to the [gold]window[/] inside."],
+      "seconds": 5,
+      "of": "gate-3",
+      "until": "gate-5",
+      "as": "recon"
+    },
+    {
+      "id": "house-window",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [6, 26.4, 2.2, 1.6],
+      "say": ["That [gold]window.[/] [p=200]Rest your rifle on it, and look [gold]east[/]."],
+      "until": "gate-5",
+      "as": "recon"
+    },
+    {
+      "id": "house-toss",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [6, 27.2, 2, 3.8],
+      "say": [
+        "Hold it. [p=200][gold]Grenade[/] or [red]Molotov[/] round the corner first. [p=200][big]Then[/] go in."
+      ],
+      "until": "gate-5",
+      "of": "gate-3",
+      "paint": "grenade",
+      "as": "infantry"
+    },
+    {
+      "id": "house-die-4",
+      "priority": 0,
+      "kind": "cue",
+      "on": "die",
+      "rect": [6, 21, 19, 7],
+      "say": ["That's one less bullet for the next one."],
+      "until": "gate-5",
+      "from": 4
+    },
+    {
+      "id": "house-back-4",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [6, 21, 19, 7],
+      "say": ["Everybody goes in [gold]again[/]. [p=200]So bring [big]one more."],
+      "until": "gate-5",
+      "from": 4
     }
   ],
   "groups": [
@@ -3337,24 +3450,26 @@
         { "role": "gunner", "priority": 1 },
         { "role": "rifleman", "priority": 2 }
       ],
-      "fireZone": [26, 21.5, 15, 13.5]
+      "fireZone": [26, 21.5, 15, 13.5],
+      "hold": true
     },
-    { "id": "cqc-1", "units": [{ "role": "rifleman", "priority": 1 }], "noGrenades": true },
+    {
+      "id": "cqc-1",
+      "units": [{ "role": "rifleman", "priority": 1 }],
+      "noGrenades": true,
+      "hold": true
+    },
     {
       "id": "cqc-2",
-      "units": [
-        { "role": "rifleman", "priority": 1 },
-        { "role": "rifleman", "priority": 1 }
-      ],
-      "noGrenades": true
+      "units": [{ "role": "rifleman", "priority": 1 }],
+      "noGrenades": true,
+      "hold": true
     },
     {
       "id": "cqc-3",
-      "units": [
-        { "role": "rifleman", "priority": 1 },
-        { "role": "rifleman", "priority": 1 }
-      ],
-      "noGrenades": true
+      "units": [{ "role": "rifleman", "priority": 1 }],
+      "noGrenades": true,
+      "hold": true
     },
     {
       "id": "truck-loop",
@@ -3449,6 +3564,12 @@
         { "role": "rifleman", "priority": 0 }
       ],
       "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
+    },
+    {
+      "id": "cqc-4",
+      "units": [{ "role": "rifleman", "priority": 1 }],
+      "hold": true,
+      "noGrenades": true
     }
   ]
 }

@@ -204,7 +204,8 @@ export interface CourseCue {
   /**
    * enter: you walk in; stay: you've been in there `seconds` (again and again, once `of` is done, if given); hurt: you're
    * wounded in there; die: you die in there; respawn: picking where to go back in after a life that
-   * ended in there; event: the flag, gate, target, cover or squad `of` is taken, opens, is destroyed or dies; spray: you
+   * ended in there; saved: the same, when a soldier you lost lives after all (`as`: when one of that
+   * class can be picked up again, lost or not): he points at them; event: the flag, gate, target, cover or squad `of` is taken, opens, is destroyed or dies; spray: you
    * fire without bracing in there (once `of` is done, if given), at most every `seconds`; shoot: the
    * same, however you fire. Both work through `say` as you keep at it, then stay on the later lines. throw: you throw something in there; empty:
    * your gun runs dry in there.
@@ -230,7 +231,7 @@ export interface CourseCue {
     'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'reload' | 'swap' | 'stepOut';
   /** Shows this flag, gate or target through the fog, from when he gets to this until it's done. */
   light?: string;
-  /** `die` and `respawn`: only from this time it happens (counting from 1) up to that one. */
+  /** `die`, `respawn` and `saved` (which counts your deaths there): only from this time it happens (counting from 1) up to that one. */
   from?: number;
   to?: number;
   /** Only for a soldier of this class. */
@@ -239,7 +240,17 @@ export interface CourseCue {
   offer?: ClassId;
 }
 export type CueMoment =
-  'enter' | 'stay' | 'hurt' | 'die' | 'respawn' | 'event' | 'spray' | 'shoot' | 'throw' | 'empty';
+  | 'enter'
+  | 'stay'
+  | 'hurt'
+  | 'die'
+  | 'respawn'
+  | 'saved'
+  | 'event'
+  | 'spray'
+  | 'shoot'
+  | 'throw'
+  | 'empty';
 
 /**
  * (07-c) A piece of partial cover ([D32]): blocks movement like a wall, but only stops a share of

@@ -1122,7 +1122,7 @@ export class EditorView {
       box.append(
         this.optionalNumber('editor.cue.seconds', it.seconds, (seconds) => set({ seconds })),
       );
-    if (it.on === 'die' || it.on === 'respawn')
+    if (it.on === 'die' || it.on === 'respawn' || it.on === 'saved')
       box.append(
         this.optionalNumber('editor.cue.from', it.from, (from) => set({ from })),
         this.optionalNumber('editor.cue.to', it.to, (to) => set({ to })),

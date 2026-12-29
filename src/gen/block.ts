@@ -178,6 +178,7 @@ export const CUE_MOMENTS: readonly CueMoment[] = [
   'hurt',
   'die',
   'respawn',
+  'saved',
   'event',
   'spray',
   'shoot',

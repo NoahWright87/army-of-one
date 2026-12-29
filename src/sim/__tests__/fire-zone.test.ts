@@ -8,7 +8,7 @@ import { createWorld, spawnSoldier, step } from '../sim';
 import type { MapDef } from '../world/map';
 
 const ZONE = { x: 0, y: 800, w: 2000, h: 1600 };
-const map = (role: RoleId): MapDef => ({
+const map = (role: RoleId, facing = Math.PI / 2): MapDef => ({
   id: 'zone',
   nameKey: 'map.breach.name',
   width: 2000,
@@ -21,7 +21,7 @@ const map = (role: RoleId): MapDef => ({
   squads: [
     {
       id: 'guns',
-      members: [{ role, position: { x: 1000, y: 400 }, facing: Math.PI / 2 }],
+      members: [{ role, position: { x: 1000, y: 400 }, facing }],
       order: { kind: 'guard' },
       hold: true,
       fireZone: ZONE,
@@ -63,6 +63,19 @@ describe('fire zones', () => {
   it('mortars shell it too', () => {
     expect(watch('mortar', far).fired).toBeGreaterThanOrEqual(2);
   });
+
+  it.each(['gunner', 'mortar'] as const)(
+    'a %s placed looking away covers it all the same',
+    (role) => {
+      const w = createWorld(map(role, -Math.PI / 2), T);
+      spawnSoldier(w, 'a', { position: far });
+      let fired = 0;
+      for (let t = 0; t < 600; t++)
+        for (const e of step(w, new Map()))
+          if (e.kind === 'shotFired' || e.kind === 'grenadeThrown') fired++;
+      expect(fired).toBeGreaterThanOrEqual(2);
+    },
+  );
 
   it('nobody there: silence', () => {
     expect(watch('gunner', { x: 1000, y: 2500 }).fired).toBe(0);

@@ -1723,7 +1723,7 @@ async function startGame(): Promise<void> {
       // A pulsing outline on the control to use next (the class to pick, the spawn, DEPLOY).
       if (hint && !BT_COACH_IN_WORLD) stopPulse = pulseSteps(inWorldCoachSteps(hint, props));
     };
-    const hint = coaching?.respawnHint(props.options) ?? null;
+    let hint = coaching?.respawnHint(props.options) ?? null;
     void assetsReady
       .then(() => {
         if (!live) return;
@@ -1741,6 +1741,13 @@ async function startGame(): Promise<void> {
     return {
       update: (u) => {
         overlay.update(u);
+        // Someone turns out to have been saved: Sarge points at them instead.
+        const next = u.options && course ? course.respawnHint(u.options) : null;
+        if (next?.kind === 'resume' && hint?.kind !== 'resume' && controls) {
+          hint = next;
+          stopPulse?.();
+          stopPulse = pulseSteps(inWorldCoachSteps(next, props));
+        }
         if (party && controls && u.soldiers) startRespawnMinimap(controls);
       },
       destroy: () => {

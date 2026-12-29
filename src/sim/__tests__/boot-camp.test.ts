@@ -8,6 +8,7 @@ import { kitId, startLoadout } from '../../content/loadouts';
 import { BOOT_CAMP } from '../../content/scenarios';
 import type { ClassId } from '../../contracts/mission';
 import { damageSoldier } from '../combat/damage';
+import { hasLineOfSight } from '../combat/shots';
 import { carriesGear } from '../combat/weapons';
 import type { SoldierInput } from '../entities/soldier';
 import { getSoldier, type World } from '../sim';
@@ -157,7 +158,7 @@ describe('boot camp', () => {
   }, 60_000);
 
   it.each([
-    ['gate-5', ['cqc-1', 'cqc-2', 'cqc-3']],
+    ['gate-5', ['cqc-1', 'cqc-2', 'cqc-3', 'cqc-4']],
     ['door-trench', ['mg-1', 'mg-2', 'mg-3', 'mg-4']],
   ])('%s opens once the last of its soldiers is dead', (door, squads) => {
     const w = camp();
@@ -176,7 +177,7 @@ describe('boot camp', () => {
     const w = camp();
     w.tuning.ai.gear.riflemanFragShare = 1;
     const armed = (q: string) => squad(w, q).filter((s) => carriesGear(w, s, 'frag'));
-    for (const q of ['cqc-1', 'cqc-2', 'cqc-3']) {
+    for (const q of ['cqc-1', 'cqc-2', 'cqc-3', 'cqc-4']) {
       expect(squad(w, q).length, q).toBeGreaterThan(0);
       expect(armed(q), q).toEqual([]);
     }
@@ -202,6 +203,59 @@ describe('boot camp', () => {
     expect(guard!.alive).toBe(false);
     expect(heard.filter((e) => e.kind === 'shotFired' && e.by === id)).toHaveLength(2);
     expect(shots(heard)).toEqual([]);
+  });
+
+  it('a Recon echo still drops both guards when the next soldier comes in loud', () => {
+    const manual = { autoWeapon: false, autoStance: false, autoReload: false };
+    const guards = ['cqc-4', 'cqc-2'];
+    const recorded: SoldierInput[] = [];
+    const play = (loud: boolean) => {
+      const w = camp();
+      const id = join(w, 'recon', at(15, 29.3));
+      const friend = loud ? join(w, 'support', at(24, 30.3)) : null;
+      const deaths: string[] = [];
+      for (let t = 0; t < 60 * 15; t++) {
+        const me = getSoldier(w, id)!;
+        if (!loud) {
+          const mark = guards.flatMap((g) => squad(w, g))[0] ?? at(15, 20);
+          const fire = t > 60 && t % 60 < 4;
+          recorded.push(input(me, me, mark, { ...manual, swap: t === 5, fire }));
+        }
+        const inputs: Record<string, SoldierInput> = { [id]: recorded[t]! };
+        if (friend) {
+          const f = getSoldier(w, friend)!;
+          const run = { sprint: t < 200, fire: t > 120 && t % 40 < 4 };
+          inputs[friend] = input(f, at(10, 30.3), at(10, 20), { ...manual, ...run });
+        }
+        for (const e of run(w, 1, inputs))
+          if (e.kind === 'soldierDied') deaths.push(`${t} ${e.id}`);
+      }
+      expect(guards.flatMap((g) => squad(w, g))).toEqual([]);
+      return deaths;
+    };
+    expect(play(false)).toEqual(play(true));
+  });
+
+  it('the window inside the door looks down the hall at the last guard', () => {
+    const w = camp();
+    const id = join(w, 'recon', at(7.6, 27.5));
+    const [guard] = squad(w, 'cqc-3');
+    expect(hasLineOfSight(w, getSoldier(w, id)!, guard!, 'player')).toBe(true);
+  });
+
+  it('the machine guns rake the trench: safe-ish in it, deadly out of it', () => {
+    const stand = (y: number) => {
+      const w = camp();
+      const id = join(w, 'infantry', at(34, y));
+      const me = getSoldier(w, id)!;
+      const firing = new Set<string>();
+      for (const e of run(w, 60 * 6, { [id]: input(me, me, at(34, 33)) }))
+        if (e.kind === 'shotFired' && e.weapon === 'mg')
+          firing.add(getSoldier(w, e.by)!.spawnPointId!);
+      return { alive: getSoldier(w, id)!.alive, guns: firing.size };
+    };
+    expect(stand(23)).toEqual({ alive: true, guns: 4 });
+    expect(stand(26.8).alive).toBe(false);
   });
 
   it('a grenade thrown at a target behind the barriers goes over them and lands on it', () => {

@@ -102,3 +102,10 @@ it back, then it replaces the file above.
   fills the wall (1 tile deep) so nobody can stand in it, and `cqc-2`'s patrol stays off it: guards who walked right
   up to it found you in the bush. New floor sign: `swap`.
   The house's squads have the new `noGrenades` order (editor: a checkbox on the squad), or one comes through the slit.
+- **Ninth round.** The trench's guns were placed facing away from it, and a fire zone only swept where they faced:
+  they face it now, and a gun facing away from its zone sweeps the zone's middle (any map). `mg-4` holds its post.
+- The house has four guards (`cqc-1`…`cqc-4`, one each) who hold their posts, so a Recon echo's recorded shots
+  still hit when later soldiers make a noise. Roaming guards had moved by then.
+- New cue moment `saved`: someone you lost lives (or, with `as`, someone of that class can be resumed). Sarge says so
+  and the respawn view points at them. In the house: shield, shotgun, pick up whoever was saved, Recon at the
+  window inside the door, Infantry with something to throw.

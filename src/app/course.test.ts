@@ -231,6 +231,48 @@ describe('course director', () => {
   });
 });
 
+describe('course director: picking a saved soldier up again', () => {
+  const recon = kitId(startLoadout('recon'));
+  const infantry = kitId(startLoadout('infantry'));
+  const spawn = { kind: 'new', spawnPointId: 'spawn-flag-yard' };
+  const options = (...ids: string[]) =>
+    [spawn, ...ids.map((soldierId) => ({ kind: 'resume', soldierId }))] as unknown as SpawnOption[];
+  const live = (d: CourseDirector, id: string, roleId: string, dies: boolean) => {
+    const me = { id, x: 50, y: 50, alive: true, hp: 1, maxHp: 1, roleId };
+    d.startLife(id, view(50, { soldiers: [me] } as never), 0);
+    if (dies)
+      d.step(view(50, { soldiers: [me], ...event({ kind: 'soldierDied', id }) } as never), 1);
+  };
+  /** Opens the respawn view: who he points at, and what he says. */
+  const pick = (d: CourseDirector, o: SpawnOption[], later?: SpawnOption[]) => {
+    const hint = d.respawnHint(o);
+    d.enterRespawn(hint);
+    const words = said(d.respawnSays());
+    const then = later ? d.respawnHint(later) : hint;
+    words.push(...said(d.respawnSays()));
+    d.leaveRespawn();
+    return [then?.kind === 'resume' ? then.soldierId : null, words];
+  };
+
+  it('points at someone you lost who lives after all, once, whenever that turns out', () => {
+    const d = course([cue('saved', 'saved', { from: 2 }), cue('again', 'respawn')]);
+    live(d, 'S1', infantry, true);
+    expect(pick(d, options())).toEqual([null, ['again']]);
+    live(d, 'S2', infantry, true);
+    expect(pick(d, options(), options('S1'))).toEqual(['S1', ['again', 'saved']]);
+    live(d, 'S3', infantry, true);
+    expect(pick(d, options('S1'))).toEqual([null, ['again']]);
+  });
+
+  it('points at a class you stepped out of, not only at the dead', () => {
+    const d = course([cue('saved', 'saved', { as: 'recon' })]);
+    live(d, 'S1', recon, false);
+    expect(pick(d, options('S1'))).toEqual([null, []]); // you only just left them
+    live(d, 'S2', infantry, true);
+    expect(pick(d, options('S1'))).toEqual(['S1', ['saved']]);
+  });
+});
+
 describe('course director: who, which and what', () => {
   const squads = [
     { id: 'sq-a', members: [{}, {}] },
