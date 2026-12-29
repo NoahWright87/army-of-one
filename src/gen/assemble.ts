@@ -428,6 +428,7 @@ export function addBlockContent(
             until,
             light,
             by,
+            who,
             ...cue
           } = it;
           void [_id, _p, _g, _k];
@@ -441,6 +442,7 @@ export function addBlockContent(
             ...(of ? { of: refs(of) } : {}),
             ...(until ? { until: refs(until) } : {}),
             ...(by ? { by: id(by) } : {}),
+            ...(who ? { who: id(who) } : {}),
             ...(light ? { light: id(light) } : {}),
             ...(stand ? { stand: pt(stand) } : {}),
           });

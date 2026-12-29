@@ -411,7 +411,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `?mission=boot-camp&go=1`, opened by the HQ's training sign and a player's first visit ([Q85]). It is a scenario file
   (`src/content/scenarios/boot-camp.json`) edited at `?scene=editor&open=boot-camp`: Sarge's lines are
   `cue` items, a gate's `opens` rule says what opens it (targets, a flag, a dead squad). Any scenario
-  can use both; `src/app/course.ts` plays them. A cue can be an NPC's (`by`), say one line of several (`one`)
+  can use both; `src/app/course.ts` plays them. A cue can be an NPC's (`by`), say one line of several (`one`), point at a soldier to go back to (`saved` + `who`)
   and wait for things (`of`, `until`: one or several, cover and squads too); a squad's `arrives` keeps it off the map until its rule. **When the owner sends its JSON back**, it replaces
   the file; then run `boot-camp.test.ts`.
 - Map revisions: bump `MapDef.rev` when a layout change would break old recordings; saves from

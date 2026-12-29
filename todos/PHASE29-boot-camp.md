@@ -109,3 +109,13 @@ it back, then it replaces the file above.
 - New cue moment `saved`: someone you lost lives (or, with `as`, someone of that class can be resumed). Sarge says so
   and the respawn view points at them. In the house: shield, shotgun, pick up whoever was saved, Recon at the
   window inside the door, Infantry with something to throw.
+- **Tenth round.** The side door is now a two-soldier plan Sarge walks you through: at the lever, step out and come
+  back as a Heavy; gun set up (`mg-set`), step out, back to whoever is at the lever; gun ready, open the door; dead,
+  back on the gun. `mg-1`…`mg-4` have `noGrenades`.
+- New on a cue: moments `brace` (you've set up here) and `echoSet` (an earlier soldier of yours is set up here),
+  `who` (a `saved` cue points at whoever ended their life at that other cue, each time), `not` (not for this class),
+  and `of` / `until` can name another cue ("he's said that").
+- The marker to go in at glows for as long as the respawn view is open. It used to go dark once it was selected
+  or when the timeline redrew, and never lit before the first flag.
+- Back on the gun, you wait until the door opens at the time it did before: as long as the first soldier dawdled
+  at the lever.

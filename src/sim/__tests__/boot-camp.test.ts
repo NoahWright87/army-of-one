@@ -173,11 +173,11 @@ describe('boot camp', () => {
     expect(gate(w, door).open).toBe(true);
   });
 
-  it('nobody in the house carries a grenade to throw through the slit', () => {
+  it('nobody in the house or behind the side door carries a grenade', () => {
     const w = camp();
     w.tuning.ai.gear.riflemanFragShare = 1;
     const armed = (q: string) => squad(w, q).filter((s) => carriesGear(w, s, 'frag'));
-    for (const q of ['cqc-1', 'cqc-2', 'cqc-3', 'cqc-4']) {
+    for (const q of ['cqc-1', 'cqc-2', 'cqc-3', 'cqc-4', 'mg-1', 'mg-2', 'mg-3', 'mg-4']) {
       expect(squad(w, q).length, q).toBeGreaterThan(0);
       expect(armed(q), q).toEqual([]);
     }

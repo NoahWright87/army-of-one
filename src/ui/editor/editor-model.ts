@@ -505,6 +505,7 @@ export class EditorModel {
           ...(out.until ? { until: renamedRef(out.until, id, to) } : {}),
           ...(out.light === id ? { light: to } : {}),
           ...(out.by === id ? { by: to } : {}),
+          ...(out.who === id ? { who: to } : {}),
         };
       return out;
     });

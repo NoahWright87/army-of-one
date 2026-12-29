@@ -255,7 +255,7 @@ const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
   glider: '#c9b8ff',
 };
 
-type RefKind = 'gate' | 'capture' | 'objective' | 'target' | 'cover' | 'npc';
+type RefKind = 'gate' | 'cue' | 'capture' | 'objective' | 'target' | 'cover' | 'npc';
 type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place' | 'line';
 type DrawKind = Extract<BlockItem, { rect: CellRect }>['kind'];
 type PlaceKind = Extract<BlockItem, { at: CellPoint }>['kind'];
@@ -1086,6 +1086,7 @@ export class EditorView {
     const none: [string, string] = ['', str('editor.none')];
     const refs = (): [string, string][] => [
       ...this.refs('gate', 'capture', 'objective', 'target', 'cover'),
+      ...this.refs('cue').filter(([id]) => id !== it.id),
       ...groupIds(m.block).map((g): [string, string] => [g, `${str('editor.prop.squad')} · ${g}`]),
     ];
     const places = () => this.refs('gate', 'capture', 'objective', 'target');
@@ -1126,6 +1127,13 @@ export class EditorView {
       box.append(
         this.optionalNumber('editor.cue.from', it.from, (from) => set({ from })),
         this.optionalNumber('editor.cue.to', it.to, (to) => set({ to })),
+      );
+    if (it.on === 'saved')
+      box.append(
+        field(
+          str('editor.cue.who'),
+          select([none, ...this.refs('cue')], it.who ?? '', (v) => set({ who: v || undefined })),
+        ),
       );
     const text = el('textarea');
     text.rows = 5;
@@ -1185,6 +1193,14 @@ export class EditorView {
           [none, ...CLASSES.map((c): [string, string] => [c.id, str(c.nameKey)])],
           it.as ?? '',
           (v) => set({ as: (v || undefined) as typeof it.as }),
+        ),
+      ),
+      field(
+        str('editor.cue.not'),
+        select(
+          [none, ...CLASSES.map((c): [string, string] => [c.id, str(c.nameKey)])],
+          it.not ?? '',
+          (v) => set({ not: (v || undefined) as typeof it.not }),
         ),
       ),
       field(

@@ -638,19 +638,27 @@
     },
     {
       "kind": "cue",
-      "rect": [44.5, 33, 2.5, 2],
+      "rect": [44.25, 32.5, 3.5, 2.5],
       "on": "enter",
       "say": ["Brace your MG here", "Time to give 'em a taste of their own medicine"],
       "id": "cue-5",
-      "priority": 0
+      "priority": 0,
+      "until": "mg-set",
+      "paint": "brace",
+      "as": "heavy"
     },
     {
       "kind": "cue",
-      "rect": [42, 32, 2, 2],
-      "on": "enter",
-      "say": ["Give a countdown, then open the door", "Make sure your MG is ready first"],
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "on": "echoSet",
+      "say": [
+        "Your machine gun is [green]ready![/]",
+        "Give a countdown, then [big]open the door[/]."
+      ],
       "id": "cue-6",
-      "priority": 0
+      "priority": 0,
+      "until": "gate-6",
+      "as": "heavy"
     },
     { "kind": "roof", "rect": [26, 32.5, 15.5, 2.5], "id": "mg-nest-roof", "priority": 0 },
     { "id": "capture-3", "priority": 0, "kind": "capture", "at": [53.5, 32] },
@@ -2591,9 +2599,10 @@
       "kind": "cue",
       "on": "respawn",
       "rect": [41, 21, 9, 14],
-      "say": ["A [gold]Heavy[/]. [p=200]Go set that gun up by the side door."],
-      "until": "door-trench",
-      "to": 1
+      "say": [
+        "A [gold]Heavy[/]. [p=200]Get that gun behind the low wall, facing the [gold]side door[/]."
+      ],
+      "until": "mg-set"
     },
     {
       "id": "guns-wait",
@@ -2602,12 +2611,12 @@
       "on": "stay",
       "rect": [42, 25, 8, 10],
       "say": [
-        "There's a [gold]side door[/] into that bunker. [p=200]South-west corner.",
-        "Machine gun on the low wall. [p=200]Then the [gold]lever[/]."
+        "Side door, south-west corner. [p=200]Go have a look at that [gold]lever[/].",
+        "You'll want a [gold]machine gun[/] on that low wall."
       ],
       "seconds": 10,
       "of": "flag-yard",
-      "until": "gate-6"
+      "until": "mg-set"
     },
     {
       "id": "guns-open",
@@ -2615,7 +2624,7 @@
       "kind": "cue",
       "on": "event",
       "rect": [43, 31, 2, 2],
-      "say": ["Door's open! [p=200][big][shake]LET 'EM HAVE IT!"],
+      "say": ["Door's open! [p=200][big][shake]GET CLEAR!"],
       "of": "gate-6"
     },
     {
@@ -3414,6 +3423,173 @@
       "say": ["Everybody goes in [gold]again[/]. [p=200]So bring [big]one more."],
       "until": "gate-5",
       "from": 4
+    },
+    {
+      "id": "lever-first",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [42, 32, 2, 3],
+      "say": [
+        "Hands [red]off[/] that lever! [p=200]There's four machine guns behind that door.",
+        "You want one of your [big]own[/] first. [p=200][gold]Step out[/], and come back as a [gold]Heavy[/]."
+      ],
+      "until": "mg-set",
+      "offer": "heavy",
+      "paint": "stepOut",
+      "not": "heavy"
+    },
+    {
+      "id": "lever-heavy",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [42, 32, 2, 3],
+      "say": ["Not yet! [p=200]Get that gun behind the low wall first."],
+      "until": "mg-set",
+      "as": "heavy"
+    },
+    {
+      "id": "lever-first-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [42, 32, 2, 3],
+      "say": ["Leave the lever. [p=200][gold]Step out[/], and bring me a [gold]machine gun[/]."],
+      "seconds": 7,
+      "until": "mg-set",
+      "not": "heavy"
+    },
+    {
+      "id": "mg-set",
+      "priority": 0,
+      "kind": "cue",
+      "on": "brace",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": [
+        "[big]Beautiful.[/] [p=200]Leave it right there.",
+        "Now [gold]step out[/]. [p=200]Somebody else has to open that door."
+      ],
+      "until": "gate-6",
+      "offer": "infantry",
+      "paint": "stepOut",
+      "as": "heavy"
+    },
+    {
+      "id": "mg-set-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": ["Gun's set. [p=200]Now [gold]step out[/], and go work the [gold]lever[/]."],
+      "seconds": 7,
+      "of": "mg-set",
+      "until": "guns-open",
+      "as": "heavy"
+    },
+    {
+      "id": "guns-lever-back",
+      "priority": 0,
+      "kind": "cue",
+      "on": "saved",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": ["Now jump [gold]back in[/] as the one you left at the [gold]lever[/]."],
+      "who": "lever-first",
+      "until": "guns-open"
+    },
+    {
+      "id": "guns-lever-new",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": ["Gun's in place. [p=200]Now send somebody in to pull that [gold]lever[/]."],
+      "of": "mg-set",
+      "until": "guns-open",
+      "as": "heavy"
+    },
+    {
+      "id": "lever-hold",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [42, 32, 2, 3],
+      "say": ["Easy. [p=200]Let your [gold]Heavy[/] get set first."],
+      "of": "mg-set",
+      "until": "cue-6",
+      "not": "heavy"
+    },
+    {
+      "id": "lever-pull",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [42, 32, 2, 3],
+      "say": ["Gun's ready. [p=200]Pull the [gold]lever![/]"],
+      "seconds": 5,
+      "of": "cue-6",
+      "until": "gate-6"
+    },
+    {
+      "id": "guns-blast",
+      "priority": 0,
+      "kind": "cue",
+      "on": "saved",
+      "rect": [25, 31, 25, 4],
+      "say": [
+        "They're all looking at the [gold]door[/]. [p=200]Jump back in on your [gold]machine gun[/]...",
+        "[big][shake]...AND BLAST 'EM!"
+      ],
+      "who": "mg-set",
+      "of": "gate-6",
+      "until": "door-trench",
+      "as": "heavy"
+    },
+    {
+      "id": "guns-switch",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [41.5, 31, 8.5, 4],
+      "say": ["[gold]Step out[/], and get back on that [gold]machine gun![/]"],
+      "seconds": 5,
+      "of": ["mg-set", "gate-6"],
+      "until": "door-trench",
+      "paint": "stepOut",
+      "not": "heavy"
+    },
+    {
+      "id": "guns-soon",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": ["Stay on that gun. [p=200]The door opens right when it did [gold]last time...[/]"],
+      "of": "guns-open",
+      "until": "gate-6",
+      "as": "heavy"
+    },
+    {
+      "id": "guns-fire",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": ["[big][shake]LET 'EM HAVE IT!"],
+      "of": "gate-6",
+      "as": "heavy"
+    },
+    {
+      "id": "guns-lost",
+      "priority": 0,
+      "kind": "cue",
+      "on": "die",
+      "rect": [25, 31, 25, 4],
+      "say": ["There goes your gunner. [p=200]Send another [gold]Heavy[/]."],
+      "of": "gate-6",
+      "until": "door-trench",
+      "offer": "heavy",
+      "as": "heavy"
     }
   ],
   "groups": [
@@ -3424,7 +3600,8 @@
         { "role": "rifleman", "priority": 0 }
       ],
       "hold": true,
-      "fireZone": [26, 21.5, 15, 13.5]
+      "fireZone": [26, 21.5, 15, 13.5],
+      "noGrenades": true
     },
     {
       "id": "mg-2",
@@ -3433,7 +3610,8 @@
         { "role": "smg", "priority": 0 }
       ],
       "hold": true,
-      "fireZone": [26, 21.5, 15, 13.5]
+      "fireZone": [26, 21.5, 15, 13.5],
+      "noGrenades": true
     },
     {
       "id": "mg-3",
@@ -3442,7 +3620,8 @@
         { "role": "smg", "priority": 0 }
       ],
       "hold": true,
-      "fireZone": [26, 21.5, 15, 13.5]
+      "fireZone": [26, 21.5, 15, 13.5],
+      "noGrenades": true
     },
     {
       "id": "mg-4",
@@ -3451,7 +3630,8 @@
         { "role": "rifleman", "priority": 2 }
       ],
       "fireZone": [26, 21.5, 15, 13.5],
-      "hold": true
+      "hold": true,
+      "noGrenades": true
     },
     {
       "id": "cqc-1",

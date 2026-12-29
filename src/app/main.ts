@@ -587,6 +587,19 @@ function inWorldCoachSteps(h: BtHint, props: RespawnProps): CoachStep[] {
   }
 }
 
+/** Glows on the marker to go in at for as long as the view is open, and on what to press next. */
+function pulseHint(h: BtHint, props: RespawnProps): () => void {
+  const key =
+    h.kind === 'resume'
+      ? `resume:${h.soldierId}`
+      : h.kind === 'spawn' && h.spawnPointId
+        ? `new:${h.spawnPointId}`
+        : null;
+  return pulseSteps(inWorldCoachSteps(h, props), () =>
+    key ? document.querySelector(`.aoo-iw .chev[data-select="${key}"]`) : null,
+  );
+}
+
 /** (PHASE18) The coach's steps for a basic-training hint on the respawn screen. */
 function coachSteps(h: BtHint): CoachStep[] {
   const rs = () => document.querySelector('.aoo-respawn') ?? document.body;
@@ -1721,7 +1734,7 @@ async function startGame(): Promise<void> {
       course?.enterRespawn(hint);
       if (hint && BT_COACH_IN_WORLD) coach.show(inWorldCoachSteps(hint, props));
       // A pulsing outline on the control to use next (the class to pick, the spawn, DEPLOY).
-      if (hint && !BT_COACH_IN_WORLD) stopPulse = pulseSteps(inWorldCoachSteps(hint, props));
+      if (hint && !BT_COACH_IN_WORLD) stopPulse = pulseHint(hint, props);
     };
     let hint = coaching?.respawnHint(props.options) ?? null;
     void assetsReady
@@ -1741,12 +1754,14 @@ async function startGame(): Promise<void> {
     return {
       update: (u) => {
         overlay.update(u);
-        // Someone turns out to have been saved: Sarge points at them instead.
+        // A flag's marker shows up, or someone turns out to have been saved: point there instead.
         const next = u.options && course ? course.respawnHint(u.options) : null;
-        if (next?.kind === 'resume' && hint?.kind !== 'resume' && controls) {
+        if (next && JSON.stringify(next) !== JSON.stringify(hint)) {
           hint = next;
-          stopPulse?.();
-          stopPulse = pulseSteps(inWorldCoachSteps(next, props));
+          if (controls) {
+            stopPulse?.();
+            stopPulse = pulseHint(next, props);
+          }
         }
         if (party && controls && u.soldiers) startRespawnMinimap(controls);
       },

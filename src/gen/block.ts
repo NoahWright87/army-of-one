@@ -170,6 +170,8 @@ export type CueFields = Pick<
   | 'from'
   | 'to'
   | 'as'
+  | 'not'
+  | 'who'
   | 'offer'
 >;
 export const CUE_MOMENTS: readonly CueMoment[] = [
@@ -179,6 +181,8 @@ export const CUE_MOMENTS: readonly CueMoment[] = [
   'die',
   'respawn',
   'saved',
+  'brace',
+  'echoSet',
   'event',
   'spray',
   'shoot',
@@ -590,7 +594,7 @@ function cueRef(block: BlockDef, id: string | readonly string[] | undefined): bo
   if (typeof id === 'object') return id.length > 0 && id.every((x) => cueRef(block, x));
   const kind = block.items.find((i) => i.id === id)?.kind;
   if (!kind) return block.groups.some((g) => g.id === id);
-  return ['gate', 'capture', 'objective', 'target', 'cover'].includes(kind);
+  return ['gate', 'capture', 'objective', 'target', 'cover', 'cue'].includes(kind);
 }
 
 const strings = (v: unknown) => Array.isArray(v) && v.every((s) => typeof s === 'string');
@@ -621,6 +625,7 @@ function validCourseItem(i: BlockItem): boolean {
     optional(i.by, (v) => typeof v === 'string') &&
     optional(i.one, (v) => v === true) &&
     optional(i.light, (v) => typeof v === 'string') &&
+    optional(i.who, (v) => typeof v === 'string') &&
     optional(i.seconds, seconds) &&
     optional(i.stand, (v) => validTuple(v, 2)) &&
     optional(i.arrows, (v) => v === 'walk' || v === 'sprint') &&
@@ -628,6 +633,7 @@ function validCourseItem(i: BlockItem): boolean {
     optional(i.from, seconds) &&
     optional(i.to, seconds) &&
     optional(i.as, (v) => CLASSES.some((c) => c.id === (v as ClassId))) &&
+    optional(i.not, (v) => CLASSES.some((c) => c.id === (v as ClassId))) &&
     optional(i.offer, (v) => CLASSES.some((c) => c.id === (v as ClassId)))
   );
 }
@@ -669,6 +675,7 @@ function validDetails(it: BlockItem, block: BlockDef): boolean {
         ((it.of === undefined && it.on !== 'event') || cueRef(block, it.of)) &&
         (it.until === undefined || cueRef(block, it.until)) &&
         (it.by === undefined || block.items.some((n) => n.kind === 'npc' && n.id === it.by)) &&
+        (it.who === undefined || block.items.some((c) => c.kind === 'cue' && c.id === it.who)) &&
         (it.light === undefined || cueRef(block, it.light))
       );
     case 'station':

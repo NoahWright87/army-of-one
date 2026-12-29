@@ -25,6 +25,12 @@ export class CourseDirector {
   private readonly cues: readonly CourseCue[];
   /** Cues said (the once-only ones). */
   private readonly said = new Set<string>();
+  /** Cues he's got to at all (other cues can wait for them), and those new since the last step. */
+  private readonly did = new Set<string>();
+  private news: string[] = [];
+  /** `echoSet` cues true now, and where each of your soldiers was last (where their life ended). */
+  private readonly set = new Set<string>();
+  private readonly last = new Map<string, { x: number; y: number }>();
   private readonly turn = new Map<string, number>();
   /** A class was just suggested: the next soldier should be one unless the player says otherwise. */
   onSuggest: (role: RoleId) => void = () => {};
@@ -81,8 +87,18 @@ export class CourseDirector {
 
   /** "Play again": nothing said, nothing unlocked, and the first soldier is Infantry. */
   restart(): void {
-    for (const s of [this.said, this.diedIds, this.resumed, this.reached, this.over]) s.clear();
-    for (const m of [this.turn, this.inside, this.sprayedAt, this.classes]) m.clear();
+    for (const s of [
+      this.did,
+      this.set,
+      this.said,
+      this.diedIds,
+      this.resumed,
+      this.reached,
+      this.over,
+    ])
+      s.clear();
+    for (const m of [this.turn, this.inside, this.sprayedAt, this.classes, this.last]) m.clear();
+    this.news = [];
     this.resumable = [];
     this.pointed = null;
     this.flags.length = 0;
@@ -135,6 +151,9 @@ export class CourseDirector {
   startLife(liveId: string, view: WorldView, nowMs: number): BtSay[] {
     this.liveId = liveId;
     this.inside.clear();
+    this.set.clear();
+    // Told every life: this time, too, you wait for them.
+    for (const c of this.cues) if (c.on === 'echoSet') this.said.delete(c.id);
     this.standing = null;
     const role = view.soldiers.find((s) => s.id === liveId)?.roleId;
     this.liveClass = (role && parseKit(role)?.classId) || null;
@@ -168,14 +187,32 @@ export class CourseDirector {
       }
       return cutInOnce(out);
     }
-    return cutInOnce([...out, ...this.walk(view, nowMs)]);
+    out.push(...this.walk(view, nowMs));
+    // Something may have been waiting for him to say that.
+    for (let id = this.news.shift(); id; id = this.news.shift()) out.push(...this.event(view, id));
+    return cutInOnce(out);
   }
 
   /** Where the live soldier is: cues walked into, stayed in, and hurt in. */
   private walk(view: WorldView, nowMs: number): BtSay[] {
     const me = view.soldiers.find((s) => s.id === this.liveId);
     this.alive = !!me?.alive;
+    if (me) this.last.set(me.id, { x: me.x, y: me.y });
     if (!me?.alive) return [];
+    for (const c of this.cues) {
+      if (c.on !== 'echoSet') continue;
+      const ready = view.soldiers.some(
+        (s) =>
+          s.id !== this.liveId &&
+          s.alive &&
+          this.classes.has(s.id) &&
+          (!c.as || this.classes.get(s.id) === c.as) &&
+          !!(s.kneeling || s.prone) &&
+          inRect(c.rect, s),
+      );
+      if (ready) this.set.add(c.id);
+      else this.set.delete(c.id);
+    }
     if (this.standing?.until && this.done(view, this.standing.until)) this.standing = null;
     for (const c of this.cues)
       if ([c.until, c.light].some((id) => id && this.done(view, id))) this.over.add(c.id);
@@ -190,6 +227,12 @@ export class CourseDirector {
       this.standing = null;
     const out: BtSay[] = [];
     for (const c of this.cues) {
+      if (c.on === 'echoSet') {
+        const now = this.set.has(c.id) && !this.said.has(c.id);
+        if (now && !(c.until && this.done(view, c.until)) && (!c.of || this.done(view, c.of)))
+          out.push(...this.fire(c, true));
+        continue;
+      }
       const was = this.inside.has(c.id);
       const over = !!c.until && this.done(view, c.until);
       // Its turn hasn't come yet. (One that repeats counts your time in there all the same.)
@@ -199,7 +242,8 @@ export class CourseDirector {
         over ||
         early ||
         !inRect(c.rect, me) ||
-        (c.as && c.on !== 'saved' && c.as !== this.liveClass)
+        (c.as && c.on !== 'saved' && c.as !== this.liveClass) ||
+        (c.not && c.not === this.liveClass)
       ) {
         this.inside.delete(c.id);
         continue;
@@ -208,6 +252,9 @@ export class CourseDirector {
       switch (c.on) {
         case 'enter':
           if (!was) out.push(...this.fire(c, true));
+          break;
+        case 'brace':
+          if (me.steady && !this.said.has(c.id)) out.push(...this.fire(c, true));
           break;
         case 'hurt':
           if (me.hp < me.maxHp) out.push(...this.fire(c, false));
@@ -220,8 +267,9 @@ export class CourseDirector {
         case 'stay': {
           const wait = (c.seconds ?? STAY_SECONDS) * 1000;
           const since = Math.max(this.inside.get(c.id)!, this.lastTalkMs);
-          if (nowMs - since < wait || (c.of && !this.done(view, c.of))) break;
-          this.reached.add(c.id);
+          // Not on top of what he's just begun to say.
+          if (out.length || nowMs - since < wait || (c.of && !this.done(view, c.of))) break;
+          this.got(c);
           this.stand(c);
           this.unlock(c);
           const n = this.turn.get(c.id) ?? 0;
@@ -237,7 +285,7 @@ export class CourseDirector {
           if (nowMs - last < (c.seconds ?? SPRAY_SECONDS) * 1000) break;
           if (c.of && !this.done(view, c.of)) break;
           this.sprayedAt.set(c.id, nowMs);
-          this.reached.add(c.id);
+          this.got(c);
           this.stand(c);
           const n = this.turn.get(c.id) ?? 0;
           this.turn.set(c.id, n + 1);
@@ -265,7 +313,15 @@ export class CourseDirector {
     return n >= (c.from ?? 1) && n <= (c.to ?? Infinity);
   }
 
-  /** Someone a `saved` cue has a word about: each soldier once. */
+  /** Did this soldier's last life end where that cue is (and is it one for their class)? */
+  private endedAt(soldierId: string, cueId: string): boolean {
+    const c = this.cues.find((x) => x.id === cueId);
+    const at = this.last.get(soldierId);
+    const is = this.classes.get(soldierId);
+    return !!c && !!at && inRect(c.rect, at) && (!c.as || c.as === is) && (!c.not || c.not !== is);
+  }
+
+  /** Someone a `saved` cue has a word about: each soldier once, unless it says `who`. */
   private saved(): { cue: CourseCue; soldierId: string } | null {
     for (const cue of this.cues) {
       const n = this.turn.get(cue.id) ?? 0;
@@ -273,9 +329,10 @@ export class CourseDirector {
       if (n < (cue.from ?? 0) || n > (cue.to ?? Infinity)) continue;
       const soldierId = this.resumable.find(
         (id) =>
-          id !== this.liveId &&
-          !this.resumed.has(id) &&
-          (cue.as ? this.classes.get(id) === cue.as : this.diedIds.has(id)),
+          (!cue.as || this.classes.get(id) === cue.as) &&
+          (cue.who
+            ? this.endedAt(id, cue.who)
+            : id !== this.liveId && !this.resumed.has(id) && (!!cue.as || this.diedIds.has(id))),
       );
       if (soldierId) return { cue, soldierId };
     }
@@ -289,19 +346,26 @@ export class CourseDirector {
           c.on === 'event' &&
           this.happened(view, c.of, id) &&
           !(c.until && this.done(view, c.until)) &&
-          (!c.as || c.as === this.liveClass),
+          (!c.as || c.as === this.liveClass) &&
+          (!c.not || c.not !== this.liveClass),
       )
       .flatMap((c) => this.fire(c, true));
   }
 
   /** Runs a cue: where he stands and what it unlocks every time, its words once (a death: always). */
   private fire(c: CourseCue, urgent: boolean): BtSay[] {
-    this.reached.add(c.id);
+    this.got(c);
     this.stand(c);
     if (this.said.has(c.id) && c.on !== 'die') return [];
     this.said.add(c.id);
-    this.unlock(c, c.on === 'die');
+    this.unlock(c, c.on === 'die' || c.on === 'brace');
     return this.lines(c).map((s, i) => ({ ...s, ...(urgent && i === 0 ? { urgent } : {}) }));
+  }
+
+  private got(c: CourseCue): void {
+    this.reached.add(c.id);
+    if (!this.did.has(c.id)) this.news.push(c.id);
+    this.did.add(c.id);
   }
 
   private line(c: CourseCue, text: string): BtSay {
@@ -364,11 +428,14 @@ export class CourseDirector {
       .reverse()
       .map((f) => this.map.spawnPoints.find((s) => s.capturePointId === f))
       .find((s) => s && options.some((o) => o.kind === 'new' && o.spawnPointId === s.id));
+    const start = this.map.spawnPoints.find((s) =>
+      options.some((o) => o.kind === 'new' && o.spawnPointId === s.id),
+    );
     return {
       kind: 'spawn',
-      spawnPointId: newest?.id ?? null,
+      spawnPointId: newest?.id ?? start?.id ?? null,
       text: 'bt.coach.spawn',
-      place: (newest ?? this.map.spawnPoints[0]!).nameKey,
+      place: (newest ?? start ?? this.map.spawnPoints[0]!).nameKey,
       ...(this.offered ? { role: this.offered } : {}),
     };
   }
@@ -423,6 +490,8 @@ export class CourseDirector {
   /** Is that flag ours, gate open, target down, cover gone or squad dead (or all of them), as the world stands now? */
   private done(view: WorldView, id: string | readonly string[]): boolean {
     if (typeof id === 'object') return id.every((x) => this.done(view, x));
+    if (this.cues.some((c) => c.id === id && c.on === 'echoSet')) return this.set.has(id);
+    if (this.did.has(id)) return true;
     const squad = this.squads.get(id);
     if (squad) return squad.every((m) => view.soldiers.some((s) => s.id === m && !s.alive));
     return (

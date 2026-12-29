@@ -273,6 +273,61 @@ describe('course director: picking a saved soldier up again', () => {
   });
 });
 
+describe('course director: two soldiers, one plan (the side door)', () => {
+  const heavy = kitId(startLoadout('heavy'));
+  const infantry = kitId(startLoadout('infantry'));
+  const lever = { x: 0, y: 0, w: 100, h: 100 };
+  const spot = { x: 200, y: 0, w: 100, h: 100 };
+  const cues = [
+    cue('first', 'enter', { rect: lever, until: 'set', not: 'heavy' }),
+    cue('set', 'brace', { rect: spot, as: 'heavy', until: 'g' }),
+    cue('back', 'saved', { rect: spot, who: 'first', until: 'g' }),
+    cue('ready', 'echoSet', { rect: spot, as: 'heavy', until: 'g' }),
+    cue('pull', 'stay', { rect: lever, seconds: 5, of: 'ready', until: 'g' }),
+    cue('blast', 'saved', { rect: { ...lever, w: 300 }, who: 'set', of: 'g' }),
+  ];
+  const me = (id: string, x: number, roleId: string, more = {}) => ({
+    ...{ id, x, y: 50, alive: true, hp: 1, maxHp: 1, roleId },
+    ...more,
+  });
+  const at = (soldiers: object[], open = false) =>
+    view(0, { soldiers, gates: [{ id: 'g', open }] } as never);
+  const pick = (d: CourseDirector, ...ids: string[]) => {
+    const hint = d.respawnHint([
+      { kind: 'new', spawnPointId: 'spawn-flag-yard' },
+      ...ids.map((soldierId) => ({ kind: 'resume', soldierId })),
+    ] as unknown as SpawnOption[]);
+    d.enterRespawn(hint);
+    const words = said(d.respawnSays());
+    d.leaveRespawn();
+    return [hint?.kind === 'resume' ? hint.soldierId : null, words];
+  };
+
+  it('gun first, then whoever is at the lever, then the gun again, every time', () => {
+    const d = course(cues);
+    expect(said(d.startLife('S1', at([me('S1', 50, infantry)]), 0))).toEqual(['first']);
+    expect(pick(d, 'S1')).toEqual([null, []]); // no gun yet: go and get one
+    d.startLife('S2', at([me('S2', 250, heavy)]), 0);
+    const set = at([me('S2', 250, heavy, { steady: true })]);
+    expect(said(d.step(set, 1))).toEqual(['set']);
+    expect(pick(d, 'S1', 'S2')).toEqual(['S1', ['back']]);
+    // Back at the lever: he waits until the gun is set up.
+    d.startLife('S1', at([me('S1', 50, infantry), me('S2', 150, heavy)]), 0);
+    expect(d.step(at([me('S1', 50, infantry), me('S2', 250, heavy)]), 6000)).toEqual([]);
+    const ready = [me('S1', 50, infantry), me('S2', 250, heavy, { kneeling: true })];
+    expect(said(d.step(at(ready), 7000))).toEqual(['ready']);
+    expect(said(d.step(at(ready), 12000))).toEqual(['pull']);
+    d.step(at(ready, true), 13000);
+    expect(pick(d, 'S1', 'S2')).toEqual(['S2', ['blast']]);
+    d.startLife('S2', at([me('S2', 250, heavy, { steady: true })], true), 0);
+    expect(pick(d, 'S2')).toEqual(['S2', ['blast']]); // stepped out of the gun: still the way
+  });
+
+  it('tells a Heavy at the lever nothing about fetching a Heavy', () => {
+    expect(course(cues).startLife('S1', at([me('S1', 50, heavy)]), 0)).toEqual([]);
+  });
+});
+
 describe('course director: who, which and what', () => {
   const squads = [
     { id: 'sq-a', members: [{}, {}] },

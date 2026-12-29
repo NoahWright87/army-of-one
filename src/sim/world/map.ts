@@ -205,13 +205,17 @@ export interface CourseCue {
    * enter: you walk in; stay: you've been in there `seconds` (again and again, once `of` is done, if given); hurt: you're
    * wounded in there; die: you die in there; respawn: picking where to go back in after a life that
    * ended in there; saved: the same, when a soldier you lost lives after all (`as`: when one of that
-   * class can be picked up again, lost or not): he points at them; event: the flag, gate, target, cover or squad `of` is taken, opens, is destroyed or dies; spray: you
+   * class can be picked up again, lost or not): he points at them; brace: you've set up (braced, lying or deployed) in there;
+   * echoSet: an earlier soldier of yours (`as`: of that class) is set up in there, wherever you are; event: the flag, gate, target, cover or squad `of` is taken, opens, is destroyed or dies; spray: you
    * fire without bracing in there (once `of` is done, if given), at most every `seconds`; shoot: the
    * same, however you fire. Both work through `say` as you keep at it, then stay on the later lines. throw: you throw something in there; empty:
    * your gun runs dry in there.
    */
   on: CueMoment;
-  /** `event`: what happens. Any other: not before this has. Several: all of them. */
+  /**
+   * `event`: what happens. Any other: not before this has. Several: all of them. Another cue: he's
+   * said that one (an `echoSet`: they're set up now).
+   */
   of?: string | string[];
   seconds?: number;
   /** One speech bubble each, in order (a `stay` cue says one a time, in turn). Speech markup. */
@@ -236,6 +240,10 @@ export interface CourseCue {
   to?: number;
   /** Only for a soldier of this class. */
   as?: ClassId;
+  /** Not for a soldier of this class. */
+  not?: ClassId;
+  /** `saved`: whoever's last life ended where this other cue is, each time. */
+  who?: string;
   /** Unlocks this class (its starter kit) and suggests it at the next respawn (`die`: every time). */
   offer?: ClassId;
 }
@@ -246,6 +254,8 @@ export type CueMoment =
   | 'die'
   | 'respawn'
   | 'saved'
+  | 'brace'
+  | 'echoSet'
   | 'event'
   | 'spray'
   | 'shoot'
