@@ -845,6 +845,24 @@ export interface Tuning {
     fragmentRange: number;
     fragmentDamage: number;
   };
+  /** ([D299], [D300]) The fixed guns of a `SquadDef.heavyGuns`: what is different from the ordinary ones. */
+  heavyGuns: {
+    mg: {
+      /** × `mg.range`. Bullets carry on past it, slower and weaker. */
+      range: number;
+      sight: number;
+      /** It swings its fire ± this far across a target, once every `sprayWaveSeconds`. */
+      sprayDegrees: number;
+      sprayWaveSeconds: number;
+      /** Cover this close in front of someone hides them, unless they're within `nearSight`. */
+      hideDistance: number;
+      nearSight: number;
+      /** Out of sight: it goes on this long, this far to either side of where they were. */
+      searchSeconds: number;
+      searchRadius: number;
+    };
+    mortar: { minRange: number; maxRange: number; spread: number; distanceSpread: number };
+  };
   /** (PHASE24, [D185], [D191]) The Medic's aura. */
   medic: {
     /** Our soldiers this close to a live Medic (the Medic too) regen faster. */
@@ -1182,10 +1200,11 @@ export interface Tuning {
       sweepSeconds: number;
       burstSeconds: number;
       pauseSeconds: number;
-      /** ([D299]) Heavy mortars zero in on whoever stays within `stayRadius` for this long. */
-      staySeconds: number;
-      stayRadius: number;
     };
+    /**
+     * ([D300]) A Mortar shells what anyone on its side has seen this recently.
+     */
+    spotterSeconds: number;
     /**
      * (PHASE16) Many weaker enemies ([D136]): enemy soldiers' max HP × this, and the damage
      * they deal to ours × `enemyDamageScale`. Turrets and mines are unchanged.
@@ -2212,6 +2231,24 @@ export const DEFAULT_TUNING: Tuning = {
     fragmentRange: 110, // TUNE
     fragmentDamage: 15, // TUNE
   },
+  heavyGuns: {
+    mg: {
+      range: 1.4, // TUNE: Omaha's boats are 31 m from the nearest pillbox
+      sight: meters(62), // TUNE: past the boats, with the stakes and tank traps in between
+      sprayDegrees: 3.5, // TUNE: ±2 m at the boats
+      sprayWaveSeconds: 1.1, // TUNE
+      searchSeconds: 15, // TUNE
+      hideDistance: meters(1.8), // TUNE
+      nearSight: meters(12), // TUNE
+      searchRadius: meters(2), // TUNE
+    },
+    mortar: {
+      minRange: meters(35), // TUNE: the boats are in reach, the trenches aren't, unless it's far off
+      maxRange: meters(51), // TUNE
+      spread: 0.1, // TUNE: ±4 m at the boats: near misses, now and then a hit
+      distanceSpread: 0.12, // TUNE
+    },
+  },
   medic: {
     auraRadius: meters(4), // TUNE
     regenMultiplier: 4, // TUNE [D185]
@@ -2405,9 +2442,8 @@ export const DEFAULT_TUNING: Tuning = {
       sweepSeconds: 5, // TUNE
       burstSeconds: 1.6, // TUNE
       pauseSeconds: 0.5, // TUNE
-      staySeconds: 4, // TUNE [D299]
-      stayRadius: meters(3), // TUNE [D299]
     },
+    spotterSeconds: 3, // TUNE [D300]
     enemyHpScale: 1, // TUNE [D136], [D137]: full strength again
     enemyDamageScale: 1, // TUNE [D136], [D137]
     numbersRadius: 450, // TUNE [D137]

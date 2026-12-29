@@ -1652,9 +1652,19 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   instead of the bazooka (the owner's suggestion: bunkers, no armour) and Heavy keeps the machine gun.
 - **[D299] Omaha's boats are under fire** (owner, 2026-12): stand where you landed and you die, get off the
   boat and move and you're fine. The pillboxes' machine guns and the mortars there have heavy mounts
-  (`SquadDef.heavyGuns`) that just reach the boats; bullets are weak that far out. Those mortars zero in on
-  whoever stays within 3 m for 4 seconds. Nobody dies as they spawn. No trucks, motorcycles or tanks land
+  (`SquadDef.heavyGuns`) that just reach the boats; bullets are weak that far out. How they aim: [D300].
+  Nobody dies as they spawn. No trucks, motorcycles or tanks land
   on a D-Day beach (Omaha or Utah); they come by road later. Guns you can man yourself: issue #152.
+- **[D300] Heavy guns aim, and mortars shoot at what their side sees** (owner, 2026-12). Numbers:
+  `tuning.heavyGuns`, `ai.spotterSeconds`.
+  - The pillboxes' machine guns see as far as the boats (a property of the gun: other troops don't). They
+    spray round their target, a little less accurate. Duck behind something and they lose you, and spray
+    all round where they last saw you, for 15 seconds.
+  - Every AI Mortar, on every map, can shell anyone its side has just seen, whoever saw them. None fires
+    at random any more.
+  - The long-range mortars scatter more, and more with range: stand still and shells keep landing round
+    you, seldom on you. They can't hit anything nearer than 35 m, so not the trenches behind the wire.
+  - It's meant to be hard: "It'd be kinda weird if you could make it to the pillbox unscathed."
 - **Two gunboats at once is fine** (owner, 2026-12, on [D295]).
 - **Playtesting is the owner's.** You can't lose: respawns are infinite, it's all degrees of winning. Agents
   check that things work, not whether a mission is winnable or fun.

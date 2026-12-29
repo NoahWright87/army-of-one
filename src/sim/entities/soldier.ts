@@ -17,7 +17,6 @@ import type { EmoteId, RoleId, StanceId } from '../../contracts/mission';
 import { baseRole, roleDef } from '../../content/roles';
 import { parseKit, parseRig, vehicleOf } from '../../content/loadouts';
 import type { AiState } from '../ai/brain';
-import type { HeavyGuns } from '../world/map';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
 import { climbLadder, raisedEdges, type LadderClimb } from '../world/ladder';
@@ -168,10 +167,8 @@ export interface SoldierState {
   gone?: true;
   /** ([D295]) On a gunboat: it goes where the boat goes, alive or dead. */
   deck?: DeckSpot;
-  /** ([D299]) Its squad's guns are on heavy mounts. */
-  heavyGuns?: HeavyGuns;
-  /** ([D299]) Under heavy guns: where it has been staying, and since when. */
-  stay?: { x: number; y: number; since: Tick };
+  /** ([D299]) Its machine gun or mortar is the heavy, fixed kind. */
+  heavyGuns?: true;
   /** Its squad's own `skill.enemyHpScale`, if it has one (see `fullHp`). */
   squadHp?: number;
   /** (PHASE16) Last tick this soldier took damage ([D133]: regeneration waits after it). */

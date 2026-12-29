@@ -149,7 +149,7 @@ function arriveSquads(world: World, only?: string): void {
         s.squadHp = hpScale;
         s.hp = fullHp(world.tuning, s);
       }
-      if (squad.heavyGuns) s.heavyGuns = squad.heavyGuns;
+      if (squad.heavyGuns) s.heavyGuns = true;
       if (squad.team === 'player' && squad.reserve) s.viewRole = 'ally';
       quantizeSoldier(s);
       world.state.soldiers.push(s);

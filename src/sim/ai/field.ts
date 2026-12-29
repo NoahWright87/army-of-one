@@ -41,6 +41,7 @@ import {
   type SoldierState,
   type SoldierTeam,
 } from '../entities/soldier';
+import { mortarBand } from '../combat/guns';
 import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
@@ -103,10 +104,10 @@ export interface Field {
 /** A soldier's weapon reach, world units (vehicles: the cannon / MG). */
 export function reachOf(world: World, s: SoldierState): number {
   const t = world.tuning;
-  if (baseRole(s.roleId) === 'mortar') return t.mortar.maxRange * (s.heavyGuns?.mortar ?? 1);
+  if (baseRole(s.roleId) === 'mortar') return mortarBand(t, s).max;
   const w = roleDef(s.roleId).weapon;
   if (isGun(w)) {
-    return gunStats(t, w, s.roleId).range * (w === 'mg' ? (s.heavyGuns?.mg ?? 1) : 1);
+    return gunStats(t, w, s.roleId).range * (w === 'mg' && s.heavyGuns ? t.heavyGuns.mg.range : 1);
   }
   switch (w) {
     case 'grenade':

@@ -37,7 +37,7 @@ import { compareIds } from '../core/ids';
 import { DT, secondsToTicks, type Tick } from '../core/time';
 import { distance, distanceSq, leadPoint, wrapAngle, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
-import { attackKind, currentSpread, gunOf } from '../combat/guns';
+import { attackKind, currentSpread, gunOf, mortarBand } from '../combat/guns';
 import type { ThrownGear } from '../combat/weapons';
 import { damageShare, WORTH_SHOOTING } from '../combat/armor';
 import {
@@ -331,7 +331,6 @@ export function stepAi(
   const out = new Map<string, SoldierInput>();
   const st = world.state;
   // (PHASE17) Each side's AI fights the other ([D142]: arena squads can be ours).
-  watchStays(world);
   const ours = st.soldiers.filter(isOurEligible);
   const theirs = st.soldiers.filter((o) => o.team === 'enemy' && isEligible(o));
   // (PHASE13) A hit tells the soldier (and its squad) where the shot came from.
@@ -418,7 +417,8 @@ function updateDormancy(
   const zone = squadById(world, ai.origSquad ?? ai.squad)?.fireZone;
   const near =
     squadOf(world, ai)?.order.kind === 'advance' ||
-    ours.some((o) => distanceSq(o, s) <= r2 || (zone && rectContains(zone, o)));
+    ours.some((o) => distanceSq(o, s) <= r2 || (zone && rectContains(zone, o))) ||
+    (baseRole(s.roleId) === 'mortar' && !!spottedFor(world, s));
   // (PHASE21) Heard something and still worked up: it doesn't go back to sleep yet.
   const worked =
     ai.awake && heatNow(world, ai.heat, world.state.tick) > world.tuning.senses.heat.sleepBelow;
@@ -441,13 +441,28 @@ function updateDormancy(
 
 function sightRangeOf(world: World, s: SoldierState): number {
   const heightBonus = onRaisedGround(world, s) ? world.tuning.ladder.sight : 1;
-  return skillOf(world, s).sightRange * sightShare(world.tuning, s.roleId) * heightBonus;
+  const own = skillOf(world, s).sightRange * sightShare(world.tuning, s.roleId) * heightBonus;
+  // ([D300]) A heavy machine gun's crew watches as far as it shoots.
+  return s.heavyGuns && roleDef(s.roleId).weapon === 'mg'
+    ? Math.max(own, world.tuning.heavyGuns.mg.sight)
+    : own;
 }
 
 /** How far past its sight range a soldier still notices things ([D219]). */
 function edgeReach(world: World): number {
   const v = world.tuning.vision;
   return v.enabled ? Math.max(1, v.edgeReach) : 1;
+}
+
+/** ([D300]) Right behind something, seen from here: a gun crew far off loses them. */
+function tuckedAway(world: World, from: Vec2, to: Vec2): boolean {
+  const d = distance(from, to);
+  const { hideDistance, nearSight } = world.tuning.heavyGuns.mg;
+  if (d <= nearSight) return false;
+  const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d };
+  return coverCrossings(standingCover(world), from, dir, d, world.tuning, 'bullet').some(
+    (c) => d - c.distance <= hideDistance,
+  );
 }
 
 function perceive(
@@ -490,6 +505,7 @@ function perceive(
     const far = zone === 'edge' ? reach * edgeReach(world) : reach;
     if (!seesThroughCover(standingCover(world), s, o, far, world.tuning)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
+    if (s.heavyGuns && tuckedAway(world, s, o)) continue;
     visible.push(o);
     if (noting) noteFoe(world, s, o);
   }
@@ -562,7 +578,11 @@ function perceive(
   // (2026-12, [D199]) Stronger (rushing) with tactics: it follows the trail longer.
   const chase = tacticsOf(world, s)?.chase;
   const memory = secondsToTicks(
-    chase && ai.rushing ? Math.max(t.memorySeconds, chase.trailSeconds) : t.memorySeconds,
+    chase && ai.rushing
+      ? Math.max(t.memorySeconds, chase.trailSeconds)
+      : s.heavyGuns
+        ? world.tuning.heavyGuns.mg.searchSeconds
+        : t.memorySeconds,
   );
   let remembered = ai.lastSeen && tick - ai.lastSeen.tick <= memory ? ai.lastSeen : null;
   // (2026-12, [D197]) A heavy weapon that hears an engine, and isn't being shot at, goes after it.
@@ -626,6 +646,33 @@ function perceive(
   };
 }
 
+/**
+ * ([D300]) Where a Mortar's next shell should go: someone its side has just seen, whichever soldier
+ * saw them, neither too close nor too far. Several: one of them, another every shot.
+ */
+function spottedFor(world: World, s: SoldierState): Vec2 | null {
+  const tick = world.state.tick;
+  const { min, max } = mortarBand(world.tuning, s);
+  const memory = secondsToTicks(world.tuning.ai.spotterSeconds);
+  const search = secondsToTicks(world.tuning.heavyGuns.mg.searchSeconds);
+  const spots = new Map<string, { x: number; y: number; tick: Tick }>();
+  for (const a of world.state.soldiers) {
+    const aa = a.ai;
+    if (!aa?.targetId || !aa.lastSeen || !a.alive || teamOf(a) !== teamOf(s)) continue;
+    if (tick - aa.lastSeen.tick > (a.heavyGuns ? search : memory)) continue;
+    const foe = soldierIndex(world.state.soldiers).get(aa.targetId);
+    if (!foe || !isEligible(foe)) continue;
+    const known = spots.get(aa.targetId);
+    if (!known || known.tick < aa.lastSeen.tick) spots.set(aa.targetId, aa.lastSeen);
+  }
+  const good = [...spots.values()].filter((p) => {
+    const d = distance(s, p);
+    return d >= min && d <= max && !friendInBlast(world, s, p);
+  });
+  const shot = Math.floor(tick / secondsToTicks(world.tuning.mortar.cooldownSeconds));
+  return good[Math.floor(hash01(`${salt(world)}${s.id}:spot${shot}`) * good.length)] ?? null;
+}
+
 /** Squadmates who know less learn where the target was seen. */
 function shareWithSquad(world: World, s: SoldierState, ai: AiState): void {
   if (!ai.lastSeen) return;
@@ -651,10 +698,10 @@ function weaponRange(world: World, s: SoldierState): number {
   const t = world.tuning;
   // (Prototype tactics) A Mortar fights at its tube's reach, not its pistol's.
   if (baseRole(s.roleId) === 'mortar' && tacticsOf(world, s)) {
-    return t.mortar.maxRange * (s.heavyGuns?.mortar ?? 1);
+    return mortarBand(t, s).max;
   }
   if (isGun(w)) {
-    return gunStats(t, w, s.roleId).range * (w === 'mg' ? (s.heavyGuns?.mg ?? 1) : 1);
+    return gunStats(t, w, s.roleId).range * (w === 'mg' && s.heavyGuns ? t.heavyGuns.mg.range : 1);
   }
   switch (w) {
     case 'grenade':
@@ -2872,27 +2919,9 @@ function followPath(s: SoldierState, ai: AiState): Vec2 {
   return { x: dx * k, y: dy * k };
 }
 
-/** ([D299]) Keeps track of who stays where on the ground that heavy guns cover. */
-function watchStays(world: World): void {
-  const zones = (world.map.squads ?? []).filter((q) => q.heavyGuns && q.fireZone);
-  if (zones.length === 0) return;
-  for (const s of world.state.soldiers) {
-    const covered =
-      isEligible(s) &&
-      zones.some(
-        (q) => (q.team === 'player') === (s.team === 'enemy') && rectContains(q.fireZone!, s),
-      );
-    if (!covered) {
-      if (s.stay) delete s.stay;
-    } else if (!s.stay || distance(s, s.stay) > world.tuning.ai.zone.stayRadius) {
-      s.stay = { x: s.x, y: s.y, since: world.state.tick };
-    }
-  }
-}
-
 /**
  * ([D256]) Nobody in sight, but someone in its squad's `fireZone`: where a Machine Gunner's sweep
- * points now, or where a Mortar's next shell goes (its own spot, a new one every shot).
+ * points now. (Mortars need someone to see for them, `spottedFor`.)
  */
 function zoneFire(
   world: World,
@@ -2900,8 +2929,7 @@ function zoneFire(
   ai: AiState,
 ): { aim: number; distance: number; fire: boolean } | null {
   const zone = squadById(world, ai.origSquad ?? ai.squad)?.fireZone;
-  const mortar = baseRole(s.roleId) === 'mortar';
-  if (!zone || !(mortar || gunOf(s, world.tuning) === 'mg')) return null;
+  if (!zone || gunOf(s, world.tuning) !== 'mg') return null;
   if (
     !world.state.soldiers.some((o) => o.team !== s.team && isEligible(o) && rectContains(zone, o))
   ) {
@@ -2915,39 +2943,36 @@ function zoneFire(
     y: s.y + Math.sin(aim) * d,
   });
   const roll = (key: string) => hash01(`${salt(world)}${s.id}:${key}`);
-  if (mortar) {
-    const { minRange, cooldownSeconds } = world.tuning.mortar;
-    const maxRange = world.tuning.mortar.maxRange * (s.heavyGuns?.mortar ?? 1);
-    const shot = Math.floor(tick / secondsToTicks(cooldownSeconds));
-    // ([D299]) Someone who stays put gets the next shell, if it won't hit its own side.
-    const staying = world.state.soldiers.filter((o) => {
-      if (!o.stay || !isEligible(o) || o.team === s.team || !rectContains(zone, o)) return false;
-      if (tick - o.stay.since < secondsToTicks(t.staySeconds)) return false;
-      const d = distance(s, o);
-      return d >= minRange && d <= maxRange && !friendInBlast(world, s, o);
-    });
-    const still = staying[Math.floor(roll(`stay${shot}`) * staying.length)];
-    if (still && s.heavyGuns) {
-      return {
-        aim: Math.atan2(still.y - s.y, still.x - s.x),
-        distance: distance(s, still),
-        fire: !gunOf(s),
-      };
-    }
-    for (let i = 0; i < 6; i++) {
-      const aim = ai.homeFacing + (roll(`zone${shot}/${i}a`) * 2 - 1) * arc;
-      const d = minRange + roll(`zone${shot}/${i}d`) * (maxRange - minRange);
-      if (rectContains(zone, at(aim, d))) return { aim, distance: d, fire: !gunOf(s) };
-    }
-    return null;
+  const bursting = () => {
+    const cycle = secondsToTicks(t.burstSeconds + t.pauseSeconds);
+    return (tick + Math.floor(roll('burst') * cycle)) % cycle < secondsToTicks(t.burstSeconds);
+  };
+  // ([D300]) It lost sight of someone: a heavy gun sprays round where they were, cover and all.
+  const lost = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
+  const seen = lost && isEligible(lost) ? ai.lastSeen : null;
+  const hmg = world.tuning.heavyGuns.mg;
+  if (
+    s.heavyGuns &&
+    seen &&
+    tick - seen.tick <= secondsToTicks(hmg.searchSeconds) &&
+    rectContains(zone, seen)
+  ) {
+    const d = distance(s, seen);
+    const wide = Math.atan2(hmg.searchRadius, d);
+    const swing = Math.sin(
+      (tick / secondsToTicks(hmg.sprayWaveSeconds) + roll('spray')) * Math.PI * 2,
+    );
+    return {
+      aim: Math.atan2(seen.y - s.y, seen.x - s.x) + swing * wide,
+      distance: d,
+      fire: bursting(),
+    };
   }
   const sweep = secondsToTicks(t.sweepSeconds);
   const phase = tick / sweep + roll('sweep');
   const aim = ai.homeFacing + Math.sin(phase * Math.PI * 2) * arc;
   const d = weaponRange(world, s);
-  const cycle = secondsToTicks(t.burstSeconds + t.pauseSeconds);
-  const on = (tick + Math.floor(roll('burst') * cycle)) % cycle < secondsToTicks(t.burstSeconds);
-  return { aim, distance: d, fire: on && rectContains(zone, at(aim, d)) };
+  return { aim, distance: d, fire: bursting() && rectContains(zone, at(aim, d)) };
 }
 
 function execute(world: World, s: SoldierState, ai: AiState, pilot = false): SoldierInput {
@@ -3041,6 +3066,13 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
           gunOf(s, world.tuning) === 'sniper' ? world.tuning.sniper.movingTargetAimError : 0;
         aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac;
       }
+      // ([D300]) A heavy machine gun sprays: its fire swings to and fro across the target.
+      if (live && s.heavyGuns && gunOf(s, world.tuning) === 'mg') {
+        const { sprayDegrees, sprayWaveSeconds } = world.tuning.heavyGuns.mg;
+        const wave =
+          tick / secondsToTicks(sprayWaveSeconds) + hash01(`${salt(world)}${s.id}:spray`);
+        aim += Math.sin(wave * Math.PI * 2) * ((sprayDegrees * Math.PI) / 180);
+      }
       // (PHASE16) Worse at range than the player ([D132]).
       if (live && skillOf(world, s).distanceAimError > 0) {
         const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
@@ -3126,7 +3158,20 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   const thrown = roleDef(s.roleId).weapon === 'molotov' ? 'molotov' : 'grenade';
   const lobber =
     roleDef(s.roleId).weapon === thrown || (baseRole(s.roleId) === 'mortar' && !gunOf(s));
-  if (
+  // ([D300]) A Mortar shoots at what others see for it.
+  const spot =
+    baseRole(s.roleId) === 'mortar' &&
+    !gunOf(s) &&
+    !live &&
+    ai.behavior !== 'evade' &&
+    ai.behavior !== 'retreat'
+      ? spottedFor(world, s)
+      : null;
+  if (spot) {
+    aim = clean = Math.atan2(spot.y - s.y, spot.x - s.x);
+    aimDistance = distance(s, spot);
+    fire = true;
+  } else if (
     tac?.lobUnseen &&
     lobber &&
     !live &&
@@ -3137,9 +3182,9 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   ) {
     const d = distance(s, ai.lastSeen);
     const mortar = baseRole(s.roleId) === 'mortar';
-    const max =
-      world.tuning[mortar ? 'mortar' : thrown].maxRange * (mortar ? (s.heavyGuns?.mortar ?? 1) : 1);
-    const min = mortar ? world.tuning.mortar.minRange : 0;
+    const { min, max } = mortar
+      ? mortarBand(world.tuning, s)
+      : { min: 0, max: world.tuning[thrown].maxRange };
     const allyNear = friendInBlast(world, s, ai.lastSeen);
     // A grenade bounces off walls (a shell flies over them).
     const clear = mortar || lobClear(world, s, ai.lastSeen);
@@ -3169,7 +3214,9 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       // (A Shotgunner or an SMG doesn't: a shot ends its sprint in, and up close it hits anyway.)
       const close = weapon === 'shotgun' || weapon === 'smg';
       const loose = tac?.moveFire && !close && s.moveFrac > 0.05 ? tac.moveFireTolerance : 1;
-      fire = spreadAtTarget <= Math.max(tol, world.tuning.soldier.hitboxRadius) * loose;
+      // ([D300]) A heavy machine gun doesn't wait for a neat aim: it sprays.
+      const sprays = gun === 'mg' && s.heavyGuns;
+      fire = sprays || spreadAtTarget <= Math.max(tol, world.tuning.soldier.hitboxRadius) * loose;
       // (PHASE16) Bursts then a pause ([D132]), each soldier on its own offset cycle.
       const on = secondsToTicks(skillOf(world, s).burstSeconds);
       const off = secondsToTicks(skillOf(world, s).burstPauseSeconds);
@@ -3197,10 +3244,11 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       // Grenadier: don't throw onto its own squad. Fire throws (PHASE18, [D159]).
       const allyNear = friendInBlast(world, s, live);
       // (Prototype) A set-up Mortar reaches as far as its tube does.
-      const tube = tac && baseRole(s.roleId) === 'mortar';
-      const reach =
-        world.tuning[tube ? 'mortar' : thrown].maxRange * (tube ? (s.heavyGuns?.mortar ?? 1) : 1);
-      fire = !allyNear && d <= reach;
+      const { min, max } =
+        tac && baseRole(s.roleId) === 'mortar'
+          ? mortarBand(world.tuning, s)
+          : { min: 0, max: world.tuning[thrown].maxRange };
+      fire = !allyNear && d >= min && d <= max;
     }
   }
   // (PHASE12-b) A vehicle's turret lags the aim: hold fire until it's on target.

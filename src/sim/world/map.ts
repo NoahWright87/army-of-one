@@ -288,25 +288,16 @@ export interface SquadDef {
   hold?: true;
   /**
    * ([D256]) Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
-   * to shoot at, its Machine Gunners sweep it and its Mortars shell it. Someone in sight comes first.
+   * to shoot at, its Machine Gunners sweep it. Someone in sight comes first.
    */
   fireZone?: Rect;
-  /**
-   * ([D299]) Guns on heavy mounts: its Machine Gunners and Mortars reach this many times as far, and
-   * its Mortars zero in on whoever stays put in its `fireZone` (`tuning.ai.zone`).
-   */
-  heavyGuns?: HeavyGuns;
+  /** ([D299]) Its Machine Gunners and Mortars have the heavy, fixed kind (`tuning.heavyGuns`). */
+  heavyGuns?: true;
   /**
    * (PHASE13) Rally points ([Q54]): idle members wander between them (each role by its
    * `roam` temperament), retreat to the best of them, and chase within their leash of any.
    */
   rally?: Vec2[];
-}
-
-export interface HeavyGuns {
-  /** × range. */
-  mg: number;
-  mortar: number;
 }
 
 /** A solid wall face can sit below an adjacent raised firing surface. */

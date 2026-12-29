@@ -144,30 +144,82 @@ describe('omaha', () => {
     }
   });
 
+  /** Stays at `p` for `seconds`: when it was hit and died, and the shells that came down. */
+  function stay(
+    p: { x: number; y: number },
+    seconds: number,
+    maxHp = T.soldier.maxHp,
+    enough = Infinity,
+  ) {
+    const guns = MAP.squads!.filter((q) => q.id === 'oma-sq-guns' || q.reserve);
+    const w = createWorld(
+      { ...MAP, squads: guns },
+      { ...T, soldier: { ...T.soldier, maxHp, regen: { ...T.soldier.regen, perSecond: 0 } } },
+    );
+    const id = spawnSoldier(w, 'white', { position: p });
+    const me = () => w.state.soldiers.find((s) => s.id === id)!;
+    let hitAt = -1;
+    let shells = 0;
+    let near = 0;
+    let t = 0;
+    for (; t < seconds * 60 && me().alive; t++) {
+      if (t > enough * 60 && (hitAt >= 0 || near > 0)) break; // seen what it came for
+      for (const e of step(w, new Map())) {
+        if (e.kind === 'damaged' && e.target === id && hitAt < 0) hitAt = t / 60;
+        if (e.kind !== 'grenadeExploded' || !e.mortar) continue;
+        shells++;
+        if (Math.hypot(e.x - p.x, e.y - p.y) < meters(6)) near++;
+      }
+    }
+    return { alive: me().alive, seconds: t / 60, hitAt, shells, near };
+  }
+
   it.each(['white', 'green'])(
-    '%s: a moment to get off the boat, but whoever stays there dies; running gets you to the stones',
+    '%s: a moment to get off the boat, then every boat is under aimed fire ([D300])',
     (id) => {
-      const spots = landings(id, 6);
-      const play = (n: number, run: boolean, seconds: number) => {
-        const w = createWorld(MAP, T);
-        const s = spawnSoldier(w, id, { position: spots[n]! });
-        const go = { ...IDLE_INPUT, move: { x: 0, y: -1 }, aim: -Math.PI / 2, sprint: true };
-        const me = () => w.state.soldiers.find((q) => q.id === s)!;
-        let t = 0;
-        while (t < seconds * 60 && me().alive && !(run && me().y < OMAHA.shingleY + 60)) {
-          step(w, run ? new Map([[s, go]]) : new Map());
-          t++;
-        }
-        return { alive: me().alive, seconds: t / 60, y: me().y };
-      };
-      const stayed = spots.map((_, n) => play(n, false, 40));
-      const ran = spots.map((_, n) => play(n, true, 12));
-      expect(Math.min(...stayed.map((p) => p.seconds))).toBeGreaterThan(6);
-      expect(stayed.filter((p) => p.alive)).toEqual([]);
-      expect(ran.filter((p) => p.alive).length).toBeGreaterThanOrEqual(4);
+      for (const [n, p] of landings(id, 36).entries()) {
+        if (n % 6) continue; // one man a boat
+        const r = stay(p, 14, undefined, 5);
+        expect(r.seconds, `boat ${n / 6}`).toBeGreaterThan(5);
+        expect(r.hitAt >= 0 || r.near > 0, `boat ${n / 6}`).toBe(true);
+      }
+    },
+    60_000,
+  );
+
+  it('shells fall round whoever the machine guns see, seldom on them', () => {
+    const r = stay(landings('white', 1)[0]!, 25, 1e6);
+    expect(r.shells).toBeGreaterThan(5);
+    expect(r.near / r.shells).toBeGreaterThan(0.6);
+  }, 30_000);
+
+  it.each([20, 22, 41, 60])(
+    'mortars leave you alone in the first trench (%s)',
+    (col) => {
+      expect(stay({ x: (col + 0.5) * 64, y: 116.5 * 64 }, 8, 1e6).shells).toBe(0);
     },
     30_000,
   );
+
+  it('running for the stones is a gamble, not a stroll', () => {
+    const go = { ...IDLE_INPUT, move: { x: 0, y: -1 }, aim: -Math.PI / 2, sprint: true };
+    let made = 0;
+    let hurt = 0;
+    for (const id of ['white', 'green']) {
+      const w = createWorld(MAP, T);
+      const ids = landings(id, 12).map((position) => spawnSoldier(w, id, { position }));
+      const run = new Map(ids.map((s) => [s, go]));
+      const home = new Set<string>();
+      for (let t = 0; t < 6 * 60; t++) {
+        for (const e of step(w, run)) if (e.kind === 'damaged' && ids.includes(e.target)) hurt++;
+        for (const s of w.state.soldiers)
+          if (ids.includes(s.id) && s.alive && s.y < OMAHA.shingleY + 60) home.add(s.id);
+      }
+      made += home.size;
+    }
+    expect(made).toBeGreaterThan(6);
+    expect(hurt).toBeGreaterThan(10);
+  }, 30_000);
 
   it('nothing on wheels or tracks lands on the beach', () => {
     for (const id of ['white', 'green'])
