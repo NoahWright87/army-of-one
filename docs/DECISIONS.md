@@ -1854,6 +1854,11 @@ Agreed in conversation, not built yet: the work is in GitHub issues.
 - **[D310] The reticle goes red on an enemy the shot would hit**, brighter and with a dot when lined up for a
   headshot, for every class. For someone running, that's ahead of them, where the bullet will be. It also holds on
   to them a little, as in most shooters: slower across them, and along with them as they move.
+- **[D311] Heights get painted, tile by tile, apart from the kind of ground** (owner, 2026-12): from -2 to +3, half
+  steps too. The rest of the direction, not built yet: you walk up half a step (slowly), and climb a whole one,
+  except in heavy armor. Hills affect sight: up there you see further and are easier to see, and nobody sees
+  through one. So far there is only the look (shading over any ground), to judge whether it reads:
+  `?mission=elevation&go=1`. Open: [Q94].
 
 ## Platform & process
 
@@ -2381,3 +2386,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   behind it. (3) The AI uses the bonuses when it happens to be up high, but doesn't look for high ground. (4) No
   existing mission or campaign block has a hill yet, only `?mission=sniper-range&go=1`: where should they go?
   (5) Enemy Snipers and Scouts don't get Recon's senses ([D306]); only the player's Recon class does.
+- **[Q94] Painted heights ([D311]).** (1) Does the look read at a glance, under the fog of war too? (2) Do trenches
+  stay a thing of their own (they're cover, at any height), or does a painted ditch replace them? (3) How do blocks
+  join: does the generator lift or lower a whole block so that its edge meets its neighbour's? (4) Hopping down
+  cliffs, over sandbags and through windows: one "climb" move for all of it, and not in heavy armor?

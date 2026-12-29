@@ -23,6 +23,7 @@ import { RUBBLE_IMAGES } from '../assets/startup-assets';
 import { coverArtLayout, propArtLayout } from '../cover-art';
 import { bridgeDeckOpacity, structureArtLayout } from '../structure-art';
 import { drawGround } from './terrain-ground';
+import { drawRelief } from './relief-layer';
 import { isPaintedRect } from '../terrain/transition-rules';
 import { TERRAIN_ART } from '../../content/terrain-art';
 import Phaser from 'phaser';
@@ -594,6 +595,7 @@ export class WorldRenderer {
       .setOrigin(0)
       .setDepth(DEPTH.ground);
     if (map.ground) drawGround(scene, map);
+    drawRelief(scene, map);
     for (const spawn of map.spawnPoints) {
       const transport = spawn.transport;
       if (transport?.kind !== 'truck') continue;

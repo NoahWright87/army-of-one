@@ -306,6 +306,8 @@ export const STRINGS = {
   'map.sniperRange.name': 'Sniper range',
   'spawn.sniperRange.start': 'Behind the hill',
   'map.suburb.name': 'Suburb',
+  'map.elevation.name': 'Elevation',
+  'spawn.elevation.start': 'Look only: heights do nothing yet',
   'map.arrivals.name': 'Arrivals test',
   'map.pegasus.name': 'Pegasus (beta)',
   'spawn.pegasus.canal': 'Glider: Pegasus Bridge',

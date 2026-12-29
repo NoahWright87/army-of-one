@@ -1,3 +1,4 @@
+import type { HeightGrid } from './height-map';
 import type { PropKey } from '../../content/props';
 import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
@@ -345,6 +346,8 @@ export interface MapDef {
   raisedGround?: Rect[];
   /** ([D304]) High ground you walk up from any side (`elevation.ts`). `height`: world units. */
   hills?: HillDef[];
+  /** ([Q94]) Painted heights. Only drawn so far: no rule reads them yet. */
+  heights?: HeightGrid;
   id: string;
   nameKey: string;
   width: number;
