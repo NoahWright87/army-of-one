@@ -1,0 +1,1 @@
+var e=`basic-training`,t=`boot-camp`;export{t as n,e as t};
