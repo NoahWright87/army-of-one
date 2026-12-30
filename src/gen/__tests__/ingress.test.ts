@@ -24,7 +24,7 @@ function corridor(paint: (x: number, y: number) => string | null = () => null): 
   };
 }
 
-describe('ingress capture points (PHASE16, [D130])', () => {
+describe('ingress capture points', () => {
   it('places one every so far along the way, not near the far end', () => {
     const pts = ingressPoints(corridor());
     expect(pts.length).toBe(2); // at ~18 and ~36 steps; 54 is within the end margin

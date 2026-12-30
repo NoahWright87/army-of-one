@@ -1,4 +1,4 @@
-/** "Pegasus Bridge" ([D273]): take the inner ends, then the tanks come over ([D272]). */
+/** "Pegasus Bridge": take the inner ends, then the tanks come over. */
 import { describe, expect, it } from 'vitest';
 import { missionOrDefault } from '../../content/maps';
 import { MISSION_PEGASUS as MAP, PEGASUS, PEGASUS_DOC } from '../../content/maps/pegasus';
@@ -155,7 +155,7 @@ describe('pegasus bridge', () => {
     }
     return { said, came };
   };
-  /** The guard by this bridge who has the flare gun ([D294]). */
+  /** The guard by this bridge who has the flare gun. */
   const guard = (w: World, bridge: 'canal' | 'river' = 'canal') => squadOf(w, `look-${bridge}`)[0]!;
   /** Someone the guard sees at once; they stand there unhurt until its flare is up. */
   const raiseAlarm = (w: World, bridge: 'canal' | 'river' = 'canal') => {

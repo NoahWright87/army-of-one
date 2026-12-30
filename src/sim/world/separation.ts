@@ -9,9 +9,9 @@ import { buildPointGrid } from './soldier-grid';
 const GRID_MIN = 24;
 
 /**
- * Soft soldier-vs-soldier separation ([D14]). Soldiers closer than two blocker radii are pushed
+ * Soft soldier-vs-soldier separation. Soldiers closer than two blocker radii are pushed
  * apart by a fraction of the overlap, capped per tick, so a crowd behaves like liquid: you can
- * always squirm through, nobody is ever hard-stopped. Kinematic soldiers ([E8]) push but are never
+ * always squirm through, nobody is ever hard-stopped. Kinematic soldiers push but are never
  * pushed. Pairs are resolved in id order (the soldiers array is id-sorted); pushes are accumulated
  * and applied at the end, then slid against `solids` so nobody is shoved into a wall.
  */
@@ -26,7 +26,7 @@ export function separateSoldiers(
   const active = soldiers.filter(
     (s) => isEligible(s) && !s.ladderClimb && !s.ledgeClimb && !s.deck,
   );
-  // (PHASE12-b) Vehicles have big bodies and push soldiers without being pushed by them.
+  // Vehicles have big bodies and push soldiers without being pushed by them.
   const radius = active.map((s) => driveOf(tuning, s.roleId)?.bodyRadius ?? blockerRadius);
   const heavy = active.map((s) => !!s.drive);
   const maxR = radius.reduce((m, r) => Math.max(m, r), blockerRadius);
@@ -35,7 +35,7 @@ export function separateSoldiers(
   const py = new Float64Array(active.length);
   let any = false;
 
-  // (05-b) Pair candidates from a spatial hash for big crowds. Per soldier, pushes still
+  // Pair candidates from a spatial hash for big crowds. Per soldier, pushes still
   // accumulate in ascending partner order (all i < k during earlier outer iterations, then
   // j > k ascending), exactly as in the full O(n²) scan, so the result is bit-identical.
   const grid =
@@ -43,7 +43,7 @@ export function separateSoldiers(
   const pair = (i: number, j: number) => {
     const a = active[i]!;
     const b = active[j]!;
-    // (PHASE12-b) A vehicle against a soldier acts kinematic; two vehicles push each other.
+    // A vehicle against a soldier acts kinematic; two vehicles push each other.
     const aKin = a.kinematic || (heavy[i]! && !heavy[j]!);
     const bKin = b.kinematic || (heavy[j]! && !heavy[i]!);
     if (aKin && bKin) return;

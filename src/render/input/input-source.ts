@@ -4,10 +4,10 @@ import type { WorldView } from '../../sim/view';
 
 /**
  * Source of per-tick soldier input: keyboard/mouse today; touch, gamepad and auto-aim later
- * (06-b). Called exactly once per sim tick for the live soldier.
+ *. Called exactly once per sim tick for the live soldier.
  *
  * `read` has no side effects on the sim: the caller decides whether to apply the result. That
- * lets PHASE04's lead-in read (and preview) inputs during the countdown and apply the held
+ * lets the lead-in read (and preview) inputs during the countdown and apply the held
  * input on the tick control switches.
  */
 export interface InputSource {
@@ -16,19 +16,19 @@ export interface InputSource {
   /** Cursor position in world space (for the reticle), if this source has one. */
   pointerWorld(): Vec2 | null;
   destroy(): void;
-  /** (07-b) The scene hands every new view to the source (auto-aim and touch read it). */
+  /** The scene hands every new view to the source (auto-aim and touch read it). */
   observe?(view: WorldView): void;
-  /** (PHASE12-d) The player is aiming by hand right now (touch tap-to-aim): auto-aim yields. */
+  /** The player is aiming by hand right now (touch tap-to-aim): auto-aim yields. */
   manualAim?(): boolean;
   /** (#79) The camera should frame something else for a moment (a throw's range). */
   cameraHint?(): CameraHint | null;
-  /** ([D261]) Aiming a throw right now (it lands at `pointerWorld`): what's in hand. */
+  /** Aiming a throw right now (it lands at `pointerWorld`): what's in hand. */
   aimingThrow?(): 'grenade' | 'molotov' | null;
-  /** ([D261]) Forgets a throw being aimed (paused). */
+  /** Forgets a throw being aimed (paused). */
   cancelThrow?(): void;
   /** (#79) Touch scope mode is on: the scene masks what the scope can't see. */
   readonly scope?: boolean;
-  /** (07-b) Auto-aim: the current target (present only on auto-aim sources). */
+  /** Auto-aim: the current target (present only on auto-aim sources). */
   aimTarget?(): Vec2 | null;
 }
 

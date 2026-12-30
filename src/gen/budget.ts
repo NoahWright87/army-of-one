@@ -1,10 +1,10 @@
 /**
- * (PHASE13-b) Spending a block's budget ([D85]): what of an overfilled block actually spawns.
+ * Spending a block's budget: what of an overfilled block actually spawns.
  *
  * - Priority 0 always spawns and is free.
  * - Then priorities 1…5 in order, all of one priority before the next (breadth-first: every post
  *   gets its first soldier before any is reinforced). Within a priority the order is seeded.
- * - Squad units ([Q54]) are bought like everything else; a lever needs its gate.
+ * - Squad units are bought like everything else; a lever needs its gate.
  * - Whatever doesn't fit is skipped; cheaper things at the same priority still get a go. So a
  *   tank at priority 1 with riflemen at 2: low budgets buy the riflemen, more buys the tank,
  *   lots buys both.
@@ -33,7 +33,7 @@ export function itemCost(it: BlockItem): number {
   }
 }
 
-/** What a squad unit costs ([D86]: nothing is free for the enemy). */
+/** What a squad unit costs (nothing is free for the enemy). */
 export function unitCost(u: GroupUnit): number {
   if (u.priority === 0) return 0;
   const roles: Record<BaseRoleId, number> = BLOCK_TUNING.threat.role;

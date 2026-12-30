@@ -19,14 +19,14 @@ import type {
 import { church, cottage } from './norman-buildings';
 
 /**
- * "Pegasus Bridge" ([D273]): the glider assault on the Caen Canal and Orne bridges, just after
+ * "Pegasus Bridge": the glider assault on the Caen Canal and Orne bridges, just after
  * midnight on 6 June 1944. What is real and what isn't: `docs/history/pegasus-bridge.md`. Up the
  * screen is west, so left is south. The waters are squeezed until machine guns just reach across
  * them, and the land between until one squad can defend both bridges (owner's calls).
  *
  * Take the inner end of both bridges, then stop what comes over them: tanks from the west, a
- * half-track and raids from the east. Take the road they use and they stop ([D293]). The radio by the
- * canal flag says who is on the way ([D292]).
+ * half-track and raids from the east. Take the road they use and they stop. The radio by the
+ * canal flag says who is on the way.
  *
  *   row  9 │ ═══▶ tanks ══⚑═══════════════════  │  the T-junction: Caen left, the sea right
  *       12 │  church      ║   houses            │  Bénouville
@@ -325,7 +325,7 @@ const squad = (
   order: { kind: 'guard' },
   ...extra,
 });
-/** A squad whose first man fires a flare once he spots you ([D294]). */
+/** A squad whose first man fires a flare once he spots you. */
 const lookout = (...args: Parameters<typeof squad>): SquadDef => {
   const sq = squad(...args);
   return { ...sq, members: sq.members.map((m, i) => (i ? m : { ...m, flare: true })) };
@@ -369,7 +369,7 @@ const HALF_TRACK = { enemyHpScale: 0.5 };
 const LOOKOUT = { sightRange: 660 }; // TUNE
 
 /**
- * The far bank sleeps too. Once a guard's flare is up ([D294]), or the bridge's flag is ours, the gun
+ * The far bank sleeps too. Once a guard's flare is up, or the bridge's flag is ours, the gun
  * crews across the water run to their guns after this many seconds. Until then the near bank is safe.
  */
 const TO_THE_GUNS = 3; // TUNE
@@ -397,7 +397,7 @@ const ALARMS = [
 ];
 
 /**
- * Two gunboats on the canal ([D295]), one from each side. They stop short of the bridge, since they
+ * Two gunboats on the canal, one from each side. They stop short of the bridge, since they
  * can't pass under it. TUNE: seconds after the canal bridge is ours, when the tanks are busy too.
  */
 const BOAT_LENGTH = DEFAULT_TUNING.boat.length;
@@ -424,7 +424,7 @@ const call = (id: string, captured: string, delaySeconds: number, who = id): Map
   delaySeconds,
 });
 
-/** The radio in the camp we take ([D292]), by the canal flag and clear of the way over the bridge. */
+/** The radio in the camp we take, by the canal flag and clear of the way over the bridge. */
 const RADIO = solidProp('field_radio', 39.5 * CS, 70 * CS).rect;
 /** TUNE: it gives a wave away this many seconds before it turns up on the map. */
 const RADIO_LEAD = 5;
@@ -459,7 +459,7 @@ const roadCut = (side: 'west' | 'east'): MapTrigger => ({
 });
 
 /**
- * TUNE: "hold until relieved" ([D296]): seconds that both bridges have to be ours, in all, before
+ * TUNE: "hold until relieved": seconds that both bridges have to be ours, in all, before
  * help comes. Lose one and the clock stands still.
  */
 const RELIEF = { paras: 90, commandos: 180 };
@@ -509,7 +509,7 @@ const base = scenarioContent(PEGASUS_DOC, 'pegasus', 'map.pegasus.name');
 export const MISSION_PEGASUS: MapDef = {
   ...base,
   rev: 6, // ...gunboats, a clock with help at the end of it, and a way out for them
-  roles: BRITISH_AIRBORNE, // [D297]
+  roles: BRITISH_AIRBORNE,
   economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
@@ -618,7 +618,7 @@ export const MISSION_PEGASUS: MapDef = {
     },
     // Not needed to win: a way to get behind the tanks.
     { id: 'cp-cafe', nameKey: 'capture.pegasus.cafe', position: road(46) },
-    // Not needed either: where their waves come in ([D293]).
+    // Not needed either: where their waves come in.
     {
       id: 'cp-west-road',
       nameKey: 'capture.pegasus.westRoad',
@@ -753,7 +753,7 @@ export const MISSION_PEGASUS: MapDef = {
       ],
       { skill: DROWSY },
     ),
-    // ---- What comes later ([D272]) ----
+    // ---- What comes later ----
     ...CREWS.map(({ id, from, gun }) =>
       squad(id, [['gunner', from, id === 'horsa-gun' ? up : down]], {
         reserve: true,
@@ -837,7 +837,7 @@ export const MISSION_PEGASUS: MapDef = {
         },
       ),
     ),
-    // ---- Ours ([D296]): paratroopers over the river, then commandos through the village. ----
+    // ---- Ours: paratroopers over the river, then commandos through the village. ----
     ...(['paras', 'commandos'] as const).map((who) =>
       squad(
         who,

@@ -1,7 +1,7 @@
 /**
  * Where a soldier's head and torso are, seen from above, in every pose: measured on the 3D model by
  * `npm run bake:soldiers` (`-- --points` does only this, in seconds), so shots and headshots
- * ([D308], [D313]) hit what the player sees.
+ * hit what the player sees.
  */
 import type { RoleId } from '../contracts/mission';
 import heads from './soldier-heads.json';

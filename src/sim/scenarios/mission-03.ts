@@ -1,5 +1,5 @@
 /**
- * Scripted runs on mission-03 "Breach" (PHASE06-a), shared by the scenario tests, the sim CLI
+ * Scripted runs on mission-03 "Breach", shared by the scenario tests, the sim CLI
  * (`npm run sim -- --map mission-03 --script <name>`) and the dev autoplay lives.
  */
 import { M3, MISSION_03 } from '../../content/maps/mission-03';
@@ -127,7 +127,7 @@ export const BREACH_AFTER_O: ScriptStep[] = [
   ...BREACH_MINES,
 ];
 
-// ---- [D31] More story pieces (ported from the removed mission-01/02 tests and lives) ----
+// ---- More story pieces (ported from the removed mission-01/02 tests and lives) ----
 
 /** A script predicate; autoplay wraps them in timeouts so a life can't wait forever. */
 type Until = (w: World, me: SoldierState) => boolean;
@@ -313,7 +313,7 @@ export function findBreachScenario(name: string): Scenario | undefined {
   return MISSION_03_SCENARIOS.find((s) => s.name === name);
 }
 
-export const LEAD_IN_TICKS = secondsToTicks(5); // [D5]
+export const LEAD_IN_TICKS = secondsToTicks(5);
 
 export interface BreachRescueChain {
   lives: LifeResult[];

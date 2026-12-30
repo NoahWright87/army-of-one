@@ -1,4 +1,4 @@
-/** (PHASE17) Take every objective, or kill every enemy soldier ([D139]). */
+/** Take every objective, or kill every enemy soldier. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { damageSoldier } from '../combat/damage';
@@ -34,7 +34,7 @@ const map = (extra: Partial<MapDef> = {}): MapDef =>
     ...extra,
   });
 
-describe('win rule ([D139])', () => {
+describe('win rule', () => {
   it('an entry you hold starts ours; the exit is still needed', () => {
     const w = createWorld(map(), DEFAULT_TUNING);
     expect(w.state.capturePoints.find((c) => c.id === 'entry')!.stage).toBe('ours');

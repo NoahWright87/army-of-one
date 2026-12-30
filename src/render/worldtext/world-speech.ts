@@ -20,7 +20,7 @@ export function identityOf(s: Pick<SoldierView, 'id' | 'roleId'>) {
   return soldierIdentity(s.id, s.roleId ?? 'rifleman');
 }
 
-/** Words over a thing ([D292]) rather than a soldier: friendly amber. */
+/** Words over a thing rather than a soldier: friendly amber. */
 const THING_COLOR = '#ffe2a0'; // TUNE
 
 const COUNTDOWN = ['emote.three', 'emote.two', 'emote.one', 'emote.go'] as const;
@@ -61,7 +61,7 @@ export class WorldSpeech {
         this.things.set(e.id, { x: e.x, y: e.y });
         this.layer.say(e.id, strDynamic(e.key), { color: THING_COLOR, keepOnScreen: true });
       }
-      // ([D294]) Your cue to stop the guard with the flare: shown even when it's off the screen.
+      // Your cue to stop the guard with the flare: shown even when it's off the screen.
       if (e.kind === 'flareDrawn' && !quiet) {
         const guard = view.soldiers.find((s) => s.id === e.by);
         if (guard) {

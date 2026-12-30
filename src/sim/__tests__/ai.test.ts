@@ -1,6 +1,6 @@
 import { soldierMaxHp } from '../entities/soldier';
 /**
- * (07-d) Enemy soldier AI ([D44]–[D47]): same soldiers, AI-driven, deterministic.
+ * Enemy soldier AI: same soldiers, AI-driven, deterministic.
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING, withTuning } from '../../content/tuning';
@@ -23,7 +23,7 @@ const guard = (id: string, members: SquadDef['members'], extra: Partial<SquadDef
   ...extra,
 });
 
-describe('enemy squads ([D44])', () => {
+describe('enemy squads', () => {
   it('spawn as enemy-team soldiers E1…, with the role, shown as enemies', () => {
     const w = createWorld(
       squadMap([
@@ -100,7 +100,7 @@ describe('enemy squads ([D44])', () => {
       ai: { ...T.ai, sightRange: 1 },
     });
     const id = soldierAt(w, { x: 200, y: 500 });
-    // (PHASE17) Bullets fly ([D145]): a few ticks to get there.
+    // Bullets fly: a few ticks to get there.
     run(w, 3, { [id]: { ...idle(0), fire: true } });
     run(w, 20, { [id]: idle(0) });
     expect(getSoldier(w, 'E1')!.hp).toBeLessThan(soldierMaxHp(T, 'rifleman', 'enemy'));
@@ -146,7 +146,7 @@ describe('enemy squads ([D44])', () => {
     const g = throwGrenade(w, 'S9', { x: 610, y: 505 }, 0, 0);
     g.vx = 0;
     g.vy = 0;
-    // ([D302]) Nobody is shooting at it: it notices once it lands, and is clear before it goes off.
+    // Nobody is shooting at it: it notices once it lands, and is clear before it goes off.
     run(w, g.fuseTicks - 2);
     const e = getSoldier(w, 'E1')!;
     expect(Math.hypot(e.x - 610, e.y - 505)).toBeGreaterThan(60);
@@ -168,7 +168,7 @@ describe('enemy squads ([D44])', () => {
     expect(getSoldier(w, 'E1')!.x).toBeGreaterThan(610);
   });
 
-  it('enemy soldiers retake a capture point that was ours ([D45])', () => {
+  it('enemy soldiers retake a capture point that was ours', () => {
     const map = squadMap([guard('sq', [{ position: { x: 500, y: 500 } }])], {
       capturePoints: [
         { id: 'cp', nameKey: 'x', position: { x: 500, y: 500 }, initialStage: 'neutral' },

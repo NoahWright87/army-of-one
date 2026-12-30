@@ -1,6 +1,6 @@
 /**
- * ([D315]) Heights on a board of blocks: which neighbouring tiles you can't walk between because
- * the cliff is too high to climb, and the ramps cut where there's no way round one ([D102]).
+ * Heights on a board of blocks: which neighbouring tiles you can't walk between because
+ * the cliff is too high to climb, and the ramps cut where there's no way round one.
  */
 import { BLOCK_CELLS } from '../content/ground';
 import { heightLetter, letterSteps } from '../sim/world/height-map';
@@ -8,7 +8,7 @@ import type { BlockDef } from './block';
 
 type Cells = readonly (readonly { placed: BlockDef }[])[];
 
-/** The highest cliff soldiers climb, in steps ([D311]). */
+/** The highest cliff soldiers climb, in steps. */
 export const CLIMB = 1;
 const SLOPE = 0.5;
 

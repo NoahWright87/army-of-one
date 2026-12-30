@@ -3,7 +3,7 @@ import { CULL_MARGIN, StaticCull } from './static-cull';
 
 const box = (x: number, y: number, w = 100, h = 100) => ({ x0: x, y0: y, x1: x + w, y1: y + h });
 
-describe('StaticCull ([D254])', () => {
+describe('StaticCull', () => {
   it('draws what the camera is near and nothing else, as it moves', () => {
     const cull = new StaticCull();
     const things = Array.from({ length: 50 }, (_, i) => ({ cameraFilter: 0, at: i * 200 }));

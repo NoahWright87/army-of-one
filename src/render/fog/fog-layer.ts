@@ -1,8 +1,8 @@
 /**
- * Draws the fog of war ([D219]) over the battlefield: a small picture of the screen's darkness,
+ * Draws the fog of war over the battlefield: a small picture of the screen's darkness,
  * stretched over it. Fully dark where nobody has ever looked; dark where we once did; dim where an
  * ally sees, or you do out of the corner of your eye; clear in front of you. Light fades out
- * slowly ([D242], fog-grid.ts), and noises in the dark make rings ([D243], sound-ripples.ts).
+ * slowly (fog-grid.ts), and noises in the dark make rings (sound-ripples.ts).
  */
 import Phaser from 'phaser';
 import { FOG_LOOK, ROOF_LOOK } from '../../content/fog';
@@ -177,7 +177,7 @@ export class FogLayer {
     const indoors = !!f.eye && !!roofAt(this.map, f.eye);
     this.roofsOn = ease(this.roofsOn, indoors ? 0 : 1, dt / ROOF_LOOK.liftSeconds);
     this.roofImage?.setAlpha(this.roofsOn);
-    // In battle time, like the sounds the waves bring ([D245]).
+    // In battle time, like the sounds the waves bring.
     const ticks = f.view.tick - this.rippleTick;
     this.rippleTick = f.view.tick;
     if (!f.sounds || !f.on || f.picking || ticks < 0 || ticks > JUMP_TICKS) this.ripples.clear();
@@ -195,7 +195,7 @@ export class FogLayer {
   }
 
   /**
-   * ([D253]) Roofs, darkened like the ground round them, cut open where one of us sees in: through
+   * Roofs, darkened like the ground round them, cut open where one of us sees in: through
    * a door, or as far as a window lets. While you're indoors there are none at all: connected
    * rooms have a roof each. Without a soldier, only the one under the camera is off.
    */
@@ -324,7 +324,7 @@ export class FogLayer {
       dim.lineTo(b.to?.x ?? b.from.x + 0.01, b.to?.y ?? b.from.y);
       dim.stroke();
     }
-    // ([D294]) An alarm flare lights the ground under it.
+    // An alarm flare lights the ground under it.
     for (const l of f.view.flares ?? []) fillDisc(dim, l.x, l.y, l.radius * Math.sqrt(l.light));
     const bodies = f.view.soldiers.filter((s) => seen.has(s.id));
     for (const s of bodies) fillDisc(dim, s.x, s.y, FOG_LOOK.bodyRadius);
@@ -437,7 +437,7 @@ function fillFan(g: CanvasRenderingContext2D, fan: SightFan, reach: Float32Array
   g.fill();
 }
 
-/** The same over hilly land ([D311]): ray by ray, without what hills hide. */
+/** The same over hilly land: ray by ray, without what hills hide. */
 function fillStretches(
   g: CanvasRenderingContext2D,
   fan: SightFan,

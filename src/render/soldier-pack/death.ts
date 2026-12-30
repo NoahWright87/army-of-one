@@ -54,7 +54,7 @@ export function droppedGun(s: SoldierView, tick: number): { x: number; y: number
   };
 }
 
-/** ([D308]) His helmet, knocked off by a headshot: up, over and away with the bullet. */
+/** His helmet, knocked off by a headshot: up, over and away with the bullet. */
 export function lostHelmet(
   s: Dead & { x: number; y: number },
   tick: number,

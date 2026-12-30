@@ -29,7 +29,7 @@ const cfg = (left: number, right: number): ArenaConfig => ({
   barriers: { sandbags: 'left', rock: 'both' },
 });
 
-describe('dev arena (PHASE17, [D142])', () => {
+describe('dev arena', () => {
   it('builds a squad per side, ours on the left, with the barriers switched on', () => {
     const m = arenaMap(cfg(2, 3), 2);
     expect(m.squads!.map((q) => [q.id, q.team ?? 'enemy', q.members.length]).sort()).toEqual([

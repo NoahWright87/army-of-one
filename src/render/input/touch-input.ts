@@ -1,19 +1,19 @@
 /**
- * (07-b) Touch input source ([D41]): reads the on-screen sticks and buttons (`TouchControls`).
+ * Touch input source: reads the on-screen sticks and buttons (`TouchControls`).
  * - Move: the left stick.
  * - Aim: the right stick's direction; pushed past `AIM_FIRE` it also fires (twin-stick style),
  *   and its length sets the throw distance for the Grenadier. Without the aim stick, the soldier
  *   keeps the last aim, or faces the way it moves.
- * - (PHASE18) Tap mode: dragging the reticle aims (auto-aim yields while it's held); another
+ * - Tap mode: dragging the reticle aims (auto-aim yields while it's held); another
  *   finger fires.
  * - Fire: another finger (tap mode), or the pushed aim stick. Stance: a quick tap on the move stick
- *   ([D260]). Switches are used by tapping their hint in the world (`InteractHint`).
+ *   Switches are used by tapping their hint in the world (`InteractHint`).
  * - (#79) Twin sticks (the default): a floating aim stick bottom right (inner ring aims, outer
  *   fires, a tap fires at the auto-aim target, letting go hands back to auto-aim); throw buttons
  *   (drag to aim a throw, release to throw, back to the start to cancel; tap: at the target or
  *   along the last throw); the
  *   scope toggle (settles the soldier, then dragging anywhere moves the reticle, finer when slow,
- *   and the aim stick is a FIRE button, [D307]). Unscoped, a scoped rifle's stick aims close by.
+ *   and the aim stick is a FIRE button). Unscoped, a scoped rifle's stick aims close by.
  *   Sprint and fire: the one started last wins.
  * Usually wrapped in `AutoAimInput`, which overrides the aim when it has a target.
  */
@@ -60,7 +60,7 @@ export class TouchInput implements InputSource {
   /** A finger was aiming last read. */
   private aiming = false;
   private view: WorldView | null = null;
-  /** (PHASE20) Settled into a stance last view (so a new one turns the reticle across cover). */
+  /** Settled into a stance last view (so a new one turns the reticle across cover). */
   private wasSteady = false;
   /** (#79) Twin sticks: auto-aim yields this tick (the aim stick, a throw drag, the scope). */
   private manual = false;
@@ -81,18 +81,18 @@ export class TouchInput implements InputSource {
     private readonly controls: TouchControls,
     private readonly opts: {
       tuning: Tuning;
-      /** (PHASE12-d) Screen (client px) → world, for tap-to-aim. */
+      /** Screen (client px) → world, for tap-to-aim. */
       toWorld?: (clientX: number, clientY: number) => Vec2 | null;
       /** (#79) Twin sticks. */
       twin?: boolean;
       /** (#79) The auto-aim target, if the source is wrapped in auto-aim (tap-to-throw). */
       autoTarget?: () => Vec2 | null;
-      /** ([D310]) Who's in sight and where they're heading: the scope's grip on them. */
+      /** Who's in sight and where they're heading: the scope's grip on them. */
       watch?: AimWatch;
     },
   ) {}
 
-  /** (PHASE12-d) Aiming by hand (a finger on the field): auto-aim yields. */
+  /** Aiming by hand (a finger on the field): auto-aim yields. */
   manualAim(): boolean {
     if (this.opts.twin) return this.manual;
     return this.controls.tap !== null;
@@ -109,7 +109,7 @@ export class TouchInput implements InputSource {
     return null;
   }
 
-  /** ([D261]) A throw is being dragged somewhere. */
+  /** A throw is being dragged somewhere. */
   aimingThrow(): 'grenade' | 'molotov' | null {
     return this.throwAim ? this.throwKind : null;
   }
@@ -119,7 +119,7 @@ export class TouchInput implements InputSource {
     this.throwAim = this.throwKind = null;
   }
 
-  /** ([D260]) A quick tap on the move stick, if there's a stance to take or leave. */
+  /** A quick tap on the move stick, if there's a stance to take or leave. */
   private tappedStance(): boolean {
     const tapped = this.controls.stanceTapLatch.consume();
     const lo = this.liveSoldier()?.loadout;
@@ -133,10 +133,10 @@ export class TouchInput implements InputSource {
     this.lastPos = soldierPos;
     const a = c.aim;
     const aLen = a ? Math.hypot(a.x, a.y) : 0;
-    // (PHASE18) Aiming by finger ([D158]): the reticle is wherever the finger is, like a mouse
+    // Aiming by finger: the reticle is wherever the finger is, like a mouse
     // cursor. The camera pans and zooms toward the aim, so holding near the edge looks further.
     const under = c.tap ? (this.opts.toWorld?.(c.tap.x, c.tap.y) ?? null) : null;
-    // (PHASE18) Letting go: the reticle comes back to its walking distance (same direction), so
+    // Letting go: the reticle comes back to its walking distance (same direction), so
     // the camera comes back to you.
     if (this.aiming && !c.tap) this.aimDistance = DEFAULT_AIM_DISTANCE;
     this.aiming = c.tap !== null;
@@ -319,7 +319,7 @@ export class TouchInput implements InputSource {
     return a && b ? Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y) / 100) : 1;
   }
 
-  /** ([D307]) How far the aim stick reaches: the gun's range, but close by for a scoped rifle. */
+  /** How far the aim stick reaches: the gun's range, but close by for a scoped rifle. */
   private stickReach(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): number {
     const range = this.gunReach(live);
     return this.hasScope(live) ? Math.min(range, TWIN.unscopedReach) : range;
@@ -376,7 +376,7 @@ export class TouchInput implements InputSource {
       this.observeTwin(live);
       return;
     }
-    // (PHASE20) Just braced on cover: the reticle swings across it, where you'd be shooting.
+    // Just braced on cover: the reticle swings across it, where you'd be shooting.
     const steady = !!live?.steady;
     if (steady && !this.wasSteady && live?.braceAim !== undefined) {
       this.aim = live.braceAim;

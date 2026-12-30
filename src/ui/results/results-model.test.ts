@@ -51,7 +51,7 @@ const mission: MissionState = {
   captureTruth: [{ pointId: 'p', stage: 'ours', tick: 50, observedInAttempt: 2, by: ['S2'] }],
 };
 
-describe('results ([D42])', () => {
+describe('results', () => {
   it('stats: deaths, kills, shots, longest life, MVP', () => {
     const s = resultStats(mission, 1, 3600);
     expect(s.deaths).toBe(2);

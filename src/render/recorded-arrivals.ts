@@ -1,5 +1,5 @@
 /**
- * (PHASE25) Arrivals from saved soldier records, for views that play a finished run (the replay):
+ * Arrivals from saved soldier records, for views that play a finished run (the replay):
  * who comes in where and when, on which truck or boat. Mirrors the echo controller's
  * `pendingArrivals()` and `rides()`, but for every soldier, whatever happened to them.
  */
@@ -47,7 +47,7 @@ export function recordedArrivals(soldiers: readonly SoldierRecord[]): {
   return { pending, rides: [...rides.values()] };
 }
 
-/** ([D271]) The rides that stay on the battlefield (gliders), for looking back at a run. */
+/** The rides that stay on the battlefield (gliders), for looking back at a run. */
 export function ridesThatStay(map: MapDef, soldiers: readonly SoldierRecord[]): RideView[] {
   const stay = new Set(
     map.spawnPoints.filter((sp) => arrivalOf(sp).kind === 'glider').map((sp) => sp.id),

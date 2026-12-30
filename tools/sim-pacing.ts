@@ -1,5 +1,5 @@
 /**
- * PHASE16 ([D135]): `npm run sim -- --scenario pacing [--seeds 11,42] [--levels 3]
+ * `npm run sim -- --scenario pacing [--seeds 11,42] [--levels 3]
  * [--difficulty easy,normal,hard] [--cap 120] [--json]`.
  *
  * Brute-forces generated campaign levels the way the game is meant to be played: bot lives, one

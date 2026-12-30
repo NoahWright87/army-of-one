@@ -28,7 +28,7 @@ import {
 
 const item = (id: string) => LAB_ITEMS.find((i) => i.id === id)!;
 
-describe('weapon lab ([D238])', () => {
+describe('weapon lab', () => {
   it('has every weapon, sidearm and throwable, each one something you can hold', () => {
     const ids = LAB_ITEMS.map((i) => i.id);
     for (const w of [...WEAPONS, ...SIDEARMS]) expect(ids).toContain(w.id);

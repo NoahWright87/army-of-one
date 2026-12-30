@@ -22,7 +22,7 @@ function setup(roleId: string, extra: Partial<MapDef> = {}) {
 }
 const at = (m: number) => ({ x: 100 + meters(m), y: 500 });
 
-describe('throwing gear ([D240])', () => {
+describe('throwing gear', () => {
   it('throws what it carries, in reach and not at its own feet', () => {
     const frag = setup(FRAG);
     expect(gearFor(frag.world, frag.s, at(8))).toBe('frag');
@@ -71,7 +71,7 @@ describe('throwing gear ([D240])', () => {
     return n;
   }
 
-  it('about 1 in 4 enemy Riflemen carry and throw them ([D241])', () => {
+  it('about 1 in 4 enemy Riflemen carry and throw them', () => {
     expect(enemyThrows(0)).toBe(0);
     expect(enemyThrows(1)).toBeGreaterThan(0);
 

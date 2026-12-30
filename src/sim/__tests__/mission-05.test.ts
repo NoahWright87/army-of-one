@@ -1,4 +1,4 @@
-/** (PHASE12-b) Mission 05 "Armored Push" ([D69]): the long vehicle mission. */
+/** Mission 05 "Armored Push": the long vehicle mission. */
 import { describe, expect, it } from 'vitest';
 import { missionOrDefault } from '../../content/maps';
 import { M5, M5_H, MISSION_05 } from '../../content/maps/mission-05';
@@ -38,7 +38,7 @@ describe('mission-05 Armored Push', () => {
     }
   });
 
-  it('contact within seconds of spawning ([D28])', () => {
+  it('contact within seconds of spawning', () => {
     const d = M5.spawnY - M5.outerLineY - T.turret.range;
     expect(d / T.soldier.speed).toBeLessThan(3);
   });

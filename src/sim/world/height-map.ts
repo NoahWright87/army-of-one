@@ -1,5 +1,5 @@
 /**
- * ([D311]) Painted heights: one height per tile, apart from what the ground is made of, in half
+ * Painted heights: one height per tile, apart from what the ground is made of, in half
  * steps from -2 to +3. Neighbours up to half a step apart are a slope; more than that is a cliff.
  * What heights do is `elevation.ts` and `ledge.ts`; what they look like, `render/terrain/relief.ts`.
  */
@@ -83,7 +83,7 @@ export function paintedHeight(grid: HeightGrid, x: number, y: number): number {
 }
 
 export interface Cliffs {
-  /** One whole step: soldiers can climb it, up or down ([D311]). */
+  /** One whole step: soldiers can climb it, up or down. */
   ledges: Rect[];
   /** Higher: nobody gets up or down it. */
   walls: Rect[];

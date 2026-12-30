@@ -1,5 +1,5 @@
 /**
- * (PHASE21, step 2) Enemy hearing and heat ([D161], [Q71]).
+ * (step 2) Enemy hearing and heat.
  *
  * The sim already says what happened (`shotFired`, `bulletStopped`, `damaged`, explosions…).
  * Here each of those becomes a *sound* at a place with a kind, and every AI soldier within that
@@ -68,11 +68,11 @@ export interface Sound {
   /** Whose side made it; 'none': nobody's (a mine). */
   team: SoldierTeam | 'none';
   /**
-   * (2026-12) Where whoever caused it is, when that isn't where the sound is: a bullet's impact
+   * Where whoever caused it is, when that isn't where the sound is: a bullet's impact
    * points back at the shooter, a friend's cry at what hit it. Hearers guess toward this.
    */
   source?: Vec2;
-  /** (2026-12, [D197]) Scales how far it carries (an idling truck is quieter than a tank). */
+  /** Scales how far it carries (an idling truck is quieter than a tank). */
   loud?: number;
 }
 
@@ -85,7 +85,7 @@ export interface HeatState {
   reactAt?: Tick;
   /** Where the latest sound seemed to come from (a guess), and whether it has acted on it. */
   spot?: { x: number; y: number; tick: Tick; used: boolean };
-  /** (2026-12, [D197]) Where it last heard an enemy engine (a guess): a vehicle is out there. */
+  /** Where it last heard an enemy engine (a guess): a vehicle is out there. */
   engine?: { x: number; y: number; tick: Tick };
 }
 
@@ -190,7 +190,7 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
   return out;
 }
 
-/** ([D305]) A sound on its way: heard by each soldier when it gets there. */
+/** A sound on its way: heard by each soldier when it gets there. */
 export interface TravellingSound {
   sound: Sound;
   /** When it was made. */
@@ -202,7 +202,7 @@ export function soundUnitsPerTick(t: Tuning): number {
   return meters(t.senses.soundMetersPerSecond) / 60;
 }
 
-/** ([D305]) Sends this tick's sounds on their way, and forgets those everyone has heard. */
+/** Sends this tick's sounds on their way, and forgets those everyone has heard. */
 export function carrySounds(world: World, events: readonly SimEvent[]): void {
   const t = world.tuning;
   const tick = world.state.tick;
@@ -219,7 +219,7 @@ export function carrySounds(world: World, events: readonly SimEvent[]): void {
   world.state.sounds = left;
 }
 
-/** ([D306]) How far this soldier hears, × the usual: Recon has the ears for it. */
+/** How far this soldier hears, × the usual: Recon has the ears for it. */
 export function hearingShare(t: Tuning, roleId: RoleId | undefined): number {
   const kit = parseKit(roleId);
   return kit ? t.loadout.classes[kit.classId].hearing : 1;
@@ -232,7 +232,7 @@ function bestHearing(t: Tuning): number {
 /** Ticks between the footsteps of a sprinting soldier. */
 const FOOTSTEP_EVERY = 20;
 
-/** (PHASE21) Sprinting is loud: one footstep sound every `FOOTSTEP_EVERY` ticks per runner. */
+/** Sprinting is loud: one footstep sound every `FOOTSTEP_EVERY` ticks per runner. */
 export function footsteps(world: World): Sound[] {
   if (world.state.tick % FOOTSTEP_EVERY !== 0) return [];
   const out: Sound[] = [];
@@ -244,7 +244,7 @@ export function footsteps(world: World): Sound[] {
 }
 
 /**
- * (2026-12, [D197]) Vehicles are never quiet: every `senses.engine.everySeconds` each one makes an
+ * Vehicles are never quiet: every `senses.engine.everySeconds` each one makes an
  * engine sound, quieter idling and from a truck. Hearers know it is a vehicle.
  */
 export function engines(world: World): Sound[] {

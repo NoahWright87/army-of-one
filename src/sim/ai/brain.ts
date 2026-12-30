@@ -1,11 +1,11 @@
 /**
- * (07-d) Enemy soldier AI ([D44]–[D47]). An AI soldier is an ordinary soldier on the enemy team
+ * Enemy soldier AI. An AI soldier is an ordinary soldier on the enemy team
  * whose `SoldierInput` comes from this brain instead of a player: it moves, aims, recoils, mounts
  * and throws through exactly the same code as ours. Pure and deterministic (it runs inside the
  * sim: same history, same behaviour), and never recorded: it's re-simulated every attempt.
  *
  * Per soldier, three layers:
- * 1. Perception (each decision): our soldiers it can see (sight range, cover cuts sight [D33],
+ * 1. Perception (each decision): our soldiers it can see (sight range, cover cuts sight,
  *    walls block), the last place it saw a target (shared with its squad), its danger (visible
  *    threat vs its side's nearby threat), whether it was just hurt, grenades nearby.
  * 2. Decision (every `ai.thinkSeconds`, staggered): utility scores for evade / retreat / cover /
@@ -18,7 +18,7 @@
  * its post) once none is within `ai.sleepRadius`. A stand-in for "off camera" that is part of
  * the sim, so background resolves (which have no camera) agree with what you saw.
  *
- * (PHASE13) Rally points ([Q54]): a squad with `rally` points roams between them when idle, even
+ * Rally points: a squad with `rally` points roams between them when idle, even
  * asleep (cheaply, without looking for targets), so a base is alive before you get there. Each
  * role loiters, then scores every point (distance, our soldiers near it, its side under attack
  * there, crowding, cover, rear, a little randomness) and walks to the best; to help, it sprints.
@@ -109,14 +109,14 @@ export type Behavior =
   | 'cover'
   | 'retreat'
   | 'evade'
-  /** (PHASE17) A Shield getting in front of its friends. */
+  /** A Shield getting in front of its friends. */
   | 'screen'
   /** (Prototype tactics) A Medic staying just behind its hurt squadmates. */
   | 'tend';
 
 /** Plain-data AI state, kept on the soldier (so snapshots carry it). */
 export interface AiState {
-  /** ([D296]) Leaving the map: which point of its way out it's heading for. */
+  /** Leaving the map: which point of its way out it's heading for. */
   leavingBy?: number;
   squad: string;
   /** Its post: guard point, or where its patrol starts. */
@@ -129,7 +129,7 @@ export interface AiState {
   targetId: string | null;
   /** Last place a target was seen (by it or its squad), and who it was, if known. */
   lastSeen: { x: number; y: number; tick: Tick; id?: string } | null;
-  /** ([D303]) The last foe it knew of, seen dead: where, and until when it takes a breather. */
+  /** The last foe it knew of, seen dead: where, and until when it takes a breather. */
   felled?: { id: string; x: number; y: number; tick: Tick; until: Tick; cover: Vec2 | null };
   /** (The autopilot's private memory only) The foes in sight at its last decision. */
   sees?: readonly SoldierState[];
@@ -143,17 +143,17 @@ export interface AiState {
   peekNext?: Tick;
   /** (Prototype tactics) Its target's last position and velocity per tick, to lead a shot. */
   track?: { id: string; x: number; y: number; tick: Tick; vx: number; vy: number } | null;
-  /** (2026-12, [D202]) The spot it picked from the field, and when. */
+  /** The spot it picked from the field, and when. */
   spot?: { x: number; y: number; tick: Tick; mode: 'fight' | 'safe' };
-  /** (2026-12, [D203]) Its courage at its last decision (danger ÷ unit). */
+  /** Its courage at its last decision (danger ÷ unit). */
   courage?: number;
-  /** (2026-12, [D203]) Afraid with nowhere safer: hunkered down, shooting from where it is. */
+  /** Afraid with nowhere safer: hunkered down, shooting from where it is. */
   hunkered?: boolean;
-  /** (2026-12, [D203]) Afraid, and the way to its safe spot is safe enough to sprint. */
+  /** Afraid, and the way to its safe spot is safe enough to sprint. */
   sprintSafe?: boolean;
-  /** (2026-12, [D203]) Looking into danger it sensed (no target): where. */
+  /** Looking into danger it sensed (no target): where. */
   looking?: Vec2 | null;
-  /** (2026-12, [D195]) Rattled (less accurate) until this tick: new targets, near misses, hits. */
+  /** Rattled (less accurate) until this tick: new targets, near misses, hits. */
   rattledUntil?: Tick;
   /** Earliest tick it may fire at its current target (reaction time). */
   reactAt: Tick;
@@ -170,31 +170,31 @@ export interface AiState {
   hurtTick: Tick;
   /** Overwhelmed until this tick: keeps falling back to regroup instead of re-engaging. */
   shakenUntil?: Tick;
-  /** (PHASE13) Rally point it's heading to or at (index into the squad's `rally`). */
+  /** Rally point it's heading to or at (index into the squad's `rally`). */
   roamIdx?: number;
   /** Where exactly it's going near that point (null: there, loitering). */
   roamSpot?: Vec2 | null;
-  /** (PHASE17) Where this retreat is headed: away from the threat. */
+  /** Where this retreat is headed: away from the threat. */
   retreatTo?: Vec2 | null;
-  /** (PHASE17) A Shield's spot in front of its friends. */
+  /** A Shield's spot in front of its friends. */
   screenSpot?: Vec2 | null;
   /** Loitering until this tick (unset while moving). */
   loiterUntil?: Tick;
   /** Going to help: sprints. */
   reinforce?: boolean;
-  /** (PHASE13) Badly hurt once: never advances again; falls back once, then fights from there. */
+  /** Badly hurt once: never advances again; falls back once, then fights from there. */
   wounded?: boolean;
-  /** (2026-12) Wounded, following a healthy group from a few metres behind: where it goes. */
+  /** Wounded, following a healthy group from a few metres behind: where it goes. */
   rank?: Vec2;
-  /** (2026-12) Out of combat: the spot near its waypoint it picked from the heat map, and when. */
+  /** Out of combat: the spot near its waypoint it picked from the heat map, and when. */
   idle?: Vec2;
   idleTick?: number;
   /** The waypoint spot it last refined (so it's refined once per waypoint on the way there). */
   idleRoam?: Vec2;
-  /** (PHASE17) Outnumbering its target's side: rushing in ([D137]). */
+  /** Outnumbering its target's side: rushing in. */
   rushing?: boolean;
   /**
-   * (2026-12, [D199]) Far from its own posts after a chase or a retreat: it takes up a nearby
+   * Far from its own posts after a chase or a retreat: it takes up a nearby
    * friendly squad's rally points for a while (`squad`) before heading home. `home`: set once
    * that time is up, until it is back within its own leash.
    */
@@ -211,7 +211,7 @@ export interface AiState {
   /** The squad it started in (it may join another when its own routs). */
   origSquad?: string;
   /**
-   * (PHASE21) A hit or a whizzing bullet it will react to at tick `at`, not before (people don't
+   * A hit or a whizzing bullet it will react to at tick `at`, not before (people don't
    * dodge before anyone could have noticed). `x`/`y`: where it thinks the shot came from.
    */
   heard?: {
@@ -224,14 +224,14 @@ export interface AiState {
     counted: Tick;
     more: number;
   };
-  /** (PHASE21) Suspicion from what it heard and saw; fades. See `senses.ts`. */
+  /** Suspicion from what it heard and saw; fades. See `senses.ts`. */
   heat?: HeatState;
-  /** ([D294]) It still has its alarm flare. */
+  /** It still has its alarm flare. */
   flareGun?: FlareGun;
-  /** ([D220]) It lost sight of its target: it only knows where it last saw it. */
+  /** It lost sight of its target: it only knows where it last saw it. */
   lost?: true;
   /**
-   * ([D221]) Where it's turning to look: `look` without its aim's wobble, `faced` as it ended up
+   * Where it's turning to look: `look` without its aim's wobble, `faced` as it ended up
    * facing. Only while it's on foot and not behind a mounted gun.
    */
   turn?: { look: number; faced: number };
@@ -240,7 +240,7 @@ export interface AiState {
 const BEHAVIOR_ARRIVE = 10;
 
 /**
- * (PHASE12-d) How close counts as "there": vehicles can't stop on a point (a truck can't even
+ * How close counts as "there": vehicles can't stop on a point (a truck can't even
  * turn on the spot), so they arrive within a few body radii.
  */
 function arriveRadius(s: SoldierState, soldier: number): number {
@@ -258,7 +258,7 @@ const SHAKEN_SECONDS = 4;
 /**
  * Spawns every squad's members as enemy soldiers ("E1", "E2", … in map order), except reserves;
  * with `only`, that reserve squad's. Reserves' ids are set aside from the start, so everyone's id
- * is the same whether and whenever they come ([D272]).
+ * is the same whether and whenever they come.
  */
 export function spawnSquads(
   world: World,
@@ -306,7 +306,7 @@ export function spawnSquads(
         lastHp: s.hp,
         hurtTick: -9999,
         ...(m.flare ? { flareGun: {} } : {}),
-        // (PHASE13) Everyone starts loitering where they spawned, for a staggered while.
+        // Everyone starts loitering where they spawned, for a staggered while.
         ...(sq.rally?.length
           ? { loiterUntil: loiterTicks(`E${n}`, 0, roleDef(m.role).ai.roam), roamSpot: null }
           : {}),
@@ -342,24 +342,24 @@ export function stepAi(
 ): Map<string, SoldierInput> {
   const out = new Map<string, SoldierInput>();
   const st = world.state;
-  // (PHASE17) Each side's AI fights the other ([D142]: arena squads can be ours).
+  // Each side's AI fights the other (arena squads can be ours).
   const ours = st.soldiers.filter(isOurEligible);
   const theirs = st.soldiers.filter((o) => o.team === 'enemy' && isEligible(o));
-  // (PHASE13) A hit tells the soldier (and its squad) where the shot came from.
+  // A hit tells the soldier (and its squad) where the shot came from.
   for (const e of lastEvents) {
     if (e.kind === 'damaged' && e.by) queueHear(world, e.target, e.by);
-    // (PHASE17) A bullet whizzing past: it knows roughly where it came from ([D146]).
+    // A bullet whizzing past: it knows roughly where it came from.
     else if (e.kind === 'nearMiss') queueHear(world, e.target, e.by, { x: e.fromX, y: e.fromY });
   }
-  // (PHASE21) Gunfire, blasts and cries raise heat on whoever is in earshot.
+  // Gunfire, blasts and cries raise heat on whoever is in earshot.
   // (Prototype) With tactics, impacts and cries point back at whoever caused them.
   carrySounds(world, lastEvents);
   listen(world, (s) => !!tacticsOf(world, s));
-  // (2026-12, [D202]) The battle writes itself into each team's heat map.
+  // The battle writes itself into each team's heat map.
   if (fieldOn(world)) stepField(world);
   if (st.tick % 60 === 0) {
     checkRouts(world);
-    checkRegroups(world); // (PHASE17) [D138]
+    checkRegroups(world);
   }
   for (const s of st.soldiers) {
     const ai = s.ai;
@@ -369,7 +369,7 @@ export function stepAi(
       continue;
     }
     const foes = s.team === 'enemy' ? ours : theirs;
-    // (PHASE21) The reaction to a hit or whizz lands after its delay.
+    // The reaction to a hit or whizz lands after its delay.
     if (ai.heard && st.tick >= ai.heard.at) {
       const h = ai.heard;
       ai.heard = undefined;
@@ -378,7 +378,7 @@ export function stepAi(
     if (ai.heat?.reactAt !== undefined && st.tick >= ai.heat.reactAt) respondToHeat(world, s, ai);
     updateDormancy(world, s, ai, foes);
     if (!ai.awake) {
-      // (PHASE13) Asleep but on rally points: keep wandering, cheaply (no perception).
+      // Asleep but on rally points: keep wandering, cheaply (no perception).
       const squad = squadOf(world, ai);
       if (!squad?.rally?.length) {
         // It stands at its post, looking the way it was put.
@@ -388,7 +388,7 @@ export function stepAi(
       const every = Math.max(1, world.tuning.ai.sleepRoamTicks);
       if ((st.tick + stagger(salt(world) + s.id, every)) % every === 0) {
         ai.behavior = 'roam';
-        // (2026-12, [D199]) Far from its own points: a nearby squad's, for a while.
+        // Far from its own points: a nearby squad's, for a while.
         const chase = tacticsOf(world, s)?.chase;
         const lent = chase
           ? borrowedRally(world, s, ai, squad.rally, profileOf(s.roleId).leash, false, chase)
@@ -432,7 +432,7 @@ function updateDormancy(
     squadOf(world, ai)?.order.kind === 'advance' ||
     ours.some((o) => distanceSq(o, s) <= r2 || (zone && rectContains(zone, o))) ||
     (baseRole(s.roleId) === 'mortar' && !!spottedFor(world, s));
-  // (PHASE21) Heard something and still worked up: it doesn't go back to sleep yet.
+  // Heard something and still worked up: it doesn't go back to sleep yet.
   const worked =
     ai.awake && heatNow(world, ai.heat, world.state.tick) > world.tuning.senses.heat.sleepBelow;
   if (near && !ai.awake) {
@@ -456,19 +456,19 @@ function sightRangeOf(world: World, s: SoldierState): number {
   const { elevation } = world.tuning;
   const heightBonus = withHeight(heightShare(world.map, elevation, s), elevation.sight);
   const own = skillOf(world, s).sightRange * sightShare(world.tuning, s.roleId) * heightBonus;
-  // ([D300]) A heavy machine gun's crew watches as far as it shoots.
+  // A heavy machine gun's crew watches as far as it shoots.
   return s.heavyGuns && roleDef(s.roleId).weapon === 'mg'
     ? Math.max(own, world.tuning.heavyGuns.mg.sight)
     : own;
 }
 
-/** How far past its sight range a soldier still notices things ([D219]). */
+/** How far past its sight range a soldier still notices things. */
 function edgeReach(world: World): number {
   const v = world.tuning.vision;
   return v.enabled ? Math.max(1, v.edgeReach) : 1;
 }
 
-/** ([D300]) Right behind something, seen from here: a gun crew far off loses them. */
+/** Right behind something, seen from here: a gun crew far off loses them. */
 function tuckedAway(world: World, from: Vec2, to: Vec2): boolean {
   const d = distance(from, to);
   const { hideDistance, nearSight } = world.tuning.heavyGuns.mg;
@@ -525,12 +525,12 @@ function perceive(
     if (noting) noteFoe(world, s, o);
   }
   // Target: keep the current one while visible and not much farther than the nearest.
-  // (PHASE12-b) Prefer targets its weapon can hurt: a rifle doesn't waste itself on a tank
-  // while a soldier is in view ([D70]).
+  // Prefer targets its weapon can hurt: a rifle doesn't waste itself on a tank
+  // while a soldier is in view.
   const kind = attackKind(s, world.tuning);
   const worth = (o: SoldierState) => damageShare(world.tuning, kind, o.roleId) >= WORTH_SHOOTING;
   const worthy = visible.filter(worth);
-  // (2026-12, [D197]) Rockets, grenades and shells are for vehicles: any in view comes first.
+  // Rockets, grenades and shells are for vehicles: any in view comes first.
   const heavy = kind === 'rocket' || kind === 'grenade' || kind === 'shell';
   const vehicles = heavy && tacticsOf(world, s) ? worthy.filter((o) => o.drive) : [];
   const pool = vehicles.length > 0 ? vehicles : worthy.length > 0 ? worthy : visible;
@@ -539,7 +539,7 @@ function perceive(
   const nearest = pool[0] ?? null;
   if (cur && nearest && distance(cur, s) <= distance(nearest, s) * 1.3) target = cur;
   else target = nearest;
-  // (2026-12, [D202]) Focus fire: onto what squadmates are already shooting, and the weakest,
+  // Focus fire: onto what squadmates are already shooting, and the weakest,
   // among those not much farther than the nearest.
   const focus = tacticsOf(world, s)?.field;
   if (focus?.enabled && focus.focus > 0 && nearest && pool.length > 1) {
@@ -571,12 +571,12 @@ function perceive(
   }
   if (target) {
     if (ai.targetId !== target.id) {
-      // (2026-12, [D195]) First contact: a beat to recognise the threat. In a fight already: it
+      // First contact: a beat to recognise the threat. In a fight already: it
       // swings onto the new one at once, but shaken.
       const inFight = !!ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(t.contactSeconds);
       if (inFight) shake(ai, tick, t.shake.switchSeconds, t);
       else {
-        // ([D220]) Only out of the corner of its eye, or far off: it takes longer to register.
+        // Only out of the corner of its eye, or far off: it takes longer to register.
         const edge = cands.find((c) => c.o === target)?.zone === 'edge';
         const slow = edge ? world.tuning.vision.edgeReactScale : 1;
         ai.reactAt = tick + secondsToTicks(t.reactionSeconds * slow);
@@ -588,11 +588,11 @@ function perceive(
   }
   if (target || !world.tuning.vision.enabled) delete ai.lost;
   else ai.lost = true;
-  // ([D303]) It can see that the foe it was after is dead: nothing to chase any more.
+  // It can see that the foe it was after is dead: nothing to chase any more.
   if (!target) forgetDead(world, s, ai, sightRange, look);
-  // (PHASE21) Seeing opposition raises heat as well.
+  // Seeing opposition raises heat as well.
   noteSeen(world, ai, visible.length);
-  // (2026-12, [D199]) Stronger (rushing) with tactics: it follows the trail longer.
+  // Stronger (rushing) with tactics: it follows the trail longer.
   const chase = tacticsOf(world, s)?.chase;
   const memory = secondsToTicks(
     chase && ai.rushing
@@ -602,7 +602,7 @@ function perceive(
         : t.memorySeconds,
   );
   let remembered = ai.lastSeen && tick - ai.lastSeen.tick <= memory ? ai.lastSeen : null;
-  // (2026-12, [D197]) A heavy weapon that hears an engine, and isn't being shot at, goes after it.
+  // A heavy weapon that hears an engine, and isn't being shot at, goes after it.
   const engine = ai.heat?.engine;
   if (
     heavy &&
@@ -615,7 +615,7 @@ function perceive(
   ) {
     remembered = { x: engine.x, y: engine.y, tick: engine.tick };
   }
-  // (2026-12, [D203]) Nothing known, but the team's map shows danger it senses: it goes to look
+  // Nothing known, but the team's map shows danger it senses: it goes to look
   // (if it's brave enough for how hot it is).
   ai.looking = null;
   if (!target && !remembered && !ai.wounded && fieldOn(world) && tacticsOf(world, s) && !s.drive) {
@@ -623,7 +623,7 @@ function perceive(
     if (ft.investigate) {
       const spot = investigateSpot(world, s);
       const courage = courageOf(world, s) * (pilot ? limits.tactics.courageScale : 1);
-      // ([D303]) The heat a foe it saw die left behind is no reason to go and look.
+      // The heat a foe it saw die left behind is no reason to go and look.
       const ghost =
         !!spot &&
         !!ai.felled &&
@@ -671,7 +671,7 @@ function perceive(
   };
 }
 
-/** ([D302]) It has noticed this grenade: a moment after it lands, later the more fire it's under. */
+/** It has noticed this grenade: a moment after it lands, later the more fire it's under. */
 function noticed(world: World, s: SoldierState, ai: AiState, g: GrenadeEntity): boolean {
   // What goes off as it lands is heard coming.
   if (g.mortar || g.molotov) return true;
@@ -681,7 +681,7 @@ function noticed(world: World, s: SoldierState, ai: AiState, g: GrenadeEntity): 
   return world.state.tick - g.landedTick >= secondsToTicks(wait);
 }
 
-/** ([D302]) How overwhelmed it is by the fire around it, 0 (calm) to 1. */
+/** How overwhelmed it is by the fire around it, 0 (calm) to 1. */
 export function overwhelmed(world: World, s: SoldierState, ai = s.ai): number {
   if (!ai) return 0;
   const t = skillOf(world, s);
@@ -694,7 +694,7 @@ export function overwhelmed(world: World, s: SoldierState, ai = s.ai): number {
 }
 
 /**
- * ([D303]) The foe it remembers is dead and it can see the body: forget them. If that was the last
+ * The foe it remembers is dead and it can see the body: forget them. If that was the last
  * one it knew of, it takes a breather (`tuning.ai.breather`): back to cover, reload, heal a bit.
  * A foe that died out of its sight is still looked for, until it sees the body.
  */
@@ -726,13 +726,13 @@ function forgetDead(
   };
 }
 
-/** ([D303]) Taking a breather after the last foe it knew of went down. */
+/** Taking a breather after the last foe it knew of went down. */
 function resting(ai: AiState, tick: Tick): boolean {
   return !!ai.felled && tick < ai.felled.until;
 }
 
 /**
- * ([D300]) Where a Mortar's next shell should go: someone its side has just seen, whichever soldier
+ * Where a Mortar's next shell should go: someone its side has just seen, whichever soldier
  * saw them, neither too close nor too far. Several: one of them, another every shot.
  */
 function spottedFor(world: World, s: SoldierState): Vec2 | null {
@@ -823,7 +823,7 @@ function think(
   if (waypoint) ai.sees = p.visible;
   const range = weaponRange(world, s);
   const squad = squadOf(world, ai);
-  // (PHASE12-d) A patrol's "post" is its whole route, not where it started; (PHASE13) a roaming
+  // A patrol's "post" is its whole route, not where it started; a roaming
   // squad's, all its rally points.
   const posts: readonly Vec2[] = squad?.rally?.length
     ? squad.rally
@@ -832,13 +832,13 @@ function think(
       : [ai.home];
   const tacC = tacticsOf(world, s)?.chase;
   const lent = tacC ? borrowedRally(world, s, ai, posts, prof.leash, !!p.targetPos, tacC) : null;
-  // ([D272]) An advance is on its way somewhere: no post to stay near, and it never turns back.
+  // An advance is on its way somewhere: no post to stay near, and it never turns back.
   const marching = squad?.order.kind === 'advance';
   const leashOk = (pt: Vec2) =>
     (marching && !p.targetPos) ||
     posts.some((h) => distance(pt, h) <= prof.leash + 1) ||
     !!lent?.some((h) => distance(pt, h) <= prof.leash + 1);
-  // (2026-12, [D199]) A chase goes this far from home at most.
+  // A chase goes this far from home at most.
   const chaseLeash = tacC ? Math.max(prof.leash * 2, meters(tacC.leashMeters)) : prof.leash * 2;
   const underFire = p.hurt || tick - ai.hurtTick < secondsToTicks(1.5);
   const hpFrac = s.hp / Math.max(1, fullHp(world.tuning, s));
@@ -849,7 +849,7 @@ function think(
   const hunker = !!tac?.hunker;
   // Indoors there are no long sight lines to hold: anchors move like everyone else.
   const anchor = hunker && !!prof.anchor && !roofAt(world.map, s);
-  // A medic doesn't lead the charge; one with a shield does ([D303]).
+  // A medic doesn't lead the charge; one with a shield does.
   const carriesShield = baseRole(s.roleId) === 'shield';
   const assault = pilot && !anchor && (carriesShield || !hasGear(s.roleId, 'medkit'));
   const shield = assault && carriesShield;
@@ -872,12 +872,12 @@ function think(
   };
   let coverSpot: Vec2 | null = null;
   if (p.grenade) scores.evade = 2;
-  // (PHASE13) Position matters as much as health: dug in with friends around, it holds on until
-  // nearly dead; caught in the open by someone behind cover, it pulls back early ([Q54]).
+  // Position matters as much as health: dug in with friends around, it holds on until
+  // nearly dead; caught in the open by someone behind cover, it pulls back early.
   let retreatHp = prof.retreatHp;
   let bravery = prof.bravery;
   let covered = false;
-  // (2026-12, [D194]) Corners are for those who fight at range: a Shotgunner or an SMG closes in.
+  // Corners are for those who fight at range: a Shotgunner or an SMG closes in.
   const shortGun = roleDef(s.roleId).weapon === 'shotgun' || roleDef(s.roleId).weapon === 'smg';
   const corners = !!tac?.corners && !shortGun;
   if (p.targetPos) {
@@ -895,7 +895,7 @@ function think(
   }
   // (Prototype) Anchors stay at their post until nearly dead.
   if (anchor && tac) retreatHp = Math.min(retreatHp, tac.anchorRetreatHp);
-  // (2026-12, [D202]) With the field: only nearly dead falls back; half health still fights.
+  // With the field: only nearly dead falls back; half health still fights.
   const fieldCourage = !!tac?.field.enabled;
   if (fieldCourage) retreatHp = Math.min(retreatHp, tac!.field.retreatHp);
   if (pilot) {
@@ -904,7 +904,7 @@ function think(
   }
   if (p.danger > bravery && !marching) ai.shakenUntil = tick + secondsToTicks(SHAKEN_SECONDS);
   const shaken = (ai.shakenUntil ?? -1) > tick;
-  // (PHASE13) No yo-yo: after being shaken it stays cautious a while (no advancing), and once
+  // No yo-yo: after being shaken it stays cautious a while (no advancing), and once
   // badly hurt it's wounded for good: it falls back once, then fights from there.
   const cautious =
     ai.shakenUntil !== undefined && tick < ai.shakenUntil + secondsToTicks(t.cautiousSeconds);
@@ -912,7 +912,7 @@ function think(
     ai.wounded = true;
     if (waypoint && !p.targetPos && !underFire) ai.fellBack = true;
   }
-  // (PHASE24) Healed up again (regen, a Medic): back to roaming and fighting.
+  // Healed up again (regen, a Medic): back to roaming and fighting.
   else if (
     ai.wounded &&
     hpFrac >=
@@ -927,7 +927,7 @@ function think(
   // (Prototype) Hunkering: a scare doesn't move it off cover (it just won't advance), and an
   // anchor doesn't scare. Off cover, the scare sends it to cover (below) rather than away.
   let scared = 0;
-  // (2026-12) Second rank: wounded, but with a healthy group near, it tags along behind them
+  // Second rank: wounded, but with a healthy group near, it tags along behind them
   // (still shooting) instead of falling back alone.
   const rank =
     tac?.secondRank && ai.wounded && !s.drive && hpFrac >= tac.secondRankMinHp
@@ -957,7 +957,7 @@ function think(
       scores.cover = prof.coverPreference * (0.4 + 0.6 * near) * (underFire ? 1.1 : 0.85);
     }
   }
-  // (PHASE17) Machine Gunners dig in: cover facing the threat (searched further afield), as
+  // Machine Gunners dig in: cover facing the threat (searched further afield), as
   // soon as a threat is known; standing there mounts the gun.
   if (prof.digIn && p.targetPos && !ai.wounded && !(anchor && covered)) {
     const spot = findCoverSpot(world, s, p.targetPos, t.digInRadius);
@@ -1000,7 +1000,7 @@ function think(
     if (coverSpot) scores.cover = Math.max(scores.cover, scared + 0.05);
     else scores.retreat = Math.max(scores.retreat, scared);
   }
-  // (PHASE17) Shields screen: in front of nearby friends, between them and the threat.
+  // Shields screen: in front of nearby friends, between them and the threat.
   ai.screenSpot = null;
   if (prof.screen && p.targetPos && !ai.wounded) {
     const spot = screenSpot(world, s, p.targetPos);
@@ -1015,10 +1015,10 @@ function think(
   if (p.target && p.targetVisible) {
     const d = distance(s, p.target);
     if (d <= engageRange) scores.engage = 0.6 + prof.aggression * 0.2;
-    // (PHASE17) Behind cover it stays and shoots, out to its bullets' reach ([D146]).
+    // Behind cover it stays and shoots, out to its bullets' reach.
     else if (covered && d <= range * t.suppressReach) scores.engage = 0.75;
   }
-  // (PHASE17) Covered, the target in sight and within reach: hold the cover rather than chase.
+  // Covered, the target in sight and within reach: hold the cover rather than chase.
   // (Can't see past it: stepping up to the cover is still allowed.)
   if (
     covered &&
@@ -1033,7 +1033,7 @@ function think(
     const d = distance(s, p.targetPos);
     if (d > range * preferredRange) scores.approach = 0.35 + prof.aggression * 0.35;
   }
-  // (PHASE13) Reacting to being shot: get in range, or get a line of sight, or (badly outranged)
+  // Reacting to being shot: get in range, or get a line of sight, or (badly outranged)
   // charge in or fall back to friends, by type and health.
   ai.charging = false;
   ai.seekSight = false;
@@ -1055,7 +1055,7 @@ function think(
       ai.seekSight = true;
     }
   }
-  // (PHASE13) A squadmate was just hit nearby: step between it and the shooter.
+  // A squadmate was just hit nearby: step between it and the shooter.
   const ally =
     ai.protectAlly && tick - (ai.protectTick ?? -9999) < secondsToTicks(3)
       ? soldierIndex(world.state.soldiers).get(ai.protectAlly)
@@ -1063,7 +1063,7 @@ function think(
   if (ally?.alive && ally.ai?.lastSeen && prof.protect > 0 && !ai.wounded) {
     scores.protect = 0.4 + prof.protect * 0.6;
   }
-  // (PHASE17) Numbers ([D137]): outnumbering the soldiers around their target, they rush in
+  // Numbers: outnumbering the soldiers around their target, they rush in
   // (and stop to shoot once close); outnumbered, they flee. Not when wounded.
   ai.rushing = false;
   if (p.targetPos && !ai.wounded && t.rushRatio > 0) {
@@ -1091,7 +1091,7 @@ function think(
       }
       scores.cover *= 0.5;
       if (!ai.wounded) scores.retreat = Math.min(scores.retreat, 0.5);
-      // Covering a hurt squadmate comes before joining the rush ([D99]).
+      // Covering a hurt squadmate comes before joining the rush.
       if (scores.protect > 0) scores.protect = Math.max(scores.protect, 1.15);
     } else if (ratio <= 1 / (t.fleeRatio * (pilot?.fleeRatioScale ?? 1)) && !covered) {
       // (Prototype) Outnumbered in the open: to cover if there's some near; an anchor with a
@@ -1109,7 +1109,7 @@ function think(
       coverSpot &&
       distance(s, coverSpot) <=
         (baseRole(s.roleId) === 'gunner' ? meters(tac.nestReach) : t.coverSprintRadius);
-    // A Machine Gunner set up reaches further (across cover, [D158]).
+    // A Machine Gunner set up reaches further (across cover).
     const reach =
       baseRole(s.roleId) === 'gunner' ? range * world.tuning.mg.coverRangeMultiplier : range;
     if (p.targetVisible && threatD <= reach * 0.95 && (covered || !nearCover)) {
@@ -1118,7 +1118,7 @@ function think(
     } else if (
       tac.coordinate &&
       p.targetPos &&
-      // ([D220]) A target it only sees dimly, past its clear sight: it creeps closer instead.
+      // A target it only sees dimly, past its clear sight: it creeps closer instead.
       threatD <= Math.min(range * 1.1, p.targetVisible ? sightRangeOf(world, s) : Infinity)
     ) {
       scores.approach = 0;
@@ -1134,7 +1134,7 @@ function think(
     if (tend) scores.tend = 1.1;
   }
   if ((ai.wounded || (cautious && !pilot)) && !ai.rushing) scores.approach = 0;
-  // (2026-12, [D200]) Attention: a slow gun (a vehicle's turret, a dug-in MG) can only point one
+  // Attention: a slow gun (a vehicle's turret, a dug-in MG) can only point one
   // way. Whoever it isn't pointed at uses that to close in; the one it watches dodges (execute).
   if (tac && tac.attentionArc > 0 && p.target && !s.drive && !ai.wounded) {
     const aimAt = slowGunAim(p.target);
@@ -1200,7 +1200,7 @@ function think(
     ai.rushing = true;
     if (!p.targetVisible) ai.seekSight = true;
   }
-  // Too far from its post: drop the chase (a rush goes further, [D137]).
+  // Too far from its post: drop the chase (a rush goes further).
   if (!leashOk(s) && !(ai.rushing && posts.some((h) => distance(s, h) <= chaseLeash))) {
     scores.approach = 0;
     scores.hold = Math.max(scores.hold, 0.5);
@@ -1231,7 +1231,7 @@ function think(
   ] as const) {
     if (scores[b] > scores[best]) best = b;
   }
-  // (PHASE24) Setting up to fire (prone, deployed): see it through to one shot before anything but
+  // Setting up to fire (prone, deployed): see it through to one shot before anything but
   // a grenade changes its mind. Otherwise a Sniper stands up again before its rifle is out.
   if (
     ai.behavior === 'engage' &&
@@ -1243,7 +1243,7 @@ function think(
   ) {
     best = 'engage';
   }
-  // ([D303]) The last foe it knew of is down: a breather in cover before moving on.
+  // The last foe it knew of is down: a breather in cover before moving on.
   const rest =
     resting(ai, tick) &&
     !p.targetPos &&
@@ -1277,7 +1277,7 @@ function think(
       break;
     }
     case 'retreat':
-      // (PHASE17) With a known threat: away from it ([D137]), picked once per retreat.
+      // With a known threat: away from it, picked once per retreat.
       if (p.targetPos || ai.lastSeen) {
         const threat = threatCentre(world, s, ours) ?? p.targetPos ?? ai.lastSeen!;
         // (Prototype) With tactics: away from every foe it knows of, just out of reach, to cover
@@ -1302,7 +1302,7 @@ function think(
         }
         dest = ai.retreatTo;
       } else if (squad?.rally?.length) {
-        // (PHASE13) Fall back to the best rally point (friends, away from us), spread out there.
+        // Fall back to the best rally point (friends, away from us), spread out there.
         if (!ai.roamSpot || ai.behaviorSince === tick) {
           const i = bestRallyPoint(world, s, ai, squad, ours, 'flee');
           ai.roamIdx = i;
@@ -1350,7 +1350,7 @@ function think(
       dest = clampToLeash(
         goal,
         ai.home,
-        // (PHASE17) A rush goes further from home ([D137]), as the leash check allows.
+        // A rush goes further from home, as the leash check allows.
         ai.rushing ? chaseLeash : prof.leash,
       );
       break;
@@ -1376,7 +1376,7 @@ function think(
       dest = null;
       break;
     case 'hold':
-      // (PHASE13) Shaken lately: hold where it is rather than walk back to its post.
+      // Shaken lately: hold where it is rather than walk back to its post.
       dest = !cautious && distance(s, ai.home) > arriveRadius(s, 24) ? ai.home : null;
       if (ai.rank) dest = distance(s, ai.rank) > arriveRadius(s, 40) ? ai.rank : null;
       if (waypoint && !p.targetPos && !ai.rank && !underFire) dest = waypoint;
@@ -1386,7 +1386,7 @@ function think(
       }
       break;
   }
-  // (2026-12) Out of combat, roaming: hug cover facing the threat and spread out near its waypoint, by
+  // Out of combat, roaming: hug cover facing the threat and spread out near its waypoint, by
   // the heat map, looked at every `field.idleEverySeconds` (and once per waypoint on the way).
   const ti = tac?.field;
   const idleOk =
@@ -1426,10 +1426,10 @@ function think(
       if (ai.idle) dest = distance(s, ai.idle) > arriveRadius(s, 12) ? ai.idle : null;
     }
   }
-  // (2026-12, [D202]) The field says where: the best spot to fight from in reach, or (falling
+  // The field says where: the best spot to fight from in reach, or (falling
   // back, hurt or outnumbered) the safest one near, not a far rally point.
   const tf = tac?.field;
-  // (2026-12, [D203]) Courage: where it stands is hotter than it can take, it gets out.
+  // Courage: where it stands is hotter than it can take, it gets out.
   const brave = !!tf?.enabled && fieldOn(world) && !s.drive;
   const courage = brave
     ? courageOf(world, s) * (pilot?.courageScale ?? 1) * (shield ? pilot.shieldCourageScale : 1)
@@ -1450,7 +1450,7 @@ function think(
     !ai.peek &&
     (!shortGun || afraid)
   ) {
-    // Rushing in ([D137]): closing in is the job, not picking a spot.
+    // Rushing in: closing in is the job, not picking a spot.
     const closing = !!ai.rushing && !afraid;
     // Second rank, there: the safest spot a step away (still behind the group).
     const ranked = !!ai.rank && distance(s, ai.rank) <= meters(tac!.secondRankMeters);
@@ -1629,7 +1629,7 @@ export function createWaypointDriver() {
       ai.nextThink = tick + Math.max(1, secondsToTicks(world.tuning.ai.thinkSeconds));
     }
     const input = execute(world, s, ai, true);
-    // ([D303]) Resting: it watches the way it's headed, not the body.
+    // Resting: it watches the way it's headed, not the body.
     if (resting(ai, tick) && !ai.lastSeen && !input.fire && !input.move.x && !input.move.y) {
       const at = face ?? waypoint;
       return { ...input, aim: Math.atan2(at.y - s.y, at.x - s.x) };
@@ -1784,7 +1784,7 @@ function gunOnMe(
   return best;
 }
 
-/** (2026-12, [D200]) Where a slow gun points (a vehicle's turret, a set-up MG); null: not one. */
+/** Where a slow gun points (a vehicle's turret, a set-up MG); null: not one. */
 function slowGunAim(o: SoldierState): number | null {
   if (o.drive) return o.drive.turret;
   if (o.settled === 'deployed' && roleDef(o.roleId).weapon === 'mg') return o.arcCenter ?? o.facing;
@@ -1807,7 +1807,7 @@ function wallCovered(world: World, p: Vec2, threat: Vec2): boolean {
 
 /**
  * (Prototype) The nearest spot by a wall's or rock's corner (within `radius`) to fight round it
- * ([D194]: it sees and shoots past the corner, which covers it), not nearer the threat than it is
+ * (it sees and shoots past the corner, which covers it), not nearer the threat than it is
  * now, and not one a squadmate holds.
  */
 function cornerSpot(world: World, s: SoldierState, threat: Vec2, radius: number): Vec2 | null {
@@ -1840,7 +1840,7 @@ function cornerSpot(world: World, s: SoldierState, threat: Vec2, radius: number)
           const d = distance(s, spot);
           if (d > radius || d >= bestD) continue;
           if (distance(spot, threat) < fromThreat - advance) continue;
-          // (2026-12, [D194]) At the corner, seeing and shooting round it while it covers 80 %.
+          // At the corner, seeing and shooting round it while it covers 80 %.
           if (!wallCovered(world, spot, threat)) continue;
           if (!hasLineOfSight(world, spot, threat, 'enemy', s.id)) continue;
           if (!isWalkable(world, spot)) continue;
@@ -1860,7 +1860,7 @@ function cornerSpot(world: World, s: SoldierState, threat: Vec2, radius: number)
   return best;
 }
 
-/** (2026-12) How fast its shot flies, units per second (0: not a straight shot). */
+/** How fast its shot flies, units per second (0: not a straight shot). */
 function projectileSpeed(world: World, s: SoldierState): number {
   const w = roleDef(s.roleId).weapon;
   if (w === 'rocket' || w === 'shell') return launcherStats(world.tuning, w, s.roleId).speed;
@@ -1873,8 +1873,8 @@ function projectileSpeed(world: World, s: SoldierState): number {
  * can't fire over from there; pieces by the target, inside the blast, don't count).
  */
 /**
- * Whether a squadmate is too close to where this soldier's blast would land. (2026-12, [D197])
- * With tactics: only inside `friendlyBlastShare` of the blast (blasts fall off, [D193]); the
+ * Whether a squadmate is too close to where this soldier's blast would land.
+ * With tactics: only inside `friendlyBlastShare` of the blast (blasts fall off); the
  * shot flies past friends on the way.
  */
 function friendInBlast(world: World, s: SoldierState, at: Vec2): boolean {
@@ -1895,7 +1895,7 @@ function friendInBlast(world: World, s: SoldierState, at: Vec2): boolean {
   );
 }
 
-/** (PHASE26) A squadmate stands in the jet this side of the target (or just past it). */
+/** A squadmate stands in the jet this side of the target (or just past it). */
 function friendInFlame(world: World, s: SoldierState, aim: number, d: number): boolean {
   const { range, halfAngle } = world.tuning.flame;
   const r = world.tuning.soldier.hitboxRadius;
@@ -1908,7 +1908,7 @@ function friendInFlame(world: World, s: SoldierState, aim: number, d: number): b
   });
 }
 
-/** (PHASE26) Where to go instead when there's fire underfoot (run) or in the way; else null. */
+/** Where to go instead when there's fire underfoot (run) or in the way; else null. */
 function steerClearOfFire(
   world: World,
   s: SoldierState,
@@ -1996,7 +1996,7 @@ function tacticalApproach(
   return goal;
 }
 
-/** (2026-12, [D202]) Whether sides keep battlefield knowledge (tactics and the field on). */
+/** Whether sides keep battlefield knowledge (tactics and the field on). */
 function fieldOn(world: World): boolean {
   const t = world.tuning.ai.tactics;
   return (
@@ -2071,7 +2071,7 @@ function setDest(
 }
 
 /**
- * (2026-12, [D203]) The least exposed way: with the field on, a step costs more by the danger the
+ * The least exposed way: with the field on, a step costs more by the danger the
  * team senses there (`field.pathDanger`), and danger above its courage costs the most.
  */
 function pathCost(
@@ -2141,7 +2141,7 @@ export function findCoverSpot(
     }
     const d = distance(s, spot);
     if (d > R || d >= bestD || !isWalkable(world, spot, !!s.drive)) continue;
-    // (PHASE17) Cover that guards you: not a dash toward the shooter to reach it, and the
+    // Cover that guards you: not a dash toward the shooter to reach it, and the
     // cover really is between the spot and the shooter.
     if (distance(spot, threat) < distance(s, threat) - t.ai.coverAdvance) continue;
     if (!coveredFrom(world, spot, threat)) continue;
@@ -2152,7 +2152,7 @@ export function findCoverSpot(
 }
 
 /**
- * (PHASE17) A Shield's spot: just in front of the nearest friends (not other shields), on the
+ * A Shield's spot: just in front of the nearest friends (not other shields), on the
  * line to the threat, spread sideways per shield. Null with no friends near or no room.
  */
 function screenSpot(world: World, s: SoldierState, threat: Vec2): Vec2 | null {
@@ -2184,7 +2184,7 @@ function screenSpot(world: World, s: SoldierState, threat: Vec2): Vec2 | null {
   return isWalkable(world, spot, !!s.drive) ? spot : null;
 }
 
-/** (PHASE17) Where the danger is: the middle of the foes it can see nearby (null: none). */
+/** Where the danger is: the middle of the foes it can see nearby (null: none). */
 function threatCentre(world: World, s: SoldierState, foes: readonly SoldierState[]): Vec2 | null {
   const r2 = world.tuning.ai.dangerRadius ** 2;
   let x = 0;
@@ -2200,7 +2200,7 @@ function threatCentre(world: World, s: SoldierState, foes: readonly SoldierState
 }
 
 /**
- * (PHASE17) Where to fall back to, away from `threat`: the nearest cover that guards it (not
+ * Where to fall back to, away from `threat`: the nearest cover that guards it (not
  * toward the shooter), else a rally point further from the threat than it is now, else behind
  * the nearest friends who are further back, else straight away. Never toward the threat.
  */
@@ -2247,10 +2247,10 @@ export function retreatSpot(
   return { x: s.x, y: s.y };
 }
 
-// ---------- hits and routs (PHASE13) ----------
+// ---------- hits and routs ----------
 
 /**
- * (PHASE21) Something hit, or whizzed past, an AI soldier: it will react after a short delay
+ * Something hit, or whizzed past, an AI soldier: it will react after a short delay
  * (`tuning.ai.hurtReactSeconds` / `nearMissReactSeconds`), not on the same tick. A whizz gives a
  * direction rather than a position: the guessed spot is off by up to `nearMissBearingError`
  * radians as seen from the soldier. Overwritten only by something sooner.
@@ -2299,7 +2299,7 @@ function queueHear(
   };
 }
 
-/** (2026-12, [D195]) Rattled for `seconds` more (stacking up to `shake.maxSeconds`). */
+/** Rattled for `seconds` more (stacking up to `shake.maxSeconds`). */
 function shake(ai: AiState, tick: Tick, seconds: number, t: Tuning['ai']): void {
   const from = Math.max(tick, ai.rattledUntil ?? 0);
   ai.rattledUntil = Math.min(
@@ -2308,7 +2308,7 @@ function shake(ai: AiState, tick: Tick, seconds: number, t: Tuning['ai']): void 
   );
 }
 
-/** (2026-12, [D195]) How shaken, 0..1 (a second or more left is fully). */
+/** How shaken, 0..1 (a second or more left is fully). */
 function shakenLevel(ai: AiState, tick: Tick): number {
   const left = (ai.rattledUntil ?? 0) - tick;
   return left <= 0 ? 0 : Math.min(1, left / secondsToTicks(1));
@@ -2331,12 +2331,12 @@ function hearHit(
   const victim = idx.get(targetId);
   const by = idx.get(byId);
   const ai = privateAi ?? victim?.ai;
-  // (PHASE17) Any shooter of the other side (AI ones too: the arena), not friendly fire.
+  // Any shooter of the other side (AI ones too: the arena), not friendly fire.
   if (!victim || !ai || !victim.alive || !by || by.team === victim.team) return;
   const tick = world.state.tick;
   ai.hurtTick = tick;
   if (!guessed) ai.hurtBy = { id: byId, tick };
-  // (2026-12, [D195]) Rattled: a hit longer than a near miss.
+  // Rattled: a hit longer than a near miss.
   const sk = skillOf(world, victim);
   shake(ai, tick, (guessed ? sk.shake.nearMissSeconds : sk.shake.hitSeconds) + more, sk);
   // A guess never replaces a fresh sighting of the real thing.
@@ -2358,7 +2358,7 @@ function hearHit(
 }
 
 /**
- * (PHASE21) It reacts to what it heard, a beat after hearing it: enough heat wakes a dormant
+ * It reacts to what it heard, a beat after hearing it: enough heat wakes a dormant
  * soldier; more sends an idle one to where the sound seemed to come from; a lot raises its squad.
  * What it heard is only a guess, so none of this is a sighting (no target, no shot at it).
  */
@@ -2404,7 +2404,7 @@ function checkRouts(world: World): void {
   const strength = squads.map((sq) => ({ sq, ...squadStrength(world, sq) }));
   for (const r of strength) {
     const stay = r.alive.filter((o) => o.ai!.squad === r.sq.id);
-    if (r.sq.order.kind === 'advance') continue; // ([D272]) it comes on, down to the last
+    if (r.sq.order.kind === 'advance') continue; // it comes on, down to the last
     if (stay.length === 0 || r.strength >= t.routStrength) continue;
     const at = centroid(stay);
     let best: { sq: SquadDef; where: Vec2 } | null = null;
@@ -2438,7 +2438,7 @@ function checkRouts(world: World): void {
 }
 
 /**
- * (PHASE17) A wounded soldier that got away and healed back to `ai.regroupHp` ([D138]) joins the
+ * A wounded soldier that got away and healed back to `ai.regroupHp` joins the
  * best squad within `ai.regroupRadius`: more living soldiers, and one holding a capture point
  * counts extra (it reinforces what you still have to take). It patrols that squad's ground.
  */
@@ -2483,10 +2483,10 @@ function checkRegroups(world: World): void {
 }
 
 /**
- * (PHASE17) A soldier's AI skill ([D142]): the tuning's, with its squad's `skill` on top (the
+ * A soldier's AI skill: the tuning's, with its squad's `skill` on top (the
  * arena's HUMAN / CPU presets).
  */
-/** (PHASE17) The arena's per-fight hash salt ([D142]): '' everywhere else (no change). */
+/** The arena's per-fight hash salt: '' everywhere else (no change). */
 function salt(world: World): string {
   return world.map.aiSeed !== undefined ? `${world.map.aiSeed}/` : '';
 }
@@ -2498,7 +2498,7 @@ export function skillOf(world: World, s: SoldierState): Tuning['ai'] {
 }
 
 /**
- * (PHASE18) Its original squad holds its post (`SquadDef.hold`). ([D272]) One that has to `advance`
+ * Its original squad holds its post (`SquadDef.hold`). One that has to `advance`
  * there first holds it from the moment it arrives.
  */
 function holdsPost(world: World, ai: AiState, s: Vec2): boolean {
@@ -2519,10 +2519,10 @@ function centroid(ss: readonly SoldierState[]): Vec2 {
   return { x: x / ss.length, y: y / ss.length };
 }
 
-// ---------- rally points (PHASE13, [Q54]) ----------
+// ---------- rally points ----------
 
 /**
- * (2026-12, [D199]) The rally points it has borrowed, if any. Out of its own leash with no foe in
+ * The rally points it has borrowed, if any. Out of its own leash with no foe in
  * mind: it joins the nearest friendly squad's points closer than its own, for
  * `chase.borrowSeconds`; then it heads home (and won't borrow again until it is back).
  */
@@ -2564,7 +2564,7 @@ function borrowedRally(
   return best.rally!;
 }
 
-/** (2026-12, [D199]) On borrowed rally points: go to the nearest and wait there. */
+/** On borrowed rally points: go to the nearest and wait there. */
 function lentDest(world: World, s: SoldierState, ai: AiState, pts: readonly Vec2[]): Vec2 | null {
   let best = pts[0]!;
   for (const p of pts) if (distance(s, p) < distance(s, best)) best = p;
@@ -2643,7 +2643,7 @@ function roamDest(
       }
     }
   }
-  // (PHASE13) The wounded pick points like they flee: friends, away from the fight.
+  // The wounded pick points like they flee: friends, away from the fight.
   const i = bestRallyPoint(world, s, ai, squad, ours, ai.wounded ? 'flee' : 'roam');
   const here = ai.roamIdx === i && distance(s, pts[i]!) < 150;
   ai.roamIdx = i;
@@ -2665,7 +2665,7 @@ export function bestRallyPoint(
   squad: SquadDef,
   ours: readonly SoldierState[],
   mode: 'roam' | 'flee',
-  /** (PHASE17) Only these rally points (default: all). */
+  /** Only these rally points (default: all). */
   allowed?: ReadonlySet<number>,
 ): number {
   const tick = world.state.tick;
@@ -2852,7 +2852,7 @@ function segmentHitsRect(
 
 /** Others of its side within `r`. */
 /**
- * (2026-12) Second rank: with enough healthy squadmates near, a spot a few metres behind them
+ * Second rank: with enough healthy squadmates near, a spot a few metres behind them
  * (away from the threat, or on its own side of them with none known); null without the group.
  */
 function rankSpot(world: World, s: SoldierState, threat: Vec2 | null, tac: AiTactics): Vec2 | null {
@@ -2891,7 +2891,7 @@ function rankSpot(world: World, s: SoldierState, threat: Vec2 | null, tac: AiTac
 }
 
 /**
- * (2026-12) Out of combat, which way cover should face: where it last saw a foe, else where its
+ * Out of combat, which way cover should face: where it last saw a foe, else where its
  * team spotted foes lately, else ahead (the way it faces).
  */
 function idleToward(world: World, s: SoldierState, ai: AiState): Vec2 {
@@ -2902,7 +2902,7 @@ function idleToward(world: World, s: SoldierState, ai: AiState): Vec2 {
 }
 
 /**
- * (2026-12) Slower squads: a wounded squadmate within reach is behind it (further from the
+ * Slower squads: a wounded squadmate within reach is behind it (further from the
  * threat, or with none known, further from where it's going).
  */
 function hurtMateBehind(world: World, s: SoldierState, ai: AiState, tac: AiTactics): boolean {
@@ -2931,7 +2931,7 @@ function alliesNear(world: World, s: SoldierState, r: number): number {
 const ROUND = 0.02;
 
 /**
- * ([D221]) One tick of an AI soldier on foot turning to look along `want`: at most
+ * One tick of an AI soldier on foot turning to look along `want`: at most
  * `ai.turnDegreesPerSecond`. `wobble` (its aim's error) comes on top. Vehicles and mounted guns
  * have turn speeds of their own.
  */
@@ -2959,7 +2959,7 @@ function turnBody(
   return { aim, round };
 }
 
-/** ([D296]) Beaten: it runs for the way out and leaves the map (`world/retreat.ts`). */
+/** Beaten: it runs for the way out and leaves the map (`world/retreat.ts`). */
 function fallBack(world: World, s: SoldierState, ai: AiState): SoldierInput {
   const way = wayOut(world, s);
   if (!way) return { ...IDLE_INPUT, aim: s.facing };
@@ -2994,7 +2994,7 @@ function fallBack(world: World, s: SoldierState, ai: AiState): SoldierInput {
 }
 
 /**
- * ([D254]) Asleep, with none of the other side anywhere near: it walks its rounds and looks where
+ * Asleep, with none of the other side anywhere near: it walks its rounds and looks where
  * it's going. No looking for targets, no covering fire: nobody is there to see the difference.
  */
 function stroll(world: World, s: SoldierState, ai: AiState): SoldierInput {
@@ -3060,7 +3060,7 @@ function followPath(s: SoldierState, ai: AiState): Vec2 {
 }
 
 /**
- * ([D256]) Nobody in sight, but someone in its squad's `fireZone`: where a Machine Gunner's sweep
+ * Nobody in sight, but someone in its squad's `fireZone`: where a Machine Gunner's sweep
  * points now. (Mortars need someone to see for them, `spottedFor`.)
  */
 function zoneFire(
@@ -3092,7 +3092,7 @@ function zoneFire(
     const cycle = secondsToTicks(t.burstSeconds + t.pauseSeconds);
     return (tick + Math.floor(roll('burst') * cycle)) % cycle < secondsToTicks(t.burstSeconds);
   };
-  // ([D300]) It lost sight of someone: a heavy gun sprays round where they were, cover and all.
+  // It lost sight of someone: a heavy gun sprays round where they were, cover and all.
   const lost = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
   const seen = lost && isEligible(lost) ? ai.lastSeen : null;
   const hmg = world.tuning.heavyGuns.mg;
@@ -3133,7 +3133,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     s.stance !== 'braced' &&
     (s.lastFiredTick ?? -1) < ai.behaviorSince &&
     tick - ai.behaviorSince < secondsToTicks(world.tuning.ai.setupShotSeconds);
-  // ([D220]) Out of its sight (behind a wall, behind its back) it doesn't follow the target.
+  // Out of its sight (behind a wall, behind its back) it doesn't follow the target.
   const reach = sightRangeOf(world, s) * edgeReach(world);
   const live =
     candidate &&
@@ -3159,7 +3159,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     } else ai.track = { id: live.id, x: live.x, y: live.y, tick, vx: 0, vy: 0 };
   }
   if (aimAt) {
-    // (PHASE12-d) A rocket or shell leads a moving vehicle so it meets it.
+    // A rocket or shell leads a moving vehicle so it meets it.
     const proj = roleDef(s.roleId).weapon;
     let at: Vec2 = aimAt;
     if (live?.drive && (proj === 'rocket' || proj === 'shell')) {
@@ -3172,7 +3172,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       );
     }
     const tacAim = tacticsOf(world, s);
-    // (2026-12, [D196]) Lead a soldier on the move, by a share of how it has been moving (and
+    // Lead a soldier on the move, by a share of how it has been moving (and
     // by the shot's speed): the harder the AI, the more.
     const lead = skillOf(world, s).leadShare;
     const speed = projectileSpeed(world, s);
@@ -3182,7 +3182,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
         at = leadPoint(s, live, { x: tr.vx * lead, y: tr.vy * lead }, speed / 60);
       }
     }
-    // ([D313]) A sniper goes for the head; everyone else for the body.
+    // A sniper goes for the head; everyone else for the body.
     if (live) {
       const spot =
         (gunOf(s, world.tuning) === 'sniper' && headOf(world.tuning, live)) ||
@@ -3196,7 +3196,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     // The live pilot's tactical heading is clean; player auto-attack supplies the actual aim.
     if (!pilot) {
       aim += ai.aimErr * steady;
-      // (2026-12, [D195]) Rattled: wilder for a while.
+      // Rattled: wilder for a while.
       const rattled = shakenLevel(ai, tick);
       if (rattled > 0) {
         aim +=
@@ -3210,27 +3210,27 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
           visibility,
           `${salt(world)}${s.id}@${tick}:concealment`,
         );
-      // (07-e) Moving targets are harder to hit ([D50]): jitter that grows with their speed.
+      // Moving targets are harder to hit: jitter that grows with their speed.
       if (live && live.moveFrac > 0) {
         const jitter = hash01(`${salt(world)}${s.id}@${tick}:moving`) * 2 - 1;
-        // (PHASE12-a) Much worse with a sniper rifle ([D59]).
+        // Much worse with a sniper rifle.
         const extra =
           gunOf(s, world.tuning) === 'sniper' ? world.tuning.sniper.movingTargetAimError : 0;
         aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac;
       }
-      // ([D300]) A heavy machine gun sprays: its fire swings to and fro across the target.
+      // A heavy machine gun sprays: its fire swings to and fro across the target.
       if (live && s.heavyGuns && gunOf(s, world.tuning) === 'mg') {
         const { sprayDegrees, sprayWaveSeconds } = world.tuning.heavyGuns.mg;
         const wave =
           tick / secondsToTicks(sprayWaveSeconds) + hash01(`${salt(world)}${s.id}:spray`);
         aim += Math.sin(wave * Math.PI * 2) * ((sprayDegrees * Math.PI) / 180);
       }
-      // (PHASE16) Worse at range than the player ([D132]).
+      // Worse at range than the player.
       if (live && skillOf(world, s).distanceAimError > 0) {
         const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
         aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady) / 500;
       }
-      // (PHASE12-a) Rockets are very inaccurate against people ([D62]); (PHASE12-b) shells a bit.
+      // Rockets are very inaccurate against people; shells a bit.
       const heavy = roleDef(s.roleId).weapon;
       const vehicleTarget = !!live?.drive;
       if (live && !vehicleTarget && (heavy === 'rocket' || heavy === 'shell')) {
@@ -3250,20 +3250,20 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   } else {
     aim = clean = ai.turn?.look ?? s.facing;
   }
-  // (PHASE18) A squad that holds its post never moves (a gun nest in basic training).
+  // A squad that holds its post never moves (a gun nest in basic training).
   if (holdsPost(world, ai, s)) move = { x: 0, y: 0 };
   const tac = tacticsOf(world, s);
-  // (PHASE13) Roaming is a walk, not a run (unless going to help).
+  // Roaming is a walk, not a run (unless going to help).
   if (ai.behavior === 'roam' && !ai.reinforce) {
     const pace = profileOf(s.roleId).roam.walk;
     move = { x: move.x * pace, y: move.y * pace };
   }
 
   let fire = false;
-  // (PHASE17) Covering fire ([D146]): shot at recently by someone it can't see (or no longer
+  // Covering fire: shot at recently by someone it can't see (or no longer
   // sees), it fires at where the shots came from, if that's within its bullets' reach.
   const t17 = skillOf(world, s);
-  // (2026-12) Off with tactics by default (`tactics.returnFire`): the heat map and supporting
+  // Off with tactics by default (`tactics.returnFire`): the heat map and supporting
   // fire do this, without the volleys at empty walls a wrong guess used to start.
   const suppressing =
     (!tac || tac.returnFire) &&
@@ -3313,7 +3313,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   const thrown = roleDef(s.roleId).weapon === 'molotov' ? 'molotov' : 'grenade';
   const lobber =
     roleDef(s.roleId).weapon === thrown || (baseRole(s.roleId) === 'mortar' && !gunOf(s));
-  // ([D300]) A Mortar shoots at what others see for it.
+  // A Mortar shoots at what others see for it.
   const spot =
     baseRole(s.roleId) === 'mortar' &&
     !gunOf(s) &&
@@ -3365,14 +3365,14 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       // Bursts: fire while the cone at the target is tight enough, let recoil recover otherwise.
       const spreadAtTarget = d * Math.tan(currentSpread(world, s, aim));
       const tol = world.tuning.soldier.hitboxRadius * profileOf(s.roleId).burstTolerance;
-      // (2026-12) On the move it settles for a looser cone: volume of fire beats waiting.
+      // On the move it settles for a looser cone: volume of fire beats waiting.
       // (A Shotgunner or an SMG doesn't: a shot ends its sprint in, and up close it hits anyway.)
       const close = weapon === 'shotgun' || weapon === 'smg';
       const loose = tac?.moveFire && !close && s.moveFrac > 0.05 ? tac.moveFireTolerance : 1;
-      // ([D300]) A heavy machine gun doesn't wait for a neat aim: it sprays.
+      // A heavy machine gun doesn't wait for a neat aim: it sprays.
       const sprays = gun === 'mg' && s.heavyGuns;
       fire = sprays || spreadAtTarget <= Math.max(tol, world.tuning.soldier.hitboxRadius) * loose;
-      // (PHASE16) Bursts then a pause ([D132]), each soldier on its own offset cycle.
+      // Bursts then a pause, each soldier on its own offset cycle.
       const on = secondsToTicks(skillOf(world, s).burstSeconds);
       const off = secondsToTicks(skillOf(world, s).burstPauseSeconds);
       if (on > 0 && off > 0) {
@@ -3380,23 +3380,23 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
           (tick + Math.floor(hash01(`${salt(world)}${s.id}:burst`) * (on + off))) % (on + off);
         fire &&= phase < on;
       }
-      // (PHASE12-a) Only within the gun in hand's reach (a Sniper still on its pistol waits).
+      // Only within the gun in hand's reach (a Sniper still on its pistol waits).
       if (gun === 'pistol' || gun === 'shotgun') {
         fire &&= d <= gunStats(world.tuning, gun, s.roleId).range;
       }
     } else if (weapon === 'rocket' || weapon === 'shell') {
-      // (PHASE12-a) Bazooka: hold to aim, unless our own squad is near the target ([D62]).
-      // (PHASE12-b) A tank's cannon the same way.
+      // Bazooka: hold to aim, unless our own squad is near the target.
+      // A tank's cannon the same way.
       const allyNear = friendInBlast(world, s, live);
       fire = !allyNear && d <= world.tuning[weapon].range;
       // (Prototype) Not into a barrier in the way: it peeks for a clear lane instead.
       if (fire && tac?.potShots && !s.drive && !clearLane(world, s, live, weapon)) fire = false;
     } else if (weapon === 'flame') {
-      // (PHASE26) Only when it reaches, and not over a squadmate.
+      // Only when it reaches, and not over a squadmate.
       const ft = world.tuning.flame;
       fire = d <= ft.range * ft.aiRangeShare && !friendInFlame(world, s, aim, d);
     } else {
-      // Grenadier: don't throw onto its own squad. Fire throws (PHASE18, [D159]).
+      // Grenadier: don't throw onto its own squad. Fire throws.
       const allyNear = friendInBlast(world, s, live);
       // (Prototype) A set-up Mortar reaches as far as its tube does.
       const { min, max } =
@@ -3406,13 +3406,13 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       fire = !allyNear && d >= min && d <= max;
     }
   }
-  // (PHASE12-b) A vehicle's turret lags the aim: hold fire until it's on target.
+  // A vehicle's turret lags the aim: hold fire until it's on target.
   if (fire && s.drive) {
     const off = Math.atan2(Math.sin(aim - s.drive.turret), Math.cos(aim - s.drive.turret));
     if (Math.abs(off) > 0.12) fire = false;
   }
   // Holding still steadies the aim: engaging soldiers stand; others move.
-  // (2026-12, [D202]) …unless the field sent it to a better spot.
+  // …unless the field sent it to a better spot.
   if (ai.behavior === 'engage' && !ai.peek && !(ai.spot && ai.dest)) move = { x: 0, y: 0 };
   // A forward-firing vehicle (the sidecar's gun) rolls into the turn while its target is outside
   // the gun's arc. Steer sideways first when the target is behind it.
@@ -3438,7 +3438,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   ) {
     move = { x: 0, y: 0 };
   }
-  // (2026-12) Vehicles ease off and steer round a vehicle of ours close ahead instead of
+  // Vehicles ease off and steer round a vehicle of ours close ahead instead of
   // ramming it (squads of trucks used to pile into each other on the way out).
   if (s.drive && (move.x !== 0 || move.y !== 0)) move = giveWay(world, s, move);
   // (Prototype) Spread out in a fight, and step round known mines (run from armed ones).
@@ -3446,7 +3446,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   if (tac && !s.drive) {
     const contact =
       !!ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(skillOf(world, s).memorySeconds);
-    // (2026-12, [D200]) Always a little apart; wider in a fight.
+    // Always a little apart; wider in a fight.
     const gap = contact ? tac.spacing : tac.spacingCalm;
     if (gap > 0) {
       const push = spacingPush(world, s, gap, contact ? ai.lastSeen : null);
@@ -3471,13 +3471,13 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       fleeMine = round.flee;
     }
   }
-  // (07-e) Sprint ([D49]) away from grenades, on a retreat, or to cover while under fire.
+  // Sprint away from grenades, on a retreat, or to cover while under fire.
   const underFire = tick - ai.hurtTick < secondsToTicks(1.5);
   const hpFrac = s.hp / Math.max(1, fullHp(world.tuning, s));
   // (Prototype) A fighting withdrawal: walking back and firing unless badly hurt or blind.
   const runBack = !tac?.hunker || hpFrac < 0.35 || !live;
   // (Prototype) Close-range roles sprint in until they're nearly in reach.
-  // (2026-12) Walking in: only the last stretch, with the target in sight.
+  // Walking in: only the last stretch, with the target in sight.
   const walkIn = !!tac?.walkApproach;
   const rushIn =
     !!tac &&
@@ -3496,14 +3496,14 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       // Charging a shooter that outranges it: walking in, only while it's taking fire.
       (ai.behavior === 'approach' && !!ai.charging && (!walkIn || underFire)) ||
       (ai.behavior === 'protect' && !!ai.dest && distance(s, ai.dest) > 200 && !walkIn) ||
-      // (PHASE17) Only sprint for cover that's close ([D137]); else walk there shooting.
+      // Only sprint for cover that's close; else walk there shooting.
       (ai.behavior === 'cover' &&
         underFire &&
         !(tac && live) &&
         !!ai.dest &&
         distance(s, ai.dest) <= world.tuning.ai.coverSprintRadius));
-  // (Prototype) Grenadiers throw on the run ([D180]); a Shotgunner's trigger ends its sprint
-  // ([D179]).
+  // (Prototype) Grenadiers throw on the run; a Shotgunner's trigger ends its sprint
+
   const throwsOnRun =
     !!tac?.lobUnseen &&
     roleDef(s.roleId).weapon === thrown &&
@@ -3512,7 +3512,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     fire = false;
   }
   let sprinting = sprint && !(tac && fire && roleDef(s.roleId).weapon === 'shotgun');
-  // (2026-12) Walking and shooting: with a target in sight and in reach it keeps moving, slower,
+  // Walking and shooting: with a target in sight and in reach it keeps moving, slower,
   // so its cone stays tight enough to keep firing (flanking, closing in, changing spots).
   if (
     tac?.moveFire &&
@@ -3531,7 +3531,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   ) {
     move = { x: move.x * tac.moveFireSpeed, y: move.y * tac.moveFireSpeed };
   }
-  // (2026-12) Slower squads: a hurt squadmate falling behind, it eases off (not to get away).
+  // Slower squads: a hurt squadmate falling behind, it eases off (not to get away).
   if (
     tac?.squadPace &&
     !sprinting &&
@@ -3600,7 +3600,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     const l = Math.hypot(mx, my) || 1;
     move = { x: (mx / l) * ml, y: (my / l) * ml };
   }
-  // (PHASE26) Out of a fire at a run, and never walking into one. A tank just rolls over it.
+  // Out of a fire at a run, and never walking into one. A tank just rolls over it.
   if (vehicleOf(s.roleId) !== 'tank' && !holdsPost(world, ai, s)) {
     const clear = steerClearOfFire(world, s, move);
     if (clear) {
@@ -3611,7 +3611,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       }
     }
   }
-  // ([D240]) A grenade or Molotov from its gear: at a foe that's staying put or in company, or at
+  // A grenade or Molotov from its gear: at a foe that's staying put or in company, or at
   // where one just went out of sight.
   let gear: ThrownGear | null = null;
   if (ai.behavior !== 'evade' && ai.behavior !== 'retreat') {
@@ -3628,7 +3628,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       aimDistance = distance(s, at);
     }
   }
-  // ([D221]) On foot it turns at a set speed, and holds fire until it's round.
+  // On foot it turns at a set speed, and holds fire until it's round.
   if (!pilot) {
     const turned = turnBody(world, s, ai, clean, wrapAngle(aim - clean));
     aim = turned.aim;
@@ -3744,7 +3744,7 @@ function mateTarget(world: World, s: SoldierState): Vec2 | null {
     if (a === s || !aa || aa.squad !== s.ai?.squad || !isEligible(a) || !aa.lastSeen) continue;
     if (distanceSq(a, s) > r2) continue;
     const age = tick - aa.lastSeen.tick;
-    // (2026-12) Only what a squadmate is shooting at now: an old sighting (one falling back used
+    // Only what a squadmate is shooting at now: an old sighting (one falling back used
     // to count) set off volleys at empty ground.
     const fighting = !!aa.targetId && age <= 10;
     if (!fighting) continue;

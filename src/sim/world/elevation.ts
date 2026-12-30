@@ -1,7 +1,7 @@
 /**
- * High ground ([D304]): how high a place is, and what being higher than someone is worth. Three
+ * High ground: how high a place is, and what being higher than someone is worth. Three
  * things are high (or low):
- * - **Painted heights** (`map.heights`, [D311]): slopes and cliffs, tile by tile.
+ * - **Painted heights** (`map.heights`): slopes and cliffs, tile by tile.
  * - **Hills** (`map.hills`): you walk up them from any side. The height rises over
  *   `elevation.slope` from the edge to a flat top.
  * - **Raised ground** (`map.raisedGround`: towers, wall walks, cliffs): high right up to its edge,
@@ -113,7 +113,7 @@ export function terrainLookup(
 }
 
 /**
- * ([D311]) Can someone at `from` and someone at `to` see (and shoot) each other over the land
+ * Can someone at `from` and someone at `to` see (and shoot) each other over the land
  * between them? The same both ways: eye to eye, `elevation.eyes` over the ground each stands on.
  */
 export function terrainClear(map: HighGround, t: ElevationTuning, from: Vec2, to: Vec2): boolean {
@@ -133,7 +133,7 @@ export function terrainClear(map: HighGround, t: ElevationTuning, from: Vec2, to
 }
 
 /**
- * ([D309]) × speed for going up a slope from `p` in direction `dir` (any length): `uphillSpeed`
+ * × speed for going up a slope from `p` in direction `dir` (any length): `uphillSpeed`
  * straight up it, less of it at a slant, none along it, down it or on the flat.
  */
 export function climbSpeed(

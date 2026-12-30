@@ -1,5 +1,5 @@
 /**
- * (PHASE21) The view shows how worked up an AI soldier is (1 uneasy, 2 contact, 3 alarm), so the
+ * The view shows how worked up an AI soldier is (1 uneasy, 2 contact, 3 alarm), so the
  * renderer can put a "?" or "!" over its head and the chatter can say what it noticed.
  */
 import { describe, expect, it } from 'vitest';
@@ -44,7 +44,7 @@ describe('alert in the view', () => {
       hitY: 500,
     });
     stepAi(w, [shot()]);
-    expect(alertOf(w)).toBeUndefined(); // it hasn't got there yet ([D305])
+    expect(alertOf(w)).toBeUndefined(); // it hasn't got there yet
     run(w, 20, { [me]: idle(0) });
     expect(alertOf(w)).toBe(1);
     for (let i = 0; i < 30; i++) {

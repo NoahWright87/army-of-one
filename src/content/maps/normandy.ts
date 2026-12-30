@@ -18,7 +18,7 @@ import type {
 import { church, cottage } from './norman-buildings';
 
 /**
- * "Normandy" ([D255]): Utah Beach, 6 June 1944, from the sand to Sainte-Marie-du-Mont. Laid out
+ * "Normandy": Utah Beach, 6 June 1944, from the sand to Sainte-Marie-du-Mont. Laid out
  * from the US Army's own maps, about a twentieth of the real distances; what is real and what
  * isn't: `docs/history/normandy.md`. Up the screen is inland (west), so right is north.
  *
@@ -441,7 +441,7 @@ const beach = (id: string, x: number) => ({
     ],
     width: BEACH_WIDTH,
     vehicleGapSeconds: 1, // TUNE: wave after wave
-    onFoot: true as const, // [D299]
+    onFoot: true as const,
     disembarkSeconds: 0.3, // TUNE
   },
 });
@@ -463,7 +463,7 @@ const gun = (
 export const MISSION_NORMANDY: MapDef = {
   ...base,
   rev: 3,
-  roles: US_ARMY, // [D297]
+  roles: US_ARMY,
   economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BUNKERS.flatMap(bunkerWalls)],
   roofs: [

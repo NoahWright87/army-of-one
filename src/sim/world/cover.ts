@@ -1,5 +1,5 @@
 /**
- * (07-c) Real-time cover ([D32]). Every cover piece has two numbers in 0..1: the share of straight
+ * Real-time cover. Every cover piece has two numbers in 0..1: the share of straight
  * shots (bullets, fragments) it stops, and the share of lobbed objects (grenades) it stops.
  * Solid walls are implicit full cover (1 / 1) and live in `map.walls`, not here.
  *
@@ -32,9 +32,9 @@ export interface CoverPiece {
   fireOverFrom?: Rect;
   /** Share of lobbed objects stopped, 0..1. */
   lobbed: number;
-  /** (PHASE12-b) Damage that destroys it; 0 = unbreakable ([Q40]). */
+  /** Damage that destroys it; 0 = unbreakable. */
   hp: number;
-  /** (PHASE12-b) Its armor ([D70]). */
+  /** Its armor. */
   armor: number;
 }
 
@@ -91,7 +91,7 @@ export function coverStops(shotKey: string, coverId: string, value: number): boo
 }
 
 /**
- * ([D304]) The share of its value cover at `at` keeps against someone at `from`: less, the higher
+ * The share of its value cover at `at` keeps against someone at `from`: less, the higher
  * they are above it. What nobody could fire over standing beside it (a wall) keeps all of it.
  */
 export function coverFromAbove(map: MapDef, tuning: Tuning, from: Vec2, at: Vec2): number {
@@ -99,7 +99,7 @@ export function coverFromAbove(map: MapDef, tuning: Tuning, from: Vec2, at: Vec2
   return over > 0 ? withHeight(over, tuning.elevation.cover) : 1;
 }
 
-/** What `piece` stops of straight shots (or sight) from `from`, counting height ([D304]). */
+/** What `piece` stops of straight shots (or sight) from `from`, counting height. */
 export function bulletCover(map: MapDef, tuning: Tuning, from: Vec2, piece: CoverPiece): number {
   if (piece.bullet >= tuning.cover.fireOverBelow) return piece.bullet;
   const { x, y, w, h } = piece.rect;
@@ -125,7 +125,7 @@ export function coverCrossings(
   tuning: Tuning,
   value: 'bullet' | 'lobbed',
   fireOver = true,
-  /** (PHASE18) Where the shooter stood (a flying bullet's origin): fire-over is judged there. */
+  /** Where the shooter stood (a flying bullet's origin): fire-over is judged there. */
   overFrom: Vec2 = from,
 ): CoverCrossing[] {
   const out: CoverCrossing[] = [];
@@ -140,7 +140,7 @@ export function coverCrossings(
 }
 
 /**
- * How far a viewer at `from` sees toward `to` ([D33]): the full `range`, cut by each cover piece
+ * How far a viewer at `from` sees toward `to`: the full `range`, cut by each cover piece
  * crossed on the way. After crossing a piece at distance d with cover c, the remaining sight
  * (range − d) is multiplied by (1 − c). Returns true if `to` is within that reach.
  */
@@ -150,7 +150,7 @@ export function seesThroughCover(
   to: Vec2,
   range: number,
   tuning: Tuning,
-  /** ([D304]) The map, for its high ground. */
+  /** The map, for its high ground. */
   map: MapDef,
 ): boolean {
   const dx = to.x - from.x;
@@ -167,7 +167,7 @@ export function seesThroughCover(
   return d <= reach;
 }
 
-/** (07-c) One arc of the live soldier's cover indicator. */
+/** One arc of the live soldier's cover indicator. */
 export interface CoverArc {
   /** Direction from the soldier to the cover, radians. */
   angle: number;
@@ -178,7 +178,7 @@ export interface CoverArc {
 }
 
 /**
- * Cover arcs around `p` ([D34]): one per cover piece or wall within `radius`, pointing at its
+ * Cover arcs around `p`: one per cover piece or wall within `radius`, pointing at its
  * closest point, spanning the piece's angular size (clamped). Pure, for the renderer.
  */
 export function coverArcs(
@@ -215,7 +215,7 @@ export function coverArcs(
   return out;
 }
 
-// ---------- (PHASE12-b) Breakable cover ([Q40]) ----------
+// ---------- Breakable cover ----------
 
 /** Cover pieces still standing (`state.coverDestroyed` removes them), in map order. */
 export function standingCover(world: World): readonly CoverPiece[] {
@@ -238,12 +238,12 @@ const standing = new WeakMap<
 
 const rectOfPiece = (c: CoverPiece): Rect => c.rect;
 
-/** Cover pieces near a place or along a ray ([D254]). */
+/** Cover pieces near a place or along a ray. */
 export function coverGrid(cover: readonly CoverPiece[]): RectGrid<CoverPiece> {
   return gridOver(cover, rectOfPiece);
 }
 
-/** (PHASE24, [D183]) The map's cover, then Engineers' sandbags in build order. */
+/** The map's cover, then Engineers' sandbags in build order. */
 export function allCover(world: World): readonly CoverPiece[] {
   const built = builtPieces(world);
   if (built.length === 0) return world.cover;
@@ -267,7 +267,7 @@ export function destroyedCoverRects(world: World): ReadonlySet<Rect> {
 const EMPTY: ReadonlySet<Rect> = new Set();
 
 /**
- * Damages a cover piece ([Q40]) through its armor ([D70]): a bullet it stopped, a blast, a
+ * Damages a cover piece through its armor: a bullet it stopped, a blast, a
  * vehicle driving into it. At 0 it's destroyed for the rest of the attempt: it stops blocking
  * movement, shots and sight. Unbreakable pieces (hp 0) ignore it. Emits `coverDestroyed`.
  */

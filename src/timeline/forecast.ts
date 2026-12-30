@@ -1,5 +1,5 @@
 /**
- * ([D267]) Where recorded soldiers are about to go: the next few seconds of their recordings, for
+ * Where recorded soldiers are about to go: the next few seconds of their recordings, for
  * the minimap's dotted lines and the ones on the ground. Pure; nothing here touches the sim.
  *
  * A forecast is what is on record, not a promise: this life may save someone or get in the way.

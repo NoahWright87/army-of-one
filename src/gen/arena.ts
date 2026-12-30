@@ -1,5 +1,5 @@
 /**
- * (PHASE17) The dev arena ([D142]): a TABS-style balance test. Two sides of AI soldiers (roles and
+ * The dev arena: a TABS-style balance test. Two sides of AI soldiers (roles and
  * counts), each with a skill preset (HUMAN = the player's stats with no AI handicaps, or the CPU
  * at a difficulty), barriers switched on per side at fixed spots, and GO. Both sides roam the same rally points,
  * meet by sight and fight until one side is gone. `runArena` plays it headless; `runArenaBatch` repeats it with the
@@ -64,7 +64,7 @@ export interface ArenaSide {
   /** TODO (#90): the old roles only; let a side field loadouts and vehicles as configured. */
   units: Partial<Record<BaseRoleId, number>>;
   /**
-   * Squad tactics (`tuning.ai.tactics`, at the preset's difficulty). Default on ([D201]); false:
+   * Squad tactics (`tuning.ai.tactics`, at the preset's difficulty). Default on; false:
    * the old AI, to compare against.
    */
   tactics?: boolean;
@@ -118,7 +118,7 @@ export interface ArenaConfig {
   /** A whole layout (woods, a town, …), the same on both halves. Default open. */
   terrain?: ArenaTerrain;
   /**
-   * (2026-12, [D209]) An arena map made in the editor (`kind: 'arena'`): its ground and pieces
+   * An arena map made in the editor (`kind: 'arena'`): its ground and pieces
    * replace `terrain` and `size` (the arena's own spots scale to its size).
    */
   map?: BlockDef;
@@ -131,12 +131,12 @@ export interface ArenaConfig {
   right: ArenaSide;
   /** Each kind of barrier, on neither, one or both halves (at its fixed spots). */
   barriers: Partial<Record<ArenaPiece['kind'], BarrierSides>>;
-  /** (2026-12) The Tuning tab's changes to the tactics AI (heat map included), for one or both sides. */
+  /** The Tuning tab's changes to the tactics AI (heat map included), for one or both sides. */
   tune?: ArenaTune;
   autopilot?: Tuning['autopilot'];
 }
 
-/** (2026-12) Values changed by hand in the arena's Tuning tab, on top of each side's preset. */
+/** Values changed by hand in the arena's Tuning tab, on top of each side's preset. */
 export interface ArenaTune {
   tactics: DeepPartial<AiTactics>;
   /** Which side's soldiers use them (default both: the other side keeps its preset's). */
@@ -331,7 +331,7 @@ export function presetSkill(
   p: ArenaPreset,
   tactics = false,
   more: Partial<AiTactics> = {},
-  /** (2026-12) The Tuning tab's values, merged in last (deeply). */
+  /** The Tuning tab's values, merged in last (deeply). */
   tune: DeepPartial<AiTactics> = {},
 ): Partial<Tuning['ai']> {
   const diff =
@@ -344,14 +344,14 @@ export function presetSkill(
   return { ...presetBase(p), tactics: { ...mergeDeep(tac, tune), enabled: tactics } };
 }
 
-/** (2026-12) A side's AI skill in this setup (its preset, its knobs, the Tuning tab's values). */
+/** A side's AI skill in this setup (its preset, its knobs, the Tuning tab's values). */
 export function sideSkill(cfg: ArenaConfig, side: 'left' | 'right'): Partial<Tuning['ai']> {
   const s = cfg[side];
   return presetSkill(s.preset, s.tactics ?? true, s.tacticsTuning, sideTune(cfg, side));
 }
 
 /**
- * (2026-12) The Tuning tab, live: gives a running fight's squads the setup's current skill (the
+ * The Tuning tab, live: gives a running fight's squads the setup's current skill (the
  * heat map's own settings are read afresh). The fight carries on; only the AI's numbers change.
  */
 export function retuneArenaWorld(world: World, cfg: ArenaConfig): void {
@@ -465,7 +465,7 @@ function dugInLine(
 export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
   const rng = createRng(seed >>> 0);
   const { w: W, h: H, sx, sy } = arenaDims(cfg);
-  // (2026-12, [D209]) An editor-made arena map: its own walls (border included), ground and
+  // An editor-made arena map: its own walls (border included), ground and
   // pieces; spawns, squads and objectives in it are the arena's to place.
   const doc = cfg.map ? scenarioContent(cfg.map, 'dev-arena', 'arena.title') : undefined;
   const terrain: TerrainPieces = doc
@@ -535,7 +535,7 @@ export function arenaMap(cfg: ArenaConfig, seed = 0): MapDef {
         facing: side === 'left' ? 0 : Math.PI,
       })),
       order: { kind: 'guard' },
-      // (PHASE24) Both sides roam the same points: an X from corner to corner through the
+      // Both sides roam the same points: an X from corner to corner through the
       // middle. They meet by sight, as in a real level.
       rally: rally.map((p) => ({ ...p })),
     };
@@ -628,7 +628,7 @@ export function arenaState(world: World, maxTicks: Tick = secondsToTicks(180)): 
 }
 
 export function createArenaWorld(cfg: ArenaConfig, seed = 0, base?: Tuning): World {
-  // (2026-12) The Tuning tab's values for both sides are the map's own too (its grid, how often
+  // The Tuning tab's values for both sides are the map's own too (its grid, how often
   // soldiers write their presence).
   const both = cfg.tune && (cfg.tune.sides ?? 'both') === 'both';
   const tuning = both
@@ -639,7 +639,7 @@ export function createArenaWorld(cfg: ArenaConfig, seed = 0, base?: Tuning): Wor
     autopilot: cfg.autopilot ?? tuning.autopilot,
   });
   // Everyone awake and thinking from the first tick: no staggered wake-ups.
-  // (PHASE24) Each soldier heads for a random rally point at GO (seeded), so both sides spread out
+  // Each soldier heads for a random rally point at GO (seeded), so both sides spread out
   // and run into each other.
   const rng = createRng((seed ^ 0x5eed) >>> 0);
   const rally = w.map.squads?.[0]?.rally ?? [];
@@ -661,7 +661,7 @@ export function createArenaWorld(cfg: ArenaConfig, seed = 0, base?: Tuning): Wor
   return w;
 }
 
-/** One arena tick: the plain sim, no arena-only AI (PHASE24: the old enemy radar is gone). */
+/** One arena tick: the plain sim, no arena-only AI (the old enemy radar is gone). */
 export function arenaStep(world: World): readonly SimEvent[] {
   return step(world, NO_INPUT);
 }

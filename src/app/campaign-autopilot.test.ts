@@ -427,7 +427,7 @@ it('uses the configured campaign formation pace for a new battle', async () => {
   expect(run.drivenInput?.move.x).toBeCloseTo(0.3);
 });
 
-/** ([D240]) The autopilot on an open field with money to spare and guards ahead. */
+/** The autopilot on an open field with money to spare and guards ahead. */
 async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute', guards = 700) {
   const map = arena({
     roles: roles as never,
@@ -470,7 +470,7 @@ async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute'
   return { h, bot };
 }
 
-describe('the whole roster ([D240])', () => {
+describe('the whole roster', () => {
   const roster = rosterOf(defaultLoadouts());
 
   it.each(['road', 'parachute'] as const)(
@@ -478,7 +478,7 @@ describe('the whole roster ([D240])', () => {
     async (by) => {
       const { h, bot } = await pilotGame(roster, by);
       const picks = new Set<string>();
-      // Counted in new soldiers: most turns resume someone ([D303]).
+      // Counted in new soldiers: most turns resume someone.
       let sentNew = 0;
       for (let life = 0; life < 100 && sentNew < 12; life++) {
         await bot.deploy(h.game);
@@ -517,7 +517,7 @@ describe('the whole roster ([D240])', () => {
     const guards = { sandbags: 0, frag: 700, molotov: 480 }[gear];
     const { h, bot } = await pilotGame([role], 'road', guards);
     let used = 0;
-    // The first ones may hold back and wait for company ([D303]).
+    // The first ones may hold back and wait for company.
     for (let life = 0; life < 10 && !used; life++) {
       await bot.deploy(h.game);
       const { run } = h.runs.at(-1)!;

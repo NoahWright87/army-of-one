@@ -1,6 +1,6 @@
 /**
  * Seeded PRNG (mulberry32) for the rare case the sim truly needs randomness.
- * Prefer recording outcomes instead of rolling dice: see AGENTS.md "deterministic".
+ * Prefer recording outcomes instead of rolling dice: see agents/determinism.md.
  * State is a plain number so it survives structured-clone snapshots.
  */
 export interface RngState {

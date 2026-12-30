@@ -1,5 +1,5 @@
 /**
- * (PHASE27, [D227]–[D229], [D232]) What the loadout screen shows and what a tap does. Pure: the
+ * What the loadout screen shows and what a tap does. Pure: the
  * DOM is `loadout-screen.ts`. Every tap ends in `legalLoadout`, so there's never an illegal pick.
  */
 import type { GearIcon } from '../../content/gear-icons';
@@ -170,7 +170,7 @@ export function rowsOf(d: LoadoutDraft): Row[] {
   return rows;
 }
 
-/** ([D239]) A tap on a vehicle's tile. */
+/** A tap on a vehicle's tile. */
 export function pickRig(r: Rig, row: RowId, id: string): Rig {
   if (row === 'weapon' && vehicleDef(r.vehicle).weapons.includes(id as VehicleWeaponId))
     return { ...r, weapon: id as VehicleWeaponId };

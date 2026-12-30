@@ -1,5 +1,5 @@
 /**
- * What the player hears but doesn't see ([D243]): rings spreading from noises in the fog. Little
+ * What the player hears but doesn't see: rings spreading from noises in the fog. Little
  * ones round footsteps, guns and engines close by; a faint wide wave from an explosion, which
  * reaches you from far off. Reads views only; no Phaser (ripple-layer.ts draws them).
  */

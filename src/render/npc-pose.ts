@@ -1,5 +1,5 @@
 /**
- * [D257] Where an HQ NPC is and what it's doing at a moment (wall-clock ms): pure, so it can be
+ * Where an HQ NPC is and what it's doing at a moment (wall-clock ms): pure, so it can be
  * tested, and the renderer only draws the answer. NPCs are looks only: no sim, no recording.
  */
 import { NPCS, isNpcKey, type NpcAct } from '../content/npcs';

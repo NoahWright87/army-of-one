@@ -1,4 +1,4 @@
-/** High ground ([D304]): further sight and range, and less cover and hiding for whoever is below. */
+/** High ground: further sight and range, and less cover and hiding for whoever is below. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING, withTuning } from '../../content/tuning';
 import { Attempt } from '../attempt/attempt';
@@ -76,7 +76,7 @@ describe('high ground', () => {
     expect(see(top)).toBeGreaterThan(see({ x: 500, y: 500 }));
   });
 
-  it('slows you up the slope, less at a slant, not along it, down it or on top ([D309])', () => {
+  it('slows you up the slope, less at a slant, not along it, down it or on top', () => {
     const map = { hills: [hill] };
     const side = { x: 50 + T.slope / 2, y: 500 };
     const at = (p: { x: number; y: number }, x: number, y: number) =>
@@ -103,7 +103,7 @@ describe('high ground', () => {
   });
 });
 
-/** Painted heights ([D311]): the arena is 1000 wide; `row` is each tile's height, 100 units each. */
+/** Painted heights: the arena is 1000 wide; `row` is each tile's height, 100 units each. */
 const painted = (row: string) => ({
   heights: { cellSize: 100, rows: Array<string>(10).fill(row) },
 });

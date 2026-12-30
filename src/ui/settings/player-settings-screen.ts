@@ -1,5 +1,5 @@
 /**
- * ([D265]) The settings a player sees, from the pause card: a few rows of big buttons. The long
+ * The settings a player sees, from the pause card: a few rows of big buttons. The long
  * list (`SettingsPanel`, F2) is for development.
  */
 import { str } from '../../content/strings';

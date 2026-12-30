@@ -1,5 +1,5 @@
 /**
- * (PHASE21, step 2) Hearing and heat: gunfire, blasts and cries raise the heat of soldiers in
+ * (step 2) Hearing and heat: gunfire, blasts and cries raise the heat of soldiers in
  * earshot (more when louder and closer), heat fades, and enough of it wakes a sleeper, sends an
  * idle soldier to look, or alarms a squad. A lone far-off shot does nothing; a firefight does.
  */
@@ -38,7 +38,7 @@ function setup(gap: number, xs = [2000], tuning = T) {
   return { w, me, x, e: getSoldier(w, 'E1')! };
 }
 
-/** Runs until a noise `gap` metres off has got here ([D305]). */
+/** Runs until a noise `gap` metres off has got here. */
 const arrive = (w: ReturnType<typeof createWorld>, me: string, gap: number) =>
   run(w, Math.ceil(meters(gap) / soundUnitsPerTick(w.tuning)), { [me]: idle(0) });
 

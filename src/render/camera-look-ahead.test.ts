@@ -9,7 +9,7 @@ import {
   phoneFitZoom,
 } from './camera-look-ahead';
 
-describe('camera look-ahead (06-a)', () => {
+describe('camera look-ahead', () => {
   it('off centres, up looks up the map, aim looks along the aim, upAim blends both', () => {
     expect(lookAheadOffset('off', 200, 0)).toEqual({ x: 0, y: 0 });
     expect(lookAheadOffset('up', 200, 0)).toEqual({ x: 0, y: -200 });
@@ -96,7 +96,7 @@ describe('camera look-ahead (06-a)', () => {
     expect(phoneFitZoom(1280, 760)).toBe(1);
   });
 
-  it('(PHASE20) a scope only zooms while steady; braced, the camera leans across the cover', () => {
+  it('a scope only zooms while steady; braced, the camera leans across the cover', () => {
     const v = {
       range: 900,
       look: CLASS_LOOK.sniper,

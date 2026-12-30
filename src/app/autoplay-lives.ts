@@ -1,7 +1,7 @@
 /**
  * Named scripted lives for dev autoplay (`?autoplay=breach-slow,breach-rescue,breach-resume`) and
  * the headless flow tests. Each picks a respawn option and a script from
- * src/sim/scenarios/mission-03.ts (mission-03 "Breach" is the only mission, [D31]).
+ * src/sim/scenarios/mission-03.ts (mission-03 "Breach" is the only mission).
  * `end: 'kill'` dev-kills the soldier when its script runs out, so every life ends without
  * waiting.
  */
@@ -251,14 +251,14 @@ export const AUTO_LIVES: AutoLife[] = [
   // ---- Idlers ----
   {
     name: 'west-stepout',
-    about: 'West: stands still 3 s, then steps out alive (PHASE24): the lane ends in an O.',
+    about: 'West: stands still 3 s, then steps out alive: the lane ends in an O.',
     pick: { kind: 'new', spawnPointId: 'west' },
     steps: idle(3),
     end: 'stepOut',
   },
   {
     name: 'resume-stepout',
-    about: 'Resumes the first O, stands 2 s, then steps out again (PHASE24).',
+    about: 'Resumes the first O, stands 2 s, then steps out again.',
     pick: { kind: 'resume' },
     steps: idle(2),
     end: 'stepOut',

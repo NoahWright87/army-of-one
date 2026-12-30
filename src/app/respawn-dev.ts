@@ -1,7 +1,7 @@
 /**
  * Dev page for the respawn screen: `?screen=respawn&fixture=<name>` (no Phaser). Renders a
  * fixture built with the real truth model; the `scrubber` fixture streams its progressive
- * resolve updates like PHASE04's worker will. F2 opens the settings panel.
+ * resolve updates like the resolve worker does. F2 opens the settings panel.
  */
 import { str } from '../content/strings';
 import { el, injectStyle } from '../ui/dom';

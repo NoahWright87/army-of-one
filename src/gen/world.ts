@@ -1,6 +1,6 @@
 /**
- * (PHASE13-c/d) The world map: a board of blocks grown from both ends, carved into levels by its
- * terrain ([D89], [D101], [D102], [D107]–[D110]).
+ * The world map: a board of blocks grown from both ends, carved into levels by its
+ * terrain.
  *
  * 1. Grow (`grow.ts`): the enemy HQ in the top row, the player's start in the bottom row, the
  *    two sides taking turns placing blocks whose edges match tile for tile.
@@ -8,7 +8,7 @@
  *    water, a pass through rocks, a breach in a wall), preferring open ground.
  * 3. Carve (`carve.ts`): levels are regions of walkable ground with borders along rivers, lakes
  *    and narrow places; big impassable areas belong to no level. Crossings join levels.
- * 4. Budgets rise in the order you'd meet the levels; the HQ's band gets more ([D86]).
+ * 4. Budgets rise in the order you'd meet the levels; the HQ's band gets more.
  *
  * Pure and deterministic: same blocks and seed → same world.
  */
@@ -43,7 +43,7 @@ export interface WorldOptions {
   rows?: number;
 }
 
-/** A level carved from the board: a region of walkable ground ([D109]). */
+/** A level carved from the board: a region of walkable ground. */
 export interface WorldLevel extends CarvedLevel {
   kind: 'field' | 'base';
   climate: Climate;
@@ -61,7 +61,7 @@ export interface GeneratedWorld {
   grid: GrownCell[][];
   levels: WorldLevel[];
   warnings: string[];
-  /** Tiles cut to join the start to the HQ ([D102]), as [row, col] of the board's tiles. */
+  /** Tiles cut to join the start to the HQ, as [row, col] of the board's tiles. */
   cut: [number, number][];
   tiles: BoardTiles;
   /** Level per board tile (-1: no level). */
@@ -69,12 +69,12 @@ export interface GeneratedWorld {
   crossings: Crossing[];
   /** The level holding the enemy HQ. */
   hq: number;
-  /** Bridged islands' outposts ([y, x] board tiles): optional capture points ([D111]). */
+  /** Bridged islands' outposts ([y, x] board tiles): optional capture points. */
   outposts: [number, number][];
-  /** (PHASE17) Walled pockets breached into play ([D143]): a tile near each one's middle. */
+  /** Walled pockets breached into play: a tile near each one's middle. */
   fortresses: [number, number][];
   /**
-   * (PHASE23) Blocks' capture points kept on this board ([D172]): [y, x] board tiles. The rest
+   * Blocks' capture points kept on this board: [y, x] board tiles. The rest
    * were too close to one of these.
    */
   captures: [number, number][];
@@ -95,10 +95,10 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
   const cut = connect(grid, blockTiles(rows - 1, startCol), blockTiles(0, hqCol));
 
   let tiles = boardTiles(grid);
-  // Islands near the shore get a bridge, and an outpost to take ([D111]).
+  // Islands near the shore get a bridge, and an outpost to take.
   const outposts = bridgeIslands(grid, tiles);
   if (outposts.length) tiles = boardTiles(grid);
-  // (PHASE17) Walled bases get a way in, and are played ([D143]).
+  // Walled bases get a way in, and are played.
   const fortresses = breachPockets(grid, tiles);
   if (fortresses.length) tiles = boardTiles(grid);
   const carved = carveBoard(tiles, rng, bigFootprints(grid));
@@ -156,7 +156,7 @@ export function generateWorld(pool: readonly BlockDef[], opts: WorldOptions): Ge
 }
 
 /**
- * (PHASE23, [D175]) Ways in and out of one level that bunch at a corner (closer than
+ * Ways in and out of one level that bunch at a corner (closer than
  * `carve.minWayGap` tiles): the one to the later level goes, so you don't spawn by an exit. The
  * start (-1) counts as earliest. Unmarked crossings are left to `openCrossings`.
  */
@@ -183,7 +183,7 @@ function apart(all: Crossing[]): Crossing[] {
 }
 
 /**
- * (PHASE23) The ways between levels ([D171]): crossings through a block's entrance. A level no
+ * The ways between levels: crossings through a block's entrance. A level no
  * marked crossing reaches gets its widest crossing to a reached level opened (and a warning), so
  * a campaign can always go on.
  */
@@ -217,8 +217,8 @@ function openCrossings(all: Crossing[], levels: number, warnings: string[]): Cro
 }
 
 /**
- * (PHASE23) Levels numbered in the order you can reach them through the open crossings
- * ([D171]): each level touches an earlier one (or the start) through a way in, so "everything
+ * Levels numbered in the order you can reach them through the open crossings
+ * Each level touches an earlier one (or the start) through a way in, so "everything
  * before it is held" always gives it an entry. Ties keep the carving's order.
  */
 function renumbered(
@@ -262,7 +262,7 @@ function renumbered(
 }
 
 /**
- * (PHASE23) Which blocks' capture points stay ([D172]): all of them, in a seeded order, except
+ * Which blocks' capture points stay: all of them, in a seeded order, except
  * any closer than `carve.captureSpacingBlocks` blocks to one already kept.
  */
 function keptCaptures(
@@ -307,7 +307,7 @@ function hqFlagTile(grid: GrownCell[][], hqCol: number): [number, number][] {
   return [[Math.floor(y), hqCol * n + Math.floor(x)]];
 }
 
-/** (PHASE22) Each big block's footprint in board tiles, once. */
+/** Each big block's footprint in board tiles, once. */
 function bigFootprints(grid: GrownCell[][]): { x: number; y: number; w: number; h: number }[] {
   const n = BLOCK_CELLS;
   const seen = new Set<number>();

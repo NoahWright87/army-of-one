@@ -1,5 +1,5 @@
 /**
- * (PHASE18) Basic training's extras over the battle ([D155]): the drill sergeant walking along
+ * Basic training's extras over the battle: the drill sergeant walking along
  * the west fence, keeping level with you and yelling (speech that never leaves the screen), and
  * the course's signposts. Not part of the sim: nothing here is recorded.
  */
@@ -395,7 +395,7 @@ function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOv
   };
 }
 
-/** ([D219]) What the fog of war leaves lit: the way to go, the painted instructions, the signs. */
+/** What the fog of war leaves lit: the way to go, the painted instructions, the signs. */
 export const BT_BEACONS: readonly Beacon[] = [
   ...BT_CHEVRONS.map((c) => ({ from: c.from, to: c.to, width: c.sprint ? 110 : 80 })),
   ...BT_PAINT.map((p) => ({ from: { x: p.x, y: p.y + 25 }, width: 250 })),

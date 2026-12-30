@@ -15,15 +15,15 @@ import { secondsToTicks, type Tick } from '../sim/core/time';
 import type { MapDef } from '../sim/world/map';
 
 export interface SpawnRules {
-  /** Gap between successive new soldiers at the same spawn point ([D7]). */
+  /** Gap between successive new soldiers at the same spawn point. */
   spawnIntervalTicks: Tick;
-  /** Lead-in before control ([D5], [D25]). */
+  /** Lead-in before control. */
   leadInTicks: Tick;
-  /** (PHASE12-d) Minimum share of max HP to offer a resume ([D76]); 0 = any. */
+  /** Minimum share of max HP to offer a resume; 0 = any. */
   minResumeHp?: number;
 }
 
-/** The spawn rules a mission is played with, from `tuning.spawn` (PHASE04). */
+/** The spawn rules a mission is played with, from `tuning.spawn`. */
 export function spawnRules(tuning: Pick<Tuning, 'spawn'>): SpawnRules {
   return {
     spawnIntervalTicks: secondsToTicks(tuning.spawn.intervalSeconds),
@@ -33,8 +33,8 @@ export function spawnRules(tuning: Pick<Tuning, 'spawn'>): SpawnRules {
 }
 
 /**
- * Tick a spawn point opens in the current truth: 0 for initial points ([D8]), the capture tick
- * for capture points held as ours in `captures` (05-a), null if it isn't open.
+ * Tick a spawn point opens in the current truth: 0 for initial points, the capture tick
+ * for capture points held as ours in `captures`, null if it isn't open.
  */
 export function spawnPointOpenTick(
   map: MapDef,
@@ -50,7 +50,7 @@ export function spawnPointOpenTick(
 }
 
 /**
- * Next entry slot at a spawn point ([D7]): the Nth soldier there enters at openTick + (N-1) ×
+ * Next entry slot at a spawn point: the Nth soldier there enters at openTick + (N-1) ×
  * interval. Only soldiers who entered at or after the current open tick count (a capture that
  * moved later leaves earlier soldiers there never spawning), and a slot is never closer than one
  * interval after the latest of them, so entries never collide.
@@ -73,9 +73,9 @@ export function nextEntryTick(
 
 /**
  * Every respawn choice currently available. New soldiers: one option per open spawn point, at
- * that point's next free entry slot ([D7]); capture points that are ours in the capture truth
- * open at their capture tick ([D8], 05-a). Resumes: every lane ending in O ([D4]). Interrupted
- * ([D24]) and unresolved lanes are not offered.
+ * that point's next free entry slot; capture points that are ours in the capture truth
+ * open at their capture tick. Resumes: every lane ending in O. Interrupted
+ * and unresolved lanes are not offered.
  */
 export function deriveSpawnOptions(
   map: MapDef,
@@ -93,11 +93,11 @@ export function deriveSpawnOptions(
     // These reinforcements start their approach once the gate opens or the AA is down.
     const stagingTicks =
       p.kind === 'capture' && (p.transport || capture?.antiAirTurrets) ? rules.leadInTicks : 0;
-    // (PHASE25) The next infantry arrival; a role's own plan comes from `planArrival`.
+    // The next infantry arrival; a role's own plan comes from `planArrival`.
     const plan = planArrival(p, openTick + stagingTicks, soldiers, rules.spawnIntervalTicks);
     if (!plan) continue;
     const entryTick = plan.entryTick;
-    // (PHASE11, [Q25]) A forward point lost to enemy soldiers closes from that tick on.
+    // A forward point lost to enemy soldiers closes from that tick on.
     if (p.kind === 'capture' && p.capturePointId !== undefined) {
       const lost = pointLostAfter(losses, p.capturePointId, openTick);
       if (lost !== null && entryTick >= lost) continue;
@@ -111,7 +111,7 @@ export function deriveSpawnOptions(
     });
   }
 
-  // (PHASE12-d) Too hurt to be worth resuming ([D76]): not offered.
+  // Too hurt to be worth resuming: not offered.
   const minHp = rules.minResumeHp ?? 0;
   const resumable = lanes
     .filter((l) => l.end.kind === 'open' && (l.end.hp === undefined || l.end.hp >= minHp))
@@ -128,14 +128,14 @@ export function deriveSpawnOptions(
   return options;
 }
 
-/** Tick at which a deployment's lead-in countdown starts (may be negative: a pre-battle hold, [D25]). */
+/** Tick at which a deployment's lead-in countdown starts (may be negative: a pre-battle hold). */
 export function leadInStart(option: SpawnOption, rules: SpawnRules): Tick {
   const controlTick = option.kind === 'resume' ? option.resumeTick : option.entryTick;
   return controlTick - rules.leadInTicks;
 }
 
 /**
- * (PHASE25, [D211], [D212]) A new soldier's option as `roleId`: when they'd be in control and
+ * A new soldier's option as `roleId`: when they'd be in control and
  * their arrival ticket, or null if that role can't arrive at this spawn point.
  */
 export function optionForRole(

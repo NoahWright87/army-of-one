@@ -5,14 +5,14 @@ import { MISSION_NORMANDY } from './maps/normandy';
 import { MISSION_OMAHA } from './maps/omaha';
 import { MISSION_PEGASUS } from './maps/pegasus';
 
-describe('preset loadouts of the historical missions ([D297])', () => {
+describe('preset loadouts of the historical missions', () => {
   it('each mission brings its army', () => {
     expect(MISSION_PEGASUS.roles).toBe(BRITISH_AIRBORNE);
     expect(MISSION_NORMANDY.roles).toBe(US_ARMY);
     expect(MISSION_OMAHA.roles).toBe(US_ARMY_OMAHA);
   });
 
-  it('no vehicles come by glider ([D298])', () => {
+  it('no vehicles come by glider', () => {
     expect(BRITISH_AIRBORNE.every((r) => parseKit(r))).toBe(true);
     expect(US_ARMY.some((r) => !parseKit(r))).toBe(true);
   });

@@ -1,4 +1,4 @@
-/** (PHASE24) The Engineer's sandbags ([D183], [D189]) and hidden mines ([D183]). */
+/** The Engineer's sandbags and hidden mines. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { hashState } from '../core/hash';
@@ -11,7 +11,7 @@ import { arena, idle, ofKind, run, soldierAt, world } from './helpers';
 
 const manual = (aim = 0, extra = {}) => ({ ...idle(aim), autoWeapon: false, ...extra });
 
-describe('Engineer sandbags ([D183], [D189])', () => {
+describe('Engineer sandbags', () => {
   it('Q swaps to sandbags; fire builds a wall in front that is cover and blocks movement', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 300, y: 500 }, { roleId: 'engineer' });
@@ -97,7 +97,7 @@ describe('Engineer sandbags ([D183], [D189])', () => {
   });
 });
 
-describe('hidden mines ([D183])', () => {
+describe('hidden mines', () => {
   const mined = () => arena({ mines: [{ id: 'mine-1', position: { x: 600, y: 500 } }] });
 
   it('a mine is hidden until one of ours is about to step on it', () => {

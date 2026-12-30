@@ -75,7 +75,7 @@ const captured = (tick: number): CaptureTruth[] => [
   { pointId: 'cp', stage: 'ours', tick, by: ['S1'], observedInAttempt: 1 },
 ];
 
-/** The owner's worked example ([D51]): soldier N enters at (N−1) × 2 s; #10 is a $50 MG. */
+/** The owner's worked example: soldier N enters at (N−1) × 2 s; #10 is a $50 MG. */
 function ownerExample() {
   const soldiers = Array.from({ length: 11 }, (_, i) =>
     soldier(i + 1, i * 2 * S, i === 9 ? 'gunner' : undefined),
@@ -83,7 +83,7 @@ function ownerExample() {
   return { soldiers, lanes: soldiers.map((s) => lane(s.id)) };
 }
 
-describe('economy ([D51]–[D54])', () => {
+describe('economy', () => {
   it("reproduces the owner's example", () => {
     const { soldiers, lanes } = ownerExample();
     const l = buildLedger({
@@ -103,12 +103,12 @@ describe('economy ([D51]–[D54])', () => {
     expect(balanceAt(l, 70 * S)).toBe(140);
   });
 
-  it('income is battle time, not survival ([D52])', () => {
+  it('income is battle time, not survival', () => {
     const l = buildLedger({ map: MAP, tuning: T, soldiers: [], lanes: [] });
     expect(balanceAt(l, 30 * S)).toBe(130);
   });
 
-  it('spendable money is the lowest balance from t on ([Q30])', () => {
+  it('spendable money is the lowest balance from t on', () => {
     // A $50 MG bought at the forward point at 60 s, then a beach soldier at 26 s.
     const soldiers = [soldier(1, 0), soldier(2, 60 * S, 'gunner', 'fwd')];
     const l = buildLedger({
@@ -126,7 +126,7 @@ describe('economy ([D51]–[D54])', () => {
     expect(canAfford(l, 26 * S, 111)).toBe(false);
   });
 
-  it('a lost capture becomes debt, never an un-spawn ([D54])', () => {
+  it('a lost capture becomes debt, never an un-spawn', () => {
     // Bought a $50 MG and a $30 Grenadier at 2 s, $100 start → $22... then a costly forward MG.
     const soldiers = [soldier(1, 0, 'gunner'), soldier(2, 80 * S, 'gunner', 'fwd')];
     const lanes = soldiers.map((s) => lane(s.id));
@@ -165,11 +165,11 @@ describe('economy ([D51]–[D54])', () => {
     });
     expect(balanceAt(debt, 0)).toBe(-50);
     expect(availableAt(debt, 0)).toBeLessThan(0);
-    expect(canAfford(debt, 0, 0)).toBe(true); // a Rifleman is always free ([D18])
+    expect(canAfford(debt, 0, 0)).toBe(true); // a Rifleman is always free
     expect(canAfford(debt, 0, 30)).toBe(false);
   });
 
-  it('a soldier who never spawns is not charged ([Q31])', () => {
+  it('a soldier who never spawns is not charged', () => {
     const soldiers = [soldier(1, 0, 'gunner')];
     const l = buildLedger({
       map: MAP,
@@ -180,7 +180,7 @@ describe('economy ([D51]–[D54])', () => {
     expect(balanceAt(l, 0)).toBe(100);
   });
 
-  it('every enemy loss pays once, at its tick, whoever caused it ([D53])', () => {
+  it('every enemy loss pays once, at its tick, whoever caused it', () => {
     const obs = (attempt: number, from: number, to: number, ticks: number[]) =>
       ({
         attempt,
@@ -228,7 +228,7 @@ describe('economy ([D51]–[D54])', () => {
     expect(canAfford(l, 0, 1e9)).toBe(true);
   });
 
-  it('a lost forward point closes its spawn from that tick ([Q25])', () => {
+  it('a lost forward point closes its spawn from that tick', () => {
     const rules = { spawnIntervalTicks: 2 * S, leadInTicks: 5 * S };
     const caps = captured(10 * S);
     const open = deriveSpawnOptions(MAP, [], [], rules, caps);
@@ -242,7 +242,7 @@ describe('economy ([D51]–[D54])', () => {
   });
 });
 
-describe('campaign reserves (PHASE14, [D117])', () => {
+describe('campaign reserves', () => {
   const map: MapDef = { ...MAP, economy: { reserves: { heavy: 1 } } };
   it('the first spawn of a reserved role is free, later ones pay', () => {
     const soldiers = [soldier(1, 60, 'gunner'), soldier(2, 120, 'gunner')];

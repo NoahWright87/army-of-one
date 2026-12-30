@@ -1,5 +1,5 @@
 /**
- * (PHASE18) The HQ's world ([D153]): a real map you walk and shoot in like a battle, without the
+ * The HQ's world: a real map you walk and shoot in like a battle, without the
  * timeline. Range targets get back up, you get back up (on the range, or in the lobby), the class
  * rack swaps your role on the spot, and walking out through an open gate leaves the HQ.
  *
@@ -47,7 +47,7 @@ const DRILL_WAVE: Record<DrillWave, readonly number[]> = {
   many: [4, 8, 4, 4, 4],
 };
 
-/** ([D238]) What the weapon lab's targets are. */
+/** What the weapon lab's targets are. */
 export type LabTarget = 'soldier' | 'heavy' | 'truck' | 'tank';
 const LAB_TARGET_ROLE: Record<LabTarget, RoleId> = {
   soldier: 'rifleman',
@@ -109,7 +109,7 @@ export class HubDriver implements SessionDriver {
     private readonly onExit: (id: HubExitId) => void,
     roleId: RoleId = 'rifleman',
     private readonly canExit: (id: HubExitId) => boolean = () => true,
-    /** [D255] Where you start: the lobby, or the firing range (the overview's Firing range). */
+    /** Where you start: the lobby, or the firing range (the overview's Firing range). */
     start: 'lobby' | 'range' = 'lobby',
   ) {
     this.world = createWorld(HUB_MAP, hubTuning(base));
@@ -194,19 +194,19 @@ export class HubDriver implements SessionDriver {
     this.pendingSidearm = false;
   }
 
-  /** ([D238]) Swaps the numbers everything here runs on, mid-visit. */
+  /** Swaps the numbers everything here runs on, mid-visit. */
   retune(base: Tuning): void {
     // In place: whoever holds this tuning reads the new numbers from the next tick.
     Object.assign(this.world.tuning, hubTuning(base));
   }
 
-  /** ([D238]) Hands you a weapon from the lab, full, the sidearm drawn if that's what it is. */
+  /** Hands you a weapon from the lab, full, the sidearm drawn if that's what it is. */
   tryWeapon(roleId: RoleId, sidearm = false): void {
     this.setRole(roleId);
     this.pendingSidearm = sidearm;
   }
 
-  /** ([D238]) Onto the range at the next step. */
+  /** Onto the range at the next step. */
   goToLab(): void {
     this.pendingSpot = HUB_LAB_SPOT;
   }

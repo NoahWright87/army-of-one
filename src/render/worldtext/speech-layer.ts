@@ -27,7 +27,7 @@ export interface SayOptions {
   echo?: boolean;
   /** Default text colour (markup colours win). */
   color?: string;
-  /** (PHASE18) Never off screen: slides to the edge if the speaker is out of view. */
+  /** Never off screen: slides to the edge if the speaker is out of view. */
   keepOnScreen?: boolean;
 }
 
@@ -59,9 +59,9 @@ interface LiveLine {
 export class SpeechLayer {
   /** A `[quake]` was reached. */
   onQuake: () => void = () => {};
-  /** What covers the screen's top right corner, in canvas pixels ([D292]). */
+  /** What covers the screen's top right corner, in canvas pixels. */
   takenCorner: () => TakenCorner | null = () => null;
-  /** ([D296]) How far down the HUD's clock reaches, in screen pixels (0: no clock). */
+  /** How far down the HUD's clock reaches, in screen pixels (0: no clock). */
   hudBottom: () => number = () => 0;
   private readonly lines: LiveLine[] = [];
   private readonly widths = new Map<string, number>();
@@ -227,7 +227,7 @@ export class SpeechLayer {
         l.x = p.x;
         l.y = p.y;
       } else {
-        // Gone, or out of sight ([D219]): the words go too.
+        // Gone, or out of sight: the words go too.
         l.endMs = Math.min(l.endMs, nowMs);
       }
     }

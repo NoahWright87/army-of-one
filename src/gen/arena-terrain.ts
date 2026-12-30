@@ -1,5 +1,5 @@
 /**
- * The dev arena's terrain layouts ([D142]): whole battlefields to test roles on (woods for
+ * The dev arena's terrain layouts: whole battlefields to test roles on (woods for
  * concealment, a town and a building interior for close quarters, trench lines, a field of
  * rubble), and minefields. Every layout is built on the left half and mirrored, so both sides get
  * the same ground; it never changes between fights (only the formations are jittered), and it
@@ -367,8 +367,7 @@ export function arenaTerrain(
 
 /**
  * A minefield on one half (mirrored for the other): a few jittered columns just past the middle,
- * top to bottom, skipping anything solid. Mines only go off under the left (blue) side ([D183]:
- * the map's mines are the enemy's).
+ * top to bottom, skipping anything solid. Mines only go off under the left (blue) side (the map's mines are the enemy's).
  */
 export function arenaMines(
   half: 'left' | 'right',

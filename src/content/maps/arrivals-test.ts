@@ -2,7 +2,7 @@ import { borderWalls, type MapDef } from '../../sim/world/map';
 import { meters } from '../units';
 
 /**
- * "Arrivals" (PHASE25, [D210]-[D215]): a test mission with one spawn point of each arrival kind,
+ * "Arrivals": a test mission with one spawn point of each arrival kind,
  * side by side, so they can be compared in the live game. Hidden: `?mission=arrivals&go=1`. No
  * enemies; shoot the bunker at the top to win. Plenty of money, so vehicles can be tried too.
  *

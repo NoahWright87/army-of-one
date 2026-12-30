@@ -7,17 +7,17 @@ import type { CapturePointView, ObjectiveView, SoldierView, WorldView } from '..
 
 export type HudStatus = 'alive' | 'leadIn' | 'dead' | 'none';
 
-/** (PHASE17) An objective flag on the HUD ([D140]): ours, being taken (0..1), or theirs. */
+/** An objective flag on the HUD: ours, being taken (0..1), or theirs. */
 export interface FlagIcon {
   state: 'ours' | 'taking' | 'theirs';
   progress: number;
-  /** ([D255]) A thing to blow up, not a flag to take. */
+  /** A thing to blow up, not a flag to take. */
   destroy?: true;
-  /** ([D272]) ...and it's a vehicle (or a soldier) that has to die. */
+  /** ...and it's a vehicle (or a soldier) that has to die. */
   target?: 'vehicle' | 'soldier';
 }
 
-/** (PHASE17) Flag icons for the objective capture points ([D140]). */
+/** Flag icons for the objective capture points. */
 export function flagIcons(points: readonly CapturePointView[]): FlagIcon[] {
   return points
     .filter((c) => c.objective)
@@ -33,7 +33,7 @@ export function flagIcons(points: readonly CapturePointView[]): FlagIcon[] {
     );
 }
 
-/** ([D255]) On a map with flags to take, the things to blow up get icons beside them. */
+/** On a map with flags to take, the things to blow up get icons beside them. */
 export function destroyIcons(objectives: readonly ObjectiveView[]): FlagIcon[] {
   return objectives
     .filter((o) => !o.target)
@@ -43,7 +43,7 @@ export function destroyIcons(objectives: readonly ObjectiveView[]): FlagIcon[] {
 /** More targets than this and the dead ones' icons make room: a phone's top row is short. */
 const TARGET_ICONS = 6;
 
-/** ([D272]) Whoever has to die, from the moment they're on the map. */
+/** Whoever has to die, from the moment they're on the map. */
 export function targetIcons(targets: WorldView['targets'] = []): FlagIcon[] {
   let extra = targets.length - TARGET_ICONS;
   const shown = targets.filter((t) => !(t.dead && extra-- > 0));
@@ -60,7 +60,7 @@ const withDestroyIcons = (flags: FlagIcon[], view: WorldView): FlagIcon[] =>
     ? [...flags, ...destroyIcons(view.objectives), ...targetIcons(view.targets)]
     : flags;
 
-/** (PHASE17) Enemy soldiers alive, or null if the map never had any ([D140]). */
+/** Enemy soldiers alive, or null if the map never had any. */
 export function enemiesLeft(view: WorldView): number | null {
   let any = false;
   let n = 0;
@@ -77,22 +77,22 @@ export interface HudModel {
   status: HudStatus;
   objective: string;
   /**
-   * (PHASE17) Objective flags as icons ([D140]): one per flag, in map order. Empty: the
+   * Objective flags as icons: one per flag, in map order. Empty: the
    * objective text shows instead.
    */
   flags: FlagIcon[];
-  /** (PHASE17) Enemy soldiers left, or null on a map without any ([D140]). */
+  /** Enemy soldiers left, or null on a map without any. */
   enemiesLeft: number | null;
   missionComplete: boolean;
-  /** ([D296]) What help is on its way and when, or null. */
+  /** What help is on its way and when, or null. */
   countdown: { text: string; time: string; paused: boolean } | null;
-  /** (PHASE11) "$120", or null with the economy off / no driver. */
+  /** "$120", or null with the economy off / no driver. */
   money: string | null;
   moneyRate?: string;
   moneyDebt?: boolean;
 }
 
-/** (PHASE11) The money at the current tick ([D51]). */
+/** The money at the current tick. */
 export interface HudMoney {
   balance: number;
   rate: number;
@@ -103,7 +103,7 @@ export function hpFraction(hp: number, maxHp: number): number {
   return Math.max(0, Math.min(1, hp / maxHp));
 }
 
-/** ([D263]) Which level this is, for under the minimap: the campaign map's number, or its name. */
+/** Which level this is, for under the minimap: the campaign map's number, or its name. */
 export function levelLabel(mission: { id: string; nameKey: string }): string {
   const w = parseWorldMissionId(mission.id);
   return w ? str('hud.level', { n: w.level + 1 }) : strDynamic(mission.nameKey);
@@ -115,8 +115,8 @@ export function objectiveText(
   capturePoints: readonly CapturePointView[] = [],
 ): string {
   if (complete) return str('mission.complete');
-  objectives = objectives.filter((o) => !o.target); // (PHASE18) practice targets
-  // (05-a) Flag objectives ([D17]).
+  objectives = objectives.filter((o) => !o.target); // practice targets
+  // Flag objectives.
   const flags = capturePoints.filter((c) => c.objective);
   if (flags.length > 0) {
     if (objectives.length === 0 && flags.length === 1) {

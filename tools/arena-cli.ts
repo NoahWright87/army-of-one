@@ -1,5 +1,5 @@
 /**
- * Arena scenarios, headless ([D142]): plays each scenario in `src/gen/arena-scenarios.ts` a number
+ * Arena scenarios, headless: plays each scenario in `src/gen/arena-scenarios.ts` a number
  * of times and prints win rates against what should happen, plus how each side fought (what it
  * did once in contact, how tightly it bunched, how it died).
  *
@@ -8,11 +8,11 @@
  *   npm run arena -- --left rifleman:5,medic:1 --right rifleman:6 --terrain town --size large
  *                    [--barriers sandbags,crate,halfWall]   # on both halves
  *                    --weather fog --presets normal,hard --mines right --dug right --stats
- *   npm run arena -- --tactics left        # squad tactics (the default AI, [D201]) only for: left | right | both | none
+ *   npm run arena -- --tactics left        # squad tactics (the default AI) only for: left | right | both | none
  *   npm run arena -- --ab                  # tactics AI vs the old AI, same squads, many grounds
  *                    [--squads rifles,mixed] [--grounds open,cover,town,indoors,rubble,woods,large]
  *   npm run arena -- --left rifleman:10 --right rifleman:10 --map my-map.json   # an arena map
- *                    from the editor (Download JSON), or the id of an official one ([D209])
+ *                    from the editor (Download JSON), or the id of an official one
  *   npm run arena -- --json out.json       # also write the results
  *   npm run arena -- --list
  */
@@ -96,7 +96,7 @@ if (arg('left') || arg('right')) {
   if (weather && !ARENA_WEATHER.includes(weather as never)) throw new Error(`weather ${weather}`);
   const mines = arg('mines') as BarrierSides | undefined;
   if (mines && !BARRIER_SIDES.includes(mines)) throw new Error(`mines ${mines}`);
-  // `--map file.json | <official id>`: an arena map ([D209]).
+  // `--map file.json | <official id>`: an arena map.
   const mapArg = arg('map');
   let map: BlockDef | undefined;
   if (mapArg) {

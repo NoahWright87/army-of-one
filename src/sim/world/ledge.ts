@@ -1,5 +1,5 @@
 /**
- * ([D311]) Climbing a cliff one step high: walk into it and you go up (or let yourself down), slowly.
+ * Climbing a cliff one step high: walk into it and you go up (or let yourself down), slowly.
  * Not in heavy armor, and not by vehicle: for them, as for anything higher, a cliff is a wall.
  */
 import { parseKit, vehicleOf } from '../../content/loadouts';

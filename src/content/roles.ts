@@ -15,9 +15,9 @@ import {
 import type { StringKey } from './strings';
 
 /**
- * (07-c) Soldier roles ([D36]), (PHASE12-a) Sniper, Shield, Shotgunner, Bazooka ([D59]–[D62]): picked per new soldier on the respawn screen. No limits on how
- * many of each; every role has a spawn cost. The Rifleman is free ([D18]: you can always
- * throw another soldier in); the others are paid for from the mission's money (PHASE11).
+ * Soldier roles, Sniper, Shield, Shotgunner, Bazooka: picked per new soldier on the respawn screen. No limits on how
+ * many of each; every role has a spawn cost. The Rifleman is free (you can always
+ * throw another soldier in); the others are paid for from the mission's money.
  */
 export interface RoleDef {
   id: RoleId;
@@ -25,11 +25,11 @@ export interface RoleDef {
   nameKey: StringKey;
   /** Key into strings.ts: one line for the picker. */
   blurbKey: StringKey;
-  /** Spawn cost, spent at the soldier's spawn tick ([D36], [D51]). */
+  /** Spawn cost, spent at the soldier's spawn tick. */
   cost: number;
   /**
-   * What the fire button does. (PHASE12-a) 'sniper': a pistol, or the rifle once set up
-   * ([D59]); 'pistol': the Shield's sidearm ([D60]); 'shotgun' ([D61]); 'rocket' ([D62]).
+   * What the fire button does. 'sniper': a pistol, or the rifle once set up
+   *; 'pistol': the Shield's sidearm; 'shotgun'; 'rocket'.
    */
   weapon:
     | 'rifle'
@@ -41,17 +41,17 @@ export interface RoleDef {
     | 'shotgun'
     | 'rocket'
     | 'shell'
-    /** (PHASE26) 'molotov': throws fire; 'flame': sprays it ([D222]). */
+    /** 'molotov': throws fire; 'flame': sprays it. */
     | 'molotov'
     | 'flame';
-  /** (PHASE12-b) A vehicle you drive ([D55], [D63]): its driving numbers are `tuning.drive.*`. */
+  /** A vehicle you drive: its driving numbers are `tuning.drive.*`. */
   vehicle?: VehicleRoleId;
-  /** (07-d) How an AI soldier of this role behaves ([D46]). */
+  /** How an AI soldier of this role behaves. */
   ai: AiProfile;
 }
 
 /**
- * (07-d) AI personality ([D46]): the same brain runs for every role; these numbers change what
+ * AI personality: the same brain runs for every role; these numbers change what
  * it prefers. All TUNE.
  */
 export interface AiProfile {
@@ -71,20 +71,20 @@ export interface AiProfile {
   burstTolerance: number;
   /** Threat this unit poses to the other side (others' danger sums). */
   threat: number;
-  /** (PHASE13) How it wanders between its group's rally points when idle ([Q54]). */
+  /** How it wanders between its group's rally points when idle. */
   roam: RoamProfile;
   /**
-   * (PHASE13) Shot at from well beyond its own range: close in fast ('charge', when healthy) or
+   * Shot at from well beyond its own range: close in fast ('charge', when healthy) or
    * fall back toward its friends ('fallback').
    */
   outranged: 'charge' | 'fallback';
-  /** (PHASE13) How keen it is to step between a hurt squadmate and the shooter (0..1). */
+  /** How keen it is to step between a hurt squadmate and the shooter (0..1). */
   protect: number;
-  /** (PHASE17) How keen it is to get in front of its friends (the Shield, 0..1). */
+  /** How keen it is to get in front of its friends (the Shield, 0..1). */
   screen?: number;
-  /** (PHASE17) How keen it is to dig in at cover facing the threat (the MG, 0..1). */
+  /** How keen it is to dig in at cover facing the threat (the MG, 0..1). */
   digIn?: number;
-  /** (PHASE18) Sees this × `tuning.ai.sightRange` (default 1): the Sniper spots you far off. */
+  /** Sees this × `tuning.ai.sightRange` (default 1): the Sniper spots you far off. */
   sight?: number;
   /**
    * (Prototype, `ai.tactics`) How keen it is to come at you from the side, hopping cover to cover
@@ -99,7 +99,7 @@ export interface AiProfile {
 }
 
 /**
- * (PHASE13) Idle temperament ([Q54]): loiter for a while, then score every rally point of the
+ * Idle temperament: loiter for a while, then score every rally point of the
  * group (including the one it's at) and walk to the best. Positive weights pull, negative push.
  * All TUNE.
  */
@@ -162,7 +162,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       flank: 0.4, // TUNE (prototype tactics)
     },
   },
-  // (PHASE24, [D178]) Free like the Rifleman: faster, weaker, shorter-ranged.
+  // Free like the Rifleman: faster, weaker, shorter-ranged.
   {
     id: 'smg',
     nameKey: 'role.smg',
@@ -172,7 +172,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     ai: {
       coverPreference: 0.5, // TUNE
       preferredRange: 0.6, // TUNE
-      aggression: 0.7, // TUNE [D178]: closes in
+      aggression: 0.7, // TUNE: closes in
       bravery: 2.5, // TUNE
       retreatHp: 0.35, // TUNE
       leash: 650, // TUNE
@@ -199,7 +199,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'grenadier',
     nameKey: 'role.grenadier',
     blurbKey: 'role.grenadier.blurb',
-    cost: 30, // TUNE [D51]
+    cost: 30, // TUNE
     weapon: 'grenade',
     ai: {
       coverPreference: 0.6, // TUNE
@@ -231,7 +231,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'gunner',
     nameKey: 'role.gunner',
     blurbKey: 'role.gunner.blurb',
-    cost: 50, // TUNE [D51] (owner's example: a $50 Machine Gunner)
+    cost: 50, // TUNE (owner's example: a $50 Machine Gunner)
     weapon: 'mg',
     ai: {
       coverPreference: 0.95, // TUNE: seeks cover, then mounts
@@ -257,10 +257,10 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
       anchor: true, // TUNE (prototype tactics)
-      digIn: 1, // TUNE (PHASE17): heads for cover facing the threat and mounts there
+      digIn: 1, // TUNE: heads for cover facing the threat and mounts there
     },
   },
-  // (PHASE12-a) [D59]–[D62]. Costs are first guesses ([D51]).
+  //. Costs are first guesses.
   {
     id: 'sniper',
     nameKey: 'role.sniper',
@@ -291,10 +291,10 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
       anchor: true, // TUNE (prototype tactics)
-      sight: 1.42, // TUNE (PHASE18): ~850, it opens fire well before you're close
+      sight: 1.42, // TUNE: ~850, it opens fire well before you're close
     },
   },
-  // (PHASE24, [D182]) The Scout: a pistol, little HP, fast, sees far and through concealment.
+  // The Scout: a pistol, little HP, fast, sees far and through concealment.
   {
     id: 'scout',
     nameKey: 'role.scout',
@@ -325,10 +325,10 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       outranged: 'fallback', // TUNE
       protect: 0, // TUNE
       flank: 0.6, // TUNE (prototype tactics)
-      sight: 1.6, // TUNE [D182]: ~960, sees well past everyone else
+      sight: 1.6, // TUNE: ~960, sees well past everyone else
     },
   },
-  // (PHASE24, [D183]) The Engineer: an SMG, sandbags on Q, spots hidden mines for the team.
+  // The Engineer: an SMG, sandbags on Q, spots hidden mines for the team.
   {
     id: 'engineer',
     nameKey: 'role.engineer',
@@ -362,7 +362,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       sight: 1, // TUNE
     },
   },
-  // (PHASE24, [D184], [D190]) The Mortar: a pistol on the move; deployed (Z), it lobs shells over
+  // The Mortar: a pistol on the move; deployed (Z), it lobs shells over
   // cover, out past everyone's guns but not close in.
   {
     id: 'mortar',
@@ -397,7 +397,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       sight: 1.3, // TUNE
     },
   },
-  // (PHASE24, [D185], [D191]) The Medic: a pistol; soldiers near it (itself too) regenerate faster.
+  // The Medic: a pistol; soldiers near it (itself too) regenerate faster.
   {
     id: 'medic',
     nameKey: 'role.medic',
@@ -459,7 +459,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       }, // TUNE
       outranged: 'charge', // TUNE
       protect: 1, // TUNE
-      screen: 1, // TUNE (PHASE17): gets in front
+      screen: 1, // TUNE: gets in front
     },
   },
   {
@@ -526,7 +526,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       flank: 0.2, // TUNE (prototype tactics)
     },
   },
-  // (PHASE26, [D222]) The fire classes. Costs are first guesses.
+  // The fire classes. Costs are first guesses.
   {
     id: 'molotov',
     nameKey: 'role.molotov',
@@ -591,7 +591,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       flank: 1, // TUNE
     },
   },
-  // (PHASE12-b) Vehicles ([D63]): very expensive, very powerful.
+  // Vehicles: very expensive, very powerful.
   {
     id: 'truck',
     nameKey: 'role.truck',
@@ -640,7 +640,7 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       retreatHp: 0.15, // TUNE
       leash: 800, // TUNE
       burstTolerance: 4, // TUNE
-      threat: 6, // TUNE: scary ([D46])
+      threat: 6, // TUNE: scary
       roam: {
         loiter: [6, 12],
         travel: 0.3,
@@ -702,7 +702,7 @@ export function roleDef(id: RoleId | undefined): RoleDef {
   const key = id as KitId;
   let def = kitDefs.get(key);
   if (!def && !kit) {
-    // ([D239]) A vehicle: its own role, whatever it's fitted with.
+    // A vehicle: its own role, whatever it's fitted with.
     def = { ...ROLES.find((r) => r.id === vehicleOf(id))!, id: key };
     kitDefs.set(key, def);
   }
@@ -721,26 +721,26 @@ export function isRoleId(v: unknown): v is RoleId {
   return ROLES.some((r) => r.id === v) || parseKit(v) !== null || parseRig(v) !== null;
 }
 
-/** (PHASE27) A role someone may deploy as: a built-in one, or a kit the current rules allow. */
+/** A role someone may deploy as: a built-in one, or a kit the current rules allow. */
 export function isDeployable(v: unknown): v is RoleId {
   return ROLES.some((r) => r.id === v) || isLegalKit(v) || parseRig(v) !== null;
 }
 
-/** (PHASE27) The built-in role behind an id: itself, or the one a kit's weapon works like. */
+/** The built-in role behind an id: itself, or the one a kit's weapon works like. */
 export function baseRole(id: RoleId | undefined): BaseRoleId {
   const kit = parseKit(id);
   if (kit) return weaponDef(kit.weapon).role;
   return vehicleOf(id) ?? (id as BaseRoleId | undefined) ?? 'rifleman';
 }
 
-/** (PHASE27) Gear the old specialists have built in. */
+/** Gear the old specialists have built in. */
 const BUILT_IN: Partial<Record<BaseRoleId, readonly GearId[]>> = {
   medic: ['medkit'],
   engineer: ['sandbags', 'mineDetector'],
   scout: ['binoculars'],
 };
 
-/** (PHASE27) Does this soldier have that gear's ability: a kit's gear, or an old specialist's own? */
+/** Does this soldier have that gear's ability: a kit's gear, or an old specialist's own? */
 export function hasGear(id: RoleId | undefined, gear: GearId): boolean {
   const kit = parseKit(id);
   return kit
@@ -748,7 +748,7 @@ export function hasGear(id: RoleId | undefined, gear: GearId): boolean {
     : !!BUILT_IN[(id ?? 'rifleman') as BaseRoleId]?.includes(gear);
 }
 
-/** (PHASE27) The built-in role whose figure and icon a soldier wears. */
+/** The built-in role whose figure and icon a soldier wears. */
 export function lookRole(id: RoleId | undefined): BaseRoleId {
   const kit = parseKit(id);
   if (!kit) return baseRole(id);
@@ -757,18 +757,18 @@ export function lookRole(id: RoleId | undefined): BaseRoleId {
   return weaponDef(kit.weapon).role;
 }
 
-/** (PHASE27) What the spawn picker offers: the six classes, then the vehicles, as configured. */
+/** What the spawn picker offers: the six classes, then the vehicles, as configured. */
 export function rosterOf(set: LoadoutSet): RoleId[] {
   return kitsOf(set);
 }
 
-/** (PHASE27) The free soldier to fall back on: the roster's Infantry, else the Rifleman ([D18]). */
+/** The free soldier to fall back on: the roster's Infantry, else the Rifleman. */
 export function freeRole(roster: readonly RoleId[] | undefined): RoleId {
   const free = CLASSES[0]!.id;
   return roster?.find((r) => parseKit(r)?.classId === free) ?? DEFAULT_ROLE;
 }
 
-/** (PHASE27) What the picker lists for a map: its roster of kits, else every built-in role. */
+/** What the picker lists for a map: its roster of kits, else every built-in role. */
 export function pickerRoster(roles: readonly RoleId[] | undefined): readonly RoleId[] {
   return roles?.some((id) => parseKit(id)) ? roles : ROLES.map((r) => r.id);
 }

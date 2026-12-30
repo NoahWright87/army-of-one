@@ -13,9 +13,9 @@ import type { World } from '../state';
 import type { SpawnPointId } from './map';
 
 /**
- * Spawn eligibility ([D26]): a recorded soldier spawns at its recorded spawn tick only if its
- * spawn point is ours at that tick in the current world. Initial points are always open ([D8]).
- * (05-a) A capture spawn point is open while its capture point is ours. Callers ask at the
+ * Spawn eligibility: a recorded soldier spawns at its recorded spawn tick only if its
+ * spawn point is ours at that tick in the current world. Initial points are always open.
+ * A capture spawn point is open while its capture point is ours. Callers ask at the
  * current tick (the world is at `_tick` when soldiers spawn).
  */
 export function isSpawnPointOpen(world: World, pointId: SpawnPointId, _tick: Tick): boolean {
@@ -26,7 +26,7 @@ export function isSpawnPointOpen(world: World, pointId: SpawnPointId, _tick: Tic
 }
 
 /**
- * (PHASE25, [D213]) Where a new soldier with this arrival ticket appears and faces: their spot,
+ * Where a new soldier with this arrival ticket appears and faces: their spot,
  * or the spawn point itself when the spot isn't walkable (a wall in the drop circle, say).
  */
 export function arrivalPlacement(

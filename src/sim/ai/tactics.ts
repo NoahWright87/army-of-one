@@ -35,7 +35,7 @@ function mates(world: World, s: SoldierState, p: Vec2, r: number): SoldierState[
 }
 
 /**
- * (2026-12) How much a soldier counts in a fight: its role's `threat` (a Tank is worth several
+ * How much a soldier counts in a fight: its role's `threat` (a Tank is worth several
  * riflemen), scaled by its health with `byHealth` (a nearly dead one, not many; never below
  * `floor` of it).
  */
@@ -126,7 +126,7 @@ export function flankPoint(
     side = off >= 0 ? 1 : -1;
   }
   for (let k = 1; k >= 0.25; k -= 0.25) {
-    // (2026-12, [D200]) Round a slow gun they spread wider, encircling it.
+    // Round a slow gun they spread wider, encircling it.
     const swing = gunAim !== null ? Math.max(tac.flankAngle, tac.encircleAngle) : tac.flankAngle;
     const dir = rotate(base, side * swing * Math.min(1, keen) * k);
     const p = { x: target.x + dir.x * keep, y: target.y + dir.y * keep };
@@ -297,7 +297,7 @@ export function spacingPush(
   world: World,
   s: SoldierState,
   spacing: number,
-  /** (2026-12, [D200]) Where the threat is: a soldier in a Shield's lee stays tucked in. */
+  /** Where the threat is: a soldier in a Shield's lee stays tucked in. */
   threat?: Vec2 | null,
 ): Vec2 {
   // Indoors there's no room to spread out (and pushing apart shoves them through doorways).
@@ -329,7 +329,7 @@ function behind(s: Vec2, a: Vec2, threat: Vec2): boolean {
 }
 
 /**
- * Mines its side knows of: ours (the player's team) the ones an Engineer spotted ([D183]); the enemy
+ * Mines its side knows of: ours (the player's team) the ones an Engineer spotted; the enemy
  * knows its own. Returns a push away from known idle mines close ahead, and an armed one to run
  * from (any side: the blast hurts everyone).
  */

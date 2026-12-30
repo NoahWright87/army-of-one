@@ -1,4 +1,4 @@
-/** ([D239]) Vehicle loadouts: the start ones are the plain vehicles, the others do what they say. */
+/** Vehicle loadouts: the start ones are the plain vehicles, the others do what they say. */
 import { describe, expect, it } from 'vitest';
 import { hasLightCannon, shellStats } from '../../content/gun-stats';
 import {

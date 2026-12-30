@@ -5,7 +5,7 @@ import { str, strDynamic } from '../content/strings';
 import { missionsInProgress } from '../persistence/mission-store';
 import { openBestStore } from './storage/indexeddb-store';
 
-/** ([D269]) A mission with a saved run you could carry on with. */
+/** A mission with a saved run you could carry on with. */
 export interface MissionRun {
   id: string;
   label: string;

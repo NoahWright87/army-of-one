@@ -1,5 +1,5 @@
 /**
- * (PHASE18) Starts the HQ ([D153]): the hub world runs on the battle scene (same walking,
+ * Starts the HQ: the hub world runs on the battle scene (same walking,
  * shooting, touch controls and camera as a battle) with a HubDriver, and its signs say what
  * there is to do. Signs with choices carry buttons; picking a skirmish or a campaign opens a gate
  * you walk out of.
@@ -64,7 +64,7 @@ export interface HubDeps {
   makeInput(scene: Phaser.Scene, liveId: string): InputSource;
   /** The HUD (and the stance and weapon icons) is shown, except while a sign is open. */
   setHudVisible(on: boolean): void;
-  /** ([D238]) The weapon lab's changed numbers: keeps them and gives back what to run on. */
+  /** The weapon lab's changed numbers: keeps them and gives back what to run on. */
   tuneWeapons(changes: StatChanges): Tuning;
   /** Opens the weapon lab at once (`?scene=weapons`). */
   openLab?: boolean;
@@ -105,7 +105,7 @@ export function hubRole() {
 
 export function startHub(deps: HubDeps): void {
   let skirmish: { id: string; label: string; fresh: boolean } | null = null;
-  /** ([D269]) Missions you can carry on, the last one you played first. */
+  /** Missions you can carry on, the last one you played first. */
   let inProgress: MissionRun[] = [];
   /** The one of them you're asked about: continue, or start over? */
   let asking: MissionRun | null = null;
@@ -187,7 +187,7 @@ export function startHub(deps: HubDeps): void {
       ];
     });
 
-  /** ([D238]) The weapon lab, on the range. */
+  /** The weapon lab, on the range. */
   let lab: WeaponLab | null = null;
   let labTuning = deps.tuning;
   const openLab = () => {
@@ -210,7 +210,7 @@ export function startHub(deps: HubDeps): void {
     });
   };
 
-  /** ([D236]) The loadout screen: your own six, or a look at a started campaign's locked ones. */
+  /** The loadout screen: your own six, or a look at a started campaign's locked ones. */
   const loadoutsButton = (campaignState: CampaignState | null = null): SignButton => {
     const locked = campaignState !== null && !loadoutsOpen(campaignState);
     return {

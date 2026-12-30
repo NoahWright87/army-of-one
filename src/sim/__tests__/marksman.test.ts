@@ -1,6 +1,6 @@
 /**
- * Sniping ([D304]): a shot lined up on a foe hits that foe, whatever they're hiding behind, unless
- * it's something solid; through their middle it kills. [D305]: nobody reacts to a shot before they
+ * Sniping: a shot lined up on a foe hits that foe, whatever they're hiding behind, unless
+ * it's something solid; through their middle it kills. Nobody reacts to a shot before they
  * could have noticed it.
  */
 import { describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ const area = (kind: 'trench' | 'bush') => ({
   rect: { x: 540, y: 440, w: 120, h: 120 },
 });
 
-/** How far beside the middle of a foe facing east his head is ([D313]). */
+/** How far beside the middle of a foe facing east his head is. */
 const HEAD = headOf(DEFAULT_TUNING, { x: 0, y: 0, facing: 0 })!.y;
 
 /** Fires at `off` units beside the head of a foe at (600, 500), `n` times on fresh worlds. */
@@ -52,7 +52,7 @@ function shoot(map: Partial<MapDef>, off = 0, opts: { ai?: boolean; role?: strin
   return { hits: hits / n, kills: kills / n };
 }
 
-describe('marksman shots ([D304])', () => {
+describe('marksman shots', () => {
   it('hit the foe they are aimed at behind sandbags, in a trench or in a bush, every time', () => {
     expect(shoot({}).hits).toBe(1);
     expect(shoot({ cover: [bags] }).hits).toBe(1);
@@ -78,15 +78,15 @@ describe('marksman shots ([D304])', () => {
     expect(edge.kills).toBe(0);
   });
 
-  it('are ours only: an enemy sniper still has cover to reckon with ([Q93])', () => {
+  it('are ours only: an enemy sniper still has cover to reckon with', () => {
     const theirs = shoot({ cover: [bags] }, 0, { ai: true });
     expect(theirs.hits).toBeLessThan(1);
-    // Headshots are for everybody ([D308]).
+    // Headshots are for everybody.
     expect(shoot({}, 0, { ai: true }).kills).toBe(1);
   });
 });
 
-describe('reacting to a sniper ([D305])', () => {
+describe('reacting to a sniper', () => {
   it('nobody hears the shot, or moves, before the bullet has arrived', () => {
     const w = world(
       arena({
@@ -122,7 +122,7 @@ describe('reacting to a sniper ([D305])', () => {
   });
 });
 
-describe('Recon senses ([D306])', () => {
+describe('Recon senses', () => {
   it('hears further than the other classes', () => {
     const w = world(arena());
     expect(hearingShare(w.tuning, recon)).toBeGreaterThan(1);
@@ -130,7 +130,7 @@ describe('Recon senses ([D306])', () => {
   });
 });
 
-describe('headshots ([D308])', () => {
+describe('headshots', () => {
   const kinds = ['rifle', 'smg', 'mg', 'pistol', 'sniper'] as const;
   const damage = (gun: (typeof kinds)[number], off: number, enemy: boolean) => {
     const w = world(arena());

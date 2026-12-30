@@ -1,7 +1,7 @@
 import type { SoldierId, SoldierState } from './entities/soldier';
 
 /**
- * (05-b) Cached id → soldier map per soldiers array. Soldiers are only ever appended (spawns)
+ * Cached id → soldier map per soldiers array. Soldiers are only ever appended (spawns)
  * and mutated in place, and a restored snapshot brings a new array, so (array, length) is a
  * safe cache key.
  */

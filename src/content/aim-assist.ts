@@ -1,5 +1,5 @@
 /**
- * ([D310]) Aiming by hand, whatever the class: the reticle goes red on someone the next shot would
+ * Aiming by hand, whatever the class: the reticle goes red on someone the next shot would
  * hit, brighter with a dot in the middle when lined up for a headshot (`tuning.critical`), and holds
  * on to them a little. Render/input-side numbers: the sim never reads them.
  */

@@ -2,10 +2,10 @@ import type { RoleId } from '../../contracts/mission';
 import { borderWalls, type CoverDef, type MapDef, type SquadDef } from '../../sim/world/map';
 
 /**
- * Mission 05: "Armored Push" (PHASE12-b, [D69]). A long, wider mission to show off vehicles:
- * the Breach template ([D27], [D28], [D31]: forward is up, one direction, contact in seconds),
+ * Mission 05: "Armored Push". A long, wider mission to show off vehicles:
+ * the Breach template (forward is up, one direction, contact in seconds),
  * but about two landscape phone screens wide and over twice as tall, with four capture points
- * along the way (forward spawns + income, [D51]) and every kind of enemy, trucks and tanks too.
+ * along the way (forward spawns + income) and every kind of enemy, trucks and tanks too.
  *
  *          x: 0           600          1200          1800
  *   y    0 ┌────────────────────────────────────────────┐
@@ -96,7 +96,7 @@ const forwardSpawn = (id: string, nameKey: string, cpId: string, y: number) => (
 const mines = (y: number, xs: number[], tag: string) =>
   xs.map((x, i) => ({ id: `m5-mine-${tag}-${i + 1}`, position: { x, y: y + (i % 2) * 70 } }));
 
-/** (PHASE12-d) Patrol loops for the gun trucks ([D75]). */
+/** Patrol loops for the gun trucks. */
 const HIGHWAY_EIGHT = [
   { x: 260, y: M5.highwayY[0] - 80 },
   { x: M5_W / 2, y: (M5.highwayY[0] + M5.highwayY[1]) / 2 },
@@ -124,7 +124,7 @@ function patrol(id: string, loop: readonly { x: number; y: number }[], from: num
 
 export const MISSION_05: MapDef = {
   id: 'mission-05',
-  rev: 4, // (PHASE26) oil drums
+  rev: 4, // oil drums
   nameKey: 'map.mission05.name',
   width: M5_W,
   height: M5_H,
@@ -186,7 +186,7 @@ export const MISSION_05: MapDef = {
     cover('m5-fuel-e', 'sandbags', M5_W - 480, M5.fuelY + 40, 180),
     cover('m5-fuel-c1', 'crate', CX - 300, M5.fuelY - 160, 60, 60),
     cover('m5-fuel-c2', 'crate', CX + 300, M5.fuelY - 160, 60, 60),
-    // (PHASE26, [D226]) What the fuel farm keeps: two stacks of oil drums among the guards.
+    // What the fuel farm keeps: two stacks of oil drums among the guards.
     ...[-1, 1].flatMap((side) =>
       [
         [176, -190],
@@ -419,7 +419,7 @@ export const MISSION_05: MapDef = {
       ['rifleman', CX - 200],
       ['bazooka', CX + 200],
     ]),
-    // (PHASE12-d) The highway: two gun trucks driving a figure 8 ([D75]); the service road:
+    // The highway: two gun trucks driving a figure 8; the service road:
     // one driving an oval.
     patrol('m5-sq-highway-a', HIGHWAY_EIGHT, 0),
     patrol('m5-sq-highway-b', HIGHWAY_EIGHT, 3),

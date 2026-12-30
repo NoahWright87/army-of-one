@@ -1,5 +1,5 @@
 /**
- * (PHASE18) The HQ: the hub you land in and walk around, like a battle ([D153]).
+ * The HQ: the hub you land in and walk around, like a battle.
  *
  *        x: 40  160      720 760        1640 1680     2240 2280 2360
  *   y  40 ┌─┬───┬────────┬─┬────────────┬─┬────────────┬─┬───┐
@@ -293,7 +293,7 @@ export const HUB_SIGNS: readonly (SignDef & { id: HubSignId })[] = [
   { id: 'range', x: 1400, y: 1262, kind: 'wood', textKey: 'hub.sign.range', size: 48 },
   { id: 'arrivals', x: 1200, y: 2010, kind: 'clipboard', textKey: 'hub.sign.arrivals', size: 48 },
   { id: 'dev', x: 1200, y: 420, kind: 'plain', textKey: 'hub.sign.dev', size: 48 },
-  // (PHASE20) Which build is this? Version, commit, branch, when built.
+  // Which build is this? Version, commit, branch, when built.
   { id: 'build', x: 1000, y: 420, kind: 'plain', textKey: 'hub.sign.build', size: 48 },
 ];
 

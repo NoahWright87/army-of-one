@@ -13,7 +13,7 @@ export const TWIN = {
   aimDeadZone: 0.15, // TUNE
   /**
    * Braced or deployed, the move stick must be pushed this far (0..1) to walk off cover; less does
-   * nothing, so a resting or bumped thumb can't pull you out ([D160]).
+   * nothing, so a resting or bumped thumb can't pull you out.
    */
   walkOffTilt: 0.6, // TUNE
   /** Past this (0..1) the thumb is in the outer ring and fires. */
@@ -23,7 +23,7 @@ export const TWIN = {
   tapSlopPx: 14, // TUNE
   /**
    * Where the sticks sit until you first touch them (px in from the side and bottom edges). From
-   * then on each stays where your thumb left it ([D260]).
+   * then on each stays where your thumb left it.
    */
   home: {
     landscape: { move: { x: 105, y: 170 }, aim: { x: 150, y: 170 } }, // TUNE
@@ -34,7 +34,7 @@ export const TWIN = {
   stickEdgePx: 34, // TUNE
   /** Aim stick fully out looks this share of the look reach (the camera follows). */
   aimReachShare: 1, // TUNE
-  /** ([D261]) Dragging a throw button this far (px) reaches the full range: a thumb's length. */
+  /** Dragging a throw button this far (px) reaches the full range: a thumb's length. */
   throwDragPx: 80, // TUNE
   /** Letting go this close (px) to where the drag began calls the throw off. */
   throwCancelPx: 18, // TUNE
@@ -48,14 +48,14 @@ export const TWIN = {
   /** A tap-throw with no target and no earlier throw lands ahead, this share of the range out. */
   throwFacingShare: 0.5, // TUNE
   /**
-   * ([D307]) Scope mode: one screen px of drag moves the reticle this × the px's world size. A
+   * Scope mode: one screen px of drag moves the reticle this × the px's world size. A
    * slow finger is finer (`slow`, up to `slowPx` a tick), a quick one crosses the field (`fast`,
    * from `fastPx` a tick).
    */
   scopeDragGain: { slow: 0.45, fast: 1.5, slowPx: 1.5, fastPx: 14 }, // TUNE
-  /** ([D307]) Tapping the field in scope mode fires too, as well as the FIRE button. */
+  /** Tapping the field in scope mode fires too, as well as the FIRE button. */
   scopeTapFires: false, // TUNE
-  /** ([D307]) Aim stick reach (world units) of a rifle with a scope, unscoped: far shots need the scope. */
+  /** Aim stick reach (world units) of a rifle with a scope, unscoped: far shots need the scope. */
   unscopedReach: meters(12), // TUNE
 } as const;
 
@@ -81,7 +81,7 @@ export interface ThrowableDef {
   icon: GearIcon;
   labelKey: StringKey;
   weapon: 'grenade' | 'molotov';
-  /** (PHASE27) Gear with its own button (`SoldierInput`'s of the same name), not the weapon. */
+  /** Gear with its own button (`SoldierInput`'s of the same name), not the weapon. */
   gear?: 'frag' | 'molotov';
 }
 

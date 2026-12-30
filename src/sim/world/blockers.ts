@@ -49,7 +49,7 @@ export function dynamicBlockers(world: World): Blocker[] {
     const blocksShots = v.state === 'wreck' && tuning.vehicle.wreckBlocksShots;
     out.push({ id: v.id, rect: vehicleRect(v, lanes[v.lane]!), blocksShots, metal: true });
   }
-  // (PHASE12-b) Destroyed vehicles leave wrecks that block movement and shots ([D67]).
+  // Destroyed vehicles leave wrecks that block movement and shots.
   for (const s of st.soldiers) {
     if (s.alive || !s.drive || s.gone) continue;
     const d = driveOf(tuning, s.roleId);
@@ -61,7 +61,7 @@ export function dynamicBlockers(world: World): Blocker[] {
         metal: true,
       });
   }
-  // (PHASE24, [D183]) Standing sandbags (shots are handled as cover).
+  // Standing sandbags (shots are handled as cover).
   const down = st.coverDestroyed;
   for (const b of st.built ?? []) {
     if (!down?.includes(b.id)) out.push({ id: b.id, rect: b.rect, blocksShots: false });
@@ -80,7 +80,7 @@ export function dynamicBlockers(world: World): Blocker[] {
 
 /** Everything that blocks soldier movement right now: static walls/water + dynamic blockers. */
 export function currentSolids(world: World, blockers = dynamicBlockers(world)): Rect[] {
-  // (PHASE12-b) Destroyed cover no longer blocks ([Q40]).
+  // Destroyed cover no longer blocks.
   const base = fixedSolids(world);
   const rest = blockers.map((b) => b.rect);
   return solidList(base, rest);

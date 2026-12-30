@@ -1,5 +1,5 @@
 /**
- * ([D310]) Who the player is aiming at: for the red reticle, and for the reticle's grip on them.
+ * Who the player is aiming at: for the red reticle, and for the reticle's grip on them.
  * Pure, from the read-only view. Everything is judged where a bullet fired now would meet them, so
  * a red reticle ahead of a runner is right, and one on their back is not.
  */
@@ -22,7 +22,7 @@ export interface AimMark extends Vec2 {
   now: Vec2;
   /** World units a tick. */
   velocity: Vec2;
-  /** ([D313]) Where the body and the head are from there; no head: a vehicle. */
+  /** Where the body and the head are from there; no head: a vehicle. */
   body: Disc;
   head: Disc | null;
 }

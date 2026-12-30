@@ -1,8 +1,8 @@
 /**
- * Records a live soldier's life as a `RecordingSegment` ([E1], [E7]): one lossless waypoint per
+ * Records a live soldier's life as a `RecordingSegment`: one lossless waypoint per
  * controlled tick (the quantized pose the world saw, read after movement + separation and before
  * actions), plus the shots and interacts it performed. Outcomes (hits, damage, deaths) are never
- * recorded ([E3]). Plain data throughout, so a segment-so-far can be autosaved ([D6]).
+ * recorded. Plain data throughout, so a segment-so-far can be autosaved.
  */
 import type {
   RecordedAction,
@@ -21,7 +21,7 @@ export class Recorder {
   readonly soldierId: SoldierId;
   private readonly waypoints: Waypoint[] = [];
   private readonly actions: RecordedAction[] = [];
-  /** (PHASE20) The stance last recorded, so only changes are ([D160]). */
+  /** The stance last recorded, so only changes are. */
   private stance: SoldierState['settled'];
 
   constructor(soldierId: SoldierId) {
@@ -50,7 +50,7 @@ export class Recorder {
   }
 
   /**
-   * (PHASE20) Notes when the soldier settled into a stance or stood up ([D160]); call after the
+   * Notes when the soldier settled into a stance or stood up; call after the
    * tick's step, so an echo takes it up on the very tick the live soldier did (it matters to
    * who hits whom). Echoes need it for what it does to them and to their shots' range.
    */
@@ -75,8 +75,8 @@ export class Recorder {
       if (e.kind === 'emote' && e.by === this.soldierId) {
         this.actions.push({ kind: 'emote', t: e.tick, emote: e.emote });
       } else if (e.kind === 'shotFired' && e.by === this.soldierId) {
-        // (PHASE12-a) The weapon, when it isn't a plain rifle/MG shot: a Sniper fires a pistol
-        // or a rifle; each shotgun pellet is its own shot ([D59], [D61]).
+        // The weapon, when it isn't a plain rifle/MG shot: a Sniper fires a pistol
+        // or a rifle; each shotgun pellet is its own shot.
         const gun = e.weapon && e.weapon !== 'rifle' && e.weapon !== 'mg' ? e.weapon : undefined;
         this.actions.push({
           kind: 'shot',

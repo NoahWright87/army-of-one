@@ -34,7 +34,7 @@ function twoLives() {
   return second;
 }
 
-describe('after-action replay ([D42])', () => {
+describe('after-action replay', () => {
   it('reproduces the final history: every soldier lives or dies as it did', () => {
     const last = twoLives();
     const endTick = last.attempt.tick;

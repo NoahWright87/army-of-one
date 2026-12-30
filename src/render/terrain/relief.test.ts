@@ -5,7 +5,7 @@ import { reliefPixels } from './relief';
 
 const grid = (...rows: string[]): HeightGrid => ({ cellSize: 60, rows });
 
-describe('painted heights ([Q94])', () => {
+describe('painted heights', () => {
   it('go from -2 to +3 in half steps', () => {
     expect([-9, -2, -0.5, 0, 0.5, 3, 9].map(heightLetter).join('')).toBe('dda.166');
   });

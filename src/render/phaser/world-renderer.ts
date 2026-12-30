@@ -137,14 +137,14 @@ function ensureRoleIconTextures(scene: Phaser.Scene): void {
 }
 
 export interface RendererOptions {
-  /** tuning.soldier.spriteRadius ([D14]: the largest of the three soldier sizes). */
+  /** tuning.soldier.spriteRadius (the largest of the three soldier sizes). */
   spriteRadius: number;
   /** Render-only: how close the live soldier must be to a lever to show the "[E]" prompt. */
   /** Roofs drawn this opaque (default 1). The dev arena sees through them to watch fights inside. */
   roofAlpha?: number;
   /** Draw mines the player's side hasn't spotted (the dev arena shows the whole field). */
   showHiddenMines?: boolean;
-  /** ([D219]) Draw the fog of war, by this battle's tuning. Absent: everything is in view. */
+  /** Draw the fog of war, by this battle's tuning. Absent: everything is in view. */
   fog?: Tuning;
   /** Lit through the fog. */
   beacons?: readonly Beacon[];
@@ -157,11 +157,11 @@ export interface RenderFrame {
   nowMs: number;
   liveId: string | null;
   pointer: Vec2 | null;
-  /** ([D261]) Aiming a throw at the pointer: how far it can go and how big it is. */
+  /** Aiming a throw at the pointer: how far it can go and how big it is. */
   throwing?: { range: number; blast: number } | null;
   /** The displayed tape tick while scrubbing between two sampled views. */
   scarTick?: number;
-  /** ([D219]) Picking a spawn: nobody's eyes but our recorded soldiers', and the spawns lit. */
+  /** Picking a spawn: nobody's eyes but our recorded soldiers', and the spawns lit. */
   picking?: boolean;
   /** The player's soldier while still on its way in: it looks round from there. */
   arriving?: { x: number; y: number; look: number; roleId?: RoleId } | null;
@@ -193,12 +193,12 @@ const FLASH_AHEAD = 7; // TUNE
 /** How far behind his aim a prone soldier's middle is, in meters. */
 const PRONE_MIDDLE = 0.3;
 const TRACER_MS = 110;
-/** (07-c) The reticle's ring radius when exact (world units), and how big it may grow. */
+/** The reticle's ring radius when exact (world units), and how big it may grow. */
 const RETICLE_BASE_R = 8;
 const RETICLE_MAX_R = 90;
-/** (2026-12, [D198]) How far a set-up gun's dotted arc edges reach, world units. */
+/** How far a set-up gun's dotted arc edges reach, world units. */
 const ARC_LINE_LENGTH = 220;
-/** (06-c) Lever → target links: dash and gap length (world units), as the old dashed Graphics. */
+/** Lever → target links: dash and gap length (world units), as the old dashed Graphics. */
 const DASH = 12;
 const DASH_TEXTURE = 'aoo_dash';
 const HIT_FLASH_MS = 90;
@@ -212,7 +212,7 @@ const TRACER_STYLE: Record<TracerStyle, { color: number; width: number; alpha: n
   friendly: { color: 0xb5a47a, width: 1.5, alpha: 0.5 },
   hostile: { color: 0xff8a3d, width: 2, alpha: 0.85 },
   incoming: { color: 0xff2020, width: 4, alpha: 1 },
-  fragment: { color: 0xffb060, width: 1.5, alpha: 0.85 }, // (07-c) always drawn
+  fragment: { color: 0xffb060, width: 1.5, alpha: 0.85 }, // always drawn
 };
 
 type Img = Phaser.GameObjects.Image;
@@ -220,20 +220,20 @@ type Txt = Phaser.GameObjects.Text;
 type Tile = Phaser.GameObjects.TileSprite;
 type MutableVec2 = { x: number; y: number };
 
-/** (PHASE24) Medic healing marks: colour and how long a plus takes to drift up. */
+/** Medic healing marks: colour and how long a plus takes to drift up. */
 const HEAL_COLOR = 0x7dffa0;
 const HEAL_PLUS_MS = 1400;
 
 /** Contour lines up the side of a hill. */
 const HILL_BANDS = 3;
 
-/** ([D294]) PLACEHOLDER look: red, like the signal flares of the time. */
+/** PLACEHOLDER look: red, like the signal flares of the time. */
 const FLARE_COLOR = 0xff4326; // TUNE
 const FLARE_HEIGHT = 110; // TUNE
 const FLARE_RINGS = 14;
 
 export class WorldRenderer {
-  /** (07-c) Cover arcs, grenades and the throw ring, redrawn each frame. */
+  /** Cover arcs, grenades and the throw ring, redrawn each frame. */
   private readonly rainGfx?: Phaser.GameObjects.Graphics;
   private readonly fogSprites: Img[][] = [];
   private readonly snowCover: Tile[] = [];
@@ -246,23 +246,22 @@ export class WorldRenderer {
   private readonly coverPieces = new Map<string, { sprite: Tile; shadow: Tile }>();
   private rubbleKey = '';
   private grenadeGfx!: Phaser.GameObjects.Graphics;
-  /** (PHASE26) */
   private readonly fire: FireLayer;
   private readonly smokeGfx: Phaser.GameObjects.Graphics;
   private readonly flareGfx: Phaser.GameObjects.Graphics;
   private readonly projectileTrails = new ProjectileTrails();
   private readonly projectileTrailGfx: Phaser.GameObjects.Graphics;
   private readonly projectileCoreGfx: Phaser.GameObjects.Graphics;
-  /** (07-c) The aim circle (current spread cone) and the MG mount ring around the reticle. */
+  /** The aim circle (current spread cone) and the MG mount ring around the reticle. */
   private reticleGfx!: Phaser.GameObjects.Graphics;
   private cur: WorldView;
   private now = 0;
   /**
-   * The view before the latest step. (06-c) Entities are looked up in it by index first
+   * The view before the latest step. Entities are looked up in it by index first
    * (`nearById`: views keep a stable order), so there are no per-step id maps to build.
    */
   private prev: WorldView;
-  /** (06-c) Per-frame scratch (no allocations in the soldier loop). */
+  /** Per-frame scratch (no allocations in the soldier loop). */
   private readonly scratchVisual = emptyVisual();
   private readonly livePosBuf: MutableVec2 = { x: 0, y: 0 };
 
@@ -295,7 +294,7 @@ export class WorldRenderer {
   private readonly shields: KeyedPool<Img>;
   private readonly staticOverlays: KeyedPool<Img>;
   private readonly icons: KeyedPool<Img>;
-  /** (PHASE12-d) A role icon on every soldier's circle (PLACEHOLDER art, content/role-icons). */
+  /** A role icon on every soldier's circle (PLACEHOLDER art, content/role-icons). */
   private readonly roleIcons: KeyedPool<Img>;
   private readonly labels: KeyedPool<Txt>;
   private readonly turretBases: KeyedPool<Img>;
@@ -314,7 +313,7 @@ export class WorldRenderer {
   private readonly flags: KeyedPool<Img>;
   private readonly captureMarkers: KeyedPool<Img>;
   private readonly captureLabels: KeyedPool<Txt>;
-  /** (06-c) Lever links as dashed tile sprites: one quad each instead of per-frame Graphics. */
+  /** Lever links as dashed tile sprites: one quad each instead of per-frame Graphics. */
   private readonly links: KeyedPool<Tile>;
   private readonly allPools: { begin(): void; end(): void }[];
   private readonly effectImages: FreeList<Phaser.GameObjects.Sprite>;
@@ -340,7 +339,7 @@ export class WorldRenderer {
   readonly groundScars: GroundScarLayer;
   private lastPointer: Vec2 | null = null;
   private readonly fog: FogLayer | null;
-  /** ([D245]) Blasts whose sound is on its way (battles only). */
+  /** Blasts whose sound is on its way (battles only). */
   private readonly distant: DistantSounds | null;
   private recalled = false;
   /** Where the player last looked from (kept through the death beat). */
@@ -487,23 +486,23 @@ export class WorldRenderer {
     this.createAtmosphere();
     this.createWinterGround();
     this.fog = opts.fog?.vision.enabled ? new FogLayer(scene, map, opts.fog, opts.beacons) : null;
-    if (!this.fog) this.createRoofs(); // with it, sight cuts them away ([D253])
+    if (!this.fog) this.createRoofs(); // with it, sight cuts them away
     this.distant = opts.fog ? new DistantSounds(opts.fog) : null;
   }
 
-  /** ([D219]) The mission starts over: nothing has been seen yet. */
+  /** The mission starts over: nothing has been seen yet. */
   forgetSights(): void {
     this.fog?.forget();
   }
 
-  /** ([D219]) Remembers what our soldiers saw in these earlier moments. */
+  /** Remembers what our soldiers saw in these earlier moments. */
   recallSights(views: Iterable<WorldView>): void {
     if (this.recalled) return; // from here on it watches for itself
     this.recalled = true;
     this.fog?.recall(views);
   }
 
-  /** ([D219]) Is this enemy in sight of the player's side? Null: no fog of war right now. */
+  /** Is this enemy in sight of the player's side? Null: no fog of war right now. */
   enemyInSight(id: string): boolean | null {
     const fog = this.fog;
     return fog && this.settings.fogOfWar && fog.strength > 0.5 ? fog.model.seen.has(id) : null;
@@ -610,13 +609,13 @@ export class WorldRenderer {
       if (isPaintedRect(map.ground, w, ['W'])) continue;
       scene.add.tileSprite(w.x, w.y, w.w, w.h, TERRAIN_ART.W).setOrigin(0).setDepth(DEPTH.water);
     }
-    // (PHASE13-d) Ground outside this level ([D109]): seen, not entered.
+    // Ground outside this level: seen, not entered.
     if (map.bounds?.length) {
       const out = scene.add.graphics().setDepth(DEPTH.water + 0.5);
       out.fillStyle(0x05070a, 0.6);
       for (const b of map.bounds) out.fillRect(b.x, b.y, b.w, b.h);
     }
-    // Neighbouring levels' ground ([D113]): walkable, a light haze.
+    // Neighbouring levels' ground: walkable, a light haze.
     if (map.haze?.length) {
       const hz = scene.add.graphics().setDepth(DEPTH.water + 0.4);
       hz.fillStyle(0x0a0d12, 0.22);
@@ -633,7 +632,7 @@ export class WorldRenderer {
         }
       }
     }
-    // ([D304]) Hills: bands of lighter ground up to the top, like contours on a map.
+    // Hills: bands of lighter ground up to the top, like contours on a map.
     if (map.hills?.length) {
       const g = scene.add.graphics().setDepth(DEPTH.water + 0.2);
       const { slope } = DEFAULT_TUNING.elevation;
@@ -714,7 +713,7 @@ export class WorldRenderer {
         .setDepth(DEPTH.decals);
     }
 
-    // [D257] HQ NPCs: looks only, moved each frame by the clock (`npcPose`).
+    // HQ NPCs: looks only, moved each frame by the clock (`npcPose`).
     for (const n of map.npcs ?? []) {
       const key = isNpcKey(n.npc) ? npcImage(n.npc) : 'npc_guard';
       this.npcSprites.push({
@@ -726,7 +725,7 @@ export class WorldRenderer {
       });
     }
 
-    // ([D251]) Solid props and hedges: their picture over the wall or bush they are.
+    // Solid props and hedges: their picture over the wall or bush they are.
     for (const p of map.props ?? []) {
       const l = propArtLayout(p);
       scene.add
@@ -760,7 +759,7 @@ export class WorldRenderer {
     }
   }
 
-  /** How loud far noises are for this soldier: the weather's hush × its class's ears ([D306]). */
+  /** How loud far noises are for this soldier: the weather's hush × its class's ears. */
   private hearing(liveId: string | null): number {
     const me = liveId ? this.cur.soldiers.find((s) => s.id === liveId) : undefined;
     return this.sounds.weatherGain * hearingShare(DEFAULT_TUNING, me?.roleId);
@@ -861,7 +860,7 @@ export class WorldRenderer {
     );
   }
 
-  /** (05-b) Game objects drawn last frame (pooled entity objects in use + live effects). */
+  /** Game objects drawn last frame (pooled entity objects in use + live effects). */
   get drawnObjectCount(): number {
     return (
       this.allPools.reduce(
@@ -871,7 +870,7 @@ export class WorldRenderer {
     );
   }
 
-  /** (05-b) Soldiers skipped last frame because they were off screen. */
+  /** Soldiers skipped last frame because they were off screen. */
   culledSoldiers = 0;
 
   render(f: RenderFrame): void {
@@ -883,7 +882,7 @@ export class WorldRenderer {
     const roof = roofAt(this.map, viewer);
     this.weatherListenerSheltered = !!roof;
     for (const { rect, surface } of this.roofSprites) {
-      // ([D253]) Indoors, every roof is off; without a soldier, the one under the camera.
+      // Indoors, every roof is off; without a soldier, the one under the camera.
       surface.setVisible(me ? !roof : !rectContains(rect, viewer));
     }
     this.sounds.weatherGain = roof ? 1 : weatherHearing(this.map.weather, this.cur.tick);
@@ -959,7 +958,7 @@ export class WorldRenderer {
       .setDepth(DEPTH.walls - 0.25);
     this.coverPieces.set(c.id, { sprite, shadow: contact });
     if (c.material === 'tree') {
-      // ([D251]) Leaves overhead, see-through so nobody is lost under them.
+      // Leaves overhead, see-through so nobody is lost under them.
       const { w } = propPixels('tree_canopy');
       this.scene.add
         .image(l.x, l.y, propImage('tree_canopy'))
@@ -969,7 +968,7 @@ export class WorldRenderer {
     }
   }
 
-  /** (PHASE24, [D183]) Engineers' sandbags, as map-like cover defs. */
+  /** Engineers' sandbags, as map-like cover defs. */
   private builtDefs(): CoverDef[] {
     return (this.cur.builtCover ?? []).map((b) => ({
       id: b.id,
@@ -1014,9 +1013,9 @@ export class WorldRenderer {
   }
 
   /**
-   * (07-c) The live soldier's cover arcs ([D34]): one arc per nearby cover piece or wall, pointing
+   * The live soldier's cover arcs: one arc per nearby cover piece or wall, pointing
    * at it, thicker and darker for better cover. Plus the Grenadier's wind-up ring at the aimed
-   * landing point, filling up as the throw winds up ([D37]).
+   * landing point, filling up as the throw winds up.
    */
   private drawCoverAndThrows(f: RenderFrame): void {
     const g = this.coverGfx;
@@ -1059,7 +1058,7 @@ export class WorldRenderer {
     }
   }
 
-  /** (07-c) Grenades in flight: a shadow on the ground and the grenade raised by its height. */
+  /** Grenades in flight: a shadow on the ground and the grenade raised by its height. */
   private drawGrenades(a: number, f: RenderFrame): void {
     const g = this.grenadeGfx;
     g.clear();
@@ -1335,7 +1334,7 @@ export class WorldRenderer {
           break;
         case 'sound':
           if (c.key === 'sfx_thunder' && this.weatherListenerSheltered) break;
-          // ([D245]) A blast off screen is heard when its wave gets here.
+          // A blast off screen is heard when its wave gets here.
           if (this.distant && c.far && c.x !== null && c.y !== null) {
             const at = { x: c.x, y: c.y };
             if (!rectContains(screen(), at)) {
@@ -1451,7 +1450,7 @@ export class WorldRenderer {
   }
 
   private clearTint(obj: Img): void {
-    // (06-c) Most objects are untinted most frames: nothing to clear.
+    // Most objects are untinted most frames: nothing to clear.
     if (!obj.isTinted) return;
     obj.clearTint();
     obj.setTintMode(Phaser.TintModes.MULTIPLY);
@@ -1659,7 +1658,7 @@ export class WorldRenderer {
     }
   }
 
-  /** ([D294]) A guard getting its flare out (a ring that closes), and flares hanging over the field. */
+  /** A guard getting its flare out (a ring that closes), and flares hanging over the field. */
   private drawFlares(a: number): void {
     const g = this.flareGfx;
     g.clear();
@@ -1717,7 +1716,7 @@ export class WorldRenderer {
     }
   }
 
-  /** (PHASE24, [D185]) Being healed by a Medic: a faint ring and two small pluses drifting up. */
+  /** Being healed by a Medic: a faint ring and two small pluses drifting up. */
   private drawHealing(x: number, y: number, r: number, now: number, seed: number): void {
     const g = this.hpGfx;
     g.lineStyle(1.5, HEAL_COLOR, 0.22).strokeCircle(x, y, r * 1.25);
@@ -1736,12 +1735,12 @@ export class WorldRenderer {
   private drawSoldiers(a: number, f: RenderFrame): void {
     const r = this.opts.spriteRadius;
     const now = f.nowMs;
-    // (05-b) Off-screen culling: anything outside the camera view (plus a margin for sprites,
+    // Off-screen culling: anything outside the camera view (plus a margin for sprites,
     // labels and HP bars) is simply not drawn this frame; the pools hide it. The live soldier is
     // always drawn.
     const view = this.settings.cullOffscreen ? this.cameraView(r * 4) : null;
     const live = f.liveId ? this.cur.soldiers.find((x) => x.id === f.liveId) : undefined;
-    const scouts = viewScouts(this.cur.soldiers); // (PHASE24, [D182])
+    const scouts = viewScouts(this.cur.soldiers);
     const labelR = this.settings.echoLabelRadius;
     let culled = 0;
     const soldiers = this.cur.soldiers;
@@ -1796,7 +1795,7 @@ export class WorldRenderer {
         culled++;
         continue;
       }
-      // ([D219]) Enemies none of us sees aren't drawn at all.
+      // Enemies none of us sees aren't drawn at all.
       const shown = this.fog && s.role === 'enemy' && s.alive ? this.fog.enemyAlpha(s.id) : 1;
       if (shown <= 0.01) continue;
       if (s.climb !== undefined) {
@@ -1937,7 +1936,7 @@ export class WorldRenderer {
         });
       else {
         const spr = this.soldiers.get(s.id).setFlipY(false);
-        // (06-c) Only touch what changed: most soldiers in a crowd (corpses, statics, waiting
+        // Only touch what changed: most soldiers in a crowd (corpses, statics, waiting
         // echoes) are still, and each setter call stores fresh numbers on the sprite.
         spr.setTexture(texture).setDepth(pose?.height ? DEPTH.effects - 0.1 : v.depth);
         if (spr.x !== figureX || spr.y !== figureY) spr.setPosition(figureX, figureY);
@@ -1949,7 +1948,7 @@ export class WorldRenderer {
         const scaleY = scale * (pose?.scaleY ?? 1);
         if (spr.scaleX !== scale || spr.scaleY !== scaleY) spr.setScale(scale, scaleY);
         if (spr.alpha !== opacity) spr.setAlpha(opacity);
-        // (PHASE12-d) The role icon on the circle, upright so it reads at a glance.
+        // The role icon on the circle, upright so it reads at a glance.
         if (vBody === 0 && s.alive && !mini) {
           const key = roleIconKey(lookRole(s.roleId));
           if (this.scene.textures.exists(key)) {
@@ -2128,7 +2127,7 @@ export class WorldRenderer {
       put(this.remains.get(`${s.id}:gun`), guns, { move: `gun.${look.gun}`, at: 0 }, lying);
     }
     if (s.blastRemains) return this.drawBlown(pieces, s, { ...at, tick }, put);
-    // ([D308]) A headshot knocks his helmet off.
+    // A headshot knocks his helmet off.
     if (s.deathCritical) {
       const { height, landed, ...to } = lostHelmet(s, tick);
       const lift = { y: to.y - height, depth: landed ? DEPTH.corpses : DEPTH.effects - 0.1 };
@@ -2385,7 +2384,7 @@ export class WorldRenderer {
     const g = this.overlayGfx;
     const mode = this.settings.mineRadii;
     for (const m of this.cur.mines) {
-      // (PHASE24, [D183]) not spotted, not about to be stepped on
+      // not spotted, not about to be stepped on
       if ((m.hidden && !this.opts.showHiddenMines) || m.state === 'detonated') continue;
       const spr = this.mines.get(m.id);
       const armed = m.state === 'armed';
@@ -2412,7 +2411,7 @@ export class WorldRenderer {
     }
   }
 
-  /** ([D295]) Gunboats, under their crews; hidden like any enemy while none of us sees them. */
+  /** Gunboats, under their crews; hidden like any enemy while none of us sees them. */
   private drawBoats(a: number): void {
     for (const b of this.cur.boats ?? []) {
       const prev = this.prev.boats?.find((p) => p.id === b.id);
@@ -2527,7 +2526,7 @@ export class WorldRenderer {
     }
   }
 
-  /** [D257] HQ NPCs at their pose for now: joggers jog, shooters' tracers flash. */
+  /** HQ NPCs at their pose for now: joggers jog, shooters' tracers flash. */
   private drawNpcs(nowMs: number): void {
     for (const { def, img } of this.npcSprites) {
       const p = npcPose(def, nowMs);
@@ -2562,7 +2561,7 @@ export class WorldRenderer {
             ? 'objective_destroyed'
             : 'objective';
       const spr = this.objectives.get(o.id);
-      // ([D255]) A gun to blow up looks like one; its picture's front is its bottom edge.
+      // A gun to blow up looks like one; its picture's front is its bottom edge.
       const def = this.map.objectives?.find((d) => d.id === o.id);
       const prop = o.destroyed ? undefined : def?.prop;
       spr
@@ -2590,7 +2589,7 @@ export class WorldRenderer {
   }
 
   /**
-   * (05-a) Capture points: pad, radius circle (team colour by stage), flag pole with the enemy
+   * Capture points: pad, radius circle (team colour by stage), flag pole with the enemy
    * flag lowering / our flag raising, a progress ring, and a highlight on each contributor.
    */
   private drawCapturePoints(nowMs: number): void {
@@ -2648,7 +2647,7 @@ export class WorldRenderer {
         g.lineStyle(2, c.stage === 'enemy' ? 0xffd34d : 0x4ade80, 0.9);
         g.strokeCircle(s.x, s.y, r);
       }
-      // Label: name (+ "flag" objectives get the HQ name in caps by their string). (06-c) Text and
+      // Label: name (+ "flag" objectives get the HQ name in caps by their string). Text and
       // colour are set only when they change: each change re-renders the label's texture.
       const label = this.captureLabels.get(c.id);
       const name = strDynamic(antiAir && c.stage !== 'ours' ? 'capture.destroyAA' : c.nameKey);
@@ -2673,7 +2672,7 @@ export class WorldRenderer {
     }
   }
 
-  /** ([D261]) Aiming a throw: how far it reaches, and what it will hit where. */
+  /** Aiming a throw: how far it reaches, and what it will hit where. */
   private drawThrow(to: Vec2 | null, { range, blast }: { range: number; blast: number }): void {
     const g = this.reticleGfx;
     g.clear();
@@ -2690,10 +2689,10 @@ export class WorldRenderer {
   }
 
   /**
-   * The reticle ([D39], [D43]): the only aim indicator. It grows to fit the current spread cone
+   * The reticle: the only aim indicator. It grows to fit the current spread cone
    * at its distance (aiming further, moving and sustained fire all grow it). A Machine Gunner
    * mounting on cover gets a ring filling around it, and it turns cyan once the mounted bonus
-   * applies ([D40]). With auto-aim, the input source puts it just short of the target.
+   * applies. With auto-aim, the input source puts it just short of the target.
    */
   private drawReticle(pointer: Vec2 | null, liveId: string | null): void {
     const g = this.reticleGfx;
@@ -2723,7 +2722,7 @@ export class WorldRenderer {
         live.facing,
         Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
       );
-    // ([D310]) Red: this shot would hit them. Brighter, with a dot: in the head.
+    // Red: this shot would hit them. Brighter, with a dot: in the head.
     const cue = live && !outsideArc ? this.aimedAt(live, pointer) : null;
     const color = outsideArc
       ? 0x8c929a
@@ -2749,7 +2748,7 @@ export class WorldRenderer {
     stroke(line, color, 0.95);
     g.fillStyle(color, 0.9);
     g.fillCircle(x, y, cue?.headshot ? AIM_CUE.headshotDot : 1.5);
-    // (2026-12, [D198]) A set-up gun's arc: two faint dotted lines at its edges.
+    // A set-up gun's arc: two faint dotted lines at its edges.
     if (live?.arc && pos) {
       g.fillStyle(0xffffff, 0.35);
       for (const side of [-1, 1]) {
@@ -2803,7 +2802,7 @@ export class WorldRenderer {
   }
 
   /**
-   * (06-c) A dashed lever → target line as one tile sprite (a repeating dash texture): the same
+   * A dashed lever → target line as one tile sprite (a repeating dash texture): the same
    * look as the old per-frame dashed Graphics, without re-tessellating it every frame.
    */
   private drawLink(id: string, x0: number, y0: number, x1: number, y1: number, color: number) {
@@ -2829,7 +2828,7 @@ export class WorldRenderer {
   }
 }
 
-/** (06-c) A 24×2 texture: 12 px of white dash, 12 px gap (tinted per link). */
+/** A 24×2 texture: 12 px of white dash, 12 px gap (tinted per link). */
 function ensureDashTexture(scene: Phaser.Scene): void {
   if (scene.textures.exists(DASH_TEXTURE)) return;
   const tex = scene.textures.createCanvas(DASH_TEXTURE, DASH * 2, 2);

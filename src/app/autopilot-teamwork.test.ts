@@ -27,7 +27,7 @@ const resume = (soldierId: string, seconds: number): SpawnOption => ({
   leadInFromTick: 0,
 });
 
-describe('which echo to resume ([D303])', () => {
+describe('which echo to resume', () => {
   const options = [resume('S1', 100), resume('S2', 26), resume('S3', 90)];
   const lanes = options.map((o) =>
     lane(o.kind === 'resume' ? o.soldierId : '', { kind: 'open', tick: 0, hp: 1 }),
@@ -59,7 +59,7 @@ describe('which echo to resume ([D303])', () => {
   });
 });
 
-describe('health against danger ([D303])', () => {
+describe('health against danger', () => {
   const world = createWorld(arena(), DEFAULT_TUNING);
   const id = spawnSoldier(world, 'a');
   const view = getView(world);
@@ -116,7 +116,7 @@ describe('health against danger ([D303])', () => {
   });
 });
 
-describe('waiting for friends ([D303])', () => {
+describe('waiting for friends', () => {
   const exit = {
     id: 'exit',
     nameKey: 'capture.gallery.name' as const,

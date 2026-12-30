@@ -2,7 +2,7 @@ import { heightLetter } from '../../sim/world/height-map';
 import { borderWalls, type MapDef } from '../../sim/world/map';
 
 /**
- * "Sniper range" ([D304]-[D307], [D311]): a practice range for long shots and high ground. Hidden:
+ * "Sniper range": a practice range for long shots and high ground. Hidden:
  * `?mission=sniper-range&go=1`. Like the HQ's ranges, dying, Respawn or another loadout starts it
  * afresh. Kill all five to win.
  *

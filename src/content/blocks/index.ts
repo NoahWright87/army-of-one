@@ -1,9 +1,9 @@
 /**
- * (PHASE13-b) Official blocks ([D88]): committed JSON, made in the block editor (Download JSON)
+ * Official blocks: committed JSON, made in the block editor (Download JSON)
  * and added here. The `starter-*` blocks are PLACEHOLDERS written to exercise the generator;
  * the owner's blocks replace them.
  *
- * Houses, streets, the warehouse and the depot chunks come from `npm run gen:buildings` ([D248], [D249]).
+ * Houses, streets, the warehouse and the depot chunks come from `npm run gen:buildings`.
  *
  * To add one: drop `<id>.json` in this folder and import it below.
  */

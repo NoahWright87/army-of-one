@@ -1,5 +1,5 @@
 /**
- * Countdown logic for the lead-in ([D5]/[D25]). Driven by remaining BATTLE TICKS (not wall
+ * Countdown logic for the lead-in. Driven by remaining BATTLE TICKS (not wall
  * clock), so it stays in sync with the sim, pauses with it, and works for the frozen pre-battle
  * hold (where the caller just keeps decrementing its own counter).
  */

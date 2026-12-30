@@ -2,7 +2,7 @@ import type { Tick } from '../sim/core/time';
 
 /**
  * Decides WHEN to autosave; the app performs the writes and wires page-lifecycle events.
- * Policy (PHASE03-c, [D6], [D20]):
+ * Policy:
  *  - full save at every attempt end (the app calls MissionSaver.save before the respawn screen)
  *  - in-progress save every `intervalTicks` of battle time while a life is being played
  *  - in-progress save immediately when the page is hidden or unloading

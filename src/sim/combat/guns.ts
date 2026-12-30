@@ -1,19 +1,19 @@
 /**
- * (07-c) Guns with spread and recoil ([D39]), and the Machine Gunner's mount ([D40]).
+ * Guns with spread and recoil, and the Machine Gunner's mount.
  *
  * Every shot goes out at a random angle within ± the gun's current spread:
  *   spread = baseSpread + movingSpread × moveFrac + recoil
  * Each shot adds `kick` to the shooter's recoil (capped); recoil recovers every tick. The random
- * offset is a hash of (shooter, tick) ([E10]), and the recording stores the final angle, so echoes
+ * offset is a hash of (shooter, tick), and the recording stores the final angle, so echoes
  * fire exactly the original shots without re-rolling anything.
  *
- * Stances (PHASE20, [D160]): a soldier steadies itself by choice. Braced on cover (any class),
+ * Stances: a soldier steadies itself by choice. Braced on cover (any class),
  * Prone (Sniper) and Deployed (Machine Gunner) take a moment (no firing meanwhile) and then
- * tighten spread and recoil and lengthen range, the most when firing across cover ([D40]). With
+ * tighten spread and recoil and lengthen range, the most when firing across cover. With
  * `autoStance` (the AI, scripts, or the player's choice) the old automatic behaviour does the
  * choosing: stand still by cover (a Sniper: anywhere) and you settle in; move and you let go.
  * The range bonus follows the shooter's stance, which recordings carry, so echoes replay it.
- * Shotgun ([D61]): each pellet is its own shot, at its own hashed angle, and is recorded as one.
+ * Shotgun: each pellet is its own shot, at its own hashed angle, and is recorded as one.
  */
 import {
   gunDamageKind,
@@ -49,12 +49,12 @@ export type { GunKind } from '../../content/gun-stats';
 
 /**
  * The gun a soldier fires right now, or null (the Grenadier throws, the Bazooka launches). A
- * Sniper fires its rifle, or its pistol while that's the one out ([D59], [D160]).
+ * Sniper fires its rifle, or its pistol while that's the one out.
  */
 export function gunOf(s: SoldierState, _tuning?: Tuning): GunKind | null {
   const w = roleDef(s.roleId).weapon;
   if (w === 'sniper') return s.sidearm ? 'pistol' : 'sniper';
-  // (PHASE24, [D184]) A Mortar set up lobs shells instead (`weapons.ts`).
+  // A Mortar set up lobs shells instead (`weapons.ts`).
   if (baseRole(s.roleId) === 'mortar' && s.settled === 'deployed') return null;
   return w === 'rifle' || w === 'smg' || w === 'mg' || w === 'pistol' || w === 'shotgun' ? w : null;
 }
@@ -69,12 +69,12 @@ export function spreadOf(stats: GunSpread, moveFrac: number, recoil: number): nu
   return stats.baseSpread + stats.movingSpread * moveFrac + Math.min(recoil, stats.maxRecoil);
 }
 
-/** (PHASE17) The arena's per-fight salt for spread rolls ([D142]); '' everywhere else. */
+/** The arena's per-fight salt for spread rolls; '' everywhere else. */
 export function spreadSalt(world: World): string {
   return world.map.aiSeed !== undefined ? `${world.map.aiSeed}/` : '';
 }
 
-/** Deterministic offset within ± spread for one shot ([E10]). */
+/** Deterministic offset within ± spread for one shot. */
 export function spreadOffset(key: string, spread: number): number {
   return spread > 0 ? (hash01(key) * 2 - 1) * spread : 0;
 }
@@ -84,12 +84,12 @@ export function spreadOffset(key: string, spread: number): number {
 /** The stance this class takes when it isn't told which (what its `mountTicksNeeded` means). */
 function ownStance(role?: SoldierState['roleId']): StanceId {
   const w = roleDef(role).weapon;
-  if (baseRole(role) === 'mortar') return 'deployed'; // (PHASE24, [D184])
+  if (baseRole(role) === 'mortar') return 'deployed';
   return w === 'sniper' ? 'prone' : w === 'mg' ? 'deployed' : 'braced';
 }
 
 /**
- * Ticks to settle into a stance (PHASE20: per class and stance, [D160]): braced (default
+ * Ticks to settle into a stance (per class and stance): braced (default
  * `brace.seconds`, per class in `brace.secondsByRole`), prone (`sniper.setupSeconds`), deployed
  * (`mg.mountSeconds`). Without a stance: the class's own.
  */
@@ -110,19 +110,19 @@ export function mountTicksNeeded(
   return Math.max(1, secondsToTicks(secs));
 }
 
-/** (PHASE20) The stance this soldier has settled into (all the way), or undefined. */
+/** The stance this soldier has settled into (all the way), or undefined. */
 export function settledStance(s: SoldierState): StanceId | undefined {
   return s.settled;
 }
 
-/** (PHASE12-a) A Sniper settled into a stance ([D59]): prone, or braced on cover. */
+/** A Sniper settled into a stance: prone, or braced on cover. */
 export function isSetUp(_t: Tuning, s: SoldierState): boolean {
   return roleDef(s.roleId).weapon === 'sniper' && s.settled !== undefined;
 }
 
 /**
- * (PHASE20) Can't fire right now: still settling into a stance, or swapping weapons. For every
- * class and weapon ([D160]).
+ * Can't fire right now: still settling into a stance, or swapping weapons. For every
+ * class and weapon.
  */
 export function isSettling(world: World, s: SoldierState): boolean {
   if (s.stance !== undefined && s.settled === undefined) return true;
@@ -164,7 +164,7 @@ function aimsAcross(
 }
 
 /**
- * (PHASE12-a) Firing from `from` at `angle` across non-solid cover right next to it (within
+ * Firing from `from` at `angle` across non-solid cover right next to it (within
  * `reach` along the ray)? Position-based, so live shots and echoes agree.
  */
 export function firesAcrossCover(world: World, from: Vec2, angle: number, reach: number): boolean {
@@ -244,7 +244,7 @@ function acrossCover(world: World, s: SoldierState, aim: number): boolean {
 }
 
 /**
- * (PHASE20) How much of the full stance bonus applies, 0..1 ([D160]): braced, only firing across
+ * How much of the full stance bonus applies, 0..1: braced, only firing across
  * its cover (1); Prone, always a share (`stance.noCoverShare`); Deployed, the whole of it
  * across cover and a share where there's no cover at all. Covers spread, recoil and range.
  */
@@ -255,7 +255,7 @@ export function stanceBonus(world: World, s: SoldierState, aim: number): number 
   if (st === 'prone') return share.prone;
   const across = acrossCover(world, s, aim);
   if (st === 'braced') return across ? 1 : 0;
-  // Deployed: across cover the whole bonus; by cover but aiming off it, none ([D40]); with no
+  // Deployed: across cover the whole bonus; by cover but aiming off it, none; with no
   // cover at all, a share.
   if (across) return 1;
   return braceCover(world, s, { angle: aim, reach: braceReach(world.tuning, s.roleId) })
@@ -264,7 +264,7 @@ export function stanceBonus(world: World, s: SoldierState, aim: number): number 
 }
 
 /**
- * Settled and aiming across the braced cover: the full cover bonus applies ([D40], [D59]).
+ * Settled and aiming across the braced cover: the full cover bonus applies.
  */
 export function mountBonus(world: World, s: SoldierState, aim: number): boolean {
   return stanceBonus(world, s, aim) >= 1;
@@ -282,7 +282,7 @@ export function braceAim(world: World, s: SoldierState): number | null {
 }
 
 /**
- * (PHASE20) Slides a soldier braced on cover up to its edge ([D160]): `stance.snapSpeed` units a
+ * Slides a soldier braced on cover up to its edge: `stance.snapSpeed` units a
  * second, never into a wall. Trench rims stay where they are.
  */
 function snapToCover(world: World, s: SoldierState): void {
@@ -314,7 +314,7 @@ const standUp = (s: SoldierState): void => {
 };
 
 /**
- * (2026-12, [D198]) The arc a set-up gun covers: a deployed Machine Gunner or a prone Sniper (on
+ * The arc a set-up gun covers: a deployed Machine Gunner or a prone Sniper (on
  * its rifle). null: free aim (standing, braced, the Mortar, vehicles).
  */
 export function gunArc(
@@ -337,7 +337,7 @@ export function gunArc(
 }
 
 /**
- * (2026-12, [D198]) Where a set-up gun really points this tick: within its arc. Aiming past the
+ * Where a set-up gun really points this tick: within its arc. Aiming past the
  * edge swings the mount that way (`stance.arc.*TurnDegrees` per second); it keeps firing.
  */
 export function arcAim(world: World, s: SoldierState, aim: number): number {
@@ -363,7 +363,7 @@ export function arcAim(world: World, s: SoldierState, aim: number): number {
 }
 
 /**
- * One tick of stance and weapon choice ([D40], [D59], [D158], PHASE20 [D160]).
+ * One tick of stance and weapon choice.
  * - Manual (the player's default): a stance press settles into the class's stance (braced on
  *   cover; Deployed for the Machine Gunner, cover or not; Prone for the Sniper with no cover)
  *   or, in one, stands up. Moving lets go of a braced or deployed stance; sprinting of any;
@@ -433,7 +433,7 @@ export function stepStance(world: World, s: SoldierState, input: SoldierInput): 
         s.swapUntil = world.state.tick + Math.max(1, secondsToTicks(t.stance.swapSeconds));
     }
   }
-  // (PHASE24, [D183]) The Engineer: Q swaps the gun for sandbags and back. Auto keeps the gun.
+  // The Engineer: Q swaps the gun for sandbags and back. Auto keeps the gun.
   if (hasGear(s.roleId, 'sandbags')) {
     const want = (input.autoWeapon ?? true) ? false : swapPressed !== !!s.building;
     if (want !== !!s.building) {
@@ -468,16 +468,16 @@ export function effectiveSpread(
     const m = 1 - share * (1 - world.tuning.sniper.coverSpreadMultiplier);
     return { ...g, baseSpread: g.baseSpread * m };
   }
-  // (PHASE18) Braced on cover, any other gun ([D158]).
+  // Braced on cover, any other gun.
   const m = 1 - share * (1 - world.tuning.brace.spreadMultiplier);
   return { ...g, baseSpread: g.baseSpread * m, kick: g.kick * m };
 }
 
-/** Current ± spread (radians) of a soldier's weapon at `aim`: what the reticle shows ([D39]). */
+/** Current ± spread (radians) of a soldier's weapon at `aim`: what the reticle shows. */
 export function currentSpread(world: World, s: SoldierState, aim: number): number {
   const gun = gunOf(s, world.tuning);
   if (!gun) {
-    // (PHASE12-a) The Bazooka's rocket cone; (PHASE20) steadier braced.
+    // The Bazooka's rocket cone; steadier braced.
     const w = roleDef(s.roleId).weapon;
     if (w === 'rocket' || w === 'shell') {
       return (
@@ -490,16 +490,16 @@ export function currentSpread(world: World, s: SoldierState, aim: number): numbe
   return spreadOf(effectiveSpread(world, s, gun, aim), s.moveFrac, s.recoil);
 }
 
-/** (PHASE20) × the rocket cone: braced on cover tightens it like any gun's base spread. */
+/** × the rocket cone: braced on cover tightens it like any gun's base spread. */
 export function rocketSteadiness(world: World, s: SoldierState, aim: number): number {
   return 1 - stanceBonus(world, s, aim) * (1 - world.tuning.brace.spreadMultiplier);
 }
 
 /**
- * A gun's reach from `from` at `angle` (the Sniper's cover range bonus, [D59]; the Machine
- * Gunner's, PHASE18 [D158]). (PHASE20) Follows the shooter's stance ([D160]): the full bonus
+ * A gun's reach from `from` at `angle` (the Sniper's cover range bonus; the Machine
+ * Gunner's). Follows the shooter's stance: the full bonus
  * across cover, a share prone or deployed without. With no `shooter`, no stance counts. Every gun
- * reaches further from high ground ([D304]).
+ * reaches further from high ground.
  */
 export function gunRange(
   world: World,
@@ -509,7 +509,7 @@ export function gunRange(
   shooter?: SoldierState,
 ): number {
   const t = world.tuning;
-  const mount = gun === 'mg' && shooter?.heavyGuns ? t.heavyGuns.mg.range : 1; // [D299]
+  const mount = gun === 'mg' && shooter?.heavyGuns ? t.heavyGuns.mg.range : 1;
   const base =
     gunStats(t, gun, shooter?.roleId).range *
     mount *
@@ -519,7 +519,7 @@ export function gunRange(
   return base * (1 + bonus * stanceBonus(world, { ...shooter, x: from.x, y: from.y }, angle));
 }
 
-/** How near and how far this soldier's mortar lands its shells ([D299]: a heavy one, further). */
+/** How near and how far this soldier's mortar lands its shells (a heavy one, further). */
 export function mortarBand(t: Tuning, s?: SoldierState): { min: number; max: number } {
   return s?.heavyGuns
     ? { min: t.heavyGuns.mortar.minRange, max: t.heavyGuns.mortar.maxRange }
@@ -530,7 +530,7 @@ export function mortarBand(t: Tuning, s?: SoldierState): { min: number; max: num
 
 /**
  * Fires a soldier's gun from `from` at exactly `angle` (no spread here). THE way soldier shots
- * enter the sim: live fire passes its spread-rolled angle, echoes pass the recorded one ([E1]).
+ * enter the sim: live fire passes its spread-rolled angle, echoes pass the recorded one.
  */
 export function fireGun(
   world: World,
@@ -539,9 +539,9 @@ export function fireGun(
   angle: number,
   gun: GunKind = 'rifle',
   team: SoldierTeam = 'player',
-  /** (PHASE12-a) Shotgun pellet index within the shot (cover roll key). */
+  /** Shotgun pellet index within the shot (cover roll key). */
   pellet?: number,
-  /** (PHASE20) The shooter, for its stance's range bonus ([D160]). */
+  /** The shooter, for its stance's range bonus. */
   shooter?: SoldierState,
 ): ShotResult {
   const t = world.tuning;
@@ -560,16 +560,16 @@ export function fireGun(
     ...(v?.silencer ? { silencer: v.silencer } : {}),
     ...(v?.coverShare !== undefined ? { coverShare: v.coverShare } : {}),
     headshots: true,
-    // ([D304]) A Sniper's rifle hits whom it's aimed at.
+    // A Sniper's rifle hits whom it's aimed at.
     ...(gun === 'sniper' && (!shooter?.ai || t.sniper.aiMarksmen)
       ? { marksman: true as const }
       : {}),
     ...(gun === 'shotgun' ? { falloffTo: world.tuning.shotgun.falloffTo } : {}),
-    // (PHASE17) Bullets fly ([D145]).
+    // Bullets fly.
     ...(world.tuning.bullets.enabled
       ? {
           speed: world.tuning.bullets.speed[gun],
-          // (PHASE17) Past its range it slows and weakens, then lands ([D146]).
+          // Past its range it slows and weakens, then lands.
           drag: world.tuning.bullets.drag[gun],
           minSpeedShare: world.tuning.bullets.minSpeedShare,
         }
@@ -583,7 +583,7 @@ export function gunCooldownTicks(t: Tuning, gun: GunKind, roleId?: SoldierState[
   return Math.max(1, secondsToTicks(gunStats(t, gun, roleId).cooldownSeconds));
 }
 
-// ---------- magazines (PHASE27, [D231]) ----------
+// ---------- magazines ----------
 
 /** Every reload is this much of its usual time: a bandolier's. */
 export function reloadScale(t: Tuning, roleId: SoldierState['roleId']): number {
@@ -614,7 +614,7 @@ export function roundsLeft(t: Tuning, s: SoldierState, gun: GunKind): number | n
 /**
  * One tick of a live soldier's magazine. It reloads when it's empty or on the reload button. The
  * AI and autopilots also top up once the gun has been quiet for a while
- * (`magazine.idleReloadSeconds`); a player's soldier doesn't, it got in the way ([D260]). Putting the gun away (a swap, sandbags, a mortar set up) gives up the reload.
+ * (`magazine.idleReloadSeconds`); a player's soldier doesn't, it got in the way. Putting the gun away (a swap, sandbags, a mortar set up) gives up the reload.
  * Echoes don't come through here: they fire what was recorded.
  */
 export function stepMagazine(world: World, s: SoldierState, input: SoldierInput): void {
@@ -718,7 +718,7 @@ export function trySoldierFire(world: World, s: SoldierState, aim: number): Shot
   if (gun !== 'shotgun') {
     return fireGun(world, s.id, s, angle, gun, teamOf(s), undefined, s);
   }
-  // (PHASE12-a) Shotgun ([D61]): every pellet at its own hashed angle around the aim.
+  // Shotgun: every pellet at its own hashed angle around the aim.
   const sg = world.tuning.shotgun;
   let last: ShotResult | null = null;
   for (let i = 0; i < Math.max(1, Math.floor(sg.pellets)); i++) {
@@ -736,7 +736,7 @@ export function stepGunner(world: World, s: SoldierState, input: SoldierInput, g
   if (input.fire) trySoldierFire(world, s, input.aim);
 }
 
-/** (PHASE12-b) The damage kind a soldier's attacks deal now (for armor-aware target choice). */
+/** The damage kind a soldier's attacks deal now (for armor-aware target choice). */
 export function attackKind(s: SoldierState, tuning: Tuning): string {
   const w = roleDef(s.roleId).weapon;
   if (w === 'grenade' || w === 'rocket' || w === 'shell') return w;

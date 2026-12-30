@@ -1,5 +1,5 @@
 /**
- * [D257] Friendly soldiers who make the HQ feel lived in: a clerk at a desk, a jogger on the road,
+ * Friendly soldiers who make the HQ feel lived in: a clerk at a desk, a jogger on the road,
  * a shooter at the range. Map pieces (editor Props tab), drawn by the renderer only: the sim never
  * sees them, nobody can shoot them, and they don't block anyone.
  *

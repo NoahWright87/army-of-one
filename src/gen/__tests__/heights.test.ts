@@ -1,4 +1,4 @@
-/** ([D315]) Blocks with heights: they join where they're as high, and the hills reach the battle. */
+/** Blocks with heights: they join where they're as high, and the hills reach the battle. */
 import { describe, expect, it } from 'vitest';
 import { BLOCK_CELLS } from '../../content/ground';
 import { cliffsOf, letterSteps, tileHeight } from '../../sim/world/height-map';

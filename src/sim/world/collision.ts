@@ -40,7 +40,7 @@ export function circleOverlapsRect(center: Vec2, radius: number, r: Rect): boole
  * Moves a circle by `delta`, sliding along any solid rects. Sub-steps so fast movers can't tunnel
  * through thin walls. Deterministic: rects are resolved in array order.
  *
- * (05-b) With `simPerf.collisionBroadphase`, only rects near the move are tested. That is exact:
+ * With `simPerf.collisionBroadphase`, only rects near the move are tested. That is exact:
  * a rect at least `radius` away from every position the circle is tested at pushes by exactly
  * 0, so skipping it changes nothing. If pushes ever carry the circle outside the safe box the
  * candidates were chosen for, the move is redone against every rect.
@@ -71,7 +71,7 @@ export function moveCircle(
         cand.push(r);
     }
   };
-  // ([D254]) Of what never moves, only the squares round the move.
+  // Of what never moves, only the squares round the move.
   const parts = partsOf.get(solids);
   if (parts) {
     consider(wallGrid(parts.fixed).inBox(x0 - radius, y0 - radius, x1 + radius, y1 + radius));
@@ -178,7 +178,7 @@ function axis(p: number, dir: number, lo: number, hi: number): boolean {
 }
 
 /**
- * (2026-12, [D194]) A ray that only clips a corner of `r`: where it enters and leaves are both
+ * A ray that only clips a corner of `r`: where it enters and leaves are both
  * within `reach` of the same corner. Returns that corner's index (0..3) and position, or null.
  */
 export function cornerClip(

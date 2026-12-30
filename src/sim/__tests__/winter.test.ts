@@ -78,7 +78,7 @@ describe('winter weather and roofs', () => {
       );
       const shooter = soldierAt(w, { x: 950, y: 500 });
       w.state.tick = 90;
-      // From 535 units off: it takes a moment to get there ([D305]).
+      // From 535 units off: it takes a moment to get there.
       carrySounds(w, [
         {
           kind: 'shotFired',
@@ -115,7 +115,7 @@ describe('winter weather and roofs', () => {
         map: { weather, roofs },
         tick,
       });
-    expect(sight(outside, near, storm)).toBeGreaterThan(0); // [D253]: only walls hide
+    expect(sight(outside, near, storm)).toBeGreaterThan(0); // only walls hide
     expect(sight(near, far, storm)).toBe(1);
     const fog = { kind: 'fog', banks: [{ x: 270, y: 500, radius: 240 }] } as const;
     const fogWeather = { ...fog, banks: [...fog.banks] };

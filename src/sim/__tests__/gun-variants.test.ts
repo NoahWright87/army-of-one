@@ -1,4 +1,4 @@
-/** ([D233], [D234], [D235]) Guns that are a basic gun with other numbers, thrown Molotovs, reload events. */
+/** Guns that are a basic gun with other numbers, thrown Molotovs, reload events. */
 import { describe, expect, it } from 'vitest';
 import {
   kitId,
@@ -40,7 +40,7 @@ const squad: SquadDef = {
   order: { kind: 'guard' },
 };
 
-describe('gun variants ([D233])', () => {
+describe('gun variants', () => {
   it('each has numbers, a basic gun behind it, and one place in the catalog', () => {
     const used = [...WEAPONS, ...SIDEARMS].flatMap((w) => (w.variant ? [w.variant] : []));
     expect([...used].sort()).toEqual(Object.keys(V).sort());
@@ -107,7 +107,7 @@ describe('gun variants ([D233])', () => {
         const foe = soldierAt(w, { x: 600, y: 500 }, { team: 'enemy' });
         const s = getSoldier(w, id)!;
         const hp = getSoldier(w, foe)!.hp;
-        // An enemy sniper's shot: ours hit whoever they're aimed at ([D304]).
+        // An enemy sniper's shot: ours hit whoever they're aimed at.
         s.ai = {} as NonNullable<typeof s.ai>;
         fireGun(w, id, s, 0, 'sniper', 'player', undefined, s);
         delete s.ai;
@@ -135,7 +135,7 @@ describe('gun variants ([D233])', () => {
     expect(heard('silencedPistol')).toBe(V.silencedPistol.silencer!.loudness);
   });
 
-  it('and have no flash to give the shooter away, and less alarming bullets ([D237])', () => {
+  it('and have no flash to give the shooter away, and less alarming bullets', () => {
     const shoot = (weapon: Loadout['weapon']) => {
       const w = world(arena({ squads: [squad] }), {
         ai: { tactics: { enabled: true } },
@@ -175,8 +175,8 @@ describe('gun variants ([D233])', () => {
   });
 });
 
-describe('Molotovs as gear ([D234])', () => {
-  it('and frags each have their own cooldown; the gun waits ([D261])', () => {
+describe('Molotovs as gear', () => {
+  it('and frags each have their own cooldown; the gun waits', () => {
     const w = world(arena());
     const id = soldierAt(
       w,

@@ -1,5 +1,5 @@
 /**
- * (PHASE22) Big blocks: blocks of more than one level slot ([D164]–[D169]).
+ * Big blocks: blocks of more than one level slot.
  *
  * A board grows with big blocks placed whole, then each is cut into slot-sized slices
  * (`BLOCK_CELLS` × `BLOCK_CELLS` tiles) so everything after growing (carving levels, cutting

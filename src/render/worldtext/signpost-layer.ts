@@ -4,7 +4,7 @@
  * into the post. The frame is the sign kind's (wood → wooden frame, clipboard → paper) unless the
  * sign names another.
  *
- * (PHASE18) A sign's text can come from the app (`content`), and it can carry buttons: tap or
+ * A sign's text can come from the app (`content`), and it can carry buttons: tap or
  * click them once the sign is open, or press 1–9 (E / Enter for the first). Buttons are DOM
  * elements laid over the frame, so taps work above the touch controls and a click never fires
  * the gun.
@@ -442,7 +442,7 @@ export class SignpostLayer {
   private destroyed = false;
 
   destroy(): void {
-    // (PHASE19) Also called when a run hands the scene to the next one, then on shutdown.
+    // Also called when a run hands the scene to the next one, then on shutdown.
     if (this.destroyed) return;
     this.destroyed = true;
     window.removeEventListener('keydown', this.onKey);

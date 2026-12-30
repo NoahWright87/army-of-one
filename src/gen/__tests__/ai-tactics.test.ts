@@ -92,7 +92,7 @@ describe('squad tactics (prototype)', () => {
     expect(near).toBeGreaterThan(0);
   }, 60_000);
 
-  // ([D221]) They rush in before riflemen have turned round, so they win without tactics too.
+  // They rush in before riflemen have turned round, so they win without tactics too.
   it('Shotgunners with tactics win indoors', () => {
     const cfg = () =>
       fight(

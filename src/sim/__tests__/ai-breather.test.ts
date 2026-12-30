@@ -1,4 +1,4 @@
-/** ([D303]) Nobody chases a foe they saw die; the last one down means a breather. */
+/** Nobody chases a foe they saw die; the last one down means a breather. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { createWaypointDriver } from '../ai/brain';

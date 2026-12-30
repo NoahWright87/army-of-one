@@ -1,5 +1,5 @@
 /**
- * PHASE06-a end to end (headless): mission-03 "Breach" through the real game flow with the
+ * End to end (headless): mission-03 "Breach" through the real game flow with the
  * `breach-*` autoplay lives: a fast first death, the rescue story ending in an O, the resume,
  * the forward capture and a win from the forward spawn.
  */

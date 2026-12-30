@@ -1,5 +1,5 @@
 /**
- * (PHASE13-b) Builds a playable `MapDef` from blocks laid out on a grid: the editor's Play map
+ * Builds a playable `MapDef` from blocks laid out on a grid: the editor's Play map
  * (one block) and generated levels (many) both go through here.
  *
  * Layout: `cols` × `rows` blocks, row 0 at the top (north), over a grass staging strip where
@@ -67,7 +67,7 @@ export interface AssembleOptions {
   placed: readonly PlacedBlock[];
   objective: Vec2;
   /**
-   * (PHASE23) Where the player deploys: blocks' entrances ([D171]), in world units. Empty or
+   * Where the player deploys: blocks' entrances, in world units. Empty or
    * missing: three spawns on the grass strip south of the blocks.
    */
   entrances?: readonly { position: Vec2; facing: number; arrival?: SpawnArrival }[];
@@ -96,7 +96,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
 
   const walls: Rect[] = [
     ...borderWalls(width, height, BLOCK_TUNING.borderThickness),
-    // (PHASE13) Rock and wall tiles are solid ([D103]).
+    // Rock and wall tiles are solid.
     ...solidRects(groundRows, cs),
   ];
   const cover: CoverDef[] = [];
@@ -164,7 +164,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
           mistBlocks.get(Math.floor(y / n) * opts.cols + Math.floor(x / n))?.[y % n]?.[x % n],
       )
     : [];
-  // ([D315]) The strip you start on is as high as the edge it leads to.
+  // The strip you start on is as high as the edge it leads to.
   const heights = Array.from({ length: opts.rows * n + staging }, (_, y) => {
     const row = Math.min(y, opts.rows * n - 1);
     let line = '';
@@ -215,7 +215,7 @@ export const INWARD: Readonly<Record<Side, number>> = {
 
 /**
  * Generated maps' layout revision (`MapDef.rev`): saved battles from another revision are
- * dropped, not replayed onto different ground. 1: roofs. 2–3: (PHASE23) entrances, spaced capture points. 5: buildings, and cover kept in campaign levels.
+ * dropped, not replayed onto different ground. 1: roofs. 2–3: entrances, spaced capture points. 5: buildings, and cover kept in campaign levels.
  */
 export const GENERATED_MAP_REV = 6;
 
@@ -351,7 +351,7 @@ export function addBlockContent(
       const r = sid ? items.find((i) => i.kind === 'raised' && i.id === sid) : undefined;
       return r && 'rect' in r ? { fireOverFrom: rect(r.rect) } : {};
     };
-    /** ([D251]) A prop's picture over a wall or a hedge. */
+    /** A prop's picture over a wall or a hedge. */
     const picture = (it: { prop?: PropKey; facing?: number; rect: CellRect }) => {
       if (!it.prop) return;
       const [, , w, h] = it.rect;
@@ -533,7 +533,7 @@ function ruleTriggers(
 }
 
 /**
- * (PHASE13) Each squad with units bought and rally points becomes an enemy squad ([Q54]): every
+ * Each squad with units bought and rally points becomes an enemy squad: every
  * unit starts at a seeded random rally point, fanned out around it so nobody stacks, facing
  * south (toward the attacker).
  */
@@ -636,12 +636,12 @@ export function waterRects(rows: readonly string[], cs: number): Rect[] {
   return tileRects(rows, cs, (k) => !GROUND[k].passable && !GROUND[k].solid);
 }
 
-/** (PHASE13) Rocks and wall tiles (solid: block movement and shots, [D103]) → wall rects. */
+/** Rocks and wall tiles (solid: block movement and shots) → wall rects. */
 export function solidRects(rows: readonly string[], cs: number): Rect[] {
   return tileRects(rows, cs, (k) => GROUND[k].solid);
 }
 
-/** (PHASE13-d) Tiles where `want(x, y)` → rects (same merging as the ground). */
+/** Tiles where `want(x, y)` → rects (same merging as the ground). */
 export function maskRects(
   w: number,
   h: number,

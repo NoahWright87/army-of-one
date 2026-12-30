@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D194]) Corners: one standing at a wall's corner shoots, sees and throws round it;
+ * Corners: one standing at a wall's corner shoots, sees and throws round it;
  * anyone else's shot at it is stopped by the corner most of the time; sight goes round.
  */
 import { describe, expect, it } from 'vitest';
@@ -18,7 +18,7 @@ const angleTo = (a: { x: number; y: number }, b: { x: number; y: number }) =>
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.hypot(b.x - a.x, b.y - a.y);
 
-describe('corners ([D194])', () => {
+describe('corners', () => {
   it('one at the corner fires past it', () => {
     const w = world(arena({ walls: [wall] }));
     const hit = castRay(w, atCorner, angleTo(atCorner, enemy), dist(atCorner, enemy), 'player', {

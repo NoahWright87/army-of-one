@@ -1,5 +1,5 @@
 /**
- * (PHASE19) The battle tape: stitching runs, blended playback, and the drift check (does a fresh
+ * The battle tape: stitching runs, blended playback, and the drift check (does a fresh
  * re-simulation from 0:00 still match what actually played, enemies included?).
  */
 import { describe, expect, it } from 'vitest';

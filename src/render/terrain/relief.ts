@@ -1,5 +1,5 @@
 /**
- * ([Q94], prototype) Shading for painted heights: a see-through picture to lay over the ground, so
+ * Shading for painted heights: a see-through picture to lay over the ground, so
  * no kind of ground needs tiles of its own per height. Pure: pixels in, pixels out.
  */
 import { RELIEF } from '../../content/relief';

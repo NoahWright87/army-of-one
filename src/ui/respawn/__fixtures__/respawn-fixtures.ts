@@ -1,7 +1,7 @@
 /**
  * Respawn-screen fixtures for the dev page (`?screen=respawn&fixture=<name>`) and tests. Each is
  * built by running the real truth model (`applyObservation`, `deriveSpawnOptions`) over
- * hand-written attempt observations on mission-03 "Breach" (the only mission, [D31]), so what
+ * hand-written attempt observations on mission-03 "Breach" (the only mission), so what
  * you see is what the game will show.
  */
 import { MISSION_03 } from '../../../content/maps/mission-03';
@@ -25,7 +25,7 @@ import { deriveSpawnOptions, spawnRules, type SpawnRules } from '../../../timeli
 import type { RespawnProps, RespawnUpdate } from '../respawn-model';
 import { mapBreach, mapForward, mapStrip } from './map-fixtures';
 
-/** The default spawn rules from tuning ([D7] 2 s interval, [D5] 5 s lead-in). */
+/** The default spawn rules from tuning (spawn interval, lead-in). */
 export const FIXTURE_RULES: SpawnRules = spawnRules(DEFAULT_TUNING);
 
 export interface RespawnFixture {
@@ -80,7 +80,7 @@ export class Story {
     return s;
   }
 
-  /** A new soldier at `pointId`'s next entry slot ([D7]) who lives `lifeS` seconds. */
+  /** A new soldier at `pointId`'s next entry slot who lives `lifeS` seconds. */
   newLife(
     pointId: string,
     lifeS: number,
@@ -93,7 +93,7 @@ export class Story {
     return this.newLifeAt(pointId, entry, lifeS, cause, fx, markers);
   }
 
-  /** A new soldier at an explicit spawn tick (e.g. a capture-point spawn, PHASE05-a). */
+  /** A new soldier at an explicit spawn tick (e.g. a capture-point spawn). */
   newLifeAt(
     pointId: string,
     spawnTick: Tick,
@@ -204,7 +204,7 @@ export class Story {
     return { fates, markers };
   }
 
-  /** A background resolve pass ([D23]) over [fromTick, toTick]. */
+  /** A background resolve pass over [fromTick, toTick]. */
   resolve(
     fromTick: Tick,
     toTick: Tick,
@@ -477,7 +477,7 @@ function scrubber(): RespawnFixture {
       [s2]: k >= s2End ? { kind: 'static', tick: s2End } : { kind: 'alive' },
       [s3]: k >= s3End ? { kind: 'died', tick: s3End, cause: 'turret' } : { kind: 'alive' },
     };
-    // Without S1 the Forward Post is never captured, so S4 never spawns there ([D26]).
+    // Without S1 the Forward Post is never captured, so S4 never spawns there.
     if (k >= s4Spawn) fates[s4] = { kind: 'neverSpawned', reason: 'captureLost' };
     s.resolve(from, k, fates, [marker(s1, sec(71), 'damaged'), marker(s1, sec(72), 'death')]);
     stream.push({
@@ -526,7 +526,7 @@ const BUILDERS: Record<string, () => RespawnFixture> = {
   'dense-40': dense,
   scrubber,
   complete,
-  // (06-b) Revealed map, from real recordings (map-fixtures.ts).
+  // Revealed map, from real recordings (map-fixtures.ts).
   map: () => ({
     name: 'map',
     about: 'Breach from real recordings: X at the turret line and in the mines, S1 rescued → O',

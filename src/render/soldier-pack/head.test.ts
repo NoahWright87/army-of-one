@@ -1,4 +1,4 @@
-/** ([D313]) The headshot zone is where the helmet is drawn: checked against the baked pictures. */
+/** The headshot zone is where the helmet is drawn: checked against the baked pictures. */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GUN_RIGHT, SOLDIER_HEADS } from '../../content/soldier-heads';

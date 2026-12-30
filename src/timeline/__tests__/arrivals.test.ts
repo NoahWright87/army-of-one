@@ -23,7 +23,7 @@ const sp = (kind: ArrivalKind, width?: number): SpawnPointDef => ({
 
 const INTERVAL = secondsToTicks(2);
 
-/** Deploys `roles` one after another, each fitting around the ones before ([D211]). */
+/** Deploys `roles` one after another, each fitting around the ones before. */
 function deployAll(point: SpawnPointDef, roles: RoleId[]): SoldierRecord[] {
   const out: SoldierRecord[] = [];
   roles.forEach((roleId, i) => {
@@ -42,7 +42,7 @@ function deployAll(point: SpawnPointDef, roles: RoleId[]): SoldierRecord[] {
   return out;
 }
 
-describe('arrival schedule ([D211])', () => {
+describe('arrival schedule', () => {
   it("the owner's example: tank, soldier, soldier, sidecar, soldier", () => {
     const r = deployAll(sp('road'), ['tank', 'rifleman', 'rifleman', 'sidecar', 'rifleman']);
     expect(r.map((s) => s.spawnTick / 60)).toEqual([0, 2, 2.5, 4, 3]);
@@ -60,7 +60,7 @@ describe('arrival schedule ([D211])', () => {
     expect(r[4]!.arrival).toEqual({ spot: 1, ride: 1, rideTick: 120, seat: 0 });
   });
 
-  it('boats seat six; a vehicle takes a boat to itself; no tank by boat ([D212])', () => {
+  it('boats seat six; a vehicle takes a boat to itself; no tank by boat', () => {
     const beach = sp('beach');
     const r = deployAll(beach, [...Array<RoleId>(6).fill('rifleman'), 'truck', 'rifleman']);
     expect(r.slice(0, 6).every((s) => s.arrival?.ride === 0)).toBe(true);
@@ -70,7 +70,7 @@ describe('arrival schedule ([D211])', () => {
     expect(canArriveAs(beach, 'sidecar')).toBe(true);
   });
 
-  it('parachutes take infantry only, at the spawn gap ([D212])', () => {
+  it('parachutes take infantry only, at the spawn gap', () => {
     const drop = sp('parachute');
     expect(planArrival(drop, 0, [], INTERVAL, 'tank')).toBeNull();
     expect(planArrival(drop, 0, [], INTERVAL, 'sidecar')).toBeNull();
@@ -88,7 +88,7 @@ describe('arrival schedule ([D211])', () => {
   });
 });
 
-describe('spread spots ([D213], [D214])', () => {
+describe('spread spots', () => {
   it('jumps back and forth, using every place once per round', () => {
     const order = Array.from({ length: 10 }, (_, k) => spreadIndex(k, 10));
     expect(order).toEqual([0, 7, 4, 1, 8, 5, 2, 9, 6, 3]);

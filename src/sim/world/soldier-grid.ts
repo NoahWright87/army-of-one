@@ -2,7 +2,7 @@ import { isEligible, type SoldierState } from '../entities/soldier';
 import type { World } from '../state';
 
 /**
- * (05-b) Uniform spatial hash over a list of points (soldiers), for "who is near here?" queries
+ * Uniform spatial hash over a list of points (soldiers), for "who is near here?" queries
  * at army scale. Queries return indices into the original list in ascending order, so callers
  * that iterate the result visit candidates in exactly the order a full scan would (minus the
  * ones that are too far away to matter): results stay bit-identical to the naive loops.
@@ -48,7 +48,7 @@ export function buildPointGrid(
 }
 
 /**
- * (05-b) One grid of the soldiers that are eligible (alive, interactive) when it's first asked
+ * One grid of the soldiers that are eligible (alive, interactive) when it's first asked
  * for in a tick, shared by the post-action phases (mines, traffic contact). Nobody moves between
  * those phases, and eligibility can only be lost (deaths), so callers re-check `isEligible` on
  * the candidates and get exactly the soldiers a full scan would find.

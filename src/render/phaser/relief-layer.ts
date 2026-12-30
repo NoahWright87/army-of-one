@@ -8,7 +8,7 @@ import { reliefPixels } from '../terrain/relief';
 const PIECE = 256;
 const INNER = 'inner';
 
-/** ([Q94], prototype) Lays the shading of a map's painted heights over its ground. */
+/** Lays the shading of a map's painted heights over its ground. */
 export function drawRelief(scene: Phaser.Scene, map: MapDef): void {
   const grid = map.heights;
   if (!grid) return;

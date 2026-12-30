@@ -1,4 +1,4 @@
-/** (PHASE17) Bullets slow and weaken past their range, then land; near misses alert ([D146]). */
+/** Bullets slow and weaken past their range, then land; near misses alert. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { fireGun } from '../combat/guns';
@@ -9,7 +9,7 @@ import { arena, idle, run, soldierAt } from './helpers';
 const T = { ...DEFAULT_TUNING, ai: { ...DEFAULT_TUNING.ai, enabled: false } };
 const BIG = { width: 3000, height: 1000 };
 
-describe('bullet drop ([D146])', () => {
+describe('bullet drop', () => {
   it('a bullet past its range still hits, for less, and slower', () => {
     const hitAt = (x: number) => {
       const w = createWorld(arena(BIG), T);
@@ -49,7 +49,7 @@ describe('bullet drop ([D146])', () => {
   });
 });
 
-describe('near misses and covering fire ([D146])', () => {
+describe('near misses and covering fire', () => {
   const squad = (x: number): SquadDef => ({
     id: 'sq',
     members: [{ position: { x, y: 500 }, facing: Math.PI }],
@@ -67,7 +67,7 @@ describe('near misses and covering fire ([D146])', () => {
     let firedBack = false;
     for (let i = 0; i < 150; i++) {
       const ev = run(w, 1, { [me]: idle() });
-      // (PHASE20) The guessed spot is off by a bearing error; roughly toward the shooter.
+      // The guessed spot is off by a bearing error; roughly toward the shooter.
       if (e.ai!.lastSeen && e.ai!.lastSeen.x < 400) alerted = true;
       if (ev.some((x) => x.kind === 'shotFired' && x.by === 'E1')) firedBack = true;
     }
@@ -76,7 +76,7 @@ describe('near misses and covering fire ([D146])', () => {
   });
 });
 
-describe('where a bullet stops ([D146])', () => {
+describe('where a bullet stops', () => {
   it('a bullet that hits a wall stops on the near face, not behind it', () => {
     const w = createWorld(arena({ walls: [{ x: 400, y: 300, w: 60, h: 400 }] }), T);
     const me = soldierAt(w, { x: 100, y: 500 });

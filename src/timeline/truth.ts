@@ -13,7 +13,7 @@ import type { Tick } from '../sim/core/time';
 import { paintSpan } from './spans';
 
 /**
- * Folds one observation into the timeline truth ([D2] latest attempt wins, [D3] only simulated
+ * Folds one observation into the timeline truth (latest attempt wins, only simulated
  * time changes). Pure: returns new lanes plus the lanes whose endpoint changed.
  *
  * `soldiers` must include every recorded soldier (with the latest live segment already appended),
@@ -122,7 +122,7 @@ function applyFate(
           ? { kind: 'complete', tick: to }
           : { kind: 'open', tick: to, ...(fate.hp !== undefined ? { hp: fate.hp } : {}) };
       } else if (contradicts(lane.end, obs.toTick)) {
-        // Prior truth said this soldier was gone by now; what happens next is unknown ([D23]).
+        // Prior truth said this soldier was gone by now; what happens next is unknown.
         spans = paintSpan(spans, wTo + 1, to, 'unresolved', a);
         end = { kind: 'unresolved' };
       } else {

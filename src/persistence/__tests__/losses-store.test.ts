@@ -13,7 +13,7 @@ const LOSSES: LossTruth = {
   points: [{ pointId: 'cp-forward', tick: 3000, observedInAttempt: 2 }],
 };
 
-describe('loss truth persistence (PHASE11)', () => {
+describe('loss truth persistence', () => {
   it('round-trips a mission with loss truth', async () => {
     const store = new MemoryStore();
     const state = { ...syntheticMission(3, 300), missionId: 'mission-03', lossTruth: LOSSES };

@@ -1,7 +1,6 @@
 /**
- * The HQ overview ([D255]): `/` with nothing else asked for. No Phaser. The title over a board of
- * the base's real maps (basic training, Mission Command, Records, the R&D Lab, the firing range,
- * [D256]), drawn like
+ * The HQ overview: `/` with nothing else asked for. No Phaser. The title over a board of
+ * the base's real maps (basic training, Mission Command, Records, the R&D Lab, the firing range), drawn like
  * the campaign map. Clicking an area shows what it is; its button flies into the area's own map
  * with the campaign's camera flight (`CampaignFlight`) and the page takes over in place. Leaving
  * it ("← HQ") flies back out.
@@ -58,7 +57,7 @@ function store(): Storage | null {
   }
 }
 
-/** (PHASE18) The very first visit goes straight to basic training. */
+/** The very first visit goes straight to basic training. */
 function firstVisit(): boolean {
   const s = store();
   if (!s) return false;
@@ -124,7 +123,7 @@ export function startHqOverview(host: HTMLElement): void {
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', str('hq.tagline'));
   const terrain = el('canvas');
-  // [D257] The logo above the board, its own thing (a placeholder plate until the real one).
+  // The logo above the board, its own thing (a placeholder plate until the real one).
   const title = el('header', 'logo');
   const logo = el('img');
   logo.src = assetUrl('hq_logo');

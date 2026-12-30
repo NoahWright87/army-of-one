@@ -1,4 +1,4 @@
-/** ([D256]) A squad's `fireZone`: ground its machine guns keep under fire. */
+/** A squad's `fireZone`: ground its machine guns keep under fire. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { meters } from '../../content/units';
@@ -60,7 +60,7 @@ describe('fire zones', () => {
     expect(watch('gunner', far).hash).toBe(seen.hash);
   });
 
-  it('a heavy one shoots at whoever it sees, and sprays round where it lost them ([D300])', () => {
+  it('a heavy one shoots at whoever it sees, and sprays round where it lost them', () => {
     const m = map('gunner');
     m.squads![0]!.heavyGuns = true;
     m.walls = [{ x: 200, y: 1600, w: 500, h: 40 }];
@@ -87,7 +87,7 @@ describe('fire zones', () => {
     expect(Math.max(...lost)).toBeLessThan(0.2); // still round the old spot
   });
 
-  it('mortars do not shell at random: someone on their side has to see you ([D300])', () => {
+  it('mortars do not shell at random: someone on their side has to see you', () => {
     expect(watch('mortar', far).fired).toBe(0);
     const spotted = (spotter: boolean) => {
       const m = map('mortar');

@@ -1,5 +1,5 @@
 /**
- * Asset manifest ([D21]). Every image and sound the game uses has exactly one entry here.
+ * Asset manifest. Every image and sound the game uses has exactly one entry here.
  * Code refers to assets by KEY only; URLs are resolved in `src/render/assets/`.
  *
  * To replace a placeholder: drop the real file into `assets/` (any sub-folder), point `file` at
@@ -213,7 +213,7 @@ const propImages = Object.fromEntries(
   }),
 ) as { [K in PropKey as `prop_${K}`]: ImageAssetDef };
 
-/** [D257] HQ NPCs: a labelled circle each until the real soldiers are drawn. */
+/** HQ NPCs: a labelled circle each until the real soldiers are drawn. */
 export const NPC_PIXELS = 64;
 const npcImages = Object.fromEntries(
   NPC_KEYS.map((k) => {
@@ -286,7 +286,7 @@ export const IMAGE_ASSETS = {
     'gunboat',
     528,
     150,
-    'German gunboat on the canal, its crew drawn on top ([D295]).',
+    'German gunboat on the canal, its crew drawn on top.',
     `${TOPDOWN}. Small armed German river patrol boat of 1944 seen from straight above, bow to the right: narrow grey steel hull, pointed bow, blunt stern, raised armored sides round an open flat deck, a small engine hatch near the stern, nobody aboard, no guns, no flag and no markings. 528×150, transparent.`,
     300,
   ),
@@ -294,7 +294,7 @@ export const IMAGE_ASSETS = {
     'arrival_glider',
     300,
     380,
-    'Assault glider that brings a platoon in and stays where it lands ([D271]).',
+    'Assault glider that brings a platoon in and stays where it lands.',
     `${TOPDOWN}. Airspeed Horsa glider seen from straight above, nose to the right: long round plywood fuselage, very wide straight wings, tailplane, olive and dark earth paint with black and white invasion stripes, a little battered from landing. 300×380, transparent.`,
     300,
   ),
@@ -450,7 +450,7 @@ export const IMAGE_ASSETS = {
     'soldier_enemy',
     64,
     64,
-    '(07-d) An enemy soldier: the same soldier, on the other team, driven by AI ([D44]).',
+    'An enemy soldier: the same soldier, on the other team, driven by AI.',
     `${TOPDOWN}. Same soldier silhouette as soldier_live, ${SOLDIER_FRAME}, in hostile red/maroon ` +
       'uniform with a dark helmet; must read as "enemy" instantly next to blue-grey echoes.',
     44,
@@ -477,7 +477,7 @@ export const IMAGE_ASSETS = {
     'soldier_shield_ring',
     96,
     96,
-    'Lead-in invulnerability ([D5]): the soldier cannot die during the countdown.',
+    'Lead-in invulnerability: the soldier cannot die during the countdown.',
     'Glowing cyan energy ring, 96×96, transparent center, ring about 64 px across. Overlaid on a ' +
       'soldier; rotates slowly.',
     64,
@@ -659,7 +659,7 @@ export const IMAGE_ASSETS = {
     'objective',
     96,
     96,
-    'The mission objective to destroy ([D17]).',
+    'The mission objective to destroy.',
     `${TOPDOWN}. Enemy bunker / fuel depot, 96×96, with an unmistakable target marking.`,
     80,
   ),
@@ -675,7 +675,7 @@ export const IMAGE_ASSETS = {
     'capture_base',
     128,
     128,
-    'A capture point on the ground (05-a); the game draws the radius and progress ring on top.',
+    'A capture point on the ground; the game draws the radius and progress ring on top.',
     `${TOPDOWN}. Round concrete pad with painted chevrons and a socket for a flag pole, 128×128, transparent outside the pad.`,
   ),
   flag_pole: img(
@@ -764,7 +764,7 @@ export const IMAGE_ASSETS = {
     'A stencilled military warning plate on a post.',
     `${TOPDOWN}. An olive-drab riveted metal plate on a post, 64×64, transparent background.`,
   ),
-  // (PHASE18) Basic training.
+  // Basic training.
   target_dummy: img(
     'target_dummy',
     64,
@@ -788,7 +788,7 @@ export const IMAGE_ASSETS = {
     `${TOPDOWN}. A burly drill sergeant seen from above: campaign hat (wide brim), olive ` +
       'uniform, 64×64, transparent background, readable at 30 px.',
   ),
-  // (PHASE18) HQ signposts: things you walk up to in the hub.
+  // HQ signposts: things you walk up to in the hub.
   sign_map_table: img(
     'sign_map_table',
     256,
@@ -811,7 +811,7 @@ export const IMAGE_ASSETS = {
     'A trophy case in the HQ: read it to see your records.',
     `${TOPDOWN}. A glass trophy case with medals and cups, 64×64, transparent background.`,
   ),
-  // [D256] HQ stations (`src/content/hq-stations.ts`). Placeholders are plain boxes.
+  // HQ stations (`src/content/hq-stations.ts`). Placeholders are plain boxes.
   campaign_table: img(
     'campaign_table',
     192,

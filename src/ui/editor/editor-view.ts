@@ -1,5 +1,5 @@
 /**
- * The map editor ([D88]): blocks (stitched into random levels) and scenarios (whole maps,
+ * The map editor: blocks (stitched into random levels) and scenarios (whole maps,
  * played as is) in one screen. Works with a mouse or a finger: tools sit in layer tabs
  * (Ground, Build, Props, Weather, Logic, Enemies, File) beside the map on a wide screen and
  * under it on a phone. The map pans and zooms; each layer edits only its own things, the rest
@@ -103,7 +103,7 @@ import {
 import { ScenarioGroundCache, grown, union, type CellBounds } from './scenario-ground-cache';
 import { coverTiles, terrainTiles, tileStamp, wallTile } from './scenario-tiles';
 
-/** (PHASE13) Where the open draft stands against My blocks. */
+/** Where the open draft stands against My blocks. */
 export type SaveState = 'saved' | 'dirty' | 'new' | 'official';
 
 export interface EditorActions {
@@ -111,7 +111,7 @@ export interface EditorActions {
   newScenario(): void;
   /** Opens the HQ or basic training floor plan as a new scenario. */
   openTemplate(template: ScenarioTemplate): void;
-  /** (2026-12, [D209]) Opens one of the arena's built-in layouts as a new arena map. */
+  /** Opens one of the arena's built-in layouts as a new arena map. */
   openArenaTemplate(terrain: ArenaTerrain): void;
   download(): void;
   copy(): Promise<boolean>;
@@ -120,20 +120,20 @@ export interface EditorActions {
   play(): void;
   /** Back to the game's main menu. */
   exit(): void;
-  /** (13-b) The library: official blocks, the player's own, which is open. */
+  /** The library: official blocks, the player's own, which is open. */
   library(): {
     official: readonly BlockDef[];
     custom: readonly BlockDef[];
     /** Where the open draft came from. */
     current: { kind: 'new' | 'official' | 'mine'; id: string };
   };
-  /** (PHASE13) Is the draft saved, changed, new, or an untouched official block? */
+  /** Is the draft saved, changed, new, or an untouched official block? */
   saveState(): SaveState;
   /** Save the draft into My blocks. */
   save(): void;
   /**
-   * (PHASE13) How many blocks (in any orientation) could sit against each side of the draft
-   * ([D101]): official ones plus your saved ones.
+   * How many blocks (in any orientation) could sit against each side of the draft
+   *: official ones plus your saved ones.
    */
   edgeFits(block: BlockDef): Record<Side, number>;
   /** Open one of the player's blocks; an official one opens as a copy. */
@@ -141,7 +141,7 @@ export interface EditorActions {
   deleteBlock(id: string): void;
   /** Play a generated level stitched from the official + the player's blocks. */
   playLevel(): void;
-  /** (PHASE13) The block connection graph ([D104]). */
+  /** The block connection graph. */
   openGraph(): void;
   /** The budget slider moved (saved for Play). */
   budgetChanged(budget: number | null): void;
@@ -266,7 +266,7 @@ type Tab = (typeof TABS)[number];
 type Layer = Exclude<Tab, 'file'>;
 
 /** Tools: `draw` drags out a rect thing (`drawKind`), `place` taps down a point thing. */
-/** (PHASE25) Colours of the ways in, in the editor. */
+/** Colours of the ways in, in the editor. */
 const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
   parachute: '#e9f1ff',
   run: '#ffe28a',
@@ -445,7 +445,7 @@ export class EditorView {
   private brushSize = 1;
   private hoverCell: Vec2 | null = null;
   private stroke: Gesture | null = null;
-  /** (PHASE25) The entrance whose entry line the line tool is drawing. */
+  /** The entrance whose entry line the line tool is drawing. */
   private lineFor: string | null = null;
   private zoom = 1;
   private pan = { x: 0, y: 0 };
@@ -606,7 +606,7 @@ export class EditorView {
     }
     panel('terrain').append(brushes, paint, eraser());
 
-    // ([D314]) Height: how high each tile is, highest first.
+    // Height: how high each tile is, highest first.
     const levels = el('div', 'row palette');
     for (const letter of [...HEIGHT_LETTERS].reverse()) {
       const steps = letterSteps(letter);
@@ -687,7 +687,7 @@ export class EditorView {
       );
       propGrid.append(button);
     }
-    // [D256] HQ stations: furniture you use in the HQ areas.
+    // HQ stations: furniture you use in the HQ areas.
     const stationGrid = el('div', 'prop-grid');
     for (const st of STATIONS) {
       const button = this.button(st.labelKey, () => {
@@ -704,7 +704,7 @@ export class EditorView {
       );
       stationGrid.append(button);
     }
-    // [D257] People who make the HQ feel lived in, and named furniture at its real size.
+    // People who make the HQ feel lived in, and named furniture at its real size.
     const tile = (image: ImageKey, text: string, pick: () => void, on: () => boolean) => {
       const button = el('button', 'prop-tile');
       button.type = 'button';
@@ -781,7 +781,7 @@ export class EditorView {
 
     // Logic: where you start, what you capture, what opens gates.
     const logic = el('div', 'row');
-    // (PHASE25, [D210]) Objectives are retired: capture points make spawns.
+    // Objectives are retired: capture points make spawns.
     for (const kind of ['entrance', 'spawn', 'capture', 'lever'] as const) {
       const b = this.placeButton(kind);
       if (kind === 'spawn') this.onlyFor.set(b, 'scenario');
@@ -912,7 +912,7 @@ export class EditorView {
     }
     if (it.kind === 'rally') box.append(this.squadPicker(it));
     if (it.kind === 'capture') {
-      // A squad may hold this point (it retakes it, [D45]).
+      // A squad may hold this point (it retakes it).
       box.append(
         field(
           str('editor.prop.heldBy'),
@@ -1282,7 +1282,7 @@ export class EditorView {
   }
 
   /**
-   * (PHASE25, [D210]) How reinforcements come in through an entrance: the type, the width (drop
+   * How reinforcements come in through an entrance: the type, the width (drop
    * circle radius or lane width, in tiles), the gaps, and the entry line (tap its far end, then
    * any bends, toward the entrance; it may run off the block: that's the map's edge).
    */
@@ -1352,7 +1352,7 @@ export class EditorView {
     return box;
   }
 
-  /** A rally point's squad ([Q54]): which squad it belongs to. */
+  /** A rally point's squad: which squad it belongs to. */
   private squadPicker(it: Extract<BlockItem, { kind: 'rally' }>): HTMLElement {
     const m = this.model;
     const NEW = '\u0000new';
@@ -1432,7 +1432,7 @@ export class EditorView {
   }
 
   /**
-   * (PHASE13) The squads ([Q54]): rosters, and which one new rally points join. Units spawn at a
+   * The squads: rosters, and which one new rally points join. Units spawn at a
    * random rally point of their squad and roam between them.
    */
   private renderSquads(box: HTMLElement): void {
@@ -1643,13 +1643,13 @@ export class EditorView {
     else box.append(this.blockSize());
 
     if (!scenario) {
-      // (PHASE13) Edges are the outer row of tiles; they join any block whose touching tiles
-      // match, give or take one place ([D101]). Presets paint a standard edge.
+      // Edges are the outer row of tiles; they join any block whose touching tiles
+      // match, give or take one place. Presets paint a standard edge.
       const oneSlot = m.cols === m.rows && EDGE_PRESETS.every((p) => p.profile.length === m.cols);
       box.append(el('h2', '', str('editor.edges')));
       box.append(el('div', 'hint', str('editor.edgesHint')));
       if (!oneSlot && m.cols % BLOCK_CELLS === 0 && m.rows % BLOCK_CELLS === 0) {
-        // (PHASE22) A big block's sides are matched 15 tiles at a time: the tightest piece shows.
+        // A big block's sides are matched 15 tiles at a time: the tightest piece shows.
         const fits = this.fits();
         const edges = el('div', 'row');
         for (const side of SIDES) {
@@ -1776,7 +1776,7 @@ export class EditorView {
 
   /**
    * A block: a whole number of level slots (BLOCK_CELLS tiles each way), never a tile count
-   * ([D164]). 1 to MAX_SLOTS each way.
+   *. 1 to MAX_SLOTS each way.
    */
   private blockSize(): HTMLElement {
     const m = this.model;
@@ -1825,7 +1825,7 @@ export class EditorView {
   }
 
   /**
-   * (13-b) The budget slider ([D85]): drag to see what an enemy budget buys. Far right =
+   * The budget slider: drag to see what an enemy budget buys. Far right =
    * everything. Updates the canvas and its own label in place (no panel rebuild mid-drag).
    */
   private budgetPanel(): HTMLElement {
@@ -1867,7 +1867,7 @@ export class EditorView {
     return box;
   }
 
-  /** (13-b) The library: the player's blocks and scenarios, and the official blocks. */
+  /** The library: the player's blocks and scenarios, and the official blocks. */
   private openLibrary(): void {
     const overlay = el('div', 'aoo-lib');
     const close = () => {
@@ -1972,7 +1972,7 @@ export class EditorView {
     document.body.append(overlay);
   }
 
-  /** (PHASE13) "You have unsaved changes": Save / Don't save / Cancel. */
+  /** "You have unsaved changes": Save / Don't save / Cancel. */
   askUnsaved(name: string): Promise<'save' | 'discard' | 'cancel'> {
     return new Promise((resolve) => {
       const overlay = el('div', 'aoo-ask');
@@ -2292,7 +2292,7 @@ export class EditorView {
     const p = this.point(event);
     const world = this.world;
     if (this.tool === 'line') {
-      // (PHASE25) Each tap adds a point to the entrance's entry line (it may be off the block).
+      // Each tap adds a point to the entrance's entry line (it may be off the block).
       const ent = this.lineFor ? m.item(this.lineFor) : undefined;
       if (ent?.kind === 'cue') {
         m.updateItem(ent.id, { stand: [snap(p.x), snap(p.y)] } as Partial<BlockItem>);
@@ -2302,7 +2302,7 @@ export class EditorView {
         return;
       }
       if (ent?.kind === 'npc') {
-        // [D257] One tap: where they go, or what they shoot at.
+        // One tap: where they go, or what they shoot at.
         m.updateItem(ent.id, {
           to: [Math.round(p.x * 4) / 4, Math.round(p.y * 4) / 4],
         } as Partial<BlockItem>);
@@ -2539,7 +2539,7 @@ export class EditorView {
 
   // ---------------------------------------------------------------- drawing
 
-  /** ([D314]) High tiles pale, low ones dark, as in the game, and the cliffs' edges. */
+  /** High tiles pale, low ones dark, as in the game, and the cliffs' edges. */
   private drawHeights(grid: HeightGrid, view: TileView, size: number): void {
     const { ctx } = this;
     for (let r = view.top; r < view.bottom; r++)
@@ -2842,7 +2842,7 @@ export class EditorView {
       ctx.stroke();
     }
     if (!scenario && (cols > BLOCK_CELLS || rows > BLOCK_CELLS)) {
-      // (PHASE22) A big block's level slots.
+      // A big block's level slots.
       ctx.beginPath();
       for (let col = BLOCK_CELLS; col < cols; col += BLOCK_CELLS) {
         ctx.moveTo(col, 0);
@@ -2863,7 +2863,7 @@ export class EditorView {
       ctx.fillStyle = '#10141cb8';
       ctx.fillRect(0, 0, world.x, world.y);
     }
-    // (13-b) Things the budget doesn't buy stay visible (and clickable), faded.
+    // Things the budget doesn't buy stay visible (and clickable), faded.
     const spawned = scenario ? null : m.spend().spawned;
     // A cue's line to Sarge and an entrance's way in reach past their own place: always drawn.
     const offScreen = (it: BlockItem) =>
@@ -3199,7 +3199,7 @@ export class EditorView {
     ctx.restore();
   }
 
-  /** [D257] An NPC: who it is, and where it goes (or aims). */
+  /** An NPC: who it is, and where it goes (or aims). */
   private npcSettings(it: Extract<BlockItem, { kind: 'npc' }>): HTMLElement {
     const m = this.model;
     const box = el('div');
@@ -3234,7 +3234,7 @@ export class EditorView {
     return box;
   }
 
-  /** (PHASE25) An entrance's way in, in cells: its line and its circle or lane. */
+  /** An entrance's way in, in cells: its line and its circle or lane. */
   private drawEntranceArrival(
     it: Extract<BlockItem, { kind: 'entrance' | 'spawn' }>,
     selected: boolean,
@@ -3294,7 +3294,7 @@ export class EditorView {
     ctx.lineWidth = 2 * px;
     switch (it.kind) {
       case 'entrance': {
-        // (PHASE25) Its way in: the entry line and the drop circle or lane width.
+        // Its way in: the entry line and the drop circle or lane width.
         if (it.arrival || selected) this.drawEntranceArrival(it, selected);
         // An arrow pointing into the block from the edge it's at.
         const side = nearestSide(this.model.block, it.at);
@@ -3366,7 +3366,7 @@ export class EditorView {
         break;
       }
       case 'rally':
-        // A rally point: a diamond in its squad's colour ([Q54]).
+        // A rally point: a diamond in its squad's colour.
         ctx.fillStyle = groupColor(it.group);
         ctx.beginPath();
         ctx.moveTo(x, y - r);
@@ -3523,7 +3523,7 @@ function checkbox(label: string, on: boolean, onChange: (v: boolean) => void): H
   return l;
 }
 
-/** (2026-12, [D209]) The tag naming a document's type. */
+/** The tag naming a document's type. */
 function docTag(
   b: BlockDef,
 ): 'editor.type.arenaTag' | 'editor.type.scenarioTag' | 'editor.type.blockTag' {

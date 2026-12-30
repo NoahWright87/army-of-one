@@ -1,4 +1,4 @@
-/** (PHASE12-b) Breakable cover ([Q40]) through the unified armor ([D70]). */
+/** Breakable cover through the unified armor. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { castRay } from '../combat/shots';

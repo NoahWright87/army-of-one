@@ -1,4 +1,4 @@
-/** "Hold until relieved" ([D296]): the clock at Pegasus Bridge, the help, and the retreat. */
+/** "Hold until relieved": the clock at Pegasus Bridge, the help, and the retreat. */
 import { describe, expect, it } from 'vitest';
 import { MISSION_PEGASUS as MAP, PEGASUS } from '../../content/maps/pegasus';
 import { hasString } from '../../content/strings';

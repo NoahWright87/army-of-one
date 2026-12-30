@@ -24,29 +24,29 @@ export interface SpawnPointDef {
   /** Initial facing in radians. */
   facing: number;
   /**
-   * 'initial' points open at tick 0 ([D8]). (05-a) 'capture' points belong to a capture point
-   * (`capturePointId`) and are open only while that point is ours ([D8], [D26]).
+   * 'initial' points open at tick 0. 'capture' points belong to a capture point
+   * (`capturePointId`) and are open only while that point is ours.
    */
   kind: 'initial' | 'capture';
-  /** (05-a) kind 'capture' only: the capture point that opens this spawn point. */
+  /** Kind 'capture' only: the capture point that opens this spawn point. */
   capturePointId?: string;
   /** Enemy entrances omit player deployment markers. */
   team?: 'enemy';
   /** Authored transport route. Its final waypoint is the vehicle's drop-off. */
   transport?: { kind: 'truck' | 'boat'; path: Vec2[]; gateId?: string };
   /**
-   * (PHASE25, [D210]) How reinforcements arrive here. Absent: `transport` if set (road for a
+   * How reinforcements arrive here. Absent: `transport` if set (road for a
    * truck, beach for a boat), else a parachute drop. See `arrivalOf`.
    */
   arrival?: SpawnArrival;
 }
 
-/** (PHASE25, [D210]) The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat);
- * ([D271]) glider: many seats, foot soldiers only, and it stays where it slides to a stop.
+/** The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat);
+ * glider: many seats, foot soldiers only, and it stays where it slides to a stop.
  */
 export type ArrivalKind = 'parachute' | 'run' | 'road' | 'beach' | 'glider';
 
-/** (PHASE25) An entrance's arrival settings. Times in seconds, lengths in world units. */
+/** An entrance's arrival settings. Times in seconds, lengths in world units. */
 export interface SpawnArrival {
   kind: ArrivalKind;
   /**
@@ -60,19 +60,19 @@ export interface SpawnArrival {
   width?: number;
   /** Gap between new soldiers for parachutes and run-ins. Absent: `tuning.spawn.intervalSeconds`. */
   intervalSeconds?: number;
-  /** ([D270]) No vehicles come this way. */
+  /** No vehicles come this way. */
   onFoot?: true;
-  /** [D211] Gap between rides (trucks, boats, vehicles driving in). */
+  /** Gap between rides (trucks, boats, vehicles driving in). */
   vehicleGapSeconds?: number;
-  /** [D211] Gap between soldiers getting off one ride. */
+  /** Gap between soldiers getting off one ride. */
   disembarkSeconds?: number;
 }
 
-/** (05-a) Capture stages ([D11]): lower the enemy flag → neutral; raise ours → ours. */
+/** Capture stages: lower the enemy flag → neutral; raise ours → ours. */
 export type CaptureStage = 'enemy' | 'neutral' | 'ours';
 
 /**
- * (05-a) A Battlefield 2-style capture point ([D10]–[D12]). Stats come from `tuning.capture`.
+ * A Battlefield 2-style capture point. Stats come from `tuning.capture`.
  * A spawn point of kind 'capture' with `capturePointId` = this id makes it a forward spawn.
  */
 export interface CapturePointDef {
@@ -85,25 +85,25 @@ export interface CapturePointDef {
   /** Overrides `tuning.capture.radius`. */
   radius?: number;
   /** Default 'enemy'. */
-  initialStage?: CaptureStage; // (PHASE17) 'ours': an entry you hold ([D139])
+  initialStage?: CaptureStage; // 'ours': an entry you hold
   /**
-   * Flag objective ([D17]): this point reaching 'ours' is a mission objective. The mission
+   * Flag objective: this point reaching 'ours' is a mission objective. The mission
    * completes once every objective (destroy targets and flag points) is done.
    */
   objective?: boolean;
   /**
-   * (PHASE16) Objective flags with the same group count together: the mission needs
-   * `map.objectiveGroups[group]` of them, not all ([D129]). Absent = this flag is needed.
+   * Objective flags with the same group count together: the mission needs
+   * `map.objectiveGroups[group]` of them, not all. Absent = this flag is needed.
    */
   group?: string;
   /**
-   * (PHASE11) Extra income per second of battle time while this point is ours ([D51]).
+   * Extra income per second of battle time while this point is ours.
    * Default `tuning.economy.captureIncomePerSecond`.
    */
   income?: number;
 }
 
-/** A fixed gun emplacement ([D15]). Stats come from `tuning.turret`. */
+/** A fixed gun emplacement. Stats come from `tuning.turret`. */
 export interface TurretDef {
   id: string;
   position: Vec2;
@@ -111,7 +111,7 @@ export interface TurretDef {
   facing: number;
 }
 
-/** A proximity mine ([D15]). Stats come from `tuning.mine`. */
+/** A proximity mine. Stats come from `tuning.mine`. */
 export interface MineDef {
   id: string;
   position: Vec2;
@@ -120,7 +120,7 @@ export interface MineDef {
 }
 
 /**
- * A frogger-style traffic lane ([D15]). Vehicles spawn at `from` on a fixed schedule from tick 0,
+ * A frogger-style traffic lane. Vehicles spawn at `from` on a fixed schedule from tick 0,
  * drive to `to` at constant speed, and are removed past `to`. Lanes must be axis-aligned
  * (from/to share x or y). Put the ends off-map or inside walls so vehicles appear/vanish unseen.
  */
@@ -136,7 +136,7 @@ export interface TrafficLaneDef {
   offsetSeconds?: number;
 }
 
-/** A gate ([D16]): blocks movement and shots while closed. Toggled by a lever. */
+/** A gate: blocks movement and shots while closed. Toggled by a lever. */
 export interface GateDef {
   id: string;
   rect: Rect;
@@ -144,7 +144,7 @@ export interface GateDef {
 }
 
 /**
- * A bridge over water/chasm ([D16]). The author leaves a gap in `water` exactly where `rect` is;
+ * A bridge over water/chasm. The author leaves a gap in `water` exactly where `rect` is;
  * the bridge rect itself is walkable only while the bridge is down.
  * - 'draw': raised/lowered by a lever; takes `tuning.bridge.raiseSeconds`.
  * - 'destructible': starts down; shooting its `charge` blows it up for good.
@@ -168,7 +168,7 @@ export interface LeverDef {
   targetId: string;
 }
 
-/** Destructible mission target ([D17]). */
+/** Destructible mission target. */
 export interface ObjectiveDef {
   id: string;
   position: Vec2;
@@ -176,11 +176,11 @@ export interface ObjectiveDef {
   radius?: number;
   /** Overrides `tuning.objective.maxHp`. */
   maxHp?: number;
-  /** ([D255]) Drawn as this prop (a gun to blow up), its front toward `facing` (radians). */
+  /** Drawn as this prop (a gun to blow up), its front toward `facing` (radians). */
   prop?: PropKey;
   facing?: number;
   /**
-   * (PHASE18) A practice target (basic training): shot down like an objective, but never part
+   * A practice target (basic training): shot down like an objective, but never part
    * of winning the mission. Drawn as a target.
    */
   target?: true;
@@ -265,7 +265,7 @@ export type CueMoment =
   | 'empty';
 
 /**
- * (07-c) A piece of partial cover ([D32]): blocks movement like a wall, but only stops a share of
+ * A piece of partial cover: blocks movement like a wall, but only stops a share of
  * shots. `material` picks the numbers from `tuning.cover.materials`; `bullet` / `lobbed` override
  * them (0..1: the share of straight shots / lobbed objects it stops). Solid walls stay in `walls`.
  */
@@ -275,16 +275,16 @@ export interface CoverDef {
   material: CoverMaterial;
   bullet?: number;
   lobbed?: number;
-  /** ([D255]) How much it takes to break it (default: its material's). */
+  /** How much it takes to break it (default: its material's). */
   hp?: number;
   /**
-   * ([D270]) Drums only: an engineer's charge. Breaks what a drum breaks, but there's no burning
+   * Drums only: an engineer's charge. Breaks what a drum breaks, but there's no burning
    * fuel after it and it's easier on whoever stands by (`tuning.fire.drum.chargeDamage`).
    */
   charge?: true;
   /** Restrict firing over this cover and bracing to the protected side. */
   fireOverFrom?: Rect;
-  /** ([D251]) What it is, drawn instead of its material; `facing`: its front, in degrees. */
+  /** What it is, drawn instead of its material; `facing`: its front, in degrees. */
   prop?: PropKey;
   facing?: number;
 }
@@ -303,9 +303,9 @@ export type CoverMaterial =
   | 'window'
   | 'bunkerWindow'
   | 'crate'
-  /** (PHASE26, [D226]) Oil drums: cover until something sets them off. */
+  /** Oil drums: cover until something sets them off. */
   | 'drum'
-  /** ([D251]) Neighborhoods: wooden pickets, tree trunks, household furniture. */
+  /** Neighborhoods: wooden pickets, tree trunks, household furniture. */
   | 'picketFence'
   | 'tree'
   | 'furniture';
@@ -329,48 +329,48 @@ export type Weather =
 export type WeatherKind = Weather['kind'];
 
 /**
- * (07-d) A squad of enemy soldiers ([D44]): same roles and stats as ours, AI-driven. No
+ * A squad of enemy soldiers: same roles and stats as ours, AI-driven. No
  * respawns. `order` is what it does when it isn't fighting; it chases within each member's
  * role leash of its post, falls back to `fallback` when beaten, and retakes `capturePointId`.
  */
 export interface SquadDef {
   id: string;
-  /** `flare` ([D294]): it fires an alarm flare once it spots someone, unless it's killed first. */
+  /** `flare`: it fires an alarm flare once it spots someone, unless it's killed first. */
   members: { role?: RoleId; position: Vec2; facing?: number; flare?: true }[];
   /**
-   * ([D272]) `advance`: along the route once, fighting on the way, then it guards the end. It never
+   * `advance`: along the route once, fighting on the way, then it guards the end. It never
    * sleeps on the march, so it comes whoever is near. Keep waypoints under 1000 units apart.
    */
   order: { kind: 'guard' } | { kind: 'patrol'; route: Vec2[] } | { kind: 'advance'; route: Vec2[] };
   /**
-   * ([D272]) Not on the map at first: it appears when a trigger calls it (`MapTrigger.reinforce`).
+   * Not on the map at first: it appears when a trigger calls it (`MapTrigger.reinforce`).
    */
   reserve?: true;
-  /** ([D272]) Every member must die for the mission to be won (icons on the HUD once it's here). */
+  /** Every member must die for the mission to be won (icons on the HUD once it's here). */
   objective?: true;
   /** Retreat / regroup point (default: where the squad starts). */
   fallback?: Vec2;
   /** Hold (and retake) this capture point. */
   capturePointId?: string;
-  /** (PHASE17) The arena ([D142]): a squad on our side (default: the enemy's). */
+  /** The arena: a squad on our side (default: the enemy's). */
   team?: 'player';
-  /** (PHASE17) AI skill on top of `tuning.ai` (the arena's HUMAN / CPU presets). */
+  /** AI skill on top of `tuning.ai` (the arena's HUMAN / CPU presets). */
   skill?: Partial<Tuning['ai']>;
   /** Arena squad uses the player autopilot's tactical policy. */
   autopilot?: boolean;
-  /** (PHASE18) Members never move from their posts: they turn, aim and fire (a gun nest). */
+  /** Members never move from their posts: they turn, aim and fire (a gun nest). */
   hold?: true;
-  /** Its Riflemen never carry a frag grenade (else some do, [D241]). */
+  /** Its Riflemen never carry a frag grenade (else some do). */
   noGrenades?: true;
   /**
-   * ([D256]) Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
+   * Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
    * to shoot at, its Machine Gunners sweep it. Someone in sight comes first.
    */
   fireZone?: Rect;
-  /** ([D299]) Its Machine Gunners and Mortars have the heavy, fixed kind (`tuning.heavyGuns`). */
+  /** Its Machine Gunners and Mortars have the heavy, fixed kind (`tuning.heavyGuns`). */
   heavyGuns?: true;
   /**
-   * (PHASE13) Rally points ([Q54]): idle members wander between them (each role by its
+   * Rally points: idle members wander between them (each role by its
    * `roam` temperament), retreat to the best of them, and chase within their leash of any.
    */
   rally?: Vec2[];
@@ -393,7 +393,7 @@ export interface LadderDef {
   top: Vec2;
 }
 
-/** ([D295]) A gunboat and the way it takes. */
+/** A gunboat and the way it takes. */
 export interface BoatDef {
   id: string;
   /** Its crew: it comes when they do (`SquadDef.reserve`). They stand on deck as placed at `path[0]`. */
@@ -410,18 +410,18 @@ export interface BoatDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
-  /** [D256] HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
+  /** HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
   stations?: { id: string; station: string; rect: Rect }[];
-  /** [D257] Friendly NPCs (HQ life): drawn only, never simulated. `to` in world units. */
+  /** Friendly NPCs (HQ life): drawn only, never simulated. `to` in world units. */
   npcs?: { id: string; npc: string; at: Vec2; to?: Vec2; facing: number }[];
-  /** ([D251]) Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
+  /** Pictures of props that aren't cover (on solid walls, hedges). Looks only. */
   props?: PropPicture[];
   ladders?: LadderDef[];
   /** Walkable elevated surfaces, with a movement-only barrier at their perimeter. */
   raisedGround?: Rect[];
-  /** ([D304]) High ground you walk up from any side (`elevation.ts`). `height`: world units. */
+  /** High ground you walk up from any side (`elevation.ts`). `height`: world units. */
   hills?: HillDef[];
-  /** ([D311]) Painted heights: slopes and cliffs (`height-map.ts`). */
+  /** Painted heights: slopes and cliffs (`height-map.ts`). */
   heights?: HeightGrid;
   /** A practice range, like the HQ's: every class free, and each deployment starts it afresh. */
   range?: true;
@@ -434,16 +434,16 @@ export interface MapDef {
   /** Impassable for movement, transparent to shots. */
   water: Rect[];
   /**
-   * (PHASE13-d) The edge of the map inside its rectangle ([D109]): ground too far from this
+   * The edge of the map inside its rectangle: ground too far from this
    * level to matter. Blocks movement like water, shots cross it; drawn dark.
    */
   bounds?: Rect[];
   /**
-   * (PHASE13-d) Neighbouring levels' ground near this one ([D113]): walkable, drawn with a light
+   * Neighbouring levels' ground near this one: walkable, drawn with a light
    * haze. Purely visual.
    */
   haze?: Rect[];
-  /** (07-c) Partial cover ([D32]): blocks movement, stops a share of shots. */
+  /** Partial cover: blocks movement, stops a share of shots. */
   cover?: CoverDef[];
   /** Walkable cover. Infantry can stand inside these areas. */
   concealment?: ConcealmentArea[];
@@ -456,7 +456,7 @@ export interface MapDef {
   /** Explicit building footprints. Roofs hide their contents and shelter the ground below. */
   roofs?: Rect[];
   spawnPoints: SpawnPointDef[];
-  // Entities (PHASE02-a). Optional so small test maps can leave them out.
+  // Entities. Optional so small test maps can leave them out.
   turrets?: TurretDef[];
   mines?: MineDef[];
   trafficLanes?: TrafficLaneDef[];
@@ -464,52 +464,52 @@ export interface MapDef {
   bridges?: BridgeDef[];
   levers?: LeverDef[];
   objectives?: ObjectiveDef[];
-  /** (05-a) Capture points ([D10]–[D12]); flag objectives ([D17]). */
+  /** Capture points; flag objectives. */
   capturePoints?: CapturePointDef[];
-  /** (07-d) Enemy soldiers ([D44]). */
+  /** Enemy soldiers. */
   squads?: SquadDef[];
   /**
-   * ([D296]) Ways out for a retreat (`MapTrigger.theyRetreat`), each from the battlefield to where
+   * Ways out for a retreat (`MapTrigger.theyRetreat`), each from the battlefield to where
    * they leave the map. A soldier takes the one ending nearest to where its squad started. Points
    * less than 1000 units apart.
    */
   exits?: Vec2[][];
-  /** ([D295]) Gunboats. */
+  /** Gunboats. */
   boats?: BoatDef[];
   /**
-   * (PHASE13-a) Painted ground ([D87]): rows of ground letters
+   * Painted ground: rows of ground letters
    * (`src/content/ground.ts`), each cell `cellSize` units square, from the map's top-left.
    * Water cells are drawn by `water`, which is what blocks movement.
    */
   ground?: { cellSize: number; rows: string[] };
-  /** (PHASE11) Starting money and base income ([D51]); defaults in `tuning.economy`. */
+  /** Starting money and base income; defaults in `tuning.economy`. */
   economy?: {
     startMoney?: number;
     baseIncomePerSecond?: number;
     /**
-     * (PHASE14) Campaign reserves ([D117]): free spawns per role. The first ones of a role to
+     * Campaign reserves: free spawns per role. The first ones of a role to
      * spawn (by tick) cost nothing.
      */
     reserves?: Partial<Record<RosterKey, number>>;
   };
-  /** (PHASE17) The mission is also won by killing every enemy soldier ([D139]). */
+  /** The mission is also won by killing every enemy soldier. */
   winByKillAll?: boolean;
-  /** (PHASE16) How many objective flags of each group are needed ([D129]); absent = all. */
+  /** How many objective flags of each group are needed; absent = all. */
   objectiveGroups?: Record<string, number>;
   /**
-   * (PHASE17) The dev arena's fight seed ([D142]): salts the AI's and guns' random rolls so
+   * The dev arena's fight seed: salts the AI's and guns' random rolls so
    * repeated fights differ. Absent everywhere else.
    */
   aiSeed?: number;
   /**
-   * (PHASE18) Bump when the layout changes in a way old recordings can't replay on: saves made on
-   * another revision are dropped instead of replayed ([D156]). Absent = 0.
+   * Bump when the layout changes in a way old recordings can't replay on: saves made on
+   * another revision are dropped instead of replayed. Absent = 0.
    */
   rev?: number;
-  /** (PHASE14) Roles open in this mission ([D120]); absent = all. Never read by the sim. */
+  /** Roles open in this mission; absent = all. Never read by the sim. */
   roles?: readonly RoleId[];
   /**
-   * (PHASE18) Mission rules: when something happens (a point captured, targets shot down, a
+   * Mission rules: when something happens (a point captured, targets shot down, a
    * squad wiped out), a gate opens. Checked every tick, so a replayed life that did it does it
    * again.
    */
@@ -521,8 +521,8 @@ export interface MapDef {
 }
 
 /**
- * (PHASE18) "When this happens, open that gate." ([D272]) Or: "that reserve squad arrives."
- * ([D292]) Or: "somebody says something."
+ * "When this happens, open that gate." Or: "that reserve squad arrives."
+ * Or: "somebody says something."
  */
 export interface MapTrigger {
   id: string;
@@ -532,10 +532,10 @@ export interface MapTrigger {
     | { destroyed: readonly string[] }
     /** Every soldier of the squad (or of all these squads) is dead. */
     | { squadDead: string | readonly string[] }
-    /** ([D294]) Someone of this squad has fired an alarm flare. */
+    /** Someone of this squad has fired an alarm flare. */
     | { flare: string };
   openGate?: string;
-  /** ([D272]) The `reserve` squad that arrives. */
+  /** The `reserve` squad that arrives. */
   reinforce?: string;
   /**
    * Happens once the condition has held for this many seconds in all (default at once): lose the
@@ -543,22 +543,22 @@ export interface MapTrigger {
    */
   delaySeconds?: number;
   /**
-   * ([D293]) Not while this capture point is ours: the clock pauses, as if the condition were lost.
+   * Not while this capture point is ours: the clock pauses, as if the condition were lost.
    * An `objective` squad that only such triggers could bring needn't come for the mission to be won.
    */
   unless?: { captured: string };
   /**
-   * ([D296]) The HUD counts `delaySeconds` down from the moment the condition is first met: `key`
+   * The HUD counts `delaySeconds` down from the moment the condition is first met: `key`
    * (strings.ts) says what comes at 0:00, `pausedKey` what to do while the clock stands still.
    * One countdown at a time, in map order.
    */
   countdown?: { key: string; pausedKey: string };
   /**
-   * ([D296]) The other side gives up: no other trigger fires any more, its soldiers leave by
+   * The other side gives up: no other trigger fires any more, its soldiers leave by
    * `MapDef.exits`, and the mission is won when they're all dead or gone.
    */
   theyRetreat?: true;
-  /** ([D292]) A line of words over a thing on the map, never off screen. */
+  /** A line of words over a thing on the map, never off screen. */
   say?: {
     /** strings.ts key (speech markup works). */
     key: string;

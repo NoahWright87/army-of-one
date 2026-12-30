@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D202]) The battlefield heat map: per team, a grid of cells, each with a **danger**
+ * The battlefield heat map: per team, a grid of cells, each with a **danger**
  * (how likely a soldier standing there gets hurt) and an **opportunity** per weapon reach (how
  * well it could hurt the other side from there). Shared by every AI soldier on the team; each
  * picks its spot from it.
@@ -135,7 +135,7 @@ export function reachClass(s: SoldierState): ReachClass {
 
 /**
  * Where a slow gun points and half its arc (radians), or null: free aim. Not a prone Sniper's rifle:
- * nobody can tell where that points, so nobody steps out of its line ([D305]).
+ * nobody can tell where that points, so nobody steps out of its line.
  */
 export function slowGun(world: World, o: SoldierState): { aim: number; half: number } | null {
   const arc = (world.tuning.stance.arc.degrees * Math.PI) / 360;
@@ -267,7 +267,7 @@ export function stepField(world: World): void {
     const p = b.shot;
     const full = p.speed ?? 0;
     const v = b.v ?? full;
-    // ([D237]) A silenced bullet worries them less.
+    // A silenced bullet worries them less.
     const dmg = p.damage * (full > 0 ? v / full : 1) * (p.silencer?.danger ?? 1);
     if (dmg <= 0) continue;
     const step = Math.min(b.travelled, v / 60);
@@ -290,7 +290,7 @@ export function stepField(world: World): void {
   }
   // Noises (gunfire, blasts, impacts, footsteps, engines): a patch of danger, wider the louder.
   const st = world.tuning.senses;
-  // ([D305]) Not before the sound has got there.
+  // Not before the sound has got there.
   const perTick = soundUnitsPerTick(world.tuning);
   for (const { sound, tick: made } of world.state.sounds ?? []) {
     const row = st.sounds[sound.kind];
@@ -333,7 +333,7 @@ const teamTunings = new WeakMap<
   { base: FieldTuning; teams: Partial<Record<SoldierTeam, FieldTuning>> }
 >();
 
-/** (2026-12) The squads' skill changed mid-fight (the arena's Tuning tab): read it afresh. */
+/** The squads' skill changed mid-fight (the arena's Tuning tab): read it afresh. */
 export function forgetTeamTuning(world: World): void {
   teamTunings.delete(world);
 }
@@ -383,7 +383,7 @@ function disc(
 }
 
 /**
- * (2026-12) A friend: its role's aura into its own side's map, danger (a crowd is a target) and
+ * A friend: its role's aura into its own side's map, danger (a crowd is a target) and
  * opportunity ("it's got my back").
  */
 function friendly(
@@ -509,7 +509,7 @@ function emit(
         }
       }
       if (blocked) continue;
-      // Cover by the cell: what it stops facing `e` (it braces there, [D208]); by `e`, shields
+      // Cover by the cell: what it stops facing `e` (it braces there); by `e`, shields
       // `e`; between, both.
       let keepHere = 1;
       let shieldMe = 1;
@@ -621,7 +621,7 @@ interface View extends Field {
   team: TeamHeat;
   /** Where the team's spotted foes are, this tick (undefined: not worked out yet). */
   threat?: Vec2 | null;
-  /** (2026-12, [D208]) How hidden each cell is (`concealAt`), stamped tick + 1 when worked out. */
+  /** How hidden each cell is (`concealAt`), stamped tick + 1 when worked out. */
   hid: Float32Array;
   hidTick: Float64Array;
 }
@@ -682,7 +682,7 @@ function ensure(field: Field, i: number): void {
   const tick = f.tick;
   const both = (j: number, keep: number) =>
     valueAt(team.world, i, j, tick, keep) + valueAt(team.shared, i, j, tick, keep);
-  // (2026-12, [D208]) What hides here scales what is here (mines aside: they see nobody).
+  // What hides here scales what is here (mines aside: they see nobody).
   const h = concealAt(f, i, p);
   const dk = Math.max(0, 1 + ft.dangerPerConcealment * h);
   const ok = Math.max(0, 1 + ft.opportunityPerConcealment * h);
@@ -693,7 +693,7 @@ function ensure(field: Field, i: number): void {
 }
 
 /**
- * (2026-12, [D208]) How hidden a soldier at cell `i` (`p`) of `f` is this tick: 1 − its
+ * How hidden a soldier at cell `i` (`p`) of `f` is this tick: 1 − its
  * visibility from the place (`placeVisibility`) and from mist, fog and rain over
  * `field.concealMeters` toward the team's threat (no threat: the mean of four ways). Negative on
  * raised ground. Worked out once per cell per tick.
@@ -734,7 +734,7 @@ function concealAt(f: View, i: number, p: Vec2): number {
 }
 
 /**
- * (2026-12) The share of bullets the best cover beside `p` stops that it could fire over (0:
+ * The share of bullets the best cover beside `p` stops that it could fire over (0:
  * none): with `toward`, only cover between `p` and it (±20°); null: no direction known, none.
  */
 function coverShare(world: World, p: Vec2, toward?: Vec2 | null): number {
@@ -763,7 +763,7 @@ function coverShare(world: World, p: Vec2, toward?: Vec2 | null): number {
 }
 
 /**
- * (2026-12) How good a firing spot `p` is for its cover: (1 + the share of bullets the best cover
+ * How good a firing spot `p` is for its cover: (1 + the share of bullets the best cover
  * it could fire over stops) × (1 + a trench's dodge) − 1. 0: none. With `toward`, only cover
  * between `p` and it (within ±20°) counts; null: no direction known, so no cover counts (a
  * trench's rim still does: it faces every way). Undefined: any direction.
@@ -776,7 +776,7 @@ export function coverWorth(world: World, p: Vec2, toward?: Vec2 | null): number 
 }
 
 /**
- * (2026-12) Where the team's trouble is: the middle of the foes it spotted within
+ * Where the team's trouble is: the middle of the foes it spotted within
  * `field.threatMemorySeconds` (null: none lately).
  */
 export function teamThreat(world: World, side: SoldierTeam): Vec2 | null {
@@ -799,7 +799,7 @@ export function teamThreat(world: World, side: SoldierTeam): Vec2 | null {
 }
 
 /**
- * (2026-12) Out of combat: the best spot for `s` within `field.idleMeters` of `anchor` (its
+ * Out of combat: the best spot for `s` within `field.idleMeters` of `anchor` (its
  * waypoint): cover facing `toward` × `idleCover`, minus danger (its friends' crowding included)
  * × `idleDanger`, minus being close to a squadmate or a spot one is headed for, and a little for
  * straying from the anchor. Null when the field is off or nothing beats staying by `idleGain`
@@ -882,7 +882,7 @@ function mineDanger(world: World, side: SoldierTeam, p: Vec2): number {
 }
 
 /**
- * (2026-12, [D203]) Danger ÷ unit around `p` as the team senses it, without the walkability check
+ * Danger ÷ unit around `p` as the team senses it, without the walkability check
  * (for paths: cheap, read per nav cell). Known mines aren't in it (soldiers step round those).
  */
 export function dangerNear(world: World, side: SoldierTeam, p: Vec2): number {
@@ -896,13 +896,13 @@ export function dangerNear(world: World, side: SoldierTeam, p: Vec2): number {
   const tick = world.state.tick;
   const d = valueAt(team.world, i, 0, tick, kd) + valueAt(team.shared, i, 0, tick, kd);
   if (d <= 0) return 0;
-  // (2026-12, [D208]) Hidden there: less of it, as the field reads it.
+  // Hidden there: less of it, as the field reads it.
   const f = fieldOf(world, side) as View | null;
   const hid = f ? concealAt(f, i, p) : 0;
   return (d * Math.max(0, 1 + ft.dangerPerConcealment * hid)) / ft.unit;
 }
 
-/** (2026-12, [D203]) How brave `s` is right now, in danger ÷ unit (see `field.courage`). */
+/** How brave `s` is right now, in danger ÷ unit (see `field.courage`). */
 export function courageOf(world: World, s: SoldierState): number {
   const ft = sideTuningFor(world, s);
   const hp = s.hp / Math.max(1, fullHp(world.tuning, s));
@@ -921,7 +921,7 @@ export function courageOf(world: World, s: SoldierState): number {
 }
 
 /**
- * (2026-12, [D203]) Something to look into: with no target, the danger-weighted middle of the
+ * Something to look into: with no target, the danger-weighted middle of the
  * cells it senses whose danger is over `field.investigateDanger` (not where its friends are, who
  * write their own; not its own cell), and how hot the hottest is. Null: nothing there.
  */
@@ -1040,7 +1040,7 @@ function sensedFoes(world: World, s: SoldierState): SoldierState[] {
 /** Per soldier: the share of a place's opportunity lost there (0..1). */
 const spoiled = new WeakMap<World, Map<string, (p: Vec2) => number>>();
 
-/** ([D303]) An autopilot finds less opportunity where friends are about to walk. Null: none. */
+/** An autopilot finds less opportunity where friends are about to walk. Null: none. */
 export function spoilOpportunity(
   world: World,
   id: string,
@@ -1055,7 +1055,7 @@ export function spoilOpportunity(
 /** Per soldier: the share of a place's danger that's quiet for now (0..1). */
 const calmed = new WeakMap<World, Map<string, (p: Vec2) => number>>();
 
-/** ([D303]) Danger from guns an autopilot knows are reloading or facing away. Null: none. */
+/** Danger from guns an autopilot knows are reloading or facing away. Null: none. */
 export function calmDanger(world: World, id: string, share: ((p: Vec2) => number) | null): void {
   let of = calmed.get(world);
   if (!of) calmed.set(world, (of = new Map()));
@@ -1086,7 +1086,7 @@ export function bestSpot(
   caution: number,
   /** Look this far (m) instead of `field.searchMeters` (a soldier already shooting: a step). */
   radiusMeters?: number,
-  /** (2026-12, [D203]) Its courage: it won't move to a cell more dangerous than this. */
+  /** Its courage: it won't move to a cell more dangerous than this. */
   courage = Infinity,
   /** Falling back (outnumbered): any spot it moves to must be farther from its foes, as `safe`. */
   fallback = false,

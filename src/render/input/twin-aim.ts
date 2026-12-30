@@ -30,7 +30,7 @@ export interface Screen {
 }
 
 /**
- * ([D260]) Where a stick rests between touches: where the thumb last put it (`left`), or its home
+ * Where a stick rests between touches: where the thumb last put it (`left`), or its home
  * until then; always on screen (the window may have shrunk).
  */
 export function stickRest(side: 'left' | 'right', left: Vec2 | null, screen: Screen): Vec2 {
@@ -51,7 +51,7 @@ function keepInside(p: Vec2, margin: number, { w, h }: Screen): Vec2 {
 }
 
 /**
- * ([D261]) Where the `n` throw buttons go: an arc along the left edge of the aim stick, first one
+ * Where the `n` throw buttons go: an arc along the left edge of the aim stick, first one
  * lowest. The whole arc shifts, if it must, so a thumb on any of them has room to drag a full
  * throw every way before it hits the edge of the screen.
  */
@@ -75,7 +75,7 @@ export function throwArc(stick: Vec2, n: number, screen: Screen): Vec2[] {
   return points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
 }
 
-/** ([D261]) What letting go of a throw button does. */
+/** What letting go of a throw button does. */
 export function throwRelease(
   downMs: number,
   upMs: number,
@@ -126,7 +126,7 @@ export class SprintFireOrder {
 
 /**
  * A throw drag: the button's drag offset (screen px, from where the finger came down) → a world
- * offset from the soldier. ([D261]) `TWIN.throwDragPx` of drag is the whole range, whatever the
+ * offset from the soldier. `TWIN.throwDragPx` of drag is the whole range, whatever the
  * zoom, so a thumb reaches every spot without letting go.
  */
 export function throwOffset(drag: Vec2, maxRange: number): Vec2 {
@@ -143,7 +143,7 @@ export function clampToRange(v: Vec2, max: number): Vec2 {
 /**
  * Tap on a throw button: at the auto-aim target in range, else again along the last throw (so a
  * target that moved away or hid still gets one), else the way the soldier faces, `facingShare`
- * of the range out (owner, [Q74]). Null only without a facing.
+ * of the range out (owner). Null only without a facing.
  */
 export function tapThrowOffset(
   me: Vec2,
@@ -169,7 +169,7 @@ export function throwCooldown(cooldown: number | undefined): number {
 }
 
 /**
- * ([D307]) How far a drag of `px` in one tick moves the scope's reticle, × the px's world size: a
+ * How far a drag of `px` in one tick moves the scope's reticle, × the px's world size: a
  * slow finger settles on a helmet, a quick one crosses the field.
  */
 export function scopeDragGain(px: number): number {

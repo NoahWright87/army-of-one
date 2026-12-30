@@ -38,14 +38,14 @@ import { TimeClock } from '../time-clock';
 import { PauseModel } from '../pause-model';
 import type { TimeControls } from '../time-controls';
 
-/** Debug countdown length (PHASE04's lead-in is 5 s too, [D5]). */
+/** Debug countdown length. */
 const DEMO_COUNTDOWN_TICKS = 5 * TICKS_PER_SECOND;
 const HASH_EVERY_FRAMES = 30;
-/** (07-b) Time constant of the look-ahead easing under auto-aim. */
+/** Time constant of the look-ahead easing under auto-aim. */
 const LOOK_AIM_EASE_MS = 600;
 
 /**
- * Runs one battle: fixed-step sim (60 Hz, [E6]) + interpolated rendering + HUD.
+ * Runs one battle: fixed-step sim (60 Hz) + interpolated rendering + HUD.
  * Start it with `scene.start('battle', { session })`; see BattleSession in services.ts.
  */
 export class BattleScene extends Phaser.Scene {
@@ -61,15 +61,15 @@ export class BattleScene extends Phaser.Scene {
   private worldRenderer!: WorldRenderer;
   private sounds!: SoundBank;
   private cam = { x: 0, y: 0 };
-  /** (PHASE18) Zoom before any scope zoom, the zoom wanted now, and the eased zoom in use. */
+  /** Zoom before any scope zoom, the zoom wanted now, and the eased zoom in use. */
   private baseZoom = 1;
   private zoomGoal = 1;
   private zoomNow = 0;
   /** How far past the map's edges the camera may look now (world units). */
   private edgePad = 0;
-  /** The last look-ahead offset (held while the session asks, PHASE18). */
+  /** The last look-ahead offset (held while the session asks). */
   private ahead = { x: 0, y: 0 };
-  /** (06-a) Facing used for the look-ahead before the live soldier appears. */
+  /** Facing used for the look-ahead before the live soldier appears. */
   private homeFacing = -Math.PI / 2;
   private countdownTicks: number | null = null;
   private stepMs: number | null = null;
@@ -79,7 +79,7 @@ export class BattleScene extends Phaser.Scene {
   private hash = '';
   private pendingEmote: EmoteId | undefined;
   private lastInput: SoldierInput = IDLE_INPUT;
-  /** (PHASE20) Stance and weapon buttons, and whether they're left to auto ([D160]). */
+  /** Stance and weapon buttons, and whether they're left to auto. */
   private readonly loadout = new LoadoutControls(
     () => this.services.auto?.() ?? { stance: false, weapon: false },
   );
@@ -90,15 +90,15 @@ export class BattleScene extends Phaser.Scene {
   private scopeSlowFrames = 0;
   private scopeMask: Phaser.GameObjects.Graphics | null = null;
   private scopeShape: Phaser.GameObjects.Graphics | null = null;
-  /** (07-b) The aim the camera looks ahead along (eased under auto-aim). */
+  /** The aim the camera looks ahead along (eased under auto-aim). */
   private lookAim: number | null = null;
   private ghost!: Phaser.GameObjects.Graphics;
   private forecastLayer!: ForecastLayer;
-  /** (06-c) The first update after create: its delta covers scene creation, not play. */
+  /** The first update after create: its delta covers scene creation, not play. */
   private firstFrame = true;
-  /** (06-c) The view the HUD last showed (it only changes when the sim steps). */
+  /** The view the HUD last showed (it only changes when the sim steps). */
   private hudView: WorldView | null = null;
-  /** (PHASE11) Cached HUD money and the tick it was computed at. */
+  /** Cached HUD money and the tick it was computed at. */
   private money: { balance: number; rate: number } | null = null;
   private moneyTick: number | null = null;
   private ghostDrawn = false;
@@ -113,7 +113,7 @@ export class BattleScene extends Phaser.Scene {
   private frameMaxShown = 0;
   private updateMs: number | null = null;
   /**
-   * (PHASE19) Respawn mode: the scene plays the battle tape on a smooth clock with a free camera
+   * Respawn mode: the scene plays the battle tape on a smooth clock with a free camera
    * while the player picks a spawn. Null while a run is being played.
    */
   private rs: {
@@ -144,7 +144,7 @@ export class BattleScene extends Phaser.Scene {
     this.sounds = new SoundBank(this, display);
     this.worldRenderer = new WorldRenderer(this, this.world.map, this.view, display, this.sounds, {
       spriteRadius: this.world.tuning.soldier.spriteRadius,
-      // ([D219]) Not in the HQ: nothing there to hide.
+      // Not in the HQ: nothing there to hide.
       ...(this.session.noPause ? {} : { fog: this.world.tuning }),
       ...(this.session.beacons ? { beacons: this.session.beacons } : {}),
     });
@@ -170,7 +170,7 @@ export class BattleScene extends Phaser.Scene {
     };
     this.services.commands.playCountdown = startCountdown;
     this.input.keyboard?.on('keydown-F4', startCountdown);
-    // (PHASE20) Z: stance ([D160]). 1 / 2: the main weapon, the other one ([D260]).
+    // Z: stance. 1 / 2: the main weapon, the other one.
     this.services.hud.loadout.bind(this.loadout);
     const onStance = (e: KeyboardEvent) => {
       if (!e.repeat && !this.pauseModel.holding) this.loadout.pressStance();
@@ -185,11 +185,11 @@ export class BattleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-Z', onStance);
     this.input.keyboard?.on('keydown-ONE', onMain);
     this.input.keyboard?.on('keydown-TWO', onOther);
-    // (PHASE27) R: reload. (G and T throw: `KeyboardMouseInput`.)
+    // R: reload. (G and T throw: `KeyboardMouseInput`.)
     const onReload = (e: KeyboardEvent) => {
       if (!e.repeat && !this.pauseModel.holding) this.loadout.pressReload();
     };
-    // ([D264]) Hold Q: say something.
+    // Hold Q: say something.
     const onChat = (e: KeyboardEvent) => {
       const at = e.repeat ? null : this.liveOnScreen();
       if (at) this.services.chat?.openAround(at);
@@ -218,7 +218,7 @@ export class BattleScene extends Phaser.Scene {
       pauseUi.onResume = () => this.requestResume();
       pauseUi.onStepOut = this.services.commands.stepOut ? () => this.stepOut() : null;
     }
-    // (PHASE24, [D181]) X: step out of the live soldier (also on the pause card).
+    // X: step out of the live soldier (also on the pause card).
     const onStepOutKey = (e: KeyboardEvent) => {
       if (!e.repeat) this.stepOut();
     };
@@ -307,7 +307,7 @@ export class BattleScene extends Phaser.Scene {
     this.services.pauseUi?.render('paused', null);
   }
 
-  /** (PHASE24, [D181]) Leaves the live soldier alive; unpauses straight away (no countdown). */
+  /** Leaves the live soldier alive; unpauses straight away (no countdown). */
   private stepOut(): void {
     if (this.session.sharedClock || this.rs || this.session.driver?.ended) return;
     if (!this.services.commands.stepOut?.()) return;
@@ -326,7 +326,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   /**
-   * Takes on `this.session`: its world, live soldier, input and driver. (PHASE19) `keepCamera`:
+   * Takes on `this.session`: its world, live soldier, input and driver. `keepCamera`:
    * the scene was already showing this battle (respawn mode), so the camera glides on from where
    * it is instead of cutting to the new soldier.
    */
@@ -344,7 +344,7 @@ export class BattleScene extends Phaser.Scene {
     );
     if (!keepCamera) this.prevView = this.view;
     this.source.observe?.(this.view);
-    // (06-a) Until the first input arrives, "aim" is the soldier's facing (up on Breach).
+    // Until the first input arrives, "aim" is the soldier's facing (up on Breach).
     const facing = this.view.soldiers.find((s) => s.id === this.liveId)?.facing;
     this.lastInput = { ...IDLE_INPUT, aim: facing ?? -Math.PI / 2 };
     const map = this.world.map;
@@ -354,7 +354,7 @@ export class BattleScene extends Phaser.Scene {
       : driver
         ? { ...driver.cameraHome }
         : { x: map.width / 2, y: map.height / 2 };
-    // (06-a) Start already looking ahead (the spawn's facing; up on Breach, [D27]).
+    // Start already looking ahead (the spawn's facing; up on Breach).
     this.homeFacing =
       map.spawnPoints.find((sp) => sp.position.x === home.x && sp.position.y === home.y)?.facing ??
       -Math.PI / 2;
@@ -397,7 +397,7 @@ export class BattleScene extends Phaser.Scene {
     const u0 = performance.now();
     const { display, hud, countdown, debug } = this.services;
     // Raw (unsmoothed) frame time: Phaser clamps its smoothed delta when the page lacks focus,
-    // which would slow battle time. The fixed stepper does its own capping. (06-c) The first
+    // which would slow battle time. The fixed stepper does its own capping. The first
     // frame's delta is the scene's creation time: don't replay it as a burst of steps.
     const rawDelta = this.game.loop.rawDelta;
     let deltaMs = this.firstFrame ? 0 : rawDelta;
@@ -430,8 +430,8 @@ export class BattleScene extends Phaser.Scene {
     for (let i = 0; i < steps; i++) {
       if (driver?.ended) break;
       const live = this.view.soldiers.find((s) => s.id === this.liveId);
-      // Read every tick, also during the lead-in (previewed; applied from GO on, [D5]).
-      // (PHASE20) Stance and weapon buttons ride along with the move/aim/fire input ([D160]).
+      // Read every tick, also during the lead-in (previewed; applied from GO on).
+      // Stance and weapon buttons ride along with the move/aim/fire input.
       // (#79) The touch scope button presses them too (go prone / swap to the rifle).
       const own = this.source.read(live ?? this.cam);
       const lo = this.loadout.read();
@@ -467,13 +467,13 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const cam = this.cameras.main;
-    // (06-c) A lower render scale draws a smaller canvas the browser stretches: zoom by the same
+    // A lower render scale draws a smaller canvas the browser stretches: zoom by the same
     // factor so the framing stays the same.
-    // (PHASE18) Phones zoom out so a rifleman sees his range toward his aim ([D158]).
+    // Phones zoom out so a rifleman sees his range toward his aim.
     const rs = this.services.renderScale?.() ?? 1;
     this.baseZoom = display.cameraZoom * rs * phoneFitZoom(cam.width / rs, cam.height / rs);
     // Camera first (so the reticle's world position uses this frame's camera), then draw.
-    // (06-a) During the frozen pre-battle hold there's no soldier yet: look ahead from home.
+    // During the frozen pre-battle hold there's no soldier yet: look ahead from home.
     this.updateRunners(driver, alpha);
     const target =
       this.worldRenderer.soldierRenderPos(this.liveId, alpha) ??
@@ -490,8 +490,8 @@ export class BattleScene extends Phaser.Scene {
       const counting = (driver?.countdown() ?? 0) > 0;
       const facing =
         this.view.soldiers.find((s) => s.id === this.liveId)?.facing ?? this.homeFacing;
-      // (07-b) Auto-aim jumps between targets: ease the look-ahead toward the aim instead of
-      // snapping the view ([D43]). Mouse aim follows the hand, so it stays direct.
+      // Auto-aim jumps between targets: ease the look-ahead toward the aim instead of
+      // snapping the view. Mouse aim follows the hand, so it stays direct.
       const aim = counting ? facing : this.lastInput.aim;
       if (this.source.aimTarget || driver?.drivenInput) {
         const k = 1 - Math.exp(-deltaMs / LOOK_AIM_EASE_MS);
@@ -520,13 +520,13 @@ export class BattleScene extends Phaser.Scene {
     } else {
       this.zoomGoal = this.baseZoom;
     }
-    // (PHASE18) Scope zoom eases in and out.
+    // Scope zoom eases in and out.
     const ease = 1 - Math.exp((-deltaMs / 1000) * CAMERA.zoomEase);
     this.zoomNow =
       this.zoomNow <= 0 ? this.zoomGoal : this.zoomNow + (this.zoomGoal - this.zoomNow) * ease;
     if (Math.abs(cam.zoom - this.zoomNow) > 1e-4) cam.setZoom(this.zoomNow);
-    // ([D263]) At the map's bottom edge there's room below for the bottom row of buttons.
-    // ([D261]) Aiming a throw, it looks past every edge, so all of the range is on screen.
+    // At the map's bottom edge there's room below for the bottom row of buttons.
+    // Aiming a throw, it looks past every edge, so all of the range is on screen.
     const { width, height } = this.world.map;
     const throwing = target ? (this.source.cameraHint?.()?.fitRange ?? 0) : 0;
     this.edgePad += (throwing - this.edgePad) * ease;
@@ -570,10 +570,10 @@ export class BattleScene extends Phaser.Scene {
     );
     this.renderMs = ema(this.renderMs, performance.now() - r0, 0.05);
 
-    // (06-c) The HUD only changes when the sim steps (the view object is replaced then).
+    // The HUD only changes when the sim steps (the view object is replaced then).
     if (this.view !== this.hudView) {
       this.hudView = this.view;
-      // (PHASE11) Money: refolded at most every quarter second of battle time.
+      // Money: refolded at most every quarter second of battle time.
       if (
         driver?.money &&
         (this.moneyTick === null || Math.abs(this.view.tick - this.moneyTick) >= 15)
@@ -582,7 +582,7 @@ export class BattleScene extends Phaser.Scene {
         this.money = driver.money();
       }
       hud.update(buildHudModel(this.view, this.liveId, this.money));
-      // (PHASE20) The stance and weapon icons follow the live soldier ([D160]).
+      // The stance and weapon icons follow the live soldier.
       const liveView = this.view.soldiers.find((s) => s.id === this.liveId);
       hud.loadout.update(
         liveView?.loadout,
@@ -605,7 +605,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.countdownTicks !== null && this.countdownTicks <= 0) this.countdownTicks = null;
 
-    // (06-c) A few refreshes a second is plenty for a readout (each one lays out text).
+    // A few refreshes a second is plenty for a readout (each one lays out text).
     if (debug.visible && this.frame % 6 === 0) {
       if (this.frame % HASH_EVERY_FRAMES === 0) this.hash = hashState(this.world.state);
       debug.update({
@@ -626,7 +626,7 @@ export class BattleScene extends Phaser.Scene {
       });
     }
     this.frame++;
-    // (05-b) Perf readout for browser checks (stress mode, Playwright). (06-c) A few times a
+    // Perf readout for browser checks (stress mode, Playwright). A few times a
     // second, not every frame: it allocates.
     if (this.frame % 15 === 1) {
       this.services.perf = {
@@ -645,7 +645,7 @@ export class BattleScene extends Phaser.Scene {
     this.updateMs = ema(this.updateMs, performance.now() - u0, 0.05);
   }
 
-  // ---------- (PHASE19) respawn mode ----------
+  // ---------- respawn mode ----------
 
   /**
    * Switches to respawn mode: the scene stops playing the run and plays `tape` from `start` at
@@ -658,7 +658,7 @@ export class BattleScene extends Phaser.Scene {
     rate: number;
     frontier: () => number;
     snapCamera?: boolean;
-    /** ([D271]) Gliders that came in and stayed. */
+    /** Gliders that came in and stayed. */
     rides?: () => readonly RideView[];
   }): TimeControls {
     const tape = o.tape;
@@ -740,7 +740,7 @@ export class BattleScene extends Phaser.Scene {
     };
   }
 
-  /** ([D219]) Is this enemy in sight of the player's side? Null: no fog of war right now. */
+  /** Is this enemy in sight of the player's side? Null: no fog of war right now. */
   enemyInSight(id: string): boolean | null {
     return this.worldRenderer?.enemyInSight(id) ?? null;
   }
@@ -792,14 +792,14 @@ export class BattleScene extends Phaser.Scene {
     return at && this.worldToScreen(at.x, at.y);
   }
 
-  /** ([D263]) The strip at the bottom of the view that the buttons take (canvas px). */
+  /** The strip at the bottom of the view that the buttons take (canvas px). */
   private bottomRow(): number {
     const { height } = this.cameras.main;
     const rs = this.services.renderScale?.() ?? 1;
     return Math.min(CAMERA.bottomRowPx * rs, CAMERA.bottomRowShare * height);
   }
 
-  /** ([D263]) Moves the camera's goal down if the soldier would sit under the bottom row. */
+  /** Moves the camera's goal down if the soldier would sit under the bottom row. */
   private aboveBottomRow(goal: Vec2, me: Vec2): Vec2 {
     const live = this.view.soldiers.find((s) => s.id === this.liveId);
     // A scope may leave the shooter behind.
@@ -808,7 +808,7 @@ export class BattleScene extends Phaser.Scene {
     return { x: goal.x, y: Math.max(goal.y, me.y - below) };
   }
 
-  /** ([D261]) The throw being aimed, to draw. */
+  /** The throw being aimed, to draw. */
   private throwLook(): RenderFrame['throwing'] {
     const weapon = this.source.aimingThrow?.() ?? null;
     if (!weapon) return null;
@@ -923,7 +923,7 @@ export class BattleScene extends Phaser.Scene {
     this.session.overlay?.respawnUpdate?.(time, cam.worldView);
   }
 
-  /** (06-c) Frame interval readout: EMA plus the worst frame of the last ~second. */
+  /** Frame interval readout: EMA plus the worst frame of the last ~second. */
   private trackFrame(ms: number): void {
     this.frameMs = ema(this.frameMs, ms, 0.05);
     this.frameMax = Math.max(this.frameMax, ms);
@@ -935,7 +935,7 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** (06-a) Camera goal for a soldier at `pos` aiming at `aim`: look-ahead, capped on screen. */
+  /** Camera goal for a soldier at `pos` aiming at `aim`: look-ahead, capped on screen. */
   /**
    * (#79) The sniper's scope: dim everything outside a cone from the soldier to a circle (fixed
    * world radius per scope, `SCOPE_RADIUS`) round the reticle. Farther out, a narrower cone.
@@ -1003,15 +1003,15 @@ export class BattleScene extends Phaser.Scene {
     aim: number,
     aimDistance?: number,
   ): { x: number; y: number } {
-    // (PHASE18) The HQ holds the view still while a sign is open (its buttons mustn't slide).
+    // The HQ holds the view still while a sign is open (its buttons mustn't slide).
     if (this.session.holdLookAhead?.()) {
       return { x: pos.x + this.ahead.x, y: pos.y + this.ahead.y };
     }
     const { display } = this.services;
     const cam = this.cameras.main;
     const live = this.view.soldiers.find((s) => s.id === this.liveId);
-    // (PHASE18) 'aim' (the default): look as far as this soldier can, zooming like a scope at
-    // the far end ([D158]).
+    // 'aim' (the default): look as far as this soldier can, zooming like a scope at
+    // the far end.
     if (display.cameraLookAhead === 'aim' && live) {
       const t = this.world.tuning as unknown as Record<string, { range?: number } | undefined>;
       const weapon = roleDef(live.roleId).weapon;
@@ -1035,7 +1035,7 @@ export class BattleScene extends Phaser.Scene {
             ? { ...classLook(live.roleId), maxZoom: 1 }
             : classLook(live.roleId),
         still: move.x === 0 && move.y === 0,
-        // (PHASE20) Any settled stance looks further and zooms its scope ([D160]).
+        // Any settled stance looks further and zooms its scope.
         braced: !!live.steady,
         setUp: !!live.steady,
         scope: !!live.steady,
@@ -1052,7 +1052,7 @@ export class BattleScene extends Phaser.Scene {
     }
     this.zoomGoal = this.baseZoom;
     const zoom = this.baseZoom || 1;
-    // (PHASE12-a) A Sniper with its rifle up looks further ahead ([D59]).
+    // A Sniper with its rifle up looks further ahead.
     const far = live?.gun === 'sniper' ? this.world.tuning.sniper.lookAheadMultiplier : 1;
     const ahead = capLookAhead(
       lookAheadOffset(
@@ -1117,7 +1117,7 @@ export class BattleScene extends Phaser.Scene {
     sprites.end();
   }
 
-  /** ([D267]) Where echoes go next, on the ground (a setting, off unless chosen). */
+  /** Where echoes go next, on the ground (a setting, off unless chosen). */
   private drawForecast(alpha: number): void {
     const forecast = this.session.forecast?.();
     const ticks = this.services.forecastTicks?.() ?? 0;
@@ -1130,13 +1130,13 @@ export class BattleScene extends Phaser.Scene {
     );
   }
 
-  /** Lead-in preview: a ghost arrow for the movement being held ([D5]). */
+  /** Lead-in preview: a ghost arrow for the movement being held. */
   private drawGhost(on: boolean, alpha: number): void {
     const g = this.ghost;
     const m = this.lastInput.move;
     const len = Math.hypot(m.x, m.y);
     if (!on || len < 0.1) {
-      // (06-c) Clear once, not every frame.
+      // Clear once, not every frame.
       if (this.ghostDrawn) g.clear();
       this.ghostDrawn = false;
       return;

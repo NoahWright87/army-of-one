@@ -1,4 +1,4 @@
-/** ([Q94], prototype) How painted heights are drawn, over whatever the ground is. PLACEHOLDER look. */
+/** How painted heights are drawn, over whatever the ground is. PLACEHOLDER look. */
 export const RELIEF = {
   /** World units per pixel of the shading. */
   pixel: 2, // TUNE

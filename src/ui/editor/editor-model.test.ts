@@ -6,7 +6,7 @@ import { propArtLayout } from '../../render/cover-art';
 import { EditorModel } from './editor-model';
 
 describe('EditorModel', () => {
-  it('paints any tile, edges included ([D101]: edges are just tiles)', () => {
+  it('paints any tile, edges included (edges are just tiles)', () => {
     const m = new EditorModel(newBlock());
     m.paintKind = 'D';
     expect(m.paint(7, 7)).toBe(true);

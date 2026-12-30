@@ -78,7 +78,7 @@ describe('hud model', () => {
     expect(buildHudModel(emptyView(), null).status).toBe('none');
   });
 
-  it('names the level by its number on the campaign map, or by its name ([D263])', () => {
+  it('names the level by its number on the campaign map, or by its name', () => {
     expect(levelLabel({ id: 'world-7-3-40', nameKey: 'map.world.name' })).toBe('Level 4');
     expect(levelLabel({ id: 'mission-03', nameKey: 'map.mission-03.name' })).not.toMatch(/^Level/);
   });
@@ -161,7 +161,7 @@ describe('debug overlay model', () => {
   });
 });
 
-describe('objective icons (PHASE17, [D140])', () => {
+describe('objective icons', () => {
   const cp = (stage: 'enemy' | 'neutral' | 'ours', progress = 0, objective = true) =>
     ({
       kind: 'capturePoint',

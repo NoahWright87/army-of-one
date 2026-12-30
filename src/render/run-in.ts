@@ -124,7 +124,7 @@ function dist(a: Vec2, b: Vec2): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-// ---------- (PHASE25) Rides and arrivals by tick ([D211]–[D213]) ----------
+// ---------- Rides and arrivals by tick ----------
 
 /** A truck or boat in a spawn point's arrivals: numbered per point, at the drop-off at `rideTick`. */
 export interface RideView {
@@ -157,7 +157,7 @@ function hasCarrier(sp: SpawnPointDef, ride: RideView): boolean {
 /**
  * Where a ride's truck or boat is at `tick`: driving in along its lane over the lead-in, waiting
  * at the drop-off until its last seat's turn has passed, then backing out and fading. Null when
- * it isn't on screen (or the ride is a vehicle driving itself). ([D271]) A glider slides to a stop
+ * it isn't on screen (or the ride is a vehicle driving itself). A glider slides to a stop
  * and stays there for good.
  */
 export function ridePose(
@@ -171,7 +171,7 @@ export function ridePose(
   facing: number;
   alpha: number;
   heading: number;
-  /** ([D271]) Still in the air: 1 where it comes into view, 0 on the ground. */
+  /** Still in the air: 1 where it comes into view, 0 on the ground. */
   altitude?: number;
 } | null {
   const kind = carrierKind(sp);
@@ -210,7 +210,7 @@ export function ridePose(
 
 /** A passenger's seat on their ride (two abreast, front rows first off). */
 function seatPos(carrier: { kind: CarrierKind; pos: Vec2; heading: number }, seat: number): Vec2 {
-  // ([D271]) They climb out behind a glider's nose, whatever their seat.
+  // They climb out behind a glider's nose, whatever their seat.
   const row = carrier.kind === 'glider' ? 0 : Math.floor(seat / 2);
   const along =
     carrier.kind !== 'truck'
@@ -225,7 +225,7 @@ function seatPos(carrier: { kind: CarrierKind; pos: Vec2; heading: number }, sea
 }
 
 /**
- * (PHASE25) Where an arriving soldier or vehicle is drawn at `tick`, ending exactly at
+ * Where an arriving soldier or vehicle is drawn at `tick`, ending exactly at
  * `destination` (the spot the sim puts them) at `entryTick`: on their ride then hopping off,
  * floating down in the drop circle, or running (driving) in along their lane.
  */

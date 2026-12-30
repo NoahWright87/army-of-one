@@ -1,4 +1,4 @@
-/** ([D314]) The editor's Height layer: painted, saved, and working in the battle. */
+/** The editor's Height layer: painted, saved, and working in the battle. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { blockToJson, newBlock, parseBlock, type BlockDef } from '../../gen/block';

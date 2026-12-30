@@ -11,7 +11,7 @@ import { rectContains, type FogBank, type MapDef, type Rect, type Weather } from
 export interface Atmosphere {
   map: Pick<MapDef, 'mist' | 'weather' | 'roofs' | 'hills' | 'heights' | 'raisedGround'>;
   tick: Tick;
-  /** (PHASE26, [D225]) What's burning: it lights up fog and rain, and burnt bush hides nobody. */
+  /** What's burning: it lights up fog and rain, and burnt bush hides nobody. */
   fire?: FireScape | undefined;
 }
 
@@ -144,7 +144,7 @@ export function atmosphericTransmission(
       attenuation += fogAttenuation * exposed(entry, rayCircle(to, back, bank, bank.radius));
     }
   }
-  // (PHASE26, [D225]) Someone lit up by a fire shows through most of it.
+  // Someone lit up by a fire shows through most of it.
   const { fire } = atmosphere;
   if (fire && attenuation > 0) attenuation *= 1 - fire.view.light.clears * litAt(fire, to);
   return Math.exp(-attenuation);

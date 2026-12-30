@@ -157,7 +157,7 @@ describe('soldier style', () => {
     }
   });
 
-  it('dim echoes (05-b): everyone but the live soldier fades back, labels go', () => {
+  it('dim echoes: everyone but the live soldier fades back, labels go', () => {
     const dim = { ...settings, dimEchoes: true, dimEchoesLevel: 0.2 };
     expect(soldierVisual(soldier(), dim, 0).alpha).toBe(1);
     const echo = soldierVisual(soldier({ role: 'echo', ordinal: 3 }), dim, 0);
@@ -225,7 +225,7 @@ describe('event cues', () => {
   });
   const ctx = cueContextFromView(v, 'S1');
 
-  it('(07-c) a frag grenade explodes with one fragment tracer per fragment, always drawn', () => {
+  it('a frag grenade explodes with one fragment tracer per fragment, always drawn', () => {
     const cues = eventCues(
       [
         {
@@ -264,7 +264,7 @@ describe('event cues', () => {
   const tracer = (cues: Cue[]) =>
     cues.find((c) => c.type === 'tracer') as Extract<Cue, { type: 'tracer' }>;
 
-  it('(PHASE17) a flying bullet puffs where it stops, not at the end of its range', () => {
+  it('a flying bullet puffs where it stops, not at the end of its range', () => {
     const fired = eventCues([shot({ flying: true })], ctx);
     expect(fired.some((c) => c.type === 'impact')).toBe(false);
     expect(fired.some((c) => c.type === 'tracer')).toBe(false);
@@ -296,7 +296,7 @@ describe('event cues', () => {
     expect(snd).toMatchObject({ key: 'sfx_turret_shot' });
   });
 
-  it('a silenced shot has no muzzle flash ([D237])', () => {
+  it('a silenced shot has no muzzle flash', () => {
     const types = eventCues([shot({ loudness: 0.2 })], ctx).map((c) => c.type);
     expect(types).not.toContain('muzzle');
     expect(types).toContain('sound');

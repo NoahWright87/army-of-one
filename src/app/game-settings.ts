@@ -11,33 +11,33 @@ import type { SettingDef, SettingsStore } from '../ui/settings/registry';
 
 export const GAME_SETTING_IDS = {
   /**
-   * How fast the respawn screen's scrubber sweeps ([D23]): 'fit' (06-c default: the whole
+   * How fast the respawn screen's scrubber sweeps: 'fit' (default: the whole
    * remaining battle in about `FIT_SWEEP_SECONDS`), 'max', or a battle-time multiple.
    */
   resolveSpeed: 'game.resolveSpeed',
-  /** [D6]: a reload with a life in progress goes straight into its resume lead-in. */
+  /** A reload with a life in progress goes straight into its resume lead-in. */
   resumeOnReload: 'game.resumeOnReload',
   /** Lead-in: ghost arrow previewing held movement. */
   ghostArrow: 'game.ghostArrow',
-  /** (06-c) A brand-new mission skips the empty respawn screen ([D28]). */
+  /** A brand-new mission skips the empty respawn screen. */
   skipEmptyRespawn: 'flow.skipEmptyRespawn',
-  /** (06-c) R / Space redeploys at the last spawn point's next slot (death beat, respawn). */
+  /** R / Space redeploys at the last spawn point's next slot (death beat, respawn). */
   quickRedeploy: 'flow.quickRedeploy',
   /** (POC) Pick spawns inside the battle replay instead of on the respawn screen. */
   inWorldRespawn: 'flow.inWorldRespawn',
-  /** (06-c) Ignore the quick-redeploy key this long after the death (a fire tap on Space). */
+  /** Ignore the quick-redeploy key this long after the death (a fire tap on Space). */
   quickRedeployGuardMs: 'flow.quickRedeployGuardMs',
-  /** (06-c) Show the "Preparing…" spinner only for work longer than this. */
+  /** Show the "Preparing…" spinner only for work longer than this. */
   spinnerThresholdMs: 'flow.spinnerThresholdMs',
-  /** (06-c) Length of screen transitions / caption pop-ins. */
+  /** Length of screen transitions / caption pop-ins. */
   transitionMs: 'flow.transitionMs',
-  /** (07-a) Results screen: show the play-style radar ([D18], provisional axes). */
+  /** Results screen: show the play-style radar (provisional axes). */
   resultsRadar: 'results.radar',
-  /** (07-a) After-action replay: fast-forward stretches with no shots or deaths. */
+  /** After-action replay: fast-forward stretches with no shots or deaths. */
   replaySkipQuiet: 'results.skipQuiet',
 } as const;
 
-/** (07-b) Controls ([D41]). 'auto' follows the device: touch → touch + auto-aim. */
+/** Controls. 'auto' follows the device: touch → touch + auto-aim. */
 export const INPUT_SETTING_IDS = {
   /** 'auto' | 'touch' | 'mouse' */
   mode: 'input.mode',
@@ -45,15 +45,15 @@ export const INPUT_SETTING_IDS = {
   autoAim: 'input.autoAim',
   /** Auto-aim fires by itself ('auto') or only while you hold fire ('hold'). */
   autoFire: 'input.autoFire',
-  /** (PHASE12-d) Touch aiming without auto-aim: 'tap' (touch the field) or 'stick'. */
+  /** Touch aiming without auto-aim: 'tap' (touch the field) or 'stick'. */
   touchAim: 'input.touchAim',
-  /** ([D260]) Stand still by cover and you settle in, as it was before the stance button. */
+  /** Stand still by cover and you settle in, as it was before the stance button. */
   autoStance: 'input.autoStance',
-  /** ([D260]) A Sniper's rifle and pistol swap by themselves. */
+  /** A Sniper's rifle and pistol swap by themselves. */
   autoWeapon: 'input.autoWeapon',
 } as const;
 
-/** (PHASE12-d) Auto-aim per role (on by default for every role); a kit follows its weapon's. */
+/** Auto-aim per role (on by default for every role); a kit follows its weapon's. */
 export const autoAimRoleSetting = (roleId: RoleId) => `input.autoAim.${baseRole(roleId)}`;
 
 export function inputSettingDefs(): SettingDef[] {
@@ -100,7 +100,7 @@ export function inputSettingDefs(): SettingDef[] {
       group: G,
       label: str('settings.input.touchAim'),
       type: 'choice',
-      // (#79) Twin sticks are the default; tap (drag the reticle, [D158]) stays an option.
+      // (#79) Twin sticks are the default; tap (drag the reticle) stays an option.
       default: 'twin',
       options: [
         { value: 'twin', label: str('settings.input.touchAim.twin') },
@@ -115,7 +115,7 @@ export function inputSettingDefs(): SettingDef[] {
       type: 'boolean',
       default: false,
     })),
-    // (PHASE12-d) Auto-aim per role: turn it off for, say, the Bazooka and aim by hand.
+    // Auto-aim per role: turn it off for, say, the Bazooka and aim by hand.
     ...ROLES.map((r): SettingDef => ({
       id: autoAimRoleSetting(r.id),
       group: G,
@@ -126,7 +126,7 @@ export function inputSettingDefs(): SettingDef[] {
   ];
 }
 
-/** (07-b) Resolved control scheme for this device and these settings ([D41]). */
+/** Resolved control scheme for this device and these settings. */
 export function controlScheme(
   mode: string,
   autoAim: string,
@@ -138,9 +138,9 @@ export function controlScheme(
 }
 
 const SPEEDS = ['fit', 'max', '40', '20', '10', '5'];
-/** (06-c) 'fit': the scrubber sweeps whatever is left in about this long. */
+/** 'fit': the scrubber sweeps whatever is left in about this long. */
 export const FIT_SWEEP_SECONDS = 1;
-/** (06-c) 'fit' never sweeps slower than this many × battle time (short remainders). */
+/** 'fit' never sweeps slower than this many × battle time (short remainders). */
 const FIT_MIN_MULTIPLE = 20;
 
 export function gameSettingDefs(): SettingDef[] {
@@ -181,7 +181,7 @@ export function gameSettingDefs(): SettingDef[] {
       group: G,
       label: str('settings.game.skipEmptyRespawn'),
       type: 'boolean',
-      // (PHASE13-d) Off: you choose your first soldier too (role and spawn) ([D115]).
+      // Off: you choose your first soldier too (role and spawn).
       default: false,
     },
     {

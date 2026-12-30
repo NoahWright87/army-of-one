@@ -1,7 +1,7 @@
 /**
  * Bushes, rocks and trenches, as pictures: a patch of the map is painted once, when the camera
  * gets near it, then drawn like any other image. (As shapes, Phaser cut every leaf of every hedge
- * on the map into triangles again each frame: two thirds of the time in a neighborhood, [D254].)
+ * on the map into triangles again each frame: two thirds of the time in a neighborhood.)
  */
 import type Phaser from 'phaser';
 import type { MapDef } from '../../sim/world/map';

@@ -1,4 +1,4 @@
-/** Where a line that must never leave the screen goes ([D292]). Pure; everything in screen pixels. */
+/** Where a line that must never leave the screen goes. Pure; everything in screen pixels. */
 
 /** The top right corner of the screen is taken (the minimap), this far in and down. */
 export interface TakenCorner {

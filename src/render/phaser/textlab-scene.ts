@@ -156,7 +156,7 @@ export class TextLabScene extends Phaser.Scene {
       left: K.LEFT,
       right: K.RIGHT,
     }) as typeof this.keys;
-    // Mouse: click fires. Touch ([D144]): the first finger is a movement stick (drag from
+    // Mouse: click fires. Touch: the first finger is a movement stick (drag from
     // where it went down), a second finger taps to fire at that spot.
     this.input.addPointer(2);
     this.stickGfx = this.add.graphics().setDepth(DEPTH.reticle);

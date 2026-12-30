@@ -143,7 +143,7 @@ describe('HQ areas', () => {
   });
 });
 
-describe('[D260] road exits line up', () => {
+describe('road exits line up', () => {
   it('every road exit lands on a road or path of the area next door', () => {
     const cs = 64;
     const tileAt = (id: string, x: number, y: number) => {

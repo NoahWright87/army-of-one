@@ -1,4 +1,4 @@
-/** Draws the sound ripples ([D243]) over the fog, and only where it's dark. */
+/** Draws the sound ripples over the fog, and only where it's dark. */
 import type Phaser from 'phaser';
 import { FOG_LOOK, SOUND_RIPPLES as R } from '../../content/fog';
 import { DEPTH } from '../depth';

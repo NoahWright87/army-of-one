@@ -1,7 +1,7 @@
 import type { World } from '../state';
 import { fireScape, type FireScape, type FireView } from './fire-view';
 
-/** (PHASE26) One burning cell. */
+/** One burning cell. */
 export interface FireCell {
   heat: number;
   /** Who set it (credited for what it does). */

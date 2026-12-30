@@ -1,6 +1,6 @@
 /**
- * [D256] Starts an HQ area you walk around (`?scene=hub&area=command|records|lab`): its map is
- * an editor scenario, it runs on the battle scene like the PHASE18 HQ did, and its stations open
+ * Starts an HQ area you walk around (`?scene=hub&area=command|records|lab`): its map is
+ * an editor scenario, it runs on the battle scene like the old HQ did, and its stations open
  * like signs. Mission Command's tables open the door to the truck; climbing in drives you off
  * north, then the mission or campaign loads. Records has the projector (replays), the records
  * desks and the stats desk (coming soon); the R&D Lab has the tools.
@@ -59,9 +59,9 @@ export interface AreaDeps {
   missionNameKey(missionId: string): string | null;
   /** The loadout screen's settings (F2). */
   settings: SettingsStore;
-  /** [D257] Walked off the map into a neighbouring area (crossing at `board`). */
+  /** Walked off the map into a neighbouring area (crossing at `board`). */
   walkTo(area: HqArea, board: { x: number; y: number }): void;
-  /** [D257] Walked in from a neighbour: where to start (world units). */
+  /** Walked in from a neighbour: where to start (world units). */
   start?: { x: number; y: number };
 }
 
@@ -84,7 +84,7 @@ const SIGN_TEXT: Record<StationId, StringKey> = {
   soldierLab: 'station.soldierLab.text',
 };
 
-/** [D259] R&D stations that each open one tool. */
+/** R&D stations that each open one tool. */
 const TOOL_SCENE: Partial<Record<StationId, string>> = {
   editor: 'editor',
   weapons: 'weapons',
@@ -120,7 +120,7 @@ export function areaMapDef(id: HqDocId): MapDef {
 }
 
 /**
- * [D257] An area's road entrances that lead somewhere: where they are (world units), which way is
+ * An area's road entrances that lead somewhere: where they are (world units), which way is
  * out, and where they go.
  */
 export function hqCrossings(id: HqDocId): {
@@ -159,7 +159,7 @@ export function atRoadMouth(
 const SIGN_IMAGES = new Set(['sign_post_wood', 'sign_post_plain', 'sign_plate']);
 
 /**
- * [D260] Every signpost near a road exit says where it goes: "Records 🔽", "◀ Basic training".
+ * Every signpost near a road exit says where it goes: "Records 🔽", "◀ Basic training".
  * One line per exit within `HQ_WALK.signReach`, nearest first.
  */
 export function exitSigns(id: HqDocId, map: MapDef): { x: number; y: number; text: string }[] {
@@ -217,7 +217,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     },
     deps.start,
   );
-  // [D257] Road entrances: walk into one and you cross to the area on the other side.
+  // Road entrances: walk into one and you cross to the area on the other side.
   const crossings = hqCrossings(id);
   let crossing = false;
   const checkCrossing = () => {
@@ -238,10 +238,10 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     life.seeOff(performance.now());
     driver.drive(then);
   };
-  /** [D258] The one table: missions or the campaign, a tab each. */
+  /** The one table: missions or the campaign, a tab each. */
   let tableTab: 'missions' | 'campaign' = readCampaign() ? 'campaign' : 'missions';
 
-  /** ([D269]) Missions with a run you could carry on with, the last one played first. */
+  /** Missions with a run you could carry on with, the last one played first. */
   let inProgress: MissionRun[] = [];
   /** The one just picked that has a run: Continue or Start over? */
   let asking: MissionRun | null = null;
@@ -337,7 +337,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
       ];
     });
 
-  /** ([D236]) The loadout screen: your own, or a look at a started campaign's locked ones. */
+  /** The loadout screen: your own, or a look at a started campaign's locked ones. */
   const loadoutsButton = (campaignState: CampaignState | null = null): SignButton => {
     const locked = campaignState !== null && !loadoutsOpen(campaignState);
     return {
@@ -362,7 +362,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     run: () => openAutopilotTuning(deps.uiRoot, readAutopilotTuning(), writeAutopilotTuning),
   };
 
-  /** [D258] The orders board: where the truck goes, and the room if there is one. */
+  /** The orders board: where the truck goes, and the room if there is one. */
   const bannerText = (): string => {
     if (id === 'records') {
       const best = MISSIONS.flatMap((m) => {

@@ -1,6 +1,6 @@
 /**
- * The game controller (PHASE04): wires the attempt runner (03-a), the timeline truth and respawn
- * screen (03-b) and persistence (03-c) into the loop die → echo → rescue → O → resume.
+ * The game controller: wires the attempt runner, the timeline truth and respawn
+ * screen and persistence into the loop die → echo → rescue → O → resume.
  *
  * No DOM and no Phaser: screens, the battle view, timers, storage and the background resolve are
  * injected (GameAdapters), so the whole flow runs headless in tests with fakes. The browser
@@ -88,7 +88,7 @@ import type { ResolveJob, ResolveRunner } from './resolve-runner';
 export interface Clock {
   /** Calls `fn` after `ms` of real time. Returns a cancel function. */
   after(ms: number, fn: () => void): () => void;
-  /** (06-c) Real-time ms (spinner estimate). Optional: without it the tick-count rule applies. */
+  /** Real-time ms (spinner estimate). Optional: without it the tick-count rule applies. */
   nowMs?(): number;
 }
 
@@ -105,13 +105,13 @@ export interface MissionStats {
   attempts: number;
 }
 
-/** (07-a) What the results screen and the after-action replay need ([D42]). */
+/** What the results screen and the after-action replay need. */
 export interface CompleteResults {
   mission: MissionState;
   tuning: Tuning;
   map: MapDef;
   rescues: number;
-  /** (PHASE19) What actually played: the replay plays this, not a re-simulation. */
+  /** What actually played: the replay plays this, not a re-simulation. */
   tape: Tape;
 }
 
@@ -130,7 +130,7 @@ export interface GameUi {
   /** "Preparing…" spinner while a fast-forward / reload re-simulation runs. */
   showBusy(on: boolean): void;
   /**
-   * (06-c) Quick-redeploy hint ("R / Space: redeploy at Road"): the option R / Space would deploy
+   * Quick-redeploy hint ("R / Space: redeploy at Road"): the option R / Space would deploy
    * now, or null to hide it. Shown on the death beat and the respawn screen.
    */
   showQuickRedeploy?(option: SpawnOption | null): void;
@@ -145,21 +145,21 @@ export interface BattleHost {
 
 export interface GameOptions {
   /**
-   * (PHASE19) Death beat length override in seconds (the continuous view slows time instead of
+   * Death beat length override in seconds (the continuous view slows time instead of
    * freezing on the death). Default: `tuning.deathBeatSeconds`.
    */
   deathBeatSeconds?: () => number | null;
   /**
    * Scrubber pace in battle ticks per real second; null = as fast as possible. `spanTicks` is the
-   * battle time the pass will sweep (06-c: the default paces it to finish in about 1 s).
+   * battle time the pass will sweep (the default paces it to finish in about 1 s).
    */
   resolvePace(spanTicks: Tick): number | null;
-  /** [D6]: on boot with a life in progress, go straight into its resume lead-in (no title). */
+  /** On boot with a life in progress, go straight into its resume lead-in (no title). */
   resumeOnReload: boolean;
-  /** (06-c) A brand-new mission skips the empty respawn screen (setting `flow.skipEmptyRespawn`). */
+  /** A brand-new mission skips the empty respawn screen (setting `flow.skipEmptyRespawn`). */
   skipEmptyRespawn?: () => boolean;
   /**
-   * (06-c) Show the "Preparing…" spinner only for work estimated to take longer than this (ms).
+   * Show the "Preparing…" spinner only for work estimated to take longer than this (ms).
    * Default 150.
    */
   spinnerThresholdMs?: () => number;
@@ -204,7 +204,7 @@ export type GameEvent =
 
 /** Fast-forwards longer than this show the spinner first (≈150 ms as measured on the old, bigger mission-01). */
 const SPINNER_TICKS = 1500;
-/** (06-c) First guess of fast-forward cost (ms per battle tick) before one has been measured. */
+/** First guess of fast-forward cost (ms per battle tick) before one has been measured. */
 const FF_MS_PER_TICK_GUESS = 0.1;
 const DEFAULT_SPINNER_MS = 150;
 
@@ -228,14 +228,14 @@ export class GameController {
   mission: MissionState;
   tuning: Tuning;
   snapshots = new SnapshotStore();
-  /** (PHASE19) The battle tape: what actually played (truth for playback and replays). */
+  /** The battle tape: what actually played (truth for playback and replays). */
   tape = new Tape();
   /**
-   * (PHASE19) After a reload the tape is loaded from the save; the background re-simulation
+   * After a reload the tape is loaded from the save; the background re-simulation
    * from 0:00 only rebuilds snapshots up to here and never overwrites what played.
    */
   private keepTapeUntil = -1;
-  /** (PHASE19) The tape as last saved (end tick and frame count): skip unchanged saves. */
+  /** The tape as last saved (end tick and frame count): skip unchanged saves. */
   private tapeSaved = '';
   run: LiveRun | null = null;
   rescues = 0;
@@ -249,21 +249,21 @@ export class GameController {
   private respawn: RespawnHandle | null = null;
   private pendingChanges: LaneChange[] = [];
   private pendingCaptureChanges: CaptureChange[] = [];
-  /** (05-a) Capture changes from the latest fold. */
+  /** Capture changes from the latest fold. */
   private lastCaptureChanges: CaptureChange[] = [];
   private resolveJob: ResolveJob | null = null;
   private resolve: { attempt: number; fromTick: Tick; snaps: WorldSnapshot[] } | null = null;
   private policy: AutosavePolicy;
   private saveChain: Promise<void> = Promise.resolve();
   private beatTimer: (() => void) | null = null;
-  /** (06-c) Spawn point of the latest deployment (quick redeploy uses its next slot). */
+  /** Spawn point of the latest deployment (quick redeploy uses its next slot). */
   lastSpawnPointId: string | null = null;
   /**
-   * (07-c) Role for the next new soldier ([D36]): picked on the respawn screen, and reused by
+   * Role for the next new soldier: picked on the respawn screen, and reused by
    * quick redeploy (the last role picked). A resumed soldier keeps their own role.
    */
   roleId: RoleId;
-  /** (06-c) Measured fast-forward cost, ms per battle tick (EMA), for the spinner rule. */
+  /** Measured fast-forward cost, ms per battle tick (EMA), for the spinner rule. */
   private ffMsPerTick: number | null = null;
 
   constructor(private readonly a: GameAdapters) {
@@ -279,7 +279,7 @@ export class GameController {
 
   async boot(): Promise<void> {
     let res = await loadMission(this.a.store, this.a.map.id);
-    // (PHASE18) A save from another revision of the map can't replay on this one: drop it.
+    // A save from another revision of the map can't replay on this one: drop it.
     if (res.ok && (res.state.mapRev ?? 0) !== (this.a.map.rev ?? 0)) {
       this.log(`Save is for another version of ${this.a.map.id}; starting fresh`);
       await clearMission(this.a.store, this.a.map.id);
@@ -288,7 +288,7 @@ export class GameController {
     if (res.ok) {
       this.mission = res.state;
       await this.loadStats();
-      // (PHASE19, owner 2026-11-21) Saves from before the tape are dropped: a mission with
+      // Saves from before the tape are dropped: a mission with
       // recorded lives but no tape starts fresh.
       if (!(await this.loadTape()) && res.state.soldiers.length > 0) {
         this.log('Save has no battle tape (older version); starting fresh');
@@ -315,7 +315,7 @@ export class GameController {
   }
 
   /**
-   * Clears any save and starts a fresh mission at the (empty) respawn screen, or (06-c, setting
+   * Clears any save and starts a fresh mission at the (empty) respawn screen, or (setting
    * `flow.skipEmptyRespawn`) deploys the default spawn straight away.
    */
   async newMission(opts: { deploy?: boolean } = {}): Promise<void> {
@@ -348,7 +348,7 @@ export class GameController {
   }
 
   /**
-   * (05-b stress mode) Replaces the mission with a prepared one (e.g. generated bot lives, whose
+   * (Stress mode) Replaces the mission with a prepared one (e.g. generated bot lives, whose
    * truth and snapshots are already known) and opens the respawn screen.
    */
   async adoptMission(state: MissionState, snapshots?: SnapshotStore): Promise<void> {
@@ -405,7 +405,7 @@ export class GameController {
     return this.a.party?.seat ?? '';
   }
 
-  /** (PHASE11) The money in the current truth ([D51]), optionally with a not-yet-recorded life. */
+  /** The money in the current truth, optionally with a not-yet-recorded life. */
   ledger(pending?: LedgerInput['pending']): Ledger {
     return buildLedger({
       map: this.a.map,
@@ -418,29 +418,29 @@ export class GameController {
     });
   }
 
-  /** (PHASE27) Who you get when you can't have what you picked: always free ([D18]). */
+  /** Who you get when you can't have what you picked: always free. */
   get freeRole(): RoleId {
     return freeRole(this.a.map.roles);
   }
 
   /**
-   * (PHASE11) The role a new soldier at `entryTick` deploys as: the picked role if the money
-   * available then covers it ([Q30]), else the free class ([D18]; quick redeploy relies on it).
+   * The role a new soldier at `entryTick` deploys as: the picked role if the money
+   * available then covers it, else the free class (quick redeploy relies on it).
    */
   affordableRole(
     entryTick: Tick,
     roleId: RoleId = this.roleId,
     pending?: LedgerInput['pending'],
   ): RoleId {
-    const open = this.a.map.roles; // (PHASE27) the classes as configured, and the vehicles
+    const open = this.a.map.roles; // the classes as configured, and the vehicles
     if (open && !open.includes(roleId)) return this.freeRole;
     const l = this.ledger(pending);
-    if (reservesLeft(l, roleId) > 0) return roleId; // (PHASE14) a free reserve ([D117])
+    if (reservesLeft(l, roleId) > 0) return roleId; // a free reserve
     return canAfford(l, entryTick, roleCost(roleId, this.tuning)) ? roleId : this.freeRole;
   }
 
   /**
-   * (PHASE25) A new soldier's option as the role they'd deploy as ([D211], [D212]): its own
+   * A new soldier's option as the role they'd deploy as: its own
    * entry tick and arrival ticket. A role that can't arrive there falls back to a Rifleman.
    */
   arrivalFor(option: SpawnOption, roleId: RoleId = this.roleId): SpawnOption {
@@ -487,14 +487,14 @@ export class GameController {
     await this.prepare(option, deployment);
   }
 
-  /** (06-c) The option R / Space would deploy now, or null when quick redeploy isn't possible. */
+  /** The option R / Space would deploy now, or null when quick redeploy isn't possible. */
   quickRedeployOption(): SpawnOption | null {
     if (!canQuickRedeploy(this.flow)) return null;
     return quickRedeployOption(this.options(), this.lastSpawnPointId);
   }
 
   /**
-   * (06-c) Quick redeploy (R / Space): a new soldier at the last-used spawn point's next slot,
+   * Quick redeploy (R / Space): a new soldier at the last-used spawn point's next slot,
    * from the death beat (cutting it short, no respawn screen) or from the respawn screen.
    * Returns false when it isn't possible right now.
    */
@@ -519,7 +519,7 @@ export class GameController {
 
   /** Snapshot ≤ lead-in start, headless fast-forward, then the countdown on screen. */
   private async prepare(picked: SpawnOption, deployment?: PartyDeployment): Promise<void> {
-    // (PHASE25, [D211]) The picked role's own arrival: a vehicle takes the next vehicle slot, a
+    // The picked role's own arrival: a vehicle takes the next vehicle slot, a
     // soldier a seat; a role that can't arrive here deploys as a Rifleman.
     const option = deployment ? picked : this.arrivalFor(picked);
     this.lastSpawnPointId =
@@ -607,9 +607,9 @@ export class GameController {
       const k = (this.a.clock.nowMs!() - ff0) / ffTicks;
       this.ffMsPerTick = this.ffMsPerTick === null ? k : this.ffMsPerTick * 0.5 + k * 0.5;
     }
-    // (05-a) A forward spawn's capture may no longer happen. Probe the rest of the way to the
+    // A forward spawn's capture may no longer happen. Probe the rest of the way to the
     // entry tick on a copy first: if the point won't be ours, run the real attempt there so the
-    // shift is seen (and folded into the truth) before the countdown, not at its end ([D23]).
+    // shift is seen (and folded into the truth) before the countdown, not at its end.
     if (
       !deployment &&
       !attempt.isOver() &&
@@ -634,7 +634,7 @@ export class GameController {
     );
     run.money = () => this.liveMoney(run);
     if (attempt.isOver()) {
-      // The fast-forward itself ended it: the choice was invalidated ("History shifted", [D23]),
+      // The fast-forward itself ended it: the choice was invalidated ("History shifted"),
       // or an echo finished the mission before the countdown (shown on the frozen field).
       if (attempt.overReason() !== 'historyShifted') {
         this.run = run;
@@ -645,7 +645,7 @@ export class GameController {
     }
     this.run = run;
     this.go({ type: 'prepared' });
-    // Make sure a mission save exists, so an in-progress autosave can be loaded ([D6]).
+    // Make sure a mission save exists, so an in-progress autosave can be loaded.
     this.saveMission();
     this.a.battle.start(run);
     deployment?.prepared();
@@ -653,7 +653,7 @@ export class GameController {
   }
 
   /**
-   * (06-c) Show the spinner for a fast-forward of `ticks`? Only if it's estimated to take longer
+   * Show the spinner for a fast-forward of `ticks`? Only if it's estimated to take longer
    * than the threshold (default 150 ms), from the measured cost of earlier fast-forwards. Without
    * a clock to measure with, the old tick-count rule.
    */
@@ -700,7 +700,7 @@ export class GameController {
 
   private onControl(run: LiveRun): void {
     if (run !== this.run) return;
-    // (PHASE19) The handoff: the sim takes over from the tape here. They should agree exactly;
+    // The handoff: the sim takes over from the tape here. They should agree exactly;
     // if not, say where (a drifting re-simulation is what made replays disagree). HP isn't
     // compared: the glue sets it, and a bullet that lands differently is hidden state.
     const frame = this.tape.covers(run.tick) ? this.tape.viewAt(run.tick) : null;
@@ -756,7 +756,7 @@ export class GameController {
   }
 
   /**
-   * (PHASE24, [D181]) Step out: stop playing the live soldier without dying. Their lane ends in
+   * Step out: stop playing the live soldier without dying. Their lane ends in
    * an O at this tick and they can be resumed later. Not in a shared (party) battle yet.
    */
   stepOut(): boolean {
@@ -841,9 +841,9 @@ export class GameController {
     }
     this.go({ type: 'attemptEnded', reason });
     const complete = reason === 'missionComplete';
-    // (PHASE24) Stepping out isn't a death: no KIA.
+    // Stepping out isn't a death: no KIA.
     this.a.ui.showCaption(complete ? 'complete' : reason === 'stepOut' ? null : 'kia');
-    // The scrubber starts at once, during the beat ([D23]).
+    // The scrubber starts at once, during the beat.
     if (!complete) this.startResolve(res.endSnapshot);
     const beat = complete
       ? this.tuning.deathBeatSeconds
@@ -933,7 +933,7 @@ export class GameController {
   }
 
   /**
-   * (PHASE11) The HUD's money: the truth with what this attempt has seen so far folded in
+   * The HUD's money: the truth with what this attempt has seen so far folded in
    * (captures, losses), plus the live soldier's own purchase.
    */
   private liveMoney(run: LiveRun): { balance: number; rate: number } | null {
@@ -966,7 +966,7 @@ export class GameController {
       this.mission.captureTruth = caps.captures;
     }
     this.lastCaptureChanges = caps.changes;
-    // (PHASE11) Enemy losses and lost points ([D53], [Q25]).
+    // Enemy losses and lost points.
     const hasLosses = (obs.enemyLosses?.length ?? 0) + (obs.pointLosses?.length ?? 0) > 0;
     if (hasLosses || this.mission.lossTruth !== undefined) {
       this.mission.lossTruth = applyLossObservation(this.mission.lossTruth, obs);
@@ -976,7 +976,7 @@ export class GameController {
     return changes;
   }
 
-  // ---------- Background resolve ([D23]) ----------
+  // ---------- Background resolve ----------
 
   /**
    * Starts the scrubber from a snapshot (null = from tick 0, after a reload). Paced by the
@@ -1075,7 +1075,7 @@ export class GameController {
     return this.resolveJob !== null;
   }
 
-  // ---------- Reload recovery ([D6]) ----------
+  // ---------- Reload recovery ----------
 
   /**
    * Re-simulates the interrupted attempt from tick 0 with the partial segment as that soldier's
@@ -1180,14 +1180,14 @@ export class GameController {
         reachedTick: this.reachedTick,
         objectiveComplete: this.objectiveComplete(),
         resolvedUntil: this.resolvedUntil,
-        reveal: revealOptions(this.tuning), // (06-b) revealed map
-        roleId: this.roleId, // (07-c) role picker
-        ...(this.a.map.roles ? { roles: this.a.map.roles } : {}), // (PHASE14) [D120]
-        // (PHASE12-c) Opens on the quick-redeploy choice: DEPLOY is one tap back in.
+        reveal: revealOptions(this.tuning), // revealed map
+        roleId: this.roleId, // role picker
+        ...(this.a.map.roles ? { roles: this.a.map.roles } : {}),
+        // Opens on the quick-redeploy choice: DEPLOY is one tap back in.
         preferred: quickRedeployOption(options, this.lastSpawnPointId),
-        economy: this.ledger(), // (PHASE11) money
+        economy: this.ledger(), // money
         tuning: this.tuning, // (POC) in-world respawn replays the battle
-        tape: this.tape, // (PHASE19) the respawn view plays the tape
+        tape: this.tape, // the respawn view plays the tape
         onRole: (r) => {
           this.roleId = r;
         },
@@ -1255,7 +1255,7 @@ export class GameController {
   }
 
   /** App-level extras next to the mission save: rescue count and last battle time reached. */
-  // ---------- (PHASE19) the tape in the save ----------
+  // ---------- the tape in the save ----------
 
   private tapeKey(): string {
     return `${this.saver.keys.prefix}tape`;
@@ -1351,7 +1351,7 @@ export class GameController {
     this.emit({ type: 'flow', state: this.flow });
   }
 
-  /** (06-c) Keeps the "R / Space: redeploy" hint in step with the flow and the options. */
+  /** Keeps the "R / Space: redeploy" hint in step with the flow and the options. */
   private updateQuickHint(): void {
     this.a.ui.showQuickRedeploy?.(this.quickRedeployOption());
   }

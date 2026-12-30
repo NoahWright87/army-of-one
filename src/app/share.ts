@@ -1,5 +1,5 @@
 /**
- * (PHASE12-e) Shareable runs ([D79]). A run is a mission's saved state (every recording plus the
+ * Shareable runs. A run is a mission's saved state (every recording plus the
  * timeline truth), packed with the same save code the game uses (so loading it back is validated
  * exactly like a save), plus any sim-tuning overrides it was played with. Compressed (deflate)
  * and base64url'd, it fits in a link: `…/#replay=<packed>`.
@@ -110,7 +110,7 @@ export async function offerLink(
 
 // ---------- bytes ----------
 
-/** (PHASE19) Any JSON value, deflated and base64url-encoded (the saved battle tape). */
+/** Any JSON value, deflated and base64url-encoded (the saved battle tape). */
 export async function packJson(value: unknown): Promise<string> {
   return toBase64Url(await deflate(new TextEncoder().encode(JSON.stringify(value))));
 }

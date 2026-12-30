@@ -1,5 +1,5 @@
 /**
- * ([D313]) Where a soldier's head and body are: exactly where his picture has them, whatever he's doing. The
+ * Where a soldier's head and body are: exactly where his picture has them, whatever he's doing. The
  * picture comes from the 3D model, and so do these places (`content/soldier-heads.ts`); this file
  * keeps track of the pose, the way `render/soldier-pack/motion.ts` does for drawing.
  */

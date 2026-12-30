@@ -1,4 +1,4 @@
-/** ([D267]) The look of the dotted lines ahead of echoes, and of the minimap round you. */
+/** The look of the dotted lines ahead of echoes, and of the minimap round you. */
 import { meters } from './units';
 
 export const FORECAST_LOOK = {

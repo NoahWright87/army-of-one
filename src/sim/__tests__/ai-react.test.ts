@@ -1,5 +1,5 @@
 /**
- * (PHASE13) Reacting to fire: hits tell soldiers where the shot came from; wounded soldiers fall
+ * Reacting to fire: hits tell soldiers where the shot came from; wounded soldiers fall
  * back once and don't yo-yo; outranged ones charge or fall back by type; squadmates protect;
  * a torn-up squad joins a healthy one.
  */
@@ -34,7 +34,7 @@ describe('reacting to being shot', () => {
     run(w, 10);
     expect(getSoldier(w, 'E1')!.ai!.awake).toBe(false);
     hit(w, 'E1');
-    run(w, 10, { S1: idle(0) }); // (PHASE20) it reacts a few ticks after the hit, not on it
+    run(w, 10, { S1: idle(0) }); // it reacts a few ticks after the hit, not on it
     const e1 = getSoldier(w, 'E1')!.ai!;
     expect(e1.awake).toBe(true);
     expect(e1.lastSeen).toMatchObject({ x: 100, y: 500 });
@@ -45,7 +45,7 @@ describe('reacting to being shot', () => {
   it('a shotgunner shot from far out of its range charges in; a grenadier falls back', () => {
     const outcome = (role: 'shotgun' | 'grenadier') => {
       const w = createWorld(
-        // (PHASE24, [D180]) The grenade reaches 560 now: start the grenadier well past that.
+        // The grenade reaches 560 now: start the grenadier well past that.
         arena({
           squads: [
             guard('sq', [{ role, position: { x: role === 'shotgun' ? 800 : 940, y: 500 } }]),
@@ -62,7 +62,7 @@ describe('reacting to being shot', () => {
     };
     const shotgun = outcome('shotgun');
     expect(shotgun.ai!.behavior).toBe('approach');
-    // (PHASE17) It sprints in fast enough to be in range by now ([D144]).
+    // It sprints in fast enough to be in range by now.
     expect(shotgun.x).toBeLessThan(600);
     const grenadier = outcome('grenadier');
     expect(grenadier.ai!.behavior).toBe('retreat');
@@ -77,7 +77,7 @@ describe('reacting to being shot', () => {
     const w = createWorld(map, T);
     soldierAt(w, { x: 300, y: 500 });
     let fired = false;
-    // (PHASE17) It fires back at once now (covering fire) while it steps up.
+    // It fires back at once now (covering fire) while it steps up.
     for (let i = 0; i < 90; i++) {
       if (i % 20 === 0) hit(w, 'E1');
       const events = run(w, 2, { S1: idle(0) });
@@ -105,7 +105,7 @@ describe('no yo-yo', () => {
     let woundedTicks = 0;
     for (let i = 0; i < 60 * 20; i++) {
       run(w, 1, { S1: idle(0) });
-      // (2026-12, [D202]) Healed up past `field.returnHp` it may fight again: only while wounded.
+      // Healed up past `field.returnHp` it may fight again: only while wounded.
       if (!e.ai!.wounded) continue;
       woundedTicks++;
       seen.add(e.ai!.behavior);
