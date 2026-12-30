@@ -763,6 +763,7 @@ function makeControls(
     ? new TouchInput(touchControls, {
         tuning,
         toWorld,
+        autoStance: () => settings.getBool(INPUT_SETTING_IDS.autoStance),
         twin,
         autoTarget: () => auto?.aimTarget?.() ?? null,
         watch,

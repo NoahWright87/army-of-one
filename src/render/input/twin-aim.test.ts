@@ -212,12 +212,17 @@ function viewOf(roleId: string, loadout: Record<string, unknown> = {}): WorldVie
   } as unknown as WorldView;
 }
 
-function twin(c: ReturnType<typeof fakeControls>, target: { x: number; y: number } | null = null) {
+function twin(
+  c: ReturnType<typeof fakeControls>,
+  target: { x: number; y: number } | null = null,
+  autoStance = false,
+) {
   return new TouchInput(c as unknown as TouchControls, {
     tuning: DEFAULT_TUNING,
     toWorld: (x, y) => ({ x: x * 2, y: y * 2 }),
     twin: true,
     autoTarget: () => target,
+    autoStance: () => autoStance,
   });
 }
 
@@ -391,6 +396,63 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(r.stance).toBe(true); // stand up
     expect(t.scope).toBe(false);
     expect(c.scopeMode).toBe(false);
+  });
+
+  it.each(['braced', 'prone'])(
+    'settling the scoped rifle (%s) raises the scope: drags aim',
+    (stance) => {
+      const c = fakeControls();
+      const t = twin(c);
+      const standing = viewOf('sniper', { weapon: 'sniper' });
+      const settled = viewOf('sniper', { weapon: 'sniper', stance });
+      t.observe(standing);
+      t.read(me);
+      t.observe(settled);
+      expect(t.scope).toBe(true);
+      expect(c.scopeMode).toBe(true);
+      c.move = { x: 1, y: 0 };
+      c.scopeDrag = { x: 10, y: 0 };
+      const before = t.pointerWorld()!;
+      const r = t.read(me);
+      expect(r.move).toEqual({ x: 0, y: 0 });
+      expect(r.stance).toBeUndefined(); // in the stance already: don't press it off again
+      expect(t.pointerWorld()!.x).toBeGreaterThan(before.x);
+      // The eye stands you up, and the scope stays down until you settle again.
+      c.scopeLatch.press();
+      expect(t.read(me).stance).toBe(true);
+      t.observe(settled);
+      expect(t.scope).toBe(false);
+      t.observe(standing);
+      t.observe(settled);
+      expect(t.scope).toBe(true);
+      // The cover breaks, or he stands up: the sticks are back.
+      t.observe(standing);
+      expect(t.scope).toBe(false);
+      expect(c.scopeMode).toBe(false);
+    },
+  );
+
+  it('no scope from bracing with the pistol, another class, or when stances are automatic', () => {
+    const braced = (roleId: string, weapon: string, auto = false) => {
+      const t = twin(fakeControls(), null, auto);
+      t.observe(viewOf(roleId, { weapon }));
+      t.observe(viewOf(roleId, { weapon, stance: 'braced' }));
+      return t.scope;
+    };
+    expect(braced('sniper', 'sniper')).toBe(true);
+    expect(braced('sniper', 'pistol')).toBe(false);
+    expect(braced('rifleman', 'rifle')).toBe(false);
+    expect(braced('sniper', 'sniper', true)).toBe(false);
+  });
+
+  it('braced facing away from the cover, the scope looks across it', () => {
+    const t = twin(fakeControls());
+    t.observe(viewOf('sniper', { weapon: 'sniper' }));
+    t.read(me);
+    const v = viewOf('sniper', { weapon: 'sniper', stance: 'braced' });
+    Object.assign(v.soldiers[0]!, { braceAim: Math.PI / 2 });
+    t.observe(v);
+    expect(t.pointerWorld()!.y).toBeGreaterThan(50);
   });
 
   it('unscoped, a scoped rifle aims close by; its pistol and other guns are unchanged', () => {

@@ -12,7 +12,7 @@
  *   fires, a tap fires at the auto-aim target, letting go hands back to auto-aim); throw buttons
  *   (drag to aim a throw, release to throw, back to the start to cancel; tap: at the target or
  *   along the last throw); the
- *   scope toggle (settles the soldier, then dragging anywhere moves the reticle, finer when slow,
+ *   scope toggle (settles the soldier; settling the scoped rifle raises it too; then dragging anywhere moves the reticle, finer when slow,
  *   and the aim stick is a FIRE button). Unscoped, a scoped rifle's stick aims close by.
  *   Sprint and fire: the one started last wins.
  * Usually wrapped in `AutoAimInput`, which overrides the aim when it has a target.
@@ -73,6 +73,8 @@ export class TouchInput implements InputSource {
   private throwKind: ThrowableDef['weapon'] | null = null;
   private throwRange = 0;
   private scoped = false;
+  /** Settled (or settling) behind a scoped rifle last view: the scope comes and goes with it. */
+  private rifleSteady = false;
   /** Ticks of trigger left from tapping the aim stick (a burst). */
   private burstLeft = 0;
   private reticle: Vec2 | null = null;
@@ -89,6 +91,8 @@ export class TouchInput implements InputSource {
       autoTarget?: () => Vec2 | null;
       /** Who's in sight and where they're heading: the scope's grip on them. */
       watch?: AimWatch;
+      /** Stances are taken for you when you stand still, so they don't raise the scope. */
+      autoStance?: () => boolean;
     },
   ) {}
 
@@ -174,7 +178,7 @@ export class TouchInput implements InputSource {
       this.scoped = !this.scoped;
       if (this.scoped) {
         if (lo?.stance === 'standing' || lo?.stance === 'sprinting') stance = true;
-        this.reticle = this.pointerWorld() ?? { x: me.x, y: me.y - 220 };
+        this.raiseScope(live);
       } else if (
         lo &&
         (lo.stance === 'prone' || lo.stance === 'deployed' || lo.stance === 'braced')
@@ -397,11 +401,37 @@ export class TouchInput implements InputSource {
       c.setThrowCooldown(t.id, left ? throwCooldown(left) : 0);
     }
     const precise = !!live?.alive && this.hasScope(live);
+    this.scopeWithStance(live, precise);
     c.setScopeAvailable(precise);
     if (!precise && this.scoped) {
       this.scoped = false;
       c.setScopeMode(false);
     }
+  }
+
+  /** Bracing or lying down with the scoped rifle raises the scope; losing the stance lowers it. */
+  private scopeWithStance(live: ReturnType<TouchInput['liveSoldier']>, precise: boolean): void {
+    const st = live?.loadout?.stance;
+    const steady =
+      precise && baseRole(live?.roleId) === 'sniper' && (st === 'braced' || st === 'prone');
+    if (steady === this.rifleSteady) return;
+    this.rifleSteady = steady;
+    if (steady === this.scoped || (steady && this.opts.autoStance?.())) return;
+    this.scoped = steady;
+    if (steady && live) this.raiseScope(live);
+    this.controls.setScopeMode(steady);
+  }
+
+  /** The scope starts where you were aiming; braced and facing elsewhere, across the cover. */
+  private raiseScope(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): void {
+    const across = live.braceAim;
+    const off = across === undefined ? 0 : Math.cos(this.aim - across);
+    if (across !== undefined && off <= 0) {
+      this.aim = across;
+      this.aimDistance = DEFAULT_AIM_DISTANCE;
+    }
+    this.reticle = null; // `pointerWorld` would give the last scope's
+    this.reticle = this.pointerWorld();
   }
 
   /**
