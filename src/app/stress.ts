@@ -1,5 +1,5 @@
 /**
- * Browser stress mode (PHASE05-b): `?stress=100` plays 100 bot lives (src/sim/bots/) through
+ * Browser stress mode: `?stress=100` plays 100 bot lives (src/sim/bots/) through
  * chained attempts, time-sliced so the page stays responsive, then hands the resulting mission
  * (records, truth, snapshots) to the game controller, which opens the respawn screen: deploy and
  * play among them. `&stressSeed=n` picks another army.

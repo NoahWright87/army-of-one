@@ -49,7 +49,7 @@ From `npm run arena -- --stats`, current AI on both sides:
 - **Close-range roles plink at the edge of their reach.** A Shotgunner engages as soon as its
   target is within 95 % of its range (where its pellets are weakest), standing in the open.
 - **Grenadiers and Mortars only fire at what they can see**, so cover they could lob over
-  protects the enemy anyway. Grenadiers never throw on the run ([D180] allows it). The Mortar's
+  protects the enemy anyway. Grenadiers never throw on the run. The Mortar's
   AI thinks its range is its pistol's.
 - **Nobody avoids mines**, even ones an Engineer has spotted, so an Engineer doesn't help an AI
   squad cross a minefield.
@@ -66,10 +66,10 @@ in `difficulty.ts`.
 | --- | --- |
 | `hunker` | Behind cover, a scare doesn't move it (it just stops advancing). In the open, a scare sends it to nearby cover rather than away. Outranged but covered, it stays and fires back. It withdraws walking and firing unless badly hurt or blind. **Anchors** (Sniper, MG, Mortar) keep firing from their spot until below `anchorRetreatHp` (an MG still digs in first, to mount). Indoors, anchors move like everyone else. |
 | `spacing` (m) | In a fight, soldiers drift apart from squadmates closer than this, fan out into lanes when advancing, and form a line (not a pile) when covering a hit squadmate. Off indoors (no room; it shoved them through doorways). |
-| `flank` | × each role's new `flank` keenness (Shotgun 1, SMG 0.7, Scout 0.6, Grenadier 0.5, Rifle 0.4, …). Flankers approach a point swung up to ~75° off the squad's line of advance, to the side they're already on. Close-range roles (keenness ≥ 0.7) don't stop at the edge of their reach: they sprint in and fire when close (the trigger ends the sprint, [D179]). |
+| `flank` | × each role's new `flank` keenness (Shotgun 1, SMG 0.7, Scout 0.6, Grenadier 0.5, Rifle 0.4, …). Flankers approach a point swung up to ~75° off the squad's line of advance, to the side they're already on. Close-range roles (keenness ≥ 0.7) don't stop at the edge of their reach: they sprint in and fire when close (the trigger ends the sprint). |
 | `coverHops` | Advancing, it moves cover to cover (spots beside cover or walls, hidden from the target) instead of walking straight in. |
 | `coordinate` | Riflemen etc. advance in a screening Shield's lee; Medics stay just behind the most hurt squadmate, inside the aura, on the far side from the threat; anchors hold on overwatch while squadmates fight and change their minds 3× less often. |
-| `threatNumbers` | Rush/flee ([D137]) weighs role `threat`, not heads: a Tank is a squad, a Medic isn't. |
+| `threatNumbers` | Rush/flee weighs role `threat`, not heads: a Tank is a squad, a Medic isn't. |
 | `lobUnseen` | Grenadiers and Mortars lob at where a foe was last seen (≤ 3 s ago, a squadmate's sighting counts), if no wall is in the way (grenades bounce off walls; shells fly over). Grenadiers throw on the run. The Mortar fights at its tube's range. |
 | `avoidMines` | Steers round mines an Engineer has spotted (not the last-moment warning: that's for a person), and runs from armed ones. |
 
@@ -150,7 +150,7 @@ Behaviour in contact (from `--stats`, share of time once a foe is known):
 | 5 v 5 riflemen: retreating | 23 % | 21–28 % |
 
 The honest gap: **riflemen in the open still retreat about as much.** What's left is mostly
-wounded soldiers falling back below `retreatHp` (to heal by regen, [D133]) and the outnumbered
+wounded soldiers falling back below `retreatHp` (to heal by regen) and the outnumbered
 side's flee rule, which the prototype only softens when there's cover nearby. On an open field
 there isn't any. Lowering `retreatHp` per difficulty, or making a wounded soldier drop prone
 instead, are the next knobs to try. Pure-rifle squads also lose a little: spacing spreads their
@@ -237,7 +237,7 @@ callouts as a sim event (today a squad shares a sighting instantly; a shout only
 Both are next if this direction is right.
 
 Also fixed: friendly vehicles only hurt each other above `drive.friendlyRamMinSpeed`, tanks
-take no ram damage ([D192]); AI vehicles give way to ours ahead (ten trucks used to deal ~35k
+take no ram damage; AI vehicles give way to ours ahead (ten trucks used to deal ~35k
 damage to each other in the first 10 s; now ~2k); arena starts are spread out.
 
 ## Round 3: set-up weapons, pot shots, bazookas vs a Tank
@@ -261,7 +261,7 @@ on cover 79 %).
 Bazookas vs a Tank (3 Bazookas + 2 riflemen, tactics both): open 40–45 %, cover 18 %, rubble
 ~2 %. The fights are close (1000 HP Tank, ~200 per rocket; one survived on 4 HP), but the
 Tank sees and fires first: shell range 800 vs rocket 700, both see ~600, and a Tank parked by a
-barrier sees over it while the bazookas further back don't. Options in [Q73] (8).
+barrier sees over it while the bazookas further back don't. 
 
 Scenarios to re-calibrate: the minefield pair now fails (`seekSight` makes the attackers clear
 the 3 dug-in defenders more often, minefield or not).
@@ -292,25 +292,25 @@ half-cover saves.
 
 ## Round 5: the owner's rulings, and tactics by default (2026-12)
 
-Built from the owner's decisions ([D193]–[D201] in `docs/DECISIONS.md`):
+Built from the owner's decisions:
 
 | Change | Effect |
 |---|---|
-| [D193] Blasts fall off to 35 % at the edge; cover in the way absorbs its share; a wall stops it (a near miss instead) | 3 Bazookas + 2 riflemen vs a Tank behind barriers 35 % → 41 %, in rubble 12 % → 21 % |
-| [D194] A corner stops 80 % of shots that only clip it; one standing at it fires, throws and sees round it. `corners` back **on** (not for Shotgunners/SMGs, who close in) | A/B with corners 64 % vs 60 % without; riflemen indoors 33 % → 51 %. With Shotgunners on corners too, they fell 77 % → 35 % indoors: hence the exception |
-| [D195] Rattled, not frozen: new target in a fight, near miss or hit widens the aim for a while (AI only) | |
-| [D196] Leading by `leadShare` (Easy 0.2, Normal 0.6, Hard 0.9); touch auto-aim its own 0.9 | |
-| [D197] Vehicles seen 1.6× (tank) / 1.3× (truck) further, engines always heard; heavy weapons go for vehicles and hunt heard engines; tank sides 97 %; blast weapons only hold for a friend within 75 % of the blast | 3 Bazookas + 2 riflemen vs a Tank (tactics both) 63 % → 85 % |
-| [D198] A set-up MG / prone Sniper covers 90°; past it the mount turns 30 / 60 °/s while firing | |
-| [D199] Rushing (stronger) soldiers follow a trail 10 s, up to 45 m from home; far from home, a nearby squad's rally points for 45 s | |
-| [D200] Always ≥ 1 m apart (1.5 m in a fight; not behind a Shield); unwatched by a slow gun: press in; flankers swing 110° round it | small in the arena |
-| [D201] Tactics on by default: campaign and arena (`--tactics none` / the 🧠 button for the old AI) | |
+| Blasts fall off to 35 % at the edge; cover in the way absorbs its share; a wall stops it (a near miss instead) | 3 Bazookas + 2 riflemen vs a Tank behind barriers 35 % → 41 %, in rubble 12 % → 21 % |
+| A corner stops 80 % of shots that only clip it; one standing at it fires, throws and sees round it. `corners` back **on** (not for Shotgunners/SMGs, who close in) | A/B with corners 64 % vs 60 % without; riflemen indoors 33 % → 51 %. With Shotgunners on corners too, they fell 77 % → 35 % indoors: hence the exception |
+| Rattled, not frozen: new target in a fight, near miss or hit widens the aim for a while (AI only) | |
+| Leading by `leadShare` (Easy 0.2, Normal 0.6, Hard 0.9); touch auto-aim its own 0.9 | |
+| Vehicles seen 1.6× (tank) / 1.3× (truck) further, engines always heard; heavy weapons go for vehicles and hunt heard engines; tank sides 97 %; blast weapons only hold for a friend within 75 % of the blast | 3 Bazookas + 2 riflemen vs a Tank (tactics both) 63 % → 85 % |
+| A set-up MG / prone Sniper covers 90°; past it the mount turns 30 / 60 °/s while firing | |
+| Rushing (stronger) soldiers follow a trail 10 s, up to 45 m from home; far from home, a nearby squad's rally points for 45 s | |
+| Always ≥ 1 m apart (1.5 m in a fight; not behind a Shield); unwatched by a slow gun: press in; flankers swing 110° round it | small in the arena |
+| Tactics on by default: campaign and arena (`--tactics none` / the 🧠 button for the old AI) | |
 
 Now: tactics AI vs the old one **66 % vs 29 %** (980 fights, 5 squads × 7 grounds); the scenario
 suite with tactics on both sides passes **24 / 34** (20 fights each).
 
 Still failing with tactics: Tank vs 8 riflemen (55 % win, 40 % timeouts: the riflemen dodge and
-hide), Gun truck vs 4 riflemen (0 %, as before, [Q73] (5)), mixed vs 8 MGs in rubble (0 %: set-up
+hide), Gun truck vs 4 riflemen (0 %, as before), mixed vs 8 MGs in rubble (0 %: set-up
 MGs got strong in rounds 3–4, as asked), shield wall (10 %), snipers in town/indoors (draws),
 Scout in fog, medic-helps, mines-engineer (draws). None of these moved when I switched this
 round's spacing, attention or corners off (60 fights each), so they come from earlier rounds or
@@ -323,7 +323,7 @@ same for the bots (seed 42's level 2 is unwinnable for them either way).
 Basic training with tactics on: R5 (MG), R6 (grenadiers) and R7 (sniper) fail in the headless
 naive-player tests (with tactics off, R4 and R5 fail). Left for the owner, as agreed.
 
-## Round 6: the battlefield field (2026-12, [D202])
+## Round 6: the battlefield field (2026-12)
 
 Each side keeps what it knows (foes seen, shots and noises heard) and every half second builds a
 grid of danger and opportunity from it (`src/sim/ai/field.ts`, `tuning.ai.tactics.field`). The
@@ -360,7 +360,7 @@ field settings are untested. The arena sim runs about 30 % slower with the field
 Overall: tactics vs the old AI **65 % vs 29 %** (980 fights; was 66 / 29); the scenario suite
 **24 / 34**, as before.
 
-## Round 7: cover, bracing and incoming fire (2026-12, owner feedback on [D202])
+## Round 7: cover, bracing and incoming fire (2026-12, owner feedback)
 
 From a 1v1 with sandbags: the rifleman stood in the open between the bags instead of a step
 behind them, and the map showed the same danger on both sides.
@@ -370,7 +370,7 @@ behind them, and the map showed the same danger on both sides.
   the nearest walkable point that cover shields from the nearest known foe. Cells whose centre is
   inside cover are judged from an open point in them instead of being dropped.
 - **Bracing is opportunity.** Cover it can fire over, facing the foe, multiplies opportunity by
-  1 + `braceOpportunity` (a braced aim is steadier, [D160]). Braced soldiers use the field too
+  1 + `braceOpportunity` (a braced aim is steadier). Braced soldiers use the field too
   (before, only standing ones did).
 - **Bullets in flight are danger.** Each bullet that whizzes past or hits one of a side's
   soldiers leaves a lane from its shooter through where it passed and 8 m on, 1.5 m wide each
@@ -402,7 +402,7 @@ change where soldiers stand under heavy fire more than who wins.
 
 Overall: tactics vs the old AI **67 % vs 28 %** (980 fights; Round 6: 65 / 29).
 
-## Round 8: a heat map written by the battle (2026-12, owner's design for [D202])
+## Round 8: a heat map written by the battle (2026-12, owner's design)
 
 The map is no longer worked out from what a side knows every half second. Each team has one,
 kept in the battle state (snapshots carry it, so a resumed run plays like the re-simulation),
@@ -446,7 +446,7 @@ Overall: tactics vs the old AI **68 % vs 25 %** (980 fights; Round 7: 67 / 28).
 Not done yet: soldiers moving on the map's say when idle (investigating a trail, hugging cover on
 patrol), danger-weighted paths, and folding the per-soldier hearing heat into the map.
 
-## Round 9: soldiers act on the heat map (2026-12, owner's design, [D203])
+## Round 9: soldiers act on the heat map (2026-12, owner's design)
 
 - **Least exposed way.** A path step costs `1 + pathDanger × danger ÷ unit` (capped), and danger
   above the soldier's courage costs the most. The pathfinder takes an extra cost per cell, and its
@@ -485,7 +485,7 @@ no courage 58 / 53 %. All within the noise of 100 fights (±5 %), so the default
 Overall: tactics vs the old AI **79 % vs 16 %** (980 fights; Round 8: 68 / 25). Only Shotgunners
 in town (7–13) and indoors (10–10) don't win; they were about even in earlier rounds too.
 
-## Round 10: walk and shoot, heavy-gun lanes, supporting fire (2026-12, owner, [D204])
+## Round 10: walk and shoot, heavy-gun lanes, supporting fire (2026-12, owner)
 
 Measured at 30 fights per ground from now on (the owner's call: enough to see a trend, quick to
 try variants).
@@ -573,7 +573,7 @@ halves: 93 % (was 97 %). A 1v1 behind sandbags: 16 of 30 won (was 13), braced an
 of fighting time (was 28 %). Trenches at 47 % against the old AI are within the noise of 30
 fights; the mirror there favours the new rule.
 
-## Round 12: moving as a squad ([D205])
+## Round 12: moving as a squad
 
 Walking in (sprint only out of danger), slower squads (60 % with a wounded squadmate falling
 behind) and a second rank (wounded, healed to 40 %, two healthy squadmates near: 5 m behind
@@ -608,7 +608,7 @@ Second rank in trenches looked bad (9–21), but 30 more fights on other seeds g
 movement in every column. Shotgunners indoors vs old-AI riflemen: 17–9 (tactics off: 15–15);
 the test there now plays 16 fights, 8 was too noisy.
 
-## Round 13: out of combat, directional cover, the Tuning tab ([D206])
+## Round 13: out of combat, directional cover, the Tuning tab
 
 Roaming soldiers pick their spot near each waypoint from the heat map (cover facing the threat,
 away from squadmates), and cover's standing bonus (0.15) counts only cover facing foes the team
@@ -644,7 +644,7 @@ is the same rules on both sides: the seat noise at 30 fights is that large. None
 clear win or loss on its own; the cover bonus facing the threat no longer loses indoors and in
 town as the any-direction one does.
 
-## Round 14: auras, cover and concealment values ([D207])
+## Round 14: auras, cover and concealment values
 
 The crowd danger is now a per-role aura (same numbers); "support" is gone. Beside cover a cell
 gets 0.15 × the bullet share more opportunity and less danger; in a bush, trench, outcrop or smoke
@@ -666,7 +666,7 @@ The new values come out ahead overall (93–71 against them off). An opportunity
 won big in the open and in woods (open ground: staying together pays) and lost where there's
 cover; it's left at 0 for the owner to try in the Tuning tab.
 
-## Round 15: cover and concealment as multipliers ([D208]); arena maps in the editor ([D209])
+## Round 15: cover and concealment as multipliers; arena maps in the editor
 
 No table per kind any more. Cover: × (1 + `opportunityPerCover` × share stopped) on opportunity,
 × (1 + `dangerPerCover` × it) on danger, per foe (1 and −1: the old brace and shield). Concealment:
@@ -699,7 +699,7 @@ the test grounds.
 
 - Nothing here was played by a person: the arena is AI vs AI. I watched a few fights at ×4 in
   the browser (Shotgunners clearing a town, the indoor maze); everything else is numbers.
-- The campaign by hand: tactics are on there now ([D201]); only the headless pacing bots played it.
+- The campaign by hand: tactics are on there now; only the headless pacing bots played it.
 - Vehicles with tactics beyond "doesn't flee"; boats, ladders and raised ground.
 - Performance with 40 a side on tactics (the cover-hop search is the costliest part). It ran
   fine headless; not measured in the browser on a phone.

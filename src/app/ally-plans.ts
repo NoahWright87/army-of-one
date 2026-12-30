@@ -1,5 +1,5 @@
 /**
- * ([D303]) Where our recorded soldiers are about to go, as the autopilot sees it: the same
+ * Where our recorded soldiers are about to go, as the autopilot sees it: the same
  * forecast as the player's dotted lines. Two soldiers in one line are one easy target.
  */
 import type { LaneTruth, SoldierId, SoldierRecord } from '../contracts/mission';

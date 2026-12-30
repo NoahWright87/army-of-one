@@ -11,7 +11,7 @@ import {
 } from './autopilot-room';
 
 const CSS = `
-/* Next to the way back, clear of the minimap ([D267]). */
+/* Next to the way back, clear of the minimap. */
 .aoo-party { position: fixed; top: 10px; left: 128px; z-index: 25;
   font: 700 15px system-ui; color: #fff; cursor: auto; pointer-events: auto; }
 /* Behind an open deploy card, unless the co-op form itself is open. */
@@ -24,7 +24,7 @@ body.aoo-spawn-card .aoo-party:has(form[hidden]) { z-index: 23; }
 .aoo-party form { max-height:calc(100dvh - 125px);overflow:auto;position: absolute; top: 50px; left: 0; width: min(280px, calc(100vw - 24px));
   box-sizing: border-box; display: grid; gap: 6px; padding: 10px; border: 1px solid #67717c;
   border-radius: 8px; background: #20252c; }
-/* ([D263]) In a battle or the HQ it opens from the pause menu, over it. */
+/* In a battle or the HQ it opens from the pause menu, over it. */
 .aoo-party.in-menu { z-index: 31; }
 .aoo-party.in-menu .aoo-party-toggle { display: none; }
 .aoo-party.in-menu form { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -214,7 +214,7 @@ export class PartyMenu {
     this.render();
   }
 
-  /** [D258] Opens the room controls (the HQ's comms desk). */
+  /** Opens the room controls (the HQ's comms desk). */
   show(): void {
     this.setOpen(true);
   }

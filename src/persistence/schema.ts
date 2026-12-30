@@ -21,7 +21,7 @@ export interface MetaV1 {
   attemptCount: number;
   soldierIds: string[];
   completed?: { attempt: number; tick: number; bySoldierId: string };
-  /** (PHASE18, additive) The map's revision when this save began (absent = 0). */
+  /** (additive) The map's revision when this save began (absent = 0). */
   mapRev?: number;
 }
 
@@ -43,14 +43,14 @@ export interface StoredSoldierV1 {
   ordinal: number;
   spawnPointId: string;
   spawnTick: number;
-  /** (07-c, additive) Absent = rifleman. */
+  /** (additive) Absent = rifleman. */
   roleId?: RoleId;
-  /** (PHASE25, additive) How they arrived. */
+  /** (additive) How they arrived. */
   arrival?: ArrivalTicket;
   segments: string[];
 }
 
-/** (PHASE25) An arrival ticket as stored. */
+/** An arrival ticket as stored. */
 export function isArrivalTicket(v: unknown): v is ArrivalTicket {
   return (
     isObj(v) &&
@@ -105,7 +105,7 @@ export function isLanes(v: unknown): v is LaneTruth[] {
   return Array.isArray(v) && v.every(isLane);
 }
 
-/** (05-a) Capture truth entries. */
+/** Capture truth entries. */
 export function isCaptureTruth(v: unknown): v is CaptureTruth[] {
   return (
     Array.isArray(v) &&
@@ -122,7 +122,7 @@ export function isCaptureTruth(v: unknown): v is CaptureTruth[] {
   );
 }
 
-/** (PHASE11) Loss truth: enemy losses ([D53]) and lost capture points ([Q25]). */
+/** Loss truth: enemy losses and lost capture points. */
 export function isLossTruth(v: unknown): v is LossTruth {
   if (!isObj(v) || !Array.isArray(v.enemies) || !Array.isArray(v.points)) return false;
   const kinds = ['soldier', 'turret', 'vehicle', 'mine'];

@@ -125,7 +125,7 @@ export function replayEnd(lanes: readonly LaneTruth[], min: Tick): Tick {
   return end;
 }
 
-// ---------- (PHASE19) chevrons and letters ----------
+// ---------- chevrons and letters ----------
 
 /** A spawn point's letter and name on the timeline. */
 export interface SpawnLabel {

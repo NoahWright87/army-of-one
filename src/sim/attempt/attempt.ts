@@ -1,16 +1,15 @@
 /**
  * The attempt runner: one life of the player plus every recorded soldier replaying as an echo,
- * from tick 0 or from a snapshot ([D1], [E4]). PHASE04 drives it one tick at a time with the
- * player's input; resolve passes ([D23]) drive it headless with no live soldier.
+ * from tick 0 or from a snapshot. The game flow drives it one tick at a time with the
+ * player's input; resolve passes drive it headless with no live soldier.
  *
  * Tick conventions (the tick named by a spawn option is the soldier's first *pose*):
  * - new soldier, entryTick E: spawned between steps when the world is at tick E (its recording's
  *   first waypoint is that spawn pose); input acts from the step that produces tick E+1.
  * - resume, O tick e (= the record's last recorded tick): it follows its recording through e;
  *   input acts from tick e+1, and its new segment starts at e+1 (contiguous with the old one).
- *   `controlFromTick` may be given as e (03-b's `resumeTick`) or e+1; both mean the same.
- * `attempt.controlFromTick` is the first tick whose step honors input. Before it (the lead-in,
- * [D5], [D25]) input is ignored; it is not applied retroactively.
+ *   `controlFromTick` may be given as e (the timeline's `resumeTick`) or e+1; both mean the same.
+ * `attempt.controlFromTick` is the first tick whose step honors input. Before it (the lead-in) input is ignored; it is not applied retroactively.
  */
 import type { Tuning } from '../../content/tuning';
 import type {
@@ -58,9 +57,9 @@ export type LiveSpec =
       entryTick: Tick;
       /** Default: the id's number. */
       ordinal?: number;
-      /** (07-c) Default 'rifleman' ([D36]). */
+      /** Default 'rifleman'. */
       roleId?: RoleId;
-      /** (PHASE25) Where they land ([D213]); absent: the spawn point itself. */
+      /** Where they land; absent: the spawn point itself. */
       arrival?: ArrivalTicket;
     }
   | { mode: 'resume'; soldierId: SoldierId; controlFromTick: Tick };
@@ -100,7 +99,7 @@ export interface AttemptParams {
   /** Internal: 'resolve' for resolve passes. */
   kind?: AttemptObservation['kind'];
   /**
-   * (PHASE19) The battle tape. Until the live soldier takes control, the run is set to the
+   * The battle tape. Until the live soldier takes control, the run is set to the
    * tape at every frame it has (the lead-in is a replay); the sim takes over at control.
    */
   tape?: Tape;
@@ -118,7 +117,7 @@ export interface TickResult {
   over: boolean;
 }
 
-/** Why an attempt can't continue as the player chose it ("History shifted", [D23]). */
+/** Why an attempt can't continue as the player chose it ("History shifted"). */
 export interface HistoryShift {
   tick: Tick;
   reason: 'leadInInterrupted' | 'leadInLost' | 'spawnPointLost';
@@ -151,9 +150,9 @@ export class Attempt {
   private shifted: HistoryShift | null = null;
   private finished = false;
   private readonly hooks: StepHooks;
-  /** (PHASE19) Records this run onto the battle tape (frames + events). */
+  /** Records this run onto the battle tape (frames + events). */
   private readonly tape: TapeRecorder;
-  /** (PHASE19) What happened so far, played back until control (see `AttemptParams.tape`). */
+  /** What happened so far, played back until control (see `AttemptParams.tape`). */
   private readonly truth: Tape | null;
   private drift: string | null = null;
   private readonly party?: AttemptParty;
@@ -255,7 +254,7 @@ export class Attempt {
   }
 
   /**
-   * (PHASE19) Where this run starts to matter on the tape: the live soldier's control tick
+   * Where this run starts to matter on the tape: the live soldier's control tick
    * (before it the lead-in only replays what already happened), or the first tick of a run
    * without one.
    */
@@ -263,12 +262,12 @@ export class Attempt {
     return Number.isFinite(this.controlFromTick) ? this.controlFromTick : this.fromTick;
   }
 
-  /** (PHASE19) The first way the re-simulation had drifted from the tape before control (dev). */
+  /** The first way the re-simulation had drifted from the tape before control (dev). */
   get tapeDrift(): string | null {
     return this.drift;
   }
 
-  /** (PHASE19) Tape frames recorded since the last call. */
+  /** Tape frames recorded since the last call. */
   drainTape(): TapeFrame[] {
     return this.tape.drain();
   }
@@ -286,7 +285,7 @@ export class Attempt {
     return this.world.state.tick;
   }
 
-  /** (PHASE11) Captures and losses this attempt has seen so far (live HUD money). */
+  /** Captures and losses this attempt has seen so far (live HUD money). */
   worldSoFar(): WorldObservation {
     return this.obs.worldSoFar(this.tick);
   }
@@ -304,7 +303,7 @@ export class Attempt {
     return this.live ? getSoldier(this.world, this.live.soldierId) : undefined;
   }
 
-  /** Ticks until the player's input is honored; 0 once in control ([D5] countdown). */
+  /** Ticks until the player's input is honored; 0 once in control (the countdown). */
   leadInTicksLeft(): number {
     if (!this.live) return 0;
     return Math.max(0, this.controlFromTick - (this.tick + 1));
@@ -436,7 +435,7 @@ export class Attempt {
     while (!done() && !this.isOver()) this.step(input(this));
   }
 
-  /** A snapshot of the world right now (also how PHASE04 can checkpoint). */
+  /** A snapshot of the world right now (also how to checkpoint). */
   takeSnapshot(): WorldSnapshot {
     return {
       tick: this.tick,
@@ -447,7 +446,7 @@ export class Attempt {
     };
   }
 
-  /** The live soldier's segment recorded so far (in-progress autosaves, [D6]); null before control. */
+  /** The live soldier's segment recorded so far (in-progress autosaves); null before control. */
   liveSegmentSoFar(): RecordingSegment | null {
     return this.recorder?.segment('suspended') ?? null;
   }
@@ -533,7 +532,7 @@ export class Attempt {
     const w = this.world;
     const tick = w.state.tick;
     this.echoes.spawnDue(w);
-    // (PHASE19) Before control the past is playback: stay on the tape wherever it has a frame.
+    // Before control the past is playback: stay on the tape wherever it has a frame.
     if (this.truth && this.live && !this.controlling && tick < this.controlFromTick) {
       const frame = this.truth.frameAt(tick);
       if (frame) this.drift ??= alignToFrame(w, frame.view);
@@ -571,7 +570,7 @@ export class Attempt {
         // The lead-in ends: the player takes over from the next step on.
         this.handOver();
       } else if (s?.alive) {
-        // Lead-in ([D5]): replays its own recorded life, shown as the player's. (PHASE19) The
+        // Lead-in: replays its own recorded life, shown as the player's. The
         // past can't change: the recording says this soldier lived through it, so the replay
         // can't kill them (HP is floored at 1). Not gameplay invincibility: it ends at control.
         s.minHp = 1;
@@ -580,7 +579,7 @@ export class Attempt {
     }
 
     this.activateCompanions(tick);
-    // Echoes that just played their last recorded tick alive turn static (O, [D4]).
+    // Echoes that just played their last recorded tick alive turn static (O).
     this.echoes.finishEnded(w);
     this.obs.ingestTransitions(this.echoes.drainTransitions());
   }

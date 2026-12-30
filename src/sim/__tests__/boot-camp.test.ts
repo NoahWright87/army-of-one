@@ -1,5 +1,5 @@
 /**
- * Boot camp, the new basic training ([D305]). The layout is the owner's, and how hard its fights
+ * Boot camp, the new basic training. The layout is the owner's, and how hard its fights
  * are is for people to judge, not bots. These only check that the machinery works: the way through
  * exists, each door opens when it should, and each lesson can be done.
  */

@@ -61,12 +61,12 @@ export const SIGN_KINDS = {
   wood: { post: 'sign_post_wood', frame: 'wood' },
   clipboard: { post: 'sign_clipboard', frame: 'clipboard' },
   plate: { post: 'sign_plate', frame: 'plate' },
-  // (PHASE18) HQ furniture you read like a sign.
+  // HQ furniture you read like a sign.
   mapTable: { post: 'sign_map_table', frame: 'wood' },
   tv: { post: 'sign_tv', frame: 'plain' },
   trophy: { post: 'sign_trophy', frame: 'wood' },
   guns: { post: 'sign_gun_table', frame: 'plate' },
-  // [D256] HQ stations.
+  // HQ stations.
   campaignTable: { post: 'campaign_table', frame: 'wood' },
   missionTable: { post: 'mission_table', frame: 'plate' },
   projector: { post: 'projector', frame: 'plain' },

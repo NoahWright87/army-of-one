@@ -32,11 +32,11 @@ import {
 
 /**
  * Who a shot belongs to. All soldiers are 'player'; turrets are 'enemy'. A shot passes through its
- * own side ([D13]: no friendly fire), so player shots never touch soldiers and turret shots never
+ * own side (no friendly fire), so player shots never touch soldiers and turret shots never
  * touch turrets, mines or charges.
  */
 export type Team = 'player' | 'enemy' | 'neutral';
-/* (07-c) 'neutral' shots (grenade fragments) hit everyone: soldiers and enemy targets alike. */
+/* 'neutral' shots (grenade fragments) hit everyone: soldiers and enemy targets alike. */
 
 /** What a ray stopped on. `index` points into the matching `world.state` array. */
 export type RayTarget =
@@ -60,26 +60,26 @@ export interface RayOptions {
   /** Line-of-sight checks look past soldiers. */
   ignoreSoldiers?: boolean;
   /**
-   * (05-b) The current `dynamicBlockers(world)`, when the caller knows they can't have changed
+   * The current `dynamicBlockers(world)`, when the caller knows they can't have changed
    * since it computed them (e.g. within one turret step). Default: computed here.
    */
   blockers?: readonly Blocker[];
   /**
-   * (07-c) Roll partial cover ([D32]) with this key (e.g. "S3@512"): each cover piece crossed
+   * Roll partial cover with this key (e.g. "S3@512"): each cover piece crossed
    * stops the ray with probability `bullet`. Without a key, partial cover is see-through
    * (sight past cover is `seesThroughCover`'s job).
    */
   coverKey?: string;
-  /** ([D233]) Each piece of partial cover stops it this share as often (default 1). */
+  /** Each piece of partial cover stops it this share as often (default 1). */
   coverShare?: number;
   /** Original launch position, even when casting one segment of a flying bullet. */
   bulletOrigin?: Vec2;
-  /** ([D295]) A boat's side always stops it (rockets), not just some of the time. */
+  /** A boat's side always stops it (rockets), not just some of the time. */
   hullStops?: boolean;
-  /** (07-c) Default true: ignore cover the origin can fire over. Fragments pass false. */
+  /** Default true: ignore cover the origin can fire over. Fragments pass false. */
   fireOver?: boolean;
   /**
-   * (PHASE18) Judge fire-over from here instead of the ray's start: a flying bullet's shooter.
+   * Judge fire-over from here instead of the ray's start: a flying bullet's shooter.
    * (Before, only a bullet's first tick of flight fired over: a gunner braced on sandbags shot
    * into them as soon as the bullet was a tick out.)
    */
@@ -115,7 +115,7 @@ export function castRay(
     if (w.fireOverFrom && rectContains(w.fireOverFrom, origin)) continue;
     const span = rayRectSpan(from, dir, w);
     if (!span || span[0] >= best) continue;
-    // (2026-12, [D194]) Only clipping a corner: one standing at it fires (and sees) past it; for
+    // Only clipping a corner: one standing at it fires (and sees) past it; for
     // anyone else's shot it's cover (`corner.bullet`); sight goes round it.
     const clip = corner.reach > 0 ? cornerClip(from, dir, w, span, corner.reach) : null;
     if (clip) {
@@ -179,7 +179,7 @@ export function castRay(
     }
   }
 
-  // ([D295]) A gunboat's sides stop some shots at its crew; sight goes over them.
+  // A gunboat's sides stop some shots at its crew; sight goes over them.
   if (st.boats && team !== 'enemy' && opts.coverKey !== undefined) {
     for (const { index, id, distance: d } of boatsAlong(world, from, dir)) {
       if (opts.hullStops || coverStops(opts.coverKey, id, tuning.boat.stops)) {
@@ -221,7 +221,7 @@ export function castRay(
     });
   }
   if (!opts.ignoreSoldiers) {
-    // (07-d) Soldiers of the other team ([D44]); neutral rays (fragments) hit everyone.
+    // Soldiers of the other team; neutral rays (fragments) hit everyone.
     st.soldiers.forEach((s, index) => {
       if (!isEligible(s) || s.id === opts.ignoreId) return;
       if (team !== 'neutral' && teamOf(s) === team) return;
@@ -236,7 +236,7 @@ export function castRay(
         )
           return;
       }
-      // (PHASE20) Prone and deployed soldiers are a little harder to hit ([D160]).
+      // Prone and deployed soldiers are a little harder to hit.
       if (opts.bulletOrigin && opts.coverKey !== undefined && s.settled && s.settled !== 'braced') {
         const dodge = tuning.stance.dodge[s.settled];
         if (coverStops(opts.coverKey, `stance:${s.id}`, dodge)) return;
@@ -287,7 +287,7 @@ export function hasLineOfSight(
 
 export interface ShotParams {
   by: string;
-  /** (07-c) Entity the ray starts inside and passes (default `by`, the shooter). */
+  /** Entity the ray starts inside and passes (default `by`, the shooter). */
   ignoreId?: string;
   team: Team;
   from: Vec2;
@@ -296,46 +296,46 @@ export interface ShotParams {
   damage: number;
   /** Death cause if this shot kills a soldier. */
   cause: string;
-  /** (07-c) Cover roll key; default `${by}@${tick}`. Must be unique per shot within a tick. */
+  /** Cover roll key; default `${by}@${tick}`. Must be unique per shot within a tick. */
   coverKey?: string;
-  /** (07-c) Default true: the shooter fires over cover right next to it. */
+  /** Default true: the shooter fires over cover right next to it. */
   fireOver?: boolean;
-  /** (07-c) Don't emit `shotFired` (fragments emit their own event). */
+  /** Don't emit `shotFired` (fragments emit their own event). */
   silent?: boolean;
-  /** (PHASE12-a) The soldier weapon that fired it (goes into `shotFired`, for recordings). */
+  /** The soldier weapon that fired it (goes into `shotFired`, for recordings). */
   weapon?: ShotWeapon;
-  /** (PHASE12-b) Damage kind for armor pierce (default `cause`). */
+  /** Damage kind for armor pierce (default `cause`). */
   damageKind?: string;
-  /** ([D237]) A silenced shot: no flash, quieter, its bullets less alarming (`GunVariant`). */
+  /** A silenced shot: no flash, quieter, its bullets less alarming (`GunVariant`). */
   silencer?: { loudness: number; danger: number };
-  /** ([D233]) Partial cover stops this share of what it usually would. */
+  /** Partial cover stops this share of what it usually would. */
   coverShare?: number;
-  /** (PHASE12-a) Damage falls off linearly to this share at full range (the shotgun, [D61]). */
+  /** Damage falls off linearly to this share at full range (the shotgun). */
   falloffTo?: number;
   /**
-   * (PHASE17) A bullet that flies at this speed (units/s) instead of a hitscan ([D145]): the
+   * A bullet that flies at this speed (units/s) instead of a hitscan: the
    * shot is announced now (`shotFired` with `flying`), and hits when the bullet gets there.
    */
   speed?: number;
   /**
-   * (PHASE17) Past `range` a bullet keeps going but slows by this share per second
-   * (exponentially) and its damage drops with its speed ([D146]); 0/absent: it stops at range.
+   * Past `range` a bullet keeps going but slows by this share per second
+   * (exponentially) and its damage drops with its speed; 0/absent: it stops at range.
    */
   drag?: number;
-  /** (PHASE17) It lands when its speed falls below this share of `speed` ([D146]). */
+  /** It lands when its speed falls below this share of `speed`. */
   minSpeedShare?: number;
 }
 
-/** (PHASE17) A bullet in flight ([D145]): its shot's parameters, where it is, how far it went. */
+/** A bullet in flight: its shot's parameters, where it is, how far it went. */
 export interface BulletEntity {
   id: string;
   shot: ShotParams;
   x: number;
   y: number;
   travelled: number;
-  /** (PHASE17) Its speed now (absent: the shot's full speed) ([D146]). */
+  /** Its speed now (absent: the shot's full speed). */
   v?: number;
-  /** (PHASE17) Soldiers it already whizzed past (one near-miss alert each). */
+  /** Soldiers it already whizzed past (one near-miss alert each). */
   passed?: string[];
 }
 
@@ -361,7 +361,7 @@ function metalImpact(world: World, target: RayTarget | null): boolean {
 /** Resolves one hitscan shot: ray cast, `shotFired` event, then damage to an opposing target. */
 export function fireShot(world: World, p: ShotParams): ShotResult {
   if (!p.silent) markFired(world, p.by, !p.silencer);
-  // (PHASE17) A flying bullet ([D145]): announced now, resolved when it hits.
+  // A flying bullet: announced now, resolved when it hits.
   if (p.speed && p.speed > 0) {
     const st = world.state;
     const end = fromAngle(p.angle, p.range);
@@ -424,13 +424,13 @@ export function fireShot(world: World, p: ShotParams): ShotResult {
   return result;
 }
 
-/** A shot's (or a bullet's, PHASE17) effect on what it hit, `dist` from where it was fired. */
+/** A shot's (or a bullet's) effect on what it hit, `dist` from where it was fired. */
 function applyShotHit(
   world: World,
   p: ShotParams,
   tgt: RayTarget,
   dist: number,
-  /** (PHASE17) A spent bullet's share of its damage ([D146]). */
+  /** A spent bullet's share of its damage. */
   scale = 1,
 ): void {
   if (tgt.kind === 'wall') return;
@@ -438,7 +438,7 @@ function applyShotHit(
     (p.falloffTo !== undefined && p.range > 0
       ? p.damage * (1 - (1 - p.falloffTo) * Math.min(1, dist / p.range))
       : p.damage) * scale;
-  // (PHASE12-b) Cover that stops a shot takes the hit ([Q40]); gates and wrecks ignore it.
+  // Cover that stops a shot takes the hit; gates and wrecks ignore it.
   if (tgt.kind === 'cover') {
     damageCover(world, tgt.id, damage, p.damageKind ?? p.cause, p.by);
     return;
@@ -481,7 +481,7 @@ function applyShotHit(
 /**
  * Fires the rifle from (x, y) at angle θ. This is THE way soldier shots enter the sim: the live
  * soldier's fire input calls it with its current position and aim, and echoes call it with a
- * recorded angle ([E1]). No cooldown check here. (07-c) Same as `fireGun(…, 'rifle')`.
+ * recorded angle. No cooldown check here. Same as `fireGun(…, 'rifle')`.
  */
 export function fireRifle(world: World, shooterId: string, from: Vec2, angle: number): ShotResult {
   const rt = world.tuning.rifle;
@@ -497,7 +497,7 @@ export function fireRifle(world: World, shooterId: string, from: Vec2, angle: nu
 }
 
 /**
- * (07-c) A deterministic offset within ± (fullSpread × how much the soldier moved) ([D35]):
+ * A deterministic offset within ± (fullSpread × how much the soldier moved):
  * used for the Grenadier's throw scatter. Guns use `guns.ts` (spread + recoil).
  */
 export function movingAimOffset(
@@ -512,7 +512,7 @@ export function movingAimOffset(
 }
 
 /**
- * (PHASE17) One tick for every bullet in flight (id order, [D145], [D146]). Up to its range it
+ * One tick for every bullet in flight (id order). Up to its range it
  * flies at full speed with full damage; past it, it slows (`drag`, exponentially) and does damage
  * in proportion to its speed, until it's below `minSpeedShare` of full and lands
  * (`bulletStopped` with `landed`). It passes its own side, fires over the shooter's adjacent
@@ -597,10 +597,10 @@ export function stepBullets(world: World): void {
   world.state.bullets = keep;
 }
 
-/** (PHASE17) Enemy soldiers this bullet just whizzed past (not the one it hit) ([D146]). */
+/** Enemy soldiers this bullet just whizzed past (not the one it hit). */
 function nearMisses(world: World, b: BulletEntity, x0: number, y0: number, hitId?: string): void {
   const team = b.shot.team;
-  // (PHASE21) How close counts as shot at is tuning.ai.nearMissRadius.
+  // How close counts as shot at is tuning.ai.nearMissRadius.
   const radius = world.tuning.ai.nearMissRadius;
   const r2 = radius * radius;
   const sx = b.x - x0;

@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D199]) Far from home with nothing to fight, a soldier takes up a nearby friendly
+ * Far from home with nothing to fight, a soldier takes up a nearby friendly
  * squad's rally points for a while, then heads back to its own.
  */
 import { describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ function setUp() {
   return { w, id: s.id };
 }
 
-describe('borrowed rally points ([D199])', () => {
+describe('borrowed rally points', () => {
   it('stays with the next squad for a while, then goes home', () => {
     const { w, id } = setUp();
     run(w, 60 * 5);

@@ -1,5 +1,5 @@
 /**
- * Arena scenarios ([D142]): set-ups where one side *should* win if each role does its job and the
+ * Arena scenarios: set-ups where one side *should* win if each role does its job and the
  * AI plays it well. `npm run arena` plays each one headless and reports win rates against the
  * expectation; the arena's Scenario menu loads one to watch. A failing scenario is a finding (AI,
  * balance or level design), not a broken build. Pure data.

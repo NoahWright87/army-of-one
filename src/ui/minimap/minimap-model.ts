@@ -1,5 +1,5 @@
 /**
- * (06-b) Pure minimap logic: its size for a map, world → minimap transform, and how each soldier
+ * Pure minimap logic: its size for a map, world → minimap transform, and how each soldier
  * is drawn. No DOM (minimap.ts renders).
  */
 import type { Vec2 } from '../../sim/core/vec';
@@ -19,7 +19,7 @@ export interface MinimapBox {
 }
 
 /**
- * Fits the whole map into the preset size. Tall maps (06-a's vertical strip) may be up to 1.5×
+ * Fits the whole map into the preset size. Tall maps (a vertical strip) may be up to 1.5×
  * taller than the preset so they don't become a sliver; never more than `maxW` × `maxH` px.
  */
 export function minimapBox(
@@ -48,7 +48,7 @@ export function fitBox(
 }
 
 /**
- * ([D267]) The usual minimap: a square that is the same size on every map. It shows `span` world
+ * The usual minimap: a square that is the same size on every map. It shows `span` world
  * units, or (`span` null) the whole map fitted inside.
  */
 export function squareBox(
@@ -101,7 +101,7 @@ export function edgeArrow(
 }
 
 /**
- * ([D267]) 'open': stopped where their recording ends, resumable (an outline). 'dead': an X, also
+ * 'open': stopped where their recording ends, resumable (an outline). 'dead': an X, also
  * for one stuck off their route, who can't be resumed either.
  */
 export type DotKind = 'live' | 'ally' | 'open' | 'dead' | 'enemy';

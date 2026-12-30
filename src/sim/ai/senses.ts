@@ -1,5 +1,5 @@
 /**
- * (PHASE21, step 2) Enemy hearing and heat ([D161], [Q71]).
+ * (step 2) Enemy hearing and heat.
  *
  * The sim already says what happened (`shotFired`, `bulletStopped`, `damaged`, explosions…).
  * Here each of those becomes a *sound* at a place with a kind, and every AI soldier within that
@@ -66,11 +66,11 @@ export interface Sound {
   /** Whose side made it; 'none': nobody's (a mine). */
   team: SoldierTeam | 'none';
   /**
-   * (2026-12) Where whoever caused it is, when that isn't where the sound is: a bullet's impact
+   * Where whoever caused it is, when that isn't where the sound is: a bullet's impact
    * points back at the shooter, a friend's cry at what hit it. Hearers guess toward this.
    */
   source?: Vec2;
-  /** (2026-12, [D197]) Scales how far it carries (an idling truck is quieter than a tank). */
+  /** Scales how far it carries (an idling truck is quieter than a tank). */
   loud?: number;
 }
 
@@ -83,7 +83,7 @@ export interface HeatState {
   reactAt?: Tick;
   /** Where the latest sound seemed to come from (a guess), and whether it has acted on it. */
   spot?: { x: number; y: number; tick: Tick; used: boolean };
-  /** (2026-12, [D197]) Where it last heard an enemy engine (a guess): a vehicle is out there. */
+  /** Where it last heard an enemy engine (a guess): a vehicle is out there. */
   engine?: { x: number; y: number; tick: Tick };
 }
 
@@ -191,7 +191,7 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
 /** Ticks between the footsteps of a sprinting soldier. */
 const FOOTSTEP_EVERY = 20;
 
-/** (PHASE21) Sprinting is loud: one footstep sound every `FOOTSTEP_EVERY` ticks per runner. */
+/** Sprinting is loud: one footstep sound every `FOOTSTEP_EVERY` ticks per runner. */
 export function footsteps(world: World): Sound[] {
   if (world.state.tick % FOOTSTEP_EVERY !== 0) return [];
   const out: Sound[] = [];
@@ -203,7 +203,7 @@ export function footsteps(world: World): Sound[] {
 }
 
 /**
- * (2026-12, [D197]) Vehicles are never quiet: every `senses.engine.everySeconds` each one makes an
+ * Vehicles are never quiet: every `senses.engine.everySeconds` each one makes an
  * engine sound, quieter idling and from a truck. Hearers know it is a vehicle.
  */
 export function engines(world: World): Sound[] {

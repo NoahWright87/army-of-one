@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D209]) Official arena maps: `kind: 'arena'` scenarios made in the editor (File →
+ * Official arena maps: `kind: 'arena'` scenarios made in the editor (File →
  * Download JSON) and handed over. They show in the arena's map list and `npm run arena --map <id>`.
  *
  * To add one: drop `<id>.json` in this folder and add it to `RAW` below.

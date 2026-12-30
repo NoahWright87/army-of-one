@@ -1,7 +1,7 @@
 /**
- * Capture truth (PHASE05-a): when each capture point reached each stage in the latest truth.
- * Folded from observations with the same window rules as lanes ([D2] latest wins, [D3] only the
- * simulated window changes, [D9] a capture inside an observed window that isn't re-observed no
+ * Capture truth: when each capture point reached each stage in the latest truth.
+ * Folded from observations with the same window rules as lanes (latest wins, only the
+ * simulated window changes, a capture inside an observed window that isn't re-observed no
  * longer happens). Pure.
  */
 import type { CaptureChange, CaptureTruth, WorldObservation } from '../contracts/mission';

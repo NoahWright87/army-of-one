@@ -1,5 +1,5 @@
 /**
- * (PHASE18) UI coach: dims the screen except one control, with a 👇 and a short line. Written
+ * UI coach: dims the screen except one control, with a 👇 and a short line. Written
  * once, reused for every hint (basic training's respawn screen first). Purely visual: clicks go
  * through to the page underneath.
  *

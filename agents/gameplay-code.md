@@ -1,0 +1,33 @@
+# Classes, weapons, vehicles, enemies
+
+Mostly traps: things that look right and aren't.
+
+**A loadout is a role id.** The player's soldiers have ids like `kit:recon/sniper/pistol/ghillie/boots`,
+vehicles `kit:tank/lightCannon/light`. So never write `roleId === 'tank'`: use `baseRole`, `lookRole`,
+`hasGear`, `roleDef` (`src/content/roles.ts`), `vehicleOf` and `driveOf`. Enemies, the arena and
+autoplay still use the plain roles, so your bug won't show there.
+
+**Guns have variants.** An LMG is still `mg` to the sim. Get its numbers from
+`gunStats(tuning, gun, roleId)` or `shellStats`, never from `tuning.mg` directly.
+
+**One rule for armor, one for sight, one for cover.** Everything that takes damage goes through
+`src/sim/combat/armor.ts`; what anyone sees, player's fog and AI alike, through
+`src/sim/world/vision.ts`; cover and hiding places multiply what's there. Add to the rule, don't make
+an exception for one unit.
+
+**A new weapon** needs a row in `armor.pierce` and `loadout.weaponSpeed`, and the weapon lab's
+`OTHER_WEAPONS` if it isn't a gun.
+
+**Player and AI inputs differ.** The player chooses stance, weapon and reload. The AI and scripted tests
+are on automatic. Old scripted tests use `CLASSIC_TUNING`, which has no enemies.
+
+**Enemies sense, they don't read minds.** They notice after a moment, know roughly where from, and can
+be snuck up on. If an enemy reacts to something it couldn't have seen or heard, that's a bug. Give
+squads a sensible `facing`: they don't see behind them. Mortars only shell what someone on their side
+sees.
+
+**Starter gear only.** Lessons and missions can't count on anything a new player doesn't start with.
+
+**When the owner sends JSON from the weapon lab** (`?scene=weapons` → Copy JSON): each entry in
+`changes` is a path into `DEFAULT_TUNING`. Set it to `now`. If the number there isn't `was` any more,
+ask.

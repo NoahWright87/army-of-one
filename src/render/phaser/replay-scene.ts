@@ -1,5 +1,5 @@
 /**
- * (07-a) After-action replay scene ([D42]): plays the whole mission with every life at once while
+ * After-action replay scene: plays the whole mission with every life at once while
  * the results screen shows. A `ReplayPlayer` (src/app/replay) does the simulation; this scene steps
  * it at the chosen speed, draws it with the battle renderer, and lets the camera director frame
  * every alive soldier. Read-only with respect to the sim.
@@ -68,7 +68,7 @@ export interface ReplaySessionData {
   startTick?: Tick;
   /** (POC) Drag pans and the wheel zooms (the camera stops following the action). */
   pannable?: boolean;
-  /** (PHASE25) The run's soldiers: their boats, trucks and parachutes are drawn coming in. */
+  /** The run's soldiers: their boats, trucks and parachutes are drawn coming in. */
   soldiers?: readonly SoldierRecord[];
 }
 
@@ -97,7 +97,7 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
   private arrivals!: ArrivalSprites;
   private arrivalPlan!: ReturnType<typeof recordedArrivals>;
   /**
-   * (PHASE25) Battle time before 0:00, while the world holds at the start and the first boats,
+   * Battle time before 0:00, while the world holds at the start and the first boats,
    * trucks and parachutes come in (they arrive during the lead-in, before the tape begins).
    * 0 once the tape plays.
    */
@@ -335,7 +335,7 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
     this.drawHighlight();
   }
 
-  /** (PHASE25) Soldiers and vehicles on their way in, before the tape has them. */
+  /** Soldiers and vehicles on their way in, before the tape has them. */
   private drawArrivals(tick: number): void {
     const lead = this.player.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
     this.arrivals.begin();
@@ -368,7 +368,7 @@ export class ReplayScene extends Phaser.Scene implements ReplayControls {
       (s) => s.alive && (s.role === 'echo' || s.role === 'interrupted' || s.role === 'live'),
     );
     const pts = framePoints(alive, this.moments, this.player.tick, MOMENT_HOLD_TICKS);
-    // (PHASE25) Soldiers on their way in: frame where they'll land.
+    // Soldiers on their way in: frame where they'll land.
     const lead = this.player.world.tuning.spawn.leadInSeconds * TICKS_PER_SECOND;
     for (const a of this.arrivalPlan.pending) {
       const from = (a.arrival?.rideTick ?? a.spawnTick) - lead;

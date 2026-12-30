@@ -1,5 +1,5 @@
 /**
- * (PHASE13) Which blocks can sit next to which ([D101], [D104]): two blocks connect if some side
+ * Which blocks can sit next to which: two blocks connect if some side
  * of one (in any orientation) matches some side of the other. A block's degree (how many blocks
  * it connects to) is its rarity, without anyone setting one: well-connected blocks turn up
  * everywhere, a block that connects to little only where its neighbours lead to it.
@@ -14,7 +14,7 @@ export interface BlockGraph {
 }
 
 /**
- * Every side of a block in every orientation: each side forwards and backwards. (PHASE22) A big
+ * Every side of a block in every orientation: each side forwards and backwards. A big
  * block's sides count 15 tiles at a time.
  */
 function allSides(b: BlockDef): string[] {

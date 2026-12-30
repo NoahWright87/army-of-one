@@ -1,14 +1,14 @@
 /**
- * How the fog of war looks ([D219]). Display only: what is seen is decided by `tuning.vision`
+ * How the fog of war looks. Display only: what is seen is decided by `tuning.vision`
  * (src/sim/world/vision.ts).
  */
 export const FOG_LOOK = {
   /** The dark itself. */
   color: '#05070a',
   /** How dark, 0..1: never seen; seen before but not now; seen dimly, or by an ally. */
-  unseen: 1, // TUNE [D219]
-  remembered: 0.8, // TUNE [D219]
-  dim: 0.4, // TUNE [D219]
+  unseen: 1, // TUNE
+  remembered: 0.8, // TUNE
+  dim: 0.4, // TUNE
   /** Rays across the cone: yours, and your allies' (degrees apart). */
   liveRayDegrees: 0.5,
   allyRayDegrees: 2.5,
@@ -21,11 +21,11 @@ export const FOG_LOOK = {
   allyRefreshTicks: 12,
   /** Seconds an enemy takes to appear, and to fade once out of sight. */
   appearSeconds: 0.08, // TUNE
-  vanishSeconds: 1.2, // TUNE [D242]
-  /** ([D242]) Seconds the ground takes to light up, and to go dark once nobody looks. */
+  vanishSeconds: 1.2, // TUNE
+  /** Seconds the ground takes to light up, and to go dark once nobody looks. */
   lightSeconds: 0.15, // TUNE
   darkenSeconds: 1.2, // TUNE
-  /** ([D242]) How dark known ground is that only smoke hides: not a hard black shadow. */
+  /** How dark known ground is that only smoke hides: not a hard black shadow. */
   veiled: 0.6, // TUNE
   /** Milliseconds between looks at who sees what (30 a second: the fading hides the steps). */
   everyMs: 25,
@@ -37,7 +37,7 @@ export const FOG_LOOK = {
   texels: 256,
   /** …and edges softened over this many of them each way. */
   blur: 2, // TUNE
-  /** ([D253]) The same for roofs, which have lines on them. */
+  /** The same for roofs, which have lines on them. */
   roofTexels: 720, // TUNE
   /** The map remembered: world units per texel. */
   memoryCell: 12,
@@ -58,7 +58,7 @@ export const ROOF_LOOK = {
   liftSeconds: 0.25, // TUNE
 } as const;
 /**
- * ([D245]) A distant blast: the same sound without its highs (Hz), slower and so deeper, then
+ * A distant blast: the same sound without its highs (Hz), slower and so deeper, then
  * overdriven: the crackle that adds is what a phone's speaker can play of it.
  */
 export const MUFFLE = {
@@ -68,7 +68,7 @@ export const MUFFLE = {
   rate: 0.8, // TUNE
 } as const;
 
-/** Rings round noises in the dark ([D243]). How far each sound carries is `tuning.senses.sounds`. */
+/** Rings round noises in the dark. How far each sound carries is `tuning.senses.sounds`. */
 export const SOUND_RIPPLES = {
   /** Guns, engines, footsteps: a ring this share of how far the sound carries, and at least… */
   sizeShare: 0.12, // TUNE: a tank 5.4 m, a rifle 4.8 m, a runner 1.4 m, a walker 0.8 m
@@ -91,7 +91,7 @@ export const SOUND_RIPPLES = {
   waveMetersPerSecond: 40, // TUNE
   wavePastMeters: 12, // TUNE
   waveStrength: 0.35, // TUNE
-  /** ([D245]) The sound the wave brings: this × the usual volume close by, and from furthest off. */
+  /** The sound the wave brings: this × the usual volume close by, and from furthest off. */
   farGain: 0.6, // TUNE
   farGainMin: 0.15, // TUNE
   waveEverySeconds: 0.2, // TUNE: a barrage is a pulse, not a wall

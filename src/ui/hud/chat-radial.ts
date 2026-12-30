@@ -1,5 +1,5 @@
 /**
- * ([D264]) What your soldier can shout. Touch: press the 💬 bubble (bottom centre), slide to a line,
+ * What your soldier can shout. Touch: press the 💬 bubble (bottom centre), slide to a line,
  * let go; let go in the middle to say nothing. A quick tap leaves it open, to tap a line instead.
  * Mouse and keyboard: hold Q, the lines open round your soldier, move the mouse to one, release.
  */

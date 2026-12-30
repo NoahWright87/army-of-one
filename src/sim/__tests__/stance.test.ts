@@ -1,5 +1,5 @@
 /**
- * (PHASE20, [D160]) Stances and the weapon swap by choice: the manual controls the player gets by
+ * Stances and the weapon swap by choice: the manual controls the player gets by
  * default. (`guns.test.ts` and `roles-12a.test.ts` keep covering the automatic behaviour.)
  */
 import { describe, expect, it } from 'vitest';
@@ -37,7 +37,7 @@ const bags: CoverDef = {
 const release = (w: ReturnType<typeof world>, id: string, extra: Partial<SoldierInput> = {}) =>
   run(w, 1, { [id]: manual(extra) });
 
-describe('stance by choice ([D160])', () => {
+describe('stance by choice', () => {
   it('standing still does nothing on manual, even by cover or as a Sniper', () => {
     const w = world(arena({ cover: [bags] }));
     const sn = soldierAt(w, { x: 100, y: 500 }, { roleId: 'sniper' });

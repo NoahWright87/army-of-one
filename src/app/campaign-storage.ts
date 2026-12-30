@@ -1,5 +1,5 @@
 /**
- * (PHASE13-d, PHASE14) The random campaign in progress ([D106], [D125]): one at a time, in
+ * The random campaign in progress: one at a time, in
  * localStorage, plus the links between the title screen, the campaign map and a campaign battle.
  */
 import { pageWindow } from './campaign-frame';
@@ -23,7 +23,7 @@ import { generationPool, worldFor, worldLevelMissionId } from './editor-storage'
 import { partyCode } from './multiplayer/room';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
 
-/** v1 held PHASE13-d's campaigns; v3 state is parsed by `parseCampaign` (older ones dropped). */
+/** v1 is the oldest format; v3 state is parsed by `parseCampaign` (older ones dropped). */
 const CAMPAIGN_KEY = 'army-of-one.campaign.v1';
 /** The world viewer's "Use my saved blocks too" (a new campaign follows it). */
 const INCLUDE_MINE_KEY = 'army-of-one.world.includeMine';
@@ -59,8 +59,8 @@ export function campaignIncludesMine(): boolean {
   }
 }
 
-/** A new campaign on a random seed, keeping copies of your blocks if it uses them ([D126]). */
-/** (PHASE23) Your saved blocks a campaign can use: valid ones, not scenarios ([D177]). */
+/** A new campaign on a random seed, keeping copies of your blocks if it uses them. */
+/** Your saved blocks a campaign can use: valid ones, not scenarios. */
 export function myCampaignBlocks(): BlockDef[] {
   const official = new Set(OFFICIAL_BLOCKS.map((b) => b.id));
   return generationPool().filter((b) => !official.has(b.id));
@@ -92,7 +92,7 @@ export function campaignWorld(c: CampaignState): GeneratedWorld {
 }
 
 /**
- * (PHASE14) A campaign level's map with its campaign settings ([D117], [D118], [D120]): the
+ * A campaign level's map with its campaign settings: the
  * starting money and income it was started with, the reserves and the roster.
  */
 export function applyLevelSettings(map: MapDef, s: LevelSettings): MapDef {
@@ -131,13 +131,13 @@ export function openCampaignMap(): void {
 }
 
 /**
- * Attacks a level ([D122]): it becomes the active level with the settings it starts with now,
+ * Attacks a level: it becomes the active level with the settings it starts with now,
  * or, if it's already active, resumes it as it was started. Does nothing if it can't be.
  */
 export function prepareCampaignBattle(c: CampaignState, level: number): URL | null {
   let state = c;
   if (!state.active) {
-    // (PHASE27, [D232]) The first attack fixes the loadouts for the campaign.
+    // The first attack fixes the loadouts for the campaign.
     state = withLoadouts(state, readLoadouts());
     const world = campaignWorld(state);
     const budget = levelSettings(world, state, level, '').budget;

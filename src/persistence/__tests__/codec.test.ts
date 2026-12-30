@@ -75,7 +75,7 @@ describe('segment codec', () => {
   });
 });
 
-describe('recorded weapons (PHASE12-a)', () => {
+describe('recorded weapons', () => {
   it('a segment keeps each shot weapon through the codec', () => {
     const seg = {
       startTick: 0,

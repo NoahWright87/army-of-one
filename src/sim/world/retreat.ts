@@ -1,5 +1,5 @@
 /**
- * The end of a holding mission ([D296]): a trigger with `theyRetreat` fires, nothing more comes, and
+ * The end of a holding mission: a trigger with `theyRetreat` fires, nothing more comes, and
  * the enemies left run for the way out they came by (`MapDef.exits`) and leave the map. The mission is
  * won once they're all dead or gone. The running itself is the AI's (`fallBack` in `ai/brain.ts`).
  */

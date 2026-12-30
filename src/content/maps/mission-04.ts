@@ -8,9 +8,9 @@ import {
 } from '../../sim/world/map';
 
 /**
- * Mission 04: "Compound" (07-c). A proof of concept for the cover system ([D32]) indoors: fences,
+ * Mission 04: "Compound". A proof of concept for the cover system indoors: fences,
  * crates, sandbags, windows, half walls and an armored bunker slit. Straight north like Breach
- * ([D27]), contact within seconds ([D28]).
+ *, contact within seconds.
  *
  *          x: 0       350       700      1050      1400
  *   y    0 ┌───────────────────────────────────────┐
@@ -96,7 +96,7 @@ export const MISSION_04: MapDef = {
   nameKey: 'map.mission04.name',
   width: M4_W,
   height: M4_H,
-  rev: 4, // ([D253]) seen into under roofs
+  rev: 4, // seen into under roofs
   roofs: [
     { x: T, y: M4.backWallY + T, w: M4_W - 2 * T, h: M4.frontWallY - M4.backWallY - T },
     {
@@ -159,7 +159,7 @@ export const MISSION_04: MapDef = {
     cover('m4-crate-court-w', 'crate', 250, M4.courtyardY, 64, 64),
     cover('m4-crate-court-e', 'crate', M4_W - 250 - 64, M4.courtyardY, 64, 64),
     cover('m4-bags-court', 'sandbags', CX - 90, M4.courtyardY + 120, 180, 26),
-    // (PHASE26, [D226]) Oil drums beside the crates.
+    // Oil drums beside the crates.
     cover('m4-drum-yard-1', 'drum', 314, M4.cratesY + 2, 30, 30),
     cover('m4-drum-yard-2', 'drum', 330, M4.cratesY + 38, 30, 30),
     cover('m4-drum-court', 'drum', M4_W - 250 - 64 - 40, M4.courtyardY + 16, 30, 30),
@@ -221,7 +221,7 @@ export const MISSION_04: MapDef = {
     { id: 'cp-office', nameKey: 'capture.mission04.office', position: { x: CX, y: M4.officeY } },
   ],
   objectives: [{ id: 'm4-command', position: { x: 560, y: 590 }, radius: 44, maxHp: 300 }],
-  // (07-d) Enemy soldiers ([D44]), using the cover the way you would.
+  // Enemy soldiers, using the cover the way you would.
   squads: [
     guardSquad('m4-sq-yard', [
       ['rifleman', 300, M4.bagsY - 50],
@@ -251,7 +251,7 @@ export const MISSION_04: MapDef = {
   ],
 };
 
-/** (07-d) A guard squad of [role, x, y] members, facing down the map (toward us). */
+/** A guard squad of [role, x, y] members, facing down the map (toward us). */
 function guardSquad(id: string, members: [RoleId, number, number][]): SquadDef {
   return {
     id,

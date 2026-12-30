@@ -114,7 +114,7 @@ export function onRaisedGround(world: World, p: Vec2): boolean {
 }
 
 /**
- * (2026-12, [D202]) How much of `s` shows through what hides it (bushes, smoke; 1: nothing):
+ * How much of `s` shows through what hides it (bushes, smoke; 1: nothing):
  * not a trench, lying prone or firing, only what stands between it and whoever looks.
  */
 export function obscuredShare(world: World, s: SoldierState): number {
@@ -142,12 +142,12 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   if (!s.alive) return 1;
   const t = world.tuning.concealment;
   let visibility = onRaisedGround(world, s) ? world.tuning.ladder.visibility : 1;
-  // (PHASE21) Lying prone is a little harder to see ([D161]); bracing against cover isn't.
+  // Lying prone is a little harder to see; bracing against cover isn't.
   if (s.settled === 'prone') visibility *= t.proneVisibility;
-  // (PHASE27, [D229]) A ghillie suit.
+  // A ghillie suit.
   const kit = parseKit(s.roleId);
   if (kit) visibility *= world.tuning.loadout.armor[kit.armor].visibility;
-  // (2026-12, [D197]) Vehicles are big: seen from further away.
+  // Vehicles are big: seen from further away.
   if (s.drive)
     visibility *=
       vehicleOf(s.roleId) === 'tank' ? t.vehicleVisibility.tank : t.vehicleVisibility.truck;
@@ -158,13 +158,13 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   if (s.sprinting) visibility += t.sprintBonus;
   const lit = litByFlare(flareView(world), world.map, s);
   if (lit > 0) visibility += world.tuning.flare.visibilityBonus * lit;
-  // (PHASE26) A soldier on fire is hard to miss.
+  // A soldier on fire is hard to miss.
   if (s.burning) visibility += world.tuning.fire.soldier.visibilityBonus * s.burning;
   return Math.max(t.minVisibility, visibility);
 }
 
 /**
- * (2026-12, [D208]) How visible a soldier on foot standing still at `p` would be, from the place
+ * How visible a soldier on foot standing still at `p` would be, from the place
  * alone: raised ground (over 1), a trench, a bush (by depth), an outcrop, smoke (by density) — any
  * map concealment, nothing about the soldier (prone, firing, sprinting) or the observer (mist,
  * fog, rain lie between: see `atmosphericTransmission`).
@@ -178,7 +178,7 @@ function hiddenAt(world: World, p: Vec2, onFoot: boolean, visibility: number): n
   const t = world.tuning.concealment;
   if (onFoot) {
     if (trenchAt(world.map.concealment, p)) visibility *= t.trench.visibility;
-    const burnt = isBurnt(fireScapeOf(world), p); // (PHASE26) nothing left to hide in
+    const burnt = isBurnt(fireScapeOf(world), p); // nothing left to hide in
     for (const area of world.map.concealment ?? []) {
       const depth = depthInRect(p, area.rect);
       if (depth < 0) continue;
@@ -206,11 +206,11 @@ export interface SightSettings {
   outcropVisibility: number;
   mistAttenuation: number;
   fogAttenuation: number;
-  /** (PHASE24, [D188]) Concealment piercing by observer role (`tuning.concealment.pierce`). */
+  /** Concealment piercing by observer role (`tuning.concealment.pierce`). */
   pierce?: Partial<Record<BaseRoleId, number>>;
-  /** (PHASE27) What binoculars pierce, for a kit that has them. */
+  /** What binoculars pierce, for a kit that has them. */
   binoculars?: number;
-  /** (PHASE24, [D182]) How far a Scout reveals for its team (world units). */
+  /** How far a Scout reveals for its team (world units). */
   scoutReach?: number;
 }
 
@@ -244,7 +244,7 @@ const DEFAULT_SIGHT = sightSettings(
 
 /**
  * Visibility to one observer. A supplied base already includes concealment at the target. A roof
- * hides nobody ([D253]): the walls under it do, and they are the caller's business.
+ * hides nobody: the walls under it do, and they are the caller's business.
  */
 export function visibilityFrom(
   from: Vec2 | undefined,
@@ -254,7 +254,7 @@ export function visibilityFrom(
   smoke: readonly SmokeView[] | undefined,
   sight = DEFAULT_SIGHT,
   atmosphere?: Atmosphere,
-  /** (PHASE24, [D188]) The observer's concealment piercing (0..1). */
+  /** The observer's concealment piercing (0..1). */
   pierce = 0,
 ): number {
   const across = from
@@ -268,7 +268,7 @@ export function visibilityFrom(
 }
 
 /**
- * ([D219]) The share of sight left at a point of the ground: what bushes, outcrops, smoke, mist,
+ * The share of sight left at a point of the ground: what bushes, outcrops, smoke, mist,
  * fog, rain and snow between it and `from` let through (never below the minimum). A bush hides what
  * is past it, not itself: you see the first one in a line, not the ones behind. Weather that
  * makes everything brighter (lightning) and roofs are the caller's business.
@@ -288,15 +288,15 @@ export function groundVisibility(
   return Math.max(sight.minVisibility, pierced(across, pierce));
 }
 
-/** (PHASE24, [D188]) Sees through `pierce` of what concealment hides: 1 − (1 − v) × (1 − pierce). */
+/** Sees through `pierce` of what concealment hides: 1 − (1 − v) × (1 − pierce). */
 export function pierced(visibility: number, pierce: number): number {
   return pierce > 0 && visibility < 1 ? 1 - (1 - visibility) * (1 - pierce) : visibility;
 }
 
-/** (PHASE24, [D188]) An observer role's concealment piercing. */
+/** An observer role's concealment piercing. */
 export function pierceFor(sight: SightSettings | undefined, roleId: RoleId | undefined): number {
   const own = sight?.pierce?.[baseRole(roleId)] ?? 0;
-  // (PHASE27) A kit's binoculars see through things like the Scout's.
+  // A kit's binoculars see through things like the Scout's.
   return parseKit(roleId)?.gear.includes('binoculars')
     ? Math.max(own, sight?.binoculars ?? 0)
     : own;
@@ -310,7 +310,7 @@ export interface Observer {
 }
 
 /**
- * (PHASE24, [D182]) How well a side sees `to`: from `me`, or from any of its Scouts within
+ * How well a side sees `to`: from `me`, or from any of its Scouts within
  * `sight.scoutReach` of it (what a Scout sees, the whole team sees). Same arguments as
  * `visibilityFrom`; `me` undefined = looking at yourself.
  */
@@ -386,7 +386,7 @@ function transmissionBetween(
   return visibility;
 }
 
-/** (PHASE24) A side's Scouts in the fight, worked out once per world tick (id order). */
+/** A side's Scouts in the fight, worked out once per world tick (id order). */
 // Keyed by the state object (a snapshot restore swaps it), then by tick.
 const scoutCache = new WeakMap<object, { tick: Tick; bySide: Map<string, SoldierState[]> }>();
 function scoutsOf(world: World, side: string): readonly SoldierState[] {
@@ -405,7 +405,7 @@ function scoutsOf(world: World, side: string): readonly SoldierState[] {
   return c.bySide.get(side) ?? [];
 }
 
-/** (PHASE24, [D182]) The player's side's Scouts in a view (live, echoes, teammates). */
+/** The player's side's Scouts in a view (live, echoes, teammates). */
 export function viewScouts(
   soldiers: readonly { x: number; y: number; roleId?: RoleId; alive: boolean; role: string }[],
 ): Observer[] {
@@ -415,8 +415,8 @@ export function viewScouts(
 }
 
 /**
- * How well `from` sees `to`. (PHASE24) A soldier observer pierces concealment by its role
- * ([D188]) and also sees what its side's Scouts see ([D182]); a turret is a plain observer.
+ * How well `from` sees `to`. A soldier observer pierces concealment by its role
+ * and also sees what its side's Scouts see; a turret is a plain observer.
  */
 export function perceivedVisibility(
   world: World,

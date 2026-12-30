@@ -1,5 +1,5 @@
 /**
- * (PHASE19) Drift checks: does the sim agree with the tape (what actually played)? Used at the
+ * Drift checks: does the sim agree with the tape (what actually played)? Used at the
  * handoff (the tick the player takes control, logged in dev builds), by `__aoo.checkDrift()`
  * (re-simulates the whole mission from 0:00 and reports the first disagreement), and in tests.
  */

@@ -4,7 +4,7 @@ export function helmetSvg(size = 20): string {
 }
 
 /**
- * (PHASE20, [D160]) Weapon silhouettes for the weapon icon, seen from the side with the muzzle
+ * Weapon silhouettes for the weapon icon, seen from the side with the muzzle
  * pointing up (so they stand along the right edge of the screen). Placeholder art: plain shapes
  * in one colour (`fill`), drawn tall and narrow in a 24 × 64 box. Replace with real silhouettes.
  */
@@ -32,10 +32,10 @@ const WEAPON_PATHS: Record<WeaponIcon, string> = {
   shotgun: 'M10 0h4v34h-4zM8 18h8v8H8zM9 32h6v14H9zM8 44h8v6l-2 12H9l-1-12z',
   grenade: 'M10 22h4v8h-4zM8 30h8l3 4v14a7 7 0 01-14 0V34zM14 18h6v4h-6z',
   rocket: 'M5 0h14v6H5zM8 6h8v40H8zM6 40h12v6H6zM17 20h4v8h-4zM10 46h4v14h-4z',
-  // (PHASE24) Three stacked sandbags: the Engineer's build tool.
+  // Three stacked sandbags: the Engineer's build tool.
   sandbags:
     'M3 38h18a3 3 0 010 6H3a3 3 0 010-6zM3 46h18a3 3 0 010 6H3a3 3 0 010-6zM3 54h18a3 3 0 010 6H3a3 3 0 010-6z',
-  // (PHASE24) A mortar tube on its baseplate.
+  // A mortar tube on its baseplate.
   mortar: 'M9 6h6v36H9zM7 4h10v4H7zM11 42h2v8h-2zM3 50h18v6H3z',
   molotov:
     'M10 24h4v8l4 6v20a3 3 0 01-3 3H9a3 3 0 01-3-3V38l4-6zM12 6c4 5 5 8 5 11a5 5 0 01-10 0c0-3 1-6 5-11z',
@@ -51,7 +51,7 @@ export function weaponSvg(kind: WeaponIcon, fill = 'currentColor', stroke = 'non
 }
 
 /**
- * (PHASE20, [D160]) Stance silhouettes for the stance icon: a soldier seen from the side, drawn
+ * Stance silhouettes for the stance icon: a soldier seen from the side, drawn
  * as round-capped strokes and a head in `currentColor`, in a 40 × 40 box. Placeholder art.
  */
 export type StanceIcon = 'standing' | 'braced' | 'prone' | 'deployed' | 'climbing' | 'sprinting';

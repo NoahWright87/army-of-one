@@ -1,5 +1,5 @@
 /**
- * (07-c) Mission 04 "Compound" ([D38]): the indoor cover proof of concept.
+ * Mission 04 "Compound": the indoor cover proof of concept.
  */
 import { describe, expect, it } from 'vitest';
 import { missionOrDefault } from '../../content/maps';
@@ -19,7 +19,7 @@ describe('mission-04 Compound', () => {
 
   it('uses every cover material', () => {
     const mats = new Set((MISSION_04.cover ?? []).map((c) => c.material));
-    const outdoors = ['picketFence', 'tree', 'furniture']; // ([D251]) neighborhoods
+    const outdoors = ['picketFence', 'tree', 'furniture']; // neighborhoods
     for (const m of Object.keys(T.cover.materials).filter((k) => !outdoors.includes(k)))
       expect(mats.has(m as never), m).toBe(true);
   });
@@ -44,7 +44,7 @@ describe('mission-04 Compound', () => {
     expect(chooseTurretTarget(w, t4)?.id).toBe(id);
   });
 
-  it('contact within seconds of spawning ([D28]): the fence line is in yard-turret range', () => {
+  it('contact within seconds of spawning: the fence line is in yard-turret range', () => {
     const d = M4.fenceY - M4.yardTurretY;
     expect(d).toBeLessThan(T.turret.range);
     expect((M4.spawnY - M4.fenceY) / T.soldier.speed).toBeLessThan(2);

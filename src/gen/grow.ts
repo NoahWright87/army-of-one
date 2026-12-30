@@ -1,20 +1,19 @@
 /**
- * (PHASE13) Growing a board of blocks from both ends ([D101], [D102]).
+ * Growing a board of blocks from both ends.
  *
  * 1. The enemy HQ goes in the top row and the player's start in the bottom row (blocks marked
  *    with those roles; otherwise the likeliest stand-ins). Either may be a big block.
- * 2. (PHASE22, [D166]) Big blocks next, biggest first: each at a seeded spot where every edge it
+ * 2. Big blocks next, biggest first: each at a seeded spot where every edge it
  *    shares with what's placed matches, and every empty neighbour still has a 1 × 1 block that
- *    fits. A size keeps going until none of its blocks fits anywhere (or hits its max copies,
- *    [D167]). No cap on how much of the board they cover: that's the designer's call.
+ *    fits. A size keeps going until none of its blocks fits anywhere (or hits its max copies). No cap on how much of the board they cover: that's the designer's call.
  * 3. Then the two sides take turns (the enemy `grow.enemyShare` of them): each fills one empty
  *    cell next to its own blocks (the one with the fewest blocks that could fit first), with a
  *    1 × 1 block, in one of its 8 orientations, whose edges match every placed neighbour tile for
- *    tile ([D101]) and that leaves every empty neighbour something that fits (look-ahead).
+ *    tile and that leaves every empty neighbour something that fits (look-ahead).
  *    Concrete spreads from the HQ, grass from the start; in the middle they need transition
  *    blocks to meet.
  * 4. A cell nothing fits clears the neighbours boxing it in and they grow again (a few tries
- *    per cell; a whole big block only when no small neighbour can go, [D170]). Only then is the
+ *    per cell; a whole big block only when no small neighbour can go). Only then is the
  *    block whose edge tiles agree best used, and logged.
  * 5. Fit is judged at the end, seam by seam (not inside a big block).
  *
@@ -22,7 +21,7 @@
  * works one slot at a time.
  *
  * `connect` then cuts a path where the map has none: water becomes a bridge, rocks a pass,
- * walls a breach ([D102]). The search prefers open ground, so it only cuts where it must.
+ * walls a breach. The search prefers open ground, so it only cuts where it must.
  *
  * Pure and deterministic: same blocks and seed → same board.
  */
@@ -44,7 +43,7 @@ export interface GrownCell {
   fit: 'exact' | 'loose';
   side: 'enemy' | 'player';
   /**
-   * (PHASE22) Part of a big block: `id` numbers the placement, (`r`, `c`) is its north-west
+   * Part of a big block: `id` numbers the placement, (`r`, `c`) is its north-west
    * slot, `w` × `h` its size in slots and (`sr`, `sc`) this slice within it.
    */
   big?: { id: number; r: number; c: number; w: number; h: number; sr: number; sc: number };
@@ -86,7 +85,7 @@ export class Palette {
   readonly hqs: Candidate[];
   /** 1 × 1 blocks with no role: what fills the board. */
   readonly fill: Candidate[];
-  /** (PHASE22) Blocks bigger than one slot, biggest first. */
+  /** Blocks bigger than one slot, biggest first. */
   readonly big: Candidate[];
   readonly matcher = new EdgeMatcher();
 
@@ -136,7 +135,7 @@ export function growBoard(
     Math.floor(n / 2) + (n > 2 ? Math.floor(nextFloat(rng) * 3) - 1 : 0);
   const share = opts.enemyShare ?? BLOCK_TUNING.grow.enemyShare;
 
-  // (PHASE22) Copies placed so far, per block ([D167]).
+  // Copies placed so far, per block.
   const copies = new Map<BlockDef, number>();
   const canUse = (b: BlockDef) => (copies.get(b) ?? 0) < (b.maxCount ?? DEFAULT_MAX_COUNT);
 
@@ -287,7 +286,7 @@ export function growBoard(
   anchor('top', palette.hqs.length ? palette.hqs : palette.all, 'enemy');
   anchor('bottom', palette.starts.length ? palette.starts : palette.all, 'player');
 
-  // 2. Big blocks, biggest first ([D166]).
+  // 2. Big blocks, biggest first.
   const sideAt = (r: number, h: number): GrownCell['side'] =>
     (r + h / 2) / rows < share ? 'enemy' : 'player';
   const areas = [...new Set(palette.big.map((x) => x.w * x.h))];
@@ -315,7 +314,7 @@ export function growBoard(
 
   /**
    * Fills (r, c): a 1 × 1 block matching every placed neighbour and leaving every empty
-   * neighbour something that fits ([D101]). False at a dead end (nothing matches the
+   * neighbour something that fits. False at a dead end (nothing matches the
    * neighbours, or everything that does has used up its copies).
    */
   const fillCell = (r: number, c: number, side: GrownCell['side']): boolean => {
@@ -384,7 +383,7 @@ export function growBoard(
     const next = pick(tight.filter((x) => x.placed === most));
     if (!fillCell(next.r, next.c, turn)) {
       // Dead end: clear the neighbours that box it in and grow them again (a few times).
-      // Small blocks go first; a whole big block only when nothing else can ([D170]).
+      // Small blocks go first; a whole big block only when nothing else can.
       const key = `${next.r},${next.c}`;
       const tries = repairs.get(key) ?? 0;
       const boxing = neighbours(next.r, next.c).filter((x) => !anchors.has(`${x.r},${x.c}`));
@@ -462,7 +461,7 @@ function step(r: number, c: number, side: Side): [number, number] {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cutting a path ([D102])
+// Cutting a path
 
 /** What a cut turns an obstacle tile into. */
 const CUT_TO: Partial<Record<GroundKind, GroundKind>> = { W: 'B', K: 'D', X: 'C' };
@@ -494,7 +493,7 @@ export function connect(
         const [x, y, w, h] = it.rect;
         for (let yy = Math.floor(y); yy < Math.ceil(y + h); yy++) {
           for (let xx = Math.floor(x); xx < Math.ceil(x + w); xx++) {
-            // (PHASE22) Board coords: a big block's slice may hang over the next slot.
+            // Board coords: a big block's slice may hang over the next slot.
             const gx = bc * n + xx;
             const gy = br * n + yy;
             if (gx >= 0 && gy >= 0 && gx < W && gy < H) blockedByItem[gy * W + gx] = 1;
@@ -655,7 +654,7 @@ export function blockTiles(br: number, bc: number): [number, number][] {
 
 /**
  * The block as placed at a cell, turned, before any cuts: for a big block, its slice for this
- * slot (PHASE22). What board views draw.
+ * slot. What board views draw.
  */
 export function orientedSlot(g: GrownCell): BlockDef {
   const turned = orientBlock(g.block, g.o);

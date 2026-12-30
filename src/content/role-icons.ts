@@ -9,16 +9,16 @@ const ICONS: Record<BaseRoleId, string> = {
   // A single rifle bullet, pointing up.
   rifleman:
     '<path d="M8 1c1.7 1.6 2.4 3.4 2.4 5.4V12H5.6V6.4C5.6 4.4 6.3 2.6 8 1z"/><path d="M5 12.8h6v2H5z" opacity=".55"/>',
-  // (PHASE24) Three small bullets side by side: the SMG.
+  // Three small bullets side by side: the SMG.
   smg: '<path d="M3 4h2.4v8H3zM6.8 3h2.4v9H6.8zM10.6 4H13v8h-2.4z"/><path d="M2.6 12.8h10.8v2H2.6z" opacity=".55"/>',
-  // (PHASE24) A tube on a baseplate: the Mortar.
+  // A tube on a baseplate: the Mortar.
   mortar: '<path d="M7 2h3l-1.5 9H7z" transform="rotate(20 8 8)"/><path d="M3 12h10v2H3z"/>',
-  // (PHASE24) A cross: the Medic.
+  // A cross: the Medic.
   medic: '<path d="M6 2h4v4h4v4h-4v4H6v-4H2V6h4z"/>',
-  // (PHASE24) A sandbag: the Engineer.
+  // A sandbag: the Engineer.
   engineer:
     '<path d="M2 7c2-2 10-2 12 0v4c-2 2-10 2-12 0z"/><path d="M4 9h8" stroke="#000" stroke-width=".8" opacity=".4"/>',
-  // (PHASE24) Binoculars: the Scout.
+  // Binoculars: the Scout.
   scout:
     '<circle cx="5" cy="10" r="3.2"/><circle cx="11" cy="10" r="3.2"/><path d="M6.5 5h3v4h-3z" opacity=".55"/>',
   // A frag grenade: round body, safety lever on top.
@@ -39,10 +39,10 @@ const ICONS: Record<BaseRoleId, string> = {
   // A rocket: nose, body, fins.
   bazooka:
     '<path d="M8 .8c1.7 1.5 2.3 3.3 2.3 5.2v5H5.7V6C5.7 4.1 6.3 2.3 8 .8z"/><path d="M5.7 8.5L3 12.5v2l2.7-1.5zM10.3 8.5l2.7 4v2l-2.7-1.5z"/>',
-  // (PHASE26) A bottle with a burning rag.
+  // A bottle with a burning rag.
   molotov:
     '<path d="M6.4 6h3.2v2l1.6 2v4a1 1 0 01-1 1H5.8a1 1 0 01-1-1v-4l1.6-2z"/><path d="M8 .6c1.5 1.3 2 2.3 2 3.2a2 2 0 01-4 0c0-.9.5-1.9 2-3.2z" opacity=".65"/>',
-  // (PHASE26) A flame.
+  // A flame.
   flamethrower:
     '<path fill-rule="evenodd" d="M8.5.8c.4 2.6 4.5 4.6 4.5 8.9a5 5 0 01-10 0c0-2.2 1.1-3.5 2.1-4.700.2 1.2.7 1.9 1.400 2.2C6.3 4.8 6.9 2.5 8.5.8zM8 9c-1 1.1-1.6 1.8-1.6 2.8a1.6 1.6 0 003.2 0C9.6 10.8 9 10.1 8 9z"/>',
   sidecar:

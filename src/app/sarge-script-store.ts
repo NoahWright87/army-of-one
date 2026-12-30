@@ -1,5 +1,5 @@
 /**
- * (PHASE18) Sarge's script, as the player/author has it: the default (`content/sarge-script.ts`)
+ * Sarge's script, as the player/author has it: the default (`content/sarge-script.ts`)
  * unless they edited it in the in-game editor, in which case their copy is kept in localStorage.
  */
 import { DEFAULT_SARGE_SCRIPT, type SargeScript } from '../content/sarge-script';

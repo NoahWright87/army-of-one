@@ -1,10 +1,10 @@
 /**
- * The respawn screen ([E5]): a DOM/SVG overlay, independent of Phaser and of the sim. It shows the
- * timeline truth (one row per soldier on a shared battle-time axis), the scrubber ([D23]) and the
+ * The respawn screen: a DOM/SVG overlay, independent of Phaser and of the sim. It shows the
+ * timeline truth (one row per soldier on a shared battle-time axis), the scrubber and the
  * spawn panel, and reports the player's choice through `onDeploy`. All decisions live in pure
  * modules (respawn-model.ts, time-scale.ts); this file only renders and wires input.
  *
- * Usage (PHASE04):
+ * Usage:
  *   const screen = RespawnScreen.mount(uiRoot, props, { onDeploy: (opt) => ... });
  *   screen.update({ lanes, changes, options, resolvedUntil }); // every scrubber step
  *   screen.setResolving(null);                                  // sweep done
@@ -80,20 +80,20 @@ import {
 export interface RespawnScreenOptions {
   onDeploy?: (option: SpawnOption) => void;
   settings?: RespawnViewSettings;
-  /** (PHASE13-d) A way back (to the campaign map, world viewer or editor): top bar, left. */
+  /** A way back (to the campaign map, world viewer or editor): top bar, left. */
   back?: { label: string; run(): void };
 }
 
-/** (PHASE12-d) Spawn points whose soldiers are folded (kept while the page is open). */
+/** Spawn points whose soldiers are folded (kept while the page is open). */
 const collapsedSpawns = new Set<string>();
 const PULSE_MS = 1800;
 const FLASH_MS = 1400;
 const AXIS_H = 40;
-/** (PHASE11) Height of the money strip under the lanes. */
+/** Height of the money strip under the lanes. */
 const MONEY_H = 46;
 const DRAG_SLOP_PX = 6;
 
-/** (06-b) Phone, wide map: the top area shows the map instead of the timeline (remembered). */
+/** Phone, wide map: the top area shows the map instead of the timeline (remembered). */
 
 /** Last zoom/pan, reused on the next open when auto-fit is off. */
 let lastView: { view: TimeView; fitted: boolean } | null = null;
@@ -116,7 +116,7 @@ export class RespawnScreen {
   private fitted = true;
   private domain: TimeDomain;
   private readonly deployListeners = new Set<(o: SpawnOption) => void>();
-  /** (05-a) Captions that report a lost capture point (highlighted). */
+  /** Captions that report a lost capture point (highlighted). */
   private pulses = new Map<SoldierId, Anim>();
   private flashes = new Map<
     SoldierId,
@@ -135,11 +135,11 @@ export class RespawnScreen {
   private readonly rowsWrap = el('div', 'rs-rows');
   private readonly emptyEl = el('div', 'rs-empty', str('respawn.timeline.empty'));
   private readonly legendEl = el('div', 'rs-legend');
-  /** (PHASE11) The money line under the lanes ([D51]). */
+  /** The money line under the lanes. */
   private readonly moneyEl = el('div', 'rs-money');
   private readonly tip = el('div', 'rs-tip');
   private readonly deployBtn = el('button', 'rs-deploy');
-  /** (PHASE12-c) One role button beside DEPLOY; it opens the role menu. */
+  /** One role button beside DEPLOY; it opens the role menu. */
   private readonly roleBtn = el('button', 'rs-role-btn');
   private readonly roleMenu = el('div', 'rs-role-menu');
   private readonly roleMoneyEl = el('div');
@@ -149,7 +149,7 @@ export class RespawnScreen {
   /** A locked or unaffordable role being looked at (can't be picked). */
   private previewId: RoleId | null = null;
   private readonly main = el('div', 'rs-main');
-  /** (06-b) Revealed map ([D29]). */
+  /** Revealed map. */
   private readonly mapPanel = new MapPanel({
     select: (key) => this.select(key),
     deploy: (key) => {
@@ -213,7 +213,7 @@ export class RespawnScreen {
     this.renderAll();
   }
 
-  /** Moves the scrubber ([D23]); null hides it (resolve finished or not running). */
+  /** Moves the scrubber; null hides it (resolve finished or not running). */
   setResolving(tick: Tick | null): void {
     this.update({ resolvedUntil: tick });
   }
@@ -241,11 +241,11 @@ export class RespawnScreen {
     this.revealSelection();
   }
 
-  /** (07-c) Picks the role for the next new soldier ([D36]). */
+  /** Picks the role for the next new soldier. */
   pickRole(roleId: RoleId): void {
     this.previewId = null;
-    if (roleLocked(this.props, roleId)) return; // (PHASE14) [D120]
-    if (roleCantArrive(this.props, this.selectedOption(), roleId)) return; // (PHASE25) [D212]
+    if (roleLocked(this.props, roleId)) return;
+    if (roleCantArrive(this.props, this.selectedOption(), roleId)) return;
     this.props = { ...this.props, roleId };
     this.props.onRole?.(roleId);
     this.renderOptions();
@@ -325,7 +325,7 @@ export class RespawnScreen {
     this.legendEl.hidden = true;
     this.legendEl.onclick = () => this.toggleLegend(false);
 
-    // (PHASE12-c) The bottom bar: the role button and DEPLOY, under your thumb.
+    // The bottom bar: the role button and DEPLOY, under your thumb.
     const dbar = el('div', 'rs-deploy-bar');
     this.deployBtn.onclick = () => this.deploy();
     this.roleBtn.type = 'button';
@@ -374,14 +374,14 @@ export class RespawnScreen {
     const ro = new ResizeObserver(() => this.scheduleRender());
     ro.observe(this.frame);
     this.cleanups.push(() => ro.disconnect());
-    // (06-b) The map keeps marker sizes in px and sizes a tall map's column from the height.
+    // The map keeps marker sizes in px and sizes a tall map's column from the height.
     const mro = new ResizeObserver(() => {
       if (this.settings.showMap && !this.destroyed) this.mapPanel.resize();
     });
     mro.observe(this.main);
     this.cleanups.push(() => mro.disconnect());
 
-    // (07-c) Role picker: click a role, or press its number.
+    // Role picker: click a role, or press its number.
     on(this.roleMenu, 'click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-role]');
       if (b && isRoleId(b.dataset.role)) {
@@ -411,7 +411,7 @@ export class RespawnScreen {
       if (!this.props.onRole || e.ctrlKey || e.metaKey || e.altKey) return;
       if (t && (t.closest('input, select, textarea') || t.closest('.aoo-settings'))) return;
       const n = Number(e.key);
-      // (PHASE24) 1–9, then 0 for the tenth role.
+      // 1–9, then 0 for the tenth role.
       const role =
         Number.isInteger(n) && e.key.length === 1
           ? pickerRoster(this.props.roles)[(n + 9) % 10]
@@ -424,7 +424,7 @@ export class RespawnScreen {
     window.addEventListener('keydown', onRoleKey);
     this.cleanups.push(() => window.removeEventListener('keydown', onRoleKey));
 
-    // (PHASE11) Money strip: hover (or tap) for the balance at that battle time.
+    // Money strip: hover (or tap) for the balance at that battle time.
     const moneyTipAt = (e: PointerEvent) => {
       const l = shownEconomy(this.props);
       if (!l || !this.view) return;
@@ -536,7 +536,7 @@ export class RespawnScreen {
   }
 
   private tap(target: HTMLElement | null, e: PointerEvent): void {
-    // (PHASE12-d) Fold / unfold a spawn point's soldiers.
+    // Fold / unfold a spawn point's soldiers.
     const fold = target?.closest<Element>('[data-fold]')?.getAttribute('data-fold');
     if (fold) {
       if (collapsedSpawns.has(fold)) collapsedSpawns.delete(fold);
@@ -599,7 +599,7 @@ export class RespawnScreen {
   }
 
   private labelWidth(): number {
-    // (PHASE12-c) Icons + numbers instead of names: narrow.
+    // Icons + numbers instead of names: narrow.
     return this.frame.clientWidth < 560 ? 70 : 96;
   }
 
@@ -653,7 +653,7 @@ export class RespawnScreen {
     this.scheduleAnimCleanup();
   }
 
-  /** (06-b) Revealed map: layout classes, then the panel (incremental reveal). */
+  /** Revealed map: layout classes, then the panel (incremental reveal). */
   private renderMap(): void {
     const on = this.settings.showMap;
     const tall = isTallMap(this.props.map);
@@ -693,7 +693,7 @@ export class RespawnScreen {
     ].join('');
   }
 
-  /** (PHASE12-c) The bottom bar: the role button and DEPLOY / REDEPLOY. */
+  /** The bottom bar: the role button and DEPLOY / REDEPLOY. */
   private renderOptions(): void {
     const p = this.props;
     const o = this.selectedOption();
@@ -729,7 +729,7 @@ export class RespawnScreen {
     this.deployBtn.title = lab.deployLabel;
   }
 
-  /** The role in effect for an option: a resumed soldier keeps theirs ([D36]). */
+  /** The role in effect for an option: a resumed soldier keeps theirs. */
   private roleFor(o: SpawnOption | null): { roleId: RoleId; locked: boolean } {
     if (o?.kind === 'resume') {
       return {
@@ -740,7 +740,7 @@ export class RespawnScreen {
     return { roleId: this.props.roleId ?? DEFAULT_ROLE, locked: false };
   }
 
-  /** (PHASE12-c) The role button (icon + price, 🔒 on a resume) and its menu. */
+  /** The role button (icon + price, 🔒 on a resume) and its menu. */
   private renderRoles(o: SpawnOption | null): void {
     if (!this.props.onRole) return;
     const { roleId, locked } = this.roleFor(o);
@@ -760,8 +760,8 @@ export class RespawnScreen {
     const items = pickerRoster(this.props.roles).map((id, i) => {
       const r = roleDef(id);
       const rm = money.find((x) => x.roleId === r.id);
-      const shut = roleLocked(this.props, r.id); // (PHASE14) [D120]
-      const away = roleCantArrive(this.props, o, r.id); // (PHASE25) [D212]
+      const shut = roleLocked(this.props, r.id);
+      const away = roleCantArrive(this.props, o, r.id);
       const off = shut || !!away || (!!rm && !rm.affordable);
       const sel = r.id === (this.previewId ?? roleId);
       const tip = shut ? str('respawn.roleLocked') : away ? str(away) : str(r.blurbKey);
@@ -810,7 +810,7 @@ export class RespawnScreen {
   private renderTimeline(): void {
     if (this.destroyed) return;
     const p = this.props;
-    // (PHASE12-c) Spawn points first (short rows), then soldiers (inert ones shorter).
+    // Spawn points first (short rows), then soldiers (inert ones shorter).
     const rows = timelineRows(p, this.selected, this.settings.rowHeight, collapsedSpawns);
     this.emptyEl.hidden = rows.some((r) => r.kind === 'lane') || rows.length > 0;
     const labelW = this.labelWidth();
@@ -845,7 +845,7 @@ export class RespawnScreen {
       ax.push(`<line class="ax-tick" x1="${ax1}" y1="${AXIS_H - 8}" x2="${ax1}" y2="${AXIS_H}"/>`);
       ax.push(`<text class="ax-lbl" x="${ax1}" y="${AXIS_H - 12}">${a.label}</text>`);
     }
-    // (05-a) Capture flags: when each forward point became ours.
+    // Capture flags: when each forward point became ours.
     const flags = captureFlags(p);
     for (const f of flags) {
       const fx = x(f.tick);
@@ -942,7 +942,7 @@ export class RespawnScreen {
     this.renderMoney(labelW, totalW, x, sel);
   }
 
-  /** (PHASE11) The balance over battle time, on the timeline's own scale ([D51]). */
+  /** The balance over battle time, on the timeline's own scale. */
   private renderMoney(
     labelW: number,
     totalW: number,
@@ -1087,14 +1087,14 @@ export class RespawnScreen {
     }
     // End glyph: X and O dominate.
     const es = endStyle(lane.end);
-    // (PHASE12-d) Only an O that's actually offered can be picked (too hurt: [D76]).
+    // Only an O that's actually offered can be picked (too hurt).
     if (es.selectable) {
       es.selectable = this.props.options.some(
         (o) => o.kind === 'resume' && o.soldierId === r.soldierId,
       );
       if (!es.selectable) es.cls += ' weak';
     }
-    // (PHASE12-d) HP left at the O: a small bar under it.
+    // HP left at the O: a small bar under it.
     if (lane.end.kind === 'open' && lane.end.hp !== undefined && es.tick !== null) {
       const hx = x(es.tick);
       const w = 22;
@@ -1130,7 +1130,7 @@ export class RespawnScreen {
     return s.join('');
   }
 
-  /** A soldier's label: their role icon and number (PHASE12-c). */
+  /** A soldier's label: their role icon and number. */
   private labelSvg(row: LaneTimelineRow, labelW: number, sel: SpawnOption | null): string {
     const r = row.row;
     const { y: y0, h } = row;
@@ -1150,7 +1150,7 @@ export class RespawnScreen {
     );
   }
 
-  /** (PHASE12-d) A folded soldier: a thin line from spawn to end, a dot for how it ends. */
+  /** A folded soldier: a thin line from spawn to end, a dot for how it ends. */
   private compactRowSvg(row: LaneTimelineRow, totalW: number, x: (t: number) => number): string {
     const lane = row.row.lane;
     const cy = r1(row.y + row.h / 2);
@@ -1167,8 +1167,8 @@ export class RespawnScreen {
   }
 
   /**
-   * (PHASE12-c) A spawn point's label: a fold toggle (▾ / ▸) and its name. Tapping the name
-   * picks the spawn; tapping the toggle folds its soldiers into thin lines (PHASE12-d).
+   * A spawn point's label: a fold toggle (▾ / ▸) and its name. Tapping the name
+   * picks the spawn; tapping the toggle folds its soldiers into thin lines.
    */
   private spawnLabelSvg(row: SpawnTimelineRow, labelW: number, sel: SpawnOption | null): string {
     const isSel = sel?.kind === 'new' && sel.spawnPointId === row.spawnPointId;
@@ -1190,8 +1190,8 @@ export class RespawnScreen {
   }
 
   /**
-   * (PHASE12-c) A spawn point's row: a track from when it opened, ticks for the soldiers who
-   * entered there, and the marker at its next entry slot ([D7]) — tap it to pick that spawn.
+   * A spawn point's row: a track from when it opened, ticks for the soldiers who
+   * entered there, and the marker at its next entry slot — tap it to pick that spawn.
    * A point not offered right now (closed, lost) has no marker.
    */
   private spawnRowSvg(
@@ -1240,7 +1240,7 @@ export class RespawnScreen {
   }
 
   /**
-   * (PHASE12-d) Branch lines, like a git graph: from each spawn point's row down to each of its
+   * Branch lines, like a git graph: from each spawn point's row down to each of its
    * soldiers, at the moment they entered.
    */
   private branchesSvg(rows: readonly TimelineRow[], x: (t: number) => number): string {
@@ -1287,7 +1287,7 @@ export function glyphSvg(glyph: '✓' | 'X' | 'O' | '!', cx: number, cy: number,
   }
 }
 
-/** (05-a) A little flag on a pole whose foot is at (x, y), `h` px tall. */
+/** A little flag on a pole whose foot is at (x, y), `h` px tall. */
 export function flagSvg(x: number, y: number, h: number): string {
   const c = (v: number) => r1(v);
   const top = y - h;

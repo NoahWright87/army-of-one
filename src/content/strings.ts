@@ -1,5 +1,5 @@
 /**
- * All player-facing text ([D21]). PLACEHOLDER COPY: every entry is a first draft until a human
+ * All player-facing text. PLACEHOLDER COPY: every entry is a first draft until a human
  * finalizes it. Move a key into `FINAL_KEYS` once its copy is approved.
  *
  * Use `{name}` for interpolation: `str('hud.soldier', { n: 3 })` → "Soldier 3".
@@ -115,7 +115,7 @@ export const STRINGS = {
   'hud.enemiesLeft': '{n} enemy soldiers left',
   'hud.moneyLabel': 'Money (spent when a soldier spawns)',
 
-  // Economy (PHASE11, [D51]–[D54])
+  // Economy
   'money.amount': '${n}',
   'money.debt': '−${n}',
   'money.rate': '+${n}/s',
@@ -138,7 +138,7 @@ export const STRINGS = {
   'objective.none': 'Free roam: no objective on this map',
   'mission.complete': 'Mission complete',
 
-  // Countdown (PHASE04 lead-in)
+  // Countdown (lead-in)
   'countdown.go': 'GO',
   'countdown.hint': 'Get ready',
 
@@ -147,14 +147,14 @@ export const STRINGS = {
   'pause.resume': 'Resume',
   'pause.hint': 'Esc or P',
   'pause.button': 'Pause',
-  // ([D263]) Where time can't stop (the HQ, co-op) the same card is just a menu.
+  // Where time can't stop (the HQ, co-op) the same card is just a menu.
   'pause.menu': 'Menu',
   'pause.close': 'Back to it',
   'pause.settings': 'Settings',
   'pause.forecast': 'Echo forecast',
   'pause.forecast.off': 'off',
   'pause.forecast.seconds': '{n} s',
-  // (PHASE24, [D181]) Leave this soldier alive and pick another (they can be resumed later).
+  // Leave this soldier alive and pick another (they can be resumed later).
   'pause.stepOut': 'Step out',
   'pause.stepOutHint': 'X: leave this soldier, pick another',
 
@@ -171,7 +171,7 @@ export const STRINGS = {
   // Only in older recordings.
   'emote.ready': 'Ready!',
 
-  // Game flow (PHASE04)
+  // Game flow
   'title.name': 'Army of One',
   'title.tagline': 'One soldier at a time. Every life you lose fights beside you.',
   'title.new': 'New mission',
@@ -197,7 +197,7 @@ export const STRINGS = {
   'dev.autoplay': 'Autoplay: {left} lives left',
   'dev.timeline': 'Timeline JSON',
 
-  // ([D268]) Briefings: read at a glance, so a few words a line
+  // Briefings: read at a glance, so a few words a line
   'brief.open': 'Briefing',
   'brief.next': 'Next',
   'brief.back': 'Back',
@@ -316,7 +316,7 @@ export const STRINGS = {
   'capture.pegasus.cafe': 'Café Gondrée',
   'capture.pegasus.westRoad': 'Enemy tank road',
   'capture.pegasus.eastRoad': 'Enemy raid road',
-  // The captured radio ([D292]): one short line, what is coming and to which bridge.
+  // The captured radio: one short line, what is coming and to which bridge.
   'say.pegasus.tanks.0': '[gold]ENEMY RADIO:[/] Send tanks! [p]Canal bridge!',
   'say.pegasus.tanks.1': '[gold]ENEMY RADIO:[/] More tanks to the canal bridge!',
   'say.pegasus.tanks.2': '[gold]ENEMY RADIO:[/] Panzers rolling. [p]Canal bridge!',
@@ -345,7 +345,7 @@ export const STRINGS = {
   'spawn.south': 'South',
   'map.mission03.name': 'Mission 3: Breach',
 
-  // (07-c) Roles ([D36]) and the indoor mission ([D38])
+  // Roles and the indoor mission
   'map.mission04.name': 'Mission 4: Compound',
   'spawn.mission04.west': 'West gate',
   'spawn.mission04.centre': 'Main gate',
@@ -420,7 +420,7 @@ export const STRINGS = {
   'role.tank.blurb': 'Slow, nearly bulletproof, big gun.',
   'role.sidecar': 'Sidecar motorcycle',
   'role.sidecar.blurb': 'Fast, lightly armored motorcycle with a forward-firing machine gun.',
-  // (PHASE27) Classes and loadouts
+  // Classes and loadouts
   'kit.title': 'Loadouts',
   'kit.act.stand': 'Standing',
   'kit.act.move': 'Moving',
@@ -562,7 +562,7 @@ export const STRINGS = {
   'spawn.mission03.east': 'East',
   'spawn.mission03.forward': 'Forward Post',
   'capture.mission03.forward': 'Forward Post',
-  // (PHASE13-a) Block editor Play map.
+  // Block editor Play map.
   'map.editorPreview.name': 'Block playtest',
   'map.generated.name': 'Random mission',
   'map.world.name': 'World map level',
@@ -599,7 +599,7 @@ export const STRINGS = {
   'respawn.legend.capture': 'Point captured',
   'marker.captureNeutral': 'Lowered the enemy flag',
 
-  // Respawn screen (PHASE03-b). Header.
+  // Respawn screen. Header.
   'respawn.title': 'Respawn',
   // Timeline
   'respawn.timeline.title': 'Timeline',
@@ -714,7 +714,7 @@ export const STRINGS = {
   'settings.close': 'Close settings',
   'settings.input.autoStance': 'Take cover by itself when standing still',
   'settings.input.autoWeapon': 'Swap guns by itself',
-  // ([D265]) The player's own, small settings screen.
+  // The player's own, small settings screen.
   'options.done': 'Done',
   'options.dev': 'Dev settings…',
   'options.aim': 'Aiming',
@@ -728,7 +728,7 @@ export const STRINGS = {
   'options.echoPaths.off': 'Off',
   'options.echoPaths.on': 'On',
   'settings.input.autoAimRole': 'Auto-aim: {role}',
-  // (07-a) Results screen + replay ([D42])
+  // Results screen + replay
   'results.deaths': 'Deaths',
   'results.captures': 'Points captured',
   'results.kills': 'Kills (soldiers + hazards)',
@@ -755,7 +755,7 @@ export const STRINGS = {
   'inworld.newHere': 'New soldier · {time}',
   'inworld.resumeHere': 'Soldier {n} · {time}',
   'inworld.died': 'Soldier {n} died',
-  // (PHASE19) Spawn points by letter: chevrons show the letter, cards the word.
+  // Spawn points by letter: chevrons show the letter, cards the word.
   'inworld.nato': 'Alpha,Bravo,Charlie,Delta,Echo,Foxtrot,Golf,Hotel,India,Juliett,Kilo,Lima',
   'inworld.pointAt': '{name} · {time}',
   'inworld.redeployHint': 'R / Space: again',
@@ -768,7 +768,7 @@ export const STRINGS = {
   'results.radar.tactics': 'Tactics',
   'settings.results.radar': 'Results: play-style radar',
   'settings.results.skipQuiet': 'Replay: fast-forward quiet stretches',
-  // Stance and weapon icons (PHASE20, [D160]). Placeholder copy.
+  // Stance and weapon icons. Placeholder copy.
   'loadout.stance.standing': 'Standing',
   'loadout.stance.braced': 'Braced on cover',
   'loadout.stance.prone': 'Prone',
@@ -859,14 +859,14 @@ export const STRINGS = {
   'debug.sprites': 'Sprites',
   'debug.echoes': 'Echoes',
 
-  // PHASE05-b: army readability + stress mode
+  // army readability + stress mode
   'settings.dimEchoes': 'Dim echoes (find yourself in a big army)',
   'settings.dimEchoesLevel': 'Dimmed echo opacity',
   'settings.echoLabelRadius': 'Echo labels only within (0 = everywhere)',
   'settings.cullOffscreen': 'Skip drawing off-screen soldiers',
   'busy.stress': 'Generating bot lives {done}/{total}…',
 
-  // PHASE06-c: snappy flow + frame-rate pass
+  // snappy flow + frame-rate pass
   'title.deploy': 'Deploy',
   'quick.hint': 'R / Space: redeploy at {spawn} ({time})',
   'quick.hintAny': 'R / Space: redeploy',
@@ -886,7 +886,7 @@ export const STRINGS = {
   'settings.antialias': 'Antialiasing (applies on reload)',
   'debug.frame': 'frame ms',
   'debug.renderScale': 'render scale',
-  // PHASE06-b: revealed map (respawn screen) + minimap ([D29])
+  // revealed map (respawn screen) + minimap
   'respawn.map.title': 'Map',
   'respawn.map.revealed': '{pct}% seen',
   'respawn.map.label': 'Map of what your soldiers have seen',
@@ -928,7 +928,7 @@ export const STRINGS = {
   'spawn.fixture.centre': 'Centre',
   'spawn.fixture.east': 'East',
 
-  // (PHASE13-a) Block editor ([D88]). Placeholder copy.
+  // Block editor. Placeholder copy.
   'editor.title': 'Map editor',
   'scenario.title': 'Scenario',
   'scenario.template.desert': 'Desert crossing',
@@ -1698,7 +1698,7 @@ export const STRINGS = {
   'bark.corpseShot.0': '[slam]And stay dead![/]',
   'bark.corpseShot.1': 'Just making sure.',
   'bark.corpseShot.2': 'Overkill? [p]Never heard of it.',
-  // (PHASE21) What the AI notices ([D161]).
+  // What the AI notices.
   'bark.whoa.0': '[shake]Whoa!',
   'bark.whoa.1': '[shake]Hey!',
   'bark.whoa.2': '[shake]That was close!',
@@ -1747,7 +1747,7 @@ export const STRINGS = {
   'sign.lab.stencil': '[red]DANGER[/]\nMINES',
   'sign.lab.override': 'Same wooden post, [gold]paper[/] frame',
 
-  // Basic training (PHASE18)
+  // Basic training
   'map.basic.name': 'Basic Training',
   'spawn.basic.start': 'Barracks',
   'spawn.basic.a': 'Alpha flag',
@@ -1788,7 +1788,7 @@ export const STRINGS = {
   'hub.sign.training': 'BASIC TRAINING\n[small]Again? Suit yourself.[/]',
   'hub.btn.training': 'Basic training',
 
-  // HQ (the hub, PHASE18). Signs: a glance, a few words.
+  // HQ (the hub). Signs: a glance, a few words.
   'hub.name': 'HQ',
   'hub.sign.suppliers': 'ALLIED SUPPLIERS',
   'hub.sign.support': 'Support the artists.\nCredits only. No endorsement.',
@@ -1810,7 +1810,7 @@ export const STRINGS = {
   'hub.sign.dev': 'DEV CORNER\n[small]Tools, tests, toys[/]',
   'hub.sign.build':
     'BUILD\n[small]v{version} · {sha}[/]\n[small]{branch}[/]\n[small]{time}[/]\n[small]{utc}[/]',
-  // ([D238]) The weapon lab (dev tool).
+  // The weapon lab (dev tool).
   'hub.btn.weapons': 'Weapon lab',
   'lab.title': 'Weapon lab',
   'lab.fold': '–',
@@ -1942,14 +1942,14 @@ export const STRINGS = {
   'hub.btn.gallery': 'Gallery',
   'hub.btn.sarge': "Sarge's script",
   'hub.btn.oldMenu': 'Old main menu',
-  // [D256] HQ stations (editor names) and what they say when you walk up.
+  // HQ stations (editor names) and what they say when you walk up.
   'station.campaign': 'Campaign table',
   'station.missions': 'Mission table',
   'station.replays': 'Projector',
   'station.records': 'Records desk',
   'station.stats': 'Stats desk',
   'station.tools': 'Lab terminal',
-  // [D258] HQ chatter: walk up to someone and they say one of these (placeholder copy).
+  // HQ chatter: walk up to someone and they say one of these (placeholder copy).
   'npcsay.station.campaign.1': 'Where to, General?',
   'npcsay.station.campaign.2': 'Orders, sir?',
   'npcsay.station.campaign.3': 'Which front today, General?',
@@ -2037,7 +2037,7 @@ export const STRINGS = {
   'hq.banner.none': 'AWAITING ORDERS',
   'hq.banner.next': 'NEXT: {what}',
   'hq.banner.room': 'ROOM {code} · {n} PLAYERS',
-  // [D259] Records and R&D chatter (placeholder copy).
+  // Records and R&D chatter (placeholder copy).
   'npcsay.station.replays.1': "Film's ready, General.",
   'npcsay.station.replays.2': 'Pull up a chair, sir.',
   'npcsay.station.replays.3': 'Your finest hour, on the big screen.',
@@ -2102,7 +2102,7 @@ export const STRINGS = {
   'hq.spawn.indoor': 'Shoot houses',
   'hq.range.gearHint': 'Press [X] to switch gear',
   'hq.spawn.longGuns': 'Long-gun lanes',
-  // The HQ overview ([D255]): the landing page, areas of the base you zoom into.
+  // The HQ overview: the landing page, areas of the base you zoom into.
   'hq.tagline': 'Pick where to go.',
   'hq.go': 'Go there',
   'hq.close': 'Close',

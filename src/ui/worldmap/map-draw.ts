@@ -1,6 +1,6 @@
 import { roleDef } from '../../content/roles';
 /**
- * (PHASE13-c) A quick top-down sketch of a `MapDef` on a 2D canvas: painted ground, walls,
+ * A quick top-down sketch of a `MapDef` on a 2D canvas: painted ground, walls,
  * water, cover, gates, and what's in it (enemy soldiers by role, turrets, mines, capture points,
  * the objective, our spawns). Used by the world map viewer's level preview.
  */
@@ -91,7 +91,7 @@ export function drawMapSketch(ctx: CanvasRenderingContext2D, map: MapDef, k: num
 }
 
 /**
- * (PHASE13-c) A world board's painted ground and placed walls, `px` per tile, at the context's
+ * A world board's painted ground and placed walls, `px` per tile, at the context's
  * origin. `oriented` is the board's blocks already turned as placed.
  */
 export function drawBoardGround(
@@ -125,7 +125,7 @@ export function drawBoardGround(
 export type Rgba = readonly [number, number, number, number];
 
 /**
- * (PHASE13-d) Carved levels as an image one pixel per board tile ([D109]): each level's ground
+ * Carved levels as an image one pixel per board tile: each level's ground
  * tinted by `fill`, its edge tiles in `edge`; ground in no level left clear. Draw it scaled up
  * with smoothing off.
  */
@@ -160,7 +160,7 @@ export function levelOverlay(
   return c;
 }
 
-/** (PHASE13-d) Per level, the tile of its own nearest its middle ([y, x]): where labels go. */
+/** Per level, the tile of its own nearest its middle ([y, x]): where labels go. */
 export function levelAnchors(owner: Int16Array, w: number, count: number): [number, number][] {
   const sum = Array.from({ length: count }, () => ({ x: 0, y: 0, n: 0 }));
   for (let i = 0; i < owner.length; i++) {

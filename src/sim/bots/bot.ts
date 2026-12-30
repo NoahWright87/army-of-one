@@ -1,5 +1,5 @@
 /**
- * Bot lives (PHASE05-b): headless "players" that generate realistic recordings through the
+ * Bot lives: headless "players" that generate realistic recordings through the
  * normal live-input path. A bot only ever produces a `SoldierInput` per tick from what it can
  * read in the world, exactly like the keyboard does; the attempt runner records the outcome.
  *
@@ -12,7 +12,7 @@
  * - `hunter`: heads for the turret and shoots any hazard (turret, mine) its rifle can hit.
  * - `idler`: wanders a little from the spawn and stands around, turning now and then.
  * - `crowd`: walks to a rally point shared by every crowd bot of its spawn point and mills
- *   around it, to stress [D14] separation.
+ *   around it, to stress separation.
  */
 import type { Tuning } from '../../content/tuning';
 import { castRay } from '../combat/shots';
@@ -26,7 +26,7 @@ import { circleOverlapsRect } from '../world/collision';
 import type { MapDef, SpawnPointId } from '../world/map';
 import { cellCenter, findPath, isCellOpen, syncNav, type NavGrid } from '../world/nav';
 
-/** (PHASE16) 'assault': heads for the objective flags and shoots enemy soldiers ([D135]). */
+/** 'assault': heads for the objective flags and shoots enemy soldiers. */
 export type BotKind = 'route' | 'hunter' | 'idler' | 'crowd' | 'assault';
 export const BOT_KINDS: readonly BotKind[] = ['route', 'hunter', 'idler', 'crowd', 'assault'];
 
@@ -48,7 +48,7 @@ export interface BotPlan {
   engageRange: number;
   /** After the last goal: mill around it within this radius until `maxTicks` (0 = stand). */
   millRadius: number;
-  /** (PHASE16) Also shoots enemy soldiers it can hit (assault bots). */
+  /** Also shoots enemy soldiers it can hit (assault bots). */
   shootEnemies?: boolean;
 }
 
@@ -175,7 +175,7 @@ export function planBot(p: BotPlanParams): BotPlan {
       break;
     }
     case 'assault': {
-      // (PHASE16) Toward the objective flags, nearest first (one or two of them), with a stop
+      // Toward the objective flags, nearest first (one or two of them), with a stop
       // at a forward point on the way now and then; hold each flag long enough to take it.
       const flags = (map.capturePoints ?? [])
         .filter((c) => c.objective)
@@ -287,7 +287,7 @@ function huntTarget(
   (map.turrets ?? []).forEach((def, i) => {
     if (st.turrets[i]!.mode !== 'destroyed') consider(def.id, def.position, 0);
   });
-  // (PHASE16) Assault bots shoot enemy soldiers too.
+  // Assault bots shoot enemy soldiers too.
   if (shootEnemies) {
     for (const e of st.soldiers) {
       if (e.team === 'enemy' && e.alive && e.interactive) consider(e.id, e, 0);

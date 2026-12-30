@@ -10,7 +10,7 @@ interface Hideable {
 }
 
 export class KeyedPool<T extends Hideable> {
-  /** id → entry. (06-c) `end()` walks `list`, not the map: no iterator garbage per frame. */
+  /** Id → entry. `end()` walks `list`, not the map: no iterator garbage per frame. */
   private readonly active = new Map<string, PoolEntry<T>>();
   private readonly list: PoolEntry<T>[] = [];
   private readonly free: T[] = [];

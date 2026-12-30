@@ -1,6 +1,6 @@
 /**
- * (07-a) Results screen numbers ([D42]): stats from the mission state, the play-style radar
- * ([D18], provisional axes the owner may redefine), and personal bests. Pure and tested.
+ * Results screen numbers: stats from the mission state, the play-style radar
+ * (provisional axes the owner may redefine), and personal bests. Pure and tested.
  */
 import type {
   LaneTruth,
@@ -72,7 +72,7 @@ export interface RadarAxis {
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 
 /**
- * Provisional play-style axes ([D18], [Q23]): each 0..1, higher = more of that style.
+ * Provisional play-style axes: each 0..1, higher = more of that style.
  * - Speed: 1 at ≤ 60 s battle time, 0 at ≥ 6 min.
  * - Economy: 1 with one soldier, 0 at 40+.
  * - Teamwork: rescues per soldier (1 at ≥ 0.5).

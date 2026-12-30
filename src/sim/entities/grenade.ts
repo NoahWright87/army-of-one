@@ -1,10 +1,10 @@
 /**
- * (07-c) Frag grenades ([D37]). A thrown grenade is a little 2.5D body: x/y on the map plus a
+ * Frag grenades. A thrown grenade is a little 2.5D body: x/y on the map plus a
  * height z. It flies in an arc, bounces off the ground and off walls and cover, rolls to a stop,
  * and explodes when its fuse runs out: a small central blast plus a ring of fragments that fly
  * like bullets (and roll against cover like bullets). Everyone is hurt, own soldiers included.
  *
- * Cover against grenades uses its `lobbed` number ([D32]): an airborne grenade entering a cover
+ * Cover against grenades uses its `lobbed` number: an airborne grenade entering a cover
  * piece is stopped (bounces off) with that probability, rolled once per contact with a hash, so
  * replays agree. A rolling grenade (on the ground) is always stopped by cover. Cover the thrower
  * stands right next to is ignored until the grenade first lands (they throw over it).
@@ -42,29 +42,29 @@ export interface GrenadeEntity {
   fuseTicks: number;
   /** Still in its first flight (before the first landing): the thrower's cover is ignored. */
   firstFlight: boolean;
-  /** ([D302]) When it was first on the ground: only then do AI soldiers notice it. */
+  /** When it was first on the ground: only then do AI soldiers notice it. */
   landedTick?: Tick;
   /** Cover ids the thrower threw over (ignored during the first flight). */
   thrownOver: string[];
   /** Cover ids it's passing through right now (an airborne roll said "over"). */
   passing: string[];
   /**
-   * (2026-12, [D194]) Where it was thrown from: on its first flight it passes a wall's corner
+   * Where it was thrown from: on its first flight it passes a wall's corner
    * there (thrown round a corner by one standing at it).
    */
   cornerFrom?: { x: number; y: number };
   /** Contacts so far: part of each roll's key, so repeated contacts roll afresh. */
   contacts: number;
   /**
-   * (PHASE24, [D184]) A mortar shell: flies high over walls and cover and goes off where it
+   * A mortar shell: flies high over walls and cover and goes off where it
    * lands, with `tuning.mortar`'s blast.
    */
   mortar?: true;
-  /** (PHASE26) A Molotov: breaks where it lands, or on whatever stops it, and spills fire. */
+  /** A Molotov: breaks where it lands, or on whatever stops it, and spills fire. */
   molotov?: true;
 }
 
-/** (PHASE26) What's being thrown (default: a frag grenade). */
+/** What's being thrown (default: a frag grenade). */
 export type ThrownKind = 'grenade' | 'mortar' | 'molotov';
 
 /** Grenades in flight (`state.grenades`), sorted by id. */
@@ -74,7 +74,7 @@ export function liveGrenades(world: World): GrenadeEntity[] {
 
 /**
  * Throws a grenade from `from` toward `angle`, aiming to first land `distance` away. Called by
- * live throws and by echoes replaying a recorded throw ([E1]). Emits `grenadeThrown`.
+ * live throws and by echoes replaying a recorded throw. Emits `grenadeThrown`.
  */
 export function throwGrenade(
   world: World,
@@ -140,7 +140,7 @@ interface Obstacle {
   /** Cover id (rolled against `lobbed`), or undefined for solid geometry. */
   coverId?: string;
   lobbed: number;
-  /** A wall (corners can be thrown round, [D194]). */
+  /** A wall (corners can be thrown round). */
   wall?: true;
 }
 
@@ -193,7 +193,7 @@ function obstacles(world: World): Obstacle[] {
 }
 
 /**
- * (2026-12, [D194]) Thrown from beside one of the wall's corners and touching it near that corner:
+ * Thrown from beside one of the wall's corners and touching it near that corner:
  * it goes round.
  */
 function roundCorner(world: World, r: Rect, from: Vec2, at: Vec2): boolean {
@@ -215,7 +215,7 @@ function roundCorner(world: World, r: Rect, from: Vec2, at: Vec2): boolean {
 /** Moves one grenade one tick: gravity, ground bounce/roll, wall and cover bounces. */
 function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): void {
   const gt = world.tuning.grenade;
-  // (PHASE24, [D184]) A shell's arc clears everything: no contacts, it just flies.
+  // A shell's arc clears everything: no contacts, it just flies.
   if (g.mortar) {
     g.vz -= gt.gravity * DT;
     g.z = Math.max(0, g.z + g.vz * DT);
@@ -312,7 +312,7 @@ function moveGrenade(world: World, g: GrenadeEntity, obs: readonly Obstacle[]): 
   }
 }
 
-/** (PHASE26, [D222]) A Molotov breaks: no blast, a pool of burning fuel. */
+/** A Molotov breaks: no blast, a pool of burning fuel. */
 function shatter(world: World, g: GrenadeEntity): void {
   const mt = world.tuning.molotov;
   const c = { x: g.x, y: g.y };
@@ -327,7 +327,7 @@ function shatter(world: World, g: GrenadeEntity): void {
   });
   const { centerRadius: radius, centerHeat: heat, edgeShare } = mt;
   pourFire(world, c, { radius, heat, edgeShare }, g.by);
-  // The rest flies outward, every glob its own way ([D222]).
+  // The rest flies outward, every glob its own way.
   for (let k = 0; k < mt.globs; k++) {
     const key = `${g.id}:splash${k}`;
     launchGlob(
@@ -368,7 +368,7 @@ function explode(world: World, g: GrenadeEntity): void {
       range: gt.fragmentRange,
       damage: gt.fragmentDamage,
       cause: 'grenade',
-      damageKind: 'fragment', // [D71]: shrapnel doesn't pierce
+      damageKind: 'fragment', // shrapnel doesn't pierce
       coverKey: `${g.id}#f${i}`,
       fireOver: false,
       silent: true,
@@ -389,12 +389,12 @@ function explode(world: World, g: GrenadeEntity): void {
   };
   emit(world, blast);
 
-  // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
+  // Falls off to the edge; cover in the way absorbs some, walls all of it.
   blastSoldiers(world, c, gt.blastRadius, gt.blastDamage, g.by, (s, amount) =>
     damageSoldier(world, s, amount, g.by, 'grenade', c),
   );
   if (scatterCorpses(world, c, gt.blastRadius, gt.blastDamage)) blast.crater = true;
-  // (PHASE12-b) The blast damages breakable cover ([Q40]); the fragments hit it as shots.
+  // The blast damages breakable cover; the fragments hit it as shots.
   blastCover(world, c, gt.blastRadius, gt.blastDamage, 'grenade', g.by);
   blastBoats(world, c, gt.blastRadius, gt.blastDamage, g.by, 'grenade');
   damageHazards(world, c, gt.blastRadius, gt.hazardDamage, g.by);

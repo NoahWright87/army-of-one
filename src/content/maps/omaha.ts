@@ -17,7 +17,7 @@ import type {
 import { church, cottage } from './norman-buildings';
 
 /**
- * "Omaha Beach" ([D270]): the western end of it, 6 June 1944, from the boats to the village of
+ * "Omaha Beach": the western end of it, 6 June 1944, from the boats to the village of
  * Vierville. Laid out from the US Army's own history; what is real and what isn't:
  * `docs/history/omaha.md`. Up the screen is inland (south), so right is west.
  *
@@ -446,7 +446,7 @@ const beach = (id: string, x: number) => ({
     ],
     width: BEACH_WIDTH,
     vehicleGapSeconds: 1, // TUNE: wave after wave
-    onFoot: true as const, // [D299]
+    onFoot: true as const,
     disembarkSeconds: 0.3, // TUNE
   },
 });
@@ -464,7 +464,7 @@ const gun = (id: string, prop: PropKey, x: number, y: number, facing: number) =>
 export const MISSION_OMAHA: MapDef = {
   ...base,
   rev: 3, // ...the guns reach the boats, and aim
-  roles: US_ARMY_OMAHA, // [D297], [D298]
+  roles: US_ARMY_OMAHA,
   economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BOXES.flatMap(boxWalls), ...PILLBOXES.flatMap(pillboxWalls)],
   roofs: [

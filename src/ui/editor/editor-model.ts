@@ -1,5 +1,5 @@
 /**
- * (PHASE13-a) Editor state and edits for blocks and scenarios ([D88]). No DOM: the view turns
+ * Editor state and edits for blocks and scenarios. No DOM: the view turns
  * pointer/keys into these calls. Every edit goes through `edit()`, which keeps the undo stack; a
  * drag is one undo step (`beginGesture` … `endGesture`).
  */
@@ -50,14 +50,14 @@ export class EditorModel {
   tool: Tool = 'paint';
   paintKind: GroundKind | 'mist' | 'eraseMist' = 'D';
   placeKind: ItemKind = 'rally';
-  /** [D257] Which NPC the place tool puts down. */
+  /** Which NPC the place tool puts down. */
   placeNpc: NpcKey = 'desk_clerk';
-  /** [D257] A named prop the place tool stamps instead of `placeKind` (null: none). */
+  /** A named prop the place tool stamps instead of `placeKind` (null: none). */
   placeProp: PropKey | null = null;
-  /** (PHASE13) The squad new rally points join (the last one touched). */
+  /** The squad new rally points join (the last one touched). */
   activeGroup: string | null = null;
   selected: string | null = null;
-  /** (13-b) The budget slider ([D85]): null = everything spawns. Not part of the block. */
+  /** The budget slider: null = everything spawns. Not part of the block. */
   budget: number | null = null;
   /** Seed for the order within a priority (Reshuffle). */
   spendSeed = 1;
@@ -219,7 +219,7 @@ export class EditorModel {
   }
 
   /**
-   * (PHASE13) Paints a side's outer row of tiles with a preset edge ([D101]), read clockwise:
+   * Paints a side's outer row of tiles with a preset edge, read clockwise:
    * north west→east, east north→south, south east→west, west south→north.
    */
   applyEdgePreset(side: Side, profile: string): void {
@@ -274,7 +274,7 @@ export class EditorModel {
 
   // ---- Items
 
-  // ---- Squads ([Q54])
+  // ---- Squads
 
   group(id: string) {
     return this.block.groups.find((g) => g.id === id);
@@ -582,7 +582,7 @@ const covers = ([x, y, w, h]: CellRect, col: number, row: number): boolean =>
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
-/** Things a budget pays for: new ones start at priority 1 ([D85]). */
+/** Things a budget pays for: new ones start at priority 1. */
 const PRICED: ReadonlySet<ItemKind> = new Set(['turret', 'mine']);
 
 /** A new item with sensible defaults (the author tweaks them in the panel). */
@@ -653,7 +653,7 @@ export function defaultItem(
 }
 
 /**
- * [D257] A named prop ([D251]) at its real size (4 ft to a tile), as the piece it plays as: a wall
+ * A named prop at its real size (4 ft to a tile), as the piece it plays as: a wall
  * when solid, a bush when it hides you, cover of its material, or just a picture.
  */
 export function namedPropItem(key: PropKey, id: string, x: number, y: number): BlockItem {

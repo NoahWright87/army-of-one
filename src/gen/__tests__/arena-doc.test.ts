@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D209]) Arena maps in the editor: every built-in layout converts to an arena map that
+ * Arena maps in the editor: every built-in layout converts to an arena map that
  * builds the same battlefield, loads back, and fights.
  */
 import { describe, expect, it } from 'vitest';
@@ -17,7 +17,7 @@ const base: ArenaConfig = {
 const sorted = (rs: { x: number; y: number; w: number; h: number }[]) =>
   rs.map((r) => [r.x, r.y, r.w, r.h].map((v) => Math.round(v)).join(',')).sort();
 
-describe('arena maps ([D209])', () => {
+describe('arena maps', () => {
   it.each(ARENA_TERRAINS)('%s converts to an arena map with the same pieces', (terrain) => {
     const doc = terrainDoc(terrain, `arena-${terrain}`, terrain);
     expect(validateBlock(doc)).toEqual([]);

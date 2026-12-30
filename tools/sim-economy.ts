@@ -1,7 +1,7 @@
 /**
- * PHASE11: `npm run sim -- --scenario economy [--lives a,b,c] [--enemies]`. Plays autoplay lives
+ * `npm run sim -- --scenario economy [--lives a,b,c] [--enemies]`. Plays autoplay lives
  * through the real game flow (headless) and prints the money: who bought what, bounties,
- * capture income and the balance over battle time ([D51]–[D54]).
+ * capture income and the balance over battle time.
  */
 import { DEFAULT_TUNING, withTuning } from '../src/content/tuning';
 import { MISSION_03 } from '../src/content/maps/mission-03';
@@ -20,7 +20,7 @@ export async function runEconomyScenario(lives: string[], enemies: boolean): Pro
     try {
       await h.play(name);
     } catch (e) {
-      // The scripted stories assume no enemies ([Q27]): a later one may not be offered.
+      // The scripted stories assume no enemies: a later one may not be offered.
       console.log(`stopped before ${name}: ${(e as Error).message}`);
       break;
     }

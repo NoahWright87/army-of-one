@@ -293,7 +293,7 @@ describe('respawn settings', () => {
   });
 });
 
-describe('timeline rows (PHASE12-c)', () => {
+describe('timeline rows', () => {
   it('soldiers nest under their spawn point: resumable first (earliest resume), then the rest', () => {
     const p = buildFixture('twelve')!.props;
     const rows = timelineRows(p, null, 44);

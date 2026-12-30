@@ -13,7 +13,7 @@ export const suppliers = {
   kenney: { name: 'Kenney', url: 'https://kenney.nl/', work: 'Interiors, buildings & trucks' },
 };
 
-/** Where the briefings' photos come from ([D268]); each photo is in credits.ts. */
+/** Where the briefings' photos come from; each photo is in credits.ts. */
 export const photoSources = {
   nationalArchives: {
     name: 'US National Archives',

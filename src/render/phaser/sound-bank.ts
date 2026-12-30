@@ -41,7 +41,7 @@ export class SoundBank {
   }
 
   /**
-   * ([D245]) Makes this sound's muffled copy, once per page: filtering ahead of time makes it as
+   * Makes this sound's muffled copy, once per page: filtering ahead of time makes it as
    * cheap to play as any other sound. Call it when a distant blast goes off, not at the start: sounds
    * load in the background. Until it's ready (or without Web Audio), the plain sound stands in.
    */
@@ -60,7 +60,7 @@ export class SoundBank {
       .finally(() => preparing.delete(far));
   }
 
-  /** ([D245]) A blast from far off, just arrived. `gain` has the distance in it already. */
+  /** A blast from far off, just arrived. `gain` has the distance in it already. */
   playFar(key: SoundKey, gain: number, nowMs: number): void {
     const volume = effectiveVolume(this.settings.volume, this.settings.muted, gain);
     const cache = this.scene.cache.audio;

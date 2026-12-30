@@ -1,5 +1,5 @@
 /**
- * PHASE06-c: the snappy flow ([D28]). Pure flow rules (flow.ts) plus headless end-to-end checks
+ * the snappy flow. Pure flow rules (flow.ts) plus headless end-to-end checks
  * through the GameController: a fresh mission skips the empty respawn screen, quick redeploy
  * (R / Space) from the death beat and from the respawn screen, the hint, and the spinner rule.
  */
@@ -80,7 +80,7 @@ describe('flow rules (pure)', () => {
   });
 });
 
-describe('fixed-step catch-up (06-c)', () => {
+describe('fixed-step catch-up', () => {
   it('carries a little backlog instead of dropping jittery frame time', () => {
     const s = createFixedStepper(60);
     // 3 frames of 60 ms (3.6 steps each) with a cap of 4: nothing is lost.

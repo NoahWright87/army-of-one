@@ -131,8 +131,8 @@ export function createWorld(map: MapDef, tuning: Tuning): World {
 }
 
 /**
- * (07-d) Enemy squads ([D44]): AI soldiers on the enemy team, in map order. `only`: that reserve
- * squad, mid-battle ([D272]).
+ * Enemy squads: AI soldiers on the enemy team, in map order. `only`: that reserve
+ * squad, mid-battle.
  */
 function arriveSquads(world: World, only?: string): void {
   spawnSquads(
@@ -140,10 +140,10 @@ function arriveSquads(world: World, only?: string): void {
     ({ id, squad, role, position, facing }) => {
       const s = createSoldier(id, Number(id.slice(1)), squad.id, position, facing, world.tuning, {
         roleId: role,
-        // (PHASE17) Arena squads can be ours ([D142]).
+        // Arena squads can be ours.
         ...(squad.team === 'player' ? {} : { team: 'enemy' as const }),
       });
-      // (PHASE18) A squad's own `skill.enemyHpScale` (basic training: a fragile ambusher).
+      // A squad's own `skill.enemyHpScale` (basic training: a fragile ambusher).
       const hpScale = squad.skill?.enemyHpScale;
       if (hpScale !== undefined && squad.team !== 'player') {
         s.squadHp = hpScale;
@@ -166,11 +166,11 @@ export interface SpawnOptions extends SoldierFlags {
   position?: Vec2;
   facing?: number;
   /**
-   * (03-a) Explicit id, e.g. a recorded soldier's `SoldierRecord.id`, so ids match across
+   * Explicit id, e.g. a recorded soldier's `SoldierRecord.id`, so ids match across
    * attempts. Must be `S<n>` and unused; the allocator skips past it so it never collides.
    */
   id?: SoldierId;
-  /** (03-a) Explicit ordinal (default: the id's number, or the allocation count). */
+  /** Explicit ordinal (default: the id's number, or the allocation count). */
   ordinal?: number;
 }
 
@@ -258,7 +258,7 @@ export function setSoldierFlags(world: World, id: SoldierId, flags: SoldierFlags
 }
 
 /**
- * (PHASE18) Gives a soldier a fresh life in place: full HP, a new role if asked, at a position.
+ * Gives a soldier a fresh life in place: full HP, a new role if asked, at a position.
  * Same id, so whoever drives it keeps driving it. For the HQ (role rack, range respawns); a
  * battle never does this.
  */
@@ -295,14 +295,14 @@ export function resetSoldier(
   emit(world, { kind: 'soldierSpawned', tick: st.tick, id });
 }
 
-/** (PHASE18) Opens or closes a gate by id (no-op if already so). */
+/** Opens or closes a gate by id (no-op if already so). */
 export function setGateOpen(world: World, id: string, open: boolean): void {
   const i = world.state.gates.findIndex((g) => g.id === id);
   if (i >= 0 && world.state.gates[i]!.open !== open) toggleGate(world, i);
 }
 
 /**
- * (03-a) Optional extension points inside `step`, used by the echo controller so echoes move and
+ * Optional extension points inside `step`, used by the echo controller so echoes move and
  * act at exactly the point in the tick where live soldiers do. That is what makes an unchanged
  * history replay bit-exactly.
  */
@@ -322,7 +322,7 @@ export interface StepHooks {
  * Order within a tick: movement (live, then `hooks.moveUncontrolled`) → soft separation →
  * quantize poses → `hooks.afterMovement` → soldier actions (interact, fire; echoes via
  * `hooks.actUncontrolled`; id order) → turrets → mines → traffic → bridges → push soldiers out of
- * anything that became solid → quantize poses → capture points (05-a).
+ * anything that became solid → quantize poses → capture points.
  */
 export function step(
   world: World,
@@ -337,13 +337,13 @@ export function step(
   if (st.smoke?.some((cloud) => cloud.end <= st.tick)) {
     st.smoke = st.smoke.filter((cloud) => cloud.end > st.tick);
   }
-  // (PHASE13) The AI hears about last tick's hits (who shot whom) before they're cleared.
+  // The AI hears about last tick's hits (who shot whom) before they're cleared.
   const lastEvents = st.events;
   st.events = st.queuedEvents;
   st.queuedEvents = [];
 
-  // (07-d) AI soldiers decide on the world as it stood at the end of the last tick, then move
-  // and act through exactly the same code as the live soldier ([D44]).
+  // AI soldiers decide on the world as it stood at the end of the last tick, then move
+  // and act through exactly the same code as the live soldier.
   const ai = stepAi(world, lastEvents);
   if (ai.size > 0) {
     const merged = new Map(inputs);
@@ -352,7 +352,7 @@ export function step(
   }
   let solids = currentSolids(world);
   let vehicleSolids = world.map.ice ? [...solids, ...world.map.water] : solids;
-  // (07-e) Where uncontrolled soldiers (echoes) start the tick, to know how fast they move.
+  // Where uncontrolled soldiers (echoes) start the tick, to know how fast they move.
   const n = st.soldiers.length;
   const prevX = new Float64Array(n);
   const prevY = new Float64Array(n);
@@ -369,7 +369,7 @@ export function step(
       s.deck ? { ...input, move: IDLE_INPUT.move } : input,
       s.deck ? [] : s.drive ? vehicleSolids : solids, // the water round a boat is no wall to its crew
       t,
-      // (PHASE26) Burnt-away bush doesn't slow anyone.
+      // Burnt-away bush doesn't slow anyone.
       isBurnt(burning, s)
         ? world.map.concealment?.filter((a) => a.kind !== 'bush')
         : world.map.concealment,
@@ -378,7 +378,7 @@ export function step(
       st.tick,
     );
   }
-  stepBoats(world); // ([D295]) and everyone aboard
+  stepBoats(world); // and everyone aboard
   hooks.moveUncontrolled?.(world, solids);
   for (let i = 0; i < n; i++) {
     const s = st.soldiers[i]!;
@@ -399,7 +399,7 @@ export function step(
   for (let i = 0; i < n; i++) {
     recordGroundTracks(world.map, st.soldiers[i]!, prevX[i]!, prevY[i]!, st.tick, st.events);
   }
-  // (PHASE12-b) Vehicles run people over, ram each other, batter cover ([D66]).
+  // Vehicles run people over, ram each other, batter cover.
   stepRunOver(world, prevX, prevY);
   hooks.afterMovement?.(world);
 
@@ -420,11 +420,11 @@ export function step(
   stepMines(world);
   stepGrenades(world);
   stepRockets(world);
-  stepBullets(world); // (PHASE17) [D145]
-  stepFireGlobs(world); // (PHASE26)
+  stepBullets(world);
+  stepFireGlobs(world);
   stepTraffic(world);
   stepBridges(world);
-  stepFire(world); // (PHASE26) [D223]
+  stepFire(world);
   stepDrums(world);
 
   // Anything that became solid this tick (gate closed, wreck, bridge rising) pushes soldiers out.
@@ -438,12 +438,12 @@ export function step(
     quantizeSoldier(s);
   }
 
-  stepRegen(world); // (PHASE16) [D133]
+  stepRegen(world);
   if (world.map.objectives) stepObjectiveRegen(world.map.objectives, st.objectives, st.tick, t);
 
-  // (05-a) Capture points read the final positions of the tick.
+  // Capture points read the final positions of the tick.
   stepCapturePoints(world);
-  // (PHASE18) Mission rules: gates that open, squads that arrive when something is done.
+  // Mission rules: gates that open, squads that arrive when something is done.
   stepTriggers(world, (id) => arriveSquads(world, id));
   stepRetreat(world);
 
@@ -528,18 +528,18 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
           ? { sidearm: true as const }
           : {}),
         ...(s.alive && s.reload ? { reloading: magazineReload(world, s)! } : {}),
-        // (PHASE18, [D159]) The Grenadier's reload fills the ring where it's aiming.
+        // The Grenadier's reload fills the ring where it's aiming.
         ...((roleDef(s.roleId).weapon === 'grenade' || s.roleId === 'molotov') &&
         reloadProgress(world, s) !== null
           ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
           : {}),
-        // (PHASE24, [D184]) A set-up Mortar: the ring shows where the shell lands, filling as it reloads.
+        // A set-up Mortar: the ring shows where the shell lands, filling as it reloads.
         ...(baseRole(s.roleId) === 'mortar' && s.settled === 'deployed' && s.alive
           ? { windup: mortarReload(world, s), windupAim: s.windupAim }
           : {}),
         ...aimView(world, s),
       })),
-    // (PHASE17) Bullets in flight ([D145]).
+    // Bullets in flight.
     bullets: (st.bullets ?? []).map((b) => ({
       id: b.id,
       x: b.x,
@@ -703,7 +703,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
   };
 }
 
-/** ([D272]) Who must die to win, once they're on the map. */
+/** Who must die to win, once they're on the map. */
 function targetsView(world: World): Pick<WorldView, 'targets'> {
   const squads = (world.map.squads ?? []).filter((q) => q.objective).map((q) => q.id);
   if (!squads.length) return {};
@@ -713,7 +713,7 @@ function targetsView(world: World): Pick<WorldView, 'targets'> {
   return targets.length ? { targets } : {};
 }
 
-/** (07-c) Aim feedback for the live soldier only ([D39], [D40]): spread, mount progress. */
+/** Aim feedback for the live soldier only: spread, mount progress. */
 function aimView(
   world: World,
   s: SoldierState,
@@ -744,20 +744,20 @@ function aimView(
   if (loadout) out.loadout = loadout;
   if (gun) out.maxDamageRange = gunRange(world, gun, s, s.facing, s);
   if (weapon === 'rocket' || weapon === 'shell') {
-    // (PHASE18, [D159]) The Bazooka's / tank's reload fills the same ring.
+    // The Bazooka's / tank's reload fills the same ring.
     const r = reloadProgress(world, s);
     if (r !== null) out.mount = r;
   } else if (s.stance !== undefined && s.settled === undefined) {
-    // (PHASE20) Settling into a stance ([D160]): the ring around the reticle fills.
+    // Settling into a stance: the ring around the reticle fills.
     out.mount = Math.min(1, s.mountTicks / mountTicksNeeded(world.tuning, s.roleId, s.stance));
   }
-  // The aim bonus applies: the reticle goes cyan ([D40]).
+  // The aim bonus applies: the reticle goes cyan.
   if (stanceBonus(world, s, s.facing) > 0) out.mounted = true;
   const arc = gunArc(world, s);
   if (arc) out.arc = { center: arc.center, half: arc.half };
   if (s.settled !== undefined) {
     out.steady = true;
-    // (PHASE18) Braced on cover ([D158]): the camera looks further.
+    // Braced on cover: the camera looks further.
     if (s.braceId !== null) {
       out.braced = true;
       const across = braceAim(world, s);
@@ -767,7 +767,7 @@ function aimView(
   return out;
 }
 
-/** ([D260]) Whether it carries something to swap to, what, and which one is in hand. */
+/** Whether it carries something to swap to, what, and which one is in hand. */
 function swapView(
   s: SoldierState,
   weapon: ReturnType<typeof roleDef>['weapon'],
@@ -782,7 +782,7 @@ function swapView(
   return { canSwap: true, other: weapon === 'shell' ? 'cannon' : weapon, slot: 2 };
 }
 
-/** (PHASE20) The stance and weapon icons' state for the live soldier ([D160]). */
+/** The stance and weapon icons' state for the live soldier. */
 function loadoutView(
   world: World,
   s: SoldierState,
@@ -830,7 +830,7 @@ function loadoutView(
     !s.building && gun && gun !== 'rocket' && gun !== 'shell' && gun !== 'flame' ? gun : null;
   const mag = inHand && magazineOf(t, s, inHand);
   const reloading = magazineReload(world, s);
-  // ([D239]) A vehicle's other weapon only has its name here; its numbers are its own.
+  // A vehicle's other weapon only has its name here; its numbers are its own.
   const fitted = parseRig(s.roleId)?.weapon;
   const variant =
     fitted === 'lmg' || fitted === 'lightCannon' ? fitted : inHand && variantId(s.roleId, inHand);
@@ -872,7 +872,7 @@ function loadoutView(
   };
 }
 
-/** (07-c) Cover arcs around the live soldier ([D34]): partial cover, walls and closed gates. */
+/** Cover arcs around the live soldier: partial cover, walls and closed gates. */
 function liveCoverArcs(world: World, soldierId?: SoldierId): CoverArc[] {
   const live = world.state.soldiers.find(
     (s) =>

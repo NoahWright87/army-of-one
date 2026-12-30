@@ -1,5 +1,5 @@
 /**
- * ([D297]) What our soldiers carry in the missions from real battles: preset, so everyone has gear
+ * What our soldiers carry in the missions from real battles: preset, so everyone has gear
  * that fits the day and does the job. The player's own loadouts are for the other missions.
  * One loadout per class; a first step toward armies (issue #123). The nearest guns we have.
  */
@@ -27,7 +27,7 @@ const SNIPER: Kit = {
   gear: ['binoculars', 'boots'],
 };
 
-/** British glider troops, June 1944. On foot: a glider brings no trucks or tanks ([D298]). */
+/** British glider troops, June 1944. On foot: a glider brings no trucks or tanks. */
 export const BRITISH_AIRBORNE: readonly RoleId[] = army({
   infantry: { ...medium, weapon: 'rifle', gear: ['frag', 'bandolier'] }, // Lee-Enfield
   heavy: { ...medium, weapon: 'lmg', gear: ['frag', 'bandolier'] }, // Bren
@@ -48,7 +48,7 @@ const US_KITS: Kits = {
 };
 export const US_ARMY: readonly RoleId[] = army(US_KITS);
 
-/** Omaha has bunkers and no armour, so a flamethrower there ([D298]). */
+/** Omaha has bunkers and no armour, so a flamethrower there. */
 export const US_ARMY_OMAHA: readonly RoleId[] = army({
   ...US_KITS,
   demolitions: { ...medium, weapon: 'flamethrower', gear: ['frag', 'boots'] },

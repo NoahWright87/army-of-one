@@ -1,6 +1,6 @@
 # Automatic terrain transitions
 
-Owner direction: [A128] in DECISIONS.md. Paint a terrain type and let the editor/game choose
+Paint a terrain type and let the editor/game choose
 its connecting edges and corners, in the spirit of Warcraft II's terrain brush.
 
 The old renderer put three translucent bands of a neighbour's **flat colour** over a texture.

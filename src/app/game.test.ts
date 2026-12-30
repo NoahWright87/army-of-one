@@ -1,7 +1,7 @@
 /**
- * Headless end-to-end tests of the PHASE04 loop: the real attempt runner, truth model and
+ * Headless end-to-end tests of the core loop: the real attempt runner, truth model and
  * persistence, driven through the GameController with scripted lives, a manual clock and fake
- * screens. On mission-03 "Breach" (they ran on the removed mission-01, [D31]).
+ * screens. On mission-03 "Breach" (they ran on the removed mission-01).
  */
 import { describe, expect, it } from 'vitest';
 import { MISSION_03 } from '../content/maps/mission-03';
@@ -34,7 +34,7 @@ describe('the loop: first death → rescue → resume → mission complete', () 
 
     // Life 1: S1 walks into T1.
     await h.play('breach-slow');
-    // The very first soldier gets a full countdown over a frozen battlefield ([D25]).
+    // The very first soldier gets a full countdown over a frozen battlefield.
     expect(h.runs[0]!.countdownAtStart).toBe(LEAD_IN);
     expect(h.runs[0]!.run.holdTicks).toBe(LEAD_IN);
     await h.settle();
@@ -44,7 +44,7 @@ describe('the loop: first death → rescue → resume → mission complete', () 
     const s1 = lane(screen.latest.lanes, 'S1');
     expect(s1.end.kind).toBe('death');
     const s1DeathTick = (s1.end as { tick: number }).tick;
-    // Spawn stagger ([D7]): West's next soldier enters at 0:02, the others' first still at 0:00.
+    // Spawn stagger: West's next soldier enters at 0:02, the others' first still at 0:00.
     expect(screen.latest.options).toEqual([
       { kind: 'new', spawnPointId: 'west', entryTick: secondsToTicks(2) },
       { kind: 'new', spawnPointId: 'centre', entryTick: 0 },
@@ -142,7 +142,7 @@ describe('the loop: first death → rescue → resume → mission complete', () 
   });
 });
 
-describe('history shifted ([D23])', () => {
+describe('history shifted', () => {
   it('bounces back when the deploy fast-forward kills the choice', async () => {
     const h = createHarness({ resolveSlice: 5, resolveDelayMs: 16 });
     await h.game.boot();
@@ -179,7 +179,7 @@ describe('history shifted ([D23])', () => {
   });
 });
 
-describe('reload recovery ([D6])', () => {
+describe('reload recovery', () => {
   it('re-simulates the life in progress and goes straight into its resume lead-in', async () => {
     // A host that "reloads the page" 20 s into the life: it stops stepping and autosaves.
     const stopAt = secondsToTicks(20);
@@ -270,7 +270,7 @@ describe('dev kill and autosave', () => {
   });
 });
 
-describe('step out (PHASE24, [D181])', () => {
+describe('step out', () => {
   it('ends the life alive: no KIA, the lane ends in an O, and the soldier can be resumed', async () => {
     const h = createHarness();
     await h.game.boot();
@@ -329,7 +329,7 @@ describe('acceptance scenarios, headless', () => {
     const s1 = lane(h.game.mission.lanes, 'S1');
     expect(s1.end.kind).toBe('interrupted');
     expect(s1.markers.some((m) => m.kind === 'interrupted')).toBe(true);
-    // Interrupted soldiers aren't resumable ([D24]).
+    // Interrupted soldiers aren't resumable.
     expect(h.ui.current!.latest.options.some((o) => o.kind === 'resume')).toBe(false);
   });
 

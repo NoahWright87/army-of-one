@@ -1,5 +1,5 @@
 /**
- * (07-d) Traffic is a finite pool on a hidden loop ([D48]): same rhythm as before, but a
+ * Traffic is a finite pool on a hidden loop: same rhythm as before, but a
  * destroyed car never comes back.
  */
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { arena, run, world } from './helpers';
 
 const lane = { id: 'lane-1', from: { x: -100, y: 500 }, to: { x: 1100, y: 500 } };
 
-describe('traffic loop ([D48])', () => {
+describe('traffic loop', () => {
   it('the pool (on road + on the hidden loop) is constant, and loses each destroyed car', () => {
     const w = world(arena({ trafficLanes: [lane] }), {
       vehicle: { blockedBehavior: 'passThrough' },

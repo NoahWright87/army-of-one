@@ -1,4 +1,4 @@
-/** (PHASE12-b) Unified armor ([D70], [D71]). */
+/** Unified armor. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { armorFrom, pierceOf, roleArmor, throughArmor, uniformArmor } from '../combat/armor';
@@ -18,11 +18,11 @@ describe('armor', () => {
     expect(throughArmor(0.99, 0)).toBeCloseTo(0.01); // a rifle on a tank
     expect(throughArmor(0.99, pierceOf(T, 'rocket'))).toBeCloseTo(0.51);
     expect(throughArmor(0.1, pierceOf(T, 'rocket'))).toBe(1);
-    expect(throughArmor(0.99, pierceOf(T, 'crush'))).toBe(1); // [D66]
+    expect(throughArmor(0.99, pierceOf(T, 'crush'))).toBe(1);
     expect(pierceOf(T, 'pistol')).toBe(0);
   });
 
-  it('grenades: the blast pierces, the shrapnel does not ([D71])', () => {
+  it('grenades: the blast pierces, the shrapnel does not', () => {
     expect(pierceOf(T, 'grenade')).toBe(0.5);
     expect(pierceOf(T, 'fragment')).toBe(0);
   });

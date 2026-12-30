@@ -8,11 +8,11 @@ import type { Rect } from './map';
 import { simPerf } from '../perf';
 
 /**
- * Walkability grid for pathfinding (echoes in PHASE03-a). A cell is open when a soldier
+ * Walkability grid for pathfinding (echoes). A cell is open when a soldier
  * (`wallRadius` circle) centered on it touches no static solid and no active dynamic blocker
  * (closed gate, non-walkable bridge, turret, halted vehicle/wreck, objective).
  *
- * Static cells are computed once, and again when cover is destroyed ([D270]: a hole blown in a wall
+ * Static cells are computed once, and again when cover is destroyed (a hole blown in a wall
  * or in wire is a way through). Dynamic blockers are tracked as per-cell counters and synced
  * incrementally: only blockers that appeared/disappeared since the last sync touch the grid. The
  * grid lives outside `world.state` (it's derived), and syncing from state means a restored
@@ -255,7 +255,7 @@ export function findCellPath(
   start: number,
   goal: number,
   maxCost = Infinity,
-  /** (2026-12, [D203]) Extra cost per unit of step into cell `i` (≥ 0; 0: plain distance). */
+  /** Extra cost per unit of step into cell `i` (≥ 0; 0: plain distance). */
   extra?: (i: number) => number,
 ): number[] | null {
   if (!isCellOpen(nav, start) || !isCellOpen(nav, goal)) return null;
@@ -277,7 +277,7 @@ export function findCellPath(
   for (let node = heapPop(heap); node; node = heapPop(heap)) {
     const cur = node.i;
     if (closed[cur]) continue;
-    // (03-a) Bounded search: nothing cheaper is left, so the goal is out of budget.
+    // Bounded search: nothing cheaper is left, so the goal is out of budget.
     if (node.f > maxCost) return null;
     if (cur === goal) {
       const path: number[] = [];
@@ -309,7 +309,7 @@ export function findCellPath(
   return null;
 }
 
-// ---------- (05-b) the same A*, without per-call allocation ----------
+// ---------- the same A*, without per-call allocation ----------
 
 /**
  * Reusable search buffers per grid: g/parent/closed are "reset" by bumping a generation stamp
@@ -506,10 +506,10 @@ function smooth(nav: NavGrid, pts: Vec2[]): Vec2[] {
  * none. A blocked start/goal (e.g. a soldier hugging a wall) snaps to the nearest open cell within
  * `tuning.nav.snapRadiusCells`; the returned path still ends exactly at `to`.
  *
- * (03-a) `opts.maxLength` bounds the search: paths longer than that (approximately, in grid
+ * `opts.maxLength` bounds the search: paths longer than that (approximately, in grid
  * terms) return null, so "can I get there in time?" queries stay cheap on a big map.
  *
- * (2026-12, [D203]) `opts.extra(p)`: an extra cost per unit walked at `p` (≥ 0, at most
+ * `opts.extra(p)`: an extra cost per unit walked at `p` (≥ 0, at most
  * `opts.extraCap`), e.g. danger. The path goes round costly ground when that's worth the walk,
  * and smoothing never cuts a corner through ground costlier than what it skips.
  */

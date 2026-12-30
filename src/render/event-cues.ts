@@ -44,7 +44,7 @@ export type Cue =
       x: number | null;
       y: number | null;
       gain: number;
-      /** ([D245]) Off screen, this travels to the player and is heard muffled. */
+      /** Off screen, this travels to the player and is heard muffled. */
       far?: FarKind;
     }
   | { type: 'shake'; intensity: number; durationMs: number };
@@ -128,7 +128,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
     });
   for (const e of events) {
     switch (e.kind) {
-      // (PHASE17) A flying bullet hit something or landed spent: a puff where it stopped.
+      // A flying bullet hit something or landed spent: a puff where it stopped.
       case 'bulletStopped':
         out.push({ type: 'impact', x: e.x, y: e.y, ...(e.metal ? { metal: true } : {}) });
         break;
@@ -144,7 +144,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
             NEAR_MISS_DISTANCE;
           if (hitsLive || near) style = 'incoming';
         }
-        // (PHASE17) A flying bullet is drawn as itself, not as a tracer to its range ([D145]).
+        // A flying bullet is drawn as itself, not as a tracer to its range.
         if (!e.flying) {
           out.push({
             type: 'tracer',
@@ -155,7 +155,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
             style,
           });
         }
-        // ([D237]) A silencer hides the flash.
+        // A silencer hides the flash.
         if (e.loudness === undefined)
           out.push({
             type: 'muzzle',
@@ -176,14 +176,14 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         break;
       }
       case 'damaged': {
-        // (PHASE26) Burning: a flash and a dull glow of pain, several times a second.
+        // Burning: a flash and a dull glow of pain, several times a second.
         if (e.burn) {
           if (e.amount <= 0) break;
           out.push({ type: 'hitFlash', targetId: e.target });
           if (e.target === ctx.liveId) out.push({ type: 'liveDamaged', amount: e.amount });
           break;
         }
-        // (PHASE12-b) Armor ate the hit: a ricochet spark instead of a flash ([D70]).
+        // Armor ate the hit: a ricochet spark instead of a flash.
         if (e.armored) {
           const p = ctx.positionOf(e.target);
           if (p && !isVehicleRole(p.roleId))
@@ -223,7 +223,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         if (e.id === ctx.liveId) out.push({ type: 'shake', intensity: 0.01, durationMs: 250 });
         break;
       }
-      // (07-c) Frag grenade: a small blast plus fragment tracers ([D37]).
+      // Frag grenade: a small blast plus fragment tracers.
       case 'grenadeExploded': {
         explosion(e, 'small', e.x, e.y, e.radius * 1.6);
         for (const f of e.fragments) {
@@ -240,8 +240,8 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.01, durationMs: 250 });
         break;
       }
-      // (PHASE12-a) Rockets ([D62]): a launch flash, then a bigger blast.
-      // ([D294]) PLACEHOLDER sound: a whoosh. Heard wherever you are: it's an alarm.
+      // Rockets: a launch flash, then a bigger blast.
+      // PLACEHOLDER sound: a whoosh. Heard wherever you are: it's an alarm.
       case 'flareFired':
         sound('sfx_molotov', { x: e.x, y: e.y }, 1);
         break;
@@ -268,7 +268,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.012, durationMs: 300 });
         break;
       }
-      // (PHASE26) Fire: glass and a whoosh, the jet's roar (every third burst), a drum going up.
+      // Fire: glass and a whoosh, the jet's roar (every third burst), a drum going up.
       case 'molotovBroke':
         sound('sfx_molotov', e, 0.9);
         break;
@@ -282,7 +282,7 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
         if (nearLive(e.x, e.y)) out.push({ type: 'shake', intensity: 0.014, durationMs: 350 });
         break;
       }
-      // (PHASE12-b) Cover breaking ([Q40]).
+      // Cover breaking.
       case 'coverDestroyed': {
         explosion(e, 'small', e.x, e.y, 24);
         sound('sfx_hit', e, 0.6);

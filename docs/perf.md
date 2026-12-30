@@ -1,4 +1,4 @@
-# Performance: army scale (PHASE05-b)
+# Performance: army scale
 
 How many echoes can a mission carry? Measured, not guessed. Reproduce with:
 
@@ -9,8 +9,7 @@ npm run bench -- ... --naive                                            # optimi
 npm run build && npx vite preview   # then open /?stress=100 (add &dev=1 for the DEV bar)
 ```
 
-> **[D31]: the old mission-01 was removed.** The tables below were measured on it (PHASE05-b,
-> 06-c) and are kept as the reference for the optimizations. mission-03 "Breach", the only
+> **The old mission-01 was removed.** The tables below were measured on it and are kept as the reference for the optimizations. mission-03 "Breach", the only
 > mission now, lands in the same range. Same container, seed 1, bot lives 30–100 s, optimized
 > build (`npm run bench -- --echoes 25,50,100,200`):
 >
@@ -29,21 +28,21 @@ npm run build && npx vite preview   # then open /?stress=100 (add &dev=1 for the
   `tsx`. Other jobs shared the box during some runs, so treat differences under ~15 % as noise.
 - Browser numbers: headless Chromium (Playwright) with **SwiftShader software GL** in the same
   container, 1280×720. Software GL is far slower than any real GPU: it caps even an empty
-  battlefield at ~17–19 fps here (PHASE04 saw 24–30 fps on a quieter box). Use it to compare
+  battlefield at ~17–19 fps here (an earlier build saw 24–30 fps on a quieter box). Use it to compare
   echo counts against each other, not as an absolute frame rate. Real-hardware numbers are still
   owed (see "Open items").
 
 ## How the army is built
 
 `src/sim/bots/` bots play every life through the normal live-input path, one attempt per life,
-chained like a player would: each new soldier enters at its spawn point's next [D7] slot, from
+chained like a player would: each new soldier enters at its spawn point's next slot, from
 the nearest snapshot before its 5 s lead-in, with every earlier life replaying as an echo. The
 mix (seed 1) is about 40 % route walkers, 15 % turret hunters, 15 % idlers and 30 % crowd
-walkers that mill around one rally point per spawn (the [D14] separation stress). Early
+walkers that mill around one rally point per spawn (the separation stress). Early
 hunters destroy the turret, and traffic and mines still kill some, so the truth is realistic:
 in the 100-life mission the last attempt saw 61 O's, 33 alive and 3 deaths.
 
-Because [D7] staggers entries 2 s apart per spawn point, "N echoes" is not "N soldiers on the
+Because entries are staggered per spawn point, "N echoes" is not "N soldiers on the
 field at once". With 30–100 s lives, at most about 70 echoes are alive at the same moment, however
 large the army. The `--life 150,240` runs keep lives long enough to have **up to 184 echoes
 alive at once**. That is the realistic worst case for a 200-soldier mission.
@@ -52,7 +51,7 @@ alive at once**. That is the realistic worst case for a 200-soldier mission.
 
 "Live" = a new bot deployed among the army like a player (`Attempt.step` per tick during its
 life, which includes the echo controller, combat, recording and observation). "Resolve" = the
-background scrubber pass over the whole battle from 0:00 ([D23]). Optimized = this branch with
+background scrubber pass over the whole battle from 0:00. Optimized = this branch with
 the snapshot thinning on.
 
 ### Bot lives 30–100 s (peak about 70 echoes alive)
@@ -65,7 +64,7 @@ the snapshot thinning on.
 | 200 | 38 / 70 | – | 0.288 / 0.350 | **0.109 / 0.171** | – → 4.7k → **9.5k** |
 | 400 | 49 / 69 | – | 0.815 / 1.306 | **0.204 / 0.296** | – → 2.1k → **5.8k** |
 
-¹ "Before" is the PHASE04 code before any change (only run up to 100).
+¹ "Before" is the code before any change (only run up to 100).
 ² `--naive` switches every optimization off in this build. Its collision loop is already the
 allocation-free version, so it is a bit faster than "before".
 
@@ -111,7 +110,7 @@ separation grid, the test fails. The existing determinism and exact-replay tests
 | Cached id → soldier index (`getSoldier`, echo controller, observations) | Soldiers are only appended and mutated in place. The cache is keyed by (array, length). |
 | Snapshot thinning (`tuning.attempt.snapshotDenseWindowTicks` 60 s, `snapshotSparseEveryTicks` 5 s) | Any snapshot reproduces the same history. Only the deploy fast-forward gets longer (≤ 5 s of battle time, a few tens of ms). |
 
-On-schedule echoes already skipped all pathfinding (PHASE03-a), so there was nothing to gain
+On-schedule echoes already skipped all pathfinding, so there was nothing to gain
 there.
 
 ## Memory and save size (optimized)
@@ -128,8 +127,8 @@ there.
 Snapshot bytes are V8 structured-clone sizes. A snapshot grows with the army (9 KB at 25, 86 KB at
 400) because every soldier, including corpses and static figures, is in it.
 
-Saves are 03-c's codec on the real recordings. They pass IndexedDB comfortably, but a 100+
-army is past a safe localStorage budget (03-c already prefers IndexedDB). gzip shrinks them
+Saves use the real codec on the real recordings. They pass IndexedDB comfortably, but a 100+
+army is past a safe localStorage budget (saves already prefer IndexedDB). gzip shrinks them
 about 7×, so turning on `CompressionStream` in the codec is a cheap win when that matters.
 
 ## Browser: frame time with `?stress=N` (SwiftShader, 1280×720)
@@ -158,7 +157,7 @@ texture and breaks the sprite batch. Off-screen culling (on by default, no visib
 a normal-zoom view at the empty-field frame rate whatever the army size.
 
 Screenshots were taken with Playwright (respawn screen with 100 lanes, battle, zoomed-out
-army, dimmed view) and are attached to the PHASE05-b report rather than committed.
+army, dimmed view) and were not committed.
 
 ## Readability with a big army (design doc §14)
 
@@ -193,9 +192,9 @@ army, dimmed view) and are attached to the PHASE05-b report rather than committe
 - `npm run bench` builds 400 lives in about 3.5 min. If it's used in CI, cache the army or cap
   it at 100.
 
-# PHASE06-c: snappy flow and frame rate
+# snappy flow and frame rate
 
-The owner's "it's slow" ([D28], [D30]) covers both the pace of the flow and the frame rate.
+The owner's "it's slow" covers both the pace of the flow and the frame rate.
 Both were measured before changing anything, in the same container as above (4 vCPU, headless
 Chromium with SwiftShader software GL, 1280×720, `vite preview` of the production build).
 Other agents shared the box, so frame numbers are the **median of three interleaved runs**
@@ -220,7 +219,7 @@ an input. That makes the input count as important as the milliseconds.
 
 Acceptance: a fresh mission → controllable is lead-in + 0.25 s (target: + 0.5 s). Death →
 controllable with quick redeploy is lead-in + 0.6 s (target: + 1.5 s). The 5 s lead-in stays
-([D5], [D25]).
+.
 
 The lead-in itself measures 5.1–5.4 s of wall clock, because the battle scene's first frames are
 slow in software GL (shader compile, texture upload). The first frame's delta (scene creation)
@@ -262,7 +261,7 @@ pixels) helps a weak laptop GPU's fill rate:
 
 ## What changed
 
-Flow ([D28]):
+Flow:
 - **Fresh mission skips the empty respawn screen** (`flow.skipEmptyRespawn`, on). The title's
   button reads **Deploy** and goes straight into the lead-in at the default spawn. Autoplay and
   stress mode still get the respawn screen.
@@ -286,7 +285,7 @@ Flow ([D28]):
 - Unchanged: the 5 s lead-in (`spawn.leadInSeconds`), the one-click Continue, and the one
   confirmation before New mission when a save would be lost.
 
-Frame rate ([D30]):
+Frame rate:
 - Renderer: no-op `setTexture` and `setDepth` calls are skipped on pooled objects. Phaser
   re-resolved the texture frame on every call, and every `setDepth` queued a sort of the whole
   display list, every frame. Soldiers only set position, rotation, scale and alpha when they
@@ -320,15 +319,15 @@ Frame rate ([D30]):
 - Worker traffic: no resolve runs during play (a deploy cancels it), so the main thread receives
   nothing from the worker while a soldier is controlled.
 
-## Open items (06-c)
+## Open items
 
 - Real-hardware numbers are still owed (a mid-range laptop, `?stress=50`, renderScale 1 vs 0.75),
-  as for 05-b.
+  as above.
 - What's left per frame is mostly Phaser itself (its update, sort and batch: about 0.75 ms) and
   WebGL call overhead. Echo labels are still one `Text` texture each (BitmapText is still open
-  from 05-b).
+  from the army tables above).
 
-## Flying bullets (PHASE17, [D145])
+## Flying bullets
 
 Soldiers' gun shots fly as bullets (`tuning.bullets`) instead of hitting at once. `npm run bench
 -- --echoes 100,200` vs `--hitscan` (same container as above), 200 echoes on Breach:
@@ -375,7 +374,7 @@ An actual campaign Attack, reload into its active level, and recovery back to th
 also pass with delayed images. All 736 tests, lint, purity checks and the production build pass.
 This is an emulated viewport and software GPU, not a physical-phone Safari test.
 
-## Fog of war (2026-12, [D242])
+## Fog of war (2026-12)
 
 `FogLayer.render`, mean CPU ms per frame at a simulated 60 fps, Breach, iPhone 13 landscape
 viewport, CPU throttled 4× (headless Chromium, a crowd of N allies round the player):
@@ -390,7 +389,7 @@ Each look costs a bit more than before (reading the picture back to fade it), bu
 about 30 a second (`FOG_LOOK.everyMs`). Below 30 fps every frame gets one. Sound rings are capped
 (`SOUND_RIPPLES.maxRings`, `maxWaves`) and aren't in these numbers.
 
-## Neighborhoods (2026-12, [D254])
+## Neighborhoods (2026-12)
 
 Houses made big levels heavy. What it was, worst first:
 

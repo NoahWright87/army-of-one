@@ -1,5 +1,5 @@
 /**
- * ([D262]) The hint over a switch you can use right now: the only sign of it, and on touch it's the
+ * The hint over a switch you can use right now: the only sign of it, and on touch it's the
  * button too. It sits above the switch in the world, over the sticks' zones.
  */
 import type { Vec2 } from '../../sim/core/vec';

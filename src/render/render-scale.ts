@@ -1,5 +1,5 @@
 /**
- * (06-c) Render resolution ([D30]). Phaser draws the canvas at CSS-pixel size (it ignores
+ * Render resolution. Phaser draws the canvas at CSS-pixel size (it ignores
  * devicePixelRatio), so GPU fill work grows with the window area. `display.renderScale` draws the
  * canvas smaller and lets the browser stretch it; the camera zoom is multiplied by the same factor
  * so the framing doesn't change. Pure, so it's unit-tested.

@@ -1,6 +1,6 @@
 /**
- * Blasts off screen are heard late ([D245]): their sound travels with the wave drawn in the fog
- * ([D243]) and plays, muffled and quieter, when it reaches the listener. Counted in battle ticks,
+ * Blasts off screen are heard late: their sound travels with the wave drawn in the fog
+ * and plays, muffled and quieter, when it reaches the listener. Counted in battle ticks,
  * so it keeps up with slow motion and stops with a pause. No Phaser.
  */
 import { SOUND_RIPPLES as R } from '../content/fog';

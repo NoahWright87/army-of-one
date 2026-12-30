@@ -1,5 +1,5 @@
 /**
- * (PHASE13-b) Generated levels, headless.
+ * Generated levels, headless.
  *   npm run gen -- --seed 42                 # print a level: blocks, orientations, budget, ground
  *   npm run gen -- --seed 42 --budget 600    # a harder one
  *   npm run gen -- --coverage 500            # 500 seeds: missing edge matches, rerolls

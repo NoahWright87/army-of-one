@@ -1,7 +1,7 @@
 /**
- * PHASE05-a: capture points ([D10]–[D12]), forward spawns ([D8], [D9], [D26]) and the flag
- * objective ([D17]). Mechanics on a tiny arena; causality scenarios on mission-03 "Breach"
- * (they ran on the removed mission-02, [D31]).
+ * capture points, forward spawns and the flag
+ * objective. Mechanics on a tiny arena; causality scenarios on mission-03 "Breach"
+ * (they ran on the removed mission-02).
  */
 import { describe, expect, it } from 'vitest';
 import { MISSION_03 } from '../../content/maps/mission-03';
@@ -184,7 +184,7 @@ describe('capture point mechanics', () => {
     expect(cp(w).contributors).toEqual([]);
   });
 
-  it('flag objective: the mission completes when the flag point is ours ([D17])', () => {
+  it('flag objective: the mission completes when the flag point is ours', () => {
     const w = createWorld(FLAG_ARENA, T);
     const [id] = putSoldiers(w, 1);
     run(w, 2 * STAGE_TICKS_1 + 5);
@@ -196,7 +196,7 @@ describe('capture point mechanics', () => {
     expect(w2.state.missionComplete).toBeNull();
   });
 
-  it('grouped flags: a majority of the group wins ([D129], PHASE16)', () => {
+  it('grouped flags: a majority of the group wins', () => {
     const flag = ARENA.capturePoints![0]!;
     const grouped = (need: number): MapDef => ({
       ...ARENA,

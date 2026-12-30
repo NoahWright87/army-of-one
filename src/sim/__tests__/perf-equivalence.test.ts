@@ -1,5 +1,5 @@
 /**
- * PHASE05-b: every optimization behind `simPerf` must be bit-exact. Build the same bot army with
+ * every optimization behind `simPerf` must be bit-exact. Build the same bot army with
  * all optimizations off (the reference implementations) and on, and compare recordings,
  * observations and the world hash of a full replay tick for tick.
  */
@@ -61,7 +61,7 @@ function buildAndReplay(flags: Readonly<SimPerfFlags>, lives: number) {
   };
 }
 
-describe('PHASE05-b optimizations are bit-exact', () => {
+describe('optimizations are bit-exact', () => {
   it('a 36-life bot army: same recordings, observations and replay hashes with and without', () => {
     const naive = buildAndReplay(SIM_PERF_OFF, 36);
     const fast = buildAndReplay(SIM_PERF_ON, 36);
@@ -74,7 +74,7 @@ describe('PHASE05-b optimizations are bit-exact', () => {
     expect(firstDiff).toBe(-1);
   }, 120_000);
 
-  it('a fight down a street of houses goes the same way ([D254])', () => {
+  it('a fight down a street of houses goes the same way', () => {
     const run = (flags: Readonly<SimPerfFlags>) => {
       restore = setSimPerf(flags);
       const w = createWorld(SUBURB, DEFAULT_TUNING);

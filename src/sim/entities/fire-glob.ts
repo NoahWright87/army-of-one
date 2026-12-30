@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D222]) Globs of burning fuel in flight: a Flamethrower's stream and the splashes of a
+ * Globs of burning fuel in flight: a Flamethrower's stream and the splashes of a
  * broken Molotov. Each has its own speed, so some land short and some far. A glob sets fire to the
  * ground only where it lands, or to whatever stops it; a soldier in its way is burned and catches
  * fire. Deterministic: how far each flies is a hashed roll on who made it and when.

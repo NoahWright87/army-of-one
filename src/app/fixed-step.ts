@@ -2,7 +2,7 @@
  * Fixed-timestep accumulator: the sim steps at exactly 60 Hz regardless of display refresh rate.
  * Pure logic so it can be unit-tested; the scene calls `advance` once per rendered frame.
  *
- * Catch-up (06-c): a frame never runs more than `maxSteps` sim steps. The backlog (up to
+ * Catch-up: a frame never runs more than `maxSteps` sim steps. The backlog (up to
  * `MAX_BACKLOG_MS` of battle time) carries over and is caught up a few steps per frame, so
  * frame-time jitter on a slow machine doesn't lose battle time; anything beyond that (a real
  * hitch: tab switch, long GC) is dropped instead of being replayed as a burst of steps in one
@@ -45,7 +45,7 @@ export function advance(
   return { steps, alpha: Math.min(s.accumulatorMs / s.stepMs, 0.999) };
 }
 
-/** (06-c) Steps allowed per frame: the setting, scaled by sim speed (4× needs 4× the steps). */
+/** Steps allowed per frame: the setting, scaled by sim speed (4× needs 4× the steps). */
 export function catchUpCap(maxCatchUpSteps: number, speed: number): number {
   return Math.max(1, Math.ceil(maxCatchUpSteps * Math.max(1, speed)));
 }

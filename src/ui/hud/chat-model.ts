@@ -1,5 +1,5 @@
 /**
- * ([D264]) The chat radial's rules: what you can say, where the options sit, and which one a drag
+ * The chat radial's rules: what you can say, where the options sit, and which one a drag
  * picks. DOM-free; `ChatRadial` draws it.
  */
 import type { EmoteId } from '../../contracts/mission';

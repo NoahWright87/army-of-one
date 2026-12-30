@@ -1,5 +1,5 @@
 /**
- * (PHASE13) Edge matching by tiles ([D101]): no tags. A block's side is its outer row of tiles,
+ * Edge matching by tiles: no tags. A block's side is its outer row of tiles,
  * read clockwise. Two touching sides match when every tile on each has a tile of the same type
  * on the other within one place (straight across or diagonal). Exact types: grass only meets
  * grass, so every change of ground needs a transition block, which is what keeps zones apart.
@@ -29,7 +29,7 @@ export function sideProfile(block: BlockDef, side: Side): string {
 }
 
 /**
- * (PHASE22) A side in level-slot pieces of `BLOCK_CELLS` tiles, each read clockwise: what a
+ * A side in level-slot pieces of `BLOCK_CELLS` tiles, each read clockwise: what a
  * 1 × 1 neighbour sees. A 1 × 1 block's side is one piece.
  */
 export function sidePieces(block: BlockDef, side: Side): string[] {
@@ -92,7 +92,7 @@ export function sidePassable(profile: string): boolean {
 }
 
 /**
- * (PHASE13) How many blocks (any orientation) could sit against each side of `block` ([D101]):
+ * How many blocks (any orientation) could sit against each side of `block`:
  * the editor's "N blocks fit". `others` is every other block's sides in every orientation.
  */
 export function countFits(
@@ -100,7 +100,7 @@ export function countFits(
   others: readonly (Record<Side, string> | Record<Side, string[]>)[],
   matcher: EdgeMatcher,
 ): Record<Side, number> {
-  // (PHASE22) Long sides count per 15-tile piece; a side shows its tightest piece. Another
+  // Long sides count per 15-tile piece; a side shows its tightest piece. Another
   // block fits a piece if any piece of its touching side does.
   const mine = sidePieceSets(block);
   const out = { n: 0, e: 0, s: 0, w: 0 };

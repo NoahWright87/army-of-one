@@ -1,4 +1,4 @@
-/** ([D295]) Gunboats, on an empty stretch of water. */
+/** Gunboats, on an empty stretch of water. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { meters } from '../../content/units';

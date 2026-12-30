@@ -4,7 +4,7 @@ const STORE = 'kv';
 
 /**
  * IndexedDB adapter (one object store of string values). Preferred over localStorage because a
- * large army's recordings can exceed localStorage's ~5 MB quota ([E9]).
+ * large army's recordings can exceed localStorage's ~5 MB quota.
  */
 export class IndexedDbStore implements KeyValueStore {
   private constructor(private readonly db: IDBDatabase) {}

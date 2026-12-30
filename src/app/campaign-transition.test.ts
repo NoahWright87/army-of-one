@@ -29,7 +29,7 @@ it('keeps the campaign mission id and terrain aligned across screen orientations
     expect(row).toEqual(world.tiles.ground[boardY]!.slice(origin.x, origin.x + cols));
   }
 
-  // Old rotated ids no longer parse ([D107] superseded: maps never rotate).
+  // Old rotated ids no longer parse (maps never rotate).
   expect(parseWorldMissionId(`${portrait}`.replace(/^(world-\d+-\d+)/, '$1-r1'))).toBeNull();
 });
 

@@ -1,5 +1,5 @@
 /**
- * [D256] An HQ area you walk around (Mission Command, Records, the R&D Lab): its map is an editor
+ * An HQ area you walk around (Mission Command, Records, the R&D Lab): its map is an editor
  * scenario (`content/hq/`), you are a basic Rifleman at its spawn, and you get back up where you
  * started. In Mission Command, picking a mission or the campaign opens the door to the truck;
  * climbing into its bed starts a countdown (everyone in a party must be in), stepping out resets
@@ -86,7 +86,7 @@ export class AreaDriver implements SessionDriver {
     private readonly onBoard: () => void,
     private readonly canBoard: () => boolean = () => true,
     private readonly crew: TruckCrew | null = null,
-    /** [D257] Walked in from a neighbouring area: start here instead of the spawn. */
+    /** Walked in from a neighbouring area: start here instead of the spawn. */
     start?: Vec2,
   ) {
     this.world = createWorld(map, areaTuning(base));

@@ -1,4 +1,4 @@
-/** (06-a) mission-03 "Breach": layout rules ([D27], [D28]), scripted lives, echoes, bots. */
+/** mission-03 "Breach": layout rules, scripted lives, echoes, bots. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_MISSION, findMap, MISSIONS, missionOrDefault } from '../../content/maps';
 import { M3, MISSION_03 } from '../../content/maps/mission-03';
@@ -58,7 +58,7 @@ const forwardTick = (w: World) =>
   w.state.capturePoints.find((c) => c.id === 'cp-forward')!.capturedTick;
 
 describe('mission-03 layout', () => {
-  it('is the default mission ([D31]); anything unknown falls back to it', () => {
+  it('is the default mission; anything unknown falls back to it', () => {
     expect(DEFAULT_MISSION.id).toBe('mission-03');
     expect(MISSIONS.map((m) => m.id)).toEqual([
       'mission-03',
@@ -80,7 +80,7 @@ describe('mission-03 layout', () => {
   it('has every entity type (it is the template mission)', () => {
     expect(MISSION_03.turrets!.length).toBeGreaterThan(0);
     expect(MISSION_03.mines!.length).toBeGreaterThan(0);
-    // (PHASE12-d) No traffic: gun trucks patrol the road instead ([D75]).
+    // No traffic: gun trucks patrol the road instead.
     expect(MISSION_03.trafficLanes ?? []).toHaveLength(0);
     const trucks = (MISSION_03.squads ?? []).filter((q) =>
       q.members.some((m) => m.role === 'truck'),
@@ -118,7 +118,7 @@ describe('mission-03 layout', () => {
     }
   });
 
-  it('the unopposed walk (gate open, bridge down) is ~20–30 s and only goes up ([D27])', () => {
+  it('the unopposed walk (gate open, bridge down) is ~20–30 s and only goes up', () => {
     const w = openWorld();
     for (const sp of initialSpawns) {
       const path = findPath(w, sp.position, SHOOT_COMMAND)!;
@@ -152,7 +152,7 @@ describe('mission-03 layout', () => {
 });
 
 describe('mission-03 scripted lives', () => {
-  it('breach-naive: the first turret line shoots within ~3 s and kills within ~5 s ([D28])', () => {
+  it('breach-naive: the first turret line shoots within ~3 s and kills within ~5 s', () => {
     let firstShot = -1;
     const res = runScenario(scenario('breach-naive'), T, (_w, events) => {
       for (const e of events) {
@@ -280,7 +280,7 @@ describe('mission-03 world (ported from mission-01)', () => {
     expect(v.soldiers).toHaveLength(2);
     expect(v.turrets).toHaveLength(MISSION_03.turrets!.length);
     expect(v.mines).toHaveLength(MISSION_03.mines!.length);
-    expect(v.vehicles).toHaveLength(0); // (PHASE12-d) no traffic ([D75])
+    expect(v.vehicles).toHaveLength(0); // no traffic
     expect(v.gates).toEqual([expect.objectContaining({ id: 'm3-gate', open: false })]);
     expect(v.levers.map((l) => l.on)).toEqual([false, false, false, false]);
     expect(v.bridges.map((b) => [b.id, b.state, b.raised])).toEqual([['m3-drawbridge', 'up', 1]]);
@@ -398,7 +398,7 @@ describe('mission-03 bots', () => {
   }, 60_000); // Two full army builds can exceed the default timeout on CI.
 });
 
-describe('mission-03 road patrol (PHASE12-d, [D75])', () => {
+describe('mission-03 road patrol', () => {
   it('a gun truck drives its whole loop', () => {
     const w = createWorld(MISSION_03, {
       ...DEFAULT_TUNING,

@@ -1,5 +1,5 @@
 /**
- * (PHASE20, [D160]) The stance, weapon and switch presses that don't come from the sticks: keys
+ * The stance, weapon and switch presses that don't come from the sticks: keys
  * Z / 1 / 2 / R, the weapon silhouettes and a switch's hint. Presses are latched, so one shorter
  * than a tick still counts once. `read()` is merged into the soldier's input every tick.
  * Stance and gun choice are the player's own unless the settings leave them to the game (auto).
@@ -38,12 +38,12 @@ export class LoadoutControls {
     this.swapLatch.press();
   }
 
-  /** (PHASE27) R, or a tap on the gun in hand. */
+  /** R, or a tap on the gun in hand. */
   pressReload(): void {
     this.reloadLatch.press();
   }
 
-  /** ([D262]) A tap on a switch's hint. */
+  /** A tap on a switch's hint. */
   pressInteract(): void {
     this.interactLatch.press();
   }
@@ -61,7 +61,7 @@ export class LoadoutControls {
       interact: this.interactLatch.consume(),
       autoStance: this.autoStance,
       autoWeapon: this.autoWeapon,
-      autoReload: false, // ([D260]) a player reloads when they say so
+      autoReload: false, // a player reloads when they say so
     };
   }
 }

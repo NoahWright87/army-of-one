@@ -47,9 +47,9 @@ export function hashState(value: unknown): string {
 }
 
 /**
- * (07-c) Deterministic uniform number in [0, 1) from a string key (FNV-1a + a murmur-style
+ * Deterministic uniform number in [0, 1) from a string key (FNV-1a + a murmur-style
  * finalizer). Used for per-shot outcome rolls that must be the same in every replay of the same
- * shot, independent of anything else that happened ([D32]).
+ * shot, independent of anything else that happened.
  */
 export function hash01(key: string): number {
   let h = 0x811c9dc5;

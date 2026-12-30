@@ -1,14 +1,14 @@
 /**
- * (PHASE11) Money on the timeline ([D51]–[D54]). The balance is a pure function of battle time
+ * Money on the timeline. The balance is a pure function of battle time
  * and the current truth:
  *
  *   balance(t) = start + base income × t + capture income while ours + bounties ≤ t
  *                − costs of soldiers spawned ≤ t
  *
- * Income is battle time, not survival ([D52]). Every enemy loss pays once, at its tick, whatever
- * caused it ([D53]). Soldiers are charged at their spawn tick, only if they spawn in the current
- * truth ([Q31]). Money taken away by a history change becomes debt, never an un-spawn ([D54]).
- * What you can spend at t is the lowest balance from t on ([Q30]), so a purchase never leaves a
+ * Income is battle time, not survival. Every enemy loss pays once, at its tick, whatever
+ * caused it. Soldiers are charged at their spawn tick, only if they spawn in the current
+ * truth. Money taken away by a history change becomes debt, never an un-spawn.
+ * What you can spend at t is the lowest balance from t on, so a purchase never leaves a
  * later one unpaid. Pure; the sim never reads it.
  */
 import { rosterKey } from '../content/loadouts';
@@ -51,7 +51,7 @@ export interface Purchase {
   roleId: RoleId;
   /** Absent for a life that has no record yet (the one being played). */
   soldierId?: SoldierId;
-  /** (PHASE14) A campaign reserve ([D117]): a free spawn, cost 0. */
+  /** A campaign reserve: a free spawn, cost 0. */
   reserve?: true;
 }
 
@@ -65,7 +65,7 @@ export interface Ledger {
   bounties: Bounty[];
   /** Sorted by tick. */
   purchases: Purchase[];
-  /** (PHASE14) Campaign reserves left per role after every purchase here ([D117]). */
+  /** Campaign reserves left per role after every purchase here. */
   reservesLeft?: Partial<Record<RosterKey, number>>;
 }
 
@@ -80,7 +80,7 @@ export interface LedgerInput {
   pending?: { tick: Tick; roleId: RoleId } | readonly { tick: Tick; roleId: RoleId }[];
 }
 
-/** The bounty for one enemy loss ([D53]). */
+/** The bounty for one enemy loss. */
 export function bountyFor(
   e: { kind: EnemyLossKind; roleId?: RoleId },
   tuning: Pick<Tuning, 'economy'>,
@@ -90,7 +90,7 @@ export function bountyFor(
   return b[baseRole(e.roleId)];
 }
 
-/** The spawn cost of a role ([D36]). 0 with the economy off. */
+/** The spawn cost of a role. 0 with the economy off. */
 export function roleCost(roleId: RoleId | undefined, tuning: Pick<Tuning, 'economy'>): number {
   return tuning.economy.enabled ? roleDef(roleId).cost : 0;
 }
@@ -119,9 +119,9 @@ export function buildLedger(input: LedgerInput): Ledger {
     input.lanes.filter((l) => l.end.kind === 'neverSpawned').map((l) => l.soldierId),
   );
   // Every spawn in tick order (recorded soldiers by ordinal first, then the pending life), so
-  // the first ones of a role use up the campaign's reserves of it ([D117]).
+  // the first ones of a role use up the campaign's reserves of it.
   const spawns: { tick: Tick; roleId: RoleId; soldierId?: SoldierId }[] = input.soldiers
-    .filter((s) => !neverSpawned.has(s.id)) // [Q31]: only soldiers who spawn are charged
+    .filter((s) => !neverSpawned.has(s.id)) // only soldiers who spawn are charged
     .map((s) => ({ tick: s.spawnTick, roleId: s.roleId ?? 'rifleman', soldierId: s.id }));
   if (input.pending) {
     const pending = 'tick' in input.pending ? [input.pending] : input.pending;
@@ -132,7 +132,7 @@ export function buildLedger(input: LedgerInput): Ledger {
   const purchases: Purchase[] = [];
   for (const sp of spawns) {
     const ids = sp.soldierId !== undefined ? { soldierId: sp.soldierId } : {};
-    // (PHASE27) Reserves are counted by class, whatever the soldier carries.
+    // Reserves are counted by class, whatever the soldier carries.
     const key = rosterKey(sp.roleId);
     if ((left[key] ?? 0) > 0) {
       left[key] = left[key]! - 1;
@@ -154,7 +154,7 @@ export function buildLedger(input: LedgerInput): Ledger {
   };
 }
 
-/** (PHASE14) Campaign reserves of a role still unused in this ledger ([D117]). */
+/** Campaign reserves of a role still unused in this ledger. */
 export function reservesLeft(l: Ledger, roleId: RoleId): number {
   return l.reservesLeft?.[rosterKey(roleId)] ?? 0;
 }
@@ -183,7 +183,7 @@ function stepsUpTo(l: Ledger, t: Tick, before = false): number {
   return v;
 }
 
-/** The balance at battle time t, after everything that happens at t. May be negative ([D54]). */
+/** The balance at battle time t, after everything that happens at t. May be negative. */
 export function balanceAt(l: Ledger, t: Tick): number {
   const tt = Math.max(0, t);
   return l.start + incomeUpTo(l, tt) + stepsUpTo(l, tt);
@@ -197,9 +197,9 @@ export function rateAt(l: Ledger, t: Tick): number {
 }
 
 /**
- * What a new purchase at t may cost ([Q30]): the lowest balance from t on, so no later purchase
+ * What a new purchase at t may cost: the lowest balance from t on, so no later purchase
  * is left unpaid. Balances only dip at purchases (income and bounties only add), so checking t
- * and every later purchase is enough. Whole money units; negative = in debt ([D54]).
+ * and every later purchase is enough. Whole money units; negative = in debt.
  */
 export function availableAt(l: Ledger, t: Tick): number {
   let min = balanceAt(l, t);
@@ -207,7 +207,7 @@ export function availableAt(l: Ledger, t: Tick): number {
   return Math.floor(min + 1e-9);
 }
 
-/** Free roles are always affordable ([D18]); paid ones need the money available at t. */
+/** Free roles are always affordable; paid ones need the money available at t. */
 export function canAfford(l: Ledger, t: Tick, cost: number): boolean {
   return !l.enabled || cost <= 0 || cost <= availableAt(l, t);
 }

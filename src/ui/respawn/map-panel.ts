@@ -1,5 +1,5 @@
 /**
- * (06-b) The respawn screen's revealed map ([D29]): a DOM/SVG panel, independent of Phaser.
+ * The respawn screen's revealed map: a DOM/SVG panel, independent of Phaser.
  * Unseen ground is dark fog; seen ground shows walls and water simply; spawn points are
  * selectable markers (click picks that spawn, double-click deploys); known threats, X and O are
  * drawn on top. Markers keep a fixed on-screen size whatever the map's scale, and every
@@ -363,7 +363,7 @@ function spawnIcon(x: number, y: number, u: number, selected: boolean, inactive:
   const ring = selected
     ? `<circle class="mp-sel-ring" cx="${r1(x)}" cy="${r1(y)}" r="${r1(15 * u)}" stroke-width="${r1(2.5 * u)}" stroke-dasharray="${r1(4 * u)} ${r1(3 * u)}"/>`
     : '';
-  // A chevron pointing up: forward ([D27]).
+  // A chevron pointing up: forward.
   return (
     ring +
     `<rect class="mp-spawn${selected ? ' sel' : ''}${inactive ? ' off' : ''}" x="${r1(x - s)}" y="${r1(y - s)}" width="${r1(2 * s)}" height="${r1(2 * s)}" rx="${r1(3 * u)}" stroke-width="${r1(2 * u)}"/>` +

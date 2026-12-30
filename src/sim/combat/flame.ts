@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D222]) The Flamethrower. While fire is held it throws a burst of burning globs every
+ * The Flamethrower. While fire is held it throws a burst of burning globs every
  * `flame.cooldownSeconds`: a long thin stream. They fly at different speeds, so some land close and
  * some far, and burn only what they hit or land on (friends too): see `entities/fire-glob.ts`.
  */

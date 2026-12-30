@@ -1,6 +1,6 @@
 /**
- * PHASE11: money in the game flow ([D51]–[D54]). A role the money at the entry tick can't pay
- * for deploys as a free Rifleman ([D18], [Q30]); the HUD money includes the live soldier's
+ * money in the game flow. A role the money at the entry tick can't pay
+ * for deploys as a free Rifleman; the HUD money includes the live soldier's
  * purchase; the respawn screen gets the ledger.
  */
 import { describe, expect, it } from 'vitest';
@@ -21,7 +21,7 @@ async function deployAs(startMoney: number) {
   return h;
 }
 
-describe('economy in the flow (PHASE11)', () => {
+describe('economy in the flow', () => {
   it('deploys the picked role when the money covers it', async () => {
     const h = await deployAs(100);
     const run = h.runs[0]!.run;

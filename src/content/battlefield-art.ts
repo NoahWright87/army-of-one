@@ -1,6 +1,6 @@
 /** Painted neutral cover and enemy fixed emplacements; dimensions are art pixels. */
 export const COVER_ART = {
-  // ([D251]) Placeholders: pieces usually carry a `prop` that says exactly what they are.
+  // Placeholders: pieces usually carry a `prop` that says exactly what they are.
   picketFence: {
     key: 'prop_picket_fence',
     rubble: 'rubble_wood',
@@ -18,7 +18,7 @@ export const COVER_ART = {
     height: 64,
   },
   crate: { key: 'cover_crate', rubble: 'rubble_wood', mode: 'block', width: 128, height: 128 },
-  // (PHASE26) Placeholder art (`oil_drum` in assets.ts).
+  // Placeholder art (`oil_drum` in assets.ts).
   drum: { key: 'oil_drum', rubble: 'rubble_metal', mode: 'block', width: 64, height: 64 },
   fence: { key: 'cover_fence', rubble: 'rubble_metal', mode: 'strip', width: 256, height: 64 },
   halfWall: {

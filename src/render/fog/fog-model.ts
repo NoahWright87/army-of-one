@@ -1,5 +1,5 @@
 /**
- * The fog of war's bookkeeping ([D219]): who of ours sees what, which enemies are in sight and
+ * The fog of war's bookkeeping: who of ours sees what, which enemies are in sight and
  * which roofs. No drawing (fog-layer.ts) and no Phaser. Reads views only.
  */
 import { FOG_LOOK } from '../../content/fog';
@@ -163,7 +163,7 @@ export class FogModel {
         this.seen.set(s.id, own === 'clear' ? 'clear' : 'dim');
         continue;
       }
-      // ([D294]) Lit from above: everyone sees who is standing there.
+      // Lit from above: everyone sees who is standing there.
       if (litByFlare(view.flares, this.map, s) > 0.3) {
         this.seen.set(s.id, 'dim');
         continue;

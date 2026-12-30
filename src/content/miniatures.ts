@@ -1,10 +1,10 @@
 /**
- * Source art for the overhead infantry and vehicle layers ([A116]–[A121]). The art inventory
+ * Source art for the overhead infantry and vehicle layers. The art inventory
  * also includes the display bases used in older review sheets. The game draws figures and
- * shadows directly on the battlefield ([A131]).
+ * shadows directly on the battlefield.
  *
  * Plain data + tiny pure helpers only (imported by the headless art checker in
- * `tools/check-miniatures.ts`, and by the renderer once PHASE16 wires the layers in).
+ * `tools/check-miniatures.ts`, and by the renderer for the layers).
  * The human-readable brief is `docs/art/`; keep this file and those docs in step.
  *
  * Conventions that EVERY image obeys (the "hard rules"; see docs/art/README.md):
@@ -127,7 +127,7 @@ export const BASES: Record<BaseShape, BaseSpec> = {
 
 /**
  * Which base each role stands on. Light infantry round; armored infantry angular (octagon);
- * heavy weapons square; vehicles their own long plinths. Confirmed in [A122]: change a role's
+ * heavy weapons square; vehicles their own long plinths. Change a role's
  * shape here and the art needs no changes (every infantry shape is drawn in every finish).
  */
 export const BASE_SHAPE_BY_ROLE: Record<Exclude<BaseRoleId, 'sidecar'>, BaseShape> = {

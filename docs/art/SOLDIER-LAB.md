@@ -104,7 +104,7 @@ each sheet is. **Run it again after changing a pose, the gear or an action.**
   by distance, `vehicle-motion.ts`), gun per weapon (a short recoil), and wrecks. The gun turns on
   its mount by the aim. Plain `tank`, `truck` and `sidecar` (enemies) look as the player's start out.
 - **Still the old art:** the arrival truck and boat, and the other pictures in menus. What remains is listed in
-  `todos/PHASE28-3d-art.md`.
+  `todos/3d-art.md`.
 
 Measured with 200 running soldiers in 10 looks, in a container without a graphics card: 0.2 ms a
 frame to place them with the old art, 0.5 to 0.7 ms with this. Textures: 26 MB at 12 fps, 44 MB at

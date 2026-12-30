@@ -1,5 +1,5 @@
 /**
- * (2026-12) How a squad moves together: it walks up to a fight (sprinting only to get out of
+ * How a squad moves together: it walks up to a fight (sprinting only to get out of
  * danger), eases off for a hurt squadmate falling behind, and a wounded soldier with a healthy
  * group near follows a few metres behind them instead of falling back alone.
  */
@@ -109,7 +109,7 @@ describe('moving as a squad', () => {
     // The hurt one (on the left) is the rear: the others wait for it on the way in.
     const advance = (squadPace: boolean) => {
       const w = squadWorld({ squadPace, secondRank: false }, [0]);
-      // It slips away alive after a second, and they go after it (not after one they saw die, [D303]).
+      // It slips away alive after a second, and they go after it (not after one they saw die).
       const target = w.state.soldiers.find((s) => !s.ai)!;
       const full = target.hp;
       const [, b, c] = reds(w);

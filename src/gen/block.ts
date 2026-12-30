@@ -1,5 +1,5 @@
 /**
- * (PHASE13-a) Map blocks: the human-authored pieces levels are stitched from ([D80]–[D86]).
+ * Map blocks: the human-authored pieces levels are stitched from.
  *
  * A block is a grid of painted ground plus placed things (walls, cover, soldiers…). All
  * coordinates are in cells (floats; the editor snaps to half cells), with (0, 0) the block's
@@ -34,7 +34,7 @@ import type {
 /**
  * 4: blocks and scenarios share one format: any size, `kind`, the scenario editor's pieces
  * (raised ground, water, ground mist, ladders, props, practice targets, spawns).
- * 3: no edge tags, edges are the painted tiles ([D101]); a block may be a player start or an
+ * 3: no edge tags, edges are the painted tiles; a block may be a player start or an
  * enemy HQ. 2 had edge tags; 1 had placed soldiers. All still load.
  */
 export const BLOCK_VERSION = 4;
@@ -43,14 +43,14 @@ export const MIN_CELLS = 3;
 export const MAX_CELLS = 256;
 export const MAX_MIST_COATS = 3;
 
-/** (PHASE13) What a block is for when a level is grown from both ends ([D102]). */
+/** What a block is for when a level is grown from both ends. */
 export type BlockRole = 'start' | 'hq';
 
 export type Side = 'n' | 'e' | 's' | 'w';
 export const SIDES: readonly Side[] = ['n', 'e', 's', 'w'];
 
 /**
- * Spawn priority ([D85]): 0 always spawns and is free (terrain, structures, capture points);
+ * Spawn priority: 0 always spawns and is free (terrain, structures, capture points);
  * 1–5 spawn in that order while the budget lasts. The editor shows everything.
  */
 export type Priority = 0 | 1 | 2 | 3 | 4 | 5;
@@ -68,14 +68,14 @@ interface ItemBase {
   group?: string;
 }
 
-/** (PHASE13) One unit of a squad's roster: bought by the budget like anything else ([D85]). */
+/** One unit of a squad's roster: bought by the budget like anything else. */
 export interface GroupUnit {
   role: RoleId;
   priority: Priority;
 }
 
 /**
- * (PHASE13) A squad ([Q54]): a roster of units and, via `rally` items, the points they roam
+ * A squad: a roster of units and, via `rally` items, the points they roam
  * between. Each unit spawns at a seeded random rally point of its squad.
  */
 export interface BlockGroup {
@@ -91,7 +91,7 @@ export interface BlockGroup {
   fireZone?: CellRect;
 }
 
-/** ([D251]) What a wall, cover or bush piece is a picture of, and where its front points (degrees). */
+/** What a wall, cover or bush piece is a picture of, and where its front points (degrees). */
 interface PropLook {
   prop?: PropKey;
   facing?: number;
@@ -119,10 +119,10 @@ export type BlockItem =
   | (ItemBase & { kind: 'ladder'; rect: CellRect; bottom: CellPoint; top: CellPoint })
   /** Scenery: a picture drawn over `rect`. */
   | (ItemBase & { kind: 'prop'; rect: CellRect; image: ImageKey })
-  /** [D256] HQ furniture you use (campaign table, projector…): `STATIONS` in content. */
+  /** HQ furniture you use (campaign table, projector…): `STATIONS` in content. */
   | (ItemBase & { kind: 'station'; rect: CellRect; station: StationId })
   /**
-   * [D257] A friendly NPC (HQ life): drawn only, never in the sim. `to`: where a jogger or walker
+   * A friendly NPC (HQ life): drawn only, never in the sim. `to`: where a jogger or walker
    * turns back, or what a shooter fires at (cells).
    */
   | (ItemBase & { kind: 'npc'; at: CellPoint; npc: NpcKey; to?: CellPoint; facing?: number })
@@ -138,7 +138,7 @@ export type BlockItem =
   /** A scenario's starting spawn (the player deploys here). Blocks don't use them. */
   | (ItemBase & { kind: 'spawn'; at: CellPoint; arrival?: EntranceArrival; name?: string })
   /**
-   * (PHASE23) A way into the block from the edge it's next to ([D171]): where you deploy when
+   * A way into the block from the edge it's next to: where you deploy when
    * you play the block, and where campaign levels' seams (ways in and out) go.
    */
   | (ItemBase & { kind: 'entrance'; at: CellPoint; arrival?: EntranceArrival })
@@ -146,13 +146,13 @@ export type BlockItem =
   | (ItemBase & { kind: 'lever'; at: CellPoint; target: string })
   | (ItemBase & { kind: 'turret'; at: CellPoint; facing: number })
   | (ItemBase & { kind: 'mine'; at: CellPoint })
-  /** (PHASE13) A rally point of squad `group` ([Q54]). Free, always there. */
+  /** A rally point of squad `group`. Free, always there. */
   /** `facing` (degrees; default south): which way whoever starts here looks. */
   | (ItemBase & { kind: 'rally'; at: CellPoint; group: string; facing?: number })
   /** The drill sergeant's cue: see `CourseCue`. */
   | (ItemBase & CueFields & { kind: 'cue'; rect: CellRect; stand?: CellPoint })
   | (ItemBase & { kind: 'capture'; at: CellPoint })
-  /** Where a level objective may go ([D90]). The generator picks one; Play uses the first. */
+  /** Where a level objective may go. The generator picks one; Play uses the first. */
   | (ItemBase & { kind: 'objective'; at: CellPoint });
 
 export type CueFields = Pick<
@@ -210,7 +210,7 @@ export interface GateRule {
 }
 
 /**
- * (PHASE25, [D210]) How reinforcements come in through an entrance. Absent: by parachute. The
+ * How reinforcements come in through an entrance. Absent: by parachute. The
  * entry `line` runs from where they come from toward the entrance (cells, in the block's frame;
  * it may run off the block: that's the map's edge). `width` is in cells: the drop circle's
  * radius for parachutes, the lane's width for the rest. Gaps are seconds.
@@ -232,7 +232,7 @@ export const ARRIVAL_KINDS: readonly ArrivalKind[] = [
   'glider',
 ];
 
-/** (PHASE25) A stored entrance arrival, checked; anything off is dropped (parachute). */
+/** A stored entrance arrival, checked; anything off is dropped (parachute). */
 export function sanitizeArrival(v: unknown): EntranceArrival | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const a = v as Record<string, unknown>;
@@ -252,7 +252,7 @@ export function sanitizeArrival(v: unknown): EntranceArrival | undefined {
 }
 
 /**
- * (PHASE25) An entrance's arrival as a spawn point's (`SpawnPointDef.arrival`): cells → world
+ * An entrance's arrival as a spawn point's (`SpawnPointDef.arrival`): cells → world
  * units through `toWorld` (block cell → map position). No settings: a parachute drop.
  */
 export function entranceSpawnArrival(
@@ -303,7 +303,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'npc', shape: 'point' },
 ];
 
-/** Kinds that are always priority 0 ([D85]: capture points and objectives always spawn). */
+/** Kinds that are always priority 0 (capture points and objectives always spawn). */
 export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
   'capture',
   'objective',
@@ -335,7 +335,7 @@ const EDGE_BLOCKING: ReadonlySet<ItemKind> = new Set([
 
 /**
  * A block (stitched into generated levels), a scenario (a whole map, played as is) or an arena
- * map (a scenario the dev arena fights on, [D209]: its ground and pieces; the arena brings the
+ * map (a scenario the dev arena fights on: its ground and pieces; the arena brings the
  * soldiers, so spawns, squads and objectives in it are ignored).
  */
 export type DocKind = 'block' | 'scenario' | 'arena';
@@ -349,11 +349,11 @@ export interface BlockDef {
   kind?: 'scenario' | 'arena';
   /** Scenarios: a training course (starter kits, unlocked by the cues; money is no object). */
   training?: true;
-  /** (PHASE13) A player start (levels grow from it) or an enemy HQ (the objective). */
+  /** A player start (levels grow from it) or an enemy HQ (the objective). */
   role?: BlockRole;
   /**
-   * (PHASE22) Max copies of this block on one generated board (a campaign's world or a random
-   * level). Absent = no limit (999, [D167]); 1 = a unique place.
+   * Max copies of this block on one generated board (a campaign's world or a random
+   * level). Absent = no limit (999); 1 = a unique place.
    */
   maxCount?: number;
   /** Rows (north first) of ground letters, all the same length. */
@@ -361,7 +361,7 @@ export interface BlockDef {
   /** Optional layer of mist coats, 0–3 per tile (same size as `ground`). */
   mist?: string[];
   items: BlockItem[];
-  /** (PHASE13) Squads: rosters; their rally points are `rally` items. */
+  /** Squads: rosters; their rally points are `rally` items. */
   groups: BlockGroup[];
   /** Scenarios only: world units per tile (default `BLOCK_TUNING.cellSize`). */
   cellSize?: number;
@@ -375,7 +375,7 @@ export interface BlockDef {
 export const docKind = (b: BlockDef): DocKind => b.kind ?? 'block';
 /** A scenario or an arena map: a whole map of any size, edited the same way. */
 export const isScenario = (b: BlockDef) => b.kind === 'scenario' || b.kind === 'arena';
-/** (2026-12, [D209]) An arena map. */
+/** An arena map. */
 export const isArenaDoc = (b: BlockDef) => b.kind === 'arena';
 export const blockCols = (b: BlockDef) => b.ground[0]?.length ?? 0;
 export const blockRows = (b: BlockDef) => b.ground.length;
@@ -387,7 +387,7 @@ export function blockSize(b: BlockDef): { w: number; h: number } {
   return { w: blockCols(b), h: blockRows(b) };
 }
 
-/** Budget id of a squad's `i`th unit ([D85]). */
+/** Budget id of a squad's `i`th unit. */
 export const unitId = (group: string, i: number) => `${group}#${i}`;
 
 export const isRectItem = (i: BlockItem): i is RectItem => 'rect' in i;
@@ -414,7 +414,7 @@ export function onEdge(col: number, row: number, cols = BLOCK_CELLS, rows = cols
   return col === 0 || row === 0 || col === cols - 1 || row === rows - 1;
 }
 
-/** (PHASE22) Blocks are 1 to `MAX_SLOTS` level slots of `BLOCK_CELLS` tiles each way ([D164]). */
+/** Blocks are 1 to `MAX_SLOTS` level slots of `BLOCK_CELLS` tiles each way. */
 export const MAX_SLOTS = 4;
 export const DEFAULT_MAX_COUNT = 999;
 export const slotSide = (tiles: number) =>
@@ -499,7 +499,7 @@ export function validateBlock(block: BlockDef): BlockProblem[] {
   }
 
   if (!scenario) {
-    // (PHASE23) Every block that can be walked into has a way in ([D171]).
+    // Every block that can be walked into has a way in.
     const entrances = block.items.flatMap((i) => (i.kind === 'entrance' ? [i] : []));
     if (entrances.length === 0 && walkableEdge(block)) {
       out.push({ key: 'editor.problem.noEntrance' });
@@ -758,7 +758,7 @@ function ladderEndBlocked(block: BlockDef, it: Extract<BlockItem, { kind: 'ladde
 
 /**
  * A placed wall or cover on the outer row of tiles would block what the tiles say is open, and
- * the neighbour can't see it ([D101]): edges are paint only (use wall or rock tiles there).
+ * the neighbour can't see it: edges are paint only (use wall or rock tiles there).
  */
 function touchesEdge(rect: CellRect, cols: number, rows: number): boolean {
   const [x, y, w, h] = rect;
@@ -826,9 +826,9 @@ export function parseBlockObject(raw: unknown): ParseResult {
   // Versions 1 and 2 had edge tags; their edges were painted to match, so the paint is enough.
   const { edges: _edges, ...rest } = b as Partial<BlockDef> & { edges?: unknown };
   void _edges;
-  // (PHASE25) Entrances' arrival settings: keep what's valid.
+  // Entrances' arrival settings: keep what's valid.
   rest.items = (rest.items ?? []).map((i) => {
-    // ([D251]) An unknown prop is drawn as its material.
+    // An unknown prop is drawn as its material.
     if ('prop' in i && !isPropKey(i.prop)) {
       const { prop: _p, facing: _f, ...plain } = i as typeof i & { facing?: unknown };
       void [_p, _f];
@@ -942,7 +942,7 @@ export function blockToJson(block: BlockDef): string {
 }
 
 // ---------------------------------------------------------------------------------------------
-// (PHASE23) Many blocks in one file: My blocks' Export all, and what a set of blocks is handed
+// Many blocks in one file: My blocks' Export all, and what a set of blocks is handed
 // over as to become the official ones.
 
 export const BUNDLE_FORMAT = 'army-of-one-blocks';

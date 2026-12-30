@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHAT_DEAD_ZONE, CHAT_FAN, CHAT_OPTIONS, CHAT_RING, pickOption } from './chat-model';
 
-describe('chat radial ([D264])', () => {
+describe('chat radial', () => {
   it.each([
     ['fan', CHAT_FAN],
     ['ring', CHAT_RING],

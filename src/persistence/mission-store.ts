@@ -26,8 +26,8 @@ import { isRoleId } from '../content/roles';
  *   aoo:v1:<missionId>:lanes         LaneTruth[]
  *   aoo:v1:<missionId>:soldier:<id>  one SoldierRecord (segments encoded), written only on change
  *   aoo:v1:<missionId>:inprogress    the current life's partial segment
- *   aoo:v1:<missionId>:captures      (05-a) CaptureTruth[]; absent in older saves (= [])
- *   aoo:v1:<missionId>:losses        (PHASE11) LossTruth; absent in older saves (= none known)
+ *   aoo:v1:<missionId>:captures      CaptureTruth[]; absent in older saves (= [])
+ *   aoo:v1:<missionId>:losses        LossTruth; absent in older saves (= none known)
  *   …:meta:backup / …:lanes:backup / …:captures:backup / …:losses:backup   last known-good copies
  */
 export const missionKeys = (missionId: MissionId) => {
@@ -242,11 +242,11 @@ export async function loadMission(store: KeyValueStore, missionId: MissionId): P
     ...(meta.completed ? { completed: meta.completed } : {}),
     ...(meta.mapRev ? { mapRev: meta.mapRev } : {}),
   };
-  // (05-a) Older saves have no capture truth; an unreadable one is dropped, not fatal (Continue
+  // Older saves have no capture truth; an unreadable one is dropped, not fatal (Continue
   // re-resolves the battle from tick 0, which observes every capture again).
   const captures = await loadValidated(store, keys.captures, keys.capturesBackup, isCaptureTruth);
   if (captures) state.captureTruth = captures;
-  // (PHASE11) Same for losses: older saves re-learn them on the next attempt or resolve.
+  // Same for losses: older saves re-learn them on the next attempt or resolve.
   const losses = await loadValidated(store, keys.losses, keys.lossesBackup, isLossTruth);
   if (losses) state.lossTruth = losses;
   const inProgress = await loadInProgress(store, missionId);
@@ -306,7 +306,7 @@ async function loadInProgress(
 }
 
 /**
- * ([D269]) Missions with a run to carry on: lives recorded (with the tape they need, see
+ * Missions with a run to carry on: lives recorded (with the tape they need, see
  * `GameController.boot`) or one being played, and not won yet.
  */
 export async function missionsInProgress(

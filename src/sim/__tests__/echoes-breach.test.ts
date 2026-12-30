@@ -1,5 +1,5 @@
 /**
- * PHASE03-a scenario tests, on mission-03 "Breach" ([D31]; they ran on the removed mission-01):
+ * scenario tests, on mission-03 "Breach" (they ran on the removed mission-01):
  * exact replay, rescue → O, resume, ignore O, history made worse, interruption at the gate,
  * resolve passes, snapshot equivalence.
  */
@@ -172,7 +172,7 @@ describe('rescue chain: X → rescue → O → resume', () => {
 
   it('during the lead-in the resumed soldier is on schedule, unkillable and shown as live', () => {
     const snapshots = new SnapshotStore();
-    // Rebuild the snapshot cache the way PHASE04 would have it after attempt 2.
+    // Rebuild the snapshot cache the way the game would have it after attempt 2.
     life({
       records: recordsAfter1,
       attempt: 2,
@@ -203,7 +203,7 @@ describe('rescue chain: X → rescue → O → resume', () => {
           seen.leadIn++;
           expect(s.minHp).toBe(1);
           expect(v).toMatchObject({ role: 'live', leadIn: true });
-          // Lethal damage during the lead-in is floored ([D5]).
+          // Lethal damage during the lead-in is floored.
           if (a.tick === s1End - 60) damageSoldier(a.world, s, 1000, undefined, 'test');
           if (a.tick > s1End - 60) expect(s.alive && s.hp === 1).toBe(true);
         } else {
@@ -320,7 +320,7 @@ describe('interruption at the gate', () => {
         if (echo.mode === 'interrupted' && !frozenAt) frozenAt = { x: s1.x, y: s1.y, tick: a.tick };
         if (frozenAt && m3GateOpen(a.world) && reopened < 0) reopened = a.tick;
         if (frozenAt && s1.alive) {
-          // Permanent for the attempt: the gate reopening doesn't revive the schedule ([D24]).
+          // Permanent for the attempt: the gate reopening doesn't revive the schedule.
           expect([s1.x, s1.y]).toEqual([frozenAt.x, frozenAt.y]);
           expect(echo.mode).toBe('interrupted');
           expect(isEligible(s1)).toBe(true);
@@ -379,7 +379,7 @@ describe('resolve pass', () => {
   // Report progress every 20 ticks: the pass only covers a few seconds of Breach.
   const progressTuning = { ...T, attempt: { ...T.attempt, resolveProgressIntervalTicks: 20 } };
 
-  it('the attempt itself only knows S1 is alive at its end ([D3])', () => {
+  it('the attempt itself only knows S1 is alive at its end', () => {
     expect(att.observation.toTick).toBe(s2Dead);
     expect(att.observation.toTick).toBeLessThan(s1End);
     expect(att.observation.lanes['S1']).toMatchObject({ kind: 'alive' });

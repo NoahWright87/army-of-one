@@ -127,7 +127,7 @@ describe('respawn fixtures (built with the real truth model)', () => {
     const last = stream[stream.length - 1]!;
     expect(last.options!.some((o) => o.kind === 'resume' && o.soldierId === 'S2')).toBe(true);
     expect(last.options!.some((o) => o.kind === 'resume' && o.soldierId === 'S1')).toBe(false);
-    // Before the sweep reaches 1:12, S1's unconfirmed O is still offered ([D23]).
+    // Before the sweep reaches 1:12, S1's unconfirmed O is still offered.
     expect(f.props.options.some((o) => o.kind === 'resume' && o.soldierId === 'S1')).toBe(true);
   });
 

@@ -1,5 +1,5 @@
 /**
- * (06-b) In-game minimap ([D29]): a corner DOM overlay with two canvases. The base canvas (fog,
+ * In-game minimap: a corner DOM overlay with two canvases. The base canvas (fog,
  * seen terrain, objective, spawns, known threats) is redrawn only when the reveal changes; the
  * top canvas (soldier dots, turrets' live state, camera viewport) is redrawn per frame, only
  * when the tick or camera moved. The live soldier reveals as it explores (`revealLive`).
@@ -49,20 +49,20 @@ export interface MinimapSource {
   liveId: string;
   /** Camera viewport in world units, or null if unknown. */
   camera(): { x: number; y: number; width: number; height: number } | null;
-  /** ([D267]) What the echoes' recordings say comes next. */
+  /** What the echoes' recordings say comes next. */
   forecast?: () => Forecast;
-  /** (PHASE19) Tap / drag on the map looks there (the respawn view). */
+  /** Tap / drag on the map looks there (the respawn view). */
   onLook?: (x: number, y: number) => void;
-  /** (PHASE19) Bigger (the respawn view, where the map matters most). */
+  /** Bigger (the respawn view, where the map matters most). */
   big?: boolean;
-  /** ([D219]) The fog of war's word on an enemy (null: none now, judge by `enemySight`). */
+  /** The fog of war's word on an enemy (null: none now, judge by `enemySight`). */
   inSight?: (id: string) => boolean | null;
   /** Enemies show only in sight of you or an ally, within `range`, fading over `fadeTicks`. */
   enemySight?: { range: number; fadeTicks: number };
 }
 
 const CSS = `
-/* ([D263]) Top right, under the clock, with the level's name below it. */
+/* Top right, under the clock, with the level's name below it. */
 .aoo-mapcorner { position: fixed; right: 12px; top: 44px; z-index: 10; pointer-events: none;
   display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
 .aoo-mapcorner .level { color: #e7e9ec; font: 600 12px/1.2 system-ui, sans-serif; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
@@ -120,7 +120,7 @@ export class Minimap {
       parent.appendChild(this.corner);
     }
     window.addEventListener('resize', () => this.relayout());
-    // (PHASE19) Tap or drag to look (when the source asks for it).
+    // Tap or drag to look (when the source asks for it).
     let down = false;
     const look = (e: PointerEvent) => {
       const src = this.src;
@@ -159,7 +159,7 @@ export class Minimap {
     return r.width > 0 ? { width: window.innerWidth - r.left, bottom: r.bottom } : null;
   }
 
-  /** ([D263]) The level's name, shown under the map during a battle. */
+  /** The level's name, shown under the map during a battle. */
   setLevel(name: string): void {
     this.level.textContent = name;
   }
@@ -184,7 +184,7 @@ export class Minimap {
     this.sightings = sightings ?? new EnemySightings(src.enemySight?.fadeTicks ?? 0);
     this.root.style.pointerEvents = src.onLook ? 'auto' : '';
     this.root.style.cursor = src.onLook ? 'crosshair' : '';
-    // ([D267]) In the respawn view it stays in its corner, so it never lands under a finger.
+    // In the respawn view it stays in its corner, so it never lands under a finger.
     this.level.hidden = !!src.onLook;
     this.drawnVersion = -1;
     this.lastKey = '';
@@ -317,11 +317,11 @@ export class Minimap {
     ctx.fillRect(0, 0, map.width, map.height);
     ctx.fillStyle = '#2f6390';
     for (const r of map.water) ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.fillStyle = '#0d1012'; // (PHASE13-d) outside the level
+    ctx.fillStyle = '#0d1012'; // outside the level
     for (const r of map.bounds ?? []) ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.fillStyle = '#8a949f';
     for (const r of map.walls) ctx.fillRect(r.x, r.y, Math.max(r.w, u), Math.max(r.h, u));
-    ctx.fillStyle = '#a8916a'; // (07-c) partial cover
+    ctx.fillStyle = '#a8916a'; // partial cover
     for (const { rect: r } of map.cover ?? []) {
       ctx.fillRect(r.x, r.y, Math.max(r.w, u), Math.max(r.h, u));
     }
@@ -382,7 +382,7 @@ export class Minimap {
       ctx.fillStyle = t.state === 'destroyed' ? '#59626c' : '#ff4d5e';
       ctx.fillRect(t.x - 2.5 * u, t.y - 2.5 * u, 5 * u, 5 * u);
     }
-    const scouts = viewScouts(view.soldiers); // (PHASE24, [D182])
+    const scouts = viewScouts(view.soldiers);
     const atmo = { map: src.map, tick: view.tick, fire: fireScape(view.fire) };
     // Eyes: you and every living ally. Enemies show only while one of them sees it, then fade.
     const eyes = view.soldiers.filter((s) => s.alive && s.role !== 'enemy');
@@ -457,7 +457,7 @@ export class Minimap {
     }
   }
 
-  /** ([D267]) Faint dotted lines: where echoes go next, and how their lanes end. */
+  /** Faint dotted lines: where echoes go next, and how their lanes end. */
   private drawForecast(
     ctx: CanvasRenderingContext2D,
     src: MinimapSource,

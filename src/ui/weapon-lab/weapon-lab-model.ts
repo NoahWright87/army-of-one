@@ -1,5 +1,5 @@
 /**
- * ([D238]) The weapon lab's rules: which numbers belong to which weapon, how they're shown
+ * The weapon lab's rules: which numbers belong to which weapon, how they're shown
  * (metres and degrees), and the JSON the owner copies and sends back. Pure; the DOM is
  * `weapon-lab-panel.ts`.
  */
@@ -151,7 +151,7 @@ export const LAB_ITEMS: readonly LabItem[] = [
       leaves,
     ),
   },
-  // ([D239]) The vehicles' other weapons. They share the basic ones' pierce, sound and bullets.
+  // The vehicles' other weapons. They share the basic ones' pierce, sound and bullets.
   {
     id: 'lightCannon',
     nameKey: 'lab.lightCannon',
