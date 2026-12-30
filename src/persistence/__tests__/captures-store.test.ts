@@ -10,7 +10,7 @@ const TRUTH: CaptureTruth[] = [
   { pointId: 'cp-forward', stage: 'ours', tick: 2700, by: ['S1', 'S2'], observedInAttempt: 2 },
 ];
 
-describe('capture truth persistence (05-a)', () => {
+describe('capture truth persistence', () => {
   it('round-trips a mission with capture truth', async () => {
     const store = new MemoryStore();
     const state = { ...syntheticMission(3, 300), missionId: 'mission-03', captureTruth: TRUTH };

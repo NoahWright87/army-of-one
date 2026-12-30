@@ -25,7 +25,7 @@ export interface TurretEntity {
   windupTicks: number;
   /** Ticks left before the next wind-up may start. */
   cooldownTicks: number;
-  /** (07-c) Recoil, radians of extra spread ([D39]). Optional for older snapshots. */
+  /** Recoil, radians of extra spread. Optional for older snapshots. */
   recoil?: number;
 }
 
@@ -48,10 +48,10 @@ function canEngage(
   s: SoldierState,
   blockers?: readonly Blocker[],
 ): boolean {
-  if (!isOurEligible(s)) return false; // (07-d) turrets are on the enemy side
+  if (!isOurEligible(s)) return false; // turrets are on the enemy side
   const r = world.tuning.turret.range * Math.min(1, perceivedVisibility(world, def.position, s));
   if (r <= 0 || distanceSq(def.position, s) > r * r) return false;
-  // (07-c) Partial cover cuts how far the turret sees past it ([D33]).
+  // Partial cover cuts how far the turret sees past it.
   if (!seesThroughCover(standingCover(world), def.position, s, r, world.tuning)) return false;
   return hasLineOfSight(world, def.position, s, 'enemy', def.id, blockers);
 }
@@ -85,8 +85,8 @@ function rotateToward(t: TurretEntity, desired: number, maxStep: number): number
 /**
  * idle → tracking (nearest eligible soldier in range with LOS; rotate toward it) → windup (a
  * telegraph, target locked) → hitscan shot → cooldown → … If the locked target breaks LOS, leaves
- * range or dies during the wind-up, the shot is cancelled. (07-c) Shots spread by the turret's
- * recoil ([D39]); at the default timings it recovers fully between shots, so they stay exact.
+ * range or dies during the wind-up, the shot is cancelled. Shots spread by the turret's
+ * recoil; at the default timings it recovers fully between shots, so they stay exact.
  */
 export function stepTurrets(world: World): void {
   const tt = world.tuning.turret;
@@ -97,7 +97,7 @@ export function stepTurrets(world: World): void {
     const def = defs[i]!;
     if (t.cooldownTicks > 0) t.cooldownTicks -= 1;
     if (t.recoil) t.recoil = recoverRecoil(t.recoil, tt);
-    // (05-b) Turret shots only ever damage soldiers, which never block anything, so the blocker
+    // Turret shots only ever damage soldiers, which never block anything, so the blocker
     // list can't change during this turret's step: compute it once for all its LOS rays.
     const blockers = simPerf.turretBlockerCache ? dynamicBlockers(world) : undefined;
 
@@ -114,7 +114,7 @@ export function stepTurrets(world: World): void {
         if (t.windupTicks <= 0) {
           const aimed = tt.trackDuringWindup ? desired : t.aim;
           t.aim = aimed;
-          // (07-c) Turrets have spread and recoil too ([D39]).
+          // Turrets have spread and recoil too.
           const spread = spreadOf(tt, 0, t.recoil ?? 0);
           const key = `${t.id}@${world.state.tick}:aim`;
           const visibility = perceivedVisibility(world, def.position, target);

@@ -2,13 +2,13 @@ import { vehicleOf } from '../../content/loadouts';
 import { gunDamageKind, gunStats, isGun, shellStats } from '../../content/gun-stats';
 import { aimWithinVehicleArc, isVehicleRole } from '../../sim/entities/soldier';
 /**
- * (07-b) Auto-aim ([D41]): picks a target for the live soldier from the read-only view, and an
+ * Auto-aim: picks a target for the live soldier from the read-only view, and an
  * `InputSource` decorator that aims (and optionally fires) at it. Works on top of keyboard/mouse
  * or touch.
  *
- * What's recorded doesn't change ([E1]): the sim sees an ordinary aim angle and fire flag, and
+ * What's recorded doesn't change: the sim sees an ordinary aim angle and fire flag, and
  * the recording stores the resulting shot (origin + angle), so echoes of auto-aimed lives replay
- * exactly like any other (`echo.autoAimReplay: 'recorded'`, [Q22]).
+ * exactly like any other (`echo.autoAimReplay: 'recorded'`).
  *
  * Picker rules (pure, tested):
  * - Candidates: live turrets and enemy soldiers, then live objectives, in weapon range, with a clear line past solid
@@ -38,7 +38,7 @@ export interface AimTarget {
   y: number;
 }
 
-/** Weapon reach for auto-aim, by role (PHASE12-a: and the gun in hand, `SoldierView.gun`). */
+/** Weapon reach for auto-aim, by role (and the gun in hand, `SoldierView.gun`). */
 export function autoAimRange(
   tuning: Tuning,
   roleId: SoldierView['roleId'],
@@ -79,7 +79,7 @@ interface RetainedTarget {
 }
 
 /**
- * (PHASE12-a) Auto-aim's own error ([D59], [D62]), radians: a Sniper's rifle is bad against
+ * Auto-aim's own error, radians: a Sniper's rifle is bad against
  * moving targets (× their speed, a walk = 1), and a Bazooka is bad against people (vehicles
  * and structures get none). A deterministic jitter per tick and target.
  */
@@ -130,18 +130,18 @@ export function rankTargets(
   map: MapDef,
   me: { id: string; x: number; y: number },
   range: number,
-  /** (PHASE12-a) The Bazooka goes for vehicles first ([D62]). */
+  /** The Bazooka goes for vehicles first. */
   preferVehicles = false,
-  /** (PHASE12-b) Share of a hit that gets through a soldier/vehicle of this role ([D70]). */
+  /** Share of a hit that gets through a soldier/vehicle of this role. */
   share: (roleId: SoldierView['roleId']) => number = () => 1,
   canAimAt?: (target: AimTarget) => boolean,
   retained?: RetainedTarget,
-  /** ([D219]) Enemy soldiers in sight (absent: judged by range, walls and concealment only). */
+  /** Enemy soldiers in sight (absent: judged by range, walls and concealment only). */
   inSight?: (id: string) => boolean,
 ): Candidate[] {
   const blockers = solidBlockers(map, view);
   const out: Candidate[] = [];
-  // (PHASE24) Our role's concealment piercing, and what our Scouts see ([D182], [D188]).
+  // Our role's concealment piercing, and what our Scouts see.
   const meRole = view.soldiers.find((s) => s.id === me.id)?.roleId;
   const eye = { x: me.x, y: me.y, ...(meRole ? { roleId: meRole } : {}) };
   const scouts = viewScouts(view.soldiers);
@@ -175,8 +175,8 @@ export function rankTargets(
   if (preferVehicles) {
     for (const v of view.vehicles) if (v.state !== 'wreck') consider(v, -1);
   }
-  // (07-d) Enemy soldiers are threats like turrets ([D44]).
-  // (PHASE12-b) Units the weapon can barely hurt (a tank vs a rifle) come last, and (PHASE12-a)
+  // Enemy soldiers are threats like turrets.
+  // Units the weapon can barely hurt (a tank vs a rifle) come last, and
   // a Bazooka goes for enemy vehicles first.
   for (const s of view.soldiers) {
     if (!s.alive || s.role !== 'enemy' || inSight?.(s.id) === false) continue;
@@ -223,7 +223,7 @@ export function pickTarget(
 export type AutoFireMode = 'auto' | 'hold';
 
 /**
- * (PHASE12-d) Would an explosive landing at `at` catch one of ours (the shooter included) in
+ * Would an explosive landing at `at` catch one of ours (the shooter included) in
  * its blast? Auto-aim holds fire then, so the Bazooka doesn't blow up its friends.
  */
 export function friendlyInBlast(view: WorldView, at: Vec2, radius: number): boolean {
@@ -244,11 +244,11 @@ export interface AutoAimOptions {
   liveId: string;
   /** 'auto': fire whenever there's a target; 'hold': fire only while the base source fires. */
   fireMode(): AutoFireMode;
-  /** (PHASE12-d) Auto-aim on for this role? (settings per role; default every role.) */
+  /** Auto-aim on for this role? (settings per role; default every role.) */
   enabledFor?(roleId: SoldierView['roleId']): boolean;
-  /** ([D219]) Can the player see this enemy? Auto-aim doesn't point out the others. */
+  /** Can the player see this enemy? Auto-aim doesn't point out the others. */
   inSight?(id: string): boolean;
-  /** ([D303]) The autopilot's pick, taken if it's a valid target (vehicles still come first). */
+  /** The autopilot's pick, taken if it's a valid target (vehicles still come first). */
   prefer?(): string | null;
 }
 
@@ -262,7 +262,7 @@ export class AutoAimInput implements InputSource {
   private firingAt: { id: string; gun: SoldierView['gun'] } | null = null;
   private view: WorldView | null = null;
   private lastPos: Vec2 | null = null;
-  /** (PHASE12-a) Positions one view ago (target speed: the Sniper's error, rocket leading). */
+  /** Positions one view ago (target speed: the Sniper's error, rocket leading). */
   private prevSoldiers = new Map<string, Vec2>();
   private prevTicks = 1;
 
@@ -286,7 +286,7 @@ export class AutoAimInput implements InputSource {
       this.firingAt = null;
       return input;
     }
-    // (PHASE12-d) Off for this role, or the player is aiming by hand (tap-to-aim): pass through.
+    // Off for this role, or the player is aiming by hand (tap-to-aim): pass through.
     if (this.opts.enabledFor?.(me.roleId) === false || this.base.manualAim?.()) {
       this.target = null;
       this.firingAt = null;
@@ -345,14 +345,14 @@ export class AutoAimInput implements InputSource {
       : { x: 0, y: 0 };
     const speedFrac = sv ? Math.hypot(vel.x, vel.y) / walk : 0;
     const isVehicle = sv ? isVehicleRole(sv.roleId) : view.vehicles.some((v) => v.id === tgt.id);
-    // (PHASE12-d) A rocket or shell is slow: lead a moving vehicle so it meets it.
+    // A rocket or shell is slow: lead a moving vehicle so it meets it.
     const projectile =
       me.gun === 'rocket'
         ? tuning.rocket.speed
         : me.gun === 'shell'
           ? shellStats(tuning, me.roleId).speed
           : 0;
-    // (2026-12, [D196]) Bullets fly too: lead a moving soldier by `aimAssist.leadShare`.
+    // Bullets fly too: lead a moving soldier by `aimAssist.leadShare`.
     const bullet =
       me.gun && me.gun in tuning.bullets.speed
         ? tuning.bullets.speed[me.gun as keyof typeof tuning.bullets.speed]
@@ -367,7 +367,7 @@ export class AutoAimInput implements InputSource {
     const err = autoAimError(
       this.opts.tuning,
       me.gun,
-      // (PHASE12-b) Vehicles aren't "people" for the Bazooka's error ([D62]).
+      // Vehicles aren't "people" for the Bazooka's error.
       { id: tgt.id, soldier: !!sv && !isVehicle, speedFrac },
       view.tick,
     );
@@ -389,7 +389,7 @@ export class AutoAimInput implements InputSource {
     const aim = Math.atan2(aimAt.y - me.y, aimAt.x - me.x) + err + concealmentError;
     const aimDistance = Math.hypot(aimAt.x - me.x, aimAt.y - me.y);
     let fire = wantsFire;
-    // (PHASE12-d) Never set off an explosive on our own soldiers (or ourselves).
+    // Never set off an explosive on our own soldiers (or ourselves).
     const weapon = roleDef(me.roleId).weapon;
     const blast = mortar
       ? tuning.mortar.blastRadius
@@ -410,7 +410,7 @@ export class AutoAimInput implements InputSource {
   }
 
   /**
-   * The reticle ([D43]): with a target, along the line to it, stopping just short of it, so the
+   * The reticle: with a target, along the line to it, stopping just short of it, so the
    * one reticle shows who's targeted. Otherwise wherever the base source puts it.
    */
   pointerWorld(): Vec2 | null {

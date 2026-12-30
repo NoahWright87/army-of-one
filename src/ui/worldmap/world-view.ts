@@ -1,5 +1,5 @@
 /**
- * (PHASE13-c) World map generator viewer ([D89]): the whole board, its frame (rivers, ridges)
+ * World map generator viewer: the whole board, its frame (rivers, ridges)
  * and the levels carved from it; regenerate at will. Click a level to see it at any budget, and
  * playtest it for real. A testing tool for now: what a campaign's world map will be built on.
  */
@@ -32,7 +32,7 @@ export interface WorldViewActions {
   openBlock(id: string): void;
   /** Whether worlds use your saved blocks as well as the official ones. */
   includeMine(): boolean;
-  /** Opens the block connection graph ([D104]). */
+  /** Opens the block connection graph. */
   openGraph(): void;
   setIncludeMine(on: boolean): void;
 }
@@ -312,7 +312,7 @@ export class WorldView {
       }
       ctx.stroke();
     }
-    // Levels ([D109]): outlines when asked, the selected one always (tinted), hover lightly.
+    // Levels: outlines when asked, the selected one always (tinted), hover lightly.
     const overlay = levelOverlay(this.disp, w.tiles.w, w.tiles.h, (lv) => {
       if (lv === this.selected) return { fill: [255, 225, 77, 70], edge: [255, 225, 77, 255] };
       if (this.overlays.levels) {
@@ -366,7 +366,7 @@ export class WorldView {
       ctx.lineWidth = 2;
       ctx.strokeRect(this.picked.c * bs + 1, this.picked.r * bs + 1, bs - 2, bs - 2);
     }
-    // Tiles the generator cut to make a way through ([D102]).
+    // Tiles the generator cut to make a way through.
     if (this.overlays.frame) {
       ctx.strokeStyle = '#ff4d4d';
       ctx.lineWidth = Math.max(1, p / 3);

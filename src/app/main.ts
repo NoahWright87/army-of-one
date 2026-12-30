@@ -51,11 +51,19 @@ import {
   BT_DONE_KEY,
   type BtHint,
 } from './basic-training';
-import { basicTrainingOverlay, BT_BEACONS } from './basic-training-overlay';
+import {
+  basicTrainingOverlay,
+  BT_BEACONS,
+  courseBeacons,
+  courseOverlay,
+} from './basic-training-overlay';
+import { CourseDirector } from './course';
+import { BOOT_CAMP_ID } from '../content/basic-training-id';
 import { BASIC_TRAINING, BASIC_TRAINING_ID } from '../content/maps/basic-training';
 import { applyGateDelays, applyStation, btStation } from '../content/maps/basic-training-stations';
 import { loadScript } from './sarge-script-store';
 import { Coach, firstVisible, type CoachStep } from '../ui/coach/coach';
+import { pointAt } from '../ui/coach/pointer';
 import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
 import { loadModule } from './load-module';
@@ -206,17 +214,17 @@ import { campaignFrame, hqFrame, type BattleProjection } from './campaign-frame'
 export const SETTINGS_STORAGE_KEY = 'army-of-one.settings.v1';
 
 const params = new URLSearchParams(window.location.search);
-/** (PHASE19) Share links are hidden until there's a backend (`?share=1` brings them back). */
+/** Share links are hidden until there's a backend (`?share=1` brings them back). */
 const SHARE_LINKS = params.get('share') === '1';
 const sceneParam = params.get('scene') === 'multiplayer' ? 'hub' : params.get('scene');
 /** `?scene=gallery` (visual test page), `?scene=sandbox` (old free-play battle), else the game. */
 /**
- * (PHASE18) The HQ ([D153]) is the front door: `/` with nothing else asked for. `?scene=title`
+ * The HQ is the front door: `/` with nothing else asked for. `?scene=title`
  * is the old title menu; missions, autoplay, stress runs and shared replays go to the game.
  */
 const wantsHub =
   sceneParam === 'hub' ||
-  sceneParam === 'weapons' || // ([D238]) the HQ with the weapon lab open
+  sceneParam === 'weapons' || // the HQ with the weapon lab open
   (sceneParam === null &&
     !params.has('mission') &&
     !params.has('autoplay') &&
@@ -228,7 +236,7 @@ const mode = wantsHub
     ? 'gallery'
     : sceneParam === 'sandbox'
       ? 'sandbox'
-      : sceneParam === 'arena' // (PHASE17) the dev arena ([D142])
+      : sceneParam === 'arena' // the dev arena
         ? 'arena'
         : sceneParam === 'textlab' // in-world text: signposts, speech, chatter
           ? 'textlab'
@@ -237,17 +245,17 @@ const mode = wantsHub
 const DEV = import.meta.env.DEV || params.get('dev') === '1';
 const SPEED_CHOICES = ['0.25', '0.5', '1', '2', '4'];
 /**
- * (05-a) Which mission to play: `?mission=<id>`, else the last one picked, else the default.
- * [D31]: mission-03 is the only mission, so removed ids (mission-01/02) fall back to it.
+ * Which mission to play: `?mission=<id>`, else the last one picked, else the default.
+ * mission-03 is the only mission, so removed ids (mission-01/02) fall back to it.
  */
 const MISSION_STORAGE_KEY = 'army-of-one.mission';
-// (PHASE13-a) The block editor's Play button: build the map from the editor's saved block.
+// The block editor's Play button: build the map from the editor's saved block.
 {
-  // (PHASE13-b) A generated mission (`gen-<seed>`): stitched from map blocks. Also the one
+  // A generated mission (`gen-<seed>`): stitched from map blocks. Also the one
   // remembered from last time.
   const want = params.get('mission') ?? readStoredMission();
-  // (PHASE14) A campaign battle: the campaign's own world and the settings the level started
-  // with ([D117], [D118], [D120], [D126]).
+  // A campaign battle: the campaign's own world and the settings the level started
+  // with.
   const camp = want && params.get('from') === 'campaign' ? readCampaign() : null;
   const settings = camp && want ? settingsFor(camp, want) : null;
   if (want && (parseGenMissionId(want) || parseWorldMissionId(want))) {
@@ -271,7 +279,7 @@ if (params.get('mission') === EDITOR_PREVIEW_ID) {
 const scenarioMap =
   params.get('mission') === SCENARIO_PREVIEW_ID ? loadScenarioPreview() : undefined;
 if (scenarioMap) registerMap(scenarioMap);
-/** [D257] Walk on to another HQ area (through the overview's camera flight when inside it). */
+/** Walk on to another HQ area (through the overview's camera flight when inside it). */
 function walkToArea(to: HqArea, board: { x: number; y: number }): void {
   const hq = hqFrame();
   if (hq?.walkTo) {
@@ -285,7 +293,7 @@ function walkToArea(to: HqArea, board: { x: number; y: number }): void {
   window.location.assign(hqAreaUrl(to, board, window.location.href));
 }
 
-/** [D256] The HQ's firing range: a mission with a spawn screen, every class free, no echoes. */
+/** The HQ's firing range: a mission with a spawn screen, every class free, no echoes. */
 const rangeMap =
   params.get('mission') === HQ_MISSION_ID.range
     ? regenTargets(scenarioContent(HQ_DOCS.range, HQ_MISSION_ID.range, 'hq.area.range'), 'range')
@@ -298,11 +306,11 @@ const rangeMap =
 if (rangeMap) registerMap(rangeMap);
 /**
  * An HQ range: practice targets come back after a short rest, and you run in at a spawn (a
- * parachute would turn the vehicles away, [D212]).
+ * parachute would turn the vehicles away).
  */
 function regenTargets(map: MapDef, id: 'range' | 'vehicles'): MapDef {
   const objectives = map.objectives?.map((o) => (o.target ? { ...o, regen: true as const } : o));
-  // [D260] Each spawn runs in from its nearest road: in at the map edge, up the road to the spawn.
+  // Each spawn runs in from its nearest road: in at the map edge, up the road to the spawn.
   const roads = hqCrossings(id);
   const spawnPoints = map.spawnPoints.map((sp) => {
     const road = roads
@@ -322,24 +330,42 @@ function regenTargets(map: MapDef, id: 'range' | 'vehicles'): MapDef {
 const onRange = Boolean(rangeMap);
 const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
 /**
- * (PHASE27) You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
+ * You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
  * training's). Scripted dev lives keep the plain built-in roles they were written for.
  */
 const MISSION =
-  PICKED.id === BASIC_TRAINING_ID || params.has('autoplay') || params.has('stress')
+  PICKED.id === BASIC_TRAINING_ID ||
+  PICKED.training ||
+  params.has('autoplay') ||
+  params.has('stress')
     ? PICKED
     : withRoster(PICKED);
-/** (PHASE18) Basic training ([D155]): its drill sergeant and its progress (unlocks, hints). */
+/** Basic training: its drill sergeant and its progress (unlocks, hints). */
 const loadedScript = MISSION.id === BASIC_TRAINING_ID ? loadScript(safeLocalStorage()) : null;
 const training = loadedScript ? new BasicTraining(safeLocalStorage(), loadedScript.script) : null;
-/** (PHASE18, [D160]) `?station=r3`: the course as it stands at that station (the editor's "start here"). */
+/** A scenario with a drill sergeant: his cues, and on a training course the classes and hints. */
+const course = MISSION.cues?.length || MISSION.training ? new CourseDirector(MISSION) : null;
+/** Whoever hints what to deploy on the respawn view. */
+const coaching = training ?? course;
+const courseSession = (director: CourseDirector) => {
+  const beacons = courseBeacons(director, MISSION);
+  return { overlay: courseOverlay(director, MISSION, beacons), beacons };
+};
+/** The drill sergeant over the battle, if this mission has one. */
+const sergeant = () =>
+  training
+    ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS }
+    : course
+      ? courseSession(course)
+      : {};
+/** `?station=r3`: the course as it stands at that station (the editor's "start here"). */
 const trainingStation = training ? btStation(params.get('station') ?? '') : undefined;
 if (trainingStation) applyStation(BASIC_TRAINING, trainingStation);
-// (PHASE18, [D160]) How long each gate waits is in Sarge's script, so it's tuned beside his lines.
+// How long each gate waits is in Sarge's script, so it's tuned beside his lines.
 if (loadedScript) applyGateDelays(BASIC_TRAINING, loadedScript.script.gateDelays);
-// (PHASE13) Playtests get a way back to the tool they came from.
+// Playtests get a way back to the tool they came from.
 const worldPlaytest = parseWorldMissionId(MISSION.id);
-/** (PHASE13-d) A level of the campaign in progress ([D106]): no title screen, back to the map. */
+/** A level of the campaign in progress: no title screen, back to the map. */
 const campaignBattle =
   worldPlaytest && params.get('from') === 'campaign'
     ? (() => {
@@ -347,7 +373,7 @@ const campaignBattle =
         return c && c.seed === worldPlaytest.seed ? c : null;
       })()
     : null;
-/** (PHASE18) Started from the HQ: straight into the mission, and a way back. */
+/** Started from the HQ: straight into the mission, and a way back. */
 const fromHub = params.get('go') === '1';
 /** The painted camera projection in CSS pixels, including render scale. */
 function campaignProjection(): BattleProjection | null {
@@ -363,14 +389,14 @@ function campaignProjection(): BattleProjection | null {
   };
 }
 
-/** (PHASE18) Back to the HQ. */
+/** Back to the HQ. */
 function openHub(): void {
   try {
     window.sessionStorage.removeItem(BT_ACTIVE_KEY); // leaving ends basic training in progress
   } catch {
     // fine
   }
-  // [D255] An area of the HQ overview: fly back out to it.
+  // An area of the HQ overview: fly back out to it.
   const hq = hqFrame();
   if (hq) {
     const projection = campaignProjection();
@@ -402,7 +428,7 @@ function readStoredMission(): string | null {
   }
 }
 
-/** (PHASE13-b) A known map, or a generated mission made (and registered) on the spot. */
+/** A known map, or a generated mission made (and registered) on the spot. */
 function findOrGenerate(id: string): MapDef | undefined {
   const known = findMap(id);
   if (known) return known;
@@ -411,7 +437,7 @@ function findOrGenerate(id: string): MapDef | undefined {
   return gen ?? undefined;
 }
 
-/** (PHASE13-c) The world map generator viewer, optionally on a seed. */
+/** The world map generator viewer, optionally on a seed. */
 function openWorld(seed?: number): void {
   const url = new URL(window.location.href);
   url.searchParams.delete('mission');
@@ -422,8 +448,8 @@ function openWorld(seed?: number): void {
   window.location.assign(url.toString());
 }
 
-/** (PHASE13-a) The block editor ([D88]): the title screen's link. */
-/** (PHASE18, [D161]) Back to the Sarge editor from a test play. */
+/** The block editor: the title screen's link. */
+/** Back to the Sarge editor from a test play. */
 function openSargeEditor(): void {
   const url = new URL(window.location.href);
   const dev = url.searchParams.get('dev');
@@ -451,7 +477,7 @@ function pickMission(id: string): void {
   }
   const url = new URL(window.location.href);
   url.searchParams.set('mission', id);
-  url.hash = ''; // (PHASE12-e) leaving a shared replay's viewer
+  url.hash = ''; // leaving a shared replay's viewer
   window.location.assign(url.toString());
 }
 
@@ -466,19 +492,19 @@ applySeedTag();
 settings.subscribe((id) => {
   if (id === SEED_TAG_SETTING) applySeedTag();
 });
-settings.register(minimapSettingDefs()); // (06-b)
+settings.register(minimapSettingDefs());
 settings.register(respawnSettingDefs());
 settings.register(gameSettingDefs());
-settings.register(inputSettingDefs()); // (07-b)
+settings.register(inputSettingDefs());
 settings.register(tuningSettingDefs(DEFAULT_TUNING));
 const display = bindDisplaySettings(settings);
 /**
- * (07-d) The tuning a battle runs with. Enemy squads ([D44]) are on, except for dev autoplay
+ * The tuning a battle runs with. Enemy squads are on, except for dev autoplay
  * stories (scripted lives can't fight them): add `&enemies=1` to keep them, `&enemies=0` to
  * turn them off anywhere.
  */
 function gameTuning() {
-  // (PHASE16) A campaign battle runs on its difficulty ([D134]); F2 settings still win.
+  // A campaign battle runs on its difficulty; F2 settings still win.
   const base = campaignBattle
     ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
     : DEFAULT_TUNING;
@@ -505,11 +531,19 @@ const caption = new Caption(uiRoot);
 const busy = new Busy(uiRoot);
 const notice = new Notice(uiRoot);
 const title = new TitleScreen(uiRoot);
-/** (PHASE18) Points at the one control that matters (basic training's respawn hints). */
+/** Points at the one control that matters (basic training's respawn hints). */
 const coach = new Coach(uiRoot);
+// Told to step out: a hand on the pause button, then on the card's Step out.
+if (course) {
+  pointAt(uiRoot, () =>
+    course.stepOutNow
+      ? firstVisible(uiRoot, '.aoo-pause [data-action="stepOut"]', '.aoo-pausebtn')
+      : null,
+  );
+}
 
 /**
- * (PHASE19) The coach's steps for a basic-training hint in the respawn view: the chevron to
+ * The coach's steps for a basic-training hint in the respawn view: the chevron to
  * pick, the class on the card, then DEPLOY.
  */
 function inWorldCoachSteps(h: BtHint, props: RespawnProps): CoachStep[] {
@@ -556,7 +590,20 @@ function inWorldCoachSteps(h: BtHint, props: RespawnProps): CoachStep[] {
   }
 }
 
-/** (PHASE18) The coach's steps for a basic-training hint on the respawn screen. */
+/** Glows on the marker to go in at for as long as the view is open, and on what to press next. */
+function pulseHint(h: BtHint, props: RespawnProps): () => void {
+  const key =
+    h.kind === 'resume'
+      ? `resume:${h.soldierId}`
+      : h.kind === 'spawn' && h.spawnPointId
+        ? `new:${h.spawnPointId}`
+        : null;
+  return pulseSteps(inWorldCoachSteps(h, props), () =>
+    key ? document.querySelector(`.aoo-iw .chev[data-select="${key}"]`) : null,
+  );
+}
+
+/** The coach's steps for a basic-training hint on the respawn screen. */
 function coachSteps(h: BtHint): CoachStep[] {
   const rs = () => document.querySelector('.aoo-respawn') ?? document.body;
   const deploy = (text: string): CoachStep => ({
@@ -602,10 +649,10 @@ function coachSteps(h: BtHint): CoachStep[] {
   }
 }
 const complete = new CompleteScreen(uiRoot);
-const results = new ResultsScreen(uiRoot); // (07-a)
+const results = new ResultsScreen(uiRoot);
 const quickHint = new QuickRedeployHint(uiRoot);
 const panel = new SettingsPanel(uiRoot, settings);
-// (07-b) Touch controls and auto-aim ([D41]).
+// Touch controls and auto-aim.
 const touchDevice = looksLikeTouch({
   coarse: window.matchMedia?.('(pointer: coarse)').matches ?? false,
   fine: window.matchMedia?.('(any-pointer: fine)').matches ?? false,
@@ -613,8 +660,8 @@ const touchDevice = looksLikeTouch({
 });
 const touchControls = new TouchControls(uiRoot);
 hud.loadout.addTool(touchControls.scopeBtn);
-// ([D263]) What you rarely need is on the pause card.
-// ([D265]) Players get a handful of choices; the long list is a dev tool.
+// What you rarely need is on the pause card.
+// Players get a handful of choices; the long list is a dev tool.
 const options = new PlayerSettingsScreen(
   uiRoot,
   [
@@ -646,7 +693,7 @@ const options = new PlayerSettingsScreen(
   DEV || buildInfo().preview ? () => panel.toggle(true) : undefined,
 );
 pauseUi.addAction({ label: str('pause.settings'), run: () => options.open() });
-// ([D268]) The orders again.
+// The orders again.
 const briefing = BRIEFINGS[MISSION.id];
 if (briefing)
   pauseUi.addAction({
@@ -670,7 +717,7 @@ settings.subscribe((id) => {
     quickHint.setBig(scheme().touch);
   }
 });
-/** (07-b) The live soldier's input: keyboard/mouse or touch, optionally wrapped in auto-aim. */
+/** The live soldier's input: keyboard/mouse or touch, optionally wrapped in auto-aim. */
 function makeControls(
   scene: Phaser.Scene,
   map: MapDef,
@@ -679,7 +726,7 @@ function makeControls(
   opts: { autoAim?: boolean } = {},
 ): InputSource {
   const sc = scheme();
-  // (PHASE12-d) Touch aiming: tap-to-aim (touch the field; also overrides auto-aim while held),
+  // Touch aiming: tap-to-aim (touch the field; also overrides auto-aim while held),
   // or the old aim stick when auto-aim is off.
   // (#79) Twin sticks, the default: a floating aim stick bottom right, throw buttons, a scope.
   const aimMode = settings.getString(INPUT_SETTING_IDS.touchAim);
@@ -708,10 +755,10 @@ function makeControls(
         autoTarget: () => auto?.aimTarget?.() ?? null,
       })
     : new KeyboardMouseInput(scene);
-  // (PHASE18) The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
+  // The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source = opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
   if (source !== base) auto = source;
-  // (PHASE18) Tap mode grabs the reticle where it's drawn ([D158]).
+  // Tap mode grabs the reticle where it's drawn.
   touchControls.reticle = () => {
     const w = source.pointerWorld();
     if (!w) return null;
@@ -733,16 +780,16 @@ function autoAimed(base: InputSource, map: MapDef, tuning: Tuning, liveId: strin
     map,
     tuning,
     liveId,
-    // ([D265]) Asked every tick, so a change on the pause card counts in this life.
+    // Asked every tick, so a change on the pause card counts in this life.
     fireMode: () => settings.getString(INPUT_SETTING_IDS.autoFire) as AutoFireMode,
-    // (PHASE12-d) Auto-aim per role.
+    // Auto-aim per role.
     enabledFor: (r) => scheme().autoAim && settings.getBool(autoAimRoleSetting(r ?? 'rifleman')),
     inSight: (id) => (game.scene.getScene('battle') as BattleScene).enemyInSight(id) !== false,
   });
 }
-// (06-b) In-game minimap ([D29]).
+// In-game minimap.
 const minimap = new Minimap(uiRoot);
-// ([D267]) … and the big one on the pause card.
+// … and the big one on the pause card.
 const pauseMap = new PauseMap(pauseUi.mapSlot, minimap, (seconds) =>
   settings.set(MINIMAP_SETTING_IDS.forecast, seconds),
 );
@@ -758,7 +805,7 @@ settings.subscribe((id) => {
   if (isMinimapSetting(id)) applyMinimapSettings();
 });
 debug.setVisible(display.debugOverlay);
-// (06-c) Spinner delay and transition length follow their settings.
+// Spinner delay and transition length follow their settings.
 const applyFlowTimings = () => {
   busy.setDelay(settings.getNumber(GAME_SETTING_IDS.spinnerThresholdMs));
   setTransitionMs(settings.getNumber(GAME_SETTING_IDS.transitionMs));
@@ -804,7 +851,7 @@ const services: SceneServices = {
   },
 };
 
-// (06-c) The game flow starts at once (title, save loading) while Phaser boots and loads assets
+// The game flow starts at once (title, save loading) while Phaser boots and loads assets
 // in parallel; a battle that starts before the assets are in waits for them.
 let markAssetsReady: () => void = () => {};
 let failAssetsReady: (error: Error) => void = () => {};
@@ -850,7 +897,7 @@ const game = new Phaser.Game({
   parent: 'game',
   backgroundColor: '#111418',
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
-  // (06-c) Dual-GPU laptops: ask for the discrete GPU.
+  // Dual-GPU laptops: ask for the discrete GPU.
   render: { powerPreference: 'high-performance', antialias: display.antialias },
   // Mobile Safari otherwise starts up to 32 image requests together. Bound both
   // resource pressure and stalled requests; Phaser retries transient network failures twice.
@@ -891,7 +938,7 @@ const game = new Phaser.Game({
 });
 
 if (hub) {
-  // [D255] Shown inside the HQ overview: the first painted frame lines up with its board, and a
+  // Shown inside the HQ overview: the first painted frame lines up with its board, and a
   // way back out.
   const hq = hqFrame();
   if (hq) {
@@ -905,20 +952,20 @@ if (hub) {
     game.events.on(Phaser.Core.Events.POST_RENDER, firstHubFrame);
   }
   hud.quiet = true;
-  // [D256] Every area has a way back to the overview.
+  // Every area has a way back to the overview.
   const back = el('button', undefined, str('hq.exit'));
   back.style.cssText =
     'position:fixed;z-index:21;top:72px;left:12px;font:bold 14px system-ui,sans-serif;color:#e7e9ec;background:#181c21;border:1px solid #59626e;border-radius:4px;padding:5px 12px;cursor:pointer;min-height:44px;touch-action:manipulation';
   back.onclick = openHub;
   uiRoot.append(back);
-  // [D256] An HQ area (Mission Command by default); `&old=1` is the PHASE18 walk-around HQ.
+  // An HQ area (Mission Command by default); `&old=1` is the old walk-around HQ.
   if (!hqMap) {
     const controlsTuning = gameTuning();
     hub.startHub({
       game,
       settings,
       tuning: gameTuning(),
-      // ([D238]) What F2 changed and the lab didn't keep goes back to the official number.
+      // What F2 changed and the lab didn't keep goes back to the official number.
       tuneWeapons: (changes) => {
         const f2 = changedStats(effectiveTuning(settings, DEFAULT_TUNING));
         const official = Object.fromEntries(
@@ -956,7 +1003,7 @@ if (hub) {
   }
 }
 /**
- * [D260] The HQ ranges: walk out along a road to the next area, and a hint on the ground by
+ * The HQ ranges: walk out along a road to the next area, and a hint on the ground by
  * each spawn.
  */
 let rangeRun: LiveRun | null = null;
@@ -1057,7 +1104,7 @@ game.events.once(Phaser.Core.Events.READY, () => {
   game.renderer.on(Phaser.Renderer.Events.RESTORE_WEBGL, () => recovery.restored());
 });
 
-// (06-c) Render resolution (`display.renderScale`): the canvas host is sized `scale` × the window
+// Render resolution (`display.renderScale`): the canvas host is sized `scale` × the window
 // and the canvas is stretched back up with a CSS transform; the battle camera zooms by `scale`
 // so the framing doesn't change. Phaser maps the pointer through the canvas' on-screen rect, so
 // input stays exact.
@@ -1109,7 +1156,7 @@ const aoo: Record<string, unknown> = { game, settings, mode, services, touch: to
 /** Debug/e2e hook (screenshots, browser tests). Not part of any gameplay contract. */
 (window as unknown as { __aoo?: unknown }).__aoo = aoo;
 
-// ---------- The game flow (PHASE04) ----------
+// ---------- The game flow ----------
 
 export const appReady = Promise.all([
   mode === 'game' ? startGame() : assetsReady,
@@ -1122,7 +1169,7 @@ async function startGame(): Promise<void> {
   const partyScope = params.get('partyBattle');
   const shared = Boolean(partyScope && partyCode());
   const pilotSettings = partyAutopilots();
-  const botCount = training
+  const botCount = coaching
     ? 0
     : autopilotCount(
         params.has('partyBots')
@@ -1165,13 +1212,15 @@ async function startGame(): Promise<void> {
     ? new BattleParty(partyRoom(), scope, MISSION, tuningForMission(), resolver)
     : null;
   countdown.setPlacement('upper');
-  const store = scenarioMap || party || onRange ? new MemoryStore() : await openBestStore();
+  // A course always starts from the start: its unlocks aren't saved.
+  const store =
+    scenarioMap || course || party || onRange ? new MemoryStore() : await openBestStore();
 
   const frame = campaignBattle ? campaignFrame() : hqFrame();
   let campaignReady = !frame;
   let campaignTimer: ReturnType<typeof setTimeout> | undefined;
   const campaignPilot =
-    !training &&
+    !coaching &&
     (frame?.autopilot || params.get('pilot') === '1' || (!frame && pilotSettings.primary))
       ? new CampaignAutopilot(MISSION, (detail) => {
           frame?.autopilot?.stop();
@@ -1251,7 +1300,7 @@ async function startGame(): Promise<void> {
     hud.root.append(button);
     if (onRange) {
       hud.quiet = true;
-      // [D256] Top left, under the soldier's name, like the walk-around areas' EXIT.
+      // Top left, under the soldier's name, like the walk-around areas' EXIT.
       Object.assign(button.style, { top: '72px', left: '12px', transform: 'none' });
       // Back to the spawn screen: another class, another range.
       const respawnButton = el('button', 'scenario-back', str('hq.respawn'));
@@ -1295,10 +1344,10 @@ async function startGame(): Promise<void> {
   settings.subscribe((id) => {
     if (isRespawnSetting(id)) respawn?.setSettings(readRespawnSettings(settings));
   });
-  /** (PHASE19) Respawn in the battle scene (one continuous view) instead of the respawn screen. */
+  /** Respawn in the battle scene (one continuous view) instead of the respawn screen. */
   const unifiedOn = () =>
     !!party || (settings.getBool(GAME_SETTING_IDS.inWorldRespawn) && !autopilot.active);
-  /** ([D268]) A new go at a historical mission opens with its briefing. */
+  /** A new go at a historical mission opens with its briefing. */
   const briefed = (start: () => void) => {
     if (!briefing || party || autopilot.active || campaignPilot || params.has('stress')) start();
     else new BriefingScreen(uiRoot, briefing, MISSION, { onDeploy: start });
@@ -1306,10 +1355,10 @@ async function startGame(): Promise<void> {
   const ui: GameUi = {
     showTitle: (shown) => {
       const p = { ...shown, onNew: () => briefed(shown.onNew) };
-      // (PHASE13-d) A campaign battle goes straight in (or carries on where you left it).
-      // (PHASE18) So does a skirmish picked in the HQ.
-      if (campaignBattle || fromHub || training || scenarioMap || campaignPilot) {
-        // (PHASE18) Basic training from the start (the HQ's "again", or nothing saved yet).
+      // A campaign battle goes straight in (or carries on where you left it).
+      // So does a skirmish picked in the HQ.
+      if (campaignBattle || fromHub || coaching || scenarioMap || campaignPilot) {
+        // Basic training from the start (the HQ's "again", or nothing saved yet).
         // Only a reload in the middle of it carries on; loading it any other way starts over.
         let midway = false;
         if (training) {
@@ -1340,7 +1389,7 @@ async function startGame(): Promise<void> {
         missionNameKey: MISSION.nameKey,
         missions: [
           ...MISSIONS.map((m) => ({ id: m.id, nameKey: m.nameKey })),
-          // (PHASE13) A generated mission or the editor's playtest shows in the picker too.
+          // A generated mission or the editor's playtest shows in the picker too.
           ...(MISSIONS.includes(MISSION) ? [] : [{ id: MISSION.id, nameKey: MISSION.nameKey }]),
         ],
         currentMissionId: MISSION.id,
@@ -1365,7 +1414,7 @@ async function startGame(): Promise<void> {
     },
     showRespawn: (props, onDeploy, n): RespawnHandle => {
       respawn?.destroy();
-      // (PHASE19) Pick the spawn on the battlefield itself: the battle scene plays the tape.
+      // Pick the spawn on the battlefield itself: the battle scene plays the tape.
       // Basic training keeps the respawn screen its coach points at.
       if (unifiedOn() && props.tape) {
         quickHint.set(null);
@@ -1379,10 +1428,10 @@ async function startGame(): Promise<void> {
       });
       respawn = screen;
       showWithoutBattle();
-      // (PHASE18) Basic training: the coach points at what to do on this screen.
-      const hint = training?.respawnHint(props.options) ?? null;
+      // Basic training: the coach points at what to do on this screen.
+      const hint = coaching?.respawnHint(props.options) ?? null;
       if (hint) coach.show(coachSteps(hint));
-      // (PHASE12-c) DEPLOY already is the quick redeploy here (it opens on that choice), so
+      // DEPLOY already is the quick redeploy here (it opens on that choice), so
       // the separate hint stays hidden while the screen is up.
       quickHint.set(null);
       notice.show(n === 'historyShifted' ? str('notice.historyShifted') : null);
@@ -1394,7 +1443,7 @@ async function startGame(): Promise<void> {
           notice.show(null);
           if (hint) {
             coach.hide();
-            training?.followed(hint);
+            coaching?.followed(hint);
           }
         },
       };
@@ -1403,7 +1452,7 @@ async function startGame(): Promise<void> {
       if (campaignPilot) console.table(soldierPerformance(controller.performanceFrames()));
       stopBattleScene();
       if (training) {
-        // (PHASE18) Graduated: from now on the front door is the HQ.
+        // Graduated: from now on the front door is the HQ.
         try {
           window.localStorage.setItem(BT_DONE_KEY, '1');
         } catch {
@@ -1414,7 +1463,7 @@ async function startGame(): Promise<void> {
         return;
       }
       if (campaignBattle) {
-        // (PHASE13-d) Won a campaign level: it's taken; the results lead back to the map.
+        // Won a campaign level: it's taken; the results lead back to the map.
         if (extra) takeCampaignLevel(extra);
         if (!extra) {
           complete.show(stats, returnToCampaign);
@@ -1446,6 +1495,13 @@ async function startGame(): Promise<void> {
         return;
       }
       if (party) showResults(extra, openHub, { playLabel: str('hub.back') });
+      else if (MISSION.id === BOOT_CAMP_ID)
+        // Graduated: on to the HQ, or once more from the start.
+        showResults(extra, openHub, {
+          title: str('bt.graduated'),
+          playLabel: str('bt.toHq'),
+          onRepeat: onPlayAgain,
+        });
       else showResults(extra, onPlayAgain);
     },
     hideScreens: () => {
@@ -1456,7 +1512,7 @@ async function startGame(): Promise<void> {
     },
     // The HUD already shows "Mission complete" over the field; the caption is for KIA.
     showCaption: (kind) => {
-      // (PHASE19) In the continuous view "KIA" lingers a moment over the slow motion.
+      // In the continuous view "KIA" lingers a moment over the slow motion.
       if (kind === null && unifiedOn()) {
         clearer(setTimeout(() => caption.show(null), 900));
         return;
@@ -1470,9 +1526,9 @@ async function startGame(): Promise<void> {
         !respawn &&
         settings.getBool(GAME_SETTING_IDS.quickRedeploy) &&
         !autopilot.active &&
-        // (PHASE18) Basic training: back in through the respawn screen, where the coach points.
-        !training &&
-        // (PHASE19) No big redeploy button: R / Space select the last spawn on the timeline.
+        // Basic training: back in through the respawn screen, where the coach points.
+        !coaching &&
+        // No big redeploy button: R / Space select the last spawn on the timeline.
         !unifiedOn();
       quickHint.set(on ? quickHintText(option, scheme().touch) : null);
     },
@@ -1493,7 +1549,7 @@ async function startGame(): Promise<void> {
     nowMs: () => performance.now(),
   };
   const headless = new HeadlessBattleHost(clock, (run) => autopilot.inputFor(run));
-  // (06-c) While no battle is on screen (title, respawn screen) Phaser's loop sleeps: no empty
+  // While no battle is on screen (title, respawn screen) Phaser's loop sleeps: no empty
   // frames drawn behind the DOM screens.
   let pendingRun: LiveRun | null = null;
   const { wake: wakeLoop, sleepSoon: sleepLoopSoon } = createIdleLoop(
@@ -1507,7 +1563,7 @@ async function startGame(): Promise<void> {
       if (!pendingRun && !game.scene.isActive('battle')) sleepLoopSoon();
     })
     .catch(reportFatalError);
-  // (07-a) Results screen over the after-action replay ([D42]).
+  // Results screen over the after-action replay.
   const stopReplay = () => {
     results.hide();
     if (game.scene.isActive('replay') || game.scene.isPaused('replay')) game.scene.stop('replay');
@@ -1516,7 +1572,7 @@ async function startGame(): Promise<void> {
   const showResults = (
     r: CompleteResults,
     onPlayAgain: () => void,
-    labels: { title?: string; playLabel?: string; autopilot?: boolean } = {},
+    labels: { title?: string; playLabel?: string; autopilot?: boolean; onRepeat?(): void } = {},
   ) => {
     const m = r.mission;
     const endTick = (m.completed?.tick ?? 0) + 2 * 60;
@@ -1534,13 +1590,13 @@ async function startGame(): Promise<void> {
     } catch {
       // ignore
     }
-    // (PHASE19) The replay plays the tape: exactly what happened, the win included.
+    // The replay plays the tape: exactly what happened, the win included.
     const player = new TapePlayer(r.tape, r.map, r.tuning, {
       endTick,
       ...(m.completed ? { winnerId: m.completed.bySoldierId } : {}),
     });
     let controls: ReplayControls | null = null;
-    // (PHASE12-e) Keep this win in the replay library ([D79]) and offer it as a link.
+    // Keep this win in the replay library and offer it as a link.
     const shared: SharedRun = { missionId: m.missionId, state: m, tuning: currentOverrides() };
     const packedP = packRun(shared).catch(() => null);
     void packedP.then((packed) => {
@@ -1564,7 +1620,15 @@ async function startGame(): Promise<void> {
       },
       {
         ...labels,
-        // (PHASE19, owner 2026-11-21) Share links are hidden until there's a backend.
+        ...(labels.onRepeat
+          ? {
+              onRepeat: () => {
+                stopReplay();
+                labels.onRepeat?.();
+              },
+            }
+          : {}),
+        // Share links are hidden until there's a backend.
         ...(SHARE_LINKS
           ? {
               onShare: () =>
@@ -1615,7 +1679,7 @@ async function startGame(): Promise<void> {
       .catch(reportFatalError);
   };
 
-  // ---------- (PHASE19) One continuous view: respawn mode in the battle scene ----------
+  // ---------- One continuous view: respawn mode in the battle scene ----------
 
   const battleScene = () => game.scene.getScene('battle') as BattleScene;
 
@@ -1632,14 +1696,14 @@ async function startGame(): Promise<void> {
       pointerWorld: () => null,
       destroy: () => {},
     }),
-    // (PHASE18) Basic training's Sarge is there from the first screen (he says what to do).
-    ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
+    // Basic training's Sarge is there from the first screen (he says what to do).
+    ...sergeant(),
   });
 
   const respawnLook = (on: boolean) => {
     const c = game.canvas;
     c.style.transition = 'filter .5s ease';
-    // ([D219]) The fog already darkens the field: lift it here, so known ground stays readable.
+    // The fog already darkens the field: lift it here, so known ground stays readable.
     const fog = settings.getBool(SETTING_IDS.fogOfWar) && controller.tuning.vision.enabled;
     const look = fog ? FOG_LOOK.pickingFilter : 'saturate(.45) brightness(.92)';
     c.style.filter = on ? look : '';
@@ -1700,14 +1764,15 @@ async function startGame(): Promise<void> {
       touchControls.setVisible(false);
       hud.setVisible(false);
       startRespawnMinimap(controls);
-      // (PHASE18) Basic training: Sarge walks to where to deploy and says what to do (the dimming
+      // Basic training: Sarge walks to where to deploy and says what to do (the dimming
       // coach is kept in code, off).
       training?.enterRespawn(hint, died !== null, performance.now());
+      course?.enterRespawn(hint);
       if (hint && BT_COACH_IN_WORLD) coach.show(inWorldCoachSteps(hint, props));
       // A pulsing outline on the control to use next (the class to pick, the spawn, DEPLOY).
-      if (hint && !BT_COACH_IN_WORLD) stopPulse = pulseSteps(inWorldCoachSteps(hint, props));
+      if (hint && !BT_COACH_IN_WORLD) stopPulse = pulseHint(hint, props);
     };
-    const hint = training?.respawnHint(props.options) ?? null;
+    let hint = coaching?.respawnHint(props.options) ?? null;
     void assetsReady
       .then(() => {
         if (!live) return;
@@ -1725,6 +1790,15 @@ async function startGame(): Promise<void> {
     return {
       update: (u) => {
         overlay.update(u);
+        // A flag's marker shows up, or someone turns out to have been saved: point there instead.
+        const next = u.options && course ? course.respawnHint(u.options) : null;
+        if (next && JSON.stringify(next) !== JSON.stringify(hint)) {
+          hint = next;
+          if (controls) {
+            stopPulse?.();
+            stopPulse = pulseHint(next, props);
+          }
+        }
         if (party && controls && u.soldiers) startRespawnMinimap(controls);
       },
       destroy: () => {
@@ -1734,16 +1808,16 @@ async function startGame(): Promise<void> {
         if (inWorld === overlay) inWorld = null;
         notice.show(null);
         respawnLook(false);
-        training?.leaveRespawn();
+        coaching?.leaveRespawn();
         if (hint) {
           if (BT_COACH_IN_WORLD) coach.hide();
-          training?.followed(hint);
+          coaching?.followed(hint);
         }
       },
     };
   };
 
-  /** ([D267]) What the recordings say echoes do next; read again when a life is added. */
+  /** What the recordings say echoes do next; read again when a life is added. */
   let forecastOf: { soldiers: unknown; lanes: unknown; value: Forecast } | null = null;
   const forecast = (): Forecast => {
     const { soldiers, lanes } = controller.mission;
@@ -1785,7 +1859,7 @@ async function startGame(): Promise<void> {
     respawnLook(false);
   };
 
-  // ---------- (PHASE12-e) Shareable replays and the replay library ([D79]) ----------
+  // ---------- Shareable replays and the replay library ----------
 
   const currentOverrides = () => ({
     ...mergeDeep(tuningOverrides(settings, DEFAULT_TUNING), nested(readWeaponStats())),
@@ -1897,7 +1971,7 @@ async function startGame(): Promise<void> {
       });
     }
     for (const e of readLibrary(safeLocalStorage())) {
-      // (PHASE17) The name only: generating a world level's map here took seconds.
+      // The name only: generating a world level's map here took seconds.
       const nameKey = libraryNameKey(e.missionId);
       if (!nameKey) continue;
       items.push({
@@ -1951,11 +2025,11 @@ async function startGame(): Promise<void> {
       makeInput: (scene: Phaser.Scene) =>
         autopilot.inputFor(run) ??
         makeControls(scene, run.attempt.world.map, run.attempt.world.tuning, run.liveId),
-      // (PHASE18) Basic training's drill sergeant and signs.
-      ...(training ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS } : {}),
+      // Basic training's drill sergeant and signs.
+      ...sergeant(),
     };
     rangeRun = run;
-    // (PHASE19) Already on the battlefield (respawn mode): the run carries on in the same scene.
+    // Already on the battlefield (respawn mode): the run carries on in the same scene.
     const scene = battleScene();
     if (game.scene.isActive('battle') && scene.inRespawn) scene.adopt(session);
     else game.scene.start('battle', { session });
@@ -1983,7 +2057,7 @@ async function startGame(): Promise<void> {
       pendingRun = null;
       waitingForImages = false;
       showLoading(null, 'battle');
-      // (PHASE19) In the continuous view the battlefield stays up (frozen on the death) and the
+      // In the continuous view the battlefield stays up (frozen on the death) and the
       // respawn view takes it over; leaving it (results, title) stops it.
       if (!unifiedOn()) stopBattleScene();
       touchControls.setVisible(false);
@@ -1995,7 +2069,7 @@ async function startGame(): Promise<void> {
     },
   };
 
-  /** (06-b) The minimap starts from the current truth's reveal; the live soldier adds to it. */
+  /** The minimap starts from the current truth's reveal; the live soldier adds to it. */
   function startMinimap(run: LiveRun): void {
     const m = controller.mission;
     const grid = new RevealGrid(MISSION, revealOptions(controller.tuning));
@@ -2068,13 +2142,14 @@ async function startGame(): Promise<void> {
     options: {
       resolvePace: (span) => resolvePace(settings, span),
       resumeOnReload: settings.getBool(GAME_SETTING_IDS.resumeOnReload),
-      // (PHASE19) No freeze on the death: time slows straight into the respawn view.
+      // No freeze on the death: time slows straight into the respawn view.
       deathBeatSeconds: () => (unifiedOn() ? 0.05 : null),
       // Autoplay deploys its own first life from the respawn screen.
       skipEmptyRespawn: () =>
         !party &&
         !onRange &&
         (Boolean(scenarioMap) ||
+          Boolean(course) ||
           (settings.getBool(GAME_SETTING_IDS.skipEmptyRespawn) &&
             !autopilot.active &&
             !campaignPilot &&
@@ -2082,9 +2157,10 @@ async function startGame(): Promise<void> {
       spinnerThresholdMs: () => settings.getNumber(GAME_SETTING_IDS.spinnerThresholdMs),
     },
     onEvent: (e) => {
+      if (e.type === 'newMission') course?.restart();
       if (e.type === 'flow' && e.state.kind === 'deathBeat') {
         diedAt = performance.now();
-        // [D256] On the range nobody replays: falling starts over at the spawn screen.
+        // On the range nobody replays: falling starts over at the spawn screen.
         if (onRange) setTimeout(() => void controller.newMission({ deploy: false }), 700);
       }
       autopilot.onEvent(e);
@@ -2115,6 +2191,8 @@ async function startGame(): Promise<void> {
     },
     log: (m) => console.warn(`[game] ${m}`),
   });
+  // Sarge's class comes up already picked, on the card and for a quick redeploy.
+  if (course) course.onSuggest = (role) => (controller.roleId = role);
   autopilot.attach(controller);
   // Not while paused, nor on a screen that waits for the player: a phone left there may sleep.
   keepScreenOn(() => {
@@ -2122,11 +2200,11 @@ async function startGame(): Promise<void> {
     if (pauseUi.paused || at === 'title' || at === 'complete') return false;
     return at !== 'respawn' || (!!campaignPilot && !campaignPilot.stopped);
   });
-  // (PHASE24, [D181]) X / the pause card's Step out: leave the live soldier alive.
+  // X / the pause card's Step out: leave the live soldier alive.
   services.commands.stepOut = () => controller.stepOut();
   pauseUi.onDetails = () =>
     showSoldierPerformance(uiRoot, soldierPerformance(controller.performanceFrames()));
-  // (07-b) Tapping the quick-redeploy hint redeploys (the touch death beat's big button).
+  // Tapping the quick-redeploy hint redeploys (the touch death beat's big button).
   quickHint.onTap = () => {
     if (!quickHint.visible) return;
     if (performance.now() - diedAt < settings.getNumber(GAME_SETTING_IDS.quickRedeployGuardMs)) {
@@ -2135,7 +2213,7 @@ async function startGame(): Promise<void> {
     void controller.quickRedeploy();
   };
 
-  // (06-c) Quick redeploy: R / Space on the death beat or the respawn screen. Capture phase, so a
+  // Quick redeploy: R / Space on the death beat or the respawn screen. Capture phase, so a
   // focused button doesn't take the Space first. Held keys (auto-fire on Space) repeat and are
   // ignored, and so is a press right after the death (`flow.quickRedeployGuardMs`).
 
@@ -2144,7 +2222,7 @@ async function startGame(): Promise<void> {
     (e) => {
       if (e.code !== 'KeyR' && e.code !== 'Space') return;
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
-      // (PHASE19) In the respawn view: select the last spawn (again: deploy there).
+      // In the respawn view: select the last spawn (again: deploy there).
       if (inWorld) {
         e.preventDefault();
         e.stopPropagation();
@@ -2161,7 +2239,7 @@ async function startGame(): Promise<void> {
     true,
   );
 
-  // Autosave ([D6], [D20]): the battle-time interval is handled by the controller; these cover
+  // Autosave: the battle-time interval is handled by the controller; these cover
   // the page going away (tab switch, mobile pull-to-refresh, close).
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') controller.saveInProgressNow('hidden');
@@ -2230,7 +2308,7 @@ async function startGame(): Promise<void> {
     },
     kill: () => controller.devKill(),
     /**
-     * (PHASE19) Re-simulates the mission from 0:00 and compares it with the tape (what actually
+     * Re-simulates the mission from 0:00 and compares it with the tape (what actually
      * played): the first tick they disagree and what differs, or null. Run it after a replay
      * looked wrong.
      */
@@ -2268,7 +2346,7 @@ async function startGame(): Promise<void> {
     if (unknown.length) console.warn(`autoplay: unknown lives ${unknown.join(', ')}`);
     autopilot.play(lives);
   }
-  // Stress mode (PHASE05-b): `?stress=100` generates bot lives, then opens the respawn screen.
+  // Stress mode: `?stress=100` generates bot lives, then opens the respawn screen.
   const stress = Math.floor(Number(params.get('stress') ?? 0));
   if (stress > 0) {
     busy.set(true, str('busy.stress', { done: 0, total: stress }));
@@ -2286,7 +2364,7 @@ async function startGame(): Promise<void> {
     await controller.adoptMission(gen.state, gen.snapshots);
     return;
   }
-  // ([D269]) A new go picked in the HQ drops the old one first (only once: a reload carries on).
+  // A new go picked in the HQ drops the old one first (only once: a reload carries on).
   if (fromHub && !training && params.get('new') === '1') {
     await clearMission(store, MISSION.id);
     const u = new URL(window.location.href);
@@ -2295,7 +2373,7 @@ async function startGame(): Promise<void> {
   }
   await controller.boot();
   startHiddenCampaign();
-  // (PHASE12-e) Opened from a shared link: watch it over the title screen ([D79]).
+  // Opened from a shared link: watch it over the title screen.
   const packed = packedFromHash(window.location.hash);
   if (packed) {
     try {
@@ -2307,8 +2385,8 @@ async function startGame(): Promise<void> {
 }
 
 /**
- * (PHASE13-d, PHASE14) Marks this battle's level taken in the campaign and carries its money,
- * survivors, unlocks and battle time over ([D117]–[D119]). Only for the active level: a
+ * Marks this battle's level taken in the campaign and carries its money,
+ * survivors, unlocks and battle time over. Only for the active level: a
  * reload of a won level's results changes nothing.
  */
 function takeCampaignLevel(results: CompleteResults): void {
@@ -2333,7 +2411,7 @@ function safeLocalStorage(): Storage | null {
   }
 }
 
-/** (06-c) "R / Space: redeploy at Road (0:04)". */
+/** "R / Space: redeploy at Road (0:04)". */
 function quickHintText(option: SpawnOption, touch = false): string {
   if (option.kind !== 'new') return touch ? str('touch.redeploy') : str('quick.hintAny');
   const sp = MISSION.spawnPoints.find((p) => p.id === option.spawnPointId);
@@ -2373,7 +2451,7 @@ function isTyping(t: EventTarget | null): boolean {
   );
 }
 
-/** (PHASE17) Another page of the game by `?scene=` (keeps `dev`). */
+/** Another page of the game by `?scene=` (keeps `dev`). */
 function openScene(scene: string): void {
   const url = new URL(window.location.href);
   const dev = url.searchParams.get('dev');
@@ -2384,10 +2462,10 @@ function openScene(scene: string): void {
   window.location.assign(url.toString());
 }
 
-/** (PHASE17) Pause between auto-repeated arena fights. */
+/** Pause between auto-repeated arena fights. */
 const ARENA_REPEAT_MS = 2500;
 
-/** (PHASE17) The dev arena ([D142]): its panel drives the arena scene. */
+/** The dev arena: its panel drives the arena scene. */
 async function startArena(arenaScene: ArenaScene): Promise<void> {
   hud.setVisible(false);
   const { ArenaPanel } = await loadModule(() => import('../ui/arena/arena-panel'));
@@ -2514,7 +2592,7 @@ async function startArena(arenaScene: ArenaScene): Promise<void> {
   if (arenaScene.sys.isActive()) arenaScene.loadFight(panel.config, seed);
 }
 
-/** (PHASE17) A saved run's mission name, without building its map; null if it's unknown. */
+/** A saved run's mission name, without building its map; null if it's unknown. */
 function libraryNameKey(missionId: string): string | null {
   const known = findMap(missionId);
   if (known) return known.nameKey;

@@ -1,5 +1,5 @@
 /**
- * (PHASE13-b) Builds a playable `MapDef` from blocks laid out on a grid: the editor's Play map
+ * Builds a playable `MapDef` from blocks laid out on a grid: the editor's Play map
  * (one block) and generated levels (many) both go through here.
  *
  * Layout: `cols` × `rows` blocks, row 0 at the top (north), over a grass staging strip where
@@ -17,6 +17,7 @@ import type { Vec2 } from '../sim/core/vec';
 import {
   borderWalls,
   type CapturePointDef,
+  type CourseCue,
   type CoverDef,
   type PropPicture,
   type ConcealmentArea,
@@ -24,6 +25,7 @@ import {
   type LadderDef,
   type LeverDef,
   type MapDef,
+  type MapTrigger,
   type ObjectiveDef,
   type MineDef,
   type Rect,
@@ -40,6 +42,7 @@ import {
   MAX_MIST_COATS,
   unitId,
   type BlockDef,
+  type GateRule,
   type BlockItem,
   type CellPoint,
   type CellRect,
@@ -63,7 +66,7 @@ export interface AssembleOptions {
   placed: readonly PlacedBlock[];
   objective: Vec2;
   /**
-   * (PHASE23) Where the player deploys: blocks' entrances ([D171]), in world units. Empty or
+   * Where the player deploys: blocks' entrances, in world units. Empty or
    * missing: three spawns on the grass strip south of the blocks.
    */
   entrances?: readonly { position: Vec2; facing: number; arrival?: SpawnArrival }[];
@@ -92,7 +95,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
 
   const walls: Rect[] = [
     ...borderWalls(width, height, BLOCK_TUNING.borderThickness),
-    // (PHASE13) Rock and wall tiles are solid ([D103]).
+    // Rock and wall tiles are solid.
     ...solidRects(groundRows, cs),
   ];
   const cover: CoverDef[] = [];
@@ -200,7 +203,7 @@ export const INWARD: Readonly<Record<Side, number>> = {
 
 /**
  * Generated maps' layout revision (`MapDef.rev`): saved battles from another revision are
- * dropped, not replayed onto different ground. 1: roofs. 2–3: (PHASE23) entrances, spaced capture points. 5: buildings, and cover kept in campaign levels.
+ * dropped, not replayed onto different ground. 1: roofs. 2–3: entrances, spaced capture points. 5: buildings, and cover kept in campaign levels.
  */
 export const GENERATED_MAP_REV = 6;
 
@@ -225,6 +228,8 @@ export interface Content {
   scenery: { image: ImageKey; rect: Rect }[];
   props: PropPicture[];
   objectives: ObjectiveDef[];
+  triggers: MapTrigger[];
+  cues: CourseCue[];
   stations: NonNullable<MapDef['stations']>;
   npcs: NonNullable<MapDef['npcs']>;
 }
@@ -249,6 +254,8 @@ export function emptyContent(): Content {
     scenery: [],
     props: [],
     objectives: [],
+    triggers: [],
+    cues: [],
     stations: [],
     npcs: [],
   };
@@ -266,6 +273,8 @@ export function extraContent(
   | 'props'
   | 'objectives'
   | 'roofs'
+  | 'triggers'
+  | 'cues'
   | 'stations'
   | 'npcs'
 > {
@@ -277,6 +286,8 @@ export function extraContent(
     ...(acc.scenery.length ? { scenery: acc.scenery } : {}),
     ...(acc.props.length ? { props: acc.props } : {}),
     ...(acc.objectives.length ? { objectives: acc.objectives } : {}),
+    ...(acc.triggers.length ? { triggers: acc.triggers } : {}),
+    ...(acc.cues.length ? { cues: acc.cues } : {}),
     ...(acc.stations.length ? { stations: acc.stations } : {}),
     ...(acc.npcs.length ? { npcs: acc.npcs } : {}),
   };
@@ -324,7 +335,7 @@ export function addBlockContent(
       const r = sid ? items.find((i) => i.kind === 'raised' && i.id === sid) : undefined;
       return r && 'rect' in r ? { fireOverFrom: rect(r.rect) } : {};
     };
-    /** ([D251]) A prop's picture over a wall or a hedge. */
+    /** A prop's picture over a wall or a hedge. */
     const picture = (it: { prop?: PropKey; facing?: number; rect: CellRect }) => {
       if (!it.prop) return;
       const [, , w, h] = it.rect;
@@ -390,6 +401,8 @@ export function addBlockContent(
             position: { x: r.x + r.w / 2, y: r.y + r.h / 2 },
             radius: Math.min(r.w, r.h) / 2,
             ...(it.hp === undefined ? {} : { maxHp: it.hp }),
+            ...(it.bunker ? { bunker: true as const } : {}),
+            ...(it.armor ? { armor: it.armor } : {}),
           });
           break;
         }
@@ -400,7 +413,41 @@ export function addBlockContent(
           break;
         case 'gate':
           gates.push({ id: id(it.id), rect: rect(it.rect), initiallyOpen: !!it.open });
+          if (it.opens?.ids.length)
+            acc.triggers.push(...ruleTriggers(id(it.id), { openGate: id(it.id) }, it.opens, id));
           break;
+        case 'cue': {
+          const {
+            id: _id,
+            priority: _p,
+            group: _g,
+            kind: _k,
+            rect: r,
+            stand,
+            of,
+            until,
+            light,
+            by,
+            who,
+            ...cue
+          } = it;
+          void [_id, _p, _g, _k];
+          // A thing on the map, else a squad.
+          const ref = (x: string) => id(items.some((i) => i.id === x) ? x : `sq-${x}`);
+          const refs = (x: string | string[]) => (typeof x === 'string' ? ref(x) : x.map(ref));
+          acc.cues.push({
+            ...cue,
+            id: id(it.id),
+            rect: rect(r),
+            ...(of ? { of: refs(of) } : {}),
+            ...(until ? { until: refs(until) } : {}),
+            ...(by ? { by: id(by) } : {}),
+            ...(who ? { who: id(who) } : {}),
+            ...(light ? { light: id(light) } : {}),
+            ...(stand ? { stand: pt(stand) } : {}),
+          });
+          break;
+        }
         case 'lever':
           if (items.some((g) => g.id === it.target && g.kind === 'gate')) {
             levers.push({ id: id(it.id), position: pt(it.at), targetId: id(it.target) });
@@ -432,11 +479,42 @@ export function addBlockContent(
       }
     }
     squads.push(...blockSquads(pb.block, items, pb.spawned, pt, id, cs));
+    for (const g of pb.block.groups) {
+      const squad = id(`sq-${g.id}`);
+      if (g.arrives?.ids.length && squads.some((q) => q.id === squad))
+        acc.triggers.push(...ruleTriggers(squad, { reinforce: squad }, g.arrives, id));
+    }
+  }
+}
+
+/** A gate's rule as the map's triggers. */
+function ruleTriggers(
+  what: string,
+  does: Pick<MapTrigger, 'openGate' | 'reinforce'>,
+  rule: GateRule,
+  id: (s: string) => string,
+): MapTrigger[] {
+  const ids = rule.ids.map(id);
+  const base = { ...does, ...(rule.delay ? { delaySeconds: rule.delay } : {}) };
+  switch (rule.when) {
+    case 'targets':
+      return [{ ...base, id: `rule-${what}`, when: { destroyed: ids } }];
+    case 'squads':
+      return [
+        {
+          ...base,
+          id: `rule-${what}`,
+          when: { squadDead: ids.map((_, i) => id(`sq-${rule.ids[i]}`)) },
+        },
+      ];
+    case 'flag':
+      // One flag; with several, any of them opens it.
+      return ids.map((captured, i) => ({ ...base, id: `rule-${what}-${i}`, when: { captured } }));
   }
 }
 
 /**
- * (PHASE13) Each squad with units bought and rally points becomes an enemy squad ([Q54]): every
+ * Each squad with units bought and rally points becomes an enemy squad: every
  * unit starts at a seeded random rally point, fanned out around it so nobody stacks, facing
  * south (toward the attacker).
  */
@@ -450,11 +528,13 @@ function blockSquads(
 ): SquadDef[] {
   const out: SquadDef[] = [];
   for (const g of block.groups) {
-    const rally = items.flatMap((i) => (i.kind === 'rally' && i.group === g.id ? [pt(i.at)] : []));
+    const points = items.flatMap((i) => (i.kind === 'rally' && i.group === g.id ? [i] : []));
+    const rally = points.map((i) => pt(i.at));
     if (rally.length === 0) continue;
     const members = g.units.flatMap((u, i) => {
       if (!spawned.has(unitId(g.id, i))) return [];
-      const at = rally[Math.floor(hash01(id(unitId(g.id, i))) * rally.length)]!;
+      const n = Math.floor(hash01(id(unitId(g.id, i))) * rally.length);
+      const at = rally[n]!;
       // Golden-angle fan around the point.
       const a = i * 2.399963;
       const r = cs * (0.35 + 0.25 * Math.floor(i / 6));
@@ -462,7 +542,7 @@ function blockSquads(
         {
           role: u.role,
           position: { x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r },
-          facing: Math.PI / 2,
+          facing: ((points[n]!.facing ?? 90) * Math.PI) / 180,
         },
       ];
     });
@@ -472,11 +552,27 @@ function blockSquads(
       id: id(`sq-${g.id}`),
       members,
       order: { kind: 'guard' },
-      rally,
+      // Holding their posts, they don't roam between points.
+      ...(g.hold ? { hold: true as const } : { rally }),
+      ...(g.noGrenades ? { noGrenades: true as const } : {}),
+      ...(g.fireZone ? { fireZone: zoneRect(g.fireZone, pt) } : {}),
       ...(hold ? { capturePointId: id(hold.id) } : {}),
+      ...(g.arrives?.ids.length ? { reserve: true as const } : {}),
     });
   }
   return out;
+}
+
+/** A rectangle in cells, by its corners. */
+function zoneRect([x, y, w, h]: CellRect, pt: (p: CellPoint) => Vec2): Rect {
+  const a = pt([x, y]);
+  const b = pt([x + w, y + h]);
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    w: Math.abs(b.x - a.x),
+    h: Math.abs(b.y - a.y),
+  };
 }
 
 export function addPaintedBushes(rects: readonly Rect[], concealment: ConcealmentArea[]): void {
@@ -521,12 +617,12 @@ export function waterRects(rows: readonly string[], cs: number): Rect[] {
   return tileRects(rows, cs, (k) => !GROUND[k].passable && !GROUND[k].solid);
 }
 
-/** (PHASE13) Rocks and wall tiles (solid: block movement and shots, [D103]) → wall rects. */
+/** Rocks and wall tiles (solid: block movement and shots) → wall rects. */
 export function solidRects(rows: readonly string[], cs: number): Rect[] {
   return tileRects(rows, cs, (k) => GROUND[k].solid);
 }
 
-/** (PHASE13-d) Tiles where `want(x, y)` → rects (same merging as the ground). */
+/** Tiles where `want(x, y)` → rects (same merging as the ground). */
 export function maskRects(
   w: number,
   h: number,

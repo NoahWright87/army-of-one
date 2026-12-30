@@ -1,5 +1,5 @@
 /**
- * ([D265]) The few settings a player cares about, as the small settings screen shows them. They're
+ * The few settings a player cares about, as the small settings screen shows them. They're
  * stored in the same settings the dev panel (F2) lists one by one.
  */
 import type { SettingsStore } from '../ui/settings/registry';

@@ -17,7 +17,7 @@ const W = BLOCK_TUNING.world;
 const key = (w: ReturnType<typeof generateWorld>) =>
   JSON.stringify([w.grid.map((r) => r.map((g) => [g.block.id, g.o])), w.levels, w.cut]);
 
-describe('generateWorld ([D101], [D102])', () => {
+describe('generateWorld', () => {
   it('is deterministic per seed', () => {
     const a = generateWorld(OFFICIAL_BLOCKS, { seed: 4 });
     expect(key(generateWorld(OFFICIAL_BLOCKS, { seed: 4 }))).toBe(key(a));
@@ -90,7 +90,7 @@ describe('generateWorld ([D101], [D102])', () => {
     }
   });
 
-  it('no enemy starts near an entry ([D114])', () => {
+  it('no enemy starts near an entry', () => {
     const w = generateWorld(OFFICIAL_BLOCKS, { seed: 7 });
     const r = BLOCK_TUNING.carve.safeEntry * BLOCK_TUNING.cellSize;
     for (const lv of w.levels) {
@@ -108,7 +108,7 @@ describe('generateWorld ([D101], [D102])', () => {
     }
   });
 
-  it('every entry and exit spawn says how reinforcements arrive ([D210])', () => {
+  it('every entry and exit spawn says how reinforcements arrive', () => {
     const w = generateWorld(OFFICIAL_BLOCKS, { seed: 7 });
     const m = worldLevelMap(w, 0, { id: 'x', nameKey: 'x' }).map;
     const ways = m.spawnPoints.filter((sp) => /^(entry|exit-spawn)-/.test(sp.id));
@@ -136,7 +136,7 @@ describe('generateWorld ([D101], [D102])', () => {
   });
 });
 
-describe('connect: cutting a way through ([D102])', () => {
+describe('connect: cutting a way through', () => {
   const block = (id: string, fill: string): BlockDef => ({
     ...newBlock(id),
     ground: newBlock().ground.map(() => fill.repeat(15)),
@@ -214,7 +214,7 @@ describe('growBoard look-ahead and repair', () => {
   }, 20_000); // whole worlds: slower on CI
 });
 
-describe('carving by terrain ([D107]–[D110])', () => {
+describe('carving by terrain', () => {
   const w = generateWorld(OFFICIAL_BLOCKS, { seed: 149211784 });
 
   it('every level can be reached from the start through crossings', () => {
@@ -241,7 +241,7 @@ describe('carving by terrain ([D107]–[D110])', () => {
       const m = worldLevelMap(w, lv.index, { id: 'x', nameKey: 'x' });
       const initial = m.map.spawnPoints.filter((s) => s.kind === 'initial');
       expect(initial.length, `level ${lv.index}`).toBe(m.entries.length);
-      // (PHASE17, [D139]) Exits (or a far-end flag) + the HQ + the key position, plus green
+      // Exits (or a far-end flag) + the HQ + the key position, plus green
       // flags at the entries.
       const cps = m.map.capturePoints ?? [];
       const exitFlags = cps.filter((c) => c.id.startsWith('exit-')).length;
@@ -273,7 +273,7 @@ describe('carving by terrain ([D107]–[D110])', () => {
   });
 });
 
-describe('islands, pockets, exit spawns ([D108], [D111])', () => {
+describe('islands, pockets, exit spawns', () => {
   // The blocks this seed was found with: a bigger pool grows another board.
   const starters = OFFICIAL_BLOCKS.filter((b) => b.id.startsWith('starter-'));
   const w = generateWorld(starters, { seed: 774454002 });
@@ -315,7 +315,7 @@ describe('islands, pockets, exit spawns ([D108], [D111])', () => {
   });
 });
 
-describe('walled bases ([D143], PHASE17)', () => {
+describe('walled bases', () => {
   it('get a way in and are played, as elite levels', () => {
     let checked = 0;
     for (const seed of [42, 2]) {
@@ -333,7 +333,7 @@ describe('walled bases ([D143], PHASE17)', () => {
   });
 });
 
-describe('entrances and capture points (PHASE23, [D171], [D172])', () => {
+describe('entrances and capture points', () => {
   it('ways between levels go through entrances; every level can be reached', () => {
     for (const seed of [1, 2, 3]) {
       const w = generateWorld(OFFICIAL_BLOCKS, { seed });
@@ -350,7 +350,7 @@ describe('entrances and capture points (PHASE23, [D171], [D172])', () => {
     }
   });
 
-  it('levels make you go somewhere: no flag at your feet, the farthest well in ([D174], [D175])', () => {
+  it('levels make you go somewhere: no flag at your feet, the farthest well in', () => {
     const cs = BLOCK_TUNING.cellSize;
     let atFeet = 0;
     let levels = 0;

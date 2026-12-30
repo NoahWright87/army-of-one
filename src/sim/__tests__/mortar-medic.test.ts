@@ -1,4 +1,4 @@
-/** (PHASE24) The Mortar ([D184], [D190]) and the Medic ([D185], [D191]). */
+/** The Mortar and the Medic. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { hashState } from '../core/hash';
@@ -15,7 +15,7 @@ const manual = (aim = 0, extra = {}) => ({
 });
 const setUp = secondsToTicks(T.mortar.setupSeconds) + 2;
 
-describe('Mortar ([D184], [D190])', () => {
+describe('Mortar', () => {
   it('fires its pistol on the move; set up (Z), it lobs a shell over a wall', () => {
     const wall = { x: 400, y: 300, w: 30, h: 400 };
     const w = world(arena({ walls: [wall] }));
@@ -90,7 +90,7 @@ describe('Mortar ([D184], [D190])', () => {
   });
 });
 
-describe('Medic ([D185], [D191])', () => {
+describe('Medic', () => {
   const hurt = (w: ReturnType<typeof world>, id: string, hp: number) => {
     const s = getSoldier(w, id)!;
     s.hp = hp;

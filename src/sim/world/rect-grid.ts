@@ -1,5 +1,5 @@
 /**
- * ([D254]) A grid over things that don't move (walls, cover), so a question about one place only
+ * A grid over things that don't move (walls, cover), so a question about one place only
  * looks at what is near it: a broad sweep over a few squares, then the exact test on what's there.
  *
  * It only ever leaves out what the exact test would have turned down, and keeps the list's order,

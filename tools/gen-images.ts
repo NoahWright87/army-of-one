@@ -348,7 +348,7 @@ export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> =
     r.shape(circle(16, 16, 10), '#3d4436', OUT, 2.5);
     return r.paint(circle(16, 16, 5), '#ff3030');
   },
-  // ([D295]) Bow to the right: grey hull, raised sides, open deck, engine hatch.
+  // Bow to the right: grey hull, raised sides, open deck, engine hatch.
   gunboat: (r) => {
     const hull: [number, number][] = [
       [6, 20],
@@ -371,7 +371,7 @@ export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> =
     for (let x = 60; x < 440; x += 38) r.paint(box(x, 75, 1.2, 44, 0), hex('#3a352a', 0.45));
     return r.shape(box(62, 75, 26, 30, 4), '#454c52', OUT, 3);
   },
-  // ([D271]) Nose to the right: wings, tail, fuselage, invasion stripes.
+  // Nose to the right: wings, tail, fuselage, invasion stripes.
   arrival_glider: (r) => {
     const wood = '#5f6447';
     r.shape(box(178, 190, 26, 184, 14), wood, OUT, 3);
@@ -719,7 +719,7 @@ function signRecipes() {
       r.shape(circle(76, 30, 4), '#4f5a34', OUT, 1.5);
       return r.shape(circle(66, 32, 4), '#4f5a34', OUT, 1.5);
     },
-    // [D256] HQ stations: labelled boxes until the real art arrives.
+    // HQ stations: labelled boxes until the real art arrives.
     campaign_table: (r: Raster) => labelledBox(r, '#6b4a2b', 'Campaign table'),
     mission_table: (r: Raster) => labelledBox(r, '#596068', 'Mission table'),
     projector: (r: Raster) => labelledBox(r, '#2b2f36', 'Projector'),
@@ -739,7 +739,7 @@ function signRecipes() {
       r.paint(box(48, 122, 34, 56, 2), '#3d4628');
       return label(r, 'Truck');
     },
-    // [D257] The game's logo over the HQ board: a plate with the name until the real logo.
+    // The game's logo over the HQ board: a plate with the name until the real logo.
     hq_logo: (r: Raster) => labelledBox(r, '#2a2f22', 'Army of One'),
     hub_banner: (r: Raster) => {
       r.shape(box(256, 64, 248, 56, 4), '#4f5a34', OUT, 3);
@@ -777,7 +777,7 @@ function signRecipes() {
   };
 }
 
-// ---- props ([D251]): a box with its name on it, a pale stripe along its front -----------------
+// ---- props: a box with its name on it, a pale stripe along its front -----------------
 
 const PROP_COLORS: Record<PropDef['where'], string> = {
   house: '#8c6f9c',
@@ -880,7 +880,7 @@ function labelledBox(r: Raster, color: string, text: string): Raster {
   return label(r, text);
 }
 
-/** [D257] An NPC: a circle (a soldier from above) with their job written across. */
+/** An NPC: a circle (a soldier from above) with their job written across. */
 function npcPlaceholder(r: Raster, key: NpcKey): Raster {
   const c = r.w / 2;
   r.shape(circle(c, c, c - 2), '#4f6a8a', OUT, 2);

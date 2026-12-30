@@ -120,13 +120,13 @@ export function initialVehicles(world: World): void {
     for (let k = times.length - 1; k >= 0; k--) {
       placeVehicle(st, lane, info, -times[k]! * info.stepPerTick, world.tuning);
     }
-    // (07-d) The rest of the lane's fixed pool is out on the hidden return loop ([D48]).
+    // The rest of the lane's fixed pool is out on the hidden return loop.
     st.trafficPool![lane] = Math.max(0, lanePoolSize(info) - times.length);
   });
 }
 
 /**
- * (07-d) Cars per lane ([D48]): just enough that, with none destroyed, a car is back on the
+ * Cars per lane: just enough that, with none destroyed, a car is back on the
  * hidden loop for every slot of the old endless schedule (same rhythm as before).
  */
 export function lanePoolSize(info: LaneInfo): number {
@@ -162,7 +162,7 @@ export function stepTraffic(world: World): void {
     v.x += info.dir.x * move;
     v.y += info.dir.y * move;
   }
-  // (07-d) Off the end: onto the hidden return loop ([D48]).
+  // Off the end: onto the hidden return loop.
   const pool = (st.trafficPool ??= lanes.map((info) => lanePoolSize(info)));
   st.vehicles = st.vehicles.filter((v) => {
     if (along(v, lanes[v.lane]!) <= lanes[v.lane]!.length) return true;
@@ -187,9 +187,9 @@ export function stepTraffic(world: World): void {
   });
 
   // Moving vehicles kill on contact.
-  // (PHASE12-b) Vehicles have bigger bodies; the grid query pads by the biggest.
+  // Vehicles have bigger bodies; the grid query pads by the biggest.
   const r = Math.max(world.tuning.soldier.hitboxRadius, world.tuning.drive.tank.bodyRadius);
-  // (05-b) With many soldiers, test only those near each vehicle (ascending index order, so
+  // With many soldiers, test only those near each vehicle (ascending index order, so
   // damage happens in the same order as the full scan).
   const soldiers = st.soldiers;
   let grid: PointGrid | null = null;

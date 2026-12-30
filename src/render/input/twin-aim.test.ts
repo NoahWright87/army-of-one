@@ -35,7 +35,7 @@ describe('twin-stick rules (#79)', () => {
     expect(isTap(0, 100, 60)).toBe(false);
   });
 
-  it('a stick rests where it was left, its home until then, always on screen ([D260])', () => {
+  it('a stick rests where it was left, its home until then, always on screen', () => {
     const phone = { w: 750, h: 342 };
     expect(stickRest('right', null, phone)).toEqual({
       x: 750 - TWIN.home.landscape.aim.x,
@@ -47,7 +47,7 @@ describe('twin-stick rules (#79)', () => {
     expect(edge).toEqual({ x: 750 - TWIN.stickEdgePx, y: 342 - TWIN.stickEdgePx });
   });
 
-  it('throw buttons: left of the stick, apart, with room for a full drag every way ([D261])', () => {
+  it('throw buttons: left of the stick, apart, with room for a full drag every way', () => {
     for (const screen of [
       { w: 750, h: 342 },
       { w: 390, h: 664 },
@@ -74,7 +74,7 @@ describe('twin-stick rules (#79)', () => {
     expect(throwArc(home, 1, { w: 750, h: 342 })[0]!.x).toBeLessThan(home.x - 60);
   });
 
-  it('letting go of a throw: quick tap, throw, or back at the start to cancel ([D261])', () => {
+  it('letting go of a throw: quick tap, throw, or back at the start to cancel', () => {
     expect(throwRelease(0, 100, 3, { x: 2, y: 2 })).toBe('tap');
     expect(throwRelease(0, 900, 60, { x: 0, y: -60 })).toBe('throw');
     expect(throwRelease(0, 100, 60, { x: 0, y: -60 })).toBe('throw'); // a flick

@@ -1,4 +1,4 @@
-/** (PHASE24) The SMG ([D178]), the Shotgunner's trigger ([D179]), throwing on the run ([D180]). */
+/** The SMG, the Shotgunner's trigger, throwing on the run. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { getSoldier } from '../sim';
@@ -7,7 +7,7 @@ import { arena, idle, ofKind, run, soldierAt, walk, world } from './helpers';
 const fireAt = (aim = 0) => ({ ...idle(aim), fire: true });
 const sprintFiring = () => ({ ...walk(1, 0), sprint: true, fire: true });
 
-describe('PHASE24 roles', () => {
+describe('roles', () => {
   it('the SMG fires faster than the rifle, with less reach', () => {
     const shots = (roleId: 'rifleman' | 'smg') => {
       const w = world(arena());

@@ -1,5 +1,5 @@
 /**
- * (06-b) The revealed map ([D29]): which parts of the battlefield the soldiers have seen in the
+ * The revealed map: which parts of the battlefield the soldiers have seen in the
  * current timeline truth, plus what is known to be there. Pure and deterministic; UI only (the
  * sim never reads it). The respawn-screen map and the in-game minimap draw from it.
  *
@@ -7,7 +7,7 @@
  * `alive` spans, positions from its recording, sampled every `sampleTicks`) is a "visited
  * centre"; a cell is revealed if a visited centre lies within `radius` of it (optionally only
  * with line of sight past static walls). Because it follows the truth, a soldier who now dies
- * earlier un-reveals what only its lost tail saw ([D2]).
+ * earlier un-reveals what only its lost tail saw.
  *
  * Incremental: each lane's visited centres are cached under a signature of its alive spans and
  * recording, and the grid keeps per-cell reference counts, so `update` only re-samples lanes
@@ -437,7 +437,7 @@ function poseInSegment(seg: RecordingSegment, t: Tick, out: { x: number; y: numb
   if (t <= first.t) return set(out, first.x, first.y);
   const last = wps[wps.length - 1]!;
   if (t >= last.t) return set(out, last.x, last.y);
-  // Lossless recordings ([E7]) have one waypoint per tick.
+  // Lossless recordings have one waypoint per tick.
   if (wps.length === last.t - first.t + 1) {
     const w = wps[t - first.t]!;
     return set(out, w.x, w.y);
@@ -575,7 +575,7 @@ export function knownThings(
   soldiers: readonly SoldierRecord[],
   lanes: readonly LaneTruth[],
   captures: readonly CaptureTruth[] = [],
-  /** (PHASE24, [D183]) Hidden mines: only ones that went off are known between lives. */
+  /** Hidden mines: only ones that went off are known between lives. */
   hiddenMines: boolean = DEFAULT_TUNING.mine.hidden,
 ): RevealedMap {
   const destroyed = destroyedRefs(lanes);
@@ -647,7 +647,7 @@ export function knownThings(
 
   const objectives: KnownObjective[] = [];
   for (const o of map.objectives ?? []) {
-    if (o.target) continue; // (PHASE18) practice targets aren't objectives
+    if (o.target) continue; // practice targets aren't objectives
     objectives.push({
       kind: 'destroy',
       id: o.id,
@@ -702,7 +702,7 @@ export function knownThings(
 
 /**
  * Entities destroyed in the current truth: the earliest kill / hazardDestroyed / objective
- * marker naming them. Lane markers are already cut to what still happens ([D2]).
+ * marker naming them. Lane markers are already cut to what still happens.
  */
 export function destroyedRefs(lanes: readonly LaneTruth[]): Map<string, Destroyed> {
   const out = new Map<string, Destroyed>();

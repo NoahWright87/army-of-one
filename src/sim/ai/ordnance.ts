@@ -1,5 +1,5 @@
 /**
- * ([D303]) What a grenade or a rocket is worth: the damage it can be expected to do to every foe it
+ * What a grenade or a rocket is worth: the damage it can be expected to do to every foe it
  * knows of, less the harm to our own, by the game's own rules for where it goes off and what
  * shelters whom. So a grenade is for foes behind cover, and a rocket for those beside something it
  * goes off against (a wall, a doorway, the inside of a room) without being named.

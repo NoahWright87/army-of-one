@@ -1,12 +1,12 @@
 /**
- * (PHASE13-d) One level of the world map as a playable map ([D107]–[D110]).
+ * One level of the world map as a playable map.
  *
  * - The map is the level's bounding box (plus a little margin): the ground around it is drawn,
  *   but walkable ground that isn't this level is out of bounds (`map.bounds`).
  * - **Entries** are crossings from ground you hold (the start edge, or levels taken): each one is
  *   a spawn point open from the start, named for its side ("South entry").
  * - **Exits** are crossings to ground you don't hold: each is a flag objective, and the level is
- *   won when every one is ours ([D108]). The HQ level's HQ is an objective too. A level with no
+ *   won when every one is ours. The HQ level's HQ is an objective too. A level with no
  *   exits gets one objective at its far end.
  * - The budget is spent block by block (clipped to the level), more further from the entries.
  *
@@ -67,7 +67,7 @@ export function clipBlock(
 ): BlockDef | null {
   const n = BLOCK_CELLS;
   const block = grid[br]![bc]!.placed;
-  // Board coords: a big block's slice may hang a thing over the next slot (PHASE22).
+  // Board coords: a big block's slice may hang a thing over the next slot.
   const H = Math.floor(owner.length / w);
   const mine = (x: number, y: number, of = owner) => {
     const gx = Math.min(w - 1, Math.max(0, bc * n + Math.floor(x)));
@@ -96,7 +96,7 @@ export function clipBlock(
   return { ...block, items, groups };
 }
 
-/** One id prefix per block: all slices of a big block share theirs (PHASE22). */
+/** One id prefix per block: all slices of a big block share theirs. */
 function prefixAt(grid: readonly (readonly GrownCell[])[], br: number, bc: number): string {
   const big = grid[br]?.[bc]?.big;
   return big ? `b${big.r}x${big.c}-` : `b${br}x${bc}-`;
@@ -146,7 +146,7 @@ export function worldLevelMap(
   const pad = BLOCK_TUNING.carve.mapMargin;
   const { x: x0, y: y0 } = worldLevelOrigin(lv);
   const x1 = Math.min(W, lv.box.x + lv.box.w + pad);
-  // A level on the start edge gets a strip of ground beyond the board to run in across ([D112]).
+  // A level on the start edge gets a strip of ground beyond the board to run in across.
   const onStart = world.crossings.some((c) => c.a === -1 && c.b === index);
   const y1 = Math.min(H, lv.box.y + lv.box.h + pad) + (onStart ? pad : 0);
   const w = x1 - x0;
@@ -166,7 +166,7 @@ export function worldLevelMap(
   const entries = touching.filter((c) => other(c) === -1 || held.has(other(c)));
   const exits = touching.filter((c) => other(c) >= 0 && !held.has(other(c)));
 
-  // Ground, solid and water tiles. Neighbouring ground near the level is walkable ([D113]),
+  // Ground, solid and water tiles. Neighbouring ground near the level is walkable,
   // with a haze; beyond the margin is the edge of the map.
   // Beyond the board (the start's strip): the bottom row's ground carries on.
   const rows = Array.from({ length: y1 - y0 }, (_, k) =>
@@ -221,7 +221,7 @@ export function worldLevelMap(
         }
       }
       caps.push(blockTotalCost(clipped));
-      // (PHASE16) Blocks holding an exit get more of the budget: exits are guarded ([D136]).
+      // Blocks holding an exit get more of the budget: exits are guarded.
       const guarded = exits.some((c) => {
         const [ty, tx] = ourTile(c);
         return Math.floor(ty / n) === br && Math.floor(tx / n) === bc;
@@ -256,7 +256,7 @@ export function worldLevelMap(
     spent += res.spent;
     addBlockContent({ ...p.pb, spawned: res.spawned }, p.ox, p.oy, content);
   });
-  // (PHASE23) Blocks' capture points stay, all needed to win ([D172]), except the few the
+  // Blocks' capture points stay, all needed to win, except the few the
   // world left out so there isn't one in every block (with their forward spawns and holds).
   {
     const kept = new Set(world.captures.map(([y, x]) => `${y},${x}`));
@@ -300,7 +300,7 @@ export function worldLevelMap(
     return { x: p.x + (ox - tx) * by * cs, y: p.y + (oy - ty) * by * cs };
   };
   /**
-   * ([D249]) A place to stand near `p`: a way in can run right along a building's wall or a
+   * A place to stand near `p`: a way in can run right along a building's wall or a
    * river, and a step inward from it would land in it. The nearest clear spot of this level's
    * ground within a few tiles, or `p` itself.
    */
@@ -353,7 +353,7 @@ export function worldLevelMap(
     return ty > oy ? 'south' : ty < oy ? 'north' : tx > ox ? 'east' : 'west';
   };
   /**
-   * (PHASE25, [D210]) The arrival settings of the block entrance a crossing goes through (the
+   * The arrival settings of the block entrance a crossing goes through (the
    * nearest within reach on either side), in this level's units. None: a parachute drop.
    */
   const reach = BLOCK_TUNING.carve.entranceReach + 1;
@@ -417,7 +417,7 @@ export function worldLevelMap(
       });
     }
   }
-  // Each exit taken is a place to spawn ([D108]): just inside it, facing on.
+  // Each exit taken is a place to spawn: just inside it, facing on.
   flags.forEach((f, k) => {
     content.capturePoints.push({
       id: `exit-${k}`,
@@ -437,11 +437,11 @@ export function worldLevelMap(
       facing: Math.atan2(ty - oy, tx - ox),
       kind: 'capture',
       capturePointId: `exit-${k}`,
-      // (PHASE25) A captured exit takes its entrance's way in, coming from behind (our side).
+      // A captured exit takes its entrance's way in, coming from behind (our side).
       arrival: (({ path: _p, ...rest }) => (void _p, rest))(entranceArrival(c)),
     });
   });
-  // (PHASE17) Entries you hold start as green flags ([D139]): yours, but enemies can retake them.
+  // Entries you hold start as green flags: yours, but enemies can retake them.
   entries.forEach((c, k) => {
     content.capturePoints.push({
       id: `entry-${k}`,
@@ -451,10 +451,10 @@ export function worldLevelMap(
       initialStage: 'ours',
     });
   });
-  // (PHASE23) No automatic key position: the blocks' own capture points are the places to
-  // take besides the exits ([D172]).
+  // No automatic key position: the blocks' own capture points are the places to
+  // take besides the exits.
 
-  // (PHASE16) The nearest squad to each exit holds (and retakes) it ([D136]).
+  // The nearest squad to each exit holds (and retakes) it.
   exits.forEach((_, k) => {
     const at = content.capturePoints.find((c) => c.id === `exit-${k}`)?.position;
     if (!at) return;
@@ -467,7 +467,7 @@ export function worldLevelMap(
     }
     if (best) best.q.capturePointId = `exit-${k}`;
   });
-  // Bridged islands' outposts in this level: optional, a spawn and income once taken ([D111]).
+  // Bridged islands' outposts in this level: optional, a spawn and income once taken.
   world.outposts.forEach(([y, x], k) => {
     if (owner[y * W + x] !== index) return;
     const at = centre(y, x);
@@ -485,7 +485,7 @@ export function worldLevelMap(
       capturePointId: `outpost-${k}`,
     });
   });
-  // (PHASE16) Capture points at natural ingress points along the way ([D130]).
+  // Capture points at natural ingress points along the way.
   const tc = BLOCK_TUNING.carve;
   const ingress = !tc.extraCapturePoints
     ? []
@@ -579,7 +579,7 @@ export function worldLevelMap(
     spawnPoints: content.spawnPoints,
     capturePoints: content.capturePoints,
     squads: content.squads,
-    // (PHASE17) Take every objective, or kill every enemy soldier ([D139]).
+    // Take every objective, or kill every enemy soldier.
     winByKillAll: true,
   };
   repairCaptureArrivals(map);
@@ -609,7 +609,7 @@ function hqObjective(world: GeneratedWorld): Vec2 | null {
 
 /**
  * A block (its top-left at board tile `oy`, `ox`) without enemies, turrets or mines within
- * `carve.safeEntry` tiles of an entry ([D114]): you don't spawn on top of them. Squads left with
+ * `carve.safeEntry` tiles of an entry: you don't spawn on top of them. Squads left with
  * no rally point go.
  */
 function keepClear(

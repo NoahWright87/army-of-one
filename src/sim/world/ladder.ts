@@ -34,6 +34,8 @@ export function climbLadder(
   solids: readonly Rect[],
   tuning: Tuning,
   ladders: readonly LadderDef[],
+  /** Slide over to a ladder that's a little to the side (people; the AI walks where it means to). */
+  assist = false,
 ): Vec2 | undefined {
   const active = s.ladderClimb;
   const radius = tuning.soldier.wallRadius;
@@ -45,7 +47,12 @@ export function climbLadder(
     const to = ascending ? top : bottom;
     const length = distance(from, to);
     if (length === 0 || (!active && distance(s, from) > tuning.ladder.reach)) continue;
-    const push = (dir.x * (to.x - from.x) + dir.y * (to.y - from.y)) / length;
+    const along = (dir.x * (to.x - from.x) + dir.y * (to.y - from.y)) / length;
+    // Holding on, any way that's more or less up (or down) will do.
+    const push =
+      active && assist && Math.abs(along) >= tuning.ladder.assist.minPush
+        ? Math.sign(along) * Math.hypot(dir.x, dir.y)
+        : along;
     if (!active) {
       if (push <= 0) continue;
       const offset = { x: from.x - s.x, y: from.y - s.y };
@@ -73,7 +80,57 @@ export function climbLadder(
     };
   }
   delete s.ladderClimb;
-  return undefined;
+  return assist ? slideToLadder(s, dir, walk, solids, tuning, ladders) : undefined;
+}
+
+/**
+ * Walking into what a ladder goes over, but not quite in front of the ladder: a sideways step
+ * toward it, instead of none. Undefined when nothing is in the way, the ladder is too far off, or
+ * you're heading away from it.
+ */
+function slideToLadder(
+  s: Vec2,
+  dir: Vec2,
+  walk: number,
+  solids: readonly Rect[],
+  tuning: Tuning,
+  ladders: readonly LadderDef[],
+): Vec2 | undefined {
+  const { reach, minPush, probe } = tuning.ladder.assist;
+  const radius = tuning.soldier.wallRadius;
+  let best: { off: number; next: Vec2 } | undefined;
+  for (const { bottom, top } of ladders) {
+    const up = distance(s, bottom) <= distance(s, top);
+    const [from, to] = up ? [bottom, top] : [top, bottom];
+    const length = distance(from, to);
+    if (length === 0 || distance(s, from) > reach + probe) continue;
+    const u = { x: (to.x - from.x) / length, y: (to.y - from.y) / length };
+    const offset = { x: from.x - s.x, y: from.y - s.y };
+    const ahead = offset.x * u.x + offset.y * u.y;
+    const side = { x: offset.x - ahead * u.x, y: offset.y - ahead * u.y };
+    const off = Math.hypot(side.x, side.y);
+    if (off > reach || (best && off >= best.off)) continue;
+    if (dir.x * u.x + dir.y * u.y < minPush) continue;
+    // Heading away from it: only if you're all but on it already.
+    if (off > reach / 2 && dir.x * side.x + dir.y * side.y < -minPush * off) continue;
+    // Is something in the way, just ahead?
+    const on = moveCircle(s, { x: u.x * probe, y: u.y * probe }, radius, solids);
+    if ((on.x - s.x) * u.x + (on.y - s.y) * u.y > probe - POSITION_QUANTUM) continue;
+    // Can you walk to it from here? (Not when it starts up on the other side of that wall.)
+    const beside = moveCircle(s, side, radius, solids);
+    const start = moveCircle(
+      beside,
+      { x: from.x - beside.x, y: from.y - beside.y },
+      radius,
+      solids,
+    );
+    if (distance(start, from) > POSITION_QUANTUM) continue;
+    // Beside it first, then back or forth to where it starts.
+    const step = clampLength(off > POSITION_QUANTUM ? side : offset, walk);
+    const next = moveCircle(s, step, radius, solids);
+    if (distance(next, s) > POSITION_QUANTUM / 2) best = { off, next };
+  }
+  return best?.next;
 }
 
 function fractionOnLadder(p: Vec2, { bottom, top }: LadderDef): number | undefined {

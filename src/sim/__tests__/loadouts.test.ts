@@ -1,4 +1,4 @@
-/** (PHASE27) What loadouts do in a fight: stats, magazines ([D231]), gear, echoes. */
+/** What loadouts do in a fight: stats, magazines, gear, echoes. */
 import { describe, expect, it } from 'vitest';
 import {
   kitId,
@@ -71,7 +71,7 @@ describe('stats', () => {
   });
 });
 
-describe('magazines ([D231])', () => {
+describe('magazines', () => {
   const rifle = T.magazine.guns.rifle;
   const emptyIn = rifle.rounds * secondsToTicks(T.rifle.cooldownSeconds) + 5;
 
@@ -91,7 +91,7 @@ describe('magazines ([D231])', () => {
     }
   });
 
-  it('the reload button tops up; a pause does too for the AI, not a player ([D260]); a bandolier is quicker', () => {
+  it('the reload button tops up; a pause does too for the AI, not a player; a bandolier is quicker', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 200, y: 500 }, { roleId: kit('infantry') });
     run(w, 1, { [id]: fire() });
@@ -164,7 +164,7 @@ describe('gear', () => {
     expect(ofKind(more, 'grenadeThrown')).toHaveLength(1);
   });
 
-  it('throwing and shooting are one or the other ([D261])', () => {
+  it('throwing and shooting are one or the other', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 200, y: 500 }, { roleId: kit('infantry', { gear: ['frag'] }) });
     const shots = (n: number, extra = {}) =>
@@ -211,7 +211,7 @@ describe('gear', () => {
   });
 });
 
-describe('echoes ([D228])', () => {
+describe('echoes', () => {
   /** One life of moving, shooting through a reload, and throwing. */
   function live(role: KitId, soldiers: ReturnType<typeof addSegment> = []) {
     const a = new Attempt({

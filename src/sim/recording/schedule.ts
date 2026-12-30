@@ -1,5 +1,5 @@
 /**
- * A soldier's recorded schedule ([E1]): all of its segments flattened into one sorted list of
+ * A soldier's recorded schedule: all of its segments flattened into one sorted list of
  * waypoints, plus its actions indexed by tick. Derived from a `SoldierRecord`, immutable, never
  * part of world state (snapshots don't need it: it's rebuilt from the records).
  */
@@ -18,16 +18,16 @@ export interface Schedule {
   readonly id: string;
   readonly ordinal: number;
   readonly spawnPointId: string;
-  /** (07-c) The soldier's role ([D36]). */
+  /** The soldier's role. */
   readonly roleId?: RoleId;
-  /** (PHASE25) How they arrived ([D211]). */
+  /** How they arrived. */
   readonly arrival?: ArrivalTicket;
   /** First recorded tick: the soldier's first pose (spawn pose for a new soldier). */
   readonly spawnTick: Tick;
-  /** Last recorded tick (inclusive). After it, an alive echo turns static ([D4]). */
+  /** Last recorded tick (inclusive). After it, an alive echo turns static. */
   readonly endTick: Tick;
   readonly waypoints: readonly Waypoint[];
-  /** True when there's exactly one waypoint per tick (the lossless case, [E7]): O(1) lookup. */
+  /** True when there's exactly one waypoint per tick (the lossless case): O(1) lookup. */
   readonly perTick: boolean;
   readonly actionsByTick: ReadonlyMap<Tick, readonly RecordedAction[]>;
 }
@@ -86,7 +86,7 @@ export function buildSchedule(rec: SoldierRecord): Schedule {
 
 /**
  * Where the schedule says the soldier is at tick t (clamped to the recorded extent). Between
- * sparse waypoints (PHASE06-a thinning) it interpolates linearly and re-quantizes.
+ * sparse waypoints it interpolates linearly and re-quantizes.
  */
 export function poseAt(s: Schedule, t: Tick): Waypoint {
   const wps = s.waypoints;

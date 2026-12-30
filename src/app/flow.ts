@@ -1,5 +1,5 @@
 /**
- * The game-flow state machine (PHASE04). Pure: no DOM, no timers, no sim. The GameController
+ * The game-flow state machine. Pure: no DOM, no timers, no sim. The GameController
  * (game.ts) feeds it events and reacts to the state it lands in.
  *
  *   boot ─▶ title (New mission / Continue)
@@ -11,7 +11,7 @@
  *           preparing (snapshot + headless FF)      │
  *              │                                    │
  *              ▼                                    │
- *           leadIn (5 s countdown, [D5]/[D25]) ─────┤ historyShifted ([D23]): straight back,
+ *           leadIn (5 s countdown) ─────┤ historyShifted: straight back,
  *              │ control starts                     │ with a notice
  *              ▼                                    │
  *           live ── live soldier dies ─▶ deathBeat ─┘
@@ -19,9 +19,9 @@
  *              ▼
  *           deathBeat(complete) ─▶ complete ─ playAgain ─▶ respawn
  *
- * Reload mid-life ([D6]): boot ─ recover ─▶ preparing (the resume lead-in), no respawn screen.
+ * Reload mid-life: boot ─ recover ─▶ preparing (the resume lead-in), no respawn screen.
  *
- * (06-c, [D28] "jump straight into what the game is")
+ * (jump straight into what the game is)
  *  - A brand-new mission skips the empty respawn screen: title ─ newMission ─▶ respawn ─ deploy
  *    happen back to back and the screen is never drawn (`freshMissionOption`).
  *  - Quick redeploy (R / Space): from the death beat straight to preparing, skipping the rest of
@@ -43,7 +43,7 @@ export type FlowState =
 
 export type FlowEvent =
   | { type: 'loaded'; hasSave: boolean }
-  /** Boot found a life in progress: go straight into its resume ([D6]). */
+  /** Boot found a life in progress: go straight into its resume. */
   | { type: 'recover'; option: SpawnOption }
   | { type: 'newMission' }
   | { type: 'continue'; completed: boolean }
@@ -84,7 +84,7 @@ export function transition(s: FlowState, e: FlowEvent): FlowState {
       break;
     case 'preparing':
       if (e.type === 'prepared') return { kind: 'leadIn', option: s.option };
-      // The deploy's own fast-forward ended it: history shifted ([D23]), or an echo finished
+      // The deploy's own fast-forward ended it: history shifted, or an echo finished
       // the mission before the countdown.
       if (e.type === 'attemptEnded') return endOf(e.reason);
       break;
@@ -96,7 +96,7 @@ export function transition(s: FlowState, e: FlowEvent): FlowState {
       if (e.type === 'attemptEnded') return endOf(e.reason);
       break;
     case 'deathBeat':
-      // (06-c) Quick redeploy cuts the beat short and skips the respawn screen.
+      // Quick redeploy cuts the beat short and skips the respawn screen.
       if (e.type === 'deploy' && s.next === 'respawn') {
         return { kind: 'preparing', option: e.option, recovery: false };
       }
@@ -111,7 +111,7 @@ export function transition(s: FlowState, e: FlowEvent): FlowState {
   throw new FlowError(`Flow: '${e.type}' is not valid in state '${s.kind}'`);
 }
 
-/** (PHASE24) Stepping out ends a life like a death does, without the soldier dying ([D181]). */
+/** Stepping out ends a life like a death does, without the soldier dying. */
 function endOf(reason: 'death' | 'missionComplete' | 'historyShifted' | 'stepOut'): FlowState {
   if (reason === 'historyShifted') return { kind: 'respawn', notice: 'historyShifted' };
   return { kind: 'deathBeat', next: reason === 'missionComplete' ? 'complete' : 'respawn' };
@@ -122,14 +122,14 @@ export function inBattle(s: FlowState): boolean {
   return s.kind === 'leadIn' || s.kind === 'live' || s.kind === 'deathBeat';
 }
 
-/** (06-c) States where the quick-redeploy key (R / Space) works. */
+/** States where the quick-redeploy key (R / Space) works. */
 export function canQuickRedeploy(s: FlowState): boolean {
   return s.kind === 'respawn' || (s.kind === 'deathBeat' && s.next === 'respawn');
 }
 
 /**
- * (06-c) The option a quick redeploy uses: a new soldier at the last-used spawn point's next
- * slot ([D7]). If that point isn't offered any more (a lost capture point, [D26]), the first new
+ * The option a quick redeploy uses: a new soldier at the last-used spawn point's next
+ * slot. If that point isn't offered any more (a lost capture point), the first new
  * soldier option; if there is none, the first option of any kind.
  */
 export function quickRedeployOption(
@@ -146,7 +146,7 @@ export function quickRedeployOption(
 }
 
 /**
- * (06-c) A brand-new mission (no soldiers yet) has nothing to choose on the respawn screen but the
+ * A brand-new mission (no soldiers yet) has nothing to choose on the respawn screen but the
  * spawn point: with `skip` on, deploy the default option (the first offered) straight away.
  * Returns the option to deploy, or null to show the respawn screen as usual.
  */

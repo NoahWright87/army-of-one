@@ -16,7 +16,7 @@ export interface MineEntity {
   state: MineMode;
   /** Ticks until detonation while armed. */
   fuseTicks: number;
-  /** (PHASE24, [D183]) An Engineer has seen it: shown to the whole team from now on. */
+  /** An Engineer has seen it: shown to the whole team from now on. */
   spotted?: boolean;
 }
 
@@ -43,7 +43,7 @@ export function stepMines(world: World): void {
   const defs = world.map.mines ?? [];
   const trigger2 = mt.triggerRadius * mt.triggerRadius;
   const soldiers = world.state.soldiers;
-  // (05-b) Spatial hash of soldiers (eligibility is re-checked at query time, since a blast
+  // Spatial hash of soldiers (eligibility is re-checked at query time, since a blast
   // earlier in this loop may kill some). `some` is order-independent: same answer as a scan.
   let grid: PointGrid | null = null;
   const useGrid = simPerf.soldierGrid && soldiers.length > 24;
@@ -63,7 +63,7 @@ export function stepMines(world: World): void {
         .query(pos.x - r, pos.y - r, pos.x + r, pos.y + r)
         .some((k) => isOurEligible(soldiers[k]!) && distanceSq(soldiers[k]!, pos) <= trigger2);
     } else {
-      // (07-d) Enemy soldiers know where their mines are: only ours set them off.
+      // Enemy soldiers know where their mines are: only ours set them off.
       near = soldiers.some((s) => isOurEligible(s) && distanceSq(s, pos) <= trigger2);
     }
     if (near) {
@@ -73,7 +73,7 @@ export function stepMines(world: World): void {
 }
 
 /**
- * (PHASE24, [D183]) Our Engineers spot the hidden mines they can see, within
+ * Our Engineers spot the hidden mines they can see, within
  * `engineer.mineSightRange` × `ai.sightRange`, with nothing solid in between. Once spotted, a
  * mine stays shown to the whole team.
  */
@@ -103,7 +103,7 @@ export function spotMines(world: World): void {
 }
 
 /**
- * (PHASE24, [D183]) Is this mine hidden from our side right now? Hidden mines are not drawn and
+ * Is this mine hidden from our side right now? Hidden mines are not drawn and
  * not aimed at: not spotted by an Engineer, still idle, and none of ours within `warnRadius`.
  */
 export function mineHidden(world: World, i: number): boolean {

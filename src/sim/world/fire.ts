@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D222]–[D226]) Fire. Heat (0..`fire.maxHeat`) on a sparse grid of small cells:
+ * Fire. Heat (0..`fire.maxHeat`) on a sparse grid of small cells:
  *
  * - It adds up: every source pours heat in, up to the maximum.
  * - It dies down, slowly on what burns well (dry ground, grass), fast on what doesn't (road,
@@ -166,7 +166,7 @@ export function cellAt(world: World, p: Vec2): number {
   return col < 0 || row < 0 || col >= g.cols || row >= g.rows ? -1 : row * g.cols + col;
 }
 
-/** (PHASE26) How well the place at `p` burns, 0..1; -1 where fire can't be. */
+/** How well the place at `p` burns, 0..1; -1 where fire can't be. */
 export function flammabilityAt(world: World, p: Vec2): number {
   const i = cellAt(world, p);
   if (i < 0) return -1;
@@ -251,7 +251,7 @@ export function pourFire(
   }
 }
 
-/** Ordinary explosions leave a few small flames, mostly where something burns ([D224]). */
+/** Ordinary explosions leave a few small flames, mostly where something burns. */
 export function blastFire(
   world: World,
   kind: keyof World['tuning']['fire']['blast'],
@@ -302,7 +302,7 @@ export function stepFire(world: World): void {
   if (st.tick % every === 0) hurt(world, every / 60);
 }
 
-/** (PHASE26, [D223]) Tanks put out the fire they roll over. */
+/** Tanks put out the fire they roll over. */
 function stampOut(world: World): void {
   const fire = world.state.fire;
   if (!fire) return;
@@ -491,7 +491,7 @@ function hurt(world: World, dt: number): void {
   });
   (map.objectives ?? []).forEach((d, i) =>
     scorch(d.position, objectiveRadius(d, tuning), true, (a, by) =>
-      damageObjective(world, i, a, by),
+      damageObjective(world, i, a, by, 'fire'),
     ),
   );
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
@@ -507,7 +507,7 @@ function enemys(world: World, by: string | undefined): boolean {
   return !!s && teamOf(s) === 'enemy';
 }
 
-/** (PHASE26) Which way out of (or round) the fire near `s`, or null when there's none close. */
+/** Which way out of (or round) the fire near `s`, or null when there's none close. */
 export function fireNear(
   world: World,
   s: Vec2,

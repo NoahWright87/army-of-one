@@ -1,5 +1,5 @@
 /**
- * (PHASE20, [D160]; laid out again in [D260]) The bottom row's corners.
+ * The bottom row's corners.
  *
  * - Left, your soldier: a small silhouette in its stance, filled to your health (green, orange,
  *   red) with the number on it, and its rank and name underneath. Not a button: the stance is the
@@ -263,7 +263,7 @@ export class LoadoutHud {
     this.otherBtn.hidden = !v.canSwap;
     if (swapped) this.tradePlaces();
     this.base.style.color = v.swapping !== undefined ? SWAP : READY;
-    // (PHASE27) A reload wipes the same way, from top to bottom; it outlasts the gun's cooldown.
+    // A reload wipes the same way, from top to bottom; it outlasts the gun's cooldown.
     const busy = v.reloading !== undefined ? 1 - v.reloading : v.cooldown;
     this.fill.style.visibility = busy === undefined ? 'hidden' : 'visible';
     if (busy !== undefined) {
@@ -286,7 +286,7 @@ export class LoadoutHud {
     this.weaponBadge.hidden = !(v.canSwap && auto);
   }
 
-  /** ([D260]) A swap: each silhouette grows or shrinks over from the other's spot. */
+  /** A swap: each silhouette grows or shrinks over from the other's spot. */
   private tradePlaces(): void {
     const a = this.wp.getBoundingClientRect();
     const b = this.otherWp.getBoundingClientRect();

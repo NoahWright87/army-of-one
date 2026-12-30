@@ -1,5 +1,5 @@
 /**
- * (07-e) Sprint ([D49]) and the AI's moving-target penalty ([D50]).
+ * Sprint and the AI's moving-target penalty.
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
@@ -11,7 +11,7 @@ import { arena, CLASSIC_TUNING, idle, ofKind, run, soldierAt, world } from './he
 const T = DEFAULT_TUNING;
 const sprintRight = { move: { x: 1, y: 0 }, aim: 0, fire: false, interact: false, sprint: true };
 
-describe('sprint ([D49])', () => {
+describe('sprint', () => {
   it('is faster than walking by sprintMultiplier', () => {
     const w = world(arena());
     const a = soldierAt(w, { x: 100, y: 300 });
@@ -70,7 +70,7 @@ describe('sprint ([D49])', () => {
   });
 });
 
-describe('AI vs moving targets ([D50])', () => {
+describe('AI vs moving targets', () => {
   /** Share of an enemy rifleman's shots that hit a target moving at `move` (0 = still). */
   function hitRate(move: number, sprint: boolean): number {
     const w = createWorld(
@@ -85,7 +85,7 @@ describe('AI vs moving targets ([D50])', () => {
       }),
       {
         ...T,
-        // Only the moving-target error: no range error, bursts or sight limit (PHASE16).
+        // Only the moving-target error: no range error, bursts or sight limit.
         ai: {
           ...T.ai,
           aimError: 0,

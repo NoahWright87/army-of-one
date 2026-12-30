@@ -1,6 +1,6 @@
 /**
- * PHASE05-a end to end (headless): capture the Forward Post on mission-03 "Breach" (this ran on
- * the removed mission-02, [D31]), see it as a forward spawn, deploy there with the lead-in, win
+ * End to end (headless): capture the Forward Post on mission-03 "Breach" (this ran on
+ * the removed mission-02), see it as a forward spawn, deploy there with the lead-in, win
  * from it; lose it causally and win it back.
  */
 import { describe, expect, it } from 'vitest';
@@ -48,7 +48,7 @@ describe('mission-03: forward spawn loop', () => {
 
     await h.play('breach-win');
     const run = h.runs[1]!;
-    expect(run.countdownAtStart).toBe(LEAD_IN); // lead-in reused ([D25])
+    expect(run.countdownAtStart).toBe(LEAD_IN); // lead-in reused
     expect(run.run.attempt.tick).toBe(ours.tick - LEAD_IN);
     await h.settle();
     expect(h.game.flow.kind).toBe('complete');

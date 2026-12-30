@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nearestInReach } from './interact-hint';
 
-describe('the switch the hint is for ([D262])', () => {
+describe('the switch the hint is for', () => {
   const at = (id: string, x: number) => ({ id, x, y: 0 });
   it('is the nearest in reach, ties by id like the sim', () => {
     const me = { x: 0, y: 0 };

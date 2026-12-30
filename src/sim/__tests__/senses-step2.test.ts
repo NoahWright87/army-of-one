@@ -1,5 +1,5 @@
 /**
- * (PHASE21, step 2) Hearing and heat: gunfire, blasts and cries raise the heat of soldiers in
+ * (step 2) Hearing and heat: gunfire, blasts and cries raise the heat of soldiers in
  * earshot (more when louder and closer), heat fades, and enough of it wakes a sleeper, sends an
  * idle soldier to look, or alarms a squad. A lone far-off shot does nothing; a firefight does.
  */

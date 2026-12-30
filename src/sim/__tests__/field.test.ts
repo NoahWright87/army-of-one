@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D202]) The heat map: each team's danger and opportunity, written by the battle and
+ * The heat map: each team's danger and opportunity, written by the battle and
  * fading by a share per second. Walls stop a soldier's danger, bullets leave danger by their
  * damage, spotters tell the team, it is the same run after run, and wounded soldiers fall back.
  */
@@ -30,7 +30,7 @@ const squad: SquadDef = {
 
 const T = { ai: { tactics: { enabled: true } } };
 
-describe('heat map ([D202])', () => {
+describe('heat map', () => {
   it('an enemy soldier makes danger where it could hit, none behind a wall', () => {
     const map = arena({ walls: [{ x: 380, y: 440, w: 240, h: 40 }], squads: [squad] });
     const w = world(map, T);
@@ -199,7 +199,7 @@ describe('heat map ([D202])', () => {
     expect(off.enemy).toBe(on.enemy);
   });
 
-  it('cover multiplies opportunity facing a foe by how much it stops ([D208]): sandbags more than a fence', () => {
+  it('cover multiplies opportunity facing a foe by how much it stops: sandbags more than a fence', () => {
     const opp = (material: 'sandbags' | 'fence', per: number, at = { x: 500, y: 660 }) => {
       const cover = [{ id: 'c', rect: { x: 400, y: 600, w: 200, h: 24 }, material }];
       const w = world(arena({ squads: [squad], cover }), {
@@ -249,7 +249,7 @@ describe('heat map ([D202])', () => {
     expect(dangerAt(pf, cellIndex(pf, pr))).toBeGreaterThan(0);
   });
 
-  it('concealment multiplies danger and opportunity by how hidden a soldier there would be ([D208])', () => {
+  it('concealment multiplies danger and opportunity by how hidden a soldier there would be', () => {
     const bush = { id: 'b', kind: 'bush' as const, rect: { x: 200, y: 200, w: 200, h: 200 } };
     const read = (
       field: object,

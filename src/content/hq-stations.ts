@@ -1,5 +1,5 @@
 /**
- * [D256] HQ stations: the furniture you use in the HQ areas (the campaign table, the mission
+ * HQ stations: the furniture you use in the HQ areas (the campaign table, the mission
  * table, the projector, the records and stats desks, the lab's terminal, the truck). They are a
  * map piece (`kind: 'station'` in the editor's Props tab), so the areas' maps are laid out by hand.
  * Each one you walk up to opens like a sign; the app fills in its text and buttons.
@@ -84,7 +84,7 @@ export const STATIONS: readonly StationDef[] = [
     labelKey: 'station.tools',
     tiles: [2, 1],
   },
-  // [D258] Mission Command.
+  // Mission Command.
   {
     id: 'flag',
     image: 'flag_stand',
@@ -95,7 +95,7 @@ export const STATIONS: readonly StationDef[] = [
   { id: 'comms', image: 'comms_desk', sign: 'comms', labelKey: 'station.comms', tiles: [1, 3] },
   // The orders board: what the truck is taking you to, and the room (written on it, not opened).
   { id: 'banner', image: 'hub_banner', sign: null, labelKey: 'station.banner', tiles: [7, 1.5] },
-  // [D259] R&D: one obvious station per tool.
+  // R&D: one obvious station per tool.
   {
     id: 'editor',
     image: 'editor_table',

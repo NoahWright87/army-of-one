@@ -1,6 +1,6 @@
 import bakedProps from '../src/content/baked-props.json';
 /**
- * `npm run gen:placeholders` also writes `docs/art/PROPS.md` ([D251]): the shopping list of props
+ * `npm run gen:placeholders` also writes `docs/art/PROPS.md`: the shopping list of props
  * to find in asset packs, from `src/content/props.ts`.
  */
 import { PROPS, PROP_KEYS, propImage, propPixels, type PropDef } from '../src/content/props';

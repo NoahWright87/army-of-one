@@ -1,5 +1,5 @@
 /**
- * Alarm flares ([D294]): a guard fires one over whoever it spotted. For a few seconds it lights the
+ * Alarm flares: a guard fires one over whoever it spotted. For a few seconds it lights the
  * ground under it, so both sides see who is out there, and every enemy in earshot is awake. What else
  * it sets off is up to the map (`MapTrigger.when.flare`). Plain data and integer ticks.
  */

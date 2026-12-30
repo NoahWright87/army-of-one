@@ -21,7 +21,7 @@ function look(map: Partial<MapDef>, change?: (w: ReturnType<typeof world>) => vo
   };
 }
 
-describe('sight ([D219])', () => {
+describe('sight', () => {
   it('is clear in a 50° cone, dim to 90° and 20% further, and all round close by', () => {
     const v = world(arena()).tuning.vision;
     const at = (deg: number, d: number) => {
@@ -52,9 +52,27 @@ describe('sight ([D219])', () => {
     expect(smoky.body(500, 500)).toBeNull();
     expect(smoky.ground(500, 500)).toBe(false);
   });
+
+  it('shows the first bush in a line, and hides what is past it', () => {
+    const bush = (id: string, x: number) => ({
+      id,
+      kind: 'bush' as const,
+      rect: { x, y: 440, w: 60, h: 120 },
+    });
+    const s = look({ concealment: [bush('b1', 400), bush('b2', 480)] });
+    expect(s.ground(390, 500)).toBe(true);
+    for (const x of [405, 430, 455]) expect(s.ground(x, 500)).toBe(true); // the first
+    for (const x of [470, 490, 530, 570]) expect(s.ground(x, 500)).toBe(false);
+    // Seeing the leaves isn't seeing who's in them.
+    const hider = look({ concealment: [bush('b1', 400)] }, (w) => {
+      soldierAt(w, { x: 430, y: 500 }, { team: 'enemy' } as never);
+    });
+    const e = getView(hider.w).soldiers.find((q) => q.x === 430)!;
+    expect(e.visibility).toBeLessThan(0.5);
+  });
 });
 
-describe('enemies look along a cone too ([D220])', () => {
+describe('enemies look along a cone too', () => {
   /** A guard at (700, 500); you walk up on it from the west. */
   function approach(facing: number, map: Partial<MapDef> = {}, vision = {}) {
     const w = world(
@@ -112,7 +130,7 @@ describe('enemies look along a cone too ([D220])', () => {
     expect(getSoldier(w, 'E1')!.facing).toBeCloseTo(2, 2);
   });
 
-  it('turns round fast, but not at once, and only shoots once it is round ([D221])', () => {
+  it('turns round fast, but not at once, and only shoots once it is round', () => {
     const { w, me } = approach(0);
     const foe = () => getSoldier(w, 'E1')!;
     const s = getSoldier(w, me)!;

@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D193]) How much of a blast reaches a soldier: it falls off from the centre to the
+ * How much of a blast reaches a soldier: it falls off from the centre to the
  * edge (`tuning.blast.edgeShare` at the edge), each cover piece in the way absorbs its block share
  * (sandbags 50 %, ...), and a wall or rock in the way stops it. Vehicles take the full blast (their
  * armor does the work).
@@ -32,7 +32,7 @@ export function blastSoldiers(
   hit: (s: SoldierState, amount: number) => void,
   /** Share at the edge (default `tuning.blast.edgeShare`; a mine is lethal to its edge). */
   edgeShare?: number,
-  /** The cover piece it went off against ([D301]). */
+  /** The cover piece it went off against. */
   hitCover?: string,
 ): void {
   for (const s of world.state.soldiers) {
@@ -67,7 +67,7 @@ export function blastReach(
   if (s.drive) return { share: 1, sheltered: false };
   const edge = edgeShare ?? world.tuning.blast.edgeShare;
   let share = 1 - (1 - edge) * (radius > 0 ? d / radius : 0);
-  // ([D295]) Behind a gunboat's side.
+  // Behind a gunboat's side.
   if (s.deck) share *= 1 - hullShelter(world, s, c);
   if (d < 1) return { share, sheltered: false };
   const dir = { x: dx / d, y: dy / d };
@@ -76,7 +76,7 @@ export function blastReach(
   }
   let sheltered = false;
   for (const piece of coverGrid(standingCover(world)).along(c, dir, d)) {
-    // ([D301]) What a rocket goes off against doesn't shelter whoever is behind it, unless it stops
+    // What a rocket goes off against doesn't shelter whoever is behind it, unless it stops
     // nearly everything (a bunker's slit, a tree).
     if (piece.id === hitCover && piece.bullet < world.tuning.blast.hitCoverBelow) continue;
     if (crossesRect(c, dx, dy, piece.rect)) {

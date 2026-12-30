@@ -99,7 +99,7 @@ export function createRoleCard(): RoleCardEl {
   const price = el('span', 'p');
   head.append(name, price);
   const blurb = el('div', 'blurb');
-  // (PHASE27) What a class carries.
+  // What a class carries.
   const kit = el('div', 'kit');
   // The five bars (and what each means) are tucked away until asked for: the card stays short.
   const toggle = el('button', 'rs-more', str('role.card.stats'));

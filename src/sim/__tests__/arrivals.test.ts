@@ -1,5 +1,5 @@
 /**
- * (PHASE25, [D211]–[D214]) Arrivals through the real attempt runner: two soldiers landing on
+ * Arrivals through the real attempt runner: two soldiers landing on
  * the river mouth's beach share a boat, get off one after the other at their own spots, and the
  * first one's recording replays where it landed.
  */
@@ -49,7 +49,7 @@ function life(records: SoldierRecord[], id: string) {
   return { plan, landed, others, records: addSegment(records, live, seg) };
 }
 
-describe('arrivals in a battle ([D211])', () => {
+describe('arrivals in a battle', () => {
   it('two soldiers share the first boat and land apart; echoes land where they did', () => {
     expect(beach).toBeDefined();
     const a = life([], 'S1');

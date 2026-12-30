@@ -1,6 +1,6 @@
 /**
  * A chain of short scripted "bot" lives on mission-03 "Breach", cycling through its three initial
- * spawn points with [D7] entry clocks, each attempt starting from the nearest snapshot before its
+ * spawn points with entry clocks, each attempt starting from the nearest snapshot before its
  * 5 s lead-in. Used by the 20-attempt test and `npm run sim -- --scenario chain`.
  */
 import { M3, MISSION_03 } from '../../content/maps/mission-03';
@@ -32,7 +32,7 @@ export function runBotChain(tuning: Tuning, attempts = 20): BotChain {
     const point = INITIAL[i % INITIAL.length]!;
     const n = counts[point.id] ?? 0;
     counts[point.id] = n + 1;
-    const entryTick = n * secondsToTicks(2); // [D7]
+    const entryTick = n * secondsToTicks(2);
     const p = point.position;
     const life = playLife({
       map: MISSION_03,
@@ -58,7 +58,7 @@ export function runBotChain(tuning: Tuning, attempts = 20): BotChain {
 
 /**
  * `n` soldiers, each recorded alone (no echoes, so it's quick), marching long routes across the
- * bottom of the map (below the first turret line) with [D7] entry clocks: a busy battlefield
+ * bottom of the map (below the first turret line) with entry clocks: a busy battlefield
  * for benchmarking echo playback.
  */
 export function recordMarchers(tuning: Tuning, n = 20): SoldierRecord[] {

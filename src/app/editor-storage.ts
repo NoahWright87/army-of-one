@@ -1,5 +1,5 @@
 /**
- * (PHASE13-a/b) Where the block editor keeps its work, and how the game gets maps from it.
+ * Where the block editor keeps its work, and how the game gets maps from it.
  *
  * - The library ("My blocks & scenarios"): the player's saved blocks and scenarios, in
  *   localStorage. Official blocks
@@ -28,18 +28,18 @@ import { SCENARIO_PREVIEW_ID } from './scenario-route';
 export const EDITOR_PREVIEW_ID = 'editor-preview';
 const LIBRARY_KEY = 'army-of-one.editor.library.v1';
 const PLAY_BUDGET_KEY = 'army-of-one.editor.playBudget';
-/** (13-a) The single autosaved block, before the library existed: migrated once. */
+/** The single autosaved block, before the library existed: migrated once. */
 const OLD_BLOCK_KEY = 'army-of-one.editor.block.v1';
 
 export interface Library {
-  /** (13-a/b) Which block was open, before drafts existed: only read, to migrate. */
+  /** Which block was open, before drafts existed: only read, to migrate. */
   current?: string;
   /** The player's saved blocks ("My blocks"). */
   blocks: BlockDef[];
 }
 
 /**
- * (PHASE13) The block open in the editor: a draft, kept apart from the library until it's
+ * The block open in the editor: a draft, kept apart from the library until it's
  * saved. `source` says where it came from: a fresh block, an official one (opened as is, never
  * copied until saved), or one of yours (`id` = its library id).
  */
@@ -167,7 +167,7 @@ export function blockPool(includeMine: boolean): BlockDef[] {
   return includeMine ? generationPool() : [...OFFICIAL_BLOCKS];
 }
 
-/** (PHASE13-c) A world map from a block pool (cached per seed and pool). */
+/** A world map from a block pool (cached per seed and pool). */
 const worlds = new Map<string, GeneratedWorld>();
 export function worldFor(seed: number, includeMine = false): GeneratedWorld {
   const key = `${seed}:${includeMine}`;
@@ -188,7 +188,7 @@ export function generatedMap(
 ): MapDef | null {
   const wid = parseWorldMissionId(id);
   if (wid) {
-    // (PHASE14) A campaign passes its own world (made from the blocks it keeps, [D126]).
+    // A campaign passes its own world (made from the blocks it keeps).
     const w =
       opts.world && opts.world.seed === wid.seed
         ? opts.world
@@ -225,7 +225,7 @@ export function isRuntimeMission(id: string): boolean {
 }
 
 /**
- * (PHASE13-d) The mission id for playing one level of a world: with the neighbours held (for a
+ * The mission id for playing one level of a world: with the neighbours held (for a
  * campaign). Maps are never turned to fit the screen.
  */
 export function worldLevelMissionId(
@@ -248,10 +248,10 @@ export function worldLevelMissionId(
   });
 }
 
-/** (2026-12, [D209]) The arena's stored setup (`startArena` in main.ts). */
+/** The arena's stored setup (`startArena` in main.ts). */
 export const ARENA_SETUP_KEY = 'army-of-one.arena.v1';
 
-/** (2026-12, [D209]) Makes `doc` the arena's map in its stored setup (the rest kept). */
+/** Makes `doc` the arena's map in its stored setup (the rest kept). */
 export function writeArenaMap(doc: BlockDef): void {
   const s = storage();
   if (!s) return;

@@ -1,13 +1,13 @@
 /**
- * (PHASE12-e) The saved-replays list on the title screen ([D79]): the last few finished runs per
+ * The saved-replays list on the title screen: the last few finished runs per
  * mission, kept as packed links (`share.ts`) in localStorage. Missions in progress aren't stored
  * here: they're the missions' own saves, listed alongside.
  */
 export const LIBRARY_KEY = 'aoo:replays:v1';
 /** Finished runs kept per mission. */
 export const KEEP_PER_MISSION = 3;
-/** (PHASE17) Finished runs kept in all: a campaign adds one per level won. */
-export const KEEP_TOTAL = 3; // (PHASE19, owner 2026-11-21) a few in total is plenty
+/** Finished runs kept in all: a campaign adds one per level won. */
+export const KEEP_TOTAL = 3; // a few in total is plenty
 /** Safety cap on the whole list (localStorage is small). */
 export const MAX_LIBRARY_CHARS = 1_500_000;
 

@@ -1,5 +1,5 @@
 /**
- * [D258] HQ chatter: who says what as the general walks past. Pure: the area page feeds it where
+ * HQ chatter: who says what as the general walks past. Pure: the area page feeds it where
  * everyone is and draws what it returns. Lines are `npcsay.<context>.<n>` in strings.ts; a
  * speaker's contexts run from specific (a trooper's ghillie suit) to general (any trooper), and
  * it cycles through all of their lines so you rarely hear the same one twice in a row.

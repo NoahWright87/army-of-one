@@ -35,7 +35,7 @@ const lane = (id: string, end: LaneTruth['end']): LaneTruth => ({
   markers: [],
 });
 
-describe('levelResult (PHASE14)', () => {
+describe('levelResult', () => {
   it('counts money, losses, survivors (O’s too) and reserves used up to the win', () => {
     const win = 100 * S;
     const mission: MissionState = {

@@ -1,8 +1,8 @@
 /**
- * (PHASE13-b) Rotating and flipping blocks ([D82]): 8 orientations. Orientation `o` is
+ * Rotating and flipping blocks: 8 orientations. Orientation `o` is
  * `rot + 4 * flip`: first mirror left↔right if `flip`, then turn `rot` quarter turns clockwise.
- * Edges are just the turned tiles ([D101]), so nothing else needs turning. (PHASE22) Blocks may
- * be any width × height: an odd number of quarter turns swaps them ([D165]).
+ * Edges are just the turned tiles, so nothing else needs turning. Blocks may
+ * be any width × height: an odd number of quarter turns swaps them.
  */
 import { BLOCK_CELLS } from '../content/ground';
 import { isRectItem, type BlockDef, type BlockItem, type CellPoint, type CellRect } from './block';
@@ -66,6 +66,13 @@ export function orientBlock(block: BlockDef, o: Orientation): BlockDef {
       };
       return { ...it, rect, bottom: end(it.bottom), top: end(it.top) };
     }
+    if (it.kind === 'cue') {
+      return {
+        ...it,
+        rect: orientRect_(it.rect),
+        ...(it.stand ? { stand: orientPoint_(it.stand) } : {}),
+      };
+    }
     if (isRectItem(it)) {
       const turned = { ...it, rect: orientRect_(it.rect) };
       return 'facing' in turned && turned.facing !== undefined
@@ -73,8 +80,8 @@ export function orientBlock(block: BlockDef, o: Orientation): BlockDef {
         : turned;
     }
     const at = orientPoint_(it.at);
-    if (it.kind === 'entrance' && it.arrival?.line) {
-      // (PHASE25) The entry line turns with the block.
+    if ((it.kind === 'entrance' || it.kind === 'spawn') && it.arrival?.line) {
+      // The entry line turns with the block.
       return { ...it, at, arrival: { ...it.arrival, line: it.arrival.line.map(orientPoint_) } };
     }
     return 'facing' in it && it.facing !== undefined

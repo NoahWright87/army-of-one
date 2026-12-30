@@ -1,4 +1,4 @@
-/** ([D256]) A squad's `fireZone`: ground its machine guns keep under fire. */
+/** A squad's `fireZone`: ground its machine guns keep under fire. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { meters } from '../../content/units';
@@ -8,7 +8,7 @@ import { createWorld, spawnSoldier, step } from '../sim';
 import type { MapDef } from '../world/map';
 
 const ZONE = { x: 0, y: 800, w: 2000, h: 1600 };
-const map = (role: RoleId): MapDef => ({
+const map = (role: RoleId, facing = Math.PI / 2): MapDef => ({
   id: 'zone',
   nameKey: 'map.breach.name',
   width: 2000,
@@ -21,7 +21,7 @@ const map = (role: RoleId): MapDef => ({
   squads: [
     {
       id: 'guns',
-      members: [{ role, position: { x: 1000, y: 400 }, facing: Math.PI / 2 }],
+      members: [{ role, position: { x: 1000, y: 400 }, facing }],
       order: { kind: 'guard' },
       hold: true,
       fireZone: ZONE,
@@ -60,7 +60,7 @@ describe('fire zones', () => {
     expect(watch('gunner', far).hash).toBe(seen.hash);
   });
 
-  it('a heavy one shoots at whoever it sees, and sprays round where it lost them ([D300])', () => {
+  it('a heavy one shoots at whoever it sees, and sprays round where it lost them', () => {
     const m = map('gunner');
     m.squads![0]!.heavyGuns = true;
     m.walls = [{ x: 200, y: 1600, w: 500, h: 40 }];
@@ -87,7 +87,7 @@ describe('fire zones', () => {
     expect(Math.max(...lost)).toBeLessThan(0.2); // still round the old spot
   });
 
-  it('mortars do not shell at random: someone on their side has to see you ([D300])', () => {
+  it('mortars do not shell at random: someone on their side has to see you', () => {
     expect(watch('mortar', far).fired).toBe(0);
     const spotted = (spotter: boolean) => {
       const m = map('mortar');
@@ -110,6 +110,15 @@ describe('fire zones', () => {
     };
     expect(spotted(false)).toBe(0);
     expect(spotted(true)).toBeGreaterThan(0);
+  });
+
+  it('a machine gun placed looking away covers it all the same', () => {
+    const w = createWorld(map('gunner', -Math.PI / 2), T);
+    spawnSoldier(w, 'a', { position: far });
+    let fired = 0;
+    for (let t = 0; t < 600; t++)
+      for (const e of step(w, new Map())) if (e.kind === 'shotFired') fired++;
+    expect(fired).toBeGreaterThanOrEqual(2);
   });
 
   it('nobody there: silence', () => {

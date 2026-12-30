@@ -6,13 +6,66 @@ import { propArtLayout } from '../../render/cover-art';
 import { EditorModel } from './editor-model';
 
 describe('EditorModel', () => {
-  it('paints any tile, edges included ([D101]: edges are just tiles)', () => {
+  it('paints any tile, edges included (edges are just tiles)', () => {
     const m = new EditorModel(newBlock());
     m.paintKind = 'D';
     expect(m.paint(7, 7)).toBe(true);
     expect(m.block.ground[7]![7]).toBe('D');
     expect(m.paint(7, 0)).toBe(true);
     expect(m.paint(7, 0)).toBe(false); // already dirt
+  });
+
+  it('painting over a bush or trench piece replaces it; other pieces stay', () => {
+    const doc = newBlock();
+    const m = new EditorModel({
+      ...doc,
+      items: [
+        { id: 'b', kind: 'bush', rect: [3.2, 3, 2.6, 2], priority: 0 },
+        { id: 'w', kind: 'wall', rect: [3, 3, 3, 0.5], priority: 0 },
+      ],
+    });
+    m.select('b');
+    m.paintKind = 'G';
+    m.paint(8, 8);
+    expect(m.item('b')).toBeDefined();
+    // The ground there may already be grass: the bush goes all the same.
+    expect(m.paint(4, 3)).toBe(true);
+    expect(m.item('b')).toBeUndefined();
+    expect(m.item('w')).toBeDefined();
+    expect(m.selected).toBeNull();
+    m.undo();
+    expect(m.item('b')).toBeDefined();
+  });
+
+  it('duplicates the selected thing with its settings, in a row, then wherever there is room', () => {
+    const m = new EditorModel({
+      ...newBlock(),
+      items: [
+        { id: 't-near', kind: 'target', rect: [11, 14, 1, 1], priority: 0, hp: 75, bunker: true },
+        {
+          id: 'c',
+          kind: 'cue',
+          rect: [1, 1, 2, 2],
+          on: 'enter',
+          say: [],
+          stand: [4, 4],
+          priority: 0,
+        },
+      ],
+    });
+    expect(m.duplicateSelected()).toBeNull();
+    m.select('t-near');
+    const made = [1, 2, 3, 4].map(() => m.duplicateSelected()!);
+    expect(made.map((i) => i.id)).toEqual(['t-near-2', 't-near-3', 't-near-4', 't-near-5']);
+    // Three to the east edge, then (the south edge being right there) back past the first.
+    expect(made.map((i) => 'rect' in i && i.rect[0])).toEqual([12, 13, 14, 10]);
+    for (const i of made) expect(i).toMatchObject({ kind: 'target', hp: 75, bunker: true });
+    expect(m.selected).toBe('t-near-5');
+    m.undo();
+    expect(m.item('t-near-5')).toBeUndefined();
+    m.select('c');
+    expect(m.duplicateSelected()).toMatchObject({ rect: [3, 1, 2, 2], stand: [6, 4] });
+    expect(m.item('c')).toMatchObject({ rect: [1, 1, 2, 2], stand: [4, 4] });
   });
 
   it('an edge preset paints that side, read clockwise', () => {

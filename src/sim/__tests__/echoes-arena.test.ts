@@ -1,5 +1,5 @@
 /**
- * PHASE03-a echo behaviour in small arenas: detours, interruption, never early, crowds, static
+ * Echo behaviour in small arenas: detours, interruption, never early, crowds, static
  * figures vs. turrets, action tolerance, plus the 20-attempt chain benchmark on mission-03.
  */
 import { describe, expect, it } from 'vitest';
@@ -250,7 +250,7 @@ describe('crowd', () => {
         { kind: 'wait', ticks: 240 },
       ],
       onTick: (a) => {
-        if (a.tick === secondsToTicks(9)) for (const id of knocked) soldier(a.world, id).x -= 20; // past the snap limit (PHASE19)
+        if (a.tick === secondsToTicks(9)) for (const id of knocked) soldier(a.world, id).x -= 20; // past the snap limit
         for (const id of knocked) if (a.echoes.echo(id)!.mode === 'offSchedule') wasOff.add(id);
       },
     });
@@ -315,7 +315,7 @@ describe('static figures, actions', () => {
       steps: shoot,
     });
     const shots = first.liveSegment!.actions.filter((x) => x.kind === 'shot');
-    // (07-c) Held fire blooms with recoil ([D39]), so a few shots may miss.
+    // Held fire blooms with recoil, so a few shots may miss.
     expect(shots.length).toBeGreaterThanOrEqual(T.turret.maxHp / T.rifle.damage);
     // Replay with the echo shoved 30 units away right before its 3rd shot: that one is skipped.
     const third = shots[2]!;
@@ -427,7 +427,7 @@ describe('replaying lever presses (tuning.echo.replayInteract)', () => {
     expect(run('restoreState')).toBe(true);
   });
 
-  it('[D74] doors are open-only by default: a replayed open never closes', () => {
+  it('doors are open-only by default: a replayed open never closes', () => {
     expect(T.echo.replayInteract).toBe('restoreState');
   });
 });

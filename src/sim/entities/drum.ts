@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D226]) Oil drums: cover that explodes when it's destroyed, whatever destroyed it
+ * Oil drums: cover that explodes when it's destroyed, whatever destroyed it
  * (fire, bullets, a blast). A short fuse, so drums standing together go up one after another.
  */
 import type { Tick } from '../core/time';
@@ -66,7 +66,7 @@ function explode(world: World, d: LitDrum): void {
   if (scatterCorpses(world, d, dt.blastRadius, damage)) blast.crater = true;
   blastCover(world, d, dt.blastRadius, dt.hazardDamage, 'drum', by);
   blastBoats(world, d, dt.blastRadius, damage, by, 'drum');
-  damageHazards(world, d, dt.blastRadius, dt.hazardDamage, by);
+  damageHazards(world, d, dt.blastRadius, dt.hazardDamage, by, 'drum');
   if (charge) return;
   pourFire(world, d, { radius: dt.poolRadius, heat: dt.poolHeat, edgeShare: 0.4 }, by);
 }

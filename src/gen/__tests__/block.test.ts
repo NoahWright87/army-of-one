@@ -55,7 +55,7 @@ describe('validateBlock', () => {
     expect(keys(fort())).toEqual([]);
   });
 
-  it('(PHASE23) entrances sit on open ground at the edge; all-water blocks need none', () => {
+  it('entrances sit on open ground at the edge; all-water blocks need none', () => {
     const b = newBlock();
     b.items.push({ id: 'e', kind: 'entrance', priority: 0, at: [7.5, 7.5] });
     expect(keys(b)).toContain('editor.problem.entranceInside');
@@ -67,7 +67,7 @@ describe('validateBlock', () => {
     expect(keys(lake)).toEqual([]);
   });
 
-  it('flags placed walls on the edge tiles (edges are paint only, [D101])', () => {
+  it('flags placed walls on the edge tiles (edges are paint only)', () => {
     const b = newBlock();
     b.items.push({ id: 'w', kind: 'wall', priority: 0, rect: [3, 0, 2, 0.5] });
     expect(keys(b)).toContain('editor.problem.blocksEdge');
@@ -177,7 +177,7 @@ describe('blockToPreviewMap', () => {
     const map = blockToPreviewMap(fort(), opts);
     const cs = BLOCK_TUNING.cellSize;
     expect(() => validateMap(map)).not.toThrow();
-    // (PHASE23) You deploy at the block's entrance, facing in ([D171]).
+    // You deploy at the block's entrance, facing in.
     expect(map.spawnPoints.filter((s) => s.kind === 'initial')).toEqual([
       expect.objectContaining({ position: { x: 7.5 * cs, y: 14.5 * cs }, facing: -Math.PI / 2 }),
     ]);
@@ -193,7 +193,7 @@ describe('blockToPreviewMap', () => {
     expect(map.ground?.rows).toHaveLength(BLOCK_CELLS + 3);
   });
 
-  it('wall and rock tiles become solid walls ([D103])', () => {
+  it('wall and rock tiles become solid walls', () => {
     const b = newBlock();
     b.ground[5] = 'GGGXXXGGGKKKGGG';
     const map = blockToPreviewMap(b, opts);
@@ -232,7 +232,7 @@ describe('waterRects', () => {
   });
 });
 
-describe('(PHASE23) many blocks in one file', () => {
+describe('many blocks in one file', () => {
   it('Export all reads back; a list or one block reads too; bad entries are counted', () => {
     const a = newBlock('a', 'A');
     const b = { ...fort(), id: 'b' };

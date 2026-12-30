@@ -1,5 +1,5 @@
 /**
- * (PHASE12-a) Sniper, Shield, Shotgunner and Bazooka ([D59]–[D62]).
+ * Sniper, Shield, Shotgunner and Bazooka.
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
@@ -20,7 +20,7 @@ const bags: CoverDef = {
   material: 'sandbags',
 };
 
-describe('Sniper ([D59])', () => {
+describe('Sniper', () => {
   it('on auto: fires a pistol on the move, sets up the rifle by standing still, lets go moving', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 100, y: 500 }, { roleId: 'sniper' });
@@ -28,7 +28,7 @@ describe('Sniper ([D59])', () => {
     expect(moving.length).toBeGreaterThan(0);
     expect(moving.every((e) => e.weapon === 'pistol')).toBe(true);
     // Standing still: no cover needed.
-    // (PHASE20) Settling, then the swap, take a moment: no firing meanwhile ([D160]).
+    // Settling, then the swap, take a moment: no firing meanwhile.
     run(w, mountTicksNeeded(T, 'sniper') + secondsToTicks(T.stance.swapSeconds) + 2, {
       [id]: idle(),
     });
@@ -37,7 +37,7 @@ describe('Sniper ([D59])', () => {
     expect(gunOf(s, T)).toBe('sniper');
     const shots = ofKind(run(w, 1, { [id]: fire() }), 'shotFired');
     expect(shots[0]!.weapon).toBe('sniper');
-    // (PHASE20) On auto, moving lets go: back to the pistol ([D160]).
+    // On auto, moving lets go: back to the pistol.
     run(w, 2, { [id]: walk(0, 1) });
     expect(getSoldier(w, id)!.stance).toBeUndefined();
     expect(gunOf(getSoldier(w, id)!, T)).toBe('pistol');
@@ -92,7 +92,7 @@ describe('Sniper ([D59])', () => {
   });
 });
 
-describe('Shield ([D60], armor [D70])', () => {
+describe('Shield (armor)', () => {
   it('blocks 80% of a rifle hit from the 135° it faces, none from the side or behind', () => {
     const w = world(arena());
     const id = soldierAt(w, { x: 500, y: 500 }, { roleId: 'shield' });
@@ -107,7 +107,7 @@ describe('Shield ([D60], armor [D70])', () => {
     expect(hit({ x: 700, y: 650 })).toBeCloseTo(2); // 36.9°: inside ±67.5°
     expect(hit({ x: 500, y: 700 })).toBeCloseTo(10); // 90°: the side
     expect(hit({ x: 300, y: 500 })).toBeCloseTo(10);
-    // A sniper pierces 5 %; a grenade blast right next to it 50 % ([D71]); shrapnel 0 %.
+    // A sniper pierces 5 %; a grenade blast right next to it 50 %; shrapnel 0 %.
     expect(hit({ x: 700, y: 500 }, 'sniper')).toBeCloseTo(2.5);
     expect(hit({ x: 540, y: 500 }, 'grenade')).toBeCloseTo(7);
   });
@@ -120,7 +120,7 @@ describe('Shield ([D60], armor [D70])', () => {
   });
 });
 
-describe('Shotgunner ([D61])', () => {
+describe('Shotgunner', () => {
   it('fires a fan of pellets, each its own shot, deterministically', () => {
     const pellets = () => {
       const w = world(arena());
@@ -138,7 +138,7 @@ describe('Shotgunner ([D61])', () => {
     const at = (x: number) => {
       const w = world(
         arena({ turrets: [{ id: 't1', position: { x, y: 500 }, facing: Math.PI }] }),
-        // Hitscan (PHASE17): the damage lands this tick, at the distance fired.
+        // Hitscan: the damage lands this tick, at the distance fired.
         { turret: { range: 1 }, shotgun: { pelletSpread: 0 }, bullets: { enabled: false } },
       );
       const id = soldierAt(w, { x: 100, y: 500 }, { roleId: 'shotgun' });
@@ -151,7 +151,7 @@ describe('Shotgunner ([D61])', () => {
     expect(at(100 + T.shotgun.range + 60)).toBe(0); // out of range
     const w = world(arena());
     const id = soldierAt(w, { x: 500, y: 500 }, { roleId: 'shotgun' });
-    expect(getSoldier(w, id)!.hp).toBe(180); // [D179]: was 150
+    expect(getSoldier(w, id)!.hp).toBe(180); // was 150
   });
 
   it('an echo replays every recorded pellet', () => {
@@ -185,12 +185,12 @@ describe('Shotgunner ([D61])', () => {
   });
 });
 
-describe('Bazooka ([D62])', () => {
+describe('Bazooka', () => {
   const rocketMap = (extra: Partial<MapDef> = {}) =>
     arena({ turrets: [{ id: 't1', position: { x: 600, y: 500 }, facing: Math.PI }], ...extra });
 
-  it('launches the moment fire is pressed, then reloads ([D159])', () => {
-    // No embers (PHASE26): just what the rocket itself does.
+  it('launches the moment fire is pressed, then reloads', () => {
+    // No embers: just what the rocket itself does.
     const w = world(rocketMap(), { turret: { range: 1 }, fire: { enabled: false } });
     const id = soldierAt(w, { x: 100, y: 500 }, { roleId: 'bazooka' });
     expect(ofKind(run(w, 1, { [id]: fire() }), 'rocketLaunched')).toHaveLength(1);

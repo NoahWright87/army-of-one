@@ -5,8 +5,7 @@ vehicle is a **collectible wargame miniature standing on a gold or silver displa
 directly above, as if the whole battle were a model war-room table. Pieces slide around, they do not
 walk, so there is **no animation art**: one still image per layer.
 
-Product-owner rulings behind this are [A116]–[A126] in `docs/DECISIONS.md`. Where this folder and
-DECISIONS.md disagree, DECISIONS.md wins. Ask before inventing anything not written here.
+These are the owner's rulings. Ask before inventing anything not written here.
 
 ---
 
@@ -46,7 +45,7 @@ etc., and renders **rotation sheets** and **swarm sheets** you must look at befo
 
 ---
 
-## Updated owner direction ([A124]–[A125])
+## Updated owner direction
 
 Bases now support the feet and are mostly hidden by overhanging bodies. The renderer scales
 infantry bases to 0.70× and figures to 1.6× the original display scale. Bases vanish on death;
@@ -85,7 +84,7 @@ shapes, thick dark outlines and strong value contrast. Fine detail will be invis
 `assets/miniatures/_review/` (git-ignored; do not commit them).
 
 **Do not** edit `src/`, `assets/placeholder/`, or the asset manifest (`src/content/assets.ts`). Hooking
-the art into the game is a separate phase ([todos/PHASE16-miniatures.md](../../todos/PHASE16-miniatures.md)).
+the art into the game is a separate phase.
 The only code files you may touch are the art tools (`tools/miniatures-*.ts`, `tools/check-miniatures.ts`)
 if the checker has a bug, and you must say so.
 
@@ -100,7 +99,7 @@ if the checker has a bug, and you must say so.
    Run `npm run check:art -- --priority 1 --sheets`, fix errors, then **look at every sheet**.
 4. ⛔ **CHECKPOINT: stop and show the owner the pilot** (the rotation sheet and both swarm sheets). Do
    not start tier 2 until the owner has said the style is right. Re-drawing 40 images is expensive.
-   Owner approved proceeding to tier 2 in the 2026-11-17 feedback session ([A126]).
+   Owner approved proceeding to tier 2 in the 2026-11-17 feedback session.
 5. **Tier 2**: the square base, and the grenadier / gunner / shotgun / bazooka figures.
 6. **Tier 3**: vehicles (truck, tank: base, hull, turret, wreck) and the vehicle shadows.
 7. Tick off files in the checklist at the bottom of PIECE-SPEC.md and add notes in
@@ -108,14 +107,13 @@ if the checker has a bug, and you must say so.
 
 ## When something in the brief is wrong or missing
 
-Do not guess about *gameplay* meaning. Write the question under "Open questions" in
-`docs/DECISIONS.md` as a `[Q#]` entry, carry on with the smallest sensible choice, and say so in your
-report. Art taste calls (exact paint colors, which pose) are yours to make inside the style bible.
+Do not guess about *gameplay* meaning. Carry on with the smallest
+sensible choice, and put the question in your report. Art taste calls (exact paint colors, which pose) are yours to make inside the style bible.
 
 ## Explosion effects
 
 Animated VFX have a separate sheet spec: [EXPLOSIONS.md](EXPLOSIONS.md). Review them in game
-with `?scene=gallery&explosions=1`. Character art remains static ([A127]).
+with `?scene=gallery&explosions=1`. Character art remains static.
 
 ## Combat, terrain, UI and vehicle continuation
 
@@ -126,7 +124,7 @@ This owner-authorized continuation includes the renderer/manifest integration de
 separate phase above. Campaign decision numbers retain their D prefix; art decisions use A.
 
 Terrain painting now uses [automatic textured transitions](TERRAIN-TRANSITIONS.md) in both the
-editor and game ([A128]); base surfaces are combined with reusable edge/corner masks.
+editor and game; base surfaces are combined with reusable edge/corner masks.
 
 Cover, material debris and fixed turrets are now painted and integrated too:
 [battlefield prop inventory, prompts, reproduction and review](BATTLEFIELD-PROPS.md).

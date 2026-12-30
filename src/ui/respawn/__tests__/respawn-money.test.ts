@@ -13,7 +13,7 @@ const ledger = (start: number, purchases: Ledger['purchases'] = []): Ledger => (
 });
 const at = (entryTick: number): SpawnOption => ({ kind: 'new', spawnPointId: 'beach', entryTick });
 
-describe('respawn money (PHASE11)', () => {
+describe('respawn money', () => {
   it('labels each option with what it can spend', () => {
     expect(optionMoney(at(600), { economy: ledger(100) })).toEqual({
       text: '$110 to spend',
@@ -61,7 +61,7 @@ describe('respawn money (PHASE11)', () => {
     expect(cantAffordText(at(0), 'grenadier', { economy: ledger(40) })).toBeNull();
   });
 
-  it('a later purchase limits what an earlier spawn can spend ([Q30])', () => {
+  it('a later purchase limits what an earlier spawn can spend', () => {
     const l = ledger(100, [{ tick: 3600, cost: 150, roleId: 'gunner' }]);
     // $160 at 60 s − $150 = $10 left then, so at 0:10 only $10 is spendable.
     expect(optionMoney(at(600), { economy: l })?.text).toBe('$10 to spend');

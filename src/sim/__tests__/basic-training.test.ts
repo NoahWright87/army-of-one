@@ -1,5 +1,5 @@
 /**
- * (PHASE18) Basic training is "on rails" ([D155]): a player who just does the obvious thing (what
+ * Basic training is "on rails": a player who just does the obvious thing (what
  * the chevrons point at, what the Sarge yells) gets the outcome the station is built to teach.
  * These tests play that naive player headless, station by station.
  */
@@ -27,7 +27,7 @@ import { findPath, isSegmentWalkable } from '../world/nav';
 import { idle, run, soldierAt, world } from './helpers';
 
 type P = { x: number; y: number };
-// Real stats ([D157]): basic training is level design, not special rules.
+// Real stats: basic training is level design, not special rules.
 const bt = () => world(BASIC_TRAINING);
 const gateOpen = (w: World, id: string) => w.state.gates.find((g) => g.id === id)!.open;
 const enemiesOf = (w: World, ...squads: string[]) =>
@@ -74,7 +74,7 @@ function shootAt(w: World, id: string, at: () => P, done: () => boolean, max = 6
 }
 
 /**
- * (PHASE24) Goes after `foe` the obvious way: walks the path toward it (closer than `stopAt`
+ * Goes after `foe` the obvious way: walks the path toward it (closer than `stopAt`
  * it stands), aims at it and taps fire, until one of them falls or `max` ticks pass.
  */
 function hunt(w: World, id: string, foe: P & { alive: boolean }, stopAt = 160, max = 60 * 20) {
@@ -104,7 +104,7 @@ const spawnAt = (w: World, sp: string, roleId: RoleId = 'rifleman') => {
   return soldierAt(w, p.position, { roleId, facing: -Math.PI / 2 });
 };
 
-describe('basic training (PHASE18): on rails', () => {
+describe('basic training: on rails', () => {
   it('is a valid map', () => {
     expect(() => validateMap(BASIC_TRAINING)).not.toThrow();
   });
@@ -211,7 +211,7 @@ describe('basic training (PHASE18): on rails', () => {
     expect(gateOpen(w, 'bt-g1b')).toBe(true);
   });
 
-  // Skipped (owner's call, issue #68): the MG crews now take the least exposed way ([D203]) and
+  // Skipped (owner's call, issue #68): the MG crews now take the least exposed way and
   // outlast this scripted player (it dies with 3 of 5 left). The station needs a re-tune.
   it.skip('R1C: beside the concrete wall most guns go down; out on the path fewer do', () => {
     const guns = (w: World) => enemiesOf(w, BT_MG_SQUAD);
@@ -231,7 +231,7 @@ describe('basic training (PHASE18): on rails', () => {
       }
       return { w, alive: guns(w).filter((g) => alive(w, g.id)).length, me: getSoldier(w, me)! };
     };
-    // (PHASE24) No posts held: the crews leave the nest and come for you. Dying is fine (you
+    // No posts held: the crews leave the nest and come for you. Dying is fine (you
     // redeploy), but from beside the wall one soldier takes most of them down; on the path, fewer.
     const total = guns(bt()).length;
     const wall = fight(3872, 20); // next to the wall, in the bushes
@@ -402,7 +402,7 @@ describe('basic training (PHASE18): on rails', () => {
   });
 
   it('R4: Shields take the shotgunner and the MG; if one falls, the next finishes the job', () => {
-    // (PHASE24) No special stats or held posts here: you may die, and you redeploy.
+    // No special stats or held posts here: you may die, and you redeploy.
     const w = bt();
     const sg = enemiesOf(w, 'bt-ambush')[0]!;
     const mg = enemiesOf(w, 'bt-nest')[0]!;
@@ -487,8 +487,8 @@ describe('basic training (PHASE18): on rails', () => {
     expect(getSoldier(w, me)!.hp).toBe(100);
   });
 
-  // Skipped (2026-12): basic training needs revisiting now that the squad-tactics AI is the
-  // default ([D201]); see issue #68. The stations were tuned for the old AI.
+  // Skipped: basic training needs revisiting now that the squad-tactics AI is the
+  // default; see issue #68. The stations were tuned for the old AI.
   it.skip('R5: the Machine Gunner mounted on the sandbags, aiming by hand, wins', () => {
     const { w, me, foes } = intoR5('gunner');
     walkPath(w, me, [{ x: 672, y: 1230 }]); // behind the bags, not in the gap
@@ -503,10 +503,10 @@ describe('basic training (PHASE18): on rails', () => {
     expect(gateOpen(w, 'bt-g6')).toBe(true);
   });
 
-  // Skipped (2026-12): basic training needs revisiting now that the squad-tactics AI is the
-  // default ([D201]); see issue #68. The stations were tuned for the old AI.
+  // Skipped: basic training needs revisiting now that the squad-tactics AI is the
+  // default; see issue #68. The stations were tuned for the old AI.
   it.skip('R6: grenadiers get the parapet man, redeploying as needed', () => {
-    // (PHASE24) He no longer holds his post: he comes down and out-duels a lone grenadier, so it
+    // He no longer holds his post: he comes down and out-duels a lone grenadier, so it
     // takes a few lives (4 today). The rifle-vs-parapet lesson is gone; revisit with the new roles.
     const w = bt();
     const enemy = enemiesOf(w, 'bt-r6')[0]!;
@@ -548,8 +548,8 @@ describe('basic training (PHASE18): on rails', () => {
     expect(w.state.missionComplete).toBeNull();
   });
 
-  // Skipped (2026-12): basic training needs revisiting now that the squad-tactics AI is the
-  // default ([D201]); see issue #68. The stations were tuned for the old AI.
+  // Skipped: basic training needs revisiting now that the squad-tactics AI is the
+  // default; see issue #68. The stations were tuned for the old AI.
   it.skip('R7: the Sniper braced on the sandbags by the door picks them off, then graduates', () => {
     const { w, me, foes } = intoR7('sniper');
     walkPath(w, me, [

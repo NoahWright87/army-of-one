@@ -1,5 +1,5 @@
 /**
- * Plays scripted lives through the PHASE03-a attempt runner: the multi-attempt counterpart of
+ * Plays scripted lives through the attempt runner: the multi-attempt counterpart of
  * `runScenario`. Shared by the echo scenario tests and `npm run sim -- --scenario rescue`.
  */
 import type { Tuning } from '../../content/tuning';

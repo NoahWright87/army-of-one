@@ -1,6 +1,6 @@
 import { borderWalls, type MapDef } from '../../sim/world/map';
 
-/** Small walled sandbox used by PHASE01 and unit tests. */
+/** Small walled sandbox used by unit tests. */
 export const TEST_RANGE: MapDef = {
   id: 'test-range',
   nameKey: 'map.testRange.name',

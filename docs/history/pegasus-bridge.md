@@ -1,6 +1,6 @@
 # Pegasus Bridge (Caen Canal and river Orne, 6 June 1944)
 
-The second mission laid out from a real battle ([D273]). Map: `src/content/maps/pegasus.ts`, play it
+The second mission laid out from a real battle. Map: `src/content/maps/pegasus.ts`, play it
 at `?mission=pegasus&go=1`. Up the screen is west, so left is south (Caen) and right is north (the sea).
 
 Shortly after midnight six gliders carried some 180 men (Major John Howard's company of the Ox and

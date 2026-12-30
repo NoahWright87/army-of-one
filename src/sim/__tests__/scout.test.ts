@@ -1,4 +1,4 @@
-/** (PHASE24) Concealment piercing ([D188]) and the Scout's team reveal ([D182]). */
+/** Concealment piercing and the Scout's team reveal. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { getSoldier } from '../sim';
@@ -8,7 +8,7 @@ import { arena, soldierAt, world } from './helpers';
 
 const bush: ConcealmentArea = { id: 'b', kind: 'bush', rect: { x: 560, y: 440, w: 120, h: 120 } };
 
-describe('concealment piercing ([D188])', () => {
+describe('concealment piercing', () => {
   it('cuts what concealment hides by the role’s share', () => {
     expect(pierced(0.3, 0)).toBe(0.3);
     expect(pierced(0.3, 0.5)).toBeCloseTo(0.65); // hides 0.35 instead of 0.7
@@ -27,7 +27,7 @@ describe('concealment piercing ([D188])', () => {
   });
 });
 
-describe('the Scout reveals for its team ([D182])', () => {
+describe('the Scout reveals for its team', () => {
   it('a Rifleman sees what a nearby Scout on its side sees; an enemy Scout doesn’t help', () => {
     const w = world(arena({ concealment: [bush] }));
     const target = getSoldier(w, soldierAt(w, { x: 620, y: 500 }, { team: 'enemy' }))!;

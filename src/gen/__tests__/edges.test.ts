@@ -1,5 +1,5 @@
 /**
- * (PHASE13) Edge matching by tiles ([D101]): exact types, each tile allowed one place of slack.
+ * Edge matching by tiles: exact types, each tile allowed one place of slack.
  * Examples from the owner's design notes (G grass, W water, R road).
  */
 import { describe, expect, it } from 'vitest';

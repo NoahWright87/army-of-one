@@ -189,7 +189,7 @@ describe('HQ', () => {
     const s = getSoldier(d.world, d.liveId)!;
     const north = { ...IDLE_INPUT, move: { x: 0, y: -1 } };
     const south = { ...IDLE_INPUT, move: { x: 0, y: 1 } };
-    s.x = 1400;
+    s.x = 1360; // too far off to be slid over to it
     s.y = 765;
     for (let i = 0; i < 120; i++) d.step(north);
     expect(s.y).toBeCloseTo(729);

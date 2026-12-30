@@ -1,11 +1,11 @@
 /**
- * (PHASE12-b) Vehicles running into things ([D66]). After movement, every vehicle moving faster
+ * Vehicles running into things. After movement, every vehicle moving faster
  * than `drive.crushMinSpeed` hurts each soldier (ours too) its body touches:
  * `crushDamage × weight × speed`, through armor with 100 % pierce ('crush'), at most once per
  * `crushRepeatSeconds` per target. So a slow tank still crushes (it's heavy), and a truck has
  * to be going fast to do more than hurt. A vehicle hitting another vehicle hurts it the same
  * way and takes `ramSelfShare` of what the other's weight would deal back. Breakable cover it
- * pushes into is battered the same way ([Q40]). [D192]: vehicles on the same side only hurt each
+ * pushes into is battered the same way. Vehicles on the same side only hurt each
  * other above `friendlyRamMinSpeed`, and a tank takes no damage from vehicles at all.
  *
  * Speed is what the vehicle actually moved this tick, so echoes replaying a drive crush the
@@ -39,12 +39,12 @@ export function stepRunOver(world: World, prevX: Float64Array, prevY: Float64Arr
         const reach = r + hitRadiusOf(t, o);
         if ((o.x - v.x) ** 2 + (o.y - v.y) ** 2 > reach * reach) continue;
         const od = driveOf(t, o.roleId);
-        // [D192]: friendly vehicles bumping slowly don't hurt each other.
+        // friendly vehicles bumping slowly don't hurt each other.
         if (od && teamOf(o) === teamOf(v) && speed < dt.friendlyRamMinSpeed) continue;
         const last = v.drive.hits[o.id];
         if (last !== undefined && st.tick - last < repeat) continue;
         v.drive.hits[o.id] = st.tick;
-        // [D192]: a tank isn't hurt by other vehicles running into it.
+        // a tank isn't hurt by other vehicles running into it.
         if (!(od && vehicleOf(o.roleId) === 'tank')) {
           damageSoldier(world, o, dt.crushDamage * d.weight * speed, v.id, 'crush', v);
         }

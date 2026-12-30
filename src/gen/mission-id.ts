@@ -1,7 +1,7 @@
 import type { WeatherKind } from '../sim/world/map';
 
 /**
- * (PHASE13-b) Generated missions are addressed by id: `gen-<seed>` or `gen-<seed>-<budget>`.
+ * Generated missions are addressed by id: `gen-<seed>` or `gen-<seed>-<budget>`.
  * The id is also the save slot, so the same seed continues the same run.
  */
 export interface GenMissionId {
@@ -23,8 +23,8 @@ export function genMissionId(seed: number, budget?: number): string {
 }
 
 /**
- * (PHASE13-c/d) One level of a world map: `world-<seed>-<level>[-<budget>][-h<a>.<b>…][-<weather>][-ice]`.
- * `h` lists the neighbouring levels you hold ([D108]: their crossings are spawns, not
+ * One level of a world map: `world-<seed>-<level>[-<budget>][-h<a>.<b>…][-<weather>][-ice]`.
+ * `h` lists the neighbouring levels you hold (their crossings are spawns, not
  * objectives; without it, the neighbours met earlier). Weather is recorded in the id so
  * existing saves keep their weather. Maps never rotate: old ids with an `-r<q>` turn no longer
  * parse, so their saves are dropped.

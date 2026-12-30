@@ -1,6 +1,6 @@
 /**
- * (06-b) Reveal perf: 100 soldiers × 2 min of lossless recordings on mission-03. Prints the
- * numbers (see PHASE06-b notes); asserts loose bounds so slow CI machines don't flake.
+ * Reveal perf: 100 soldiers × 2 min of lossless recordings on mission-03. Prints the
+ * numbers; asserts loose bounds so slow CI machines don't flake.
  */
 import { describe, expect, it } from 'vitest';
 import { MISSION_03 } from '../../content/maps/mission-03';

@@ -71,7 +71,7 @@ describe('respawn map (real-recording fixtures)', () => {
     const ms = mapMarkers(q, r.known, null);
     expect(ms.find((m) => m.kind === 'spawn' && m.id === fwd!.id)?.select).toBe(`new:${fwd!.id}`);
     expect(ms.some((m) => m.kind === 'objective')).toBe(true);
-    // A flag objective ([D17]; mission-02's HQ was one) draws as a flag: make the post one.
+    // A flag objective (mission-02's HQ was one) draws as a flag: make the post one.
     const flagMap = {
       ...q.map,
       id: 'breach-flag',

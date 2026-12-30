@@ -1,5 +1,5 @@
 /**
- * (PHASE18) Instructions "spray-painted" on the ground in basic training ([D161]): a picture of
+ * Instructions "spray-painted" on the ground in basic training: a picture of
  * the keys (or, on a touch screen, the thumbstick) with one word. The words are device-neutral so
  * the drill sergeant can stay in-universe and never name a button. Plain Phaser drawing.
  */
@@ -10,7 +10,8 @@ import { str, type StringKey } from '../content/strings';
 export interface Paint {
   x: number;
   y: number;
-  kind: 'move' | 'sprint' | 'fire' | 'brace';
+  kind:
+    'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'reload' | 'swap' | 'stepOut';
 }
 
 /** Where the paint is (world units; the text under each picture is in strings.ts). */
@@ -26,6 +27,11 @@ const WORD: Record<Paint['kind'], StringKey> = {
   sprint: 'bt.paint.sprint',
   fire: 'bt.paint.fire',
   brace: 'bt.paint.brace',
+  grenade: 'bt.paint.grenade',
+  molotov: 'bt.paint.molotov',
+  reload: 'bt.paint.reload',
+  swap: 'bt.paint.swap',
+  stepOut: 'bt.paint.stepOut',
 };
 
 const PAINT = 0xf3efe0;
@@ -121,6 +127,26 @@ export function drawGroundPaint(
         key(x, y, 56, 56, 'Z');
       }
       text(x, y + 62, str(WORD.brace), 34);
+    } else if (m.kind !== 'fire') {
+      // One key; on a touch screen the throw button's ring, or the pause button (Step out's on it).
+      if (touch) {
+        g.lineStyle(5, PAINT, ALPHA);
+        g.strokeCircle(x, y, 32);
+        g.fillStyle(PAINT, ALPHA);
+        if (m.kind === 'stepOut') {
+          g.fillRect(x - 11, y - 13, 8, 26);
+          g.fillRect(x + 3, y - 13, 8, 26);
+        } else g.fillCircle(x, y, 11);
+      } else {
+        key(
+          x,
+          y,
+          56,
+          56,
+          { grenade: 'G', molotov: 'T', reload: 'R', swap: '2', stepOut: 'X' }[m.kind],
+        );
+      }
+      text(x, y + 62, str(WORD[m.kind]), 34);
     } else {
       // Fire: a mouse with its left button filled, or a fingertip.
       g.lineStyle(5, PAINT, ALPHA);

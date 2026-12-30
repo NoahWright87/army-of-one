@@ -1,5 +1,5 @@
 /**
- * (07-a) Results screen ([D42]): stats, a play-style radar ([D18]) and personal bests over the
+ * Results screen: stats, a play-style radar and personal bests over the
  * after-action replay, plus the replay controls (play/pause, speed, a scrub bar marked with
  * deaths, captures, kills and the win, skip to end). DOM only; the replay itself is a Phaser
  * scene (`ReplayScene`) driven through `ReplayControls`.
@@ -153,13 +153,15 @@ export class ResultsScreen {
     actions: {
       onWatchAgain(): void;
       onPlayAgain(): void;
-      /** (PHASE12-e) Share this run as a link ([D79]). */
+      /** Share this run as a link. */
       onShare?(): void;
-      /** (PHASE12-e) Viewer mode: a different heading and main button, plus "Main menu". */
+      /** Viewer mode: a different heading and main button, plus "Main menu". */
       title?: string;
       playLabel?: string;
       autopilot?: boolean;
       onMenu?(): void;
+      /** "Play again" beside a main button that does something else. */
+      onRepeat?(): void;
     },
   ): void {
     this.marks = d.marks;
@@ -216,6 +218,11 @@ export class ResultsScreen {
       const share = el('button', '', str('replay.share'));
       share.onclick = () => actions.onShare?.();
       btns.append(share);
+    }
+    if (actions.onRepeat) {
+      const repeat = el('button', '', str('complete.playAgain'));
+      repeat.onclick = () => actions.onRepeat?.();
+      btns.append(repeat);
     }
     if (actions.onMenu) {
       const menu = el('button', '', str('replay.menu'));

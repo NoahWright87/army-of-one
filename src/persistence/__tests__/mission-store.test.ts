@@ -142,7 +142,7 @@ describe('mission save/load', () => {
   it('clears every key of a mission, and only that mission', async () => {
     const store = new MemoryStore();
     await new MissionSaver(store, 'mission-03').save(syntheticMission(3, 50));
-    // The other one: an old save of a removed mission ([D31]), left alone and simply ignored.
+    // The other one: an old save of a removed mission, left alone and simply ignored.
     await new MissionSaver(store, 'mission-01').save({
       ...syntheticMission(1, 50),
       missionId: 'mission-01',

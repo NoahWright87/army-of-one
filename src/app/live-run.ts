@@ -1,5 +1,5 @@
 /**
- * One deployed life on screen: wraps the attempt runner with the deploy lead-in ([D5], [D25]),
+ * One deployed life on screen: wraps the attempt runner with the deploy lead-in,
  * including the frozen pre-battle hold for lead-ins that would start before tick 0. The battle
  * scene (or a headless host) calls `step(input)` once per fixed sim step with the input read
  * that tick; this decides whether the world advances and when control begins.
@@ -39,19 +39,19 @@ export class LiveRun {
   private killRequested = false;
   private stepped = false;
   private cached: WorldView | null = null;
-  /** (PHASE11) The money at the current tick, for the HUD; null/absent = economy off. */
+  /** The money at the current tick, for the HUD; null/absent = economy off. */
   money?: () => { balance: number; rate: number } | null;
   /** Optional controller for this live input stream. Null requests the normal Step out action. */
   drive?: (run: LiveRun) => SoldierInput | null;
   drivenInput: SoldierInput | null = null;
   drivenPointer: Vec2 | null = null;
 
-  /** (PHASE13-d) Echoes still to spawn, for their run-ins ([D112]). */
+  /** Echoes still to spawn, for their run-ins. */
   arrivals(): readonly PendingEchoArrival[] {
     return this.attempt.echoes.pendingArrivals();
   }
 
-  /** (PHASE25) Every ride at the spawn points, the live soldier's too ([D211]). */
+  /** Every ride at the spawn points, the live soldier's too. */
   rides(): RideView[] {
     const out: RideView[] = this.attempt.echoes.rides();
     const mine = this.liveArrival();
@@ -69,7 +69,7 @@ export class LiveRun {
     return out;
   }
 
-  /** (PHASE25) The live soldier's arrival ticket, if they're a new soldier with one. */
+  /** The live soldier's arrival ticket, if they're a new soldier with one. */
   liveArrival(): { spawnPointId: string; entryTick: number; arrival: ArrivalTicket } | null {
     const live = this.attempt.live;
     if (live?.mode !== 'new' || !live.arrival) return null;
@@ -88,7 +88,7 @@ export class LiveRun {
   constructor(
     readonly attempt: Attempt,
     readonly option: SpawnOption,
-    /** Frozen pre-battle hold before the world starts at tick 0 ([D25]). */
+    /** Frozen pre-battle hold before the world starts at tick 0. */
     readonly holdTicks: Tick,
     /** Where the camera sits until the soldier exists (its spawn point). */
     readonly cameraHome: Vec2,
@@ -120,13 +120,13 @@ export class LiveRun {
     return this.goTicks < GO_TICKS ? 0 : null;
   }
 
-  /** (PHASE24) The player stepped out of this soldier ([D181]): it ended alive, on purpose. */
+  /** The player stepped out of this soldier: it ended alive, on purpose. */
   get steppedOut(): boolean {
     return this.stepped;
   }
 
   /**
-   * (PHASE24, [D181]) Stops playing this soldier now, alive: the run ends at the current tick
+   * Stops playing this soldier now, alive: the run ends at the current tick
    * and its recording ends there (an O). Only while in control; returns whether it happened.
    */
   stepOut(): boolean {
@@ -176,7 +176,7 @@ export class LiveRun {
     return true;
   }
 
-  /** The world as drawn. During the hold a new soldier isn't on the field yet ([D25]). */
+  /** The world as drawn. During the hold a new soldier isn't on the field yet. */
   view(): WorldView {
     if (this.cached) return this.cached;
     const v = this.attempt.view();

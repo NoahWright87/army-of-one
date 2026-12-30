@@ -1,5 +1,5 @@
 /**
- * (PHASE27, [D227]–[D232]) The six classes and what they can carry: weapons, sidearms, armor and
+ * The six classes and what they can carry: weapons, sidearms, armor and
  * gear, who may take what, and what a class costs. Plain data plus the pure rules that read it.
  * What each piece does in a fight is `tuning.loadout` (and the weapons' own tuning).
  *
@@ -8,7 +8,7 @@
  * `status: 'planned'` entries are placeholders for follow-ups: they document the catalog of issue
  * #83 and are never offered, never valid in a kit, and do nothing.
  *
- * WHO MAY TAKE WHAT (`classes`, `not`) IS PROVISIONAL: a first guess for the owner ([Q77]).
+ * WHO MAY TAKE WHAT (`classes`, `not`) IS PROVISIONAL: a first guess for the owner.
  */
 import type { GearIcon } from './gear-icons';
 import type {
@@ -38,7 +38,7 @@ export type WeaponId =
   | 'silencedSniper'
   | 'antiTankRifle';
 export type SidearmId = 'pistol' | 'revolver' | 'silencedPistol';
-/** ([D233]) Weapons that are a basic gun with other numbers (`tuning.loadout.variants`). */
+/** Weapons that are a basic gun with other numbers (`tuning.loadout.variants`). */
 export type VariantId =
   | 'assaultRifle'
   | 'carbine'
@@ -72,7 +72,7 @@ export interface ClassDef {
   id: ClassId;
   nameKey: StringKey;
   blurbKey: StringKey;
-  /** Spawn cost, whatever it carries ([D230]), plus any `extraCost` below. */
+  /** Spawn cost, whatever it carries, plus any `extraCost` below. */
   cost: number;
   weapons: readonly WeaponId[];
   armor: readonly ArmorId[];
@@ -87,11 +87,11 @@ export interface WeaponDef {
   icon: BaseRoleId;
   /** The built-in role whose weapon code, AI profile and camera this weapon uses. */
   role: BaseRoleId;
-  /** The basic gun (`role`'s) with its own numbers ([D233]). */
+  /** The basic gun (`role`'s) with its own numbers. */
   variant?: VariantId;
   /** Shows the sidearm row. */
   sidearm?: true;
-  /** Added to the class's price, for balance ([D230]). */
+  /** Added to the class's price, for balance. */
   extraCost?: number;
 }
 
@@ -99,7 +99,7 @@ export interface SidearmDef {
   id: SidearmId;
   nameKey: StringKey;
   blurbKey: StringKey;
-  /** The pistol with its own numbers ([D233]). */
+  /** The pistol with its own numbers. */
   variant?: VariantId;
   classes: readonly ClassId[];
 }
@@ -132,11 +132,11 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'infantry',
     nameKey: 'class.infantry',
     blurbKey: 'class.infantry.blurb',
-    // Always free, whatever it carries: you can always throw another soldier in ([D18]).
+    // Always free, whatever it carries: you can always throw another soldier in.
     cost: 0,
     weapons: ['rifle', 'assaultRifle', 'smg'],
     armor: BODY,
-    start: { weapon: 'rifle', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
+    start: { weapon: 'rifle', sidearm: null, armor: 'medium', gear: ['frag', 'molotov'] },
   },
   {
     id: 'heavy',
@@ -186,7 +186,12 @@ export const CLASSES: readonly ClassDef[] = [
     cost: 40, // TUNE (was the Sniper's)
     weapons: ['sniper', 'scopedRifle', 'silencedSniper', 'antiTankRifle'],
     armor: ['light', 'medium', 'ghillie'],
-    start: { weapon: 'sniper', sidearm: 'pistol', armor: 'ghillie', gear: ['binoculars', 'boots'] },
+    start: {
+      weapon: 'sniper',
+      sidearm: 'silencedPistol',
+      armor: 'ghillie',
+      gear: ['binoculars', 'boots'],
+    },
   },
 ];
 
@@ -320,7 +325,7 @@ export const SIDEARMS: readonly SidearmDef[] = [
   },
 ];
 
-/** Gear slots per armor ([D229]); what the armor does is `tuning.loadout.armor`. */
+/** Gear slots per armor; what the armor does is `tuning.loadout.armor`. */
 export const ARMORS: readonly {
   id: ArmorId;
   nameKey: StringKey;
@@ -592,7 +597,7 @@ export function kitCost(l: Loadout): number {
   return classDef(l.classId).cost + (weaponDef(l.weapon).extraCost ?? 0);
 }
 
-// ---------- Vehicles ([D239]) ----------
+// ---------- Vehicles ----------
 
 export type VehicleWeaponId = 'mg' | 'lmg' | 'cannon' | 'lightCannon';
 export type BodyId = 'light' | 'heavy';
@@ -729,7 +734,7 @@ const LEGACY_CLASS: Record<BaseRoleId, RosterKey> = {
   sidecar: 'sidecar',
 };
 
-/** What reserves of this role are counted under ([D117]); old roles go to their nearest class. */
+/** What reserves of this role are counted under; old roles go to their nearest class. */
 export function rosterKey(roleId: RoleId | undefined): RosterKey {
   const l = parseKit(roleId);
   return l

@@ -64,7 +64,7 @@ describe('ground surfaces', () => {
     const tank = at('tank');
     expect(tank[2]! / tank[0]!).toBeGreaterThan(mud! / road!);
     expect(tank[3]! / tank[0]!).toBeGreaterThan(rocks! / road!);
-    // A kit counts as what it is ([D239]).
+    // A kit counts as what it is.
     expect(cross('M', 'kit:tank/lightCannon/heavy').distance).toBeGreaterThan(0);
     expect(footingOf('kit:tank/lightCannon/light')).toBe('tracks');
     expect(footingOf('sidecar')).toBe('wheels');

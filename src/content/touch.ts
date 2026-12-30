@@ -13,7 +13,7 @@ export const TWIN = {
   aimDeadZone: 0.15, // TUNE
   /**
    * Braced or deployed, the move stick must be pushed this far (0..1) to walk off cover; less does
-   * nothing, so a resting or bumped thumb can't pull you out ([D160]).
+   * nothing, so a resting or bumped thumb can't pull you out.
    */
   walkOffTilt: 0.6, // TUNE
   /** Past this (0..1) the thumb is in the outer ring and fires. */
@@ -23,7 +23,7 @@ export const TWIN = {
   tapSlopPx: 14, // TUNE
   /**
    * Where the sticks sit until you first touch them (px in from the side and bottom edges). From
-   * then on each stays where your thumb left it ([D260]).
+   * then on each stays where your thumb left it.
    */
   home: {
     landscape: { move: { x: 105, y: 170 }, aim: { x: 150, y: 170 } }, // TUNE
@@ -34,7 +34,7 @@ export const TWIN = {
   stickEdgePx: 34, // TUNE
   /** Aim stick fully out looks this share of the look reach (the camera follows). */
   aimReachShare: 1, // TUNE
-  /** ([D261]) Dragging a throw button this far (px) reaches the full range: a thumb's length. */
+  /** Dragging a throw button this far (px) reaches the full range: a thumb's length. */
   throwDragPx: 80, // TUNE
   /** Letting go this close (px) to where the drag began calls the throw off. */
   throwCancelPx: 18, // TUNE
@@ -73,7 +73,7 @@ export interface ThrowableDef {
   icon: GearIcon;
   labelKey: StringKey;
   weapon: 'grenade' | 'molotov';
-  /** (PHASE27) Gear with its own button (`SoldierInput`'s of the same name), not the weapon. */
+  /** Gear with its own button (`SoldierInput`'s of the same name), not the weapon. */
   gear?: 'frag' | 'molotov';
 }
 

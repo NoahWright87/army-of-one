@@ -54,7 +54,7 @@ export function wrapAngle(radians: number): number {
 }
 
 /**
- * (PHASE12-d) Where to aim a projectile so it meets a target moving at `vel` (units per tick):
+ * Where to aim a projectile so it meets a target moving at `vel` (units per tick):
  * a few fixed-point steps of "time to reach it, then where it will be by then".
  */
 export function leadPoint(from: Vec2, target: Vec2, vel: Vec2, speedPerTick: number): Vec2 {

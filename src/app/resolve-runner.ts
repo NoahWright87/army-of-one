@@ -1,5 +1,5 @@
 /**
- * Background resolve ([D23]) behind one interface, so the game controller doesn't care where it
+ * Background resolve behind one interface, so the game controller doesn't care where it
  * runs:
  *  - `createWorkerResolveRunner()`: a Web Worker (resolve-worker.ts). The browser default.
  *  - `createInlineResolveRunner(schedule)`: time-sliced on the calling thread. Used by tests and
@@ -42,7 +42,7 @@ export function sliceTicks(pace: number | null | undefined, flatOut: number): nu
 
 export interface ResolveCallbacks {
   /**
-   * A partial observation (monotonic), the snapshots made since the last call, and (PHASE19)
+   * A partial observation (monotonic), the snapshots made since the last call, and
    * the tape frames recorded since the last call.
    */
   onProgress(obs: AttemptObservation, snapshots: WorldSnapshot[], frames: TapeFrame[]): void;

@@ -50,7 +50,7 @@ const blast = (x: number, y: number): SimEvent => ({
   fragments: [],
 });
 
-describe('sounds in the fog ([D243])', () => {
+describe('sounds in the fog', () => {
   it('draws bigger rings for louder things, and none for someone standing still', () => {
     expect(play({})).toHaveLength(0);
     const walk = play({ speed: WALK })[0]!;

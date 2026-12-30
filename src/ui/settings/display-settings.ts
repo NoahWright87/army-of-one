@@ -30,33 +30,33 @@ export interface DisplaySettings {
   debugOverlay: boolean;
   interpolation: boolean;
   timeScale: string;
-  /** (05-b) Readability in a big army: echoes and static figures fade back. */
+  /** Readability in a big army: echoes and static figures fade back. */
   dimEchoes: boolean;
   dimEchoesLevel: number;
-  /** (05-b) Echo number labels only within this distance of the live soldier (0 = all). */
+  /** Echo number labels only within this distance of the live soldier (0 = all). */
   echoLabelRadius: number;
-  /** (05-b) Perf: don't draw soldiers outside the camera view (no visible change). */
+  /** Perf: don't draw soldiers outside the camera view (no visible change). */
   cullOffscreen: boolean;
   /**
-   * (06-c) Canvas resolution relative to the window: 'auto' (1, lower only on very large
+   * Canvas resolution relative to the window: 'auto' (1, lower only on very large
    * windows), '1', '0.75', '0.5'. Lower = less GPU fill work, softer image.
    */
   renderScale: string;
-  /** (06-c) Max sim steps run in one frame to catch up after a slow frame (scaled by sim speed). */
+  /** Max sim steps run in one frame to catch up after a slow frame (scaled by sim speed). */
   maxCatchUpSteps: number;
-  /** (06-c) WebGL antialiasing (MSAA). Off saves GPU work on weak laptops. Applies on reload. */
+  /** WebGL antialiasing (MSAA). Off saves GPU work on weak laptops. Applies on reload. */
   antialias: boolean;
   /** (#79) Blur (not just dim) what's outside the Sniper's scope cone. Off on slow devices. */
   scopeBlur: boolean;
-  /** ([D219]) Darken what our soldiers don't see, and hide the enemies there. */
+  /** Darken what our soldiers don't see, and hide the enemies there. */
   fogOfWar: boolean;
-  /** ([D243]) Rings round noises in the fog. */
+  /** Rings round noises in the fog. */
   fogSounds: boolean;
-  /** ([D267]) Dotted lines on the ground where echoes go next (as far as the minimap's). */
+  /** Dotted lines on the ground where echoes go next (as far as the minimap's). */
   echoPaths: boolean;
-  /** (06-a) Camera look-ahead: off / up / aim / upAim (see render/camera-look-ahead.ts). */
+  /** Camera look-ahead: off / up / aim / upAim (see render/camera-look-ahead.ts). */
   cameraLookAhead: string;
-  /** (06-a) How far ahead the camera looks, in world units. */
+  /** How far ahead the camera looks, in world units. */
   cameraLookAheadDistance: number;
   /** 'baked': soldiers rendered from the 3D model (src/render/soldier-pack). 'painted': the old art. */
   soldierArt: string;

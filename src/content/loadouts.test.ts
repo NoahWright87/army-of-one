@@ -1,4 +1,4 @@
-/** (PHASE27) The loadout rules ([D227]–[D230], [D232]). */
+/** The loadout rules. */
 import { describe, expect, it } from 'vitest';
 import {
   ARMORS,
@@ -130,7 +130,7 @@ describe('legalLoadout', () => {
   });
 });
 
-describe('sidearms ([D233])', () => {
+describe('sidearms', () => {
   it('the silenced pistol is Recon’s alone; an illegal pick becomes the pistol', () => {
     const recon = { ...startLoadout('recon'), sidearm: 'silencedPistol' as const };
     expect(legalLoadout(recon).sidearm).toBe('silencedPistol');

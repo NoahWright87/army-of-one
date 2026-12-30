@@ -1,6 +1,6 @@
 /**
- * (PHASE25) Sprites for soldiers and vehicles on their way in: parachutes, run-ins, and the trucks
- * and boats that bring them ([D210]-[D215]). Shared by the battle scene (live and echoes) and the
+ * Sprites for soldiers and vehicles on their way in: parachutes, run-ins, and the trucks
+ * and boats that bring them. Shared by the battle scene (live and echoes) and the
  * replay scene. Call `begin()`, draw, then `end()` once per frame: whatever wasn't drawn goes.
  */
 import Phaser from 'phaser';
@@ -81,7 +81,7 @@ export class ArrivalSprites {
     return this.map.spawnPoints.find((s) => s.id === id);
   }
 
-  /** Trucks and boats, one per ride, whoever is aboard ([D211]). */
+  /** Trucks and boats, one per ride, whoever is aboard. */
   rides(rides: readonly RideView[], tick: number, lead: number): void {
     for (const r of rides) {
       const sp = this.spawn(r.spawnPointId);
@@ -96,7 +96,7 @@ export class ArrivalSprites {
         img = this.scene.add.image(0, 0, asset);
         this.images.set(id, img);
       }
-      // ([D271]) Up in the air it looks bigger, and its shadow falls away from it.
+      // Up in the air it looks bigger, and its shadow falls away from it.
       const up = pose.altitude ?? 0;
       const size = CARRIER[pose.kind].size * (1 + up * ENTRANCE.gliderZoom);
       if (up > 0) this.shadow(`${id}:shadow`, asset, size, pose, up * ENTRANCE.gliderHeight);

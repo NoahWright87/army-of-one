@@ -1,4 +1,4 @@
-# PHASE28 — Everything drawn from 3D
+# Everything drawn from 3D
 
 The soldiers are done ([#88](https://github.com/NoahWright87/army-of-one/pull/88),
 [#89](https://github.com/NoahWright87/army-of-one/pull/89)): posable 3D models, baked to small
@@ -8,21 +8,13 @@ the same look. How it all works: `docs/art/SOLDIER-LAB.md`.
 **The rule:** 3D models are the source, sprites are what ships. The game never loads three.js; only
 the lab does. Terrain stays as it is.
 
-## Built
-
-- [x] Every soldier on foot, ours and theirs: four armors, every
-      weapon, sidearm and piece of gear in the loadouts, Grenadiers and Molotov throwers.
-- [x] Idle, walk, jog, sprint, crawl, go prone, stand up, fire, reload, throw, fallen.
-- [x] Colors per class with custom pickers (issue #57), enemies in one set of colors.
-- [x] Live soldier in the loadout screen. F2 → Soldiers: old or 3D art, frame rate, detail.
-
 ## Before the old soldiers can go
 
 - [x] Merged (#86, #88, #89), and #87's gear icons (the rest of #87 isn't needed).
 - [x] Tried on a phone by the owner, a full arena with lots of explosions: runs fine.
 - [x] On for everyone (owner, 2026-12-24).
 - [ ] Delete the old figures, `pilot-miniatures.ts` and the "Soldier art" setting.
-- [ ] ⛔ **Owner:** a prone soldier is about twice as long as his hitbox ([Q78]).
+- [ ] ⛔ **Owner:** a prone soldier is about twice as long as his hitbox.
 - [ ] Weapons, sidearms and classes still show symbols in menus (role icons). Gear and armor have
       pictures: `src/content/gear-icons.ts`, `assets/gear/`, sources of the newer ones in
       `docs/art/gear-icons/`.
@@ -61,7 +53,7 @@ weapons and a wreck, in army colors, in battle and on the loadout screen's Vehic
 ## Props
 
 **Furniture, yard and depot props to find: `docs/art/PROPS.md`** (generated from
-`src/content/props.ts`; the placeholders have their names on them, [D251]).
+`src/content/props.ts`; the placeholders have their names on them).
 
 Cover, crates, fences, trees, bushes, rocks, flags, turrets, mines, levers, gates, bridges, buildings.
 

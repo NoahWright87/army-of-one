@@ -1,6 +1,6 @@
 /**
- * (PHASE13) `?scene=editor` (or `?scene=scenario`): the map editor for blocks and scenarios
- * ([D88]). No Phaser here.
+ * `?scene=editor` (or `?scene=scenario`): the map editor for blocks and scenarios
+ *. No Phaser here.
  *
  * The open block is a draft (kept across reloads). Nothing goes into "My blocks" until you
  * Save: opening an official block just opens it; new blocks and edited official blocks are saved
@@ -11,6 +11,7 @@
 import { OFFICIAL_ARENAS } from '../content/arenas';
 import { OFFICIAL_HQ } from '../content/hq';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
+import { OFFICIAL_SCENARIOS } from '../content/scenarios';
 import { terrainDoc } from '../gen/arena-doc';
 import { ARENA_TERRAINS } from '../gen/arena-terrain';
 import { str, type StringKey } from '../content/strings';
@@ -53,9 +54,9 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   const lib = readLibrary();
   // The old scenario editor's single draft joins My blocks & scenarios (once).
   if (migrateScenarioDraft(lib)) writeLibrary(lib);
-  // (2026-12, [D209]) Official arena maps open like official blocks.
-  // [D256] The HQ areas' maps too.
-  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS, ...OFFICIAL_HQ];
+  // Official arena maps open like official blocks.
+  // The HQ areas' maps too.
+  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS, ...OFFICIAL_SCENARIOS, ...OFFICIAL_HQ];
   const officialIds = new Set(OFFICIAL.map((b) => b.id));
   const official = (id: string) => OFFICIAL.find((b) => b.id === id);
   const mine = (id: string) => lib.blocks.find((b) => b.id === id);
@@ -95,9 +96,20 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
     return dirty() ? 'dirty' : 'new';
   };
 
+  let draftTimer = 0;
+  const saveDraft = () => {
+    clearTimeout(draftTimer);
+    writeDraft(draft);
+  };
   model.onChange(() => {
     draft = { ...draft, block: model.block };
-    writeDraft(draft);
+    // Saving writes the whole map: wait for a pause, not once per painted tile.
+    clearTimeout(draftTimer);
+    draftTimer = window.setTimeout(saveDraft, 300);
+  });
+  window.addEventListener('pagehide', saveDraft);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveDraft();
   });
   writeDraft(draft);
 
@@ -152,6 +164,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   };
 
   const go = (set: Record<string, string>) => {
+    saveDraft();
     const url = new URL(window.location.href);
     for (const k of ['scene', 'mission', 'open', 'pool', 'arena']) url.searchParams.delete(k);
     for (const [k, v] of Object.entries(set)) url.searchParams.set(k, v);
@@ -166,7 +179,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
     if (o) load(o, { kind: 'official', id });
   };
 
-  // (PHASE13) "N blocks fit" per side ([D101]): official + saved blocks in every orientation.
+  // "N blocks fit" per side: official + saved blocks in every orientation.
   const matcher = new EdgeMatcher();
   let poolSides: { id: string; sides: ReturnType<typeof sidePieceSets> }[] | null = null;
   const sidesOfPool = () => {
@@ -322,7 +335,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
     play: () => {
       writeDraft(draft);
       if (isArenaDoc(model.block)) {
-        // (2026-12, [D209]) Into the arena's setup as its map, then over there.
+        // Into the arena's setup as its map, then over there.
         writeArenaMap(model.block);
         go({ scene: 'arena' });
         return;
@@ -342,7 +355,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
     },
   });
 
-  // (2026-12, [D209]) `&arena=<layout>`: the arena's ✏️ on a built-in layout.
+  // `&arena=<layout>`: the arena's ✏️ on a built-in layout.
   const layout = ARENA_TERRAINS.find((k) => k === params?.get('arena'));
   if (layout) {
     guard(() => {

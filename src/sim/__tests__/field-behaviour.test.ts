@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D203]) What soldiers do with the heat map: take the least exposed way, back off
+ * What soldiers do with the heat map: take the least exposed way, back off
  * from danger above their courage (sprinting when the way is safe), hunker down when nowhere is
  * safer, and go and look at danger they sense when they know of no enemy.
  */
@@ -43,7 +43,7 @@ function paint(w: World, value: (p: Vec2) => number): void {
   }
 }
 
-describe('heat map behaviour ([D203])', () => {
+describe('heat map behaviour', () => {
   it('paths go round danger when that is worth the walk', () => {
     const w = world(arena(), T);
     const from = { x: 200, y: 500 };

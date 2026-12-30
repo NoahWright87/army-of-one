@@ -1,6 +1,6 @@
 # Normandy (Utah Beach, 6 June 1944)
 
-The first mission laid out from a real battle ([D255]). Map: `src/content/maps/normandy.ts`, play it
+The first mission laid out from a real battle. Map: `src/content/maps/normandy.ts`, play it
 at `?mission=normandy&go=1`. Up the screen is inland (west), so right is north.
 
 ## Why Utah

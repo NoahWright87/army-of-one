@@ -1,5 +1,5 @@
 /**
- * ([D238]) The weapon lab: a panel over the HQ's range. Pick a weapon and it's in your hands;
+ * The weapon lab: a panel over the HQ's range. Pick a weapon and it's in your hands;
  * change a number and the next shot has it; copy every change as JSON. Dev tool: plain look.
  * What the numbers are and mean is `weapon-lab-model.ts`.
  */

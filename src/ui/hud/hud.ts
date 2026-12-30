@@ -50,22 +50,22 @@ const HUD_CSS = `
 
 export class Hud {
   readonly root: HTMLDivElement;
-  /** (PHASE20) The stance and weapon icons ([D160]). */
+  /** The stance and weapon icons. */
   readonly loadout: LoadoutHud;
   private readonly clock = el('div', 'tr');
-  /** (PHASE11) Money ([D51]). */
+  /** Money. */
   private readonly money = el('div', 'money');
   private readonly moneyNum = el('span', 'num');
   private readonly moneyRate = el('span', 'rate');
   private readonly obj = el('div', 'obj');
-  /** [D256] No objective line (HQ areas and the range have none to give). */
+  /** No objective line (HQ areas and the range have none to give). */
   quiet = false;
-  /** (PHASE17) Flags and helmets instead of words ([D140]). */
+  /** Flags and helmets instead of words. */
   private readonly icons = el('div', 'icons');
   private readonly flagsEl = el('div', 'flags');
   private readonly helmetsEl = el('div', 'helmets');
   private iconKey = '';
-  /** ([D296]) "PARATROOPERS IN 1:23". */
+  /** "PARATROOPERS IN 1:23". */
   private readonly countdown = el('div', 'countdown');
   private readonly vignette = el('div', 'vignette');
   private readonly banner = el('div', 'banner');
@@ -113,7 +113,7 @@ export class Hud {
       const cls = m.moneyDebt ? 'money debt' : 'money';
       if (this.money.className !== cls) this.money.className = cls;
     }
-    // (PHASE17) Icons when there are flags or enemies to count; the text otherwise ([D140]).
+    // Icons when there are flags or enemies to count; the text otherwise.
     const useIcons = (m.flags.length > 0 || m.enemiesLeft !== null) && !m.missionComplete;
     if (this.icons.hidden === useIcons) this.icons.hidden = !useIcons;
     if (this.obj.hidden !== (useIcons || this.quiet)) this.obj.hidden = useIcons || this.quiet;
@@ -196,10 +196,10 @@ export class DebugOverlay {
   }
 }
 
-/** (PHASE17) Below this many enemies left, each is its own helmet ([D140]). */
+/** Below this many enemies left, each is its own helmet. */
 const HELMETS_SHOWN = 10;
 
-/** ([D272]) A tank to stop: red while it's coming, then green and crossed out. */
+/** A tank to stop: red while it's coming, then green and crossed out. */
 function tankSvg(done: boolean): string {
   const fill = done ? '#4fd15a' : '#ff5a4a';
   const cross = done ? '<path d="M2 3 L20 17" stroke="#4fd15a" stroke-width="2.5"/>' : '';
@@ -211,7 +211,7 @@ function tankSvg(done: boolean): string {
   );
 }
 
-/** ([D255]) A small gun to destroy: white, then green and crossed out. */
+/** A small gun to destroy: white, then green and crossed out. */
 function gunSvg(done: boolean): string {
   const fill = done ? '#4fd15a' : '#e9edf1';
   const cross = done ? '<path d="M2 3 L14 17" stroke="#4fd15a" stroke-width="2.5"/>' : '';
@@ -222,7 +222,7 @@ function gunSvg(done: boolean): string {
   );
 }
 
-/** (PHASE17) A small flag: green when ours, white when theirs, filling green while taken. */
+/** A small flag: green when ours, white when theirs, filling green while taken. */
 function flagSvg(state: 'ours' | 'taking' | 'theirs', progress: number): string {
   const fill = state === 'ours' ? '#4fd15a' : '#e9edf1';
   const h = Math.round(10 * progress);

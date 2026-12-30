@@ -1,10 +1,10 @@
 /**
- * (PHASE12-a) The Bazooka's rockets ([D62]). A rocket flies straight at `rocket.speed`, passing
+ * The Bazooka's rockets. A rocket flies straight at `rocket.speed`, passing
  * through its own side, and explodes on the first thing it hits (a wall, cover that stops it, an
  * enemy soldier, a vehicle, a turret …) or at the end of its range. The blast hurts every soldier
  * in it, our own included, and wrecks vehicles.
  *
- * Launched by live fire (`weapons.ts`) and by echoes replaying a recorded launch ([E1]): the
+ * Launched by live fire (`weapons.ts`) and by echoes replaying a recorded launch: the
  * recording stores the launch angle as a `shot` action with `gun: 'rocket'`.
  */
 import { allocateId, compareIds } from '../core/ids';
@@ -36,9 +36,9 @@ export interface RocketEntity {
   /** Who launched it (credited for kills, including friendly ones). */
   by: string;
   team: 'player' | 'enemy';
-  /** (PHASE12-b) A Bazooka rocket, or a tank shell ([D63]); stats from `tuning.rocket` / `.shell`. */
+  /** A Bazooka rocket, or a tank shell; stats from `tuning.rocket` / `.shell`. */
   kind?: 'shell';
-  /** ([D239]) From a light cannon: `tuning.loadout.vehicles.lightCannon`. */
+  /** From a light cannon: `tuning.loadout.vehicles.lightCannon`. */
   light?: true;
   x: number;
   y: number;
@@ -132,7 +132,7 @@ export function stepRockets(world: World): void {
   for (const x of done) explode(world, x.r, x.at, x);
 }
 
-/** (PHASE12-b) Rocket or shell numbers. */
+/** Rocket or shell numbers. */
 function statsOf(world: World, r: RocketEntity) {
   if (r.light) return world.tuning.loadout.vehicles.lightCannon;
   return r.kind === 'shell' ? world.tuning.shell : world.tuning.rocket;
@@ -162,14 +162,14 @@ function explode(
     const s = st.soldiers.find((x) => x.id === directId);
     if (s) damageSoldier(world, s, rt.directDamage, r.by, cause, c, cause, true);
   }
-  // ([D295]) From where it flew in: a hit on the bow is a hit on the bow.
+  // From where it flew in: a hit on the bow is a hit on the bow.
   const behind = fromAngle(r.angle, -r.travelled);
   const from = { x: c.x + behind.x, y: c.y + behind.y };
   if (boat !== undefined)
     damageBoat(world, boat, rt.directDamage + rt.blastDamage, r.by, cause, from);
   else blastBoats(world, c, rt.blastRadius, rt.blastDamage, r.by, cause);
-  // The blast hurts everyone in it: friendly fire ([D62]).
-  // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
+  // The blast hurts everyone in it: friendly fire.
+  // Falls off to the edge; cover in the way absorbs some, walls all of it.
   blastSoldiers(
     world,
     c,
@@ -181,7 +181,7 @@ function explode(
     cover,
   );
   if (scatterCorpses(world, c, rt.blastRadius, rt.blastDamage)) blast.crater = true;
-  blastCover(world, c, rt.blastRadius, rt.hazardDamage, cause, r.by); // [Q40]
+  blastCover(world, c, rt.blastRadius, rt.hazardDamage, cause, r.by);
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (rt.blastRadius + extra) ** 2;
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
   st.vehicles.forEach((v, i) => {
@@ -191,7 +191,7 @@ function explode(
   });
   (map.objectives ?? []).forEach((def, i) => {
     if (within(def.position, objectiveRadius(def, tuning))) {
-      damageObjective(world, i, rt.hazardDamage, r.by);
+      damageObjective(world, i, rt.hazardDamage, r.by, cause);
     }
   });
   blastFire(world, cause, r.id, c, rt.blastRadius, r.by);

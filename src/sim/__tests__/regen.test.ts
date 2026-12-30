@@ -1,10 +1,10 @@
-/** (PHASE16) Slight health regeneration ([D133]). */
+/** Slight health regeneration. */
 import { describe, expect, it } from 'vitest';
 import { damageSoldier } from '../combat/damage';
 import { getSoldier } from '../sim';
 import { arena, run, soldierAt, world } from './helpers';
 
-describe('regeneration ([D133])', () => {
+describe('regeneration', () => {
   it('heals after a while unhurt, up to max, and waits again after a hit', () => {
     const w = world(arena(), { ai: { enabled: false } });
     const id = soldierAt(w, { x: 500, y: 500 });
@@ -24,7 +24,7 @@ describe('regeneration ([D133])', () => {
     expect(s.hp).toBe(100);
   });
 
-  it('is off with perSecond 0; enemies heal only with regen.enemies ([D138])', () => {
+  it('is off with perSecond 0; enemies heal only with regen.enemies', () => {
     const off = world(arena(), { ai: { enabled: false }, soldier: { regen: { perSecond: 0 } } });
     const a = getSoldier(off, soldierAt(off, { x: 500, y: 500 }))!;
     damageSoldier(off, a, 40, undefined, 'test');

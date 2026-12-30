@@ -110,7 +110,7 @@ function rawLethality(t: Tuning, roleId: RoleId): Raw {
   const w = roleDef(roleId).weapon;
   if (isGun(w) && w !== 'shotgun') {
     const g = gunStats(t, w, roleId);
-    // The card shows the Sniper settled (prone), which is what it's for ([D160]).
+    // The card shows the Sniper settled (prone), which is what it's for.
     const prone = 1 - t.stance.noCoverShare.prone * (1 - t.sniper.coverSpreadMultiplier);
     return {
       ...(w === 'sniper'
@@ -151,7 +151,7 @@ function rawLethality(t: Tuning, roleId: RoleId): Raw {
         },
       };
     }
-    // (PHASE26) Fire: what standing in the flames costs, a second at a time.
+    // Fire: what standing in the flames costs, a second at a time.
     case 'molotov': {
       const m = t.molotov;
       const inHeat = (heat: number) => (t.fire.soldier.damagePerSecond * heat) / t.fire.maxHeat;

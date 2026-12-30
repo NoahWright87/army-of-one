@@ -1,5 +1,5 @@
 /**
- * Drives recorded soldiers ("echoes") through their schedules ([E1], [E8], [D4], [D24]).
+ * Drives recorded soldiers ("echoes") through their schedules.
  *
  * Per tick, inside `step` at the point where live soldiers move (`StepHooks.moveUncontrolled`):
  * - not spawned yet: nothing (spawning happens between steps, see `spawnDue`);
@@ -10,11 +10,11 @@
  *   so it arrives on time, never early: min(remaining / ticksLeft, speed × catchUpFactor). It is
  *   pushable meanwhile, and snaps back onto the schedule as soon as the snap test passes;
  * - **interrupted** if it stays more than `lateToleranceSeconds` late (or has no path in time) for
- *   `lateGraceSeconds`: frozen in place for the rest of the attempt, still killable ([D24]).
+ *   `lateGraceSeconds`: frozen in place for the rest of the attempt, still killable.
  * Recorded actions replay in the action phase (`StepHooks.actUncontrolled`) if the echo is within
  * `actionTolerance` of the recorded origin: shots fire from the echo's current position at the
  * recorded angle, interacts use the recorded target if it's in reach. Damage and death are never
- * replayed ([E3]): the sim decides those.
+ * replayed: the sim decides those.
  *
  * Controller state (`EchoControllerState`) is plain data and goes into world snapshots.
  */
@@ -63,12 +63,12 @@ export type EchoMode =
   | 'following'
   /** Pathfinding back toward its schedule (pushable). */
   | 'offSchedule'
-  /** Reached the end of its recording alive: an O ([D4]). */
+  /** Reached the end of its recording alive: an O. */
   | 'static'
-  /** Couldn't follow its schedule; frozen for the rest of the attempt ([D24]). */
+  /** Couldn't follow its schedule; frozen for the rest of the attempt. */
   | 'interrupted'
   | 'dead'
-  /** Its spawn point wasn't ours at its spawn tick ([D26]). */
+  /** Its spawn point wasn't ours at its spawn tick. */
   | 'neverSpawned'
   /** Not driven: the player controls this soldier now (after a resume lead-in). */
   | 'external';
@@ -97,7 +97,7 @@ export interface EchoControllerState {
   echoes: EchoState[];
 }
 
-/** (PHASE25) An echo still to arrive, for drawing its run-in or ride. */
+/** An echo still to arrive, for drawing its run-in or ride. */
 export interface PendingEchoArrival {
   id: SoldierId;
   spawnPointId: string;
@@ -207,7 +207,7 @@ export class EchoController {
 
   /**
    * Between steps: spawns every pending echo whose spawn tick is now, at its recorded pose, if
-   * its spawn point is open ([D26]); otherwise it never spawns. Returns the spawned ids.
+   * its spawn point is open; otherwise it never spawns. Returns the spawned ids.
    */
   spawnDue(world: World): SoldierId[] {
     const tick = world.state.tick;
@@ -239,8 +239,8 @@ export class EchoController {
   }
 
   /**
-   * (PHASE13-d) Echoes not spawned yet: where and when they will. Read-only, for the renderer's
-   * run-ins ([D112]).
+   * Echoes not spawned yet: where and when they will. Read-only, for the renderer's
+   * run-ins.
    */
   pendingArrivals(): PendingEchoArrival[] {
     const out: PendingEchoArrival[] = [];
@@ -260,7 +260,7 @@ export class EchoController {
   }
 
   /**
-   * (PHASE25, [D211]) Every truck and boat ride the recorded soldiers came on (and vehicles
+   * Every truck and boat ride the recorded soldiers came on (and vehicles
    * that drove in on a ride of their own), whether or not they've arrived yet: a ride waits
    * after its last passenger and then leaves.
    */
@@ -300,7 +300,7 @@ export class EchoController {
 
   /**
    * Between steps: an echo that has played its last recorded tick alive turns static now, so it's
-   * out of play from the next tick on ([D4]). Its fate tick is that last recorded tick.
+   * out of play from the next tick on. Its fate tick is that last recorded tick.
    */
   finishEnded(world: World): void {
     const t = world.state.tick;
@@ -395,7 +395,7 @@ export class EchoController {
   }
 
   /**
-   * (PHASE19) How far one recorded tick can move a soldier: its fastest step (sprint, or a
+   * How far one recorded tick can move a soldier: its fastest step (sprint, or a
    * vehicle's top speed) plus the most a crowd can shove it. A recording that moved that far in
    * a tick is still on schedule; a smaller limit knocked sprinting or jostled echoes off their
    * recording, so their shots were skipped and replays disagreed with what played.
@@ -418,8 +418,8 @@ export class EchoController {
   ): void {
     const t = world.state.tick;
     const et = this.tuning.echo;
-    // (07-e) Recordings may sprint ([D49]): catch up at up to sprint speed.
-    // (PHASE12-b) A vehicle's top speed may be higher still.
+    // Recordings may sprint: catch up at up to sprint speed.
+    // A vehicle's top speed may be higher still.
     const maxStep =
       Math.max(
         this.tuning.soldier.speed * this.tuning.soldier.sprintMultiplier,
@@ -462,7 +462,7 @@ export class EchoController {
       e.lateSince = null;
     }
 
-    // Arrive on time, never early ([E1]).
+    // Arrive on time, never early.
     let left = Math.min(remaining / ticksLeft, maxStep);
     let pos: Vec2 = { x: s.x, y: s.y };
     while (left > 0 && e.path.length > 0) {
@@ -523,7 +523,7 @@ export class EchoController {
     const tol = this.tuning.echo.actionTolerance;
     let pellet = 0;
     for (const a of actions) {
-      // (PHASE20) A stance isn't placed: the echo just takes it up or stands ([D160]).
+      // A stance isn't placed: the echo just takes it up or stands.
       if (a.kind === 'stance') {
         if (a.stance) {
           s.stance = a.stance;
@@ -543,21 +543,21 @@ export class EchoController {
         emit(world, { kind: 'echoDivergence', tick: t, id: s.id, action: a.kind, distance: d });
         continue;
       }
-      // (PHASE12-b) A vehicle's turret points where it fired.
+      // A vehicle's turret points where it fired.
       if (a.kind === 'shot' && s.drive) s.drive.turret = a.angle;
       if (a.kind === 'shot' && (a.gun === 'rocket' || a.gun === 'shell')) {
-        // (PHASE12-a) The same rocket launch ([D62]); (PHASE12-b) or tank shell.
+        // The same rocket launch; or tank shell.
         launchRocket(world, s.id, s, a.angle, 'player', a.gun, hasLightCannon(s.roleId));
         const cd = launcherStats(this.tuning, a.gun, s.roleId);
         s.nextFireTick =
           t + Math.max(1, secondsToTicks(cd.cooldownSeconds * reloadScale(this.tuning, s.roleId)));
       } else if (a.kind === 'shot' && a.gun === 'flame') {
-        // (PHASE26) The same burst of flame from where the echo is now.
+        // The same burst of flame from where the echo is now.
         sprayFlame(world, s, a.angle);
         s.nextFireTick = t + Math.max(1, secondsToTicks(this.tuning.flame.cooldownSeconds));
       } else if (a.kind === 'shot') {
-        // (07-c) The echo's own gun (rifle or MG), at the recorded (already spread) angle.
-        // (PHASE12-a) Or the recorded weapon: a Sniper's pistol or rifle, a shotgun pellet.
+        // The echo's own gun (rifle or MG), at the recorded (already spread) angle.
+        // Or the recorded weapon: a Sniper's pistol or rifle, a shotgun pellet.
         const gun: GunKind =
           (a.gun !== 'rocket' && a.gun !== 'shell' && a.gun !== 'flame' ? a.gun : undefined) ??
           gunOf(s, this.tuning) ??
@@ -575,15 +575,15 @@ export class EchoController {
         countEchoRound(world, s, gun);
         s.nextFireTick = t + gunCooldownTicks(this.tuning, gun, s.roleId);
       } else if (a.kind === 'build') {
-        // (PHASE24, [D183]) The same wall from where the echo is now; blocked = diverged.
+        // The same wall from where the echo is now; blocked = diverged.
         if (!buildSandbags(world, s, a.angle))
           emit(world, { kind: 'echoDivergence', tick: t, id: s.id, action: a.kind, distance: d });
       } else if (a.kind === 'throw') {
-        // (07-c) Same throw from where the echo is now ([D37]).
+        // Same throw from where the echo is now.
         const kind = a.mortar ? 'mortar' : a.molotov ? 'molotov' : 'grenade';
         throwGrenade(world, s.id, s, a.angle, a.distance, kind);
         if (!a.mortar && roleDef(s.roleId).weapon !== kind) {
-          // (PHASE26) Thrown gear has its own cooldown; the gun stays ready.
+          // Thrown gear has its own cooldown; the gun stays ready.
           startGearCooldown(world, s, kind === 'molotov' ? 'molotov' : 'frag');
         } else {
           const cd = this.tuning[kind];
@@ -605,7 +605,7 @@ export class EchoController {
 }
 
 /**
- * (05-b) Id → soldier lookup for a loop over many echoes: a map built once (O(n)) instead of a
+ * Id → soldier lookup for a loop over many echoes: a map built once (O(n)) instead of a
  * linear `getSoldier` per echo (O(n²)). Same answers either way.
  */
 function soldierLookup(world: World): (id: SoldierId) => SoldierState | undefined {
@@ -633,7 +633,7 @@ export function applyFlags(s: SoldierState, mode: EchoMode): void {
       s.kinematic = true;
       break;
     case 'interrupted':
-      // Frozen in place but still in the world: killable, collides, targeted ([D24]).
+      // Frozen in place but still in the world: killable, collides, targeted.
       s.interactive = true;
       s.kinematic = true;
       s.viewRole = 'interrupted';

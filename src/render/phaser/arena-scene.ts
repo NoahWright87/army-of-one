@@ -1,5 +1,5 @@
 /**
- * (PHASE17) The dev arena's battlefield ([D142]): draws an arena world, plays it (AI on both
+ * The dev arena's battlefield: draws an arena world, plays it (AI on both
  * sides) once GO is pressed, and reports taps on the field (to place cover) while setting up.
  * The DOM panel (`src/ui/arena/arena-panel.ts`) owns the setup and calls `loadFight` / `go`.
  */
@@ -55,7 +55,7 @@ export class ArenaScene extends Phaser.Scene {
   private stepper: FixedStepper = createFixedStepper(TICKS_PER_SECOND);
   private running = false;
   private speed = 1;
-  /** (2026-12, [D202]) Debug: whose battlefield field is drawn, if anyone's. */
+  /** Debug: whose battlefield field is drawn, if anyone's. */
   private heat: HeatView | null = null;
   private heatGfx: Phaser.GameObjects.Graphics | null = null;
 
@@ -110,7 +110,7 @@ export class ArenaScene extends Phaser.Scene {
     this.scene.restart({ cfg, seed, go });
   }
 
-  /** (2026-12) The Tuning tab: the running fight's AI takes the setup's numbers, carrying on. */
+  /** The Tuning tab: the running fight's AI takes the setup's numbers, carrying on. */
   retune(cfg: ArenaConfig): void {
     if (this.data0) this.data0 = { ...this.data0, cfg };
     if (this.world) retuneArenaWorld(this.world, cfg);

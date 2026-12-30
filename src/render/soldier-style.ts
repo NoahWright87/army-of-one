@@ -10,7 +10,7 @@ export interface SoldierStyleSettings {
   echoOpacity: number;
   echoLabels: boolean;
   staticFlicker: boolean;
-  /** (05-b) Fade every non-live soldier back (army readability, design doc §14). */
+  /** Fade every non-live soldier back (army readability, design doc §14). */
   dimEchoes?: boolean;
   /** Opacity dimmed echoes are drawn at (static figures and corpses scale with it). */
   dimEchoesLevel?: number;
@@ -22,9 +22,9 @@ export interface SoldierVisual {
   depth: number;
   /** Ground ring under the live soldier. */
   liveMarker: boolean;
-  /** Lead-in shield ring ([D5]). */
+  /** Lead-in shield ring. */
   shield: boolean;
-  /** "!" icon for interrupted echoes ([D24]). */
+  /** "!" icon for interrupted echoes. */
   interruptedIcon: boolean;
   /** TV-static overlay alpha (0 = none). */
   staticOverlay: number;
@@ -43,7 +43,7 @@ export function flickerNoise(seed: number, timeMs: number, periodMs = 60): numbe
 
 /**
  * How soldier `s` looks this frame. Pass `out` to fill (and get back) a reused object instead of
- * allocating one: the renderer calls this for every soldier every frame (06-c).
+ * allocating one: the renderer calls this for every soldier every frame.
  */
 export function soldierVisual(
   s: SoldierView,
@@ -118,7 +118,7 @@ function baseVisual(
       }
       return v;
     case 'enemy':
-      // (07-d) Enemy soldiers: solid, no ordinal label ([D44]).
+      // Enemy soldiers: solid, no ordinal label.
       v.texture = 'soldier_enemy';
       v.alpha = 1;
       v.label = null;

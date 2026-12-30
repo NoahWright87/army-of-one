@@ -24,8 +24,8 @@ import { armorFrom, pierceOf, roleArmor, throughArmor } from './armor';
 import { blastSoldiers } from './blast';
 
 /**
- * Damage and deaths are always simulated, never replayed ([E3]). HP is floored at `minHp`
- * (lead-in invulnerability, [D5]): damage still applies, but a floored soldier can't die.
+ * Damage and deaths are always simulated, never replayed. HP is floored at `minHp`
+ * (lead-in invulnerability): damage still applies, but a floored soldier can't die.
  */
 export function damageSoldier(
   world: World,
@@ -33,15 +33,15 @@ export function damageSoldier(
   amount: number,
   by: string | undefined,
   cause: string,
-  /** (PHASE12-a) Where the damage comes from (a shot's origin, a blast's centre): armor. */
+  /** Where the damage comes from (a shot's origin, a blast's centre): armor. */
   from?: Vec2,
-  /** (PHASE12-b) Damage kind for pierce (default `cause`), e.g. 'fragment' for shrapnel. */
+  /** Damage kind for pierce (default `cause`), e.g. 'fragment' for shrapnel. */
   kind: string = cause,
   directBlast = false,
 ): void {
   if (!isEligible(s) || amount <= 0) return;
-  // (PHASE16) Enemies hit softer ([D136]).
-  // (PHASE18) A squad's own `skill.enemyDamageScale` wins (basic training's ambushes).
+  // Enemies hit softer.
+  // A squad's own `skill.enemyDamageScale` wins (basic training's ambushes).
   if (by !== undefined && s.team !== 'enemy') {
     const shooter = world.state.soldiers.find((o) => o.id === by);
     if (shooter?.team === 'enemy') {
@@ -53,7 +53,7 @@ export function damageSoldier(
       if (scale !== 1) amount *= scale;
     }
   }
-  // (PHASE12-b) Unified armor ([D70]).
+  // Unified armor.
   const armor = armorFrom(roleArmor(world.tuning, s.roleId), s, s.facing, from);
   const through = throughArmor(armor, pierceOf(world.tuning, kind));
   const raw = amount;
@@ -67,7 +67,7 @@ export function damageSoldier(
   const angle = dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : s.facing;
   const blast = isExplosiveDeath(cause);
   const infantry = !isVehicleRole(s.roleId);
-  if (raw > 0) s.hurtTick = tick; // (PHASE16) regeneration waits ([D133])
+  if (raw > 0) s.hurtTick = tick; // regeneration waits
   if (applied > 0 || (raw > 0 && through < 0.3)) {
     emit(world, {
       kind: 'damaged',
@@ -79,7 +79,7 @@ export function damageSoldier(
         : {}),
       ...(cause === 'fire' ? { burn: true as const } : {}),
       ...(by ? { by } : {}),
-      // (PHASE12-b) Armor ate most of it: the renderer shows a ricochet.
+      // Armor ate most of it: the renderer shows a ricochet.
       ...(through < 0.3 ? { armored: true as const } : {}),
     });
   }
@@ -108,17 +108,17 @@ export function damageSoldier(
       };
     }
     emit(world, { kind: 'soldierDied', tick, id: s.id, cause, ...(by ? { by } : {}) });
-    // (PHASE17) Killing every enemy soldier also wins ([D139]).
+    // Killing every enemy soldier also wins.
     const st = world.state;
     if (s.team === 'enemy' && world.map.winByKillAll && !st.missionComplete) {
       if (!st.soldiers.some((o) => o.team === 'enemy' && o.alive)) {
         st.missionComplete = { tick, ...(by ? { by } : {}) };
       }
     }
-    // ([D272]) The last of a squad that has to die may have been the last objective.
+    // The last of a squad that has to die may have been the last objective.
     if (s.team === 'enemy' && !st.missionComplete) {
       const hunted = (world.map.squads ?? []).some((q) => q.objective && q.id === s.spawnPointId);
-      // (Killed by a squad of ours: `stepRetreat` finds who gets the credit, [D296].)
+      // (Killed by a squad of ours: `stepRetreat` finds who gets the credit.)
       const ally = st.soldiers.some((o) => o.id === by && o.viewRole === 'ally');
       if (hunted && !ally && allObjectivesDone(world))
         st.missionComplete = { tick, ...(by ? { by } : {}) };
@@ -139,7 +139,7 @@ function havoc(amount: number, overkill: number, away: number): number {
 
 /**
  * Scatters ordinary infantry corpses caught in a blast (and counts the ones it just killed): true
- * if any, so the blast leaves a crater. Run after the blast's damage (`blastSoldiers`, [D193]).
+ * if any, so the blast leaves a crater. Run after the blast's damage (`blastSoldiers`).
  */
 export function scatterCorpses(
   world: World,
@@ -208,10 +208,19 @@ export function damageVehicle(world: World, index: number, amount: number, by: s
   }
 }
 
-export function damageObjective(world: World, index: number, amount: number, by: string): void {
+/** `kind`: the damage kind, for a bunker's armor. */
+export function damageObjective(
+  world: World,
+  index: number,
+  hit: number,
+  by: string,
+  kind: string,
+): void {
   const st = world.state;
   const o = st.objectives[index]!;
   if (o.destroyed) return;
+  const armor = world.map.objectives![index]!.armor;
+  const amount = armor ? hit * throughArmor(armor, pierceOf(world.tuning, kind)) : hit;
   o.hp = Math.max(0, o.hp - amount);
   if (world.map.objectives?.[index]?.regen) o.hitAt = st.tick;
   emit(world, { kind: 'damaged', tick: st.tick, target: o.id, amount, by });
@@ -274,7 +283,7 @@ export function detonateMine(world: World, index: number, by: string): void {
   };
   emit(world, blast);
 
-  // (2026-12, [D193]) Falls off to the edge; cover in the way absorbs some, walls all of it.
+  // Falls off to the edge; cover in the way absorbs some, walls all of it.
   blastSoldiers(
     world,
     c,
@@ -300,7 +309,7 @@ export function detonateMine(world: World, index: number, by: string): void {
     });
     (map.objectives ?? []).forEach((def, i) => {
       if (within(def.position, objectiveRadius(def, tuning))) {
-        damageObjective(world, i, mt.hazardDamage, by);
+        damageObjective(world, i, mt.hazardDamage, by, 'mine');
       }
     });
     (map.bridges ?? []).forEach((def, i) => {
@@ -329,6 +338,7 @@ export function damageHazards(
   radius: number,
   amount: number,
   by: string,
+  kind = 'grenade',
 ): void {
   const { map, state: st, tuning } = world;
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (radius + extra) ** 2;
@@ -343,7 +353,7 @@ export function damageHazards(
   });
   (map.objectives ?? []).forEach((def, i) => {
     if (within(def.position, objectiveRadius(def, tuning))) {
-      damageObjective(world, i, amount, by);
+      damageObjective(world, i, amount, by, kind);
     }
   });
   (map.bridges ?? []).forEach((def, i) => {
@@ -357,8 +367,8 @@ export function damageHazards(
 }
 
 /**
- * (PHASE16) Slight regeneration ([D133]): soldiers (not vehicles; enemies too with
- * `regen.enemies`, [D138]) unhurt for
+ * Slight regeneration: soldiers (not vehicles; enemies too with
+ * `regen.enemies`) unhurt for
  * `soldier.regen.delaySeconds` get `perSecond` HP back, up to max.
  */
 export function stepRegen(world: World): void {
@@ -366,7 +376,7 @@ export function stepRegen(world: World): void {
   if (!(r.perSecond > 0)) return;
   const tick = world.state.tick;
   const wait = secondsToTicks(r.delaySeconds);
-  // (PHASE24, [D185], [D191]) Medics: faster, sooner regen around them, themselves included.
+  // Medics: faster, sooner regen around them, themselves included.
   const md = world.tuning.medic;
   const medics = world.state.soldiers.filter((s) => hasGear(s.roleId, 'medkit') && isEligible(s));
   const aura2 = md.auraRadius * md.auraRadius;

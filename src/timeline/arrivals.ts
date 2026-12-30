@@ -1,6 +1,6 @@
 /**
- * (PHASE25, [D211], [D212]) When and how the next reinforcement arrives at a spawn point, given
- * who already did. Recorded soldiers never move ([D211]: echoes are fixed): a new one takes a free
+ * When and how the next reinforcement arrives at a spawn point, given
+ * who already did. Recorded soldiers never move (echoes are fixed): a new one takes a free
  * seat on an earlier ride, front to back, or the next vehicle slot, or the next spawn slot.
  */
 import type { ArrivalTicket, RoleId, SoldierRecord } from '../contracts/mission';
@@ -23,7 +23,7 @@ interface Ride {
 }
 
 /**
- * The next arrival at `sp` for `roleId`, or null if that role can't arrive there ([D212]: no
+ * The next arrival at `sp` for `roleId`, or null if that role can't arrive there (no
  * vehicles by parachute, no Tank by boat). `openTick`: when the point opens (after any staging);
  * only soldiers who arrived from then on count. `intervalTicks`: the mission's spawn gap.
  */

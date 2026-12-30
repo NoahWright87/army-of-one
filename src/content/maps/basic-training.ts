@@ -1,5 +1,5 @@
 /**
- * (PHASE18) Basic Training: the tutorial ([D155]). One long course, south to north, "on rails":
+ * Basic Training: the tutorial. One long course, south to north, "on rails":
  * each station leaves one obvious way through, and the game's own rules do the teaching. The
  * drill sergeant walks along the west fence yelling at you (drawn by the app, not the sim).
  * Every gate is a mission rule (`triggers`): do the station, it opens. Before each fight a
@@ -274,7 +274,7 @@ export const BT_SIGNS: readonly SignDef[] = [
 export const BASIC_TRAINING: MapDef = {
   id: BASIC_TRAINING_ID,
   nameKey: 'map.basic.name',
-  // 2: the on-rails layout ([D156]); 3: R5 out of auto-aim range, R7 the sniper range ([D158]);
+  // 2: the on-rails layout; 3: R5 out of auto-aim range, R7 the sniper range;
   // 4: R7's guns spread out behind a minefield; 5: concealment in R3, R4 and R7;
   // 6: R1's sandbags run wall to wall, targets behind other cover; 7: three range stalls
   // (open field, sandbag lane, live fire) south of the flag room; 8: the range zig-zags east,
@@ -318,7 +318,7 @@ export const BASIC_TRAINING: MapDef = {
     // R1C: bushes along the concrete wall: you're hard to see, so the guns miss.
     { id: 'bt-c-bushes', kind: 'bush', rect: { x: 560, y: 3844, w: 1380, h: 80 } },
     { id: 'bt-ambush-bush', kind: 'bush', rect: { x: 1210, y: 1870, w: 100, h: 84 } },
-    // R5: scrub behind the sandbags: they can't make you out there until you shoot ([D219]).
+    // R5: scrub behind the sandbags: they can't make you out there until you shoot.
     { id: 'bt-r5-bush', kind: 'bush', rect: { x: 596, y: 1030, w: 94, h: 260 } },
     { id: 'bt-r7-trench', kind: 'trench', rect: { x: 1305, y: 43, w: 53, h: 349 } },
   ],

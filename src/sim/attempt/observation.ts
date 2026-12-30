@@ -36,7 +36,7 @@ export const MARKER_STRING_KEYS: Record<MarkerKind, string> = {
   open: 'marker.open',
 };
 
-/** (05-a) Capture markers: our flag raised ('ours') vs. the enemy flag lowered ('neutral'). */
+/** Capture markers: our flag raised ('ours') vs. the enemy flag lowered ('neutral'). */
 export const CAPTURE_STRING_KEYS = {
   ours: 'marker.capture',
   neutral: 'marker.captureNeutral',
@@ -53,7 +53,7 @@ export class ObservationBuilder {
   readonly header: ObservationHeader;
   private readonly markers: TimelineMarker[] = [];
   private readonly captures: CaptureObservation[] = [];
-  /** (PHASE11) Every enemy loss in the window ([D53]) and every lost point ([Q25]). */
+  /** Every enemy loss in the window and every lost point. */
   private readonly enemyLosses: EnemyLossObservation[] = [];
   private readonly pointLosses: PointLossObservation[] = [];
   /** Soldiers that were alive (in the world, not dead) at fromTick or spawned later. */
@@ -87,7 +87,7 @@ export class ObservationBuilder {
       if (!simPerf.soldierIndex) return world.state.soldiers.some((s) => s.id === id);
       return soldierIndex(world.state.soldiers).has(id);
     };
-    /** (07-d) One of ours (a recorded/live soldier), not an enemy soldier. */
+    /** One of ours (a recorded/live soldier), not an enemy soldier. */
     const isOurs = (id: string | undefined): id is string => {
       if (!isSoldier(id)) return false;
       const s = simPerf.soldierIndex
@@ -104,9 +104,9 @@ export class ObservationBuilder {
           this.mark(e.id, e.tick, 'spawn');
           break;
         case 'soldierDied':
-          // (07-d) An enemy soldier killed by one of ours is that soldier's kill.
+          // An enemy soldier killed by one of ours is that soldier's kill.
           if (!isOurs(e.id)) {
-            // (PHASE11) Every enemy death pays, whatever caused it ([D53]).
+            // Every enemy death pays, whatever caused it.
             if (isSoldier(e.id)) {
               const s = simPerf.soldierIndex
                 ? soldierIndex(world.state.soldiers).get(e.id)
@@ -135,7 +135,7 @@ export class ObservationBuilder {
         case 'hazardDestroyed': {
           const isTurret = (world.map.turrets ?? []).some((t) => t.id === e.id);
           const isVehicle = world.state.vehicles.some((v) => v.id === e.id);
-          // (PHASE11) Bridges are terrain, not enemy structures: no bounty.
+          // Bridges are terrain, not enemy structures: no bounty.
           if (isTurret || isVehicle) {
             this.enemyLosses.push({
               refId: e.id,
@@ -161,7 +161,7 @@ export class ObservationBuilder {
           if (isOurs(e.by)) this.mark(e.by, e.tick, 'objective', e.id);
           break;
         case 'captureStageChanged':
-          // (PHASE11) Enemy soldiers took one of our points back to neutral ([D45], [Q25]).
+          // Enemy soldiers took one of our points back to neutral.
           if (e.lost) {
             if (e.stage === 'neutral') this.pointLosses.push({ pointId: e.id, tick: e.tick });
             break;
@@ -190,7 +190,7 @@ export class ObservationBuilder {
   }
 
   /**
-   * (PHASE11) The world-level part of the observation so far (captures and losses up to
+   * The world-level part of the observation so far (captures and losses up to
    * `toTick`), without lane fates. The live HUD folds it to show the money as it changes.
    */
   worldSoFar(toTick: Tick): WorldObservation {
@@ -268,7 +268,7 @@ function laneFate(
   const s = byId ? byId.get(id) : world.state.soldiers.find((x) => x.id === id);
   if (!s || !existed) return null; // not spawned in the window, or already dead at its start
   if (!s.alive) return { kind: 'died', tick: s.deathTick!, cause: s.deathCause ?? 'unknown' };
-  // (PHASE12-d) How hurt they are where the recording ends (resume HP).
+  // How hurt they are where the recording ends (resume HP).
   const hp = Math.max(0, Math.min(1, s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId))));
   if (echo?.mode === 'static') return { kind: 'static', tick: echo.fateTick!, hp };
   if (echo?.mode === 'interrupted') {

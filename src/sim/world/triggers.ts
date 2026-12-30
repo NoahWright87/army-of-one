@@ -1,8 +1,9 @@
 /**
- * (PHASE18) Mission rules (`MapDef.triggers`): when a point is captured, targets are shot down or
- * a squad is wiped out or fires an alarm flare ([D294]), a gate opens, a reserve squad arrives ([D272]) or something speaks ([D292]). Checked at the end of
+ * Mission rules (`MapDef.triggers`): when a point is captured, targets are shot down or
+ * a squad is wiped out or fires an alarm flare, a gate opens, a reserve squad arrives or something speaks. Checked at the end of
  * every tick; each fires once. A replayed life that did the deed does it again, so the gate opens again at the same moment.
  */
+import { vehicleOf } from '../../content/loadouts';
 import { emit, type World } from '../state';
 import type { MapTrigger } from './map';
 import { secondsToTicks } from '../core/time';
@@ -10,17 +11,17 @@ import { secondsToTicks } from '../core/time';
 const isOurs = (world: World, pointId: string): boolean =>
   world.state.capturePoints.find((c) => c.id === pointId)?.stage === 'ours';
 
-/** ([D293]) Held off by a point of ours, for as long as we have it. */
+/** Held off by a point of ours, for as long as we have it. */
 const heldOff = (world: World, t: MapTrigger): boolean =>
   !!t.unless && isOurs(world, t.unless.captured);
 
-/** ([D293]) Nothing can bring this reserve squad now: every trigger that calls it is held off. */
+/** Nothing can bring this reserve squad now: every trigger that calls it is held off. */
 export function isCutOff(world: World, squadId: string): boolean {
   const calls = (world.map.triggers ?? []).filter((t) => t.reinforce === squadId);
   return calls.length > 0 && calls.every((t) => heldOff(world, t));
 }
 
-/** ([D292]) The words, if whoever says them still can. */
+/** The words, if whoever says them still can. */
 function speak(world: World, { id, say }: MapTrigger): void {
   if (!say) return;
   const st = world.state;
@@ -54,7 +55,7 @@ function met(world: World, t: MapTrigger): boolean {
   return squad.length > 0 && squad.every((s) => !s.alive);
 }
 
-/** ([D296]) The clock the HUD shows: the first countdown running, or standing still. */
+/** The clock the HUD shows: the first countdown running, or standing still. */
 export function countdownView(
   world: World,
 ): { key: string; ticks: number; paused: boolean } | undefined {
@@ -77,7 +78,7 @@ export function countdownView(
 export function stepTriggers(world: World, reinforce: (squadId: string) => void): void {
   const triggers = world.map.triggers;
   const st = world.state;
-  // ([D296]) They've given up: nothing more happens.
+  // They've given up: nothing more happens.
   if (!triggers?.length || st.retreatSince !== undefined) return;
   for (const t of triggers) {
     if (st.triggered?.includes(t.id)) continue;
@@ -103,7 +104,8 @@ export function stepTriggers(world: World, reinforce: (squadId: string) => void)
     if (t.reinforce && !st.soldiers.some((s) => s.spawnPointId === t.reinforce)) {
       reinforce(t.reinforce);
       const vehicles = st.soldiers.some(
-        (s) => s.team === 'enemy' && s.spawnPointId === t.reinforce && s.drive,
+        (s) =>
+          s.team === 'enemy' && s.spawnPointId === t.reinforce && vehicleOf(s.roleId) === 'tank',
       );
       emit(world, {
         kind: 'reinforced',

@@ -9,7 +9,7 @@ const store = (storage = new MemoryStorage()) => {
   return s;
 };
 
-describe('the player settings ([D265])', () => {
+describe('the player settings', () => {
   it('start as auto-aim on touch, by hand with a mouse, and a stance of your own', () => {
     expect(aimChoice(store(), true)).toBe('auto');
     expect(aimChoice(store(), false)).toBe('manual');

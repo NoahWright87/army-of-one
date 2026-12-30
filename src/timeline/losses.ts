@@ -1,7 +1,7 @@
 /**
- * (PHASE11) Loss truth: when enemy soldiers/structures were lost ([D53]) and when our capture
- * points were lost to enemy soldiers ([D45], [Q25]), in the latest truth. Folded with the same
- * window rules as captures ([D2] latest wins, [D3] only the simulated window changes). Pure.
+ * Loss truth: when enemy soldiers/structures were lost and when our capture
+ * points were lost to enemy soldiers, in the latest truth. Folded with the same
+ * window rules as captures (latest wins, only the simulated window changes). Pure.
  */
 import type { LossTruth, WorldObservation } from '../contracts/mission';
 import type { Tick } from '../sim/core/time';

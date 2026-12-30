@@ -26,7 +26,7 @@ export function assetUrl(key: AssetKey): string {
   return u;
 }
 
-/** ([D268]) A briefing's picture (content/briefings.ts lists them, with their sources). */
+/** A briefing's picture (content/briefings.ts lists them, with their sources). */
 export function briefingImageUrl(file: string): string {
   return files[`/assets/briefing/${file}`] ?? ''; // no picture must never stop a mission
 }

@@ -25,16 +25,16 @@ export type ScriptStep =
   /** Hold fire aimed at a point until the predicate holds. */
   | { kind: 'shoot'; at: Vec2; until: (world: World) => boolean; label?: string }
   /**
-   * (07-c) Grenadier: hold fire aimed at a point until the wind-up ring is full (or for
-   * `holdTicks`), then release to throw ([D37]).
+   * Grenadier: hold fire aimed at a point until the wind-up ring is full (or for
+   * `holdTicks`), then release to throw.
    */
   | { kind: 'throw'; at: Vec2; holdTicks?: number; label?: string }
   /**
-   * (PHASE24, [D183]) Engineer: Q to the sandbags (if not holding them), fire once aimed at
+   * Engineer: Q to the sandbags (if not holding them), fire once aimed at
    * `angle` when recharged, then Q back to the gun.
    */
   | { kind: 'build'; angle: number; label?: string }
-  /** (PHASE24, [D184]) Mortar: set up (Z) if not, then fire one shell at a point. */
+  /** Mortar: set up (Z) if not, then fire one shell at a point. */
   | { kind: 'lob'; at: Vec2; label?: string };
 
 export interface Scenario {
@@ -75,7 +75,7 @@ function moveInput(me: SoldierState, target: Vec2): SoldierInput {
 
 /**
  * Turns a script into one `SoldierInput` per tick for a soldier stepped by someone else's loop
- * (e.g. the PHASE03-a attempt runner). Call `input` exactly once per stepped tick; it returns null
+ * (e.g. the attempt runner). Call `input` exactly once per stepped tick; it returns null
  * once the script has finished every step.
  */
 export interface ScriptDriver {
@@ -175,7 +175,7 @@ export function createScriptDriver(steps: readonly ScriptStep[], name = 'script'
             released = false;
             break;
           }
-          // (PHASE18, [D159]) Fire throws at once (once it's reloaded).
+          // Fire throws at once (once it's reloaded).
           const ready = world.state.tick >= me.nextFireTick;
           if (ready && (st.holdTicks === undefined || stepTicks >= st.holdTicks)) {
             out = { ...aimed, fire: true };
@@ -271,7 +271,7 @@ export function isCrossingSafe(
 }
 
 /**
- * (06-a) The forward-is-up counterpart of `isCrossingSafe`: true if a soldier walking straight
+ * The forward-is-up counterpart of `isCrossingSafe`: true if a soldier walking straight
  * up (−y) at column `x` from its current y, at full speed, would cross the given horizontal
  * traffic lanes without touching a moving vehicle (with a safety margin). Only vehicles already
  * on the road count, so cross far enough from the lanes' entry ends (e.g. mid-map).

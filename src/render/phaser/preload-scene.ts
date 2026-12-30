@@ -19,7 +19,7 @@ import {
 
 /**
  * Loads required images by key, then starts the requested scene (or, with `next` null,
- * just calls `onReady`: the PHASE04 game flow starts battles itself).
+ * just calls `onReady`: the game flow starts battles itself).
  */
 export class PreloadScene extends Phaser.Scene {
   private deadline?: ReturnType<typeof watchForStall>;

@@ -1,4 +1,4 @@
-/** "Omaha Beach" ([D270]): the map must hold together and play as the landing did. */
+/** "Omaha Beach": the map must hold together and play as the landing did. */
 import { describe, expect, it } from 'vitest';
 import { missionOrDefault } from '../../content/maps';
 import { MISSION_OMAHA as MAP, OMAHA, OMAHA_DOC } from '../../content/maps/omaha';
@@ -175,7 +175,7 @@ describe('omaha', () => {
   }
 
   it.each(['white', 'green'])(
-    '%s: a moment to get off the boat, then every boat is under aimed fire ([D300])',
+    '%s: a moment to get off the boat, then every boat is under aimed fire',
     (id) => {
       for (const [n, p] of landings(id, 36).entries()) {
         if (n % 6) continue; // one man a boat
@@ -275,7 +275,7 @@ describe('omaha', () => {
     }
     for (const [i, o] of w.state.objectives.entries()) {
       expect(w.state.missionComplete).toBeNull();
-      damageObjective(w, i, o.hp, killer);
+      damageObjective(w, i, o.hp, killer, 'rocket');
     }
     expect(w.state.missionComplete?.by).toBe(killer);
   });

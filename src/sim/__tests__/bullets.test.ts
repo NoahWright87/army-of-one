@@ -1,4 +1,4 @@
-/** (PHASE17) Bullets fly ([D145]). */
+/** Bullets fly. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { fireGun } from '../combat/guns';
@@ -16,7 +16,7 @@ function setup() {
   return { w, shooter, target };
 }
 
-describe('bullets ([D145])', () => {
+describe('bullets', () => {
   it('exposes owner and allegiance for rendering without changing the shot', () => {
     const { w, shooter, target } = setup();
     fireGun(w, shooter, getSoldier(w, shooter)!, 0, 'rifle', 'player');

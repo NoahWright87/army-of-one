@@ -11,7 +11,7 @@ function goal(p: GridPlace, dark: (x: number, y: number) => number): Uint8Clampe
   return out;
 }
 
-describe('the fading fog ([D242])', () => {
+describe('the fading fog', () => {
   it('starts as it should be, then darkens slowly and lightens quickly', () => {
     const g = new FogGrid();
     g.moveTo(PLACE);

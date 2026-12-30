@@ -200,7 +200,7 @@ describe('visibility', () => {
           },
         ],
       }),
-      { ai: { sightRange: 500 } }, // 600 at the edge of its sight ([D219])
+      { ai: { sightRange: 500 } }, // 600 at the edge of its sight
     );
     const id = soldierAt(w, { x: 120, y: 500 });
     const ai = getSoldier(w, 'E1')!.ai!;

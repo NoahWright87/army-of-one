@@ -47,7 +47,7 @@ describe('soft separation', () => {
     const first = getSoldier(w, ids[1]!)!;
     // Capped per tick: nobody flies off.
     expect(distance(first, { x: 500, y: 500 })).toBeLessThanOrEqual(
-      DEFAULT_TUNING.separation.maxPushPerTick + POSITION_QUANTUM, // poses are quantized (03-a)
+      DEFAULT_TUNING.separation.maxPushPerTick + POSITION_QUANTUM, // poses are quantized
     );
     run(w, 300);
     const ss = ids.map((id) => getSoldier(w, id)!);

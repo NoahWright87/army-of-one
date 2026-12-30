@@ -1,5 +1,5 @@
 /**
- * Fixed quantization steps for recorded soldier state. PHASE03-a snaps soldier position/facing to
+ * Fixed quantization steps for recorded soldier state. The recorder snaps soldier position/facing to
  * these steps every tick, so recordings hold exact multiples and the persistence codec can store
  * them losslessly as small integers. Powers of two keep `n * QUANTUM` exact in floating point.
  */

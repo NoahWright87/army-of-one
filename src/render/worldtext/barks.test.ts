@@ -182,7 +182,7 @@ describe('BarkDirector', () => {
     expect(d.step(frame(v, 1000, { activeLines: 99 }))).toEqual([]);
   });
 
-  describe('what the AI notices (PHASE21)', () => {
+  describe('what the AI notices', () => {
     const enemy = (alert?: 1 | 2 | 3) =>
       sol('e1', 300, 0, { role: 'enemy', ...(alert ? { alert } : {}) });
     const say = (
@@ -229,7 +229,7 @@ describe('BarkDirector', () => {
     });
   });
 
-  describe('reloading ([D235])', () => {
+  describe('reloading', () => {
     const v = view(
       [sol('me', 0, 0), sol('mate', 900, 0), sol('e', 1200, 0, { role: 'enemy' })],
       [
@@ -265,7 +265,7 @@ describe('BarkDirector', () => {
     });
   });
 
-  describe('more chatter (PHASE21)', () => {
+  describe('more chatter', () => {
     it('a friend nearby says someone is hit; the one hit and the player do not', () => {
       const d = director();
       const v = view(

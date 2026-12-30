@@ -1,5 +1,5 @@
 /**
- * (PHASE13) Rally points ([Q54]): idle squads wander between them (even asleep), spread out on
+ * Rally points: idle squads wander between them (even asleep), spread out on
  * arrival, go to help, and retreat to them; retreating depends on position as well as health.
  */
 import { describe, expect, it } from 'vitest';
@@ -35,7 +35,7 @@ function enemies(w: ReturnType<typeof createWorld>) {
   return w.state.soldiers.filter((s) => s.team === 'enemy');
 }
 
-describe('rally points: idle roaming ([Q54])', () => {
+describe('rally points: idle roaming', () => {
   it('a squad wanders between its points while asleep (nobody of ours anywhere near)', () => {
     const map: MapDef = arena({
       squads: [rallySquad('sq', [at(CORNERS[0]!), at(CORNERS[1]!), at(CORNERS[2]!)], CORNERS)],
@@ -126,7 +126,7 @@ describe('rally points: idle roaming ([Q54])', () => {
   });
 });
 
-describe('rally points: retreat ([Q54])', () => {
+describe('rally points: retreat', () => {
   it('falls back to the point away from our soldiers', () => {
     const near = { x: 300, y: 500 };
     const far = { x: 850, y: 500 };

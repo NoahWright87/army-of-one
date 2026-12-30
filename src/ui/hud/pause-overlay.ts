@@ -1,5 +1,5 @@
 /**
- * Pause button + "Paused" card + resume countdown. ([D263]) The card is also where everything you
+ * Pause button + "Paused" card + resume countdown. The card is also where everything you
  * rarely need lives: step out, settings, co-op, the way back to the HQ or the campaign. Where time
  * can't stop (the HQ, co-op) the same card opens as a plain menu.
  * Dumb view: the battle scene owns the pause (`render/pause-model.ts`) and calls `render`.
@@ -32,6 +32,8 @@ body.aoo-touch-mode .aoo-pause .h { display: none; }
 /** A button on the card; `when` (default always) is asked each time it opens. */
 export interface PauseAction {
   label: string;
+  /** Marks its button (`data-action`), for a coach to point at. */
+  id?: string;
   run(): void;
   when?(): boolean;
   /** Leaves this page's battle: the card goes away first. */
@@ -42,10 +44,10 @@ export class PauseOverlay {
   /** Wired by the scene: the button or the card was pressed. */
   onPause: () => void = () => {};
   onResume: () => void = () => {};
-  /** (PHASE24, [D181]) Step out of the live soldier; null hides the button. */
+  /** Step out of the live soldier; null hides the button. */
   onStepOut: (() => void) | null = null;
   onDetails: (() => void) | null = null;
-  /** ([D267]) The card opened or closed: fill or empty `mapSlot`. */
+  /** The card opened or closed: fill or empty `mapSlot`. */
   onOpen: (open: boolean) => void = () => {};
   /** Beside the buttons (above them on an upright phone): the big map. */
   readonly mapSlot = el('div', 'map');
@@ -83,6 +85,7 @@ export class PauseOverlay {
     this.actions.push(
       {
         label: str('pause.stepOut'),
+        id: 'stepOut',
         run: () => this.onStepOut?.(),
         when: () => this.mode === 'paused' && !!this.onStepOut,
       },
@@ -146,6 +149,7 @@ export class PauseOverlay {
         .map((a) => {
           const b = el('button', '', a.label);
           b.type = 'button';
+          if (a.id) b.dataset.action = a.id;
           b.addEventListener('click', () => {
             if (a.leaves) this.show('running');
             a.run();

@@ -4,7 +4,7 @@ import { DEFAULT_TUNING } from '../../content/tuning';
 import { ObservationBuilder } from '../attempt/observation';
 import { createWorld } from '../sim';
 
-/** (PHASE11) Observations carry every enemy loss ([D53]) and every lost point ([Q25]). */
+/** Observations carry every enemy loss and every lost point. */
 describe('loss observations', () => {
   it('records enemy deaths whatever caused them, structures, mines and lost points', () => {
     const world = createWorld(MISSION_03, DEFAULT_TUNING);

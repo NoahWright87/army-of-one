@@ -1,5 +1,5 @@
 /**
- * How dark each spot on screen is, and how that changes over time ([D242]): light comes on
+ * How dark each spot on screen is, and how that changes over time: light comes on
  * quickly and fades out slowly. A small grid pinned to the world (it moves in whole cells), so
  * panning the camera never smears it. No drawing, no Phaser.
  */

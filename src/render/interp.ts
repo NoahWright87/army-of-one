@@ -1,5 +1,5 @@
 /**
- * Interpolation helpers for drawing between two sim ticks ([E6]). The renderer keeps the
+ * Interpolation helpers for drawing between two sim ticks. The renderer keeps the
  * previous and current WorldView and blends with the fixed stepper's alpha.
  */
 import type { Vec2 } from '../sim/core/vec';
@@ -21,7 +21,7 @@ export function indexById<T extends { id: string }>(list: readonly T[]): Map<str
 }
 
 /**
- * (06-c) The entity with `id` in `list`, looked for at index `i` (and its neighbours) first.
+ * The entity with `id` in `list`, looked for at index `i` (and its neighbours) first.
  * Views list entities in a stable order (soldiers are only appended), so the previous view's
  * entity is almost always at the same index: no per-step id map needed. Falls back to a scan.
  */

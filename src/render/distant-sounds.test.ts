@@ -20,7 +20,7 @@ function listen(d: DistantSounds, ticks: number, hearing = 1) {
   return out;
 }
 
-describe('distant sounds ([D245])', () => {
+describe('distant sounds', () => {
   it('arrive with the wave, once, quieter from further off', () => {
     const d = new DistantSounds(DEFAULT_TUNING);
     d.arrived(99, EAR, 1);

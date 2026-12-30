@@ -94,7 +94,7 @@ export function chooseAutopilotRole(
   rows: readonly SoldierPerformance[] = [],
   balance = 0,
   limits = defaults,
-  /** (PHASE27) The map's roster: the classes and vehicles as configured. */
+  /** The map's roster: the classes and vehicles as configured. */
   roles: readonly RoleId[] | undefined,
   /** The ground it will fight on: short guns are for close quarters. */
   ground?: { map: MapDef; tuning: Tuning },
@@ -145,7 +145,7 @@ export function chooseAutopilotRole(
   return weighted.at(-1)?.role ?? freeRole(roles);
 }
 
-/** ([D211]) No vehicle by parachute, no Tank by boat: don't pick what would become Infantry. */
+/** No vehicle by parachute, no Tank by boat: don't pick what would become Infantry. */
 export function canArriveAt(map: MapDef, spawnPointId: string, role: RoleId): boolean {
   const point = map.spawnPoints.find((p) => p.id === spawnPointId);
   return !point || canArriveAs(point, role);
@@ -394,7 +394,7 @@ export class CampaignAutopilot {
 
   /**
    * Did the last resume come to nothing: dead at once without a kill or a friend saved, or never
-   * started (history shifted, [D23])? Then not that one for a while.
+   * started (history shifted)? Then not that one for a while.
    */
   private reviewResume(controller: GameController, limits: AutopilotTuning): void {
     const last = this.lastResume;

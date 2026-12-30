@@ -11,7 +11,7 @@ import {
 
 const C: DirectorConfig = { ...DEFAULT_DIRECTOR, viewW: 1200, viewH: 800, mapW: 1600, mapH: 5000 };
 
-describe('replay camera director ([D42])', () => {
+describe('replay camera director', () => {
   it('frames every point (all inside the view)', () => {
     const pts = [
       { x: 300, y: 3000 },

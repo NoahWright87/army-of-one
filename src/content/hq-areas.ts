@@ -1,5 +1,5 @@
 /**
- * The HQ overview ([D255], [D256], [D257]): the landing page is one military base seen from far
+ * The HQ overview: the landing page is one military base seen from far
  * above, like the campaign map. Each area is its own map and they sit edge to edge; the roads
  * are part of the maps, so they run on from one to the next:
  *
@@ -44,6 +44,12 @@ export interface HqArea {
   aim: { x: number; y: number };
   /** Query string of the page it opens (`dev` is kept). */
   query: Record<string, string>;
+  /**
+   * Is `rect` the picture of the very map it opens? If not, the page fades in instead of lining up
+   * with the board. (Training: the board still shows the old course; the new one is a long
+   * strip that doesn't fit its slot.)
+   */
+  pictured: boolean;
 }
 
 const docSize = (id: HqDocId) => {
@@ -74,6 +80,7 @@ const area = (
   rect: HqRect,
   aim: { x: number; y: number },
   query: Record<string, string>,
+  pictured = true,
 ): HqArea => ({
   id,
   nameKey: `hq.area.${id}` as StringKey,
@@ -84,6 +91,7 @@ const area = (
   rect,
   aim,
   query,
+  pictured,
 });
 
 export const HQ_AREAS: readonly HqArea[] = [
@@ -93,7 +101,8 @@ export const HQ_AREAS: readonly HqArea[] = [
     '🪖',
     { x: 0, y: 0, w: BT_W, h: BT_H },
     { x: BT_W / 2, y: BT_H - 600 },
-    { mission: 'basic-training', go: '1' },
+    { mission: 'boot-camp', go: '1' },
+    false,
   ),
   area(
     'command',
@@ -145,7 +154,7 @@ function wh(d: { width: number; height: number }): { w: number; h: number } {
 export const HQ_MISSION_ID = { range: 'hq-range', vehicles: 'hq-vehicles' } as const;
 
 /**
- * [D257] Walking off a map through an entrance (`at`, cells in `from`'s map): the area on the
+ * Walking off a map through an entrance (`at`, cells in `from`'s map): the area on the
  * other side, and the spot on the board where you cross. Null: nothing over there.
  */
 export function hqWalkTarget(
@@ -177,7 +186,7 @@ export function hqWalkTarget(
 }
 
 /**
- * [D257] Where you come in on `to`'s map after crossing at `board`: its entrance nearest the
+ * Where you come in on `to`'s map after crossing at `board`: its entrance nearest the
  * crossing, a step inside (world units on `to`'s map). Null: `to` has no entrances.
  */
 export function hqArrival(

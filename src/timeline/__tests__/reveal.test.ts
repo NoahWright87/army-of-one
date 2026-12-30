@@ -25,7 +25,7 @@ import { applyObservation } from '../truth';
 
 const OPTS: RevealOptions = { radius: 200, cellSize: 50, occludeByWalls: false, sampleTicks: 10 };
 
-/** Straight walk from a to b, one waypoint per tick ([E7]). */
+/** Straight walk from a to b, one waypoint per tick. */
 function walk(
   start: number,
   end: number,
@@ -113,7 +113,7 @@ describe('reveal grid', () => {
     g.update([S1], lanes);
     expect(g.isRevealedAt(1450, 600)).toBe(true);
     const v = g.version;
-    // A later attempt: S1 dies at 3 s (x ≈ 520). Its lost tail no longer reveals anything ([D2]).
+    // A later attempt: S1 dies at 3 s (x ≈ 520). Its lost tail no longer reveals anything.
     lanes = fold(lanes, [S1], obs(2, 600, { S1: { kind: 'died', tick: 180, cause: 'mine' } }));
     expect(g.update([S1], lanes)).toBe(1);
     expect(g.version).toBeGreaterThan(v);

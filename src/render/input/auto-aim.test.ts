@@ -48,7 +48,7 @@ function viewWith(mut?: (v: WorldView) => void): {
   return { view, me: { id, x: 100, y: 500 } };
 }
 
-describe('auto-aim picker ([D41])', () => {
+describe('auto-aim picker', () => {
   it('uses the deployed mortar range and ignores targets too close for a shell', () => {
     const world = createWorld(map, T);
     const live = spawnSoldier(world, 'a', { roleId: 'mortar' });
@@ -114,7 +114,7 @@ describe('auto-aim picker ([D41])', () => {
     expect(pickTarget(view, map, me, 520, 'far')?.id).toBe('near');
   });
 
-  it('enemy soldiers are targets too ([D44])', () => {
+  it('enemy soldiers are targets too', () => {
     const { view, me } = viewWith((v) => {
       v.soldiers.push({ ...v.soldiers[0]!, id: 'E1', role: 'enemy', x: 180, y: 500 });
     });
@@ -203,7 +203,7 @@ describe('auto-aim picker ([D41])', () => {
   });
 });
 
-describe('touch sticks ([D41])', () => {
+describe('touch sticks', () => {
   const cfg = { radius: 50, deadZone: 0.2 };
   it('dead zone, ramp and clamp', () => {
     expect(stickVector({ x: 0, y: 0 }, { x: 5, y: 0 }, cfg)).toEqual({ x: 0, y: 0 });
@@ -223,7 +223,7 @@ describe('touch sticks ([D41])', () => {
   });
 });
 
-describe('auto-aim with the PHASE12-a weapons', () => {
+describe('auto-aim with the special weapons', () => {
   it('reaches as far as the gun in hand', () => {
     expect(autoAimRange(T, 'sniper', 'pistol')).toBe(T.pistol.range);
     expect(autoAimRange(T, 'sniper', 'sniper')).toBe(T.sniper.range);
@@ -231,7 +231,7 @@ describe('auto-aim with the PHASE12-a weapons', () => {
     expect(autoAimRange(T, 'bazooka')).toBe(T.rocket.range);
   });
 
-  it('is bad with a sniper rifle against moving soldiers, and with rockets against any soldier ([D59], [D62])', () => {
+  it('is bad with a sniper rifle against moving soldiers, and with rockets against any soldier', () => {
     const still = { id: 'E1', soldier: true, speedFrac: 0 };
     const moving = { id: 'E1', soldier: true, speedFrac: 1 };
     const errs = (gun: 'sniper' | 'rocket' | 'rifle', tgt: typeof still) =>
@@ -263,7 +263,7 @@ describe('auto-aim with the PHASE12-a weapons', () => {
   });
 });
 
-describe('auto-aim and armor (PHASE12-b)', () => {
+describe('auto-aim and armor', () => {
   it('a rifle ranks a tank behind a soldier it can hurt', () => {
     const w = createWorld(arena(), { ...T, ai: { ...T.ai, enabled: false } });
     const me = spawnSoldier(w, 'a', { position: { x: 100, y: 500 } });
@@ -280,7 +280,7 @@ describe('auto-aim and armor (PHASE12-b)', () => {
   });
 });
 
-describe('rocket auto-aim (PHASE12-d)', () => {
+describe('rocket auto-aim', () => {
   it('leads a moving target so the projectile meets it', () => {
     // Target 300 to the east moving north 2/tick; projectile 10/tick: it meets it ~30 ticks on.
     const p = leadPoint({ x: 0, y: 0 }, { x: 300, y: 0 }, { x: 0, y: -2 }, 10);
@@ -327,7 +327,7 @@ describe('rocket auto-aim (PHASE12-d)', () => {
   });
 });
 
-describe('sprint ring (PHASE17, [D144])', () => {
+describe('sprint ring', () => {
   it('sprints only with the thumb out at the outer ring', () => {
     const o = { x: 100, y: 100 };
     expect(sprintRingReached(o, { x: 160, y: 100 }, 80)).toBe(false);
