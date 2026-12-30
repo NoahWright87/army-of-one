@@ -26,6 +26,10 @@ be snuck up on. If an enemy reacts to something it couldn't have seen or heard, 
 squads a sensible `facing`: they don't see behind them. Mortars only shell what someone on their side
 sees.
 
+**Tuning the AI:** `npm run arena` plays set-ups where one side should win; run it before and after. Knobs
+that look harmless alone can lose fights together, so try them combined. Spreading out usually costs
+fights, because concentrated fire wins them, and what works outside often fails indoors.
+
 **Starter gear only.** Lessons and missions can't count on anything a new player doesn't start with.
 
 **When the owner sends JSON from the weapon lab** (`?scene=weapons` → Copy JSON): each entry in

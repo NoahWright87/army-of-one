@@ -1,5 +1,5 @@
 /**
- * echo behaviour in small arenas: detours, interruption, never early, crowds, static
+ * Echo behaviour in small arenas: detours, interruption, never early, crowds, static
  * figures vs. turrets, action tolerance, plus the 20-attempt chain benchmark on mission-03.
  */
 import { describe, expect, it } from 'vitest';

@@ -58,7 +58,7 @@ src/render/       Phaser scenes, input, fog, sound, 3D soldier sprites
 src/ui/           DOM and SVG on top: HUD, respawn view, editor, campaign, briefings
 src/app/          bootstrap and game flow, wiring it all together
 tools/            Node command-line tools
-assets/           pictures and sounds       docs/  art specs, history sources, measurements
+assets/           pictures and sounds       docs/  art specs, history sources
 ```
 
 ## Commands

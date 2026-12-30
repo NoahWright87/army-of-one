@@ -1,5 +1,5 @@
 /**
- * money in the game flow. A role the money at the entry tick can't pay
+ * Money in the game flow. A role the money at the entry tick can't pay
  * for deploys as a free Rifleman; the HUD money includes the live soldier's
  * purchase; the respawn screen gets the ledger.
  */

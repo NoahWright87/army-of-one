@@ -1,5 +1,5 @@
 /**
- * every optimization behind `simPerf` must be bit-exact. Build the same bot army with
+ * Every optimization behind `simPerf` must be bit-exact. Build the same bot army with
  * all optimizations off (the reference implementations) and on, and compare recordings,
  * observations and the world hash of a full replay tick for tick.
  */

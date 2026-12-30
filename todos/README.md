@@ -3,7 +3,8 @@
 New work usually starts from a [GitHub issue](https://github.com/NoahWright87/army-of-one/issues). This
 page holds what has no issue. Delete a line when it's done.
 
-Bigger plans: [story campaigns, veterans and spawn timers](story-campaigns.md) ·
+Bigger plans: story campaigns, veterans and spawn timers
+([#111](https://github.com/NoahWright87/army-of-one/issues/111)) and
 [everything drawn from 3D](3d-art.md).
 
 ## Ready to pick up

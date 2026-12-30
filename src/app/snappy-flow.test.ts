@@ -1,5 +1,5 @@
 /**
- * the snappy flow. Pure flow rules (flow.ts) plus headless end-to-end checks
+ * The snappy flow. Pure flow rules (flow.ts) plus headless end-to-end checks
  * through the GameController: a fresh mission skips the empty respawn screen, quick redeploy
  * (R / Space) from the death beat and from the respawn screen, the hint, and the spinner rule.
  */

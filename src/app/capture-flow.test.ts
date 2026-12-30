@@ -1,5 +1,5 @@
 /**
- * end to end (headless): capture the Forward Post on mission-03 "Breach" (this ran on
+ * End to end (headless): capture the Forward Post on mission-03 "Breach" (this ran on
  * the removed mission-02), see it as a forward spawn, deploy there with the lead-in, win
  * from it; lose it causally and win it back.
  */

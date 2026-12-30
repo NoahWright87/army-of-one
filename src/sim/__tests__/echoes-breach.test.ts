@@ -1,5 +1,5 @@
 /**
- * scenario tests, on mission-03 "Breach" (they ran on the removed mission-01):
+ * Scenario tests, on mission-03 "Breach" (they ran on the removed mission-01):
  * exact replay, rescue → O, resume, ignore O, history made worse, interruption at the gate,
  * resolve passes, snapshot equivalence.
  */

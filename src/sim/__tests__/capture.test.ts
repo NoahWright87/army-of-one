@@ -1,5 +1,5 @@
 /**
- * capture points, forward spawns and the flag
+ * Capture points, forward spawns and the flag
  * objective. Mechanics on a tiny arena; causality scenarios on mission-03 "Breach"
  * (they ran on the removed mission-02).
  */
