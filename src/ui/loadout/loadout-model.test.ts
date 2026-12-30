@@ -28,15 +28,15 @@ describe('loadout rows', () => {
     expect(d.loadout.gear).toEqual(['frag']);
     expect(ids(d).filter((r) => r.startsWith('gear'))).toHaveLength(1);
     d = pick(d, 'armor', 'light');
-    expect(d.loadout.gear).toEqual(['frag', 'bandolier', 'boots']);
+    expect(d.loadout.gear).toEqual(['frag', 'molotov', 'boots']);
   });
 
   it('gear from another row swaps with it; the picked one again empties the row', () => {
     let d = draftOf(startLoadout('infantry'));
-    expect([on(d, 'gear0'), on(d, 'gear1')]).toEqual(['frag', 'bandolier']);
-    d = pick(d, 'gear0', 'bandolier');
-    expect([on(d, 'gear0'), on(d, 'gear1')]).toEqual(['bandolier', 'frag']);
-    d = pick(d, 'gear0', 'bandolier');
+    expect([on(d, 'gear0'), on(d, 'gear1')]).toEqual(['frag', 'molotov']);
+    d = pick(d, 'gear0', 'molotov');
+    expect([on(d, 'gear0'), on(d, 'gear1')]).toEqual(['molotov', 'frag']);
+    d = pick(d, 'gear0', 'molotov');
     expect(on(d, 'gear0')).toBeUndefined();
     expect(d.loadout.gear).toEqual(['frag']);
   });

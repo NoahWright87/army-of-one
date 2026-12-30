@@ -159,7 +159,8 @@ export function carriesGear(world: World, s: SoldierState, gear: ThrownGear): bo
     gear === 'frag' &&
     !!s.ai &&
     (s.roleId ?? 'rifleman') === 'rifleman' &&
-    hash01(`${world.map.id}/${world.map.aiSeed ?? ''}/${s.id}:carriesFrag`) < share
+    hash01(`${world.map.id}/${world.map.aiSeed ?? ''}/${s.id}:carriesFrag`) < share &&
+    !world.map.squads?.some((q) => q.noGrenades && q.id === (s.ai!.origSquad ?? s.ai!.squad))
   );
 }
 

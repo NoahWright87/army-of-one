@@ -181,7 +181,12 @@ function obstacles(world: World): Obstacle[] {
     ...(map.objectives ?? []).map((o) => o.id),
   ]);
   // Closed gates, wrecks, live turrets and objectives: things that stand up off the ground.
+  // A thrown thing drops onto a practice target; one drawn as a bunker is as solid as a bunker.
+  const paper = new Set(
+    (map.objectives ?? []).filter((o) => o.target && !o.bunker).map((o) => o.id),
+  );
   for (const b of dynamicBlockers(world)) {
+    if (paper.has(b.id)) continue;
     if (b.blocksShots || standing.has(b.id)) out.push({ rect: b.rect, lobbed: 1 });
   }
   return out;

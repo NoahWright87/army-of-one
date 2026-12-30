@@ -454,7 +454,8 @@ export function stepSoldierMovement(
     delta.y = (s.iceStep?.y ?? 0) * (1 - grip) + delta.y * grip;
   }
   const wasClimbing = !!(s.trenchClimb || s.ladderClimb);
-  const ladderPosition = ladders?.length && climbLadder(s, dir, walk, solids, tuning, ladders);
+  const ladderPosition =
+    ladders?.length && climbLadder(s, dir, walk, solids, tuning, ladders, !s.ai);
   if (ladderPosition) delete s.trenchClimb;
   const next =
     ladderPosition ||

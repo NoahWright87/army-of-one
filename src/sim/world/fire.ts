@@ -491,7 +491,7 @@ function hurt(world: World, dt: number): void {
   });
   (map.objectives ?? []).forEach((d, i) =>
     scorch(d.position, objectiveRadius(d, tuning), true, (a, by) =>
-      damageObjective(world, i, a, by),
+      damageObjective(world, i, a, by, 'fire'),
     ),
   );
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));

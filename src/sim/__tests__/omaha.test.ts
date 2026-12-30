@@ -275,7 +275,7 @@ describe('omaha', () => {
     }
     for (const [i, o] of w.state.objectives.entries()) {
       expect(w.state.missionComplete).toBeNull();
-      damageObjective(w, i, o.hp, killer);
+      damageObjective(w, i, o.hp, killer, 'rocket');
     }
     expect(w.state.missionComplete?.by).toBe(killer);
   });

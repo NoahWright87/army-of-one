@@ -269,7 +269,8 @@ export function visibilityFrom(
 
 /**
  * ([D219]) The share of sight left at a point of the ground: what bushes, outcrops, smoke, mist,
- * fog, rain and snow between it and `from` let through (never below the minimum). Weather that
+ * fog, rain and snow between it and `from` let through (never below the minimum). A bush hides what
+ * is past it, not itself: you see the first one in a line, not the ones behind. Weather that
  * makes everything brighter (lightning) and roofs are the caller's business.
  */
 export function groundVisibility(
@@ -282,7 +283,7 @@ export function groundVisibility(
   pierce = 0,
 ): number {
   const across =
-    transmissionBetween(from, to, areas, sight, smoke, false, atmosphere?.fire) *
+    transmissionBetween(from, to, areas, sight, smoke, false, atmosphere?.fire, true) *
     atmosphericTransmission(from, to, atmosphere, sight.mistAttenuation, sight.fogAttenuation);
   return Math.max(sight.minVisibility, pierced(across, pierce));
 }
@@ -354,6 +355,8 @@ function transmissionBetween(
   smoke: readonly SmokeView[] | undefined,
   targetAlreadyConcealed: boolean,
   fire?: FireScape,
+  /** Looking at the ground, not at someone: the bush it's in doesn't hide it. */
+  ground = false,
 ): number {
   if (!areas?.length && !smoke?.length) return 1;
   const dx = to.x - from.x;
@@ -366,7 +369,7 @@ function transmissionBetween(
     if (
       (kind !== 'bush' && kind !== 'outcrop') ||
       rectContains(rect, from) ||
-      (targetAlreadyConcealed && rectContains(rect, to))
+      ((targetAlreadyConcealed || ground) && rectContains(rect, to))
     )
       continue;
     const entry = rayRect(from, dir, rect);

@@ -160,6 +160,8 @@ export class ResultsScreen {
       playLabel?: string;
       autopilot?: boolean;
       onMenu?(): void;
+      /** "Play again" beside a main button that does something else. */
+      onRepeat?(): void;
     },
   ): void {
     this.marks = d.marks;
@@ -216,6 +218,11 @@ export class ResultsScreen {
       const share = el('button', '', str('replay.share'));
       share.onclick = () => actions.onShare?.();
       btns.append(share);
+    }
+    if (actions.onRepeat) {
+      const repeat = el('button', '', str('complete.playAgain'));
+      repeat.onclick = () => actions.onRepeat?.();
+      btns.append(repeat);
     }
     if (actions.onMenu) {
       const menu = el('button', '', str('replay.menu'));

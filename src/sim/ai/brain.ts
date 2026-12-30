@@ -3058,6 +3058,11 @@ function zoneFire(
     y: s.y + Math.sin(aim) * d,
   });
   const roll = (key: string) => hash01(`${salt(world)}${s.id}:${key}`);
+  // Placed looking the wrong way, it covers its ground all the same.
+  const mid = { x: zone.x + zone.w / 2, y: zone.y + zone.h / 2 };
+  const toMid = Math.atan2(mid.y - s.y, mid.x - s.x);
+  const away = !rectContains(zone, s) && Math.abs(wrapAngle(toMid - ai.homeFacing)) > Math.PI / 2;
+  const facing = away ? toMid : ai.homeFacing;
   const bursting = () => {
     const cycle = secondsToTicks(t.burstSeconds + t.pauseSeconds);
     return (tick + Math.floor(roll('burst') * cycle)) % cycle < secondsToTicks(t.burstSeconds);
@@ -3085,7 +3090,7 @@ function zoneFire(
   }
   const sweep = secondsToTicks(t.sweepSeconds);
   const phase = tick / sweep + roll('sweep');
-  const aim = ai.homeFacing + Math.sin(phase * Math.PI * 2) * arc;
+  const aim = facing + Math.sin(phase * Math.PI * 2) * arc;
   const d = weaponRange(world, s);
   return { aim, distance: d, fire: bursting() && rectContains(zone, at(aim, d)) };
 }

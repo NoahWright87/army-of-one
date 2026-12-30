@@ -675,6 +675,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
         maxHp: objectiveMaxHp(def, tuning),
         destroyed: o.destroyed,
         ...(def.target ? { target: true as const } : {}),
+        ...(def.bunker ? { bunker: true as const } : {}),
         ...regenView(objectiveRegenProgress(def, o, st.tick, tuning)),
       };
     }),

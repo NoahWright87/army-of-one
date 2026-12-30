@@ -3,6 +3,7 @@
  * a squad is wiped out or fires an alarm flare ([D294]), a gate opens, a reserve squad arrives ([D272]) or something speaks ([D292]). Checked at the end of
  * every tick; each fires once. A replayed life that did the deed does it again, so the gate opens again at the same moment.
  */
+import { vehicleOf } from '../../content/loadouts';
 import { emit, type World } from '../state';
 import type { MapTrigger } from './map';
 import { secondsToTicks } from '../core/time';
@@ -103,7 +104,8 @@ export function stepTriggers(world: World, reinforce: (squadId: string) => void)
     if (t.reinforce && !st.soldiers.some((s) => s.spawnPointId === t.reinforce)) {
       reinforce(t.reinforce);
       const vehicles = st.soldiers.some(
-        (s) => s.team === 'enemy' && s.spawnPointId === t.reinforce && s.drive,
+        (s) =>
+          s.team === 'enemy' && s.spawnPointId === t.reinforce && vehicleOf(s.roleId) === 'tank',
       );
       emit(world, {
         kind: 'reinforced',

@@ -10,9 +10,20 @@ describe('first visit routing', () => {
     });
     const home = new URL('https://example.test/game/?dev=1');
     const training = firstVisitTraining(home, storage);
-    expect(training?.search).toBe('?dev=1&mission=basic-training&go=1');
+    expect(training?.search).toBe('?dev=1&mission=boot-camp&go=1');
     expect(state.get(BT_SENT_KEY)).toBe('1');
     expect(firstVisitTraining(home, storage)).toBeNull();
+  });
+
+  it('a link straight to boot camp counts as the first visit', () => {
+    const state = new Map<string, string>();
+    const storage = () => ({
+      getItem: (key: string) => state.get(key) ?? null,
+      setItem: (key: string, value: string) => state.set(key, value),
+    });
+    const link = new URL('https://example.test/game/?mission=boot-camp&go=1');
+    expect(firstVisitTraining(link, storage)).toBeNull();
+    expect(firstVisitTraining(new URL('https://example.test/game/'), storage)).toBeNull();
   });
 
   it.each(['?scene=hub', '?mission=mission-03', '?autoplay=1', '?stress=1', '#replay=abc'])(

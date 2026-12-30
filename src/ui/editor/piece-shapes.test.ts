@@ -5,7 +5,9 @@ import {
   lineThickness,
   pieceShape,
   rethickened,
+  scaledStamp,
   stampRect,
+  stampScale,
   stampSize,
   withLength,
 } from './piece-shapes';
@@ -49,5 +51,17 @@ describe('editor piece shapes', () => {
     expect(pieceShape('prop')).toBe('stamp');
     expect(pieceShape('wall')).toBe('line');
     expect(pieceShape('raised')).toBe('area');
+  });
+
+  it('stamps scale around their centre, keep their proportions and stay on the map', () => {
+    const world = { x: 20, y: 20 };
+    const rect = stampRect('target_dummy', { x: 10, y: 10 }, 64, world);
+    expect(stampScale('target_dummy', rect, 64)).toBeCloseTo(1);
+    const big = scaledStamp('target_dummy', rect, 4, 64, world);
+    expect(stampScale('target_dummy', big, 64)).toBeCloseTo(4, 2);
+    expect(big[2] / big[3]).toBeCloseTo(rect[2] / rect[3], 2);
+    expect(big[0] + big[2] / 2).toBeCloseTo(rect[0] + rect[2] / 2, 2);
+    const corner = scaledStamp('target_dummy', [0, 0, rect[2], rect[3]], 3, 64, world);
+    expect(corner.slice(0, 2)).toEqual([0, 0]);
   });
 });

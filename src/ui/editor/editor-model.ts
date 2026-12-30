@@ -19,6 +19,7 @@ import {
   type BlockItem,
   type CellPoint,
   type CellRect,
+  type GateRule,
   type ItemKind,
   type Priority,
   type Side,
@@ -31,6 +32,16 @@ export type Tool = 'select' | 'paint' | 'place';
 
 /** Placement and drag snapping, in cells. */
 export const SNAP = 0.5;
+
+/** A rule with one of its things renamed. */
+const renamed = (r: GateRule, id: string, to: string): GateRule => ({
+  ...r,
+  ids: r.ids.map((x) => (x === id ? to : x)),
+});
+
+/** What a cue waits for, with one of its things renamed. */
+const renamedRef = (r: string | string[], id: string, to: string) =>
+  typeof r === 'string' ? (r === id ? to : r) : r.map((x) => (x === id ? to : x));
 
 export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 
@@ -188,11 +199,22 @@ export class EditorModel {
       this.edit({ ...this.block, mist: mist.some((r) => /[1-3]/.test(r)) ? mist : undefined });
       return true;
     }
+    // A bush or trench can also be a piece lying on the ground: painting over one replaces it.
+    const items = this.block.items.filter(
+      (i) =>
+        !(
+          (i.kind === 'bush' || i.kind === 'trench') &&
+          !('prop' in i && i.prop) &&
+          covers(i.rect, col, row)
+        ),
+    );
     const line = this.block.ground[row]!;
-    if (line[col] === this.paintKind) return false;
+    const cleared = items.length < this.block.items.length;
+    if (line[col] === this.paintKind && !cleared) return false;
     const ground = [...this.block.ground];
     ground[row] = line.slice(0, col) + this.paintKind + line.slice(col + 1);
-    this.edit({ ...this.block, ground });
+    if (cleared && !items.some((i) => i.id === this.selected)) this.selected = null;
+    this.edit({ ...this.block, ground, ...(cleared ? { items } : {}) });
     return true;
   }
 
@@ -214,11 +236,14 @@ export class EditorModel {
     this.edit({ ...this.block, ground: rows.map((r) => r.join('')) });
   }
 
-  setMeta(patch: Partial<Pick<BlockDef, 'id' | 'name' | 'role' | 'kind' | 'maxCount'>>): void {
+  setMeta(
+    patch: Partial<Pick<BlockDef, 'id' | 'name' | 'role' | 'kind' | 'maxCount' | 'training'>>,
+  ): void {
     const next = { ...this.block, ...patch };
     if (next.maxCount === undefined) delete next.maxCount;
     // Absent, not undefined: keeps saved JSON and the "unsaved changes" check stable.
     if (next.role === undefined) delete next.role;
+    if (next.training === undefined) delete next.training;
     if (next.kind === undefined) delete next.kind;
     this.edit(next);
   }
@@ -284,13 +309,50 @@ export class EditorModel {
     });
   }
 
+  /** Whether a squad holds its posts, and the ground its guns keep under fire. */
+  setGroupOrders(
+    id: string,
+    orders: { hold?: true; noGrenades?: true; fireZone?: CellRect; arrives?: GateRule },
+  ): void {
+    this.edit({
+      ...this.block,
+      groups: this.block.groups.map((g) => {
+        if (g.id !== id) return g;
+        const { hold: _hold, noGrenades: _none, fireZone: _zone, arrives: _arrives, ...rest } = g;
+        void [_hold, _none, _zone, _arrives];
+        return {
+          ...rest,
+          ...(orders.hold ? { hold: true as const } : {}),
+          ...(orders.noGrenades ? { noGrenades: true as const } : {}),
+          ...(orders.fireZone ? { fireZone: orders.fireZone } : {}),
+          ...(orders.arrives ? { arrives: orders.arrives } : {}),
+        };
+      }),
+    });
+  }
+
   /** Renames a squad, taking its rally points and held capture point along. */
   renameGroup(id: string, to: string): void {
     if (!to || to === id || this.group(to)) return;
     this.edit({
       ...this.block,
-      groups: this.block.groups.map((g) => (g.id === id ? { ...g, id: to } : g)),
-      items: this.block.items.map((i) => (i.group === id ? ({ ...i, group: to } as BlockItem) : i)),
+      groups: this.block.groups.map((g) => ({
+        ...g,
+        ...(g.id === id ? { id: to } : {}),
+        ...(g.arrives?.when === 'squads' ? { arrives: renamed(g.arrives, id, to) } : {}),
+      })),
+      items: this.block.items.map((i) => {
+        if (i.kind === 'gate' && i.opens?.when === 'squads')
+          return { ...i, opens: renamed(i.opens, id, to) };
+        // A cue can wait for a squad, unless a thing on the map has the same name.
+        if (i.kind === 'cue' && !this.item(id))
+          return {
+            ...i,
+            ...(i.of ? { of: renamedRef(i.of, id, to) } : {}),
+            ...(i.until ? { until: renamedRef(i.until, id, to) } : {}),
+          };
+        return i.group === id ? ({ ...i, group: to } as BlockItem) : i;
+      }),
     });
     if (this.activeGroup === id) this.activeGroup = to;
   }
@@ -351,6 +413,63 @@ export class EditorModel {
     return it;
   }
 
+  /**
+   * A copy of the selected thing, all its settings included, one step along from it (east, or
+   * whichever way is free and on the map), and selected: do it again and you get a row.
+   * Null: nothing selected, nowhere to put it, or a scenario's one starting spawn.
+   */
+  duplicateSelected(): BlockItem | null {
+    const it = this.selectedItem;
+    if (!it || (it.kind === 'spawn' && this.block.kind === 'scenario')) return null;
+    const [x, y, w, h] = isRectItem(it) ? it.rect : [...it.at, 0, 0];
+    const taken = (nx: number, ny: number) =>
+      this.block.items.some((o) => {
+        if (o.kind !== it.kind) return false;
+        const [ox, oy] = isRectItem(o) ? o.rect : o.at;
+        return Math.abs(ox - nx) < 0.01 && Math.abs(oy - ny) < 0.01;
+      });
+    // Whole half tiles, so copies line up with everything else.
+    const step = (size: number) => Math.max(SNAP, Math.ceil(size / SNAP - 1e-6) * SNAP) || 1;
+    const dx = isRectItem(it) ? step(w) : 1;
+    const dy = isRectItem(it) ? step(h) : 1;
+    const ways = [
+      [dx, 0],
+      [0, dy],
+      [-dx, 0],
+      [0, -dy],
+    ] as const;
+    for (const [sx, sy] of ways) {
+      for (let n = 1; ; n++) {
+        const nx = x + sx * n;
+        const ny = y + sy * n;
+        const inside = isRectItem(it)
+          ? nx >= 0 && ny >= 0 && nx + w <= this.cols + 1e-8 && ny + h <= this.rows + 1e-8
+          : nx >= 0 && ny >= 0 && nx < this.cols && ny < this.rows;
+        if (!inside) break;
+        if (taken(nx, ny)) continue;
+        const by = ([px, py]: CellPoint): CellPoint => [px + sx * n, py + sy * n];
+        const copy = { ...it, id: this.copyId(it.id) } as BlockItem;
+        if (isRectItem(copy)) copy.rect = [nx, ny, w, h];
+        else copy.at = [nx, ny];
+        // Places it points at come along.
+        if (copy.kind === 'cue' && copy.stand) copy.stand = by(copy.stand);
+        if (copy.kind === 'npc' && copy.to) copy.to = by(copy.to);
+        if ((copy.kind === 'entrance' || copy.kind === 'spawn') && copy.arrival?.line)
+          copy.arrival = { ...copy.arrival, line: copy.arrival.line.map(by) };
+        this.selected = copy.id;
+        this.edit({ ...this.block, items: [...this.block.items, copy] });
+        return copy;
+      }
+    }
+    return null;
+  }
+
+  /** `t-near` → `t-near-2`, `target-3` → the next free `target-n`. */
+  private copyId(id: string): string {
+    const base = id.replace(/-\d+$/, '');
+    for (let n = 2; ; n++) if (!this.item(`${base}-${n}`)) return `${base}-${n}`;
+  }
+
   /** Deletes one thing by id. */
   deleteItem(id: string): void {
     if (this.selected === id) this.selected = null;
@@ -377,9 +496,23 @@ export class EditorModel {
     const items = this.block.items.map((i) => {
       let out = i.id === id ? ({ ...i, id: to } as BlockItem) : i;
       if (out.kind === 'lever' && out.target === id) out = { ...out, target: to };
+      if (out.kind === 'gate' && out.opens && out.opens.when !== 'squads')
+        out = { ...out, opens: renamed(out.opens, id, to) };
+      if (out.kind === 'cue')
+        out = {
+          ...out,
+          ...(out.of ? { of: renamedRef(out.of, id, to) } : {}),
+          ...(out.until ? { until: renamedRef(out.until, id, to) } : {}),
+          ...(out.light === id ? { light: to } : {}),
+          ...(out.by === id ? { by: to } : {}),
+          ...(out.who === id ? { who: to } : {}),
+        };
       return out;
     });
-    this.edit({ ...this.block, items });
+    const groups = this.block.groups.map((g) =>
+      g.arrives && g.arrives.when !== 'squads' ? { ...g, arrives: renamed(g.arrives, id, to) } : g,
+    );
+    this.edit({ ...this.block, items, groups });
     if (this.selected === id) this.selected = to;
   }
 
@@ -419,6 +552,8 @@ export class EditorModel {
         const facing = it.facing ?? defaultFacing(it.prop, w, h);
         this.updateItem(it.id, { rect, facing: (facing + 90) % 360 });
       } else this.updateItem(it.id, { rect });
+    } else if (it.kind === 'turret' || it.kind === 'rally') {
+      this.updateItem(it.id, { facing: ((it.facing ?? 90) + 45) % 360 });
     } else if ('facing' in it) {
       this.updateItem(it.id, { facing: ((it.facing ?? 0) + 45) % 360 });
     }
@@ -440,6 +575,10 @@ export class EditorModel {
     });
   }
 }
+
+/** Does a piece cover the middle of this tile? */
+const covers = ([x, y, w, h]: CellRect, col: number, row: number): boolean =>
+  col + 0.5 >= x && col + 0.5 <= x + w && row + 0.5 >= y && row + 0.5 <= y + h;
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -493,6 +632,8 @@ export function defaultItem(
       return { ...base, priority: 0, kind, rect: rectAround(x, y, 2, 2) };
     case 'target':
       return { ...base, priority: 0, kind, rect: rectAround(x, y, 1, 1) };
+    case 'cue':
+      return { ...base, priority: 0, kind, rect: rectAround(x, y, 4, 4), on: 'enter', say: [] };
     case 'ladder':
       return {
         ...base,
