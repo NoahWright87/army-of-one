@@ -496,7 +496,7 @@ export function stepSoldierMovement(
   if (onLedge) delete s.trenchClimb;
   const around = alsoSolid(solids, ledges);
   const ladderPosition =
-    !onLedge && ladders?.length && climbLadder(s, dir, walk, around, tuning, ladders);
+    !onLedge && ladders?.length && climbLadder(s, dir, walk, around, tuning, ladders, !s.ai);
   if (ladderPosition) delete s.trenchClimb;
   const next =
     onLedge ||

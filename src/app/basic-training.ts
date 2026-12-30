@@ -89,6 +89,8 @@ export interface BtSay {
   id: string;
   text: string;
   urgent?: boolean;
+  /** The NPC on the map who says it (default: Sarge). */
+  by?: string;
 }
 
 /** Where the ghost Sarge wants to be right now (null: no opinion: near you). */

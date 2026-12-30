@@ -313,7 +313,7 @@ export function startHqOverview(host: HTMLElement): void {
         entered = true;
         void (async () => {
           if (frame !== page || returning) return;
-          if (flight && projection) {
+          if (flight && projection && area.pictured) {
             flight.register(projection);
             await arrival;
           } else {
@@ -336,7 +336,7 @@ export function startHqOverview(host: HTMLElement): void {
         page.inert = true;
         void (async () => {
           // A short hop: out of this area far enough to see the next, then into it.
-          if (projection) {
+          if (projection && area.pictured) {
             flight?.remove();
             flight = new CampaignFlight(board(), host);
             flight.register(projection);
@@ -354,7 +354,7 @@ export function startHqOverview(host: HTMLElement): void {
         page.inert = true;
         void (async () => {
           const back = flightTarget(area, k);
-          if (projection) {
+          if (projection && area.pictured) {
             flight?.remove();
             flight = new CampaignFlight(board(), host);
             flight.register(projection);

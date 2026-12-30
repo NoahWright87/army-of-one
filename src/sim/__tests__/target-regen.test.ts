@@ -28,7 +28,7 @@ const run = (w: ReturnType<typeof createWorld>, seconds: number) => {
 describe('regenerating practice targets', () => {
   it('rest 2 s, fill over 5 s, then full again (even after being shot down)', () => {
     const w = createWorld(map(true), DEFAULT_TUNING);
-    damageObjective(w, 0, 100, 'S1');
+    damageObjective(w, 0, 100, 'S1', 'rifle');
     expect(w.state.objectives[0]!.destroyed).toBe(true);
     run(w, 1.9);
     expect(getView(w).objectives[0]!.regen).toBeUndefined();
@@ -37,9 +37,9 @@ describe('regenerating practice targets', () => {
     run(w, 3);
     expect(w.state.objectives[0]).toMatchObject({ hp: 100, destroyed: false });
     // Wounded but standing: a hit while it fills starts the rest over.
-    damageObjective(w, 0, 40, 'S1');
+    damageObjective(w, 0, 40, 'S1', 'rifle');
     run(w, 4.5);
-    damageObjective(w, 0, 10, 'S1');
+    damageObjective(w, 0, 10, 'S1', 'rifle');
     expect(getView(w).objectives[0]!.regen).toBeUndefined();
     expect(w.state.objectives[0]!.hp).toBe(50);
     run(w, 7.1);
@@ -49,7 +49,7 @@ describe('regenerating practice targets', () => {
 
   it('ordinary targets stay down', () => {
     const w = createWorld(map(false), DEFAULT_TUNING);
-    damageObjective(w, 0, 100, 'S1');
+    damageObjective(w, 0, 100, 'S1', 'rifle');
     run(w, 10);
     expect(w.state.objectives[0]!.destroyed).toBe(true);
   });

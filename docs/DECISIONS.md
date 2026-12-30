@@ -124,7 +124,7 @@ revise with justification in a PR).
 - **[D32] Real-time cover with two numbers.** Every cover piece has the share of **straight shots**
   (bullets, fragments) it stops and the share of **lobbed** objects (grenades) it stops, 0–100 %.
   Most things are 100 % or 50 %. Materials set both: chain-link fence 10 % / 50 %, sandbags
-  50 % / 15 %, half wall 60 % / 15 %, window 30 % / 40 %, crate 75 % / 30 %, bunker window
+  50 % / 15 %, half wall 60 % / 0 % (was 15 %, [D292]), window 30 % / 40 %, crate 75 % / 30 %, bunker window
   90 % / 70 % (`tuning.cover.materials`; a map may override either number per piece). Solid walls
   are 100 % / 100 %. A bullet that crosses a cover piece is stopped with that probability. Cover
   is directional by nature: only shots that actually cross it are affected. Cover blocks movement
@@ -1412,7 +1412,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - Ground seen before but not now is **80% dark**: terrain, buildings, turrets, bodies and mines
     show; living enemies and moving vehicles don't. Ground never seen is **black**.
   - Walls, closed gates, raised bridges and wrecks block sight; partial cover cuts it ([D33]);
-    bushes, smoke, mist, fog, rain and snow shorten it. The sight range is the class's sight, and
+    bushes, smoke, mist, fog, rain and snow shorten it. A bush hides what is past it, not itself: you
+    see the first one in a line (owner, 2026-12). The sight range is the class's sight, and
     never less than its weapon's range.
   - The minimap's enemies and touch auto-aim follow the same rule. What earlier lives saw stays
     known. Basic training's painted instructions, chevrons and signs stay lit.
@@ -1764,6 +1765,40 @@ drag, one button for reload and swap, a busy screen.
   - **Picking a spawn, the map stays in its corner** (owner: "every time I die while tapping to shoot
     I end up hitting the minimap and zooming across the battlefield"). It shows the whole map there,
     and ignores taps until you've stopped shooting.
+
+## Boot camp (owner, 2026-12)
+
+- **[D268] Fire spreads through trees and buildings.** (Owner, 2026-12: "I want teach that Molotov
+  spreads through trees and buildings.") Trees catch fire and burn down (`tuning.fire.cover.tree`),
+  in every battle; bushes, picket fences, crates and furniture already did. Brick walls still don't.
+- **[D269] Basic training is a new course, drawn in the scenario editor.** (Owner, 2026-12.) A road
+  in from the east, a lever, a shooting range, a flag, a target only Recon can reach, a walk through a trench under machine guns, a hallway with two machine guns
+  at the end (Support's shield in front, then Infantry's grenade), a Molotov and a machine gun of your own
+  (Heavy), then a big bunker (Demolitions, late, so rockets can't skip the shield lesson), a switch behind
+  it, and an enemy camp with no more help from Sarge. The first soldier is always Infantry, on "Play
+  again" too, and the class Sarge suggests is already picked.
+  Only starter gear, always. Running past Sarge skips the basics. The layout, what opens each door
+  and every line Sarge says are one scenario file the owner can edit (`boot-camp`). No step-out
+  button here: the UI overhaul is separate; a hand points at the pause button, then at Step out.
+  The owner then laid it out anew (2026-12): the stations run west along the south edge, back east through
+  the middle, and end in an open "practice engagement" across the north with "everything you might
+  encounter in a campaign, up to and including enemy trucks (no tanks in basic training)". Out there Sarge
+  follows you and gives advice; nothing is tightly scripted.
+- **[D292] Thrown grenades clear half walls, and drop onto practice targets.** (Owner, 2026-12: "sometimes the
+  grenades bounce off the concrete half walls instead of going over.") In every battle, not just boot
+  camp: a half wall's 15 % chance to stop a throw is gone. A practice target no longer bounces one back.
+- **[D293] Ladders come to you.** (Owner, 2026-12: "if I'm moving in a direction and would otherwise be
+  stopped but there's a ladder, my guy should get onto the ladder", and "make it hard for a player to fuck
+  up accidentally".) Walk at a wall near a ladder and you slide over to it (`tuning.ladder.assist`), at either
+  end. On it, any direction that is more or less up or down climbs at full speed. Players and echoes only;
+  not if you're heading past it, or if it starts up on the far side of that wall.
+- **[D294] Infantry starts with a frag grenade and a Molotov.** (Owner, 2026-12.) Everywhere, not only in
+  boot camp. The bandolier (faster reloads) made way: medium armor has two slots.
+- **[D295] The Heavy starts with a frag grenade and the bandolier again.** (Owner, 2026-12: "swap heavy to
+  bandolier".) Infantry carries the Molotov now ([D294]). Answers [Q84].
+- **[D296] Recon's starter sidearm is the silenced pistol.** (Owner, 2026-12, for boot camp's house: "swap to
+  his silenced pistol and quietly take guys out".) At 13 damage it took eight hits, plenty of time to shout
+  and shoot back, so it became a slow, quiet two-hit gun (tuning).
 
 ## What the WW2 theme stands for (owner, 2026-12)
 
@@ -2406,3 +2441,12 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q95] Who aims for the head ([D313])?** First guess: Snipers do, both the AI's and the player's auto-aim; everyone
   else aims for the middle of the body. (The body's hit circle: answered, [D313].) Seen from above, a standing
   soldier's head is right over the middle of the body, so a perfectly steady shot at the middle is a headshot as well.
+- **[Q84] Who carries the Molotov?** Answered by [D294] and [D295]: Infantry.
+- **[Q85] When does the new course replace the old basic training?** Answered (owner, 2026-12): now. The
+  HQ's training sign and a player's first visit open the new one. Still open: the HQ board pictures the
+  old map (the new one doesn't fit its slot).
+- **[Q86] "Bunker" targets (boot camp).** A target can have armor, so bullets barely scratch it and
+  explosives don't care. Only the course uses it. Should campaign levels have them?
+- **[Q87] Must the last house be burned?** Fire opens its boarded front, but a machine gun alone also
+  clears it. Should Sarge's way be the only way (more enemies, or no gun line until it burns)?
+  Moot since the owner's new layout: that house is gone.

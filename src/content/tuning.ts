@@ -743,6 +743,8 @@ export interface Tuning {
   roleStats: Record<BaseRoleId, { hp: number; speed: number }>;
   ladder: {
     reach: number;
+    /** (2026-12) Slides you over to a ladder you're walking at but aren't lined up with. */
+    assist: { reach: number; probe: number; minPush: number };
     visibility: number;
   };
   /** ([D304]) High ground (`src/sim/world/elevation.ts`). Bonuses grow with height up to `full`. */
@@ -1825,15 +1827,15 @@ export const DEFAULT_TUNING: Tuning = {
         reloadSeconds: 2.2, // TUNE
       },
       silencedPistol: {
-        damage: 13, // TUNE
+        damage: 50, // TUNE [D296]: two hits, like a Welrod
         range: 300, // TUNE
-        cooldownSeconds: 0.35, // TUNE
+        cooldownSeconds: 0.9, // TUNE [D296]
         baseSpread: 0.02, // TUNE
         movingSpread: 0.12, // TUNE
         kick: 0.05, // TUNE
         maxRecoil: 0.15, // TUNE
         recoveryPerSecond: 0.3, // TUNE
-        rounds: 10, // TUNE
+        rounds: 6, // TUNE [D296]
         reloadSeconds: 1.2, // TUNE
         silencer: { loudness: 0.2, danger: 0.3 }, // TUNE: heard from 4 m, not 20
       },
@@ -2147,6 +2149,11 @@ export const DEFAULT_TUNING: Tuning = {
   },
   ladder: {
     reach: 12, // TUNE: distance from either landing that accepts movement toward the ladder
+    assist: {
+      reach: meters(1.6), // TUNE: how far to the side
+      probe: meters(0.7), // TUNE: how close to the wall it starts
+      minPush: 0.4, // TUNE: share of your movement that must be toward it (diagonals count)
+    },
     visibility: 1.3, // TUNE: raised occupants are easier to spot
   },
   elevation: {
@@ -2276,7 +2283,7 @@ export const DEFAULT_TUNING: Tuning = {
       window: { flammability: 0, damagePerSecond: 0 },
       bunkerWindow: { flammability: 0, damagePerSecond: 0 },
       picketFence: { flammability: 0.7, damagePerSecond: 30 }, // TUNE: dry painted wood
-      tree: { flammability: 0, damagePerSecond: 0 }, // TUNE [Q76]: trees don't burn yet
+      tree: { flammability: 0.6, damagePerSecond: 15 }, // TUNE [D268]: slow to burn through
       furniture: { flammability: 0.7, damagePerSecond: 32 }, // TUNE: wood and cloth
     },
     bush: 0.95, // TUNE
@@ -2378,13 +2385,14 @@ export const DEFAULT_TUNING: Tuning = {
     materials: {
       fence: { bullet: 0.1, lobbed: 0.5, hp: 120, armor: 0.5 }, // TUNE: chain link: bullets go through, grenades bounce
       sandbags: { bullet: 0.5, lobbed: 0.15, hp: 400, armor: 0.95 }, // TUNE: half cover, easy to lob over
-      halfWall: { bullet: 0.6, lobbed: 0.15, hp: 600, armor: 0.97 }, // TUNE
+      halfWall: { bullet: 0.6, lobbed: 0, hp: 600, armor: 0.97 }, // TUNE: a thrown grenade always clears it
       window: { bullet: 0.3, lobbed: 0.4, hp: 0, armor: 1 }, // TUNE: an opening in a wall (frame + sill)
       bunkerWindow: { bullet: 0.9, lobbed: 0.7, hp: 0, armor: 1 }, // TUNE: a narrow armored slit
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
       drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D226]: three rifle hits set it off
       picketFence: { bullet: 0.3, lobbed: 0.3, hp: 100, armor: 0.3 }, // TUNE [D251]: between chain link and sandbags
-      tree: { bullet: 1, lobbed: 0.9, hp: 0, armor: 1 }, // TUNE [D251]: the trunk stops bullets
+      // TUNE [D251]: the trunk stops bullets; [D268]: it can burn down
+      tree: { bullet: 1, lobbed: 0.9, hp: 150, armor: 1 },
       furniture: { bullet: 0.4, lobbed: 0.2, hp: 160, armor: 0.5 }, // TUNE: a sofa isn't a sandbag
     },
     fireOverDistance: 30, // TUNE: about a soldier's width from the edge

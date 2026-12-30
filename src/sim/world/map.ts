@@ -2,7 +2,7 @@ import type { HeightGrid } from './height-map';
 import type { PropKey } from '../../content/props';
 import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
-import type { RoleId, RosterKey } from '../../contracts/mission';
+import type { ClassId, RoleId, RosterKey } from '../../contracts/mission';
 import type { ImageKey } from '../../content/assets';
 import type { Tuning } from '../../content/tuning';
 
@@ -184,12 +184,85 @@ export interface ObjectiveDef {
    * of winning the mission. Drawn as a target.
    */
   target?: true;
+  /** A target drawn as a bunker. */
+  bunker?: true;
+  /** Share of each hit it stops, less the weapon's pierce (`tuning.armor.pierce`). Default 0. */
+  armor?: number;
   /**
    * (HQ range) A practice target that comes back: after `tuning.objective.regen.waitSeconds`
    * without damage it refills over `fillSeconds`, then stands at full health again.
    */
   regen?: true;
 }
+
+/**
+ * Something the drill sergeant does at a place on the map: placed and worded in the scenario
+ * editor, run by `src/app/course.ts`. The sim never reads it.
+ */
+export interface CourseCue {
+  id: string;
+  rect: Rect;
+  /**
+   * enter: you walk in; stay: you've been in there `seconds` (again and again, once `of` is done, if given); hurt: you're
+   * wounded in there; die: you die in there; respawn: picking where to go back in after a life that
+   * ended in there; saved: the same, when a soldier you lost lives after all (`as`: when one of that
+   * class can be picked up again, lost or not): he points at them; brace: you've set up (braced, lying or deployed) in there;
+   * echoSet: an earlier soldier of yours (`as`: of that class) is set up in there, wherever you are; event: the flag, gate, target, cover or squad `of` is taken, opens, is destroyed or dies; spray: you
+   * fire without bracing in there (once `of` is done, if given), at most every `seconds`; shoot: the
+   * same, however you fire. Both work through `say` as you keep at it, then stay on the later lines. throw: you throw something in there; empty:
+   * your gun runs dry in there. prone: you're lying down in there (again and again, every `seconds`, like shoot).
+   */
+  on: CueMoment;
+  /**
+   * `event`: what happens. Any other: not before this has. Several: all of them. Another cue: he's
+   * said that one (an `echoSet`: they're set up now).
+   */
+  of?: string | string[];
+  seconds?: number;
+  /** One speech bubble each, in order (a `stay` cue says one a time, in turn). Speech markup. */
+  say: string[];
+  /** Says one of the lines, picked at random, instead of all of them. */
+  one?: true;
+  /** Who says it: an NPC on the map (default: the drill sergeant). */
+  by?: string;
+  /** Nothing more to say once this flag is taken, gate open, target down, cover gone or squad dead (several: all). */
+  until?: string | string[];
+  /** Where he runs to and waits. */
+  stand?: Vec2;
+  /** Chevrons on the floor from the middle of the area to where he stands. */
+  arrows?: 'walk' | 'sprint';
+  /** Controls painted on the floor in the middle of the area. */
+  paint?:
+    'move' | 'sprint' | 'fire' | 'brace' | 'grenade' | 'molotov' | 'reload' | 'swap' | 'stepOut';
+  /** Shows this flag, gate or target through the fog, from when he gets to this until it's done. */
+  light?: string;
+  /** `die`, `respawn` and `saved` (which counts your deaths there): only from this time it happens (counting from 1) up to that one. */
+  from?: number;
+  to?: number;
+  /** Only for a soldier of this class. */
+  as?: ClassId;
+  /** Not for a soldier of this class. */
+  not?: ClassId;
+  /** `saved`: whoever's last life ended where this other cue is, each time. */
+  who?: string;
+  /** Unlocks this class (its starter kit) and suggests it at the next respawn (`die`: every time). */
+  offer?: ClassId;
+}
+export type CueMoment =
+  | 'enter'
+  | 'stay'
+  | 'hurt'
+  | 'die'
+  | 'respawn'
+  | 'saved'
+  | 'brace'
+  | 'prone'
+  | 'echoSet'
+  | 'event'
+  | 'spray'
+  | 'shoot'
+  | 'throw'
+  | 'empty';
 
 /**
  * (07-c) A piece of partial cover ([D32]): blocks movement like a wall, but only stops a share of
@@ -287,6 +360,8 @@ export interface SquadDef {
   autopilot?: boolean;
   /** (PHASE18) Members never move from their posts: they turn, aim and fire (a gun nest). */
   hold?: true;
+  /** Its Riflemen never carry a frag grenade (else some do, [D241]). */
+  noGrenades?: true;
   /**
    * ([D256]) Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
    * to shoot at, its Machine Gunners sweep it. Someone in sight comes first.
@@ -439,6 +514,10 @@ export interface MapDef {
    * again.
    */
   triggers?: MapTrigger[];
+  /** The drill sergeant's cues (a scenario's). */
+  cues?: CourseCue[];
+  /** A training course: starter kits, unlocked by the cues; money is no object. */
+  training?: true;
 }
 
 /**

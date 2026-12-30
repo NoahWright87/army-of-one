@@ -190,7 +190,7 @@ export type SimEvent =
   | { kind: 'turretWindup'; tick: Tick; id: string; targetId: string }
   | { kind: 'interacted'; tick: Tick; by: SoldierId; targetId: string }
   | { kind: 'gateChanged'; tick: Tick; id: string; open: boolean }
-  /** ([D272]) A reserve squad has arrived; `vehicles`: with armour. */
+  /** ([D272]) A reserve squad has arrived; `vehicles`: with tanks. */
   | { kind: 'reinforced'; tick: Tick; id: string; vehicles?: true }
   /** ([D294]) A guard starts getting its alarm flare out… */
   | { kind: 'flareDrawn'; tick: Tick; by: SoldierId }

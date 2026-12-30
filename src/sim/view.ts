@@ -289,6 +289,8 @@ export interface ObjectiveView {
   destroyed: boolean;
   /** (PHASE18) A practice target: not part of the win. */
   target?: true;
+  /** …drawn as a bunker. */
+  bunker?: true;
   /** (HQ range) 0…1 while a regenerating target refills. */
   regen?: number;
 }

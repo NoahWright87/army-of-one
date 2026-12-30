@@ -12,6 +12,7 @@ import { ARRIVALS_TEST } from './arrivals-test';
 import { FIRE_RANGE } from './fire-range';
 import { SNIPER_RANGE } from './sniper-range';
 import { SUBURB } from './suburb';
+import { BOOT_CAMP } from '../scenarios';
 
 /**
  * Playable missions, in title-screen order. [D31]: Breach is the template and the default;
@@ -37,9 +38,17 @@ export const DEFAULT_MISSION: MapDef = MISSION_03;
  * spawn of each arrival kind, for testing (`?mission=arrivals&go=1`). (PHASE26) Fire range:
  * ground, bushes and drums to burn (`?mission=fire-range&go=1`). Sniper range: hills,
  * cliffs and pits, and foes to shoot from them (`?mission=sniper-range&go=1`). Suburb: houses
- * from real floor plans (`?mission=suburb&go=1`).
+ * from real floor plans (`?mission=suburb&go=1`). Boot camp: the new basic training
+ * (`?mission=boot-camp&go=1`).
  */
-const HIDDEN: readonly MapDef[] = [BASIC_TRAINING, ARRIVALS_TEST, FIRE_RANGE, SNIPER_RANGE, SUBURB];
+const HIDDEN: readonly MapDef[] = [
+  BASIC_TRAINING,
+  ARRIVALS_TEST,
+  FIRE_RANGE,
+  SNIPER_RANGE,
+  SUBURB,
+  BOOT_CAMP,
+];
 
 const ALL: readonly MapDef[] = [...MISSIONS, ...HIDDEN, TEST_RANGE];
 

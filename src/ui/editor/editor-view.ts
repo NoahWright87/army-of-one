@@ -22,6 +22,8 @@ import { addPaintedTrenches, maskRects } from '../../gen/assemble';
 import {
   ALWAYS_KINDS,
   ARRIVAL_KINDS,
+  CUE_MOMENTS,
+  CUE_PAINTS,
   MAX_CELLS,
   MAX_SLOTS,
   MAX_MIST_COATS,
@@ -45,6 +47,7 @@ import {
   type CellPoint,
   type CellRect,
   type EntranceArrival,
+  type GateRule,
   type ItemKind,
   type Priority,
   type Side,
@@ -63,7 +66,14 @@ import {
 import { canvasConcealmentPainter } from '../../render/terrain/concealment-canvas';
 import { buildTerrainAtlas, loadTerrainImages } from '../../render/terrain/transition-atlas';
 import type { Vec2 } from '../../sim/core/vec';
-import type { ArrivalKind, ConcealmentArea, CoverMaterial, Rect } from '../../sim/world/map';
+import { CLASSES } from '../../content/loadouts';
+import type {
+  ArrivalKind,
+  ConcealmentArea,
+  CoverMaterial,
+  CueMoment,
+  Rect,
+} from '../../sim/world/map';
 import { ARRIVAL, BLOCK_TUNING } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { el, injectStyle } from '../dom';
@@ -76,7 +86,9 @@ import {
   rethickened,
   namedStamps,
   propStamp,
+  scaledStamp,
   stampRect,
+  stampScale,
   withLength,
 } from './piece-shapes';
 import { heightTint } from '../worldmap/map-draw';
@@ -88,7 +100,7 @@ import {
   tileHeight,
   type HeightGrid,
 } from '../../sim/world/height-map';
-import { ScenarioGroundCache } from './scenario-ground-cache';
+import { ScenarioGroundCache, grown, union, type CellBounds } from './scenario-ground-cache';
 import { coverTiles, terrainTiles, tileStamp, wallTile } from './scenario-tiles';
 
 /** (PHASE13) Where the open draft stands against My blocks. */
@@ -174,9 +186,13 @@ const css = `
 .aoo-ed label { margin-bottom: 4px; color: #aeb6c0; }
 .aoo-ed label.inline { display: flex; align-items: center; gap: 6px; }
 .aoo-ed .stage canvas.panning { cursor: grabbing !important; }
-.aoo-ed .stage canvas { width: 100%; height: 100%; display: block; touch-action: none; }
-.aoo-ed .stage { position: relative; min-height: 0; }
+.aoo-ed .stage canvas { width: 100%; height: 100%; display: block; touch-action: none; position: relative; }
+.aoo-ed .stage canvas.picture { position: absolute; left: 0; top: 0; pointer-events: none;
+  transform-origin: 0 0; will-change: transform; }
+.aoo-ed .stage { position: relative; min-height: 0; overflow: hidden; }
 .aoo-ed .inspector select { width: 100%; }
+.aoo-ed textarea { font: inherit; color: inherit; background: #232930; border: 1px solid #343c46;
+  padding: 5px; border-radius: 4px; width: 100%; box-sizing: border-box; resize: vertical; }
 .aoo-ed .warning { color: #f0b37e; }
 .aoo-ed .ok { color: #8fd18f; }
 .aoo-ed .problems { padding-left: 16px; margin: 4px 0; }
@@ -259,6 +275,7 @@ const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
   glider: '#c9b8ff',
 };
 
+type RefKind = 'gate' | 'cue' | 'capture' | 'objective' | 'target' | 'cover' | 'npc';
 type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place' | 'line';
 type DrawKind = Extract<BlockItem, { rect: CellRect }>['kind'];
 type PlaceKind = Extract<BlockItem, { at: CellPoint }>['kind'];
@@ -305,6 +322,7 @@ function itemLayer(item: BlockItem): Layer {
     case 'lever':
     case 'capture':
     case 'objective':
+    case 'cue':
       return 'logic';
     case 'rally':
     case 'turret':
@@ -347,6 +365,16 @@ const AREA_COLORS: Partial<Record<ItemKind, string>> = {
   roof: '#5462769c',
 };
 
+/** How long the view rests before it's drawn sharp again. */
+const VIEW_SETTLE_MS = 150;
+/** How long after a change the coarse picture is made again. */
+const OVERVIEW_DELAY_MS = 400;
+/** The long side of the coarse picture of the whole map. */
+const OVERVIEW_PX = 1536;
+/** Tiles around a bush piece's picture for the leaves that stick out, and its largest side. */
+const PIECE_ART_PAD = 0.3;
+const PIECE_ART_MAX_PX = 1024;
+
 type Stroke = {
   id: number;
   start: Vec2;
@@ -358,7 +386,13 @@ type Gesture = Stroke | { id: number; client: Vec2 };
 
 export class EditorView {
   private readonly canvas = el('canvas');
-  private readonly ctx = this.canvas.getContext('2d')!;
+  /**
+   * The map's picture, under `canvas` (which only takes the pointer). Panning and zooming slide this
+   * element (CSS), so nothing is drawn again until the view rests, however big the map is.
+   */
+  private readonly screen = el('canvas');
+  /** What we draw on: the screen, or for a moment the overview picture. */
+  private ctx = this.screen.getContext('2d')!;
   private readonly status = el('p', 'warning');
   private readonly docTitle = el('div', 'doc-title');
   private readonly panels = el('div', 'panels');
@@ -370,9 +404,25 @@ export class EditorView {
   private readonly undoButton: HTMLButtonElement;
   private readonly redoButton: HTMLButtonElement;
   private readonly canvasWrap = el('div', 'stage');
-  private readonly concealmentPainter = canvasConcealmentPainter(this.ctx);
+  private concealmentPainter = canvasConcealmentPainter(this.ctx);
   private paintedConcealment: { block: BlockDef; areas: ConcealmentArea[] } | null = null;
   private framePending = false;
+  private sharpDue = false;
+  /** Tiles were painted, or the brush moved: only that bit is drawn again. */
+  private patchDue = false;
+  /** What the last frame showed. */
+  private drawn: { block: BlockDef; brush: CellBounds | null } | null = null;
+  /** Something on the map changed (not just where we're looking). */
+  private contentDirty = true;
+  /** Where the map was in the last sharp frame. */
+  private sharp = { x: 0, y: 0, size: 1 };
+  /** The whole map, coarse: shows at the edges the sharp picture doesn't reach. */
+  private readonly overview = { canvas: el('canvas'), fresh: false };
+  private overviewTimer = 0;
+  private settleTimer = 0;
+  private readonly patterns = new Map<HTMLImageElement, CanvasPattern>();
+  /** Bush and trench pieces, drawn once per size. */
+  private readonly pieceArt = new Map<string, HTMLCanvasElement>();
   private readonly images = new Map<ImageKey, HTMLImageElement>();
   /** Buttons that show whether their tool is on. */
   private readonly tools = new Map<HTMLButtonElement, () => boolean>();
@@ -411,7 +461,9 @@ export class EditorView {
     const root = el('div', 'aoo-ed');
     const sidebar = el('aside');
     const stage = this.canvasWrap;
-    stage.append(this.canvas);
+    this.overview.canvas.className = this.screen.className = 'picture';
+    this.overview.canvas.style.visibility = 'hidden';
+    stage.append(this.overview.canvas, this.screen, this.canvas);
     root.append(sidebar, stage);
     host.append(root);
     this.canvas.setAttribute('aria-label', str('scenario.canvas'));
@@ -496,11 +548,11 @@ export class EditorView {
       const changed = hover?.x !== this.hoverCell?.x || hover?.y !== this.hoverCell?.y;
       this.hoverCell = hover;
       if (this.stroke) this.moveStroke(event);
-      else if (changed && this.tool === 'paint') this.draw();
+      else if (changed && this.tool === 'paint') this.drawPatchSoon();
     };
     this.canvas.onpointerleave = () => {
       this.hoverCell = null;
-      if (this.tool === 'paint') this.draw();
+      if (this.tool === 'paint') this.drawPatchSoon();
     };
     this.canvas.onpointerup = (event) => this.finishStroke(event);
     this.canvas.onlostpointercapture = (event) => this.finishStroke(event, true);
@@ -517,7 +569,8 @@ export class EditorView {
       { passive: false },
     );
     window.addEventListener('keydown', (event) => this.onKey(event));
-    model.onChange(() => this.refresh());
+    // While painting, the panels wait for the end of the stroke.
+    model.onChange(() => (this.painting ? this.drawPatchSoon() : this.refresh()));
     this.refresh();
   }
 
@@ -735,6 +788,9 @@ export class EditorView {
       if (kind === 'entrance') this.onlyFor.set(b, 'block');
       logic.append(b);
     }
+    const cue = this.drawButton('cue', 'editor.kind.cue');
+    this.onlyFor.set(cue, 'scenario');
+    logic.append(cue);
     panel('logic').append(logic, eraser());
 
     // Enemies: squads and their rally points, turrets, mines.
@@ -885,15 +941,38 @@ export class EditorView {
         ),
       );
     }
-    if (it.kind === 'entrance') box.append(this.entranceSettings(it));
+    if (it.kind === 'cover') {
+      box.append(
+        this.optionalNumber('editor.prop.bullet', it.bullet, (bullet) =>
+          m.updateItem(it.id, { bullet }),
+        ),
+        this.optionalNumber('editor.prop.lobbed', it.lobbed, (lobbed) =>
+          m.updateItem(it.id, { lobbed }),
+        ),
+      );
+    }
+    if (it.kind === 'entrance' || it.kind === 'spawn') box.append(this.entranceSettings(it));
+    if (it.kind === 'cue') box.append(this.cueSettings(it));
+    if (it.kind === 'target') {
+      box.append(
+        checkbox(str('editor.prop.bunker'), !!it.bunker, (on) =>
+          m.updateItem(it.id, { bunker: on || undefined }),
+        ),
+        this.optionalNumber('editor.prop.hp', it.hp, (hp) => m.updateItem(it.id, { hp })),
+        this.optionalNumber('editor.prop.armor', it.armor, (armor) =>
+          m.updateItem(it.id, { armor }),
+        ),
+        el('div', 'hint', str('editor.prop.armorHint')),
+      );
+    }
     if (it.kind === 'npc') box.append(this.npcSettings(it));
-    if (it.kind === 'turret') {
+    if (it.kind === 'turret' || it.kind === 'rally') {
       box.append(
         field(
           str('editor.prop.facing'),
           select(
             FACINGS.map((d) => [String(d), strDynamic(`editor.facing.${d}`)]),
-            String((((Math.round(it.facing / 45) * 45) % 360) + 360) % 360),
+            String((((Math.round((it.facing ?? 90) / 45) * 45) % 360) + 360) % 360),
             (v) => m.updateItem(it.id, { facing: Number(v) }),
           ),
         ),
@@ -902,6 +981,7 @@ export class EditorView {
     if (it.kind === 'gate') {
       box.append(
         checkbox(str('editor.prop.open'), !!it.open, (on) => m.updateItem(it.id, { open: on })),
+        ...(isScenario(m.block) ? [this.gateRule(it)] : []),
       );
     }
     if (it.kind === 'lever') {
@@ -950,6 +1030,26 @@ export class EditorView {
       } else if (shape === 'area') {
         num('editor.prop.width', w, (v) => set([x, y, v, h]));
         num('editor.prop.height', h, (v) => set([x, y, w, v]));
+      } else if (it.kind !== 'station') {
+        const image =
+          'prop' in it && it.prop
+            ? propImage(it.prop)
+            : it.kind === 'prop'
+              ? it.image
+              : 'target_dummy';
+        const cs = scenarioCellSize(m.block);
+        const scale = stampScale(image, it.rect, cs);
+        const resize = (v: number) => {
+          if (v >= 0.25 && v <= 10) set(scaledStamp(image, it.rect, v, cs, this.world));
+          else this.refresh();
+        };
+        num('editor.prop.scale', Math.round(scale * 100) / 100, resize);
+        const sizes = el('div', 'row');
+        sizes.append(
+          this.button('editor.smaller', () => resize(Math.max(0.25, scale / 1.25))),
+          this.button('editor.bigger', () => resize(Math.min(10, scale * 1.25))),
+        );
+        box.append(sizes);
       }
     } else {
       const [x, y] = it.at;
@@ -959,10 +1059,226 @@ export class EditorView {
     box.append(at);
     const row = el('div', 'row');
     row.append(
+      this.button('editor.duplicate', () => this.duplicate()),
       this.button('editor.rotate', () => m.rotateSelected()),
       this.button('editor.delete', () => m.deleteSelected()),
     );
     box.append(row);
+  }
+
+  /** A number that may be left empty for the default. */
+  private optionalNumber(
+    label: StringKey,
+    value: number | undefined,
+    set: (v: number | undefined) => void,
+  ): HTMLElement {
+    const box = numberInput(value ?? NaN, (v) => set(Number.isFinite(v) && v >= 0 ? v : undefined));
+    box.placeholder = str('editor.arrival.default');
+    if (value === undefined) box.value = '';
+    return field(str(label), box);
+  }
+
+  /** Everything of these kinds, by id, for a picker. */
+  private refs(...kinds: RefKind[]): [string, string][] {
+    return this.model.block.items.flatMap((i): [string, string][] =>
+      (kinds as string[]).includes(i.kind) ? [[i.id, `${this.itemName(i)} · ${i.id}`]] : [],
+    );
+  }
+
+  /** What opens a gate by itself: targets down, a flag taken or squads dead. */
+  private gateRule(it: Extract<BlockItem, { kind: 'gate' }>): HTMLElement {
+    return this.ruleSettings(it.opens, 'editor.gate.opens', 'editor.gate.never', (opens) =>
+      this.model.updateItem(it.id, { opens }),
+    );
+  }
+
+  /** When something happens by itself: a gate opens, a squad arrives. */
+  private ruleSettings(
+    rule: GateRule | undefined,
+    label: StringKey,
+    never: StringKey,
+    set: (rule: GateRule | undefined) => void,
+  ): HTMLElement {
+    const m = this.model;
+    const box = el('div');
+    box.append(
+      field(
+        str(label),
+        select(
+          [
+            ['', str(never)],
+            ['targets', str('editor.gate.targets')],
+            ['flag', str('editor.gate.flag')],
+            ['squads', str('editor.gate.squads')],
+          ],
+          rule?.when ?? '',
+          (v) => set(v ? { when: v as GateRule['when'], ids: [] } : undefined),
+        ),
+      ),
+    );
+    if (!rule) return box;
+    const choices =
+      rule.when === 'squads'
+        ? groupIds(m.block).map((g): [string, string] => [g, g])
+        : rule.when === 'flag'
+          ? this.refs('capture', 'objective')
+          : this.refs('target');
+    for (const [id, label] of choices) {
+      box.append(
+        checkbox(label, rule.ids.includes(id), (on) =>
+          set({ ...rule, ids: on ? [...rule.ids, id] : rule.ids.filter((x) => x !== id) }),
+        ),
+      );
+    }
+    if (!choices.length) box.append(el('div', 'hint warning', str('editor.gate.nothing')));
+    box.append(
+      this.optionalNumber('editor.gate.delay', rule.delay, (delay) => {
+        const next = { ...rule, delay };
+        if (delay === undefined) delete next.delay;
+        set(next);
+      }),
+    );
+    return box;
+  }
+
+  /** What the drill sergeant does at a place: when, what he says, where he goes. */
+  private cueSettings(it: Extract<BlockItem, { kind: 'cue' }>): HTMLElement {
+    const m = this.model;
+    const set = (patch: Partial<typeof it>) => m.updateItem(it.id, patch as Partial<BlockItem>);
+    const none: [string, string] = ['', str('editor.none')];
+    const refs = (): [string, string][] => [
+      ...this.refs('gate', 'capture', 'objective', 'target', 'cover'),
+      ...this.refs('cue').filter(([id]) => id !== it.id),
+      ...groupIds(m.block).map((g): [string, string] => [g, `${str('editor.prop.squad')} · ${g}`]),
+    ];
+    const places = () => this.refs('gate', 'capture', 'objective', 'target');
+    const box = el('div');
+    box.append(
+      field(
+        str('editor.cue.on'),
+        select(
+          CUE_MOMENTS.map((k) => [k, str(`editor.cue.on.${k}`)]),
+          it.on,
+          (v) => set({ on: v as CueMoment }),
+        ),
+      ),
+    );
+    const firing = it.on === 'spray' || it.on === 'shoot' || it.on === 'prone';
+    const repeats = firing || it.on === 'stay';
+    /** One thing, or several: a picker each, and an empty one to add another. */
+    const waitsFor = (label: StringKey, key: 'of' | 'until') => {
+      const now = [it[key] ?? []].flat();
+      const all = refs();
+      const wrap = el('div');
+      for (let i = 0; i <= now.length; i++) {
+        const more: [string, string] = i ? ['', str('editor.cue.another')] : none;
+        const pick = select([i < now.length ? none : more, ...all], now[i] ?? '', (v) => {
+          const next = [...now.slice(0, i), ...(v ? [v] : []), ...now.slice(i + 1)];
+          set({ [key]: next.length > 1 ? [...new Set(next)] : next[0] });
+        });
+        wrap.append(pick);
+      }
+      return field(str(label), wrap);
+    };
+    box.append(waitsFor(it.on === 'event' ? 'editor.cue.of' : 'editor.cue.after', 'of'));
+    if (repeats)
+      box.append(
+        this.optionalNumber('editor.cue.seconds', it.seconds, (seconds) => set({ seconds })),
+      );
+    if (it.on === 'die' || it.on === 'respawn' || it.on === 'saved')
+      box.append(
+        this.optionalNumber('editor.cue.from', it.from, (from) => set({ from })),
+        this.optionalNumber('editor.cue.to', it.to, (to) => set({ to })),
+      );
+    if (it.on === 'stay')
+      box.append(this.optionalNumber('editor.cue.to', it.to, (to) => set({ to })));
+    if (it.on === 'saved')
+      box.append(
+        field(
+          str('editor.cue.who'),
+          select([none, ...this.refs('cue')], it.who ?? '', (v) => set({ who: v || undefined })),
+        ),
+      );
+    const text = el('textarea');
+    text.rows = 5;
+    text.value = it.say.join('\n');
+    text.onchange = () =>
+      set({
+        say: text.value
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean),
+      });
+    const standing = this.tool === 'line' && this.lineFor === it.id;
+    const row = el('div', 'row');
+    row.append(
+      this.button(standing ? 'editor.cue.standTap' : 'editor.cue.standSet', () => {
+        this.lineFor = standing ? null : it.id;
+        this.tool = standing ? 'select' : 'line';
+        this.refresh();
+      }),
+      this.button('editor.cue.standClear', () => set({ stand: undefined })),
+    );
+    box.append(
+      field(str('editor.cue.say'), text),
+      el('div', 'hint', str('editor.cue.sayHint')),
+      checkbox(str('editor.cue.one'), !!it.one, (on) => set({ one: on || undefined })),
+      field(
+        str('editor.cue.by'),
+        select([['', str('editor.cue.bySarge')], ...this.refs('npc')], it.by ?? '', (v) =>
+          set({ by: v || undefined }),
+        ),
+      ),
+      row,
+      field(
+        str('editor.cue.arrows'),
+        select(
+          [none, ['walk', str('editor.cue.walk')], ['sprint', str('editor.cue.sprint')]],
+          it.arrows ?? '',
+          (v) => set({ arrows: (v || undefined) as typeof it.arrows }),
+        ),
+      ),
+      field(
+        str('editor.cue.paint'),
+        select(
+          [none, ...CUE_PAINTS.map((k): [string, string] => [k, str(`editor.cue.paint.${k}`)])],
+          it.paint ?? '',
+          (v) => set({ paint: (v || undefined) as typeof it.paint }),
+        ),
+      ),
+      waitsFor('editor.cue.until', 'until'),
+      field(
+        str('editor.cue.light'),
+        select([none, ...places()], it.light ?? '', (v) => set({ light: v || undefined })),
+      ),
+      field(
+        str('editor.cue.as'),
+        select(
+          [none, ...CLASSES.map((c): [string, string] => [c.id, str(c.nameKey)])],
+          it.as ?? '',
+          (v) => set({ as: (v || undefined) as typeof it.as }),
+        ),
+      ),
+      field(
+        str('editor.cue.not'),
+        select(
+          [none, ...CLASSES.map((c): [string, string] => [c.id, str(c.nameKey)])],
+          it.not ?? '',
+          (v) => set({ not: (v || undefined) as typeof it.not }),
+        ),
+      ),
+      field(
+        str('editor.cue.offer'),
+        select(
+          [none, ...CLASSES.map((c): [string, string] => [c.id, str(c.nameKey)])],
+          it.offer ?? '',
+          (v) => set({ offer: (v || undefined) as typeof it.offer }),
+        ),
+      ),
+    );
+    if (it.offer && !m.block.training)
+      box.append(el('div', 'hint warning', str('editor.cue.offerHint')));
+    return box;
   }
 
   /**
@@ -970,7 +1286,7 @@ export class EditorView {
    * circle radius or lane width, in tiles), the gaps, and the entry line (tap its far end, then
    * any bends, toward the entrance; it may run off the block: that's the map's edge).
    */
-  private entranceSettings(it: Extract<BlockItem, { kind: 'entrance' }>): HTMLElement {
+  private entranceSettings(it: Extract<BlockItem, { kind: 'entrance' | 'spawn' }>): HTMLElement {
     const m = this.model;
     const box = el('div');
     const a: EntranceArrival = it.arrival ?? { kind: 'parachute' };
@@ -1059,6 +1375,62 @@ export class EditorView {
     );
   }
 
+  /** A squad's orders: stay at their posts, and (scenarios) ground to keep under fire. */
+  private squadOrders(g: BlockDef['groups'][number]): HTMLElement {
+    const m = this.model;
+    const box = el('div');
+    box.append(
+      checkbox(str('editor.squad.hold'), !!g.hold, (on) =>
+        m.setGroupOrders(g.id, { ...g, hold: on || undefined }),
+      ),
+      checkbox(str('editor.squad.noGrenades'), !!g.noGrenades, (on) =>
+        m.setGroupOrders(g.id, { ...g, noGrenades: on || undefined }),
+      ),
+    );
+    if (!isScenario(m.block)) return box;
+    box.append(
+      checkbox(str('editor.squad.fireZone'), !!g.fireZone, (on) => {
+        const size = blockSize(m.block);
+        const start: CellRect = [size.w / 4, size.h / 4, size.w / 2, size.h / 2];
+        m.setGroupOrders(g.id, { ...g, fireZone: on ? start : undefined });
+      }),
+    );
+    if (g.fireZone) {
+      const zone = g.fireZone;
+      const row = el('div', 'row4');
+      const labels = [
+        'scenario.x',
+        'scenario.y',
+        'editor.prop.width',
+        'editor.prop.height',
+      ] as const;
+      labels.forEach((label, i) =>
+        row.append(
+          field(
+            str(label),
+            numberInput(zone[i]!, (v) => {
+              if (!Number.isFinite(v) || v < 0 || (i > 1 && v === 0)) return this.refresh();
+              m.setGroupOrders(g.id, {
+                ...g,
+                fireZone: zone.map((n, j) => (j === i ? v : n)) as CellRect,
+              });
+            }),
+          ),
+        ),
+      );
+      box.append(row, el('div', 'hint', str('editor.squad.fireZoneHint')));
+    }
+    box.append(
+      this.ruleSettings(
+        g.arrives,
+        'editor.squad.arrives',
+        'editor.squad.arrives.start',
+        (arrives) => m.setGroupOrders(g.id, { ...g, arrives }),
+      ),
+    );
+    return box;
+  }
+
   /**
    * (PHASE13) The squads ([Q54]): rosters, and which one new rally points join. Units spawn at a
    * random rally point of their squad and roam between them.
@@ -1135,6 +1507,7 @@ export class EditorView {
           if (window.confirm(str('editor.squad.deleteConfirm', { name: g.id })))
             m.deleteGroup(g.id);
         });
+        card.append(this.squadOrders(g));
         card.append(
           add,
           el('div', 'hint', str('editor.squad.summary', { n: g.units.length, cost, points })),
@@ -1197,6 +1570,14 @@ export class EditorView {
         input(b.id, (v) => v.trim() && m.setMeta({ id: v.trim() })),
       ),
     );
+    if (scenario && !isArenaDoc(b)) {
+      box.append(
+        checkbox(str('editor.training'), !!b.training, (on) =>
+          m.setMeta({ training: on || undefined }),
+        ),
+        el('div', 'hint', str('editor.trainingHint')),
+      );
+    }
     if (!scenario) {
       box.append(
         field(
@@ -1335,6 +1716,7 @@ export class EditorView {
     ] as const) {
       templates.append(this.button(title, () => this.actions.openTemplate(id)));
     }
+    templates.append(this.button('map.bootcamp.name', () => this.actions.openBlock('boot-camp')));
     const arenas = el('div', 'row');
     for (const kind of ARENA_TERRAINS) {
       arenas.append(
@@ -1626,6 +2008,11 @@ export class EditorView {
 
   /** Redraws everything after the model or the tool changed. */
   refresh(): void {
+    this.refreshPanels();
+    this.draw();
+  }
+
+  private refreshPanels(): void {
     const m = this.model;
     const scenario = isScenario(m.block);
     this.docTitle.replaceChildren(
@@ -1659,7 +2046,6 @@ export class EditorView {
     for (const [button, active] of this.tools)
       button.setAttribute('aria-pressed', String(active()));
     this.renderDynamic();
-    this.draw();
   }
 
   private helpText(): string {
@@ -1714,6 +2100,12 @@ export class EditorView {
     this.model.touch();
   }
 
+  private duplicate(): void {
+    if (!this.model.selectedItem) return;
+    if (this.model.duplicateSelected()) this.showStatus();
+    else this.showStatus('editor.duplicateFull');
+  }
+
   private onKey(e: KeyboardEvent): void {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
@@ -1734,6 +2126,8 @@ export class EditorView {
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && m.selected) {
       e.preventDefault();
       m.deleteSelected();
+    } else if (e.key.toLowerCase() === 'd' && !mod && !e.altKey) {
+      if (!this.stroke) this.duplicate();
     } else if (e.key.toLowerCase() === 'r' && !mod) {
       m.rotateSelected();
     } else if (e.key === 'Escape') {
@@ -1813,7 +2207,7 @@ export class EditorView {
       y: (this.pan.y + ch - at.y) * ratio - ch + at.y,
     };
     this.zoom = next;
-    this.draw();
+    this.moveView();
   }
 
   private button(label: StringKey, click: () => void): HTMLButtonElement {
@@ -1877,7 +2271,8 @@ export class EditorView {
   }
 
   /** Things the current tab edits (in the File tab: everything). */
-  private inLayer = (it: BlockItem) => this.tab === 'file' || itemLayer(it) === this.tab;
+  private inLayer = (it: BlockItem) =>
+    this.tab === 'file' ? it.kind !== 'cue' : itemLayer(it) === this.tab;
 
   private startStroke(event: PointerEvent): void {
     const middle = event.button === 1;
@@ -1890,7 +2285,7 @@ export class EditorView {
       this.hoverCell = null;
       this.canvas.classList.add('panning');
       this.canvas.setPointerCapture(event.pointerId);
-      this.draw();
+      if (this.tool === 'paint') this.drawPatchSoon(); // without the brush's square
       return;
     }
     const m = this.model;
@@ -1899,6 +2294,13 @@ export class EditorView {
     if (this.tool === 'line') {
       // (PHASE25) Each tap adds a point to the entrance's entry line (it may be off the block).
       const ent = this.lineFor ? m.item(this.lineFor) : undefined;
+      if (ent?.kind === 'cue') {
+        m.updateItem(ent.id, { stand: [snap(p.x), snap(p.y)] } as Partial<BlockItem>);
+        this.tool = 'select';
+        this.lineFor = null;
+        m.select(ent.id);
+        return;
+      }
       if (ent?.kind === 'npc') {
         // [D257] One tap: where they go, or what they shoot at.
         m.updateItem(ent.id, {
@@ -1909,7 +2311,7 @@ export class EditorView {
         m.select(ent.id);
         return;
       }
-      if (ent?.kind !== 'entrance') {
+      if (ent?.kind !== 'entrance' && ent?.kind !== 'spawn') {
         this.tool = 'select';
         this.lineFor = null;
         return;
@@ -1962,7 +2364,9 @@ export class EditorView {
         m.beginGesture();
         this.stroke = { id: event.pointerId, start: cell, last: cell };
         this.paint(cell, cell);
-        break;
+        this.canvas.setPointerCapture(event.pointerId);
+        this.drawPatchSoon();
+        return;
       }
       case 'draw':
         this.stroke = { id: event.pointerId, start: p, last: p };
@@ -1979,6 +2383,8 @@ export class EditorView {
       this.pan.x += event.clientX - stroke.client.x;
       this.pan.y += event.clientY - stroke.client.y;
       stroke.client = { x: event.clientX, y: event.clientY };
+      this.moveView();
+      return;
     } else if (this.tool === 'paint') {
       const at = this.cell(event, true)!;
       if (at.x === stroke.last.x && at.y === stroke.last.y) return;
@@ -2009,14 +2415,17 @@ export class EditorView {
     this.stroke = null;
     if ('client' in stroke) {
       this.canvas.classList.remove('panning');
-      this.draw();
+      this.moveView();
       return;
     }
     const m = this.model;
     if (this.tool === 'paint' || stroke.hold) {
       m.endGesture();
       if (cancel && m.canUndo) m.undo();
-      this.refresh();
+      if (this.tool === 'paint' && !cancel) {
+        this.refreshPanels();
+        this.drawPatchSoon();
+      } else this.refresh();
       return;
     }
     if (this.tool === 'draw' && !cancel) {
@@ -2091,6 +2500,7 @@ export class EditorView {
           const y1 = Math.min(world.y, Math.max(y0 + 0.5, hi(Math.max(start.y, last.y))));
           rect = [x0, y0, x1 - x0, y1 - y0];
         }
+        if (kind === 'cue') return { kind, rect, on: 'enter', say: [] };
         return { kind: kind as 'raised' | 'hill' | 'water' | 'mist', rect };
       }
     }
@@ -2179,38 +2589,193 @@ export class EditorView {
     ctx.restore();
   }
 
+  /** Something on the map changed: draw it all again on the next frame. */
   private draw(): void {
+    this.contentDirty = true;
+    this.requestFrame();
+  }
+
+  private get painting(): boolean {
+    return this.tool === 'paint' && !!this.stroke && 'start' in this.stroke;
+  }
+
+  private drawPatchSoon(): void {
+    this.patchDue = true;
+    this.requestFrame();
+  }
+
+  /** Only the view moved: slide the picture we have, and draw it sharp once the view rests. */
+  private moveView(): void {
+    clearTimeout(this.settleTimer);
+    this.settleTimer = window.setTimeout(() => this.requestFrame(true), VIEW_SETTLE_MS);
+    this.requestFrame();
+  }
+
+  private requestFrame(sharp = false): void {
+    if (sharp) this.sharpDue = true;
     if (this.framePending) return;
     this.framePending = true;
     requestAnimationFrame(() => {
       this.framePending = false;
-      this.drawFrame();
+      if (this.contentDirty || this.sharpDue) this.drawFrame();
+      else if (this.patchDue) this.drawPatch();
+      else this.slideFrame();
     });
   }
 
-  private drawFrame(): void {
-    const { canvas, ctx } = this;
-    const m = this.model;
-    const block = m.block;
-    const width = canvas.clientWidth;
-    const height = canvas.clientHeight;
-    if (!width || !height) return;
-    const dpr = window.devicePixelRatio || 1;
-    const pixelWidth = Math.round(width * dpr);
-    const pixelHeight = Math.round(height * dpr);
-    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
-    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-    ctx.resetTransform();
-    ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+  /** Where the map sits on a `width` × `height` screen (the pan is kept in reach). */
+  private placeGrid(width: number, height: number): void {
     const world = this.world;
     const margin = this.margin;
     const fit = Math.min((width - 2 * margin) / world.x, (height - 2 * margin) / world.y);
     const size = Math.max(0.1, fit * this.zoom);
     this.pan.x = Math.max((-world.x * size) / 2, Math.min((world.x * size) / 2, this.pan.x));
     this.pan.y = Math.max((-world.y * size) / 2, Math.min((world.y * size) / 2, this.pan.y));
-    const x = Math.floor((width - size * world.x) / 2 + this.pan.x);
-    const y = Math.floor((height - size * world.y) / 2 + this.pan.y);
-    this.grid = { x, y, size };
+    this.grid = {
+      x: Math.floor((width - size * world.x) / 2 + this.pan.x),
+      y: Math.floor((height - size * world.y) / 2 + this.pan.y),
+      size,
+    };
+  }
+
+  /** A frame while panning or zooming: the pictures we have, moved. */
+  private slideFrame(): void {
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    if (!width || !height) return;
+    this.placeGrid(width, height);
+    const { x, y, size } = this.grid;
+    const { sharp, overview } = this;
+    const k = size / sharp.size;
+    this.screen.style.transform = `translate(${x - sharp.x * k}px,${y - sharp.y * k}px) scale(${k})`;
+    if (!overview.canvas.width) return;
+    const scale = (this.world.x * size) / overview.canvas.width;
+    overview.canvas.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+    overview.canvas.style.visibility = overview.fresh ? 'visible' : 'hidden';
+  }
+
+  private drawOverview(): void {
+    const { canvas } = this.overview;
+    const world = this.world;
+    const k = Math.min(OVERVIEW_PX / Math.max(world.x, world.y), 64);
+    canvas.width = Math.ceil(world.x * k);
+    canvas.height = Math.ceil(world.y * k);
+    canvas.style.width = `${canvas.width}px`;
+    canvas.style.height = `${canvas.height}px`;
+    const { ctx, concealmentPainter, grid } = this;
+    this.ctx = canvas.getContext('2d')!;
+    this.concealmentPainter = canvasConcealmentPainter(this.ctx);
+    this.grid = { x: 0, y: 0, size: k };
+    try {
+      this.drawScene(canvas.width, canvas.height, 1);
+    } finally {
+      this.ctx = ctx;
+      this.concealmentPainter = concealmentPainter;
+      this.grid = grid;
+    }
+    this.overview.fresh = true;
+  }
+
+  /** The coarse picture isn't needed until the view moves: made in a quiet moment. */
+  private overviewSoon(): void {
+    this.overview.fresh = false;
+    clearTimeout(this.overviewTimer);
+    this.overviewTimer = window.setTimeout(() => {
+      if (this.stroke) this.overviewSoon();
+      else this.drawOverview();
+    }, OVERVIEW_DELAY_MS);
+  }
+
+  /** The brush's square, if it shows. */
+  private brushCells(): CellBounds | null {
+    if (this.tool !== 'paint' || !this.hoverCell || (this.stroke && 'client' in this.stroke))
+      return null;
+    const { x, y, w, h } = this.brushRect(this.hoverCell);
+    return { left: x, top: y, right: x + w, bottom: y + h };
+  }
+
+  /** Draws only the tiles that changed since the last frame, and where the brush was and is. */
+  private drawPatch(): void {
+    const { drawn, ctx, screen } = this;
+    const { block } = this.model;
+    const old = drawn?.block;
+    const same =
+      old &&
+      !screen.style.transform &&
+      old.items === block.items &&
+      old.groups === block.groups &&
+      old.ground.length === block.ground.length &&
+      old.ground[0]!.length === block.ground[0]!.length &&
+      old.mist === block.mist &&
+      old.heights === block.heights;
+    if (!same) {
+      this.drawFrame();
+      return;
+    }
+    this.patchDue = false;
+    const brush = this.brushCells();
+    const cells = this.groundCache.changed(old.ground, block.ground);
+    const around = union(drawn.brush, brush);
+    if (old !== block) this.overviewSoon();
+    this.drawn = { block, brush };
+    const all = union(cells, around && grown(around, 1));
+    if (!all) return;
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    const dpr = window.devicePixelRatio || 1;
+    const { x, y, size } = this.grid;
+    // Whole pixels, so the patch leaves no seam.
+    const px = Math.floor((x + all.left * size) * dpr);
+    const py = Math.floor((y + all.top * size) * dpr);
+    ctx.save();
+    ctx.resetTransform();
+    ctx.beginPath();
+    ctx.rect(
+      px,
+      py,
+      Math.ceil((x + all.right * size) * dpr) - px,
+      Math.ceil((y + all.bottom * size) * dpr) - py,
+    );
+    ctx.clip();
+    ctx.clearRect(0, 0, screen.width, screen.height);
+    this.drawScene(width, height, dpr, grown(all, 1));
+    this.drawLabels(dpr);
+    ctx.restore();
+  }
+
+  private drawFrame(): void {
+    const { screen, ctx } = this;
+    const width = this.canvas.clientWidth;
+    const height = this.canvas.clientHeight;
+    if (!width || !height) return;
+    if (this.contentDirty || this.patchDue) this.overviewSoon();
+    this.contentDirty = false;
+    this.sharpDue = false;
+    this.patchDue = false;
+    clearTimeout(this.settleTimer);
+    const dpr = window.devicePixelRatio || 1;
+    const pixelWidth = Math.round(width * dpr);
+    const pixelHeight = Math.round(height * dpr);
+    if (screen.width !== pixelWidth) screen.width = pixelWidth;
+    if (screen.height !== pixelHeight) screen.height = pixelHeight;
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+    this.placeGrid(width, height);
+    this.drawScene(width, height, dpr);
+    this.drawLabels(dpr);
+    this.sharp = { ...this.grid };
+    this.drawn = { block: this.model.block, brush: this.brushCells() };
+    screen.style.transform = '';
+    this.overview.canvas.style.visibility = 'hidden';
+  }
+
+  /** The map on `ctx` at `grid` (`only`: nothing outside these tiles matters). */
+  private drawScene(width: number, height: number, dpr: number, only?: CellBounds): void {
+    const { ctx } = this;
+    const m = this.model;
+    const block = m.block;
+    const world = this.world;
+    const { x, y, size } = this.grid;
     const scenario = isScenario(block);
     ctx.setTransform(dpr * size, 0, 0, dpr * size, dpr * x, dpr * y);
     ctx.save();
@@ -2218,10 +2783,10 @@ export class EditorView {
     ctx.rect(0, 0, world.x, world.y);
     ctx.clip();
     const { cols, rows } = m;
-    const left = Math.max(0, Math.floor(-x / size));
-    const top = Math.max(0, Math.floor(-y / size));
-    const right = Math.min(cols, Math.ceil((width - x) / size));
-    const bottom = Math.min(rows, Math.ceil((height - y) / size));
+    const left = Math.max(0, only?.left ?? 0, Math.floor(-x / size));
+    const top = Math.max(0, only?.top ?? 0, Math.floor(-y / size));
+    const right = Math.min(cols, only?.right ?? cols, Math.ceil((width - x) / size));
+    const bottom = Math.min(rows, only?.bottom ?? rows, Math.ceil((height - y) / size));
     const view = { left, top, right, bottom };
     this.groundCache.draw(ctx, block.ground, size * dpr, view);
 
@@ -2300,6 +2865,14 @@ export class EditorView {
     }
     // (13-b) Things the budget doesn't buy stay visible (and clickable), faded.
     const spawned = scenario ? null : m.spend().spawned;
+    // A cue's line to Sarge and an entrance's way in reach past their own place: always drawn.
+    const offScreen = (it: BlockItem) =>
+      isRectItem(it) &&
+      it.kind !== 'cue' &&
+      (it.rect[0] > right + 1 ||
+        it.rect[1] > bottom + 1 ||
+        it.rect[0] + it.rect[2] < left - 1 ||
+        it.rect[1] + it.rect[3] < top - 1);
     const bought = (it: BlockItem) => !spawned || spawned.has(it.id);
     // The current layer last, so faded things never cover what's being edited. Rects under points.
     const passes: [boolean, boolean][] = overview
@@ -2316,6 +2889,7 @@ export class EditorView {
     for (const [active, rects] of passes) {
       for (const it of block.items) {
         if (isRectItem(it) !== rects || (!overview && this.inLayer(it) !== active)) continue;
+        if (offScreen(it)) continue;
         ctx.globalAlpha = (active ? 1 : 0.28) * (bought(it) ? 1 : 0.35);
         this.drawItem(it, m.selected === it.id);
       }
@@ -2344,8 +2918,17 @@ export class EditorView {
     ctx.lineWidth = 2 / size;
     ctx.strokeStyle = '#000';
     ctx.strokeRect(0, 0, world.x, world.y);
+  }
 
-    // Screen-space labels: squads, priorities, and (square blocks) what fits each side.
+  /** Screen-space labels: squads, priorities, and (square blocks) what fits each side. */
+  private drawLabels(dpr: number): void {
+    const { ctx, margin, world } = this;
+    const { x, y, size } = this.grid;
+    const m = this.model;
+    const { block, cols, rows } = m;
+    const scenario = isScenario(block);
+    const spawned = scenario ? null : m.spend().spawned;
+    const showLogic = this.tab === 'file' || this.tab === 'logic' || this.tab === 'enemies';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const sx = (cx: number) => x + cx * size;
     const sy = (cy: number) => y + cy * size;
@@ -2400,8 +2983,29 @@ export class EditorView {
       ctx.lineTo(gx + gw / 2, gy + gh / 2);
       ctx.stroke();
     }
+    // Gates that open by themselves: a line from each thing they wait for.
+    ctx.strokeStyle = 'rgba(126,224,138,0.8)';
+    for (const gate of items) {
+      if (gate.kind !== 'gate' || !gate.opens) continue;
+      const [gx, gy, gw, gh] = gate.rect;
+      for (const id of gate.opens.ids) {
+        const from = items.find((i) =>
+          gate.opens!.when === 'squads' ? i.kind === 'rally' && i.group === id : i.id === id,
+        );
+        if (!from) continue;
+        const [x, y, w, h] = isRectItem(from) ? from.rect : [...from.at, 0, 0];
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y + h / 2);
+        ctx.lineTo(gx + gw / 2, gy + gh / 2);
+        ctx.stroke();
+      }
+    }
     ctx.setLineDash([3 * px, 5 * px]);
     for (const g of this.model.block.groups) {
+      if (g.fireZone && this.tab === 'enemies') {
+        ctx.strokeStyle = groupColor(g.id);
+        ctx.strokeRect(...g.fireZone);
+      }
       const pts = items.flatMap((i) => (i.kind === 'rally' && i.group === g.id ? [i.at] : []));
       if (pts.length < 2) continue;
       ctx.strokeStyle = groupColor(g.id);
@@ -2457,6 +3061,10 @@ export class EditorView {
     const [x, y, w, h] = it.rect;
     const rect = { x, y, w, h };
     const px = 1 / this.grid.size;
+    if (it.kind === 'cue') {
+      this.drawCue(it, selected);
+      return;
+    }
     let image: CanvasImageSource | undefined;
     const prop = 'prop' in it ? it.prop : undefined;
     if (it.kind === 'cover' || (prop && (it.kind === 'wall' || it.kind === 'bush'))) {
@@ -2468,7 +3076,11 @@ export class EditorView {
         ctx.save();
         ctx.translate(art.x, art.y);
         ctx.rotate(art.rotation);
-        const pattern = ctx.createPattern(tex, 'repeat-x');
+        let pattern = this.patterns.get(tex) ?? null;
+        if (!pattern) {
+          pattern = ctx.createPattern(tex, 'repeat-x');
+          if (pattern) this.patterns.set(tex, pattern);
+        }
         if (pattern) {
           pattern.setTransform(
             new DOMMatrix()
@@ -2481,14 +3093,14 @@ export class EditorView {
         ctx.restore();
       } else image = this.coverStamps.get(material);
     } else if (it.kind === 'bush' || it.kind === 'trench') {
-      ctx.save();
-      ctx.scale(1 / cs, 1 / cs);
-      drawConcealment(this.concealmentPainter, {
-        kind: it.kind,
-        id: it.id,
-        rect: { x: x * cs, y: y * cs, w: w * cs, h: h * cs },
-      });
-      ctx.restore();
+      const pad = PIECE_ART_PAD;
+      ctx.drawImage(
+        this.pieceArtFor(it.kind, it.id, w, h, cs),
+        x - pad,
+        y - pad,
+        w + 2 * pad,
+        h + 2 * pad,
+      );
       if (!selected) return;
     } else if (it.kind === 'water') {
       image = this.art(TERRAIN_ART.W) ?? this.terrainStamps.get('W');
@@ -2501,7 +3113,7 @@ export class EditorView {
         ctx.fillRect(x, y, w, h);
       }
     } else if (it.kind === 'prop' || it.kind === 'target') {
-      image = this.art(it.kind === 'prop' ? it.image : 'target_dummy');
+      image = this.art(it.kind === 'prop' ? it.image : it.bunker ? 'objective' : 'target_dummy');
     } else if (it.kind === 'station') {
       image = this.art(stationDef(it.station).image);
     } else if (it.kind === 'ladder') {
@@ -2522,6 +3134,69 @@ export class EditorView {
     ctx.strokeStyle = selected ? '#77dfff' : (gc ?? (it.kind === 'wall' ? '#bac6cd' : '#e7e9ec88'));
     ctx.lineWidth = (selected ? 2 : 0.9) * px;
     ctx.strokeRect(x, y, w, h);
+  }
+
+  /** A bush or trench piece's picture: hundreds of leaves, so drawn once. */
+  private pieceArtFor(
+    kind: 'bush' | 'trench',
+    id: string,
+    w: number,
+    h: number,
+    cs: number,
+  ): HTMLCanvasElement {
+    const key = `${kind}:${id}:${w}:${h}:${cs}`;
+    let art = this.pieceArt.get(key);
+    if (art) return art;
+    const pad = PIECE_ART_PAD;
+    const k = Math.min(64, PIECE_ART_MAX_PX / Math.max(w + 2 * pad, h + 2 * pad));
+    art = el('canvas');
+    art.width = Math.ceil((w + 2 * pad) * k);
+    art.height = Math.ceil((h + 2 * pad) * k);
+    const ctx = art.getContext('2d')!;
+    ctx.scale(k / cs, k / cs);
+    const rect = { x: pad * cs, y: pad * cs, w: w * cs, h: h * cs };
+    drawConcealment(canvasConcealmentPainter(ctx), { kind, id, rect });
+    if (this.pieceArt.size > 200) this.pieceArt.clear(); // dragging a size makes many
+    this.pieceArt.set(key, art);
+    return art;
+  }
+
+  /** A cue: its area, where he stands, and what he says first. Faint unless you're on Logic. */
+  private drawCue(it: Extract<BlockItem, { kind: 'cue' }>, selected: boolean): void {
+    const ctx = this.ctx;
+    const px = 1 / this.grid.size;
+    const [x, y, w, h] = it.rect;
+    ctx.save();
+    ctx.globalAlpha = selected ? 1 : this.tab === 'logic' ? 0.75 : 0.25;
+    ctx.fillStyle = selected ? 'rgba(255,211,77,0.22)' : 'rgba(255,211,77,0.08)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = selected ? '#77dfff' : '#ffd34d';
+    ctx.lineWidth = (selected ? 2 : 1) * px;
+    ctx.setLineDash([5 * px, 4 * px]);
+    ctx.strokeRect(x, y, w, h);
+    if (it.stand) {
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2, y + h / 2);
+      ctx.lineTo(...it.stand);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd34d';
+      ctx.beginPath();
+      ctx.arc(...it.stand, 5 * px, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (this.tab === 'logic') {
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.scale(px, px);
+      ctx.font = '11px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#ffe9a6';
+      const said = it.say[0]?.replace(/\[[^\]]*\]/g, '') ?? '';
+      ctx.fillText(`${str(`editor.cue.on.${it.on}`)}: ${said}`, x / px + 4, y / px + 4);
+    }
+    ctx.restore();
   }
 
   /** [D257] An NPC: who it is, and where it goes (or aims). */
@@ -2561,7 +3236,7 @@ export class EditorView {
 
   /** (PHASE25) An entrance's way in, in cells: its line and its circle or lane. */
   private drawEntranceArrival(
-    it: Extract<BlockItem, { kind: 'entrance' }>,
+    it: Extract<BlockItem, { kind: 'entrance' | 'spawn' }>,
     selected: boolean,
   ): void {
     const ctx = this.ctx;
@@ -2670,6 +3345,7 @@ export class EditorView {
         break;
       }
       case 'spawn':
+        if (it.arrival) this.drawEntranceArrival(it, selected);
         ctx.fillStyle = spawnBlocked(this.model.block, it.at) ? '#ff8b74' : '#a4e7f9';
         ctx.beginPath();
         ctx.moveTo(x, y - r);

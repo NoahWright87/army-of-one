@@ -188,6 +188,8 @@ export interface GameAdapters {
 
 export type GameEvent =
   | { type: 'flow'; state: FlowState }
+  /** A fresh start ("Play again" too), before its first soldier is chosen. */
+  | { type: 'newMission' }
   | { type: 'respawnShown'; options: SpawnOption[] }
   | { type: 'runStarted'; run: LiveRun }
   | {
@@ -333,6 +335,7 @@ export class GameController {
     this.pendingChanges = [];
     this.pendingCaptureChanges = [];
     this.lastSpawnPointId = null;
+    this.emit({ type: 'newMission' });
     this.a.ui.hideScreens();
     this.go(this.flow.kind === 'title' ? { type: 'newMission' } : { type: 'reset' });
     const skip = (opts.deploy ?? true) && (this.a.options.skipEmptyRespawn?.() ?? false);

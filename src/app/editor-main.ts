@@ -11,6 +11,7 @@
 import { OFFICIAL_ARENAS } from '../content/arenas';
 import { OFFICIAL_HQ } from '../content/hq';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
+import { OFFICIAL_SCENARIOS } from '../content/scenarios';
 import { terrainDoc } from '../gen/arena-doc';
 import { ARENA_TERRAINS } from '../gen/arena-terrain';
 import { str, type StringKey } from '../content/strings';
@@ -55,7 +56,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   if (migrateScenarioDraft(lib)) writeLibrary(lib);
   // (2026-12, [D209]) Official arena maps open like official blocks.
   // [D256] The HQ areas' maps too.
-  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS, ...OFFICIAL_HQ];
+  const OFFICIAL = [...OFFICIAL_BLOCKS, ...OFFICIAL_ARENAS, ...OFFICIAL_SCENARIOS, ...OFFICIAL_HQ];
   const officialIds = new Set(OFFICIAL.map((b) => b.id));
   const official = (id: string) => OFFICIAL.find((b) => b.id === id);
   const mine = (id: string) => lib.blocks.find((b) => b.id === id);
@@ -95,9 +96,20 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
     return dirty() ? 'dirty' : 'new';
   };
 
+  let draftTimer = 0;
+  const saveDraft = () => {
+    clearTimeout(draftTimer);
+    writeDraft(draft);
+  };
   model.onChange(() => {
     draft = { ...draft, block: model.block };
-    writeDraft(draft);
+    // Saving writes the whole map: wait for a pause, not once per painted tile.
+    clearTimeout(draftTimer);
+    draftTimer = window.setTimeout(saveDraft, 300);
+  });
+  window.addEventListener('pagehide', saveDraft);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveDraft();
   });
   writeDraft(draft);
 
@@ -152,6 +164,7 @@ export function startEditor(host: HTMLElement, params?: URLSearchParams): void {
   };
 
   const go = (set: Record<string, string>) => {
+    saveDraft();
     const url = new URL(window.location.href);
     for (const k of ['scene', 'mission', 'open', 'pool', 'arena']) url.searchParams.delete(k);
     for (const [k, v] of Object.entries(set)) url.searchParams.set(k, v);

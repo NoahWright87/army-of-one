@@ -412,7 +412,7 @@ export function startHub(deps: HubDeps): void {
           buttons: [
             {
               label: str('hub.btn.training'),
-              run: () => go({ mission: 'basic-training', go: '1', new: '1' }),
+              run: () => go({ mission: 'boot-camp', go: '1', new: '1' }),
             },
           ],
         };
