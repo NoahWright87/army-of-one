@@ -120,6 +120,9 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
   },
 };
 
+/** A training course's enemies fight like Easy's. Only the AI: everyone's stats stay the game's. */
+export const TRAINING_TUNING: DeepPartial<Tuning> = { ai: DIFFICULTY.easy.tuning.ai };
+
 export function isDifficulty(v: unknown): v is Difficulty {
   return v === 'easy' || v === 'normal' || v === 'hard';
 }

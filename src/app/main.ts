@@ -198,7 +198,7 @@ import {
 } from './resolve-runner';
 import { openBestStore } from './storage/indexeddb-store';
 import { finishLevel, settingsFor } from '../gen/campaign';
-import { DIFFICULTY } from '../content/difficulty';
+import { DIFFICULTY, TRAINING_TUNING } from '../content/difficulty';
 import { levelResult } from '../gen/campaign-result';
 import {
   applyLevelSettings,
@@ -503,18 +503,20 @@ settings.register(gameSettingDefs());
 settings.register(inputSettingDefs()); // (07-b)
 settings.register(tuningSettingDefs(DEFAULT_TUNING));
 const display = bindDisplaySettings(settings);
+/** The numbers under the player's own F2 settings: a campaign's difficulty ([D134]), a course's. */
+function baseTuning() {
+  if (campaignBattle)
+    return withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning);
+  return PICKED.training ? withTuning(DEFAULT_TUNING, TRAINING_TUNING) : DEFAULT_TUNING;
+}
 /**
  * (07-d) The tuning a battle runs with. Enemy squads ([D44]) are on, except for dev autoplay
  * stories (scripted lives can't fight them): add `&enemies=1` to keep them, `&enemies=0` to
  * turn them off anywhere.
  */
 function gameTuning() {
-  // (PHASE16) A campaign battle runs on its difficulty ([D134]); F2 settings still win.
-  const base = campaignBattle
-    ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
-    : DEFAULT_TUNING;
   const t = {
-    ...withStats(effectiveTuning(settings, base), readWeaponStats()),
+    ...withStats(effectiveTuning(settings, baseTuning()), readWeaponStats()),
     autopilot: readAutopilotTuning(),
   };
   const flag = params.get('enemies');
@@ -1216,9 +1218,7 @@ async function startGame(): Promise<void> {
         ? withTuning(gameTuning(), { economy: { enabled: false } }) // every class is free
         : shared
           ? {
-              ...(campaignBattle
-                ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
-                : DEFAULT_TUNING),
+              ...baseTuning(),
               autopilot: readAutopilotTuning(),
             }
           : gameTuning();

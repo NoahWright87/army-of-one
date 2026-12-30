@@ -4,6 +4,7 @@
  * exists, each door opens when it should, and each lesson can be done.
  */
 import { describe, expect, it } from 'vitest';
+import { TRAINING_TUNING } from '../../content/difficulty';
 import { kitId, startLoadout } from '../../content/loadouts';
 import { BOOT_CAMP } from '../../content/scenarios';
 import type { ClassId } from '../../contracts/mission';
@@ -19,7 +20,7 @@ import { run, soldierAt, world } from './helpers';
 const T = 64;
 type P = { x: number; y: number };
 const at = (x: number, y: number): P => ({ x: x * T, y: y * T });
-const camp = () => world(BOOT_CAMP);
+const camp = () => world(BOOT_CAMP, TRAINING_TUNING);
 const join = (w: World, c: ClassId, p: P) =>
   soldierAt(w, p, { roleId: kitId(startLoadout(c)), team: 'player' });
 const gate = (w: World, id: string) => w.state.gates.find((g) => g.id === id)!;
@@ -315,6 +316,20 @@ describe('boot camp', () => {
     const full = target(camp(), 'target-5').hp;
     expect(hit('infantry')).toBe(full);
     expect(hit('recon')).toBeLessThan(full);
+  });
+
+  it('two shots from the edge of the perch drop the far target', () => {
+    const w = camp();
+    const id = join(w, 'recon', at(2.5, 37.45));
+    let shots = 0;
+    for (let t = 0; t < 60 * 10 && !target(w, 'target-5').destroyed; t++) {
+      const s = getSoldier(w, id)!;
+      const more = { fire: t > 90 && t % 60 < 4, autoStance: true };
+      for (const e of run(w, 1, { [id]: input(s, s, spot('target-5'), more) }))
+        if (e.kind === 'shotFired') shots++;
+    }
+    expect(target(w, 'target-5').destroyed).toBe(true);
+    expect(shots).toBe(2);
   });
 
   it('the trucks drive their rounds, on the road', () => {

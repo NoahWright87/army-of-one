@@ -1799,6 +1799,10 @@ drag, one button for reload and swap, a busy screen.
 - **[D296] Recon's starter sidearm is the silenced pistol.** (Owner, 2026-12, for boot camp's house: "swap to
   his silenced pistol and quietly take guys out".) At 13 damage it took eight hits, plenty of time to shout
   and shoot back, so it became a slow, quiet two-hit gun (tuning).
+- **[D316] Boot camp is gentler.** (Owner, 2026-12: "it is a bit of a slog to get through it all".) A
+  training course's enemies use Easy's AI (`TRAINING_TUNING` in `src/content/difficulty.ts`; the AI only, so
+  stats stay the real game's, [D157]). The practice engagement up north has 20 enemies, not 28. The far
+  scope target has 150 HP: two shots from the perch.
 
 ## What the WW2 theme stands for (owner, 2026-12)
 

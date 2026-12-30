@@ -361,7 +361,7 @@
       "rect": [2.1875, 17.1875, 0.625, 0.625],
       "id": "target-5",
       "priority": 0,
-      "hp": 200
+      "hp": 150
     },
     {
       "kind": "target",
@@ -3876,9 +3876,7 @@
       "id": "depot",
       "units": [
         { "role": "rifleman", "priority": 0 },
-        { "role": "shotgun", "priority": 0 },
-        { "role": "smg", "priority": 0 },
-        { "role": "rifleman", "priority": 0 }
+        { "role": "shotgun", "priority": 0 }
       ],
       "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
     },
@@ -3894,7 +3892,6 @@
       "id": "house-2",
       "units": [
         { "role": "smg", "priority": 0 },
-        { "role": "rifleman", "priority": 0 },
         { "role": "shotgun", "priority": 0 }
       ],
       "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
@@ -3903,17 +3900,13 @@
       "id": "brush",
       "units": [
         { "role": "smg", "priority": 0 },
-        { "role": "rifleman", "priority": 0 },
-        { "role": "smg", "priority": 0 }
+        { "role": "rifleman", "priority": 0 }
       ],
       "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
     },
     {
       "id": "checkpoint",
-      "units": [
-        { "role": "rifleman", "priority": 0 },
-        { "role": "smg", "priority": 0 }
-      ],
+      "units": [{ "role": "rifleman", "priority": 0 }],
       "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
     },
     {
@@ -3930,7 +3923,6 @@
       "id": "trench-line",
       "units": [
         { "role": "rifleman", "priority": 0 },
-        { "role": "rifleman", "priority": 0 },
         { "role": "smg", "priority": 0 }
       ],
       "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
@@ -3940,9 +3932,7 @@
       "units": [
         { "role": "rifleman", "priority": 0 },
         { "role": "shotgun", "priority": 0 },
-        { "role": "smg", "priority": 0 },
-        { "role": "medic", "priority": 0 },
-        { "role": "rifleman", "priority": 0 }
+        { "role": "medic", "priority": 0 }
       ],
       "arrives": { "when": "flag", "ids": ["flag-yard-2"] }
     },
