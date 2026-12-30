@@ -417,7 +417,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `aoo:bt:sent`; clear it to be sent again). After that `/` is the HQ. `?scene=hub` opens the HQ.
   It uses the real game's stats ([D157]): fix a station by level design or a real stat tweak,
   never tutorial-only tuning.
-- Boot camp (PHASE29, [D269], `todos/PHASE29-boot-camp.md`): the new basic training,
+- Boot camp (PHASE29, [D305], `todos/PHASE29-boot-camp.md`): the new basic training,
   `?mission=boot-camp&go=1`, opened by the HQ's training sign and a player's first visit ([Q85]). It is a scenario file
   (`src/content/scenarios/boot-camp.json`) edited at `?scene=editor&open=boot-camp`: Sarge's lines are
   `cue` items, a gate's `opens` rule says what opens it (targets, a flag, a dead squad). Any scenario

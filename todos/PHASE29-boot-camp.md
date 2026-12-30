@@ -1,6 +1,6 @@
 # PHASE29 — Boot camp: basic training for the six classes
 
-Rulings [D268], [D269], [D292]–[D296]; open questions [Q84]–[Q87]. New players get this course; the old one is
+Rulings [D304], [D305], [D306]–[D310]; open questions [Q84]–[Q87]. New players get this course; the old one is
 still at `?mission=basic-training` ([Q85]).
 
 ## Tasks
@@ -95,7 +95,7 @@ it back, then it replaces the file above.
 - New on a cue: `of` and `until` can list several things (all of them), any moment can have an `of`, and
   two moments: `throw` (you threw something) and `empty` (your gun ran dry). An `event` cue is silent
   once its `until` is done. New floor sign: `reload`.
-- Infantry's kit and the ladder slide are game-wide: [D293], [D294].
+- Infantry's kit and the ladder slide are game-wide: [D307], [D308].
 - **Eighth round.** Off the range, Sarge runs ahead with arrows to the door, then north into the hall. The hall is
   grass, with a bush in front of a slit into the house's middle room. Sarge offers quiet (Recon: bush, slit,
   silenced pistol) or loud (shield, then shotgun). Five riflemen inside, not seven close-quarters men. The slit

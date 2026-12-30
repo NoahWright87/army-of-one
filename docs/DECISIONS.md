@@ -124,7 +124,7 @@ revise with justification in a PR).
 - **[D32] Real-time cover with two numbers.** Every cover piece has the share of **straight shots**
   (bullets, fragments) it stops and the share of **lobbed** objects (grenades) it stops, 0–100 %.
   Most things are 100 % or 50 %. Materials set both: chain-link fence 10 % / 50 %, sandbags
-  50 % / 15 %, half wall 60 % / 0 % (was 15 %, [D292]), window 30 % / 40 %, crate 75 % / 30 %, bunker window
+  50 % / 15 %, half wall 60 % / 0 % (was 15 %, [D306]), window 30 % / 40 %, crate 75 % / 30 %, bunker window
   90 % / 70 % (`tuning.cover.materials`; a map may override either number per piece). Solid walls
   are 100 % / 100 %. A bullet that crosses a cover piece is stopped with that probability. Cover
   is directional by nature: only shots that actually cross it are affected. Cover blocks movement
@@ -1768,10 +1768,10 @@ drag, one button for reload and swap, a busy screen.
 
 ## Boot camp (owner, 2026-12)
 
-- **[D268] Fire spreads through trees and buildings.** (Owner, 2026-12: "I want teach that Molotov
+- **[D304] Fire spreads through trees and buildings.** (Owner, 2026-12: "I want teach that Molotov
   spreads through trees and buildings.") Trees catch fire and burn down (`tuning.fire.cover.tree`),
   in every battle; bushes, picket fences, crates and furniture already did. Brick walls still don't.
-- **[D269] Basic training is a new course, drawn in the scenario editor.** (Owner, 2026-12.) A road
+- **[D305] Basic training is a new course, drawn in the scenario editor.** (Owner, 2026-12.) A road
   in from the east, a lever, a shooting range, a flag, a target only Recon can reach, a walk through a trench under machine guns, a hallway with two machine guns
   at the end (Support's shield in front, then Infantry's grenade), a Molotov and a machine gun of your own
   (Heavy), then a big bunker (Demolitions, late, so rockets can't skip the shield lesson), a switch behind
@@ -1784,19 +1784,19 @@ drag, one button for reload and swap, a busy screen.
   the middle, and end in an open "practice engagement" across the north with "everything you might
   encounter in a campaign, up to and including enemy trucks (no tanks in basic training)". Out there Sarge
   follows you and gives advice; nothing is tightly scripted.
-- **[D292] Thrown grenades clear half walls, and drop onto practice targets.** (Owner, 2026-12: "sometimes the
+- **[D306] Thrown grenades clear half walls, and drop onto practice targets.** (Owner, 2026-12: "sometimes the
   grenades bounce off the concrete half walls instead of going over.") In every battle, not just boot
   camp: a half wall's 15 % chance to stop a throw is gone. A practice target no longer bounces one back.
-- **[D293] Ladders come to you.** (Owner, 2026-12: "if I'm moving in a direction and would otherwise be
+- **[D307] Ladders come to you.** (Owner, 2026-12: "if I'm moving in a direction and would otherwise be
   stopped but there's a ladder, my guy should get onto the ladder", and "make it hard for a player to fuck
   up accidentally".) Walk at a wall near a ladder and you slide over to it (`tuning.ladder.assist`), at either
   end. On it, any direction that is more or less up or down climbs at full speed. Players and echoes only;
   not if you're heading past it, or if it starts up on the far side of that wall.
-- **[D294] Infantry starts with a frag grenade and a Molotov.** (Owner, 2026-12.) Everywhere, not only in
+- **[D308] Infantry starts with a frag grenade and a Molotov.** (Owner, 2026-12.) Everywhere, not only in
   boot camp. The bandolier (faster reloads) made way: medium armor has two slots.
-- **[D295] The Heavy starts with a frag grenade and the bandolier again.** (Owner, 2026-12: "swap heavy to
-  bandolier".) Infantry carries the Molotov now ([D294]). Answers [Q84].
-- **[D296] Recon's starter sidearm is the silenced pistol.** (Owner, 2026-12, for boot camp's house: "swap to
+- **[D309] The Heavy starts with a frag grenade and the bandolier again.** (Owner, 2026-12: "swap heavy to
+  bandolier".) Infantry carries the Molotov now ([D308]). Answers [Q84].
+- **[D310] Recon's starter sidearm is the silenced pistol.** (Owner, 2026-12, for boot camp's house: "swap to
   his silenced pistol and quietly take guys out".) At 13 damage it took eight hits, plenty of time to shout
   and shoot back, so it became a slow, quiet two-hit gun (tuning).
 
@@ -2385,7 +2385,7 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   ([D160]: "we'll fix it later").
 - **[Q70] (Resolved by the 3D soldiers, on by default, [Q78].)** A prone soldier looks standing
   (PHASE20). Only the old art (F2 → Soldiers) still does.
-- **[Q84] Who carries the Molotov?** Answered by [D294] and [D295]: Infantry.
+- **[Q84] Who carries the Molotov?** Answered by [D308] and [D309]: Infantry.
 - **[Q85] When does the new course replace the old basic training?** Answered (owner, 2026-12): now. The
   HQ's training sign and a player's first visit open the new one. Still open: the HQ board pictures the
   old map (the new one doesn't fit its slot).

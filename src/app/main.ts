@@ -1496,7 +1496,7 @@ async function startGame(): Promise<void> {
       }
       if (party) showResults(extra, openHub, { playLabel: str('hub.back') });
       else if (MISSION.id === BOOT_CAMP_ID)
-        // [D269] Graduated: on to the HQ, or once more from the start.
+        // [D305] Graduated: on to the HQ, or once more from the start.
         showResults(extra, openHub, {
           title: str('bt.graduated'),
           playLabel: str('bt.toHq'),

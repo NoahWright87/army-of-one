@@ -46,7 +46,7 @@ export interface HqArea {
   query: Record<string, string>;
   /**
    * Is `rect` the picture of the very map it opens? If not, the page fades in instead of lining up
-   * with the board. (Training: the board still shows the old course, [D269]; the new one is a long
+   * with the board. (Training: the board still shows the old course, [D305]; the new one is a long
    * strip that doesn't fit its slot.)
    */
   pictured: boolean;

@@ -1774,15 +1774,15 @@ export const DEFAULT_TUNING: Tuning = {
         reloadSeconds: 2.2, // TUNE
       },
       silencedPistol: {
-        damage: 50, // TUNE [D296]: two hits, like a Welrod
+        damage: 50, // TUNE [D310]: two hits, like a Welrod
         range: 300, // TUNE
-        cooldownSeconds: 0.9, // TUNE [D296]
+        cooldownSeconds: 0.9, // TUNE [D310]
         baseSpread: 0.02, // TUNE
         movingSpread: 0.12, // TUNE
         kick: 0.05, // TUNE
         maxRecoil: 0.15, // TUNE
         recoveryPerSecond: 0.3, // TUNE
-        rounds: 6, // TUNE [D296]
+        rounds: 6, // TUNE [D310]
         reloadSeconds: 1.2, // TUNE
         silencer: { loudness: 0.2, danger: 0.3 }, // TUNE: heard from 4 m, not 20
       },
@@ -2213,7 +2213,7 @@ export const DEFAULT_TUNING: Tuning = {
       window: { flammability: 0, damagePerSecond: 0 },
       bunkerWindow: { flammability: 0, damagePerSecond: 0 },
       picketFence: { flammability: 0.7, damagePerSecond: 30 }, // TUNE: dry painted wood
-      tree: { flammability: 0.6, damagePerSecond: 15 }, // TUNE [D268]: slow to burn through
+      tree: { flammability: 0.6, damagePerSecond: 15 }, // TUNE [D304]: slow to burn through
       furniture: { flammability: 0.7, damagePerSecond: 32 }, // TUNE: wood and cloth
     },
     bush: 0.95, // TUNE
@@ -2321,7 +2321,7 @@ export const DEFAULT_TUNING: Tuning = {
       crate: { bullet: 0.75, lobbed: 0.3, hp: 250, armor: 0.85 }, // TUNE
       drum: { bullet: 0.7, lobbed: 0.3, hp: 75, armor: 0 }, // TUNE [D226]: three rifle hits set it off
       picketFence: { bullet: 0.3, lobbed: 0.3, hp: 100, armor: 0.3 }, // TUNE [D251]: between chain link and sandbags
-      // TUNE [D251]: the trunk stops bullets; [D268]: it can burn down
+      // TUNE [D251]: the trunk stops bullets; [D304]: it can burn down
       tree: { bullet: 1, lobbed: 0.9, hp: 150, armor: 1 },
       furniture: { bullet: 0.4, lobbed: 0.2, hp: 160, armor: 0.5 }, // TUNE: a sofa isn't a sandbag
     },
