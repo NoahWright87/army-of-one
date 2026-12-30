@@ -35,6 +35,11 @@ import { TERRAIN_GALLERY_MAP, TERRAIN_CAPTIONS, terrainGalleryView } from './ter
 import { COMBAT_GALLERY_MAP, COMBAT_CAPTIONS, combatGalleryView } from './combat-gallery';
 import { TRAIL_GALLERY_MAP, TRAIL_CAPTIONS, trailGalleryView } from './trail-gallery';
 import { PROPS_GALLERY_MAP, PROPS_CAPTIONS, propsGalleryView } from './props-gallery';
+import {
+  DESTRUCTION_GALLERY_MAP,
+  DESTRUCTION_CAPTIONS,
+  destructionGalleryView,
+} from './destruction-gallery';
 import { FINISHED_GALLERY_MAP, FINISHED_CAPTIONS, finishedGalleryView } from './finished-gallery';
 import {
   TRANSITION_GALLERY_MAP,
@@ -91,6 +96,7 @@ export class GalleryScene extends Phaser.Scene {
     const trails = params.has('trails');
     const props = params.has('props');
     const finished = params.has('finished');
+    const destruction = params.has('destruction');
     this.galleryMap = transitions
       ? TRANSITION_GALLERY_MAP
       : vehicles
@@ -106,6 +112,7 @@ export class GalleryScene extends Phaser.Scene {
                 : GALLERY_MAP;
     if (trails) this.galleryMap = TRAIL_GALLERY_MAP;
     if (props) this.galleryMap = PROPS_GALLERY_MAP;
+    if (destruction) this.galleryMap = DESTRUCTION_GALLERY_MAP;
     if (finished) this.galleryMap = FINISHED_GALLERY_MAP;
     if (casualties) this.galleryMap = CASUALTY_GALLERY_MAP;
     this.makeView = transitions
@@ -123,6 +130,7 @@ export class GalleryScene extends Phaser.Scene {
                 : galleryView;
     if (trails) this.makeView = trailGalleryView;
     if (props) this.makeView = propsGalleryView;
+    if (destruction) this.makeView = destructionGalleryView;
     if (finished) this.makeView = finishedGalleryView;
     if (casualties) this.makeView = casualtyGalleryView;
     const pairs =
@@ -130,6 +138,7 @@ export class GalleryScene extends Phaser.Scene {
       params.get('transitions') !== 'examples' &&
       !trails &&
       !props &&
+      !destruction &&
       !finished &&
       !casualties
         ? transitionPairGallery(page)
@@ -156,25 +165,27 @@ export class GalleryScene extends Phaser.Scene {
     this.worldRenderer.onCue = (c) => {
       if (c.type === 'liveDamaged' && display.incomingFire) this.services.hud.flashDamage(0.5);
     };
-    const captions = finished
-      ? FINISHED_CAPTIONS
-      : props
-        ? PROPS_CAPTIONS
-        : trails
-          ? TRAIL_CAPTIONS
-          : transitions
-            ? (pairs?.captions ?? TRANSITION_CAPTIONS)
-            : vehicles
-              ? VEHICLE_CAPTIONS
-              : terrain
-                ? TERRAIN_CAPTIONS
-                : combat
-                  ? COMBAT_CAPTIONS
-                  : explosions
-                    ? EXPLOSION_CAPTIONS
-                    : infantry
-                      ? INFANTRY_CAPTIONS
-                      : GALLERY_CAPTIONS;
+    const captions = destruction
+      ? DESTRUCTION_CAPTIONS
+      : finished
+        ? FINISHED_CAPTIONS
+        : props
+          ? PROPS_CAPTIONS
+          : trails
+            ? TRAIL_CAPTIONS
+            : transitions
+              ? (pairs?.captions ?? TRANSITION_CAPTIONS)
+              : vehicles
+                ? VEHICLE_CAPTIONS
+                : terrain
+                  ? TERRAIN_CAPTIONS
+                  : combat
+                    ? COMBAT_CAPTIONS
+                    : explosions
+                      ? EXPLOSION_CAPTIONS
+                      : infantry
+                        ? INFANTRY_CAPTIONS
+                        : GALLERY_CAPTIONS;
     for (const c of casualties ? CASUALTY_CAPTIONS : captions) {
       this.add
         .text(c.x, c.y, c.text, {

@@ -126,6 +126,13 @@ const defs = {
     plays: 'halfWall',
     brief: 'Bathroom cabinet with a sink set in the top.',
   },
+  toilet: {
+    label: 'Toilet',
+    where: 'house',
+    size: [2, 3],
+    plays: 'furniture',
+    brief: 'White porcelain toilet with a cistern and open bowl, facing the bottom edge.',
+  },
   fireplace: {
     label: 'Fire place',
     where: 'house',
@@ -461,6 +468,13 @@ const defs = {
     plays: 'fence',
     repeats: true,
     brief: 'Coils of barbed wire on short pickets, see-through; copies join end to end.',
+  },
+  oil_drum: {
+    label: 'Oil drum',
+    where: 'battlefield',
+    size: [4, 4],
+    plays: 'drum',
+    brief: 'Weathered red steel drum with a rolled rim, bung caps and a faded hazard plate.',
   },
   wrecked_tank: {
     label: 'Wrecked tank',

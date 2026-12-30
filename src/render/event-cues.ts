@@ -1,3 +1,4 @@
+import type { BreakStyle } from '../content/prop-destruction';
 /**
  * Maps SimEvents to presentation cues (effects, sounds, shake, hit flashes). Pure, so "incoming
  * fire toward the live soldier is obvious" is a tested rule, not a hope.
@@ -34,6 +35,15 @@ export type Cue =
       size: ExplosionSize;
       variation: number;
     }
+  | {
+      type: 'propBreak';
+      style: BreakStyle;
+      tick: number;
+      x: number;
+      y: number;
+      span: number;
+      rotation: number;
+    }
   | { type: 'hitFlash'; targetId: string }
   | { type: 'blood'; tick: number; x: number; y: number; angle: number }
   | { type: 'liveDamaged'; amount: number }
@@ -56,6 +66,7 @@ export type EntityKind =
 export interface CueContext {
   liveId: string | null;
   kindOf(id: string): EntityKind | undefined;
+  coverBreak?(id: string): { style: BreakStyle; span: number; rotation: number } | undefined;
   positionOf(
     id: string,
   ): { x: number; y: number; roleId?: RoleId; visibility?: number } | undefined;
@@ -284,8 +295,13 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
       }
       // (PHASE12-b) Cover breaking ([Q40]).
       case 'coverDestroyed': {
-        explosion(e, 'small', e.x, e.y, 24);
-        sound('sfx_hit', e, 0.6);
+        const prop = ctx.coverBreak?.(e.id);
+        if (prop) {
+          out.push({ type: 'propBreak', ...prop, tick: e.tick, x: e.x, y: e.y });
+        } else {
+          explosion(e, 'small', e.x, e.y, 24);
+        }
+        if (prop?.style !== 'drum') sound('sfx_hit', e, 0.6);
         break;
       }
       case 'mineDetonated': {

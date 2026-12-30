@@ -1,3 +1,10 @@
+import {
+  BREAK_STYLES,
+  isBreakableProp,
+  PROP_BREAK_SHEET,
+  wreckImage,
+  type BreakableProp,
+} from './prop-destruction';
 /**
  * Asset manifest ([D21]). Every image and sound the game uses has exactly one entry here.
  * Code refers to assets by KEY only; URLs are resolved in `src/render/assets/`.
@@ -212,6 +219,20 @@ const propImages = Object.fromEntries(
     ];
   }),
 ) as { [K in PropKey as `prop_${K}`]: ImageAssetDef };
+
+const wreckImages = Object.fromEntries(
+  PROP_KEYS.filter(isBreakableProp).map((key) => [
+    wreckImage(key),
+    {
+      kind: 'image',
+      file: `props-damaged/${wreckImage(key)}.png`,
+      size: propPixels(key),
+      represents: `Destroyed ${PROPS[key].label.toLowerCase()}`,
+      replacementBrief: 'Baked damaged variant with the intact sprite’s footprint and facing.',
+      status: 'final',
+    } satisfies ImageAssetDef,
+  ]),
+) as Record<`wreck_${BreakableProp}`, ImageAssetDef>;
 
 /** [D257] HQ NPCs: a labelled circle each until the real soldiers are drawn. */
 export const NPC_PIXELS = 64;
@@ -520,6 +541,19 @@ export const IMAGE_ASSETS = {
     'Bold green O ring, 32×32, readable at 16 px.',
   ),
   ...propImages,
+  ...wreckImages,
+  [PROP_BREAK_SHEET.key]: {
+    kind: 'image',
+    file: PROP_BREAK_SHEET.file,
+    size: {
+      w: PROP_BREAK_SHEET.side * PROP_BREAK_SHEET.frames,
+      h: PROP_BREAK_SHEET.side * BREAK_STYLES.length,
+    },
+    sheet: { frameWidth: PROP_BREAK_SHEET.side, frameHeight: PROP_BREAK_SHEET.side },
+    represents: 'Animated water, sparks, paper and fragments from damaged props.',
+    replacementBrief: 'Overhead transparent bursts, one row per break style.',
+    status: 'final',
+  } satisfies ImageAssetDef,
   ...npcImages,
   turret_base: battlefieldImage('turret_base'),
   turret_gun: battlefieldImage('turret_gun'),
@@ -531,13 +565,6 @@ export const IMAGE_ASSETS = {
     32,
     'A triggered landmine counting down its fuse.',
     `${TOPDOWN}. Same mine with a bright red glowing light, 32×32. Blinks in game.`,
-  ),
-  oil_drum: img(
-    'oil_drum',
-    64,
-    64,
-    'An oil drum: cover that explodes when it is shot up or burnt.',
-    `${TOPDOWN}. The lid of a red steel oil drum, rolled rim, bung hole, a flame hazard mark, 64×64.`,
   ),
   mine_scorch: img(
     'mine_scorch',

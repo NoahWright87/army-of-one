@@ -1,3 +1,4 @@
+import { isBreakableProp, wreckImage } from '../../content/prop-destruction';
 import { COVER_ART } from '../../content/battlefield-art';
 import { ASSET_MANIFEST, isImageKey, type ImageKey } from '../../content/assets';
 import { propImage } from '../../content/props';
@@ -15,6 +16,10 @@ export function mapPropKeys(map: MapDef): Set<ImageKey> {
   for (const item of [...(map.props ?? []), ...(map.cover ?? []), ...(map.objectives ?? [])]) {
     if (item.prop) keys.add(propImage(item.prop));
   }
+  for (const cover of map.cover ?? []) {
+    const prop = cover.prop ?? (cover.material === 'drum' ? 'oil_drum' : undefined);
+    if (prop && isBreakableProp(prop)) keys.add(wreckImage(prop));
+  }
   for (const item of map.scenery ?? []) {
     if (item.image.startsWith('prop_') || rubble.has(item.image)) keys.add(item.image);
   }
@@ -29,7 +34,7 @@ export function startupImages(map?: MapDef): ImageKey[] {
     if (!isImageKey(key) || key.startsWith('ui_')) return [];
     if (rubble.has(key) && !props?.has(key)) return [];
     if (key.startsWith('mini_') && !key.startsWith('mini_shadow_')) return [];
-    if (props && key.startsWith('prop_') && !sharedProps.has(key) && !props.has(key)) {
+    if (props && (key.startsWith('prop_') || key.startsWith('wreck_')) && !sharedProps.has(key) && !props.has(key)) {
       return [];
     }
     return [key];

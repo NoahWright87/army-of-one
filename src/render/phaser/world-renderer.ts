@@ -1,3 +1,4 @@
+import { BREAK_STYLES, PROP_BREAK_SHEET, type BreakStyle } from '../../content/prop-destruction';
 import type { BoatView } from '../../sim/entities/boat';
 import { flagCanvas } from '../../ui/flags/flag';
 import { vehicleOf } from '../../content/loadouts';
@@ -20,7 +21,7 @@ import {
 
 import { ProjectileTrails, projectileStyle } from '../projectile-trails';
 import { RUBBLE_IMAGES } from '../assets/startup-assets';
-import { coverArtLayout, propArtLayout } from '../cover-art';
+import { coverArtLayout, coverBreakStyle, propArtLayout } from '../cover-art';
 import { bridgeDeckOpacity, structureArtLayout } from '../structure-art';
 import { drawGround } from './terrain-ground';
 import { isPaintedRect } from '../terrain/transition-rules';
@@ -170,6 +171,7 @@ interface Effect {
   grow: number;
   animated?: boolean;
   bloodTick?: number;
+  propBreak?: { tick: number; row: number };
   /** A muzzle flash: whose gun it stays on. */
   gunOf?: string;
 }
@@ -237,6 +239,10 @@ export class WorldRenderer {
   private readonly foliage: FoliageLayer;
   private readonly coverPieces = new Map<string, { sprite: Tile; shadow: Tile }>();
   private rubbleKey = '';
+  private readonly coverBreaks = new Map<
+    string,
+    { style: BreakStyle; span: number; rotation: number }
+  >();
   private grenadeGfx!: Phaser.GameObjects.Graphics;
   /** (PHASE26) */
   private readonly fire: FireLayer;
@@ -738,7 +744,7 @@ export class WorldRenderer {
   onStep(prev: WorldView, cur: WorldView, liveId: string | null, quiet = false): void {
     this.cur = cur;
     this.prev = prev;
-    if (quiet) this.clearBlood();
+    if (quiet) this.clearScrubEffects();
     this.groundScars.record(cur.events);
     this.fire.record(cur.events);
     this.projectileTrails.record(cur.tick, projectilePositions(cur));
@@ -760,8 +766,11 @@ export class WorldRenderer {
       if (c) this.pendingCues.push({ type: 'sound', key: 'sfx_capture', x: c.x, y: c.y, gain: 1 });
     }
     if (cur.events.length) {
-      for (const c of eventCues(cur.events, cueContextFromView(cur, liveId))) {
-        if (!quiet || c.type !== 'blood') this.pendingCues.push(c);
+      for (const c of eventCues(cur.events, {
+        ...cueContextFromView(cur, liveId),
+        coverBreak: (id) => this.coverBreaks.get(id),
+      })) {
+        if (!quiet || (c.type !== 'blood' && c.type !== 'propBreak')) this.pendingCues.push(c);
       }
     }
     if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.sounds.weatherGain);
@@ -926,6 +935,14 @@ export class WorldRenderer {
       .setAlpha(0.28)
       .setDepth(DEPTH.walls - 0.25);
     this.coverPieces.set(c.id, { sprite, shadow: contact });
+    const style = coverBreakStyle(c);
+    if (style) {
+      this.coverBreaks.set(c.id, {
+        style,
+        span: Math.min(260, Math.max(64, Math.hypot(l.width, l.height) * 1.45)),
+        rotation: l.rotation,
+      });
+    }
     if (c.material === 'tree') {
       // ([D251]) Leaves overhead, see-through so nobody is lost under them.
       const { w } = propPixels('tree_canopy');
@@ -1274,6 +1291,20 @@ export class WorldRenderer {
           });
           break;
         }
+        case 'propBreak': {
+          const { key, side, frames, ticksPerFrame } = PROP_BREAK_SHEET;
+          const age = tick - c.tick;
+          if (age < 0) {
+            this.pendingCues.push(c);
+            break;
+          }
+          if (age >= frames * ticksPerFrame || !this.scene.textures.exists(key)) break;
+          const row = BREAK_STYLES.indexOf(c.style);
+          const scale = c.span / side;
+          this.spawnEffect(key, c.x, c.y, nowMs, 0, scale, 0, c.rotation);
+          this.effects.at(-1)!.propBreak = { tick: c.tick, row };
+          break;
+        }
         case 'hitFlash':
           this.hitFlashUntil.set(c.targetId, nowMs + HIT_FLASH_MS);
           break;
@@ -1352,20 +1383,28 @@ export class WorldRenderer {
     if (effect.bloodTick !== undefined) this.activeBlood--;
   }
 
-  private clearBlood(): void {
-    if (this.activeBlood) {
-      for (let i = this.effects.length - 1; i >= 0; i--) {
-        if (this.effects[i]!.bloodTick !== undefined) this.retireEffect(i);
-      }
+  private clearScrubEffects(): void {
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const e = this.effects[i]!;
+      if (e.bloodTick !== undefined || e.propBreak) this.retireEffect(i);
     }
     for (let i = this.pendingCues.length - 1; i >= 0; i--) {
-      if (this.pendingCues[i]!.type === 'blood') this.pendingCues.splice(i, 1);
+      const type = this.pendingCues[i]!.type;
+      if (type === 'blood' || type === 'propBreak') this.pendingCues.splice(i, 1);
     }
   }
 
   private drawEffects(nowMs: number, tick: number): void {
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i]!;
+      if (e.propBreak) {
+        const { frames, ticksPerFrame } = PROP_BREAK_SHEET;
+        const age = tick - e.propBreak.tick;
+        const frame = Math.floor(age / ticksPerFrame);
+        if (frame < 0 || frame >= frames) this.retireEffect(i);
+        else e.obj.setFrame(e.propBreak.row * frames + frame);
+        continue;
+      }
       const t = (nowMs - e.startMs) / e.durationMs;
       // Native animations start on Sprite.preUpdate (one frame after a cue is flushed).
       // Let completion retire them so the last frame is never clipped by the wall-clock timer.

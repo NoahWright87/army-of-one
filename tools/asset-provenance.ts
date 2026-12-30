@@ -1,3 +1,4 @@
+import { isBreakableProp, wreckImage } from '../src/content/prop-destruction';
 import { CREDITS } from '../src/content/credits';
 import { suppliers } from '../src/content/suppliers';
 import { recipes, source } from './prop-recipes';
@@ -15,6 +16,10 @@ const license = {
   license: 'CC0-1.0',
   terms: 'https://creativecommons.org/publicdomain/zero/1.0/',
   verified: '2026-12-24',
+};
+export const originalPropsCreator = {
+  name: 'Army of One',
+  url: 'https://github.com/NoahWright87/army-of-one',
 };
 const models = [
   ...new Set(
@@ -39,10 +44,32 @@ export const manifest = [
   },
   ...models.map((original) => {
     const file = source(original);
-    const uses = Object.keys(recipes).filter((k) =>
-      recipes[k as keyof typeof recipes].some((p) => p.model === original),
+    const uses = (Object.keys(recipes) as (keyof typeof recipes)[]).filter((k) =>
+      recipes[k].some((p) => p.model === original),
     );
-    const outputs = { uses, sprites: uses.map((k) => 'assets/props/prop_' + k + '.png') };
+    const outputs = {
+      uses,
+      sprites: [
+        ...uses.map((k) => 'assets/props/prop_' + k + '.png'),
+        ...uses
+          .filter(isBreakableProp)
+          .map((k) => 'assets/props-damaged/' + wreckImage(k) + '.png'),
+      ],
+    };
+    if (original.startsWith('codex-generated/')) {
+      return {
+        ...license,
+        ...outputs,
+        id: original.replaceAll('/', '-'),
+        original: original.split('/')[1]!,
+        creator: originalPropsCreator,
+        pack: 'Original prop models',
+        url: originalPropsCreator.url + '/tree/main/assets/models/codex-generated',
+        evidence: 'assets/models/codex-generated/LICENSE.txt',
+        files: ['assets/models/' + file],
+        changes: 'Original editable model, fitted and baked with the overhead prop renderer',
+      };
+    }
     if (original.startsWith('kenney/')) {
       const [, kit, name] = original.split('/');
       if (!kit || !name) throw new Error('Invalid model path ' + original);

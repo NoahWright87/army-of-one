@@ -23,7 +23,7 @@ phases are history, and the finished ones are deleted (see below). New work usua
 | [21](PHASE21-senses.md) | More chatter, heat debug overlay, sound through walls |
 | [24](PHASE24-units.md) | The stepped-out O's own look, step out in co-op, playtests |
 | [27](PHASE27-loadouts.md) | `PLANNED_EQUIPMENT`, campaign upgrades ([D230]) |
-| [28](PHASE28-3d-art.md) | Strafing, better models, props, textures |
+| [28](PHASE28-3d-art.md) | Strafing, better models, remaining prop placeholders, textures |
 | [In-world respawn](POC-inworld-respawn.md) | Reverse playback, a phone pass, captures and objectives on the scrub bar |
 
 Not started: [08](PHASE08.md) and [10](PHASE10.md) (deferred), [09](PHASE09.md) and

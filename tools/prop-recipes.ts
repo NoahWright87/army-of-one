@@ -91,7 +91,11 @@ export const recipes = {
   ],
   bathtub: [part('kenney/furniture/bathtub', 0, 0, 80, 44, 31, 0, 1, porcelain)],
   shower: [part('kenney/furniture/shower', 0, 0, 84, 44, 94, 0, 0, porcelain)],
-  vanity: [part('kenney/furniture/bathroomCabinetDrawer', 0, 0, 76, 24, 42, 0, 0, porcelain)],
+  vanity: [
+    part('kenney/furniture/bathroomCabinetDrawer', 0, 0, 76, 24, 35, 0, 0, porcelain),
+    part('kenney/furniture/kitchenSink', 22, 2, 32, 20, 7, 35, 0, porcelain),
+  ],
+  toilet: [part('codex-generated/toilet', 0, 0, 32, 48, 38)],
   trash_bins: [0, 36].map((x) =>
     part('kenney/furniture/trashcan', x, 0, 36, 36, 38, 0, 0, 0xbfc2ad, -12),
   ),
@@ -128,6 +132,61 @@ export const recipes = {
     part('kenney/car/truck-flat', 8, 13, 80, 198, 84, 25, 0, 0xa2a681),
     part('kenney/car/wheel-dark', 22, 31, 40, 40, 14, 110, 1, 0xffffff, 90),
   ],
+  bunk_bed: [
+    part('bed_single_A', 0, 0, 56, 112, 32, 0, 0, 0xaeb5a1),
+    part('bed_single_A', 0, 0, 56, 112, 32, 39, 0, 0xaeb5a1),
+    ...[3, 49].flatMap((x) => [3, 104].map((y) => part(post, x, y, 4, 5, 75, 0, 0, slate))),
+  ],
+  footlocker: [part('codex-generated/footlocker', 0, 0, 48, 24, 16)],
+  briefing_board: [part('codex-generated/briefing-board', 0, 0, 128, 16, 65)],
+  film_chairs: Array.from({ length: 5 }, (_, i) =>
+    part('chair_C', 3 + i * 32, 0, 26, 32, 38, 0, 0, 0xbcb08c),
+  ),
+  lab_bench: [
+    part('table_medium_long', 0, 0, 128, 48, 40),
+    part('codex-generated/field-radio', 28, 10, 56, 29, 11, 40),
+    part('book_single', 8, 9, 18, 24, 3, 40),
+    part('lamp_table', 101, 5, 20, 21, 28, 40),
+  ],
+  server_rack: [part('codex-generated/server-rack', 0, 0, 40, 56, 86, 0, 0, 0xffffff, -17)],
+  guard_booth: [
+    part(panel, 0, 0, 96, 96, 8, 70, 0, 0xa1a797),
+    ...[4, 32, 63, 90].map((x) => part(border, x, 4, 3, 88, 3, 78, 1, 0x929887)),
+    part(chimney, 66, 11, 16, 20, 9, 79, 0, porcelain),
+    part(border, 69, 14, 10, 14, 2, 88, 0, slate),
+    part(panel, 8, 7, 80, 75, 60, 0, 0, slate),
+    part(border, 2, 72, 92, 24, 9, 0, 0, porcelain),
+    part(border, 20, 5, 56, 6, 3, 78, 0, slate),
+  ],
+  ammo_crates: [
+    part('box_large', 0, 0, 64, 48, 21, 0, 0, 0x9aa776),
+    part('codex-generated/footlocker', 7, 7, 51, 31, 16, 21),
+  ],
+  pt_bars: [
+    part(border, 6, 11, 116, 8, 5, 66, 0, slate),
+    ...[6, 62, 114].map((x) => part(post, x, 10, 8, 10, 66, 0, 0, 0x706a52)),
+    ...[26, 42].map((y) => part(border, 36, y, 60, 6, 5, 39, 0, slate)),
+    ...[36, 90].flatMap((x) => [26, 42].map((y) => part(post, x, y, 6, 6, 39, 0, 0, 0x706a52))),
+  ],
+  field_radio: [
+    part('table_long', 0, 0, 64, 40, 30),
+    part('codex-generated/field-radio', 7, 5, 50, 30, 17, 30),
+  ],
+  church_pew: [part('codex-generated/church-pew', 0, 0, 112, 32, 48)],
+  gravestone: [
+    part(panel, 0, 0, 40, 20, 5, 0, 0, 0x847d72),
+    part('codex-generated/gravestone', 5, 3, 30, 14, 33),
+  ],
+  oil_drum: [part('codex-generated/oil-drum', 0, 0, 64, 64, 55)],
+  tank_trap: [part('codex-generated/tank-trap', 0, 0, 72, 72, 58)],
+  belgian_gate: [part('codex-generated/belgian-gate', 0, 0, 160, 48, 57)],
+  beach_stake: [part('codex-generated/beach-stake', 0, 0, 24, 80, 34)],
+  barbed_wire: [part('codex-generated/barbed-wire', 0, 0, 128, 32, 25)],
+  wrecked_tank: [part('codex-generated/wrecked-tank', 0, 0, 136, 256, 78)],
+  flak_gun: [part('codex-generated/flak-gun', 0, 0, 80, 96, 48)],
+  howitzer: [part('codex-generated/howitzer', 0, 0, 88, 144, 55)],
+  landing_craft: [part('codex-generated/landing-craft', 0, 0, 176, 480, 56)],
+  shingle_bank: [part('codex-generated/shingle-bank', 0, 0, 160, 64, 13)],
 } satisfies Partial<Record<PropKey, ReturnType<typeof part>[]>>;
 export const dungeon = [
   'column',
@@ -138,7 +197,7 @@ export const dungeon = [
   'stairs_wood',
 ];
 export function source(model: string) {
-  if (model.startsWith('kenney/')) return model + '.glb';
+  if (model.startsWith('kenney/') || model.startsWith('codex-generated/')) return model + '.glb';
   return dungeon.includes(model)
     ? 'dungeon/' + model + '.gltf.glb'
     : 'furniture/' + model + '.gltf';

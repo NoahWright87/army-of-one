@@ -4,6 +4,7 @@
 - [Kay Lousberg](https://kaylousberg.itch.io/) — [Furniture Bits](https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0/tree/96d5930a8dbdb363409bbc2d3341718b00e17c9c) · [CC0-1.0](../../assets/models/furniture/LICENSE.txt)
 - [Kay Lousberg](https://kaylousberg.itch.io/) — [Dungeon Remastered](https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/tree/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07) · [CC0-1.0](../../assets/models/dungeon/LICENSE.txt)
 - [Kenney](https://kenney.nl/) — [Furniture Kit 2.0](https://kenney.nl/assets/furniture-kit) · [CC0-1.0](../../assets/models/kenney/furniture/License.txt)
+- [Army of One](https://github.com/NoahWright87/army-of-one) — [Original prop models](https://github.com/NoahWright87/army-of-one/tree/main/assets/models/codex-generated) · [CC0-1.0](../../assets/models/codex-generated/LICENSE.txt)
 - [Kenney](https://kenney.nl/) — [Building Kit 1.0](https://kenney.nl/assets/building-kit) · [CC0-1.0](../../assets/models/kenney/building/License.txt)
 - [Kenney](https://kenney.nl/) — [Car Kit 3.1](https://kenney.nl/assets/car-kit) · [CC0-1.0](../../assets/models/kenney/car/License.txt)
 

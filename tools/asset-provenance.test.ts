@@ -2,16 +2,20 @@ import { posix } from 'node:path';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { PNG } from 'pngjs';
-import { manifest, creditList } from './asset-provenance';
+import { manifest, creditList, originalPropsCreator } from './asset-provenance';
 import { recipes } from './prop-recipes';
 import { suppliers } from '../src/content/suppliers';
+import { COVER_ART } from '../src/content/battlefield-art';
 import { IMAGE_ASSETS } from '../src/content/assets';
 import { propImage, propPixels } from '../src/content/props';
+import { MISSION_NORMANDY } from '../src/content/maps/normandy';
 import baked from '../src/content/baked-props.json';
 it('tracks every source, dependency, license and active supplier', () => {
   expect(readFileSync('docs/art/CREDITS.md', 'utf8')).toBe(creditList());
   expect(new Set(manifest.map((m) => m.id)).size).toBe(manifest.length);
-  expect(new Set(manifest.map((m) => m.creator))).toEqual(new Set(Object.values(suppliers)));
+  expect(new Set(manifest.map((m) => m.creator))).toEqual(
+    new Set([...Object.values(suppliers), originalPropsCreator]),
+  );
   for (const m of manifest) {
     expect(readFileSync(m.evidence, 'utf8')).toMatch(/CC0/);
     expect(m.url).toMatch(/^https:\/\//);
@@ -55,5 +59,21 @@ it('records external buffers and textures beside each GLB', () => {
           expect(asset.files, path).toContain(posix.join(posix.dirname(path), uri));
       }
     }
+  }
+});
+
+it('uses finished images for Normandy cover and objectives', () => {
+  const props = [
+    ...(MISSION_NORMANDY.cover ?? []),
+    ...(MISSION_NORMANDY.props ?? []),
+    ...(MISSION_NORMANDY.objectives ?? []),
+  ].flatMap(({ prop }) => (prop ? [prop] : []));
+  expect(props.length).toBeGreaterThan(0);
+  const images = new Set([
+    ...props.map(propImage),
+    ...(MISSION_NORMANDY.cover ?? []).map((item) => COVER_ART[item.material].key),
+  ]);
+  for (const key of images) {
+    expect(IMAGE_ASSETS[key].status, key).toBe('final');
   }
 });

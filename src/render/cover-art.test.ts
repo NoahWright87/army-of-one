@@ -61,3 +61,25 @@ describe('painted cover layout', () => {
     }
   });
 });
+
+describe('prop destruction artwork', () => {
+  it('keeps the intact layout for a destroyed prop, including its authored rotation', () => {
+    const def: CoverDef = {
+      id: 'files',
+      material: 'halfWall',
+      prop: 'filing_cabinets',
+      facing: 0,
+      rect: { x: 17, y: 42, w: 36, h: 176 },
+    };
+    expect(coverArtLayout(def, true)).toEqual({
+      ...coverArtLayout(def, false),
+      key: 'wreck_filing_cabinets',
+    });
+  });
+
+  it('uses the open drum wreck for legacy cover without a named prop', () => {
+    const def: CoverDef = { id: 'drum', material: 'drum', rect: { x: 0, y: 0, w: 30, h: 30 } };
+    expect(coverArtLayout(def, false).key).toBe('prop_oil_drum');
+    expect(coverArtLayout(def, true).key).toBe('wreck_oil_drum');
+  });
+});

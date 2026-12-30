@@ -27,6 +27,7 @@ packs allow baked pictures in a game but not passing on the models, so models st
 | [x] | Bath tub | 5 × 2.75 | 80 × 44 | White bathtub with a tap at one end. | `prop_bathtub` |
 | [x] | Shower | 5.25 × 2.75 | 84 × 44 | Walk-in shower tray with a glass front. | `prop_shower` |
 | [x] | Vanity | 4.75 × 1.5 | 76 × 24 | Bathroom cabinet with a sink set in the top. | `prop_vanity` |
+| [x] | Toilet | 2 × 3 | 32 × 48 | White porcelain toilet with a cistern and open bowl, facing the bottom edge. | `prop_toilet` |
 | [x] | Fire place | 6.5 × 2.75 | 104 × 44 | Brick chimney breast with a hearth at the bottom edge. | `prop_fireplace` |
 | [x] | Stairs | 3.75 × 12 | 60 × 192 | Straight flight of stairs going up out of view, bottom step at the bottom edge. | `prop_stairs` |
 | [x] | Post | 1.25 × 1.25 | 20 × 20 | Square white porch column. | `prop_porch_post` |
@@ -75,42 +76,43 @@ packs allow baked pictures in a game but not passing on the models, so models st
 
 | | Prop | Size (ft) | Pixels | What to look for | Key |
 |---|---|---|---|---|---|
-| [ ] | Bunk | 3.5 × 7 | 56 × 112 | Steel army bunk bed, made up tight, pillows at the top edge. | `prop_bunk_bed` |
-| [ ] | Footlocker | 3 × 1.5 | 48 × 24 | Olive green footlocker with stencilled lettering. | `prop_footlocker` |
+| [x] | Bunk | 3.5 × 7 | 56 × 112 | Steel army bunk bed, made up tight, pillows at the top edge. | `prop_bunk_bed` |
+| [x] | Footlocker | 3 × 1.5 | 48 × 24 | Olive green footlocker with stencilled lettering. | `prop_footlocker` |
 | [ ] | Weapon rack | 6 × 1.5, repeats | 96 × 24 | Wall rack of rifles standing upright, muzzles to the top edge. | `prop_weapon_rack` |
-| [ ] | Briefing board | 8 × 1 | 128 × 16 | Whiteboard on legs covered in a map, pins and arrows, front at the bottom edge. | `prop_briefing_board` |
+| [x] | Briefing board | 8 × 1 | 128 × 16 | Whiteboard on legs covered in a map, pins and arrows, front at the bottom edge. | `prop_briefing_board` |
 | [ ] | Screen | 10 × 1 | 160 × 16 | Pull-down projection screen showing a grainy battle replay. | `prop_projector_screen` |
-| [ ] | Chairs | 10 × 2, repeats | 160 × 32 | Row of folding chairs facing the top edge. | `prop_film_chairs` |
-| [ ] | Lab bench | 8 × 3, repeats | 128 × 48 | Workbench with a half-built gadget, a soldering iron and a laptop. | `prop_lab_bench` |
-| [ ] | Servers | 2.5 × 3.5, repeats | 40 × 56 | Rack of humming computer servers with blinking lights. | `prop_server_rack` |
+| [x] | Chairs | 10 × 2, repeats | 160 × 32 | Row of folding chairs facing the top edge. | `prop_film_chairs` |
+| [x] | Lab bench | 8 × 3, repeats | 128 × 48 | Workbench with a half-built gadget, a soldering iron and a laptop. | `prop_lab_bench` |
+| [x] | Servers | 2.5 × 3.5, repeats | 40 × 56 | Rack of humming computer servers with blinking lights. | `prop_server_rack` |
 | [ ] | Barrier | 10 × 2, repeats | 160 × 32 | Concrete jersey barrier, scuffed and stencilled. | `prop_jersey_barrier` |
-| [ ] | Guard booth | 6 × 6 | 96 × 96 | Small sentry booth with windows all round and a flat roof. | `prop_guard_booth` |
+| [x] | Guard booth | 6 × 6 | 96 × 96 | Small sentry booth with windows all round and a flat roof. | `prop_guard_booth` |
 | [ ] | Flag | 3 × 3 | 48 × 48 | Flagpole on a round concrete base, the flag stretched out by the wind. | `prop_flag_pole` |
 | [ ] | Radar | 10 × 10 | 160 × 160 | Radar dish on a lattice mount, angled up at the sky. | `prop_radar_dish` |
 | [ ] | Antenna | 3 × 3 | 48 × 48 | Tall radio mast on a concrete footing, guy wires out to the corners. | `prop_radio_mast` |
 | [ ] | Phones | 6 × 2, repeats | 96 × 32 | Row of olive field telephones and a switchboard on a narrow table. | `prop_phone_bank` |
 | [ ] | Jeep | 6 × 12 | 96 × 192 | Open-top army jeep parked, bonnet at the bottom edge. | `prop_parked_jeep` |
 | [ ] | Tank hulk | 12 × 22 | 192 × 352 | Burnt-out tank used as a gunnery target, hull riddled with holes, front at the bottom. | `prop_tank_hulk` |
-| [ ] | Ammo | 4 × 3, repeats | 64 × 48 | Stack of olive ammunition boxes. | `prop_ammo_crates` |
-| [ ] | Pull-up bars | 8 × 3 | 128 × 48 | Outdoor pull-up and dip bars on a gravel patch. | `prop_pt_bars` |
+| [x] | Ammo | 4 × 3, repeats | 64 × 48 | Stack of olive ammunition boxes. | `prop_ammo_crates` |
+| [x] | Pull-up bars | 8 × 3 | 128 × 48 | Outdoor pull-up and dip bars on a gravel patch. | `prop_pt_bars` |
 
 ## WW2 battlefields
 
 | | Prop | Size (ft) | Pixels | What to look for | Key |
 |---|---|---|---|---|---|
-| [ ] | Tank trap | 4.5 × 4.5 | 72 × 72 | Czech hedgehog: three steel beams crossed at the middle, rusty, sand at its feet. | `prop_tank_trap` |
-| [ ] | Belgian gate | 10 × 3 | 160 × 48 | Heavy steel gate frame with bracing behind it, on concrete rollers, seaweed on it. | `prop_belgian_gate` |
-| [ ] | Stake | 1.5 × 5 | 24 × 80 | Thick wooden log driven into sand at a slant, a flat mine tied to its top end. | `prop_beach_stake` |
-| [ ] | Barbed wire | 8 × 2, repeats | 128 × 32 | Coils of barbed wire on short pickets, see-through; copies join end to end. | `prop_barbed_wire` |
-| [ ] | Wrecked tank | 8.5 × 16 | 136 × 256 | Burnt-out Sherman with a collapsed canvas swimming screen, gun at the bottom edge. | `prop_wrecked_tank` |
-| [ ] | Flak | 5 × 6 | 80 × 96 | Light anti-aircraft gun on a round mount with a small shield, barrel at the bottom edge. | `prop_flak_gun` |
-| [ ] | Field gun | 5.5 × 9 | 88 × 144 | German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge. | `prop_howitzer` |
-| [ ] | Shingle | 10 × 4, repeats | 160 × 64 | Low bank of fist-sized grey beach stones, steep on the sea side; copies join end to end. | `prop_shingle_bank` |
+| [x] | Tank trap | 4.5 × 4.5 | 72 × 72 | Czech hedgehog: three steel beams crossed at the middle, rusty, sand at its feet. | `prop_tank_trap` |
+| [x] | Belgian gate | 10 × 3 | 160 × 48 | Heavy steel gate frame with bracing behind it, on concrete rollers, seaweed on it. | `prop_belgian_gate` |
+| [x] | Stake | 1.5 × 5 | 24 × 80 | Thick wooden log driven into sand at a slant, a flat mine tied to its top end. | `prop_beach_stake` |
+| [x] | Barbed wire | 8 × 2, repeats | 128 × 32 | Coils of barbed wire on short pickets, see-through; copies join end to end. | `prop_barbed_wire` |
+| [x] | Oil drum | 4 × 4 | 64 × 64 | Weathered red steel drum with a rolled rim, bung caps and a faded hazard plate. | `prop_oil_drum` |
+| [x] | Wrecked tank | 8.5 × 16 | 136 × 256 | Burnt-out Sherman with a collapsed canvas swimming screen, gun at the bottom edge. | `prop_wrecked_tank` |
+| [x] | Flak | 5 × 6 | 80 × 96 | Light anti-aircraft gun on a round mount with a small shield, barrel at the bottom edge. | `prop_flak_gun` |
+| [x] | Field gun | 5.5 × 9 | 88 × 144 | German 10.5 cm field howitzer: two wheels, shield, split trail; barrel at the bottom edge. | `prop_howitzer` |
+| [x] | Shingle | 10 × 4, repeats | 160 × 64 | Low bank of fist-sized grey beach stones, steep on the sea side; copies join end to end. | `prop_shingle_bank` |
 | [ ] | Bangalore | 1.25 × 6 | 20 × 96 | Bangalore torpedo: three olive steel tubes joined end to end, a fuse at the bottom edge. | `prop_bangalore` |
 | [ ] | 88 | 6 × 12 | 96 × 192 | German 8.8 cm gun on a fixed mount: wide shield, very long barrel at the bottom edge. | `prop_gun_88` |
-| [ ] | Wrecked boat | 11 × 30 | 176 × 480 | Burnt-out wooden landing craft on the sand, steel ramp down at the top edge. | `prop_landing_craft` |
-| [ ] | Radio | 4 × 2.5 | 64 × 40 | Field radio on a folding table from above: grey-green metal set, headphones, cable, no emblems. | `prop_field_radio` |
+| [x] | Wrecked boat | 11 × 30 | 176 × 480 | Burnt-out wooden landing craft on the sand, steel ramp down at the top edge. | `prop_landing_craft` |
+| [x] | Radio | 4 × 2.5 | 64 × 40 | Field radio on a folding table from above: grey-green metal set, headphones, cable, no emblems. | `prop_field_radio` |
 | [ ] | Girder | 12 × 1.5, repeats | 192 × 24 | Side girder of a steel road bridge from above: riveted top beam, grey paint, some rust. | `prop_bridge_girder` |
 | [ ] | Lift tower | 5 × 10 | 80 × 160 | Leg of a rolling bascule bridge from above: a tall riveted steel frame with its share of the counterweight. | `prop_bridge_tower` |
-| [ ] | Pew | 7 × 2 | 112 × 32 | Long wooden church pew, back along the top edge. | `prop_church_pew` |
-| [ ] | Grave | 2.5 × 1.25 | 40 × 20 | Old weathered headstone from above, a little moss. | `prop_gravestone` |
+| [x] | Pew | 7 × 2 | 112 × 32 | Long wooden church pew, back along the top edge. | `prop_church_pew` |
+| [x] | Grave | 2.5 × 1.25 | 40 × 20 | Old weathered headstone from above, a little moss. | `prop_gravestone` |

@@ -252,6 +252,7 @@ type PlaceholderImageKey = Exclude<
   | `rubble_${string}`
   | `ui_${string}`
   | `prop_${string}`
+  | `wreck_${string}`
   | `npc_${string}`
 >;
 
@@ -383,13 +384,6 @@ export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> =
       r.paint(box(74 + i * 9, 190, 4.5, 18, 0), i % 2 ? '#23251f' : '#d9d9cf');
     r.paint(box(20, 190, 16, 3, 1), '#3d4130');
     return r.shape(box(268, 190, 12, 14, 8), '#9fc3cf', OUT, 2);
-  },
-  oil_drum: (r) => {
-    r.shape(circle(32, 32, 28), '#a8402c', OUT, 3);
-    r.paint(ring(32, 32, 23, 2.5), '#6d2418');
-    r.paint(circle(32, 32, 12), '#f0b429');
-    r.paint(circle(32, 34, 6), '#a8402c');
-    return r.paint(circle(46, 20, 3.5), '#2a1a14');
   },
   mine_scorch: (r) =>
     r.shade((x, y) => {
