@@ -72,7 +72,7 @@ import { DEPTH } from '../depth';
 import { ROOF_LOOK } from '../../content/fog';
 import { BLOCK_TUNING } from '../../content/tuning';
 import { PROPS, propImage, propPixels } from '../../content/props';
-import { isNpcKey, npcImage } from '../../content/npcs';
+import { isNpcKey, npcImage, npcWalk, NPC_WALK_FRAMES } from '../../content/npcs';
 import { NPC_LIFE } from '../../content/tuning';
 import { npcPose } from '../npc-pose';
 import { fireScape } from '../../sim/world/fire-view';
@@ -695,12 +695,13 @@ export class WorldRenderer {
 
     // HQ NPCs: looks only, moved each frame by the clock (`npcPose`).
     for (const n of map.npcs ?? []) {
-      const key = isNpcKey(n.npc) ? npcImage(n.npc) : 'npc_guard';
+      const walk = n.to && npcWalk(n.npc);
+      const key = walk ? walk.key : isNpcKey(n.npc) ? npcImage(n.npc) : 'npc_guard';
       this.npcSprites.push({
         def: n,
         img: scene.add
-          .image(n.at.x, n.at.y, key)
-          .setDisplaySize(NPC_LIFE.size, NPC_LIFE.size)
+          .image(n.at.x, n.at.y, key, walk ? 0 : undefined)
+          .setScale(NPC_LIFE.size / fitPx(key))
           .setDepth(DEPTH.static - 0.5),
       });
     }
@@ -2530,7 +2531,12 @@ export class WorldRenderer {
   private drawNpcs(nowMs: number): void {
     for (const { def, img } of this.npcSprites) {
       const p = npcPose(def, nowMs);
-      img.setPosition(p.x, p.y).setRotation(0);
+      img.setPosition(p.x, p.y).setRotation(p.facing);
+      const walk = def.to && npcWalk(def.npc);
+      if (walk) {
+        const frame = Math.floor((nowMs / walk.cycleMs) * NPC_WALK_FRAMES) % NPC_WALK_FRAMES;
+        if (Number(img.frame.name) !== frame) img.setFrame(frame);
+      }
       if (p.shot) {
         const g = this.overlayGfx;
         const r = NPC_LIFE.size / 2;
@@ -2542,11 +2548,6 @@ export class WorldRenderer {
           p.shot.y,
         );
       }
-      // Which way they face: a small nub on the rim (the placeholder's label stays upright).
-      const g = this.overlayGfx;
-      const r = NPC_LIFE.size / 2;
-      g.fillStyle(0x1b2733, 1);
-      g.fillCircle(p.x + Math.cos(p.facing) * r, p.y + Math.sin(p.facing) * r, 3.5);
     }
   }
 

@@ -23,7 +23,15 @@ import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
 import { MINIATURE_ATLAS } from './miniature-atlas';
 import { BATTLEFIELD_FILES, type BattlefieldArtKey } from './battlefield-art';
 import { PROP_KEYS, PROPS, propImage, propPixels, type PropKey } from './props';
-import { NPC_KEYS, NPCS, npcImage, type NpcKey } from './npcs';
+import {
+  NPC_KEYS,
+  NPCS,
+  NPC_PIXELS,
+  NPC_WALKS,
+  NPC_WALK_FRAMES,
+  npcImage,
+  type NpcKey,
+} from './npcs';
 import { FINISHED_ART } from './finished-art';
 import { GEAR_ICONS, type GearIcon } from './gear-icons';
 
@@ -234,23 +242,31 @@ const wreckImages = Object.fromEntries(
   ]),
 ) as Record<`wreck_${BreakableProp}`, ImageAssetDef>;
 
-/** HQ NPCs baked from the soldier rig. */
-export const NPC_PIXELS = 64;
+const npcSprite = (key: string, represents: string, replacementBrief: string): ImageAssetDef => ({
+  kind: 'image',
+  file: `npcs/${key}.png`,
+  size: { w: NPC_PIXELS, h: NPC_PIXELS },
+  fitPx: 39,
+  represents,
+  replacementBrief,
+  status: 'final',
+});
+
 const npcImages = Object.fromEntries(
-  NPC_KEYS.map((k) => {
-    const n = NPCS[k];
-    return [
-      npcImage(k),
-      img(
-        npcImage(k),
-        NPC_PIXELS,
-        NPC_PIXELS,
-        `HQ NPC: ${n.label.toLowerCase()} (${n.does}).`,
-        `${TOPDOWN}, a friendly soldier seen from above, facing the right edge. ${n.brief}`,
-      ),
-    ];
-  }),
-) as { [K in NpcKey as `npc_${K}`]: ImageAssetDef & { status: 'placeholder' } };
+  NPC_KEYS.map((key) => [
+    npcImage(key),
+    npcSprite(npcImage(key), `HQ NPC: ${NPCS[key].label.toLowerCase()}.`, NPCS[key].brief),
+  ]),
+) as { [K in NpcKey as `npc_${K}`]: ImageAssetDef };
+
+function npcWalkSheet(move: keyof typeof NPC_WALKS): ImageAssetDef {
+  const base = npcSprite(NPC_WALKS[move].key, `HQ NPC: ${move} movement loop.`, NPCS[move].brief);
+  return {
+    ...base,
+    size: { w: NPC_PIXELS * NPC_WALK_FRAMES, h: NPC_PIXELS },
+    sheet: { frameWidth: NPC_PIXELS, frameHeight: NPC_PIXELS },
+  };
+}
 
 const gearIcons = Object.fromEntries(
   Object.entries(GEAR_ICONS).map(([id, what]): [string, ImageAssetDef & { status: 'final' }] => [
@@ -807,14 +823,13 @@ export const IMAGE_ASSETS = {
     'A practice target that has been shot down.',
     `${TOPDOWN}. The same wooden target knocked flat, splintered, 64×64, transparent background.`,
   ),
-  npc_sarge: img(
+  npc_sarge: npcSprite(
     'npc_sarge',
-    64,
-    64,
-    'The drill sergeant who yells at you through basic training (not part of the fight).',
-    `${TOPDOWN}. A burly drill sergeant seen from above: campaign hat (wide brim), olive ` +
-      'uniform, 64×64, transparent background, readable at 30 px.',
+    'Boot camp drill sergeant.',
+    'Overhead uniformed sergeant in a service beret.',
   ),
+  npc_move_patrol: npcWalkSheet('patrol'),
+  npc_move_jogger: npcWalkSheet('jogger'),
   // HQ signposts: things you walk up to in the hub.
   sign_map_table: img(
     'sign_map_table',

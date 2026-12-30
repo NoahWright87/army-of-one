@@ -22,6 +22,7 @@ try {
     await page.goto(server.resolvedUrls!.local[0] + 'tools/props.html');
     const data = await page.evaluate<Record<string, string>>('window.bake()');
     mkdirSync('assets/props-damaged', { recursive: true });
+    mkdirSync('assets/npcs', { recursive: true });
     for (const [key, url] of Object.entries(data)) {
       if (key.endsWith('-topple') || key.endsWith('-ramp'))
         writeFileSync('docs/art/' + key + '.png', Buffer.from(url.split(',')[1]!, 'base64'));
@@ -30,6 +31,8 @@ try {
           'assets/props-damaged/' + key + '.png',
           Buffer.from(url.split(',')[1]!, 'base64'),
         );
+      if (key.startsWith('npc_'))
+        writeFileSync('assets/npcs/' + key + '.png', Buffer.from(url.split(',')[1]!, 'base64'));
       if (key === PROP_BREAK_SHEET.key)
         writeFileSync('assets/' + PROP_BREAK_SHEET.file, Buffer.from(url.split(',')[1]!, 'base64'));
     }

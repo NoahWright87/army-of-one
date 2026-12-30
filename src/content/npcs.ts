@@ -84,3 +84,14 @@ export const isNpcKey = (k: unknown): k is NpcKey =>
 
 /** The asset manifest's key of an NPC's picture. */
 export const npcImage = <K extends NpcKey>(k: K): `npc_${K}` => `npc_${k}`;
+
+export const NPC_PIXELS = 64;
+export const NPC_WALK_FRAMES = 8;
+export const NPC_WALKS = {
+  patrol: { key: 'npc_move_patrol', cycleMs: 960 },
+  jogger: { key: 'npc_move_jogger', cycleMs: 600 },
+} as const;
+
+export function npcWalk(key: string) {
+  return key === 'patrol' || key === 'jogger' ? NPC_WALKS[key] : undefined;
+}

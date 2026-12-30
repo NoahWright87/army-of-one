@@ -126,17 +126,22 @@ export class SoldierRig {
   private readonly carry = new Vector3();
   private readonly standingChest = new Vector3();
 
-  static async load(): Promise<SoldierRig> {
+  static async load(labCoat = false): Promise<SoldierRig> {
     const loader = new GLTFLoader();
     const [body, moves, gear] = await Promise.all([
       loader.loadAsync(mannequinUrl),
       loader.loadAsync(animationsUrl),
       loader.loadAsync(gearUrl),
     ]);
-    return new SoldierRig(body.scene, moves.animations, gear.scene);
+    return new SoldierRig(body.scene, moves.animations, gear.scene, labCoat);
   }
 
-  private constructor(model: Group, animations: readonly AnimationClip[], gear: Object3D) {
+  private constructor(
+    model: Group,
+    animations: readonly AnimationClip[],
+    gear: Object3D,
+    labCoat: boolean,
+  ) {
     ({ guns: this.guns, helmets: this.helmets } = buildGear(gear));
     this.gun = this.guns.rifle;
     // The model faces +z; soldiers face +x.
@@ -158,7 +163,7 @@ export class SoldierRig {
         });
       }
     });
-    for (const mesh of source) this.dress(mesh);
+    for (const mesh of source) this.dress(mesh, labCoat);
 
     this.root.add(this.gunHolder, this.helmet);
     for (const { bone, part, armors, object } of buildAttachments()) {
@@ -198,18 +203,20 @@ export class SoldierRig {
    * Dress the bare mannequin. It is built from separate solid pieces (upper arm, chest, thigh…),
    * so clothing is given out piece by piece and hems follow the pieces' own clean edges.
    */
-  private dress(mesh: SkinnedMesh): void {
+  private dress(mesh: SkinnedMesh, labCoat: boolean): void {
     const wrist = Math.abs(this.restOf('hand_r').at.z);
     const collar = this.restOf('neck_01').at.y + 0.03;
     const ankle = this.restOf('foot_r').at.y;
     const waist = this.restOf('spine_01').at.y + 0.03;
     const cuff = wrist - 0.05;
+    const coatHem = waist - 0.31;
+    const coat: Paint = { color: 0xe8e3d6 };
     const elbow = Math.abs(this.restOf('lowerarm_r').at.z);
     const roll = [elbow + 0.015, elbow + 0.055] as const;
     // Seams that fall across a piece: along the arms, and up the body.
     const geometry = cutAcross(mesh.geometry, mesh.matrixWorld, [
       ...[...STRAP, ...ARMBAND, ...roll, cuff].map((z) => (p: Vector3) => Math.abs(p.z) - z),
-      ...[SOLE, BOOT_TOP, ARMPIT, collar].map(
+      ...[SOLE, BOOT_TOP, ARMPIT, collar, ...(labCoat ? [coatHem] : [])].map(
         (y) => (p: Vector3) => (Math.abs(p.z) > 0.2 ? 1 : p.y - y),
       ),
     ]);
@@ -249,6 +256,7 @@ export class SoldierRig {
         const at = centroid(tri, points);
         const out = Math.abs(at.z);
         if (isArm && Math.abs(mid.z) > wrist) put('arms', PAINT.skin, 0.006, tri);
+        else if (labCoat && isArm) put('arms', coat, 0.038, tri);
         else if (isArm) {
           put('arms', sleeve(out, cuff), 0.02, tri, ['none', 'medium', 'ghillie']);
           put('arms', sleeve(out, cuff), 0.034, tri, ['heavy']);
@@ -261,6 +269,8 @@ export class SoldierRig {
         else if (mid.y < ankle || at.y < BOOT_TOP) {
           put('body', at.y < SOLE ? PAINT.sole : PAINT.boot, 0.018, tri);
           put('worn', at.y < SOLE ? PAINT.sole : PAINT.runner, 0.026, tri);
+        } else if (labCoat && at.y > coatHem) {
+          put('body', coat, 0.047, tri);
         } else {
           put('body', PAINT.uniform, 0.02, tri);
           if (mid.y <= waist) {

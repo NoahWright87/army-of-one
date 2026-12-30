@@ -11,6 +11,7 @@ import {
   wreckImage,
 } from '../src/content/prop-destruction';
 import { breakSheet, damageModel } from './prop-damage-stage';
+import { bakeNpcs } from './npc-stage';
 import { recipes, source } from './prop-recipes';
 // Offline turn around the front ground edge. The frame origin stays at the standing anchor.
 function topple(
@@ -54,7 +55,8 @@ function rampStrip(renderer: SoldierSpriteRenderer, root: Group) {
 }
 
 async function bake() {
-  const renderer = new SoldierSpriteRenderer(await SoldierRig.load());
+  const rig = await SoldierRig.load();
+  const renderer = new SoldierSpriteRenderer(rig);
   const loader = new GLTFLoader();
   const output: Record<string, string> = {};
   for (const key of Object.keys(recipes) as (keyof typeof recipes)[]) {
@@ -114,6 +116,6 @@ async function bake() {
       output[key + '-topple'] = topple(renderer, root, h, key === 'desk' ? 168 : 144);
   }
   output[PROP_BREAK_SHEET.key] = breakSheet(renderer);
-  return output;
+  return { ...output, ...(await bakeNpcs(rig, renderer)) };
 }
 Object.assign(window, { bake });

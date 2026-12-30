@@ -38,8 +38,8 @@ export const manifest = [
     url: 'https://quaternius.com/',
     evidence: 'assets/models/quaternius/License.txt',
     files: ['mannequin', 'animations', 'gear'].map((n) => 'assets/models/quaternius/' + n + '.glb'),
-    sprites: ['assets/soldiers/*.png'],
-    uses: ['soldiers'],
+    sprites: ['assets/soldiers/*.png', 'assets/npcs/*.png'],
+    uses: ['soldiers', 'HQ NPCs'],
     changes: 'Split, slimmed, fitted and baked. See docs/art/SOLDIER-LAB.md for mirror history.',
   },
   ...models.map((original) => {

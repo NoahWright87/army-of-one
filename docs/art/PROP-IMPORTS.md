@@ -62,3 +62,10 @@ Oil drums also play their existing explosion. Wrecks follow the recorded destroy
 Burst playback is sampled by battle tick, and quiet scrubbing shows the wreck state.
 
 Review `?scene=gallery&destruction=1` to see intact poses, every burst style, and the wrecks.
+
+## HQ NPCs
+
+The prop converter also bakes HQ NPCs and Sarge into `assets/npcs/` from the existing soldier
+mannequin, clothes, equipment and poses. The scientist uses a skinned lab coat over fatigues.
+Patrols and joggers have eight-frame loops, with a separate still for the editor. The HQ rotates
+the sprites to face their existing movement and firing directions.
