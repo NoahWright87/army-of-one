@@ -2147,7 +2147,22 @@
       "on": "die",
       "rect": [56, 36, 12.4, 6],
       "say": ["Barrels: one. [p=300]Trainee: [red]zero."],
-      "to": 1
+      "to": 1,
+      "until": "cover-2"
+    },
+    {
+      "id": "fire-dead",
+      "priority": 0,
+      "kind": "cue",
+      "on": "die",
+      "rect": [48.4, 36, 20, 6],
+      "say": [
+        "I said [big]SPRINT[/], not [red]stroll!",
+        "That was a fire, not a [gold]sauna[/]. [p=200][big]Run[/] through it!",
+        "Too [red]slow![/] [p=200]Next time, [gold]sprint[/] like you mean it."
+      ],
+      "of": "cover-2",
+      "one": true
     },
     {
       "id": "barrels-again",
@@ -2168,6 +2183,17 @@
       "on": "enter",
       "rect": [48.4, 36, 8, 6],
       "say": ["Small rocks won't stop you, but they'll [gold]slow you down[/]."]
+    },
+    {
+      "id": "fire-hurt",
+      "priority": 0,
+      "kind": "cue",
+      "on": "hurt",
+      "rect": [48.4, 36, 8, 6],
+      "say": [
+        "Singed? [p=200]You'll live. [p=200]Stay out of trouble and your [green]health[/] comes back."
+      ],
+      "of": "cover-2"
     },
     {
       "id": "rocks-wait",
@@ -2432,7 +2458,36 @@
       ],
       "seconds": 9,
       "of": "capture-2",
-      "until": "gate-3"
+      "until": "house-in"
+    },
+    {
+      "id": "house-hold",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [6, 29, 19, 2],
+      "say": [
+        "Get to the door and [gold]hold[/]. [p=200]It opens right when it did [gold]last time[/]."
+      ],
+      "of": "house-in",
+      "until": "gate-3",
+      "not": "recon"
+    },
+    {
+      "id": "house-hold-wait",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [6, 29, 19, 2],
+      "say": [
+        "Wait for it... [p=200]Let the others do their part.",
+        "Get set. [p=200]Door opens, you're [big]first[/] in.",
+        "Tired of waiting? [p=200]The [gold]lever's[/] right there."
+      ],
+      "seconds": 8,
+      "of": "house-in",
+      "until": "gate-3",
+      "not": "recon"
     },
     {
       "id": "house-in",
@@ -2474,7 +2529,22 @@
       "say": ["Send in a [gold]shield[/]. [p=200]It soaks up what's waiting behind the door."],
       "until": "gate-5",
       "to": 1,
-      "not": "support"
+      "as": "infantry"
+    },
+    {
+      "id": "house-back-recon",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [6, 21, 19, 10],
+      "say": [
+        "Your [gold]Recon[/] opens that door again. [p=200]Be there with a [gold]shield[/], and [green]save[/] 'em!"
+      ],
+      "of": "house-in",
+      "until": "gate-5",
+      "to": 1,
+      "offer": "support",
+      "as": "recon"
     },
     {
       "id": "house-die-2",
@@ -3220,9 +3290,27 @@
       "kind": "cue",
       "on": "enter",
       "rect": [1, 37, 3, 3],
-      "say": ["Brace against the sandbags to steady your aim"],
+      "say": [
+        "Go right up to the [gold]edge[/], and [gold]brace[/] on that wall to steady your aim."
+      ],
       "until": "target-5",
       "light": "target-5",
+      "as": "recon",
+      "paint": "brace"
+    },
+    {
+      "id": "scope-prone",
+      "priority": 0,
+      "kind": "cue",
+      "on": "prone",
+      "rect": [1, 37, 3, 3],
+      "say": [
+        "Go to the [gold]edge![/] [p=200][big]Quit lying on the ground!",
+        "You're shooting the [red]wall[/], soldier! [p=200]Get up, and go to the [gold]edge![/]",
+        "[big][shake]GET UP! [p=200][/]This ain't nap time!"
+      ],
+      "seconds": 5,
+      "until": "target-5",
       "as": "recon"
     },
     {
@@ -3317,8 +3405,8 @@
       "on": "event",
       "rect": [14, 29, 2, 2],
       "say": [
-        "Loud it is. [p=200][gold]Step out[/], and come back with a [gold]shield[/].",
-        "The [gold]lever[/] at the west end opens the door."
+        "Now for the [big]LOUD[/] part. [p=200]Go pull that [gold]lever[/], west end.",
+        "Whatever happens in there, somebody's coming in [gold]behind[/] you."
       ],
       "of": ["cqc-2", "capture-2", "cqc-4"],
       "until": "gate-3",
@@ -3331,9 +3419,20 @@
       "on": "enter",
       "rect": [6, 29, 2, 2],
       "say": ["Not with that rifle. [p=200][gold]Step out[/], and lead with a [gold]shield[/]."],
-      "until": "gate-3",
+      "until": ["cqc-2", "cqc-4"],
       "offer": "support",
       "paint": "stepOut",
+      "as": "recon"
+    },
+    {
+      "id": "house-door-recon",
+      "priority": 0,
+      "kind": "cue",
+      "on": "enter",
+      "rect": [6, 29, 2, 2],
+      "say": ["Go on, [gold]pull it[/]. [p=200]Let's see who's home."],
+      "of": ["cqc-2", "cqc-4"],
+      "until": "gate-3",
       "as": "recon"
     },
     {
@@ -3546,6 +3645,47 @@
       "who": "mg-set",
       "of": "gate-6",
       "until": "door-trench",
+      "as": "heavy",
+      "not": "heavy"
+    },
+    {
+      "id": "guns-mop",
+      "priority": 0,
+      "kind": "cue",
+      "on": "saved",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": [
+        "Jump [gold]back in[/] as the one by the door. [p=200]Go in and [big]mop up![/]",
+        "Your [gold]machine gun[/] has you covered. [p=200]Stay out of its way."
+      ],
+      "who": "guns-switch",
+      "of": ["gate-6", "guns-mop-hint"],
+      "until": "door-trench"
+    },
+    {
+      "id": "guns-mop-new",
+      "priority": 0,
+      "kind": "cue",
+      "on": "respawn",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": [
+        "Now send a [gold]shotgun[/] in to mop up. [p=200]Your [gold]machine gun[/] has you covered."
+      ],
+      "of": ["gate-6", "guns-mop-hint"],
+      "until": "door-trench",
+      "offer": "engineer",
+      "as": "heavy"
+    },
+    {
+      "id": "guns-back-on",
+      "priority": 0,
+      "kind": "cue",
+      "on": "saved",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": ["Who told you to stop? [p=200][big]Back on that gun!"],
+      "who": "mg-set",
+      "of": "gate-6",
+      "until": "guns-mop-hint",
       "as": "heavy"
     },
     {
@@ -3583,6 +3723,40 @@
       "as": "heavy"
     },
     {
+      "id": "guns-keep",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": [
+        "Keep [big]blasting![/] [p=200]You don't have to [gold]see[/] 'em to [red]hit[/] 'em.",
+        "There's more in the back. [p=200]Fill that place with [red]lead![/]",
+        "Somebody's still breathing in there. [p=200][big]Don't let up!"
+      ],
+      "seconds": 5,
+      "to": 3,
+      "of": "gate-6",
+      "until": "door-trench",
+      "as": "heavy"
+    },
+    {
+      "id": "guns-mop-hint",
+      "priority": 0,
+      "kind": "cue",
+      "on": "stay",
+      "rect": [44.25, 32.5, 3.5, 2.5],
+      "say": [
+        "Still some left? [p=200][gold]Step out[/], and send your other soldier in to [gold]mop up[/].",
+        "Your gun keeps firing while they go in. [p=200]That's called [gold]cover[/]."
+      ],
+      "seconds": 6,
+      "of": ["gate-6", "guns-keep"],
+      "until": "door-trench",
+      "paint": "stepOut",
+      "as": "heavy",
+      "to": 4
+    },
+    {
       "id": "guns-lost",
       "priority": 0,
       "kind": "cue",
@@ -3590,7 +3764,7 @@
       "rect": [25, 31, 25, 4],
       "say": ["There goes your gunner. [p=200]Send another [gold]Heavy[/]."],
       "of": "gate-6",
-      "until": "door-trench",
+      "until": "guns-mop-hint",
       "offer": "heavy",
       "as": "heavy"
     }

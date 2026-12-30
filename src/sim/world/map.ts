@@ -209,7 +209,7 @@ export interface CourseCue {
    * echoSet: an earlier soldier of yours (`as`: of that class) is set up in there, wherever you are; event: the flag, gate, target, cover or squad `of` is taken, opens, is destroyed or dies; spray: you
    * fire without bracing in there (once `of` is done, if given), at most every `seconds`; shoot: the
    * same, however you fire. Both work through `say` as you keep at it, then stay on the later lines. throw: you throw something in there; empty:
-   * your gun runs dry in there.
+   * your gun runs dry in there. prone: you're lying down in there (again and again, every `seconds`, like shoot).
    */
   on: CueMoment;
   /**
@@ -255,6 +255,7 @@ export type CueMoment =
   | 'respawn'
   | 'saved'
   | 'brace'
+  | 'prone'
   | 'echoSet'
   | 'event'
   | 'spray'

@@ -1484,6 +1484,7 @@ export const STRINGS = {
   'editor.cue.on.respawn': 'Picking a spawn after this area',
   'editor.cue.on.saved': 'Same, and someone lost was saved (or that class can be resumed)',
   'editor.cue.on.brace': 'You brace or set up here',
+  'editor.cue.on.prone': 'You lie down here (he gets angrier line by line)',
   'editor.cue.on.echoSet': 'An earlier soldier of yours is set up here',
   'editor.cue.on.event': 'Something happens',
   'editor.cue.on.spray': 'You fire without bracing',

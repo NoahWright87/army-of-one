@@ -332,6 +332,41 @@ describe('course director: two soldiers, one plan (the side door)', () => {
     expect([d.painted(step), d.stepOutNow]).toEqual([false, false]);
   });
 
+  it('yells at whoever lies down, over and over, and not at anyone standing', () => {
+    const d = course([
+      cue('up', 'prone', { as: 'heavy', seconds: 5, until: 'g', say: ['one', 'two'] }),
+    ]);
+    const words = (more: object, ms: number, open = false) =>
+      d.step(at([me('S1', 50, heavy, more)], open), ms).map((s) => s.text);
+    d.startLife('S1', at([me('S1', 50, heavy)]), 0);
+    expect(words({ kneeling: true, steady: true }, 1000)).toEqual([]);
+    expect(words({ prone: true, steady: true }, 2000)).toEqual(['one']);
+    expect(words({ prone: true, steady: true }, 3000)).toEqual([]);
+    expect(words({ prone: true, steady: true }, 8000)).toEqual(['two']);
+    expect(words({ prone: true, steady: true }, 14000, true)).toEqual([]);
+  });
+
+  it('keep firing first; then step out and send the other one in, covered by the gun', () => {
+    const d = course([
+      cue('switch', 'stay', { rect: { ...lever, w: 300 }, not: 'heavy' }),
+      cue('keep', 'stay', { rect: spot, as: 'heavy', seconds: 5, to: 2, of: 'g' }),
+      cue('mop', 'stay', { rect: spot, as: 'heavy', seconds: 6, of: ['g', 'keep'] }),
+      cue('go-in', 'saved', { rect: spot, who: 'switch', of: ['g', 'mop'] }),
+      cue('back-on', 'saved', { rect: spot, as: 'heavy', who: 'keep', of: 'g', until: 'mop' }),
+    ]);
+    d.startLife('S1', at([me('S1', 50, infantry)]), 0);
+    pick(d);
+    const gun = at([me('S2', 250, heavy, { steady: true })], true);
+    d.startLife('S2', gun, 0);
+    expect(said(d.step(gun, 5000))).toEqual(['keep']);
+    expect(pick(d, 'S1', 'S2')).toEqual(['S2', ['back-on']]); // too soon
+    d.startLife('S2', gun, 6000);
+    expect(said(d.step(gun, 11000))).toEqual(['keep']);
+    expect(said(d.step(gun, 16000))).toEqual([]); // twice is enough
+    expect(said(d.step(gun, 17000))).toEqual(['mop']);
+    expect(pick(d, 'S1', 'S2')).toEqual(['S1', ['go-in']]);
+  });
+
   it('tells a Heavy at the lever nothing about fetching a Heavy', () => {
     expect(course(cues).startLife('S1', at([me('S1', 50, heavy)]), 0)).toEqual([]);
   });

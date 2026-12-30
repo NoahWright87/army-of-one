@@ -238,7 +238,9 @@ export class CourseDirector {
       const over = !!c.until && this.done(view, c.until);
       // Its turn hasn't come yet. (One that repeats counts your time in there all the same.)
       const early =
-        !!c.of && !['event', 'stay', 'spray', 'shoot'].includes(c.on) && !this.done(view, c.of);
+        !!c.of &&
+        !['event', 'stay', 'spray', 'shoot', 'prone'].includes(c.on) &&
+        !this.done(view, c.of);
       if (
         over ||
         early ||
@@ -270,19 +272,21 @@ export class CourseDirector {
           const since = Math.max(this.inside.get(c.id)!, this.lastTalkMs);
           // Not on top of what he's just begun to say.
           if (out.length || nowMs - since < wait || (c.of && !this.done(view, c.of))) break;
+          const n = this.turn.get(c.id) ?? 0;
+          if (n >= (c.to ?? Infinity)) break;
           this.got(c);
           this.stand(c);
           this.unlock(c);
-          const n = this.turn.get(c.id) ?? 0;
           this.turn.set(c.id, n + 1);
           if (c.say.length) out.push(this.line(c, c.say[n % c.say.length]!));
           this.lastTalkMs = nowMs;
           break;
         }
+        case 'prone':
         case 'spray':
         case 'shoot': {
           const last = this.sprayedAt.get(c.id) ?? -Infinity;
-          if (!fired || (c.on === 'spray' && me.steady)) break;
+          if (c.on === 'prone' ? !me.prone : !fired || (c.on === 'spray' && me.steady)) break;
           if (nowMs - last < (c.seconds ?? SPRAY_SECONDS) * 1000) break;
           if (c.of && !this.done(view, c.of)) break;
           this.sprayedAt.set(c.id, nowMs);
@@ -297,8 +301,8 @@ export class CourseDirector {
           break;
         }
         case 'respawn':
-          // Its class has to be open by the time the respawn view asks for the roster.
-          this.unlock(c);
+          // Its class has to be open, and suggested, by the time the respawn view asks for the roster.
+          this.unlock(c, true);
           break;
         default:
           break;

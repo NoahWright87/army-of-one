@@ -122,5 +122,9 @@ it back, then it replaces the file above.
 - **Eleventh round (played through in a browser).** Without a `saved` cue the respawn view points at the newest flag: it
   used to point at anyone lost and saved since, rooms back. A cue's floor sign shows only to the class it's for. In
   the house, the shotgun lines follow a lost Shield, however many lives that took.
-- Known: Recon lying down a step short of the perch's wall shoots into it; nothing says to go in after the last two
-  machine gun crews; one good grenade skips the Molotov lesson; the friendly guard is still a placeholder disc.
+- **Twelfth round (the owner's answers).** New cue moment `prone` (you lie down here; angrier line by line), used at the
+  perch; `to` now also limits a `stay` cue. The perch paints the brace control. The Recon opens the house door and a
+  shield goes in to save them; anyone waiting outside is told to hold until the door opens. The gunner is told to keep
+  firing blind, and after a while to step out and mop up as the other soldier (or a new shotgunner). Dying past the
+  barrels gets you heckled for being slow; getting singed tells you health comes back.
+- By design: the Molotov is the backup for a missed grenade. The friendly guard's art comes later.

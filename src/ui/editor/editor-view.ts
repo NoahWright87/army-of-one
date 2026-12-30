@@ -1101,7 +1101,7 @@ export class EditorView {
         ),
       ),
     );
-    const firing = it.on === 'spray' || it.on === 'shoot';
+    const firing = it.on === 'spray' || it.on === 'shoot' || it.on === 'prone';
     const repeats = firing || it.on === 'stay';
     /** One thing, or several: a picker each, and an empty one to add another. */
     const waitsFor = (label: StringKey, key: 'of' | 'until') => {
@@ -1128,6 +1128,8 @@ export class EditorView {
         this.optionalNumber('editor.cue.from', it.from, (from) => set({ from })),
         this.optionalNumber('editor.cue.to', it.to, (to) => set({ to })),
       );
+    if (it.on === 'stay')
+      box.append(this.optionalNumber('editor.cue.to', it.to, (to) => set({ to })));
     if (it.on === 'saved')
       box.append(
         field(
