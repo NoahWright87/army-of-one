@@ -1,4 +1,4 @@
-import{i as e}from"./difficulty-BvxOisaJ.js";import{t}from"./strings-CxjMdBZP.js";import{l as n}from"./miniatures-DF2a3FDc.js";import{n as r,t as i}from"./dom-BcI45D-U.js";var a=`
+import{a as e}from"./difficulty-tO7twuil.js";import{t}from"./strings-CxjMdBZP.js";import{l as n}from"./miniatures-DF2a3FDc.js";import{n as r,t as i}from"./dom-BcI45D-U.js";var a=`
 .aoo-pilot-tune { color: #e7e9ec; font: 13px/1.4 system-ui, sans-serif; }
 .aoo-pilot-tune .pilot-row { display: grid; grid-template-columns: minmax(0,1fr) 78px 28px; align-items: center; gap: 6px; margin: 4px 0; }
 .aoo-pilot-tune .pilot-row label { overflow-wrap: anywhere; }
