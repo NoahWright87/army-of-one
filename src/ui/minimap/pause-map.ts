@@ -1,5 +1,5 @@
 /**
- * ([D267]) The big map on the pause card: the whole battlefield, everyone's forecast, and a slider
+ * The big map on the pause card: the whole battlefield, everyone's forecast, and a slider
  * for how far ahead it looks. Shows what the corner map shows, just larger.
  */
 import { str } from '../../content/strings';

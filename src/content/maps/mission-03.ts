@@ -2,7 +2,7 @@ import type { RoleId } from '../../contracts/mission';
 import { borderWalls, type CoverDef, type MapDef, type SquadDef } from '../../sim/world/map';
 
 /**
- * Mission 03: "Breach" (PHASE06-a). The default mission: a straight shot north ([D27], [D28]).
+ * Mission 03: "Breach". The default mission: a straight shot north.
  * Tall and narrow; you enter at the bottom and push up. Forward is always up. Every layer is
  * about one screen tall, so the next problem is always in view.
  *
@@ -16,7 +16,7 @@ import { borderWalls, type CoverDef, type MapDef, type SquadDef } from '../../si
  *    1880  │ ~~~~~~~~~~~~~~~~~[DB]~~~~~~~~~~~~~~~~~~ │  canal + drawbridge (starts up; levers)
  *    2450  │       ▀▀▀       ( P )       ▀▀▀         │  Forward Post (capture → forward spawn)
  *    2900  │ ╭────────── gun truck patrol ──────────╮ │  road: two enemy gun trucks driving
- *    3020  │ ╰───────────────────────────────────────╯ │  an oval ([D75])
+ *    3020  │ ╰───────────────────────────────────────╯ │  an oval
  *    3400  │ ████████  *  *  *  *  *  *  *  ████████ │  mine strip (3 staggered rows) in a channel
  *    4100  │ █████████████████[GATE]█████████████████│  wall + gate (a lever on each side)
  *    4650  │ ███    T1                      T2   ███ │  first turret line (contact in ~2 s)
@@ -28,10 +28,10 @@ import { borderWalls, type CoverDef, type MapDef, type SquadDef } from '../../si
  * 1. Turret line, ~2 s of walking from every spawn. A naive first soldier dies here. Snipe a
  *    turret from just out of its range (rifle 520 > turret 420), or fire over the sandbags.
  *    Every route north passes within range of one of them, so at least one has to go.
- * 2. The gate: closed, a lever on each side. Shutting it again strands echoes ([D16]).
+ * 2. The gate: closed, a lever on each side. Shutting it again strands echoes.
  * 3. Mine strip: weave between the staggered rows, or shoot a path open.
- * 4. Road: two enemy gun trucks patrol an oval ([D75]). Slip between them, or knock one out.
- * 5. Forward Post: capture it (well out of the nest's range) to open a forward spawn ([D8]).
+ * 4. Road: two enemy gun trucks patrol an oval. Slip between them, or knock one out.
+ * 5. Forward Post: capture it (well out of the nest's range) to open a forward spawn.
  * 6. Canal: lower the drawbridge (raising it again strands echoes on the far side).
  * 7. Turret nest: three turrets. The outer two can be sniped from below; the centre one sits
  *    deeper and covers the bunker opening.
@@ -72,7 +72,7 @@ const drum = (id: string, cx: number, cy: number): CoverDef => ({
   material: 'drum',
 });
 
-/** A sandbag line: blocks movement, half cover against shots ([D32]). */
+/** A sandbag line: blocks movement, half cover against shots. */
 const bags = (id: string, cx: number, y: number, w: number): CoverDef => ({
   id,
   rect: { x: cx - w / 2, y, w, h: 28 },
@@ -84,7 +84,7 @@ const mineRow = (y: number, xs: number[], row: number) =>
 const ROW_A = [480, 640, 800, 960, 1120];
 const ROW_B = [420, 560, 720, 880, 1040, 1180];
 
-/** (PHASE12-d) The oval the road's gun trucks drive ([D75]), clockwise from the north-west. */
+/** The oval the road's gun trucks drive, clockwise from the north-west. */
 const ROAD_LOOP = [
   { x: 260, y: M3.roadNorthY - 60 },
   { x: M3_W - 260, y: M3.roadNorthY - 60 },
@@ -104,7 +104,7 @@ function truckPatrol(id: string, from: number): SquadDef {
 
 export const MISSION_03: MapDef = {
   id: 'mission-03',
-  rev: 2, // (PHASE26) oil drums
+  rev: 2, // oil drums
   nameKey: 'map.mission03.name',
   width: M3_W,
   height: M3_H,
@@ -130,7 +130,7 @@ export const MISSION_03: MapDef = {
     { x: 0, y: M3.turretLineY - 120, w: 200, h: 240 },
     { x: M3_W - 200, y: M3.turretLineY - 120, w: 200, h: 240 },
   ],
-  // (07-c) Sandbags are half cover ([D32]): they stop half the bullets, you can fire over them
+  // Sandbags are half cover: they stop half the bullets, you can fire over them
   // from close up, and they cut a turret's sight past them.
   cover: [
     // Cover inside the bunker (either side of the objective).
@@ -145,7 +145,7 @@ export const MISSION_03: MapDef = {
     // First turret line: sandbags inside range (duck behind them, fire over them).
     bags('m3-bags-line-w', CX - 180, M3.lineCoverY, 160),
     bags('m3-bags-line-e', CX + 180, M3.lineCoverY, 160),
-    // (PHASE26, [D226]) Oil drums by the enemy's posts: at the first line, and inside the gate.
+    // Oil drums by the enemy's posts: at the first line, and inside the gate.
     drum('m3-drum-line-1', 574, M3.turretLineY - 118),
     drum('m3-drum-line-2', 612, M3.turretLineY - 104),
     drum('m3-drum-gate-1', 632, M3.gateWallY - 150),
@@ -252,7 +252,7 @@ export const MISSION_03: MapDef = {
     },
   ],
   objectives: [{ id: 'm3-command', position: { x: CX, y: M3.objectiveY }, radius: 56, maxHp: 400 }],
-  // (07-d) Enemy soldiers ([D44]): you're vastly outnumbered, and they don't respawn.
+  // Enemy soldiers: you're vastly outnumbered, and they don't respawn.
   squads: [
     // Behind the first turret line.
     squad('m3-sq-line', M3.turretLineY - 110, [300, 520, 800, 1080, 1300], ['gunner', 'rifleman']),
@@ -274,12 +274,12 @@ export const MISSION_03: MapDef = {
         ],
       },
     },
-    // Holding the Forward Post (they retake it, [D45]).
+    // Holding the Forward Post (they retake it).
     {
       ...squad('m3-sq-post', M3.captureY - 110, [520, 680, 800, 920, 1080], ['gunner', 'rifleman']),
       capturePointId: 'cp-forward',
     },
-    // (PHASE12-d) The road: two gun trucks driving an oval, half a lap apart ([D75]).
+    // The road: two gun trucks driving an oval, half a lap apart.
     truckPatrol('m3-sq-road-a', 0),
     truckPatrol('m3-sq-road-b', 2),
     // Along the canal.
@@ -306,7 +306,7 @@ export const MISSION_03: MapDef = {
 };
 
 /**
- * (07-d) A guard squad in a row at `y`, facing down the map (toward us), roles cycling through
+ * A guard squad in a row at `y`, facing down the map (toward us), roles cycling through
  * `roles`. Falls back further up the map.
  */
 function squad(id: string, y: number, xs: number[], roles: RoleId[]): SquadDef {

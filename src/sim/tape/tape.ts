@@ -1,5 +1,5 @@
 /**
- * (PHASE19) The battle tape: what actually played, as frames of the whole world (every unit,
+ * The battle tape: what actually played, as frames of the whole world (every unit,
  * human and AI, plus doors, objectives, captures and what happened). It is the truth for
  * playback: rewinding, fast-forwarding and the after-action replay read it instead of
  * re-simulating, so they always show exactly what happened.

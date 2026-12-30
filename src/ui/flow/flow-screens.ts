@@ -1,5 +1,5 @@
 /**
- * Game-flow DOM overlays (PHASE04): title, mission complete, the death-beat caption, the
+ * Game-flow DOM overlays: title, mission complete, the death-beat caption, the
  * "Preparing…" spinner, the "History shifted" notice, plus dev-only widgets (dev bar, raw
  * timeline JSON panel). Placeholder look, same palette as the HUD and respawn screen. They know
  * nothing about the sim; app/main.ts wires them to the game controller.
@@ -10,7 +10,7 @@ import { formatBattleTime, type Tick } from '../../sim/core/time';
 import { el, injectStyle, setText } from '../dom';
 import { paintedPanelCss, tabletopBackground } from '../art-theme';
 
-/** (PHASE17) Saved runs shown before "Show all". */
+/** Saved runs shown before "Show all". */
 const LIBRARY_SHOWN = 3;
 
 const CSS = `
@@ -78,7 +78,7 @@ const CSS = `
   padding: 8px 16px; color: #ffe9a8; font: 700 16px system-ui, sans-serif; white-space: nowrap;
   box-shadow: 0 4px 16px rgba(0,0,0,.6); }
 .aoo-quick-hint[hidden] { display: none; }
-/* (07-b) Touch: a big tap target on the death beat. */
+/* Touch: a big tap target on the death beat. */
 .aoo-quick-hint.big:not(.docked) { bottom: 40%; padding: 18px 28px; font-size: 20px; }
 .aoo-quick-hint.docked { position: static; transform: none; z-index: auto; font-size: 13px; padding: 5px 10px;
   text-align: center; white-space: normal; box-shadow: none; }
@@ -116,30 +116,30 @@ export interface TitleProps {
   missionNameKey: string;
   onNew(): void;
   onContinue(): void;
-  /** (05-a) Mission picker: every playable mission (id + name key) and the switch action. */
+  /** Mission picker: every playable mission (id + name key) and the switch action. */
   missions?: readonly { id: string; nameKey: string }[];
   currentMissionId?: string;
   onPickMission?(id: string): void;
-  /** (06-c) Label of the start button when there's no save (default 'title.new'). */
+  /** Label of the start button when there's no save (default 'title.new'). */
   freshLabelKey?: 'title.new' | 'title.deploy';
-  /** (PHASE13-a) Opens the block editor ([D88]); a link at the bottom of the menu. */
+  /** Opens the block editor; a link at the bottom of the menu. */
   onOpenEditor?(): void;
-  /** (PHASE13-b) Starts a new generated mission from a random seed. */
+  /** Starts a new generated mission from a random seed. */
   onRandomMission?(): void;
-  /** (PHASE13-c) Opens the world map generator viewer. */
+  /** Opens the world map generator viewer. */
   onOpenWorld?(): void;
-  /** (PHASE17) The footer's Dev link: tools, including the arena ([D142]). */
+  /** The footer's Dev link: tools, including the arena. */
   onOpenDev?(): void;
-  /** (PHASE18) The footer's Text lab link: signposts, speech, chatter ([D147]). */
+  /** The footer's Text lab link: signposts, speech, chatter. */
   onOpenTextLab?(): void;
   /**
-   * (PHASE13-d) The random campaign ([D106]): the main button. The handmade missions move
+   * The random campaign: the main button. The handmade missions move
    * below it.
    */
   campaign?: { inProgress: boolean; onOpen(): void; onNew(): void };
 }
 
-/** (PHASE12-e) One row of the title screen's replay list ([D79]). */
+/** One row of the title screen's replay list. */
 export interface TitleLibraryItem {
   label: string;
   actions: { label: string; run(): void; primary?: boolean }[];
@@ -155,13 +155,13 @@ export class TitleScreen {
     this.s.root.classList.add('title');
   }
 
-  /** (PHASE12-e) The saved replays and missions in progress (empty hides the list). */
+  /** The saved replays and missions in progress (empty hides the list). */
   setLibrary(items: readonly TitleLibraryItem[]): void {
     this.libraryEl.replaceChildren();
     this.libraryEl.hidden = items.length === 0;
     if (items.length === 0) return;
     this.libraryEl.append(el('div', 'lib-title', str('library.title')));
-    // (PHASE17) The newest few; the rest behind "Show all".
+    // The newest few; the rest behind "Show all".
     const shown = this.libraryOpen ? items : items.slice(0, LIBRARY_SHOWN);
     for (const it of shown) {
       const row = el('div', 'lib-row');
@@ -198,7 +198,7 @@ export class TitleScreen {
     const cont = el('button', camp ? 'secondary' : '', str('title.continue'));
     cont.disabled = !p.canContinue;
     cont.onclick = () => p.onContinue();
-    // (06-c) No save: one click deploys (the empty respawn screen is skipped).
+    // No save: one click deploys (the empty respawn screen is skipped).
     const fresh = el(
       'button',
       p.canContinue || camp ? 'secondary' : '',
@@ -363,7 +363,7 @@ export class Caption {
 }
 
 /**
- * "Preparing…" spinner. (06-c) It fades in only after `delayMs` (a compositor animation, so it
+ * "Preparing…" spinner. It fades in only after `delayMs` (a compositor animation, so it
  * still appears while the main thread is busy): short work never flashes it.
  */
 export class Busy {
@@ -394,14 +394,14 @@ export class Busy {
 }
 
 /**
- * (06-c) "R / Space: redeploy at Road (0:04)" on the death beat (bottom centre) and the respawn
+ * "R / Space: redeploy at Road (0:04)" on the death beat (bottom centre) and the respawn
  * screen (docked into a host element there, e.g. under the Deploy button, so it covers nothing).
  */
 export class QuickRedeployHint {
   private readonly root = el('div', 'aoo-quick-hint');
   private host: HTMLElement | null = null;
 
-  /** (07-b) Tapping/clicking the hint redeploys (set by the app). */
+  /** Tapping/clicking the hint redeploys (set by the app). */
   onTap: (() => void) | null = null;
 
   constructor(private readonly parent: HTMLElement) {
@@ -412,7 +412,7 @@ export class QuickRedeployHint {
     parent.append(this.root);
   }
 
-  /** (07-b) Big tap target (touch controls). */
+  /** Big tap target (touch controls). */
   setBig(on: boolean): void {
     this.root.classList.toggle('big', on);
   }
@@ -447,7 +447,7 @@ export class QuickRedeployHint {
   }
 }
 
-/** (06-c) Length of screen transitions / caption pop-ins (CSS variable on the document). */
+/** Length of screen transitions / caption pop-ins (CSS variable on the document). */
 export function setTransitionMs(ms: number): void {
   document.documentElement.style.setProperty('--aoo-transition', `${Math.max(0, ms)}ms`);
 }

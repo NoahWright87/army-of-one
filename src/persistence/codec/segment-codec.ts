@@ -126,7 +126,7 @@ export function decodeSegment(encoded: string): RecordingSegment {
     enc.r !== 'death' &&
     enc.r !== 'missionComplete' &&
     enc.r !== 'suspended' &&
-    enc.r !== 'stepOut' // (PHASE24, [D181])
+    enc.r !== 'stepOut'
   ) {
     throw new Error('segment codec: bad end reason');
   }

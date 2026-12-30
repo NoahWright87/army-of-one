@@ -28,22 +28,22 @@ export type BarkCategory =
   | 'echoSpawn'
   | 'ghostShot'
   | 'corpseShot'
-  // (PHASE21) What the AI is thinking, out loud ([D161]).
+  // What the AI is thinking, out loud.
   | 'whoa'
   | 'uneasy'
   | 'contact'
   | 'alarm'
   | 'standDown'
-  // (PHASE21) More chatter: friends hit, rockets and mines, cover going.
+  // More chatter: friends hit, rockets and mines, cover going.
   | 'allyHit'
   | 'rocketWarn'
   | 'mineBoom'
-  // ([D272]) Armour has arrived.
+  // Armour has arrived.
   | 'tanks'
   | 'coverBlown'
-  // ([D294]) One of ours sees an alarm flare go up.
+  // One of ours sees an alarm flare go up.
   | 'flare'
-  // ([D235]) Changing magazines: run dry, or topping up.
+  // Changing magazines: run dry, or topping up.
   | 'reloadEmpty'
   | 'reload';
 
@@ -59,7 +59,7 @@ interface CategoryRule {
   /** Said even if this soldier spoke a moment ago (the end of a fight). */
   anySpeaker?: boolean;
   /**
-   * ([D235]) For the player's own soldier: its own chance and cooldown, in a fight too, whoever
+   * For the player's own soldier: its own chance and cooldown, in a fight too, whoever
    * else is talking (it still won't talk over itself).
    */
   own?: { chance: number; cooldownMs: number };
@@ -79,7 +79,7 @@ export const CATEGORY_RULES: Record<BarkCategory, CategoryRule> = {
   echoSpawn: { calmOnly: true, chance: 0.2 },
   ghostShot: { chance: 0.25, cooldownMs: 8000 },
   corpseShot: { chance: 0.5, cooldownMs: 8000 },
-  // (PHASE21) Showing what a soldier notices must get through, even mid-fight, but not as a wall.
+  // Showing what a soldier notices must get through, even mid-fight, but not as a wall.
   whoa: { info: true, cooldownMs: 600 },
   uneasy: { info: true, cooldownMs: 1200 },
   contact: { info: true, cooldownMs: 350 },
@@ -91,7 +91,7 @@ export const CATEGORY_RULES: Record<BarkCategory, CategoryRule> = {
   flare: { info: true, cooldownMs: 0, anySpeaker: true },
   mineBoom: { chance: 0.8, cooldownMs: 2500 },
   coverBlown: { chance: 0.5, cooldownMs: 4000 },
-  // ([D235]) The player's own soldier nearly always says it; the rest now and then.
+  // The player's own soldier nearly always says it; the rest now and then.
   reloadEmpty: { chance: 0.3, cooldownMs: 5000, own: { chance: 0.95, cooldownMs: 1500 } },
   reload: { chance: 0.15, cooldownMs: 5000, own: { chance: 0.9, cooldownMs: 1500 } },
 };
@@ -137,7 +137,7 @@ export class BarkDirector {
   /** Recent fighting (ms + where) for hot / calm. */
   private readonly fighting: { atMs: number; x: number; y: number }[] = [];
   private readonly queued: { dueMs: number; req: BarkRequest }[] = [];
-  /** (PHASE21) Each soldier's alert level at the last step, to speak when it changes. */
+  /** Each soldier's alert level at the last step, to speak when it changes. */
   private readonly alerts = new Map<string, number>();
 
   constructor(
@@ -336,7 +336,7 @@ export class BarkDirector {
   }
 
   /**
-   * (PHASE21) Soldiers say what they've noticed when their alert level rises ("?", "!", an
+   * Soldiers say what they've noticed when their alert level rises ("?", "!", an
    * alarm) and, a while after a false alarm, that it was nothing.
    */
   private alertChanges(f: BarkFrame, want: (c: BarkCategory, s: string) => void): void {

@@ -1,5 +1,5 @@
 /**
- * (PHASE19) The respawn controls over the battlefield. The battle scene is in respawn mode
+ * The respawn controls over the battlefield. The battle scene is in respawn mode
  * (`TimeControls`): it plays the tape on a smooth clock; this DOM layer adds:
  * - the money at the shown time, big at the top;
  * - a timeline: spawn options as lettered chevrons stacked above it (A, B, C… = Alpha, Bravo,
@@ -694,7 +694,7 @@ export class InWorldRespawn {
     };
     const blockOf = (id: RoleId): StringKey | null => {
       if (roleLocked(this.props, id)) return 'role.card.locked';
-      const here = roleCantArrive(this.props, o, id); // (PHASE25) [D212]
+      const here = roleCantArrive(this.props, o, id);
       if (here) return here;
       const m = money.get(id);
       return m && !m.affordable ? 'role.card.tooPricey' : null;

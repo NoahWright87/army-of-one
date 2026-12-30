@@ -1,5 +1,5 @@
 /**
- * [D258] What makes Mission Command (and any HQ area) feel lived in, drawn over the area's battle
+ * What makes Mission Command (and any HQ area) feel lived in, drawn over the area's battle
  * scene: NPC chatter as you walk past, the armory's troopers showing your classes, your army flag
  * on every pole, and the orders board saying where the truck goes. Looks only: nothing here
  * touches the sim.
@@ -33,7 +33,7 @@ export class HqLife {
   constructor(
     private readonly map: MapDef,
     loadouts: LoadoutSet,
-    /** [D260] Signposts by the road exits and what they say ("Records 🔽"). */
+    /** Signposts by the road exits and what they say ("Records 🔽"). */
     private readonly exitSigns: readonly { x: number; y: number; text: string }[] = [],
   ) {
     this.loadouts = loadouts;

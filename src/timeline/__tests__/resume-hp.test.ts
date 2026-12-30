@@ -1,4 +1,4 @@
-/** (PHASE12-d) Resume HP ([D76]): an O remembers how hurt the soldier is; too hurt = not offered. */
+/** Resume HP: an O remembers how hurt the soldier is; too hurt = not offered. */
 import { describe, expect, it } from 'vitest';
 import { MISSION_03 } from '../../content/maps/mission-03';
 import type { LaneTruth } from '../../contracts/mission';

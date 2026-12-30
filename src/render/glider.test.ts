@@ -1,4 +1,4 @@
-/** ([D271]) Gliders swoop in, slide to a stop and stay on the battlefield. */
+/** Gliders swoop in, slide to a stop and stay on the battlefield. */
 import { describe, expect, it } from 'vitest';
 import { MISSION_PEGASUS as MAP } from '../content/maps/pegasus';
 import type { SoldierRecord } from '../contracts/mission';

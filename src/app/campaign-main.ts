@@ -1,5 +1,5 @@
 /**
- * (PHASE13-d, PHASE14) `?scene=campaign`: the campaign map ([D106], [D122]). No Phaser. Starts a
+ * `?scene=campaign`: the campaign map. No Phaser. Starts a
  * campaign if there's none (a random seed); Attack makes a level the active one and opens its
  * battle (`from=campaign`); while it's active, Resume is the only way in. Winning it brings you
  * back here with the level taken and its money and survivors carried over (app/main.ts).

@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D198]) A deployed Machine Gunner and a prone Sniper cover a fixed arc; aiming past
+ * A deployed Machine Gunner and a prone Sniper cover a fixed arc; aiming past
  * it turns the mount slowly, and it keeps firing meanwhile.
  */
 import { describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ function setUp(roleId: 'gunner' | 'sniper') {
   return { w, id };
 }
 
-describe('set-up gun arcs ([D198])', () => {
+describe('set-up gun arcs', () => {
   it('a deployed MG fires anywhere in its arc at once', () => {
     const { w, id } = setUp('gunner');
     expect(getSoldier(w, id)!.settled).toBe('deployed');

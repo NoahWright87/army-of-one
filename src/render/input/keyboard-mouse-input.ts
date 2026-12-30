@@ -7,7 +7,7 @@ import type { InputSource } from './input-source';
 
 /**
  * Keyboard + mouse: WASD/arrows move, mouse aims, LMB/Space fire (hold for auto), E interact,
- * Shift sprint (07-e). ([D261]) Hold G (frag) or T (Molotov) to see where it lands, release to
+ * Shift sprint. Hold G (frag) or T (Molotov) to see where it lands, release to
  * throw, right-click to call it off.
  * Presses shorter than a tick are latched so they still register once.
  */
@@ -111,7 +111,7 @@ export class KeyboardMouseInput implements InputSource {
     return {
       move,
       aim: aimAngle(soldierPos, pointer),
-      // (07-c) The Grenadier throws to the cursor ([D37]).
+      // The Grenadier throws to the cursor.
       aimDistance: Math.hypot(pointer.x - soldierPos.x, pointer.y - soldierPos.y),
       fire: held || tapped,
       // Interact is edge-triggered in the sim: true on exactly one tick per press.

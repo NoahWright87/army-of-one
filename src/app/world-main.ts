@@ -1,5 +1,5 @@
 /**
- * (PHASE13-c) `?scene=world`: the world map generator viewer. No Phaser. `&seed=N` picks the
+ * `?scene=world`: the world map generator viewer. No Phaser. `&seed=N` picks the
  * world; Regenerate rolls a new seed (kept in the URL so a reload shows the same world).
  * Playtest opens `?mission=world-<seed>-<level>-<budget>` in the real game.
  */

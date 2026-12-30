@@ -1,11 +1,11 @@
 /**
- * What a soldier sees ([D219], [D220]). Pure: shared by the enemy AI (one target at a time) and
+ * What a soldier sees. Pure: shared by the enemy AI (one target at a time) and
  * the player's fog of war (a fan of rays that is drawn and looked things up in).
  *
  * Everyone looks along a cone. In the middle of it (`coneDegrees`), out to the sight range, they
  * see clearly. Out to `edgeConeDegrees` and `edgeReach` × the range they see dimly: the corner of
  * the eye, and things far off. All round, they notice what is within `nearRadius`. Walls, closed
- * gates and wrecks block sight; partial cover cuts what's left of it ([D33]); bushes, smoke, mist,
+ * gates and wrecks block sight; partial cover cuts what's left of it; bushes, smoke, mist,
  * fog, rain and snow shorten it.
  */
 import { gunStats, isGun, shellStats } from '../../content/gun-stats';
@@ -89,7 +89,7 @@ export interface SightScene {
   smoke: readonly SmokeView[] | undefined;
   sight: SightSettings;
   tick: number;
-  /** (PHASE26) What burns: it lights fog and rain, and burnt bush blocks nothing. */
+  /** What burns: it lights fog and rain, and burnt bush blocks nothing. */
   fire: FireScape | undefined;
   /** Changes when `solids` or `cover` do. */
   key: string;
@@ -180,7 +180,7 @@ export interface SightFan {
   near: Float32Array;
 }
 
-/** Rays look this far past the edge range for things seen from further off (a tank, [D197]). */
+/** Rays look this far past the edge range for things seen from further off (a tank). */
 const FAR = 1.6;
 /** How much of a wall's face shows where a ray meets it (world units). */
 const FACE = 34;
@@ -239,7 +239,7 @@ export function castSight(scene: SightScene, eye: Eye, stepDegrees: number): Sig
       solid = T0;
       face = T1 - T0;
     }
-    // Each piece of cover cuts the rest of the sight past it by its value ([D33]).
+    // Each piece of cover cuts the rest of the sight past it by its value.
     crossed.length = 0;
     for (const c of cover) {
       if (slab(eye, dir, c.rect) && T0 < solid) crossed.push({ at: T0, stops: c.bullet });

@@ -1,10 +1,10 @@
 /**
- * World snapshots ([E4]): plain-data, structured-clone-able copies of `world.state` plus the echo
+ * World snapshots: plain-data, structured-clone-able copies of `world.state` plus the echo
  * controller state, taken every `tuning.attempt.snapshotIntervalTicks`. They're in-memory caches,
- * never persisted: any state can be rebuilt by re-simulating from tick 0 ([E2]).
+ * never persisted: any state can be rebuilt by re-simulating from tick 0.
  *
- * Validity: the latest attempt is the truth ([D2]), but only for the battle time it simulated
- * ([D3]). So when an attempt (or resolve pass) commits its window [fromTick, toTick]:
+ * Validity: the latest attempt is the truth, but only for the battle time it simulated
+ *. So when an attempt (or resolve pass) commits its window [fromTick, toTick]:
  * - its own snapshots inside the window become valid;
  * - snapshots from other (earlier) attempts at ticks >= fromTick are stale (the new live soldier, or the
  *   changed world, may have altered everything from there on) and are dropped.
@@ -32,7 +32,7 @@ export interface SnapshotWindow {
 }
 
 /**
- * (05-b) Snapshot thinning for old battle time: committed snapshots more than `denseWindowTicks`
+ * Snapshot thinning for old battle time: committed snapshots more than `denseWindowTicks`
  * behind the newest one are kept only at multiples of `sparseEveryTicks` (and tick 0). Memory
  * goes down a lot for big armies; the price is a longer fast-forward when deploying deep into
  * old battle time. Outcomes never change: any snapshot reproduces the same history.

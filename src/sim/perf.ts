@@ -1,5 +1,5 @@
 /**
- * PHASE05-b performance switches. Every switch selects between a straightforward reference
+ * Performance switches. Every switch selects between a straightforward reference
  * implementation and a faster one that must produce **bit-identical** results; they exist so
  * tests can run the same scenario both ways and compare world hashes tick for tick, and so the
  * bench can report before/after numbers from one build (`npm run bench -- --naive`).
@@ -17,7 +17,7 @@ export interface SimPerfFlags {
   turretBlockerCache: boolean;
   /** Id → soldier lookups (echo controller, observations) use a map instead of a linear scan. */
   soldierIndex: boolean;
-  /** Rays, blasts and 'what cover am I at' only look at walls and cover near them ([D254]). */
+  /** Rays, blasts and 'what cover am I at' only look at walls and cover near them. */
   rectGrid: boolean;
 }
 

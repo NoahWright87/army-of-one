@@ -1,5 +1,5 @@
 /**
- * (07-c) Cover ([D32]–[D35]): partial cover stops a share of bullets with replay-stable rolls,
+ * Cover: partial cover stops a share of bullets with replay-stable rolls,
  * shooters fire over cover they stand next to, cover cuts turret sight, moving spreads shots.
  */
 import { describe, expect, it } from 'vitest';
@@ -74,7 +74,7 @@ describe('cover rolls', () => {
   });
 });
 
-describe('sight past cover ([D33])', () => {
+describe('sight past cover', () => {
   const T = DEFAULT_TUNING;
   it('remaining sight past cover is multiplied by (1 − cover)', () => {
     const w = world(arena({ cover: [wallOfCover(0.5)] }));
@@ -105,7 +105,7 @@ describe('sight past cover ([D33])', () => {
   });
 });
 
-describe('cover arcs ([D34])', () => {
+describe('cover arcs', () => {
   it('points at nearby cover, darker for better cover, nothing far away', () => {
     const arcs = coverArcs(
       { x: 100, y: 100 },

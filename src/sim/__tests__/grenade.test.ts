@@ -1,6 +1,6 @@
 /**
- * (07-c) Grenadier and frag grenades ([D36], [D37]): fire throws at once, then reloads
- * (PHASE18, [D159]); bounces off walls, rolls to a stop, blast + fragments hurt everyone (own soldiers too),
+ * Grenadier and frag grenades: fire throws at once, then reloads
+ *; bounces off walls, rolls to a stop, blast + fragments hurt everyone (own soldiers too),
  * cover stops airborne grenades by its `lobbed` share, and echoes replay throws exactly.
  */
 import { describe, expect, it } from 'vitest';

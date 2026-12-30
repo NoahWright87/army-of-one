@@ -13,7 +13,7 @@ function see(w: World, model: FogModel, liveId: string) {
   return (id: string) => model.seen.get(id) ?? null;
 }
 
-describe('the fog of war ([D219])', () => {
+describe('the fog of war', () => {
   it('shows enemies in front, dimly at the side, and none behind you or a wall', () => {
     const walls = [{ x: 600, y: 380, w: 20, h: 60 }];
     const w = world(arena({ walls }));
@@ -57,7 +57,7 @@ describe('the fog of war ([D219])', () => {
     expect(model.roofs).toEqual(['unseen']);
   });
 
-  it('looks into a building through its door, not through its walls ([D253])', () => {
+  it('looks into a building through its door, not through its walls', () => {
     // A room with a door in its west wall.
     const w = world(
       arena({
@@ -88,7 +88,7 @@ describe('the fog of war ([D219])', () => {
     expect(model.allyFans()).toHaveLength(30);
   });
 
-  it('tells ground only smoke hides from ground behind a wall ([D242])', () => {
+  it('tells ground only smoke hides from ground behind a wall', () => {
     const walls = [{ x: 600, y: 300, w: 20, h: 100 }];
     const w = world(arena({ walls }));
     const me = soldierAt(w, { x: 400, y: 500 }, { facing: EAST });

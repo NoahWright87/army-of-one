@@ -122,7 +122,7 @@ ${ROLE_CARD_CSS}
 .flash.fl-alive { fill: #8ff0ad; }
 @keyframes rs-flash { 0% { opacity: .65; } 100% { opacity: 0; } }
 
-/* (06-b) Revealed map panel ([D29]). Wide maps sit above the spawn list; tall maps (a vertical
+/* Revealed map panel. Wide maps sit above the spawn list; tall maps (a vertical
    strip, forward = up) get their own column, sized from the height by map-panel.ts. */
 .rs-map { background: rgba(16,20,24,.94); border: 1px solid #39424c; border-radius: 6px; min-width: 0;
   min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -200,7 +200,7 @@ ${ROLE_CARD_CSS}
 .aoo-respawn .rs-money .mn-sel text { fill: #fff; font: 700 12px system-ui, sans-serif; paint-order: stroke; stroke: #141b22; stroke-width: 3px; }
 .aoo-respawn .rs-money .guide { stroke: #fff; stroke-opacity: .35; stroke-dasharray: 4 3; }
 
-/* (PHASE12-c) Layout: the timeline and a full-height map side by side, the role button and
+/* Layout: the timeline and a full-height map side by side, the role button and
    DEPLOY in a bar under your thumb. */
 .rs-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas: "tl" "bar"; gap: 8px; }
@@ -270,7 +270,7 @@ ${ROLE_CARD_CSS}
 .hp-bg { fill: #2a3138; }
 .hp.hp-ok { fill: #5ee38a; } .hp.hp-low { fill: #ffae42; } .hp.hp-crit { fill: #ff4d5e; }
 .end.weak .g-o { stroke: #3f7a52; filter: none; opacity: .7; }
-/* (PHASE12-d) Grouped timeline: branches from each spawn point down to its soldiers. */
+/* Grouped timeline: branches from each spawn point down to its soldiers. */
 .branch { stroke: #2f6f86; stroke-width: 2; fill: none; opacity: .8; }
 .branch.compact { opacity: .45; stroke-width: 1; }
 .row.compact .row-bg { fill: transparent; }

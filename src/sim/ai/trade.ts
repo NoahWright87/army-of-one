@@ -1,5 +1,5 @@
 /**
- * ([D303]) Where is the fight a good trade? For a place to stand: how long it takes to put a foe down
+ * Where is the fight a good trade? For a place to stand: how long it takes to put a foe down
  * from there, against what every foe it knows of does to it meanwhile and on the way there. By the
  * game's own rules for cover, so right up against a window or a slit, round the side of a wall, or
  * while a gun is reloading all come out as good places without being named.
@@ -54,7 +54,7 @@ export function damageRate(
   if (!gun) return 0;
   const g = gunStats(world.tuning, gun, s.roleId);
   const d = distance(from, to);
-  // ([D300]) A fixed heavy machine gun reaches further.
+  // A fixed heavy machine gun reaches further.
   const range = g.range * (gun === 'mg' && s.heavyGuns ? world.tuning.heavyGuns.mg.range : 1);
   if (d > range) return 0;
   const each = g.damage * (gun === 'shotgun' ? world.tuning.shotgun.pellets : 1);

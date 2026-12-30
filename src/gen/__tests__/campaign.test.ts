@@ -90,7 +90,7 @@ describe('campaign map', () => {
   });
 });
 
-describe('one level at a time ([D122])', () => {
+describe('one level at a time', () => {
   /** A campaign with at least two levels to choose from. */
   function twoChoices(): CampaignState {
     let c = newCampaign(11);
@@ -127,7 +127,7 @@ describe('one level at a time ([D122])', () => {
   });
 });
 
-describe('carry-over ([D117], [D118], [D120])', () => {
+describe('carry-over', () => {
   it('money, reserves, battle time and the result carry over', () => {
     let c = newCampaign(11);
     expect(c.money).toBe(DEFAULT_TUNING.economy.startMoney);
@@ -154,7 +154,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     expect(c.reserves).toEqual({ infantry: 2, tank: 1 });
   });
 
-  it('every class and vehicle is open; tech points add up but buy nothing ([D230])', () => {
+  it('every class and vehicle is open; tech points add up but buy nothing', () => {
     let c = newCampaign(11);
     expect(openRoles(c)).toEqual(rosterOf(defaultLoadouts()));
     const lv = attackable(world, c)[0]!;
@@ -165,7 +165,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     expect(openRoles(c)).toEqual(rosterOf(defaultLoadouts()));
   });
 
-  it('loadouts are fixed once, and every level is played with them ([D232])', () => {
+  it('loadouts are fixed once, and every level is played with them', () => {
     const mine = defaultLoadouts();
     mine.infantry = { ...mine.infantry, weapon: 'smg', armor: 'heavy', gear: ['boots'] };
     let c = newCampaign(11);
@@ -180,7 +180,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     expect(back.loadouts).toEqual(kitsOf(mine));
   });
 
-  it('a campaign saved before loadouts carries on: roles become classes ([D227])', () => {
+  it('a campaign saved before loadouts carries on: roles become classes', () => {
     const c = start(newCampaign(11), attackable(world, newCampaign(11))[0]!);
     const old = JSON.parse(JSON.stringify(c)) as Record<string, unknown>;
     const reserves = { rifleman: 1, grenadier: 2, gunner: 1, engineer: 1, shotgun: 1, tank: 1 };
@@ -191,7 +191,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
     expect(back.active!.reserves).toEqual(now);
     expect(back.active!.roles).toEqual(rosterOf(defaultLoadouts()));
     expect(loadoutsOpen(back)).toBe(false);
-    // Saved with classes but plain vehicles ([D239]): the vehicles as they come.
+    // Saved with classes but plain vehicles: the vehicles as they come.
     const plain = rosterOf(defaultLoadouts()).map((id) =>
       /truck|tank|sidecar/.test(id) ? id.slice(4).split('/')[0] : id,
     );
@@ -213,7 +213,7 @@ describe('carry-over ([D117], [D118], [D120])', () => {
   });
 });
 
-describe('level tags ([D121])', () => {
+describe('level tags', () => {
   const tags = levelTags(world);
 
   it('are deterministic', () => {
@@ -242,7 +242,7 @@ describe('level tags ([D121])', () => {
   });
 });
 
-describe('enemy funds ([D119])', () => {
+describe('enemy funds', () => {
   it('grow with battle time from each level’s own budget to full, × Elite', () => {
     const c0 = newCampaign(11);
     const tags = levelTags(world);
@@ -285,7 +285,7 @@ describe('saving', () => {
   });
 });
 
-describe('difficulty (PHASE16, [D134])', () => {
+describe('difficulty', () => {
   it('scales enemy budgets and starting money, and is fixed once a level is attacked', () => {
     const normal = newCampaign(11);
     const easy = withDifficulty(normal, 'easy');
@@ -299,14 +299,14 @@ describe('difficulty (PHASE16, [D134])', () => {
     const started = start(easy, attackable(world, easy)[0]!);
     expect(difficultyOpen(started)).toBe(false);
     expect(withDifficulty(started, 'hard')).toBe(started);
-    // Saved before PHASE16 (no difficulty): Normal.
+    // Saved before difficulty existed: Normal.
     const old = JSON.parse(JSON.stringify(normal));
     delete old.difficulty;
     expect(parseCampaign(old)?.difficulty).toBe('normal');
   });
 });
 
-describe('(PHASE23) block sets ([D177])', () => {
+describe('block sets', () => {
   const mine = [
     { ...newBlock('my-hq', 'HQ'), role: 'hq' as const },
     { ...newBlock('my-start', 'Start'), role: 'start' as const },

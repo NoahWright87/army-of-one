@@ -1,5 +1,5 @@
 /**
- * (PHASE19) Through the real game flow (resolves, a rescue and a resume, enemies on): the tape is
+ * Through the real game flow (resolves, a rescue and a resume, enemies on): the tape is
  * what played, the replay ends in the win, and a fresh re-simulation agrees with the tape.
  */
 import { describe, expect, it } from 'vitest';

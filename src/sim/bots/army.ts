@@ -1,6 +1,6 @@
 /**
  * Builds a mission's worth of bot lives the way a player would: one attempt per life, chained,
- * each deployed through the attempt runner at its spawn point's next [D7] entry slot, starting
+ * each deployed through the attempt runner at its spawn point's next entry slot, starting
  * from the nearest valid snapshot before its 5 s lead-in, with every earlier life replaying as
  * an echo. So the truth is real: earlier bots die (or are rescued) because the world says so.
  *
@@ -37,7 +37,7 @@ export interface ArmyParams {
   lifeSeconds?: [number, number];
   /** Shared snapshot cache (default: a fresh store). */
   snapshots?: SnapshotStore;
-  /** (PHASE19) Battle tape to stitch every life onto. */
+  /** Battle tape to stitch every life onto. */
   tape?: Tape;
 }
 
@@ -102,7 +102,7 @@ export class ArmyBuilder {
     });
     const n = this.entryCounts.get(point.id) ?? 0;
     this.entryCounts.set(point.id, n + 1);
-    const entryTick = n * secondsToTicks(tuning.spawn.intervalSeconds); // [D7]
+    const entryTick = n * secondsToTicks(tuning.spawn.intervalSeconds);
     const soldierId = nextSoldierId(this.records);
 
     const snap = this.snapshots.nearestValidSnapshot(

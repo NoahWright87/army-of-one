@@ -1,5 +1,5 @@
 /**
- * (PHASE21) The view shows how worked up an AI soldier is (1 uneasy, 2 contact, 3 alarm), so the
+ * The view shows how worked up an AI soldier is (1 uneasy, 2 contact, 3 alarm), so the
  * renderer can put a "?" or "!" over its head and the chatter can say what it noticed.
  */
 import { describe, expect, it } from 'vitest';

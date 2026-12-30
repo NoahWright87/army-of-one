@@ -1,5 +1,5 @@
 /**
- * ([D240]) When a computer-driven soldier (the autopilot, or an AI soldier that carries some)
+ * When a computer-driven soldier (the autopilot, or an AI soldier that carries some)
  * throws the frag grenade or Molotov in its gear. The throw itself is the player's own input flag.
  */
 import type { SoldierState } from '../entities/soldier';

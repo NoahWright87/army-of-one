@@ -22,7 +22,7 @@ it('starts the road and AA lead-ins after capture', () => {
     observedInAttempt: 1,
   }));
   const options = deriveSpawnOptions(MISSION_05, [], [], rules, captures);
-  // (PHASE25) Truck and boat spawns carry their first ride's ticket.
+  // Truck and boat spawns carry their first ride's ticket.
   const ride = { spot: 0, ride: 0, rideTick: 320, seat: 0 };
   expect(options).toContainEqual({
     kind: 'new',
@@ -183,7 +183,7 @@ describe('applyObservation', () => {
     assertInvariants(a3.lanes);
   });
 
-  it('[D3] only simulated time changes; contradicted futures become unresolved', () => {
+  it('only simulated time changes; contradicted futures become unresolved', () => {
     const { s1, a1 } = rescueStory();
     // Attempt 2': S2 saves S1 at 300 but dies at 350, before S1's recorded death at 500.
     const s2 = soldier(2, 'west', seg(120, 350));
@@ -325,7 +325,7 @@ describe('applyObservation', () => {
 describe('deriveSpawnOptions', () => {
   const rules = { spawnIntervalTicks: 120, leadInTicks: 300 };
 
-  it('[D7] each spawn point has its own slot counter', () => {
+  it('each spawn point has its own slot counter', () => {
     const { s1, s2, a2 } = rescueStory();
     const opts = deriveSpawnOptions(TEST_RANGE, [s1, s2], a2.lanes, rules);
     expect(opts).toEqual([

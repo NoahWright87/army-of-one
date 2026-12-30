@@ -1,5 +1,5 @@
 /**
- * ([D268]) The briefing: a manila folder you leaf through before a historical mission, orders on
+ * The briefing: a manila folder you leaf through before a historical mission, orders on
  * the left, pictures on the right (stacked on an upright phone). The last page has DEPLOY. Any
  * page is one tap away on the folder's tabs, so a second visit takes two taps.
  */

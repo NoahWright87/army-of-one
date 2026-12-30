@@ -139,7 +139,7 @@ describe('generateLevel', () => {
     expect(id(lvl.cells.length - 1).some((b) => role(b) === 'start')).toBe(true);
   });
 
-  it('blocks that fit exactly match their neighbours tile for tile ([D101])', () => {
+  it('blocks that fit exactly match their neighbours tile for tile', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const lvl = generateLevel(OFFICIAL_BLOCKS, { ...opts, seed });
       const sides = lvl.cells.map((row) =>

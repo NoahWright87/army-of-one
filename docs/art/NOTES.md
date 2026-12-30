@@ -21,8 +21,7 @@ Added ally and enemy sculpts for the Scout, Engineer, Mortar, Medic and SMG troo
 the round base and generic fallen figure. The Medic wears a red cloth tab and carries a bag
 with an ivory dressing. Review the infantry in `?scene=gallery&infantry=1`.
 
-`docs/art/concepts/` holds painted sidecar motorcycle, plane and patrol boat variants
-for [D186]. The motorcycle and boat have 192×128 canvases and the plane has a 256×256 canvas for
+`docs/art/concepts/` holds painted sidecar motorcycle, plane and patrol boat variants. The motorcycle and boat have 192×128 canvases and the plane has a 256×256 canvas for
 wing clearance. All are transparent, face right and use the center pivot. The motorcycle and
 sidecar are drawn together as a single concept layer.
 
@@ -30,7 +29,7 @@ The required art check covers 59 miniature layers. Its seven existing warnings c
 antialiasing on the Machine Gunner, fallen figures and truck turret, and the Rifleman's faction
 silhouette.
 
-## 2026-11-18 — automatic terrain painting and transitions ([A128])
+## 2026-11-18 — automatic terrain painting and transitions
 
 Replaced the three flat-colour border bands with neighbour-aware masks that composite the actual
 textures. The 47 canonical fringe shapes cover cardinal/diagonal connections and inner/outer
@@ -65,8 +64,8 @@ completion retires effects, allowing all six impact frames to display.
 
 Running log for whoever draws the miniatures (Codex, a human, or both). Newest first. Record what you
 changed from the brief and why, warnings from `npm run check:art` you chose not to fix (with the
-reason), questions for the owner, and anything the integration phase
-([todos/PHASE16-miniatures.md](../../todos/PHASE16-miniatures.md)) must know (e.g. a figure that
+reason), questions for the owner, and anything whoever puts them in the
+game must know (e.g. a figure that
 needed a different `fitPx`).
 
 ## 2026-11-18 — faster explosion playback
@@ -75,7 +74,7 @@ Owner requested quicker bursts. Small explosions now play at 30 fps (~267 ms), l
 24 fps (~333 ms), retaining all eight frames and all three variations. Pooled-effect lifetimes
 are derived from those rates. No sheet or simulation changes.
 
-## 2026-11-17 — animated overhead explosion sheets ([A127])
+## 2026-11-17 — animated overhead explosion sheets
 
 Delivered `assets/effects/explosion_small.png` (1024×384, 128 px frames) and
 `explosion_large.png` (2048×768, 256 px frames). Each has three variation rows and eight frame
@@ -96,7 +95,7 @@ and the running gameplay-pool gallery at multiple animation phases.
 
 ## 2026-11-17 — tier 2 infantry and a slightly larger base
 
-Owner approved proceeding with the other soldiers ([A126]). Delivered all 12 tier-2 files:
+Owner approved proceeding with the other soldiers. Delivered all 12 tier-2 files:
 four square-base finishes plus ally/enemy Grenadier, Gunner, Shotgunner and Bazooka. Base
 scale increased from 0.55 to 0.70; figure scale remains 1.6.
 
@@ -152,13 +151,11 @@ fallen faction-contour warnings are unchanged.
 The 17 pilot files are now registered and used by the main renderer for Rifleman/Sniper/Shield,
 including enemies, echoes, static remnants and fallen figures. Other roles and vehicles keep
 their placeholders. This is an in-context preview, not approval of the full art set.
-See PHASE16 implementation notes for integration scope.
 
 ## 2026-11-17 — tier 1 pilot for owner review
 
 Delivered all 17 pilot PNGs. These are candidates for the style checkpoint, not owner-approved
-final art. No renderer or manifest changes; PHASE16 still owns integration. AQ59/AQ60 are now
-resolved in DECISIONS.md (A122/A123). The owner reiterated strict overhead projection.
+final art. No renderer or manifest changes. The owner reiterated strict overhead projection.
 
 - Generated painted-miniature masters, extracted layers, normalized canvas/pivots and downsampled.
   Standing figures show helmet crowns, shoulders and weapons, without faces, chests or boots.

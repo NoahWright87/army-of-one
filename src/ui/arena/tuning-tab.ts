@@ -1,5 +1,5 @@
 /**
- * (2026-12) The arena's Tuning tab: the tactics AI's numbers (the heat map's danger and
+ * The arena's Tuning tab: the tactics AI's numbers (the heat map's danger and
  * opportunity, cover and concealment, per-role auras, courage, spots, movement; distances in metres), changed by hand and applied to the
  * running fight at once, for one side or both. Changes live in `ArenaConfig.tune` (saved with
  * the setup, used by the headless batch too). Dev tool: keys shown as they are in `tuning.ts`.

@@ -1,11 +1,11 @@
 /**
- * (07-a) Camera director for the after-action replay ([D42]). Pure and unit-tested.
+ * Camera director for the after-action replay. Pure and unit-tested.
  *
  * Each frame it gets the points that matter (every alive soldier, plus recent key moments and,
  * near the end, the objective) and eases a camera (centre + zoom) toward a framing of all of
  * them. Easing is a critically damped spring (no overshoot, no jitter), with zoom eased in log
  * space. Zoom is clamped between "the whole map width" and "a few soldiers". Forward is up
- * ([D27]), so the framing leans a little upward.
+ *, so the framing leans a little upward.
  */
 import type { Vec2 } from '../sim/core/vec';
 

@@ -4,7 +4,7 @@ import { rayRectSpan } from './collision';
 import { RectGrid } from './rect-grid';
 import type { Rect } from './map';
 
-describe('RectGrid ([D254])', () => {
+describe('RectGrid', () => {
   const rng = createRng(5);
   const rand = (lo: number, hi: number) => lo + nextFloat(rng) * (hi - lo);
   const rects: Rect[] = Array.from({ length: 300 }, (_, i) =>

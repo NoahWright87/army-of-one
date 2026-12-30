@@ -57,7 +57,7 @@ const rec = (id: string, spawnPointId: string, spawnTick: number): SoldierRecord
   ],
 });
 
-describe('capture truth fold ([D2], [D3], [D9])', () => {
+describe('capture truth fold', () => {
   it('adds observed captures and reports the new point', () => {
     const r = applyCaptureObservation([], obs(1, 0, 3000, [neutral(2400), ours(2700)]));
     expect(r.captures.map((c) => [c.stage, c.tick, c.observedInAttempt])).toEqual([
@@ -77,7 +77,7 @@ describe('capture truth fold ([D2], [D3], [D9])', () => {
     expect(r.changes).toEqual([{ pointId: 'cp-forward', before: 2700, after: null }]);
   });
 
-  it('captures outside the window are kept ([D3]: only simulated time changes)', () => {
+  it('captures outside the window are kept (only simulated time changes)', () => {
     const truth = applyCaptureObservation(
       [],
       obs(1, 0, 3000, [neutral(2400), ours(2700)]),
@@ -119,7 +119,7 @@ describe('capture truth fold ([D2], [D3], [D9])', () => {
   });
 });
 
-describe('spawn options with forward points ([D7], [D8])', () => {
+describe('spawn options with forward points', () => {
   const truth: CaptureTruth[] = [{ ...ours(2700), observedInAttempt: 1 }];
 
   it('a forward point is offered only while ours, opening at its capture tick', () => {

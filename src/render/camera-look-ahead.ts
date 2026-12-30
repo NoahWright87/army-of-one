@@ -1,6 +1,6 @@
 /**
- * (06-a) Camera look-ahead: bias the camera toward what's ahead so you see the turrets before
- * they see you ([D27]: forward is up, [D28]). Pure; the battle scene adds the offset to the
+ * Camera look-ahead: bias the camera toward what's ahead so you see the turrets before
+ * they see you (forward is up). Pure; the battle scene adds the offset to the
  * follow target and the usual smoothing (`smoothFollow`) eases it in.
  *
  * Modes (setting `display.cameraLookAhead`):
@@ -60,7 +60,7 @@ export function capLookAhead(offset: Vec2, halfViewW: number, halfViewH: number,
   };
 }
 
-// ---- (PHASE18) Look reach and scope zoom ([D158]) -------------------------------------------
+// ---- Look reach and scope zoom -------------------------------------------
 
 export interface LookState {
   /** The weapon's range (world units). */
@@ -71,11 +71,11 @@ export interface LookState {
   /** Mounted / set up (Machine Gunner on cover, Sniper rifle up). */
   setUp: boolean;
   /**
-   * (PHASE20) Zoomed in only while steady: prone, braced or deployed ([D160]). Absent: it zooms
+   * Zoomed in only while steady: prone, braced or deployed. Absent: it zooms
    * (so older callers keep working); the battle always says.
    */
   scope?: boolean;
-  /** (PHASE20) Braced on cover: the direction across it; the camera leans that way ([D160]). */
+  /** Braced on cover: the direction across it; the camera leans that way. */
   braceAim?: number;
   /** Aim direction (radians) and how far out the cursor is (absent: touch / auto-aim). */
   aim: number;
@@ -118,7 +118,7 @@ export function lookView(s: LookState): { offset: Vec2; zoom: number; reach: num
   const half = (c * s.viewW + sn * s.viewH) / 2 / zoom;
   const pan = Math.min(out * Math.max(0, reach - half), half * s.look.maxPan);
   const offset = { x: Math.cos(s.aim) * pan, y: Math.sin(s.aim) * pan };
-  // (PHASE20) Braced: lean toward the cover's far side, the way you'd be shooting ([D160]).
+  // Braced: lean toward the cover's far side, the way you'd be shooting.
   if (s.braceAim !== undefined) {
     const lean = CAMERA.braceShift * Math.max(0, Math.cos(s.aim - s.braceAim));
     offset.x += Math.cos(s.braceAim) * lean;

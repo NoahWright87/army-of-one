@@ -1,4 +1,4 @@
-/** PHASE06-c render-side perf helpers: same results as before, without the allocations. */
+/** render-side perf helpers: same results as before, without the allocations. */
 import { describe, expect, it } from 'vitest';
 import type { SoldierView } from '../sim/view';
 import { indexById, nearById } from './interp';

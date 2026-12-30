@@ -1,5 +1,5 @@
 /**
- * (PHASE14) How a won campaign level went ([D117], [D118], [D124]), from its final truth: the
+ * How a won campaign level went, from its final truth: the
  * money at the win, what was earned and spent, who spawned, who died, which reserves were used
  * and who survived (they become reserves). Pure.
  */

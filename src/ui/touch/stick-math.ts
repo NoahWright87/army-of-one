@@ -1,4 +1,4 @@
-/** (07-b) Pure virtual-stick math (unit-tested). */
+/** Pure virtual-stick math (unit-tested). */
 import type { Vec2 } from '../../sim/core/vec';
 
 export interface StickConfig {
@@ -22,7 +22,7 @@ export function stickVector(origin: Vec2, thumb: Vec2, cfg: StickConfig): Vec2 {
   return { x: (dx / d) * mag, y: (dy / d) * mag };
 }
 
-/** (PHASE17) The thumb is out at (or past) the sprint ring, `ring` px from the origin ([D144]). */
+/** The thumb is out at (or past) the sprint ring, `ring` px from the origin. */
 export function sprintRingReached(origin: Vec2, thumb: Vec2, ring: number): boolean {
   return Math.hypot(thumb.x - origin.x, thumb.y - origin.y) >= ring * 0.92;
 }
@@ -36,7 +36,7 @@ export function knobOffset(origin: Vec2, thumb: Vec2, radius: number): Vec2 {
   return { x: (dx / d) * radius, y: (dy / d) * radius };
 }
 
-/** (07-b) Touch-first device? Coarse primary pointer, or touch without any fine pointer. */
+/** Touch-first device? Coarse primary pointer, or touch without any fine pointer. */
 export function looksLikeTouch(env: {
   coarse: boolean;
   fine: boolean;

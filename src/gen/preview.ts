@@ -1,9 +1,9 @@
 /**
- * (PHASE13-a) Turns one block into a playable `MapDef`: the editor's Play button.
+ * Turns one block into a playable `MapDef`: the editor's Play button.
  *
  * The block sits above a short grass staging strip with the player's spawns. Its first
  * objective slot becomes the flag objective (capture it to win); without one, the flag goes at
- * the top centre. (PHASE13-b) `budget` spends the block's budget like a generated level would;
+ * the top centre. `budget` spends the block's budget like a generated level would;
  * leave it out to spawn everything. Pure TS.
  */
 import { BLOCK_CELLS } from '../content/ground';
@@ -20,7 +20,7 @@ export interface PreviewOptions {
   /** Map id (and save slot) to use. */
   id: string;
   nameKey: string;
-  /** Enemy budget ([D85]); null or missing = everything spawns. */
+  /** Enemy budget; null or missing = everything spawns. */
   budget?: number | null;
   /** Seed for the order within a priority. */
   seed?: number;
@@ -34,7 +34,7 @@ export function blockToPreviewMap(block: BlockDef, opts: PreviewOptions): MapDef
     slot && 'at' in slot
       ? { x: slot.at[0] * cs, y: slot.at[1] * cs }
       : { x: ((block.ground[0]?.length ?? BLOCK_CELLS) * cs) / 2, y: 1.5 * cs };
-  // (PHASE22) A big block plays as its slots side by side (one prefix: links hold).
+  // A big block plays as its slots side by side (one prefix: links hold).
   const slices = sliceBlock(block);
   return assembleMap({
     id: opts.id,
@@ -45,7 +45,7 @@ export function blockToPreviewMap(block: BlockDef, opts: PreviewOptions): MapDef
       row.map((slice, c) => ({ block: slice, col: c, row: r, spawned, prefix: '' })),
     ),
     objective,
-    // (PHASE23) You deploy at the block's entrances ([D171]).
+    // You deploy at the block's entrances.
     entrances: block.items.flatMap((it) =>
       it.kind === 'entrance'
         ? [

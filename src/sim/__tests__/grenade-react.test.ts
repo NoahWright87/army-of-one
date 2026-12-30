@@ -54,7 +54,7 @@ function throwAt(cover: boolean) {
   return { level, landed, wait: evaded < 0 ? Infinity : evaded - landed };
 }
 
-describe('noticing a grenade ([D302])', () => {
+describe('noticing a grenade', () => {
   it('only once it lands, and quickly when nothing else is going on', () => {
     const calm = throwAt(false);
     expect(calm.landed).toBeGreaterThan(0);

@@ -18,7 +18,7 @@ function fakeControls() {
   };
 }
 
-describe('touch aiming (PHASE18, [D158])', () => {
+describe('touch aiming', () => {
   it('the reticle is right under the finger, at any angle and distance', () => {
     const c = fakeControls();
     // Camera: 2 world units per px, the soldier at the screen centre (200, 400).
@@ -57,7 +57,7 @@ describe('touch aiming (PHASE18, [D158])', () => {
   });
 });
 
-describe('walking while braced on touch ([D160])', () => {
+describe('walking while braced on touch', () => {
   const braced = {
     soldiers: [{ id: 's', role: 'live', alive: true, loadout: { stance: 'braced' } }],
     levers: [],
@@ -94,7 +94,7 @@ describe('walking while braced on touch ([D160])', () => {
   });
 });
 
-describe('a tap on the move stick ([D260])', () => {
+describe('a tap on the move stick', () => {
   const tap = (loadout: Record<string, unknown>) => {
     const cues: unknown[] = [];
     const c = { ...fakeControls(), setStanceCue: (cue: unknown) => cues.push(cue) };

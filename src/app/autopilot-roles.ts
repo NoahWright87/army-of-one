@@ -1,4 +1,4 @@
-/** ([D303]) What the autopilot weighs when it picks a class, besides how the class has done so far. */
+/** What the autopilot weighs when it picks a class, besides how the class has done so far. */
 import type { RoleId } from '../contracts/mission';
 import type { Vec2 } from '../sim/core/vec';
 import { gunStats, isGun } from '../content/gun-stats';

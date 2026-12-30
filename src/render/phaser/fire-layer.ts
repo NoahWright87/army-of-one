@@ -1,5 +1,5 @@
 /**
- * (PHASE26) Draws the fire: flickering flames per burning cell (bigger with more heat), the light
+ * Draws the fire: flickering flames per burning cell (bigger with more heat), the light
  * they throw through fog and rain, burnt-out bush, soldiers on fire and flamethrower jets.
  * Placeholder look: soft blobs drawn in code. Reads the view only.
  */

@@ -1,24 +1,24 @@
 /**
- * (PHASE13) Painted ground and edge presets for map blocks ([D80], [D101]–[D103]). Pure data.
+ * Painted ground and edge presets for map blocks. Pure data.
  *
  * A block is BLOCK_CELLS × BLOCK_CELLS painted tiles. Blocks join where their touching edges
- * match tile for tile, allowing each tile to be off by one place ([D101]); there are no edge
+ * match tile for tile, allowing each tile to be off by one place; there are no edge
  * tags. Presets are just quick ways to paint a standard edge.
  */
 
-/** Tiles per block side. Odd, so roads and doors can sit dead centre ([D80]). */
+/** Tiles per block side. Odd, so roads and doors can sit dead centre. */
 export const BLOCK_CELLS = 15;
 
 export interface GroundDef {
   /** strings.ts key for the editor palette. */
   nameKey: string;
-  /** Placeholder colour (0xRRGGBB) until real ground art exists ([D21]). */
+  /** Placeholder colour (0xRRGGBB) until real ground art exists. */
   color: number;
   /** Can soldiers and vehicles cross it? */
   passable: boolean;
-  /** Does it stop shots? (Water doesn't; walls and rocks do, [D103].) */
+  /** Does it stop shots? (Water doesn't; walls and rocks do.) */
   solid: boolean;
-  /** Only the generator paints it (a bridge cut across water, [D102]). */
+  /** Only the generator paints it (a bridge cut across water). */
   generated?: boolean;
 }
 
@@ -58,7 +58,7 @@ export function isGroundKind(c: string): c is GroundKind {
 /**
  * Standard edges, read clockwise around the block (north west→east, east north→south, south
  * east→west, west south→north). Applying one paints that side's outer row of tiles. They're
- * conveniences, not rules: any painted edge matches any other that agrees tile for tile ([D101]).
+ * conveniences, not rules: any painted edge matches any other that agrees tile for tile.
  */
 export const EDGE_PRESETS: readonly { nameKey: string; profile: string }[] = [
   { nameKey: 'edge.grass', profile: 'GGGGGGGGGGGGGGG' },

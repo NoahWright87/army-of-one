@@ -1,4 +1,4 @@
-/** (PHASE12-b) Vehicles: driving ([D64]), running over ([D66]), wrecks ([D67]), armor ([D70]). */
+/** Vehicles: driving, running over, wrecks, armor. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { damageSoldier } from '../combat/damage';
@@ -13,7 +13,7 @@ const T = DEFAULT_TUNING;
 const NORTH = -Math.PI / 2;
 const big = () => arena();
 
-describe('driving ([D64])', () => {
+describe('driving', () => {
   it('a tank turns on the spot first, then drives', () => {
     const w = world(big());
     const id = soldierAt(w, { x: 500, y: 500 }, { roleId: 'tank', facing: NORTH });
@@ -86,7 +86,7 @@ describe('driving ([D64])', () => {
   });
 });
 
-describe('running people over ([D66])', () => {
+describe('running people over', () => {
   const ramAt = (roleId: 'truck' | 'tank', ticks: number, victimRole?: 'tank') => {
     const w = world(big());
     const v = soldierAt(w, { x: 200, y: 500 }, { roleId, facing: 0 });
@@ -114,13 +114,13 @@ describe('running people over ([D66])', () => {
     expect(o.hp).toBeLessThan(T.soldier.maxHp / 2);
   });
 
-  it('ramming a tank with a truck hurts the truck, not the tank ([D192])', () => {
+  it('ramming a tank with a truck hurts the truck, not the tank', () => {
     const { v, o } = ramAt('truck', 400, 'tank');
     expect(v.hp).toBeLessThan(T.soldier.maxHp * T.roleStats.truck.hp);
     expect(o.hp).toBe(T.soldier.maxHp * T.roleStats.tank.hp);
   });
 
-  it('our trucks bumping slowly leave each other alone; a fast ram hurts ([D192])', () => {
+  it('our trucks bumping slowly leave each other alone; a fast ram hurts', () => {
     const bump = (throttle: number) => {
       const w = world(big());
       const v = soldierAt(w, { x: 200, y: 500 }, { roleId: 'truck', facing: 0 });
@@ -162,7 +162,7 @@ describe('armor and wrecks', () => {
     expect(hit('crush', { x: 700, y: 500 })).toBeCloseTo(100);
   });
 
-  it('a destroyed vehicle leaves a wreck that blocks movement and shots ([D67])', () => {
+  it('a destroyed vehicle leaves a wreck that blocks movement and shots', () => {
     const w = world(big());
     const id = soldierAt(w, { x: 500, y: 500 }, { roleId: 'truck', facing: 0 });
     const solids = currentSolids(w).length;
@@ -175,7 +175,7 @@ describe('armor and wrecks', () => {
 });
 
 describe('vehicle weapons', () => {
-  it('the tank cannon fires a shell at once, then reloads slowly ([D72], [D159])', () => {
+  it('the tank cannon fires a shell at once, then reloads slowly', () => {
     const w = world(
       arena({ turrets: [{ id: 't1', position: { x: 800, y: 500 }, facing: Math.PI }] }),
       {
@@ -200,7 +200,7 @@ describe('vehicle weapons', () => {
     expect(Math.abs(shots[0]!.angle)).toBeLessThan(0.5); // still turning toward π
   });
 
-  it('vehicles capture points unless turned off ([D68])', () => {
+  it('vehicles capture points unless turned off', () => {
     const cpMap = arena({
       capturePoints: [{ id: 'cp', nameKey: 'cp', position: { x: 500, y: 500 } }],
     });

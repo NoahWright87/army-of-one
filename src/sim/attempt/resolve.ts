@@ -1,5 +1,5 @@
 /**
- * Resolve passes ([D23]): after an attempt, the rest of the battle (everything after its last
+ * Resolve passes: after an attempt, the rest of the battle (everything after its last
  * simulated tick) is re-simulated headless with no live soldier, so the respawn screen's scrubber
  * can sweep across it. Same machinery as an attempt.
  *
@@ -80,7 +80,7 @@ export class Resolve {
     return this.state === 'cancelled';
   }
 
-  /** (PHASE19) Tape frames recorded since the last call. */
+  /** Tape frames recorded since the last call. */
   drainTape() {
     return this.run.drainTape();
   }

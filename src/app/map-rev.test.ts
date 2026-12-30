@@ -5,7 +5,7 @@ import { MemoryStore } from '../persistence/storage';
 import { emptyMission } from './game';
 import { createHarness } from './test-harness';
 
-/** (PHASE18) A save made on another revision of the map is dropped, not replayed. */
+/** A save made on another revision of the map is dropped, not replayed. */
 describe('map revisions', () => {
   it('a save remembers the map revision it began on', async () => {
     const store = new MemoryStore();

@@ -1,7 +1,7 @@
 /**
  * Skips drawing the parts of the map that are off screen. Phaser goes through everything on the
  * display list every frame wherever it is, and a neighborhood has thousands of ground strips,
- * walls and pieces of furniture ([D254]).
+ * walls and pieces of furniture.
  *
  * It hides things with their camera filter, so `setVisible` stays free for the game to use.
  */

@@ -1,5 +1,5 @@
 /**
- * (07-a) The after-action replay ([D42]): the whole mission re-simulated from tick 0 with every
+ * The after-action replay: the whole mission re-simulated from tick 0 with every
  * recorded soldier as an echo and no live soldier. Deterministic, so it shows the history that
  * won. No new recording format: the input is the mission's own records.
  *
@@ -8,7 +8,7 @@
  * played fast-forwards from the latest one.
  *
  * Shareable later: `ReplayInput` is a plain value (mission id, version, recordings, end tick).
- * A URL/file export of it (with the 03-c segment codec) plus a viewer-only mode is all sharing
+ * A URL/file export of it (with the segment codec) plus a viewer-only mode is all sharing
  * would need.
  */
 import type { Tuning } from '../../content/tuning';

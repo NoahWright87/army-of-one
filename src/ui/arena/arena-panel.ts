@@ -1,5 +1,5 @@
 /**
- * (PHASE17) The dev arena's setup panel ([D142]): each side's preset and soldiers by role,
+ * The dev arena's setup panel: each side's preset and soldiers by role,
  * barriers switched on per half at fixed spots, GO / reset / speed, and a batch of headless fights for
  * win rates. Icons over words. Dev tool: placeholder look.
  */
@@ -28,7 +28,7 @@ import { autopilotTuningPanel } from '../autopilot-tuning';
 import { CAMPAIGN_AUTOPILOT } from '../../content/tuning';
 import { TUNING_CSS, TuningTab } from './tuning-tab';
 
-/** (2026-12, [D202]) What the 🌡 draws: one side's danger, opportunity, or the edge between them. */
+/** What the 🌡 draws: one side's danger, opportunity, or the edge between them. */
 export type HeatMode = 'both' | 'danger' | 'opportunity' | 'edge';
 export interface HeatView {
   side: 'left' | 'right';
@@ -44,17 +44,17 @@ export interface ArenaPanelActions {
   /** Auto-repeat: after each fight, a fresh one starts by itself. */
   auto(on: boolean): void;
   batch(n: number): Promise<ArenaBatch>;
-  /** (2026-12, [D202]) Debug: draw this side's battlefield field (danger, opportunity, spots). */
+  /** Debug: draw this side's battlefield field (danger, opportunity, spots). */
   heat(view: HeatView | null): void;
-  /** (2026-12) The Tuning tab changed the AI's numbers: apply them to the running fight, save. */
+  /** The Tuning tab changed the AI's numbers: apply them to the running fight, save. */
   tune(cfg: ArenaConfig): void;
-  /** (2026-12, [D209]) Arena maps to fight on: official ones and the owner's (from the editor). */
+  /** Arena maps to fight on: official ones and the owner's (from the editor). */
   maps(): { official: readonly BlockDef[]; mine: readonly BlockDef[] };
-  /** (2026-12, [D209]) Opens the map in the editor: a built-in layout as a template, or a map. */
+  /** Opens the map in the editor: a built-in layout as a template, or a map. */
   editMap(what: { terrain: ArenaTerrain } | { map: BlockDef }): void;
 }
 
-/** Barrier buttons: an icon per kind ([D142]). */
+/** Barrier buttons: an icon per kind. */
 const BARRIERS: readonly {
   kind: ArenaPiece['kind'];
   icon: string;
@@ -126,7 +126,7 @@ export class ArenaPanel {
   private scenario: ArenaScenario | null = null;
   /** Whose battlefield field is drawn (a view setting, not part of the fight). */
   private heatView: HeatView | null = null;
-  /** (2026-12) Setup (sides, ground, GO) or the Tuning tab (the AI's numbers, live). */
+  /** Setup (sides, ground, GO) or the Tuning tab (the AI's numbers, live). */
   private page: 'setup' | 'tuning' | 'autopilot' = 'setup';
   private readonly tuning = new TuningTab(
     () => this.cfg,
@@ -223,7 +223,7 @@ export class ArenaPanel {
     }
     r.append(this.scenarioRow(), this.side('left'), this.side('right'));
 
-    // Barriers ([D142]): each kind at its fixed spots, off / left / right / both halves.
+    // Barriers: each kind at its fixed spots, off / left / right / both halves.
     const tools = el('div', 'tools');
     const sideButton = (
       icon: string,
@@ -256,7 +256,7 @@ export class ArenaPanel {
       if (next === 'none') delete this.cfg.mines;
       else this.cfg.mines = next;
     });
-    // (2026-12, [D209]) Built-in layouts, then arena maps: official ones, yours, or the one the
+    // Built-in layouts, then arena maps: official ones, yours, or the one the
     // editor's Play sent here (not saved).
     const terrain = el('select');
     const opt = (value: string, label: string, into: HTMLElement = terrain) => {
@@ -363,7 +363,7 @@ export class ArenaPanel {
     this.batchRow(r);
   }
 
-  /** (2026-12) On the Tuning tab: each side's 🌡, to see what the numbers do. */
+  /** On the Tuning tab: each side's 🌡, to see what the numbers do. */
   private heatRow(): HTMLElement {
     const row = el('div', 'row');
     for (const which of ['left', 'right'] as const) row.append(this.heatButton(which, true));
@@ -421,7 +421,7 @@ export class ArenaPanel {
     this.actions.change(this.cfg);
   }
 
-  /** Load a ready-made test ([D142]): what should happen, and the setup for it. */
+  /** Load a ready-made test: what should happen, and the setup for it. */
   private scenarioRow(): HTMLElement {
     const box = el('div', 'row');
     const sel = el('select');
@@ -466,7 +466,7 @@ export class ArenaPanel {
       this.changed();
     };
     head.append(sel);
-    // (Prototype) Squad tactics on for this side ([Q73]).
+    // (Prototype) Squad tactics on for this side.
     const tacOn = s.tactics ?? true;
     const tac = el('button', tacOn ? 'on' : '', tacOn ? '🧠 tactics' : '🧠 old AI');
     tac.title = str('arena.tactics');
@@ -525,7 +525,7 @@ export class ArenaPanel {
   }
 
   /**
-   * (2026-12, [D202]) A side's field: red and blue stripes (danger, opportunity), rings on spots.
+   * A side's field: red and blue stripes (danger, opportunity), rings on spots.
    * Each tap: both → danger → opportunity → edge → off.
    */
   private heatButton(which: 'left' | 'right', tagged = false): HTMLElement {

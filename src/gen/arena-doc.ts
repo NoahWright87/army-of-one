@@ -1,5 +1,5 @@
 /**
- * (2026-12, [D209]) Arena maps as editor documents. The arena's built-in layouts (open, woods,
+ * Arena maps as editor documents. The arena's built-in layouts (open, woods,
  * rubble, trenches, town, indoors) become `kind: 'arena'` scenarios the editor opens as templates;
  * what the owner draws plays in the arena (`ArenaConfig.map`), and the ones handed over become
  * official (`src/content/arenas/`). Pure TS.

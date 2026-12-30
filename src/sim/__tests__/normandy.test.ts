@@ -1,4 +1,4 @@
-/** "Normandy" ([D255]): Utah Beach. The map must hold together and play as the battle did. */
+/** "Normandy": Utah Beach. The map must hold together and play as the battle did. */
 import { describe, expect, it } from 'vitest';
 import { missionOrDefault } from '../../content/maps';
 import { MISSION_NORMANDY as MAP, NORMANDY, NORMANDY_DOC } from '../../content/maps/normandy';
@@ -184,7 +184,7 @@ describe('normandy', () => {
     ]);
   });
 
-  it('nothing on wheels or tracks lands on the beach ([D299])', () => {
+  it('nothing on wheels or tracks lands on the beach', () => {
     for (const s of MAP.spawnPoints.filter((p) => p.arrival?.kind === 'beach'))
       for (const role of ['sidecar', 'truck', 'tank'] as const)
         expect(canArriveAs(s, role), `${s.id} ${role}`).toBe(false);

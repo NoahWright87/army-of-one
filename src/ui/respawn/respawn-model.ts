@@ -38,7 +38,7 @@ import type { Tuning } from '../../content/tuning';
 import type { Tape } from '../../sim/tape/tape';
 import { MIN_DOMAIN_TICKS, type TimeDomain } from './time-scale';
 
-/** Everything the screen renders. PHASE04 builds this from MissionState + the latest fold. */
+/** Everything the screen renders. The game flow builds this from MissionState + the latest fold. */
 export interface RespawnProps {
   map: MapDef;
   /** Every recorded soldier (for ordinals and spawn points). */
@@ -53,22 +53,22 @@ export interface RespawnProps {
   reachedTick: Tick | null;
   objectiveComplete?: boolean;
   /**
-   * Scrubber position ([D23]): history is confirmed up to this tick; null/undefined = no
+   * Scrubber position: history is confirmed up to this tick; null/undefined = no
    * background resolve running (everything shown is current truth).
    */
   resolvedUntil?: Tick | null;
-  /** (05-a) Capture truth: forward points and when they became ours. */
+  /** Capture truth: forward points and when they became ours. */
   captures?: readonly CaptureTruth[];
-  /** (05-a) Points whose capture changed in the latest fold ("Point lost" etc.). */
+  /** Points whose capture changed in the latest fold ("Point lost" etc.). */
   captureChanges?: readonly CaptureChange[];
-  /** (06-b) Revealed-map options (`revealOptions(tuning)`); default: from DEFAULT_TUNING. */
+  /** Revealed-map options (`revealOptions(tuning)`); default: from DEFAULT_TUNING. */
   reveal?: RevealOptions;
   /**
-   * (07-c) Role picker ([D36]): the role the next new soldier deploys as, and where a pick goes.
+   * Role picker: the role the next new soldier deploys as, and where a pick goes.
    * Without `onRole` there's no picker (dev fixtures).
    */
   roleId?: RoleId;
-  /** (PHASE14) Roles open in this mission ([D120]); absent = all. Others show locked. */
+  /** Roles open in this mission; absent = all. Others show locked. */
   roles?: readonly RoleId[];
   onRole?: (roleId: RoleId) => void;
   /**
@@ -76,11 +76,11 @@ export interface RespawnProps {
    * next slot), so DEPLOY is one tap back into the action. Absent: the first option.
    */
   preferred?: SpawnOption | null;
-  /** (PHASE11) Money on the timeline ([D51]); absent = no money shown (fixtures, economy off). */
+  /** Money on the timeline; absent = no money shown (fixtures, economy off). */
   economy?: Ledger;
   /** (POC in-world respawn) The mission's tuning, to replay the battle behind the picker. */
   tuning?: Tuning;
-  /** (PHASE19) The battle tape: the respawn view plays it. */
+  /** The battle tape: the respawn view plays it. */
   tape?: Tape;
 }
 
@@ -105,7 +105,7 @@ export interface LaneRow {
   soldierId: SoldierId;
   ordinal: number;
   label: string;
-  /** The soldier's role (an icon replaces the name, PHASE12-c). */
+  /** The soldier's role (an icon replaces the name). */
   roleId: RoleId;
   spawnName: string;
   lane: LaneTruth;
@@ -141,19 +141,19 @@ export function ordinalFromId(id: SoldierId): number {
   return m ? Number(m[1]) : 0;
 }
 
-/** (05-a) Display name of a capture point. */
+/** Display name of a capture point. */
 export function capturePointName(map: MapDef, pointId: string): string {
   const c = (map.capturePoints ?? []).find((p) => p.id === pointId);
   return strDynamic(c ? c.nameKey : pointId);
 }
 
-/** (05-a) The capture point a spawn point belongs to (forward spawns only). */
+/** The capture point a spawn point belongs to (forward spawns only). */
 export function captureOfSpawn(map: MapDef, spawnPointId: string): string | null {
   const p = map.spawnPoints.find((sp) => sp.id === spawnPointId);
   return p?.kind === 'capture' ? (p.capturePointId ?? null) : null;
 }
 
-/** (05-a) Capture flags drawn on the time axis: every point held as ours, with its tick. */
+/** Capture flags drawn on the time axis: every point held as ours, with its tick. */
 export function captureFlags(
   p: Pick<RespawnProps, 'map' | 'captures' | 'resolvedUntil'>,
 ): { pointId: string; tick: Tick; label: string; unconfirmed: boolean }[] {
@@ -341,7 +341,7 @@ export function unconfirmedRange(
   return { from: Math.max(domain.from, resolvedUntil), to: domain.to };
 }
 
-/** True while the scrubber hasn't confirmed this tick yet ([D23]: still deployable). */
+/** True while the scrubber hasn't confirmed this tick yet (still deployable). */
 export function isUnconfirmed(tick: Tick, resolvedUntil: Tick | null | undefined): boolean {
   return resolvedUntil !== null && resolvedUntil !== undefined && tick > resolvedUntil;
 }
@@ -437,9 +437,9 @@ export interface OptionLabel {
   /** Tick the player takes control (entry or resume). */
   tick: Tick;
   unconfirmed: boolean;
-  /** (05-a) A forward (capture) spawn point. */
+  /** A forward (capture) spawn point. */
   forward?: boolean;
-  /** (05-a) "Captured at 0:45 by Soldier 1". */
+  /** "Captured at 0:45 by Soldier 1". */
   capturedBy?: string;
 }
 
@@ -494,7 +494,7 @@ export function nextOrdinal(soldiers: readonly SoldierRecord[]): number {
   return max + 1;
 }
 
-// ---------- Money (PHASE11) ----------
+// ---------- Money ----------
 
 /** The economy, if one is shown (present and enabled). */
 export function shownEconomy(p: Pick<RespawnProps, 'economy'>): Ledger | null {
@@ -521,12 +521,12 @@ export interface RoleMoney {
   /** "Free" / "$50" / "Reserve ×2". */
   price: string;
   affordable: boolean;
-  /** (PHASE14) Campaign reserves of this role left ([D117]): free spawns. */
+  /** Campaign reserves of this role left: free spawns. */
   reserves: number;
 }
 
 /**
- * (PHASE25, [D212]) Why a role can't arrive at this option's spawn point: no vehicles by
+ * Why a role can't arrive at this option's spawn point: no vehicles by
  * parachute, no Tank by boat. Null: it can (or it's a resume).
  */
 export function roleCantArrive(
@@ -542,14 +542,14 @@ export function roleCantArrive(
   return kind === 'parachute' ? 'role.card.noAirdrop' : 'role.card.noLanding';
 }
 
-/** (PHASE14) A role not open in this mission ([D120]). */
+/** A role not open in this mission. */
 export function roleLocked(p: Pick<RespawnProps, 'roles'>, roleId: RoleId): boolean {
   return !!p.roles && !p.roles.includes(roleId);
 }
 
 /**
  * Each role's price, and whether a new soldier at the selected option can afford it. A role
- * with campaign reserves left is free ([D117]).
+ * with campaign reserves left is free.
  */
 export function roleMoney(
   o: SpawnOption | null,
@@ -604,9 +604,9 @@ export function moneyTip(l: Ledger, t: Tick): string {
   });
 }
 
-// ---------- Timeline rows (PHASE12-c: spawn points on the timeline) ----------
+// ---------- Timeline rows (spawn points on the timeline) ----------
 
-/** A spawn point's row: its marker sits at its next entry slot ([D7]). */
+/** A spawn point's row: its marker sits at its next entry slot. */
 export interface SpawnTimelineRow {
   kind: 'spawn';
   spawnPointId: string;
@@ -659,7 +659,7 @@ export function rowHeights(rowH: number): {
 }
 
 /**
- * (PHASE12-d) Every timeline row top to bottom, grouped by spawn point (map order): the point's
+ * Every timeline row top to bottom, grouped by spawn point (map order): the point's
  * row, then its soldiers nested under it. Within a group, soldiers you can resume come first,
  * earliest resume first; the rest follow by spawn time. A collapsed point folds its soldiers
  * into thin unlabeled lines. Each row has its y and height.

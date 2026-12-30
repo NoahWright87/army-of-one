@@ -1,5 +1,5 @@
 /**
- * (PHASE24, [D183], [D189]) The Engineer's sandbags: Q swaps the gun for sandbags; fire builds a
+ * The Engineer's sandbags: Q swaps the gun for sandbags; fire builds a
  * short wall just in front, across the aim. It recharges like a reload: unlimited, not spammable.
  * A built wall is ordinary sandbag cover (`tuning.cover.materials.sandbags`): it stops shots,
  * blocks movement, can be braced on and broken. Kept in `state.built`, in build order.

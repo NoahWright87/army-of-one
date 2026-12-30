@@ -1,12 +1,12 @@
 /**
- * Headless sim runner. Seed of the PHASE05-b stress harness.
+ * Headless sim runner.
  *   npm run sim -- --ticks 3600                              # test-range, walk in a square
  *   npm run sim -- --map mission-03 --script breach-naive    # scripted scenario, prints events
  *   npm run sim -- --map mission-03 --list                   # list scenarios
- *   npm run sim -- --scenario rescue|chain|bench             # PHASE03-a echoes (sim-echoes.ts)
- *   npm run sim -- --scenario economy [--lives a,b] [--enemies]  # PHASE11 money (sim-economy.ts)
- *   npm run sim -- --scenario pacing [--seeds 11,42] [--levels 3] [--difficulty normal]  # PHASE16
- * mission-03 "Breach" is the only mission ([D31]); `--script` defaults to it.
+ *   npm run sim -- --scenario rescue|chain|bench             # echoes (sim-echoes.ts)
+ *   npm run sim -- --scenario economy [--lives a,b] [--enemies]  # money (sim-economy.ts)
+ *   npm run sim -- --scenario pacing [--seeds 11,42] [--levels 3] [--difficulty normal]
+ * mission-03 "Breach" is the only mission; `--script` defaults to it.
  * Flags: --quiet (no per-event lines), --all-events (include every shot/damage event).
  */
 import { runPacingCli } from './sim-pacing';

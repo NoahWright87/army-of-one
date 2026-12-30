@@ -1,5 +1,5 @@
 /**
- * ([D268]) The briefing before a mission from a real battle: a folder with a few pages, orders on
+ * The briefing before a mission from a real battle: a folder with a few pages, orders on
  * the left, pictures on the right. All words are in strings.ts. A mission with an entry here gets
  * one; nothing else to wire.
  *

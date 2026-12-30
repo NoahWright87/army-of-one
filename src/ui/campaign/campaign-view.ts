@@ -1,5 +1,5 @@
 /**
- * (PHASE13-d) The campaign map ([D106]): the world board with the levels you hold, the ones you
+ * The campaign map: the world board with the levels you hold, the ones you
  * can attack and the ones still locked. Pick a level, see what's in it, attack. Placeholder look.
  */
 import { flagCanvas } from '../flags/flag';
@@ -42,21 +42,21 @@ export interface CampaignViewModel {
   attackable: readonly number[];
   hq: number;
   won: boolean;
-  /** (PHASE14) How far the enemy's funds have grown toward full (0–1, [D119]). */
+  /** How far the enemy's funds have grown toward full (0–1). */
   strength: number;
-  /** (PHASE14) The level being fought ([D122]), or null. */
+  /** The level being fought, or null. */
   active: number | null;
-  /** (PHASE27) Co-op guest before the first attack: the loadouts are the host's to pick. */
+  /** Co-op guest before the first attack: the loadouts are the host's to pick. */
   loadoutsShut: boolean;
-  /** (PHASE14) What carries into the next level ([D117], [D118], [D120]). */
+  /** What carries into the next level. */
   carry: { money: number; income: number; reserves: RoleCounts; roles: readonly RoleId[] };
-  /** (PHASE14) Each level's tags ([D121]). */
+  /** Each level's tags. */
   tags: readonly (readonly LevelTag[])[];
-  /** (PHASE16) The campaign's difficulty, and whether it can still change ([D134]). */
+  /** The campaign's difficulty, and whether it can still change. */
   difficulty: Difficulty;
   difficultyOpen: boolean;
   /**
-   * (PHASE23, [D177]) Which blocks the world is made from; `mine`: how many of your saved blocks
+   * Which blocks the world is made from; `mine`: how many of your saved blocks
    * it could use; `warnings`: strings.ts keys for what the set lacks.
    */
   blocks: { set: BlockSet; mine: number; warnings: readonly string[] };
@@ -70,11 +70,11 @@ export interface CampaignViewActions {
   attack(index: number): void;
   newCampaign(): void;
   menu(): void;
-  /** (PHASE16) Before the first attack only ([D134]). */
+  /** Before the first attack only. */
   setDifficulty(d: Difficulty): void;
-  /** (PHASE23) Before the first attack only ([D177]): a new world from the same seed. */
+  /** Before the first attack only: a new world from the same seed. */
   setBlockSet(set: BlockSet): void;
-  /** (PHASE27, [D232]) Pick the classes' loadouts; only a look once the campaign has started. */
+  /** Pick the classes' loadouts; only a look once the campaign has started. */
   /** `at`: the class or vehicle to show first. */
   openLoadouts(at?: RosterKey): void;
 }
@@ -275,7 +275,7 @@ export class CampaignView {
     this.terrain.width = c.width;
     this.terrain.height = c.height;
     this.terrain.getContext('2d')!.drawImage(c, 0, 0);
-    // Levels ([D109]): taken tinted blue, attackable outlined yellow, locked dimmed, the HQ red.
+    // Levels: taken tinted blue, attackable outlined yellow, locked dimmed, the HQ red.
     const overlay = levelOverlay(this.disp, w.tiles.w, w.tiles.h, (lv) => {
       const taken = m.taken.includes(lv);
       const open = m.attackable.includes(lv);
@@ -364,7 +364,7 @@ export class CampaignView {
     markers.push({ icon: WEATHER_ICONS[weather], label: str(`campaign.${weather}`) });
     if (conditions?.ice) markers.push({ icon: '🧊', label: str('campaign.ice') });
     for (const tag of m.tags[lv.index] ?? []) {
-      if (tag.kind === 'tech') continue; // ([D230]) they buy nothing yet: don't promise anything
+      if (tag.kind === 'tech') continue; // they buy nothing yet: don't promise anything
       markers.push({ icon: tagIcon(tag), label: tagText(tag) });
     }
     return markers;
@@ -501,7 +501,7 @@ export class CampaignView {
     const box = this.side;
     box.append(el('h1', '', str('campaign.title')));
     if (m.won) box.append(el('p', 'won', str('campaign.won')));
-    // (PHASE17) Icons over words ([D140]): hover for what each means.
+    // Icons over words: hover for what each means.
     const strip = el('div', 'strip');
     const chip = (icon: string, v: string, tip: string) => {
       const c = el('span', 'chip', `${icon} ${v}`);
@@ -514,7 +514,7 @@ export class CampaignView {
     chip('⚔️', `${Math.round(m.strength * 100)}%`, str('campaign.strength'));
     box.append(strip);
 
-    // (PHASE27) Who you can deploy, and how many wait in reserve. Tap for the loadouts.
+    // Who you can deploy, and how many wait in reserve. Tap for the loadouts.
     const roles = el('div', 'rolebar');
     for (const id of m.carry.roles) {
       const n = m.carry.reserves[rosterKey(id)];
@@ -527,7 +527,7 @@ export class CampaignView {
     }
     box.append(roles);
 
-    // (PHASE16) Difficulty ([D134]): picked before the first attack, then fixed.
+    // Difficulty: picked before the first attack, then fixed.
     const diff = el('div', 'diff');
     diff.append(el('span', 'k', str('campaign.difficulty')));
     if (m.difficultyOpen) {
@@ -542,7 +542,7 @@ export class CampaignView {
     }
     box.append(diff);
 
-    // (PHASE23) Which blocks ([D177]): picked before the first attack, like the difficulty.
+    // Which blocks: picked before the first attack, like the difficulty.
     const sets = el('div', 'diff');
     sets.append(el('span', 'k', str('campaign.blocks')));
     if (m.difficultyOpen) {
@@ -580,12 +580,12 @@ export class CampaignView {
 
 type ShownTag = Exclude<LevelTag, { kind: 'tech' }>;
 
-/** A level tag's words (tooltips) ([D121]). */
+/** A level tag's words (tooltips). */
 function tagText(t: ShownTag): string {
   return str(t.kind === 'elite' ? 'campaign.tag.elite' : 'campaign.tag.income');
 }
 
-/** (PHASE17) A level tag as an icon ([D140]). */
+/** A level tag as an icon. */
 function tagIcon(t: ShownTag): string {
   return t.kind === 'elite' ? '💀' : '💰';
 }

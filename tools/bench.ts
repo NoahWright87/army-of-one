@@ -1,5 +1,5 @@
 /**
- * Army-scale benchmark (PHASE05-b).
+ * Army-scale benchmark.
  *
  *   npm run bench -- --echoes 25,50,100,200,400     # --map mission-03 (default) or test-range
  *
@@ -9,13 +9,13 @@
  * - live: a new bot deployed like a player would (nearest snapshot ≤ its lead-in, fast-forward,
  *   lead-in, life) among the N echoes: sim ms per tick (mean, p95, max) while it plays, and how
  *   many echoes were alive meanwhile;
- * - resolve: a full background pass ([D23]) from tick 0 over the whole battle: ticks/s and
+ * - resolve: a full background pass from tick 0 over the whole battle: ticks/s and
  *   ms/tick (mean, p95), plus the peak number of alive echoes;
- * - snapshots: count and structured-clone bytes of the snapshot cache ([E4]);
- * - save: encoded mission size (03-c codec on the real recordings + lanes), raw and gzipped.
+ * - snapshots: count and structured-clone bytes of the snapshot cache;
+ * - save: encoded mission size (the codec on the real recordings + lanes), raw and gzipped.
  *
  * Flags: --seed <n> (army seed, default 1), --life <lo,hi> (bot life seconds, default 30,100),
- * --naive (turn every PHASE05-b optimization off, for before/after numbers), --json <file>,
+ * --naive (turn every optimization off, for before/after numbers), --json <file>,
  * --profile-only (just build the largest army; pair with `node --cpu-prof`).
  */
 import { writeFileSync } from 'node:fs';
@@ -58,7 +58,7 @@ const life = arg('life', '30,100').split(',').map(Number) as [number, number];
 const naive = flag('naive');
 if (naive) setSimPerf(SIM_PERF_OFF);
 const tuning = process.argv.includes('--hitscan')
-  ? withTuning(DEFAULT_TUNING, { bullets: { enabled: false } }) // (PHASE17) compare
+  ? withTuning(DEFAULT_TUNING, { bullets: { enabled: false } }) // compare
   : DEFAULT_TUNING;
 
 function stats(xs: number[]): { mean: number; p95: number; max: number } {
@@ -127,7 +127,7 @@ function liveAttempt(records: SoldierRecord[], snapshots: SnapshotStore, attempt
   };
 }
 
-/** A full background pass from tick 0 ([D23]). */
+/** A full background pass from tick 0. */
 function resolvePass(records: SoldierRecord[], attemptNo: number) {
   const a = new Attempt({
     map: map!,

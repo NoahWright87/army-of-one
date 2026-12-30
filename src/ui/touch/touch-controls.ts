@@ -1,8 +1,8 @@
 /**
- * (07-b) On-screen touch controls ([D41]): the movement stick (left half) and the aim stick (right
- * half), throw buttons and the scope toggle. ([D260]) Each stick floats to the thumb and stays
+ * On-screen touch controls: the movement stick (left half) and the aim stick (right
+ * half), throw buttons and the scope toggle. Each stick floats to the thumb and stays
  * where it was left; its big rings only show while it's in use. A quick tap on the move stick is
- * the stance button. (PHASE18, [D158]) Tap mode: touching on or near the reticle grabs it (drag to
+ * the stance button. Tap mode: touching on or near the reticle grabs it (drag to
  * aim); a touch anywhere else is the move stick; another finger fires while held. DOM only;
  * `TouchInput` (src/render/input) turns its state into a `SoldierInput` per tick.
  */
@@ -23,13 +23,13 @@ export interface ThrowDrag {
 }
 
 const STICK: StickConfig = { radius: 56, deadZone: 0.15 };
-/** (PHASE17) Pushing the move stick past this × its radius sprints ([D144]). */
+/** Pushing the move stick past this × its radius sprints. */
 const SPRINT_RING = 1.45;
-/** ([D244]) The aim stick is as big as the move stick with its sprint ring, for finer aiming. */
+/** The aim stick is as big as the move stick with its sprint ring, for finer aiming. */
 const AIM: StickConfig = { radius: Math.round(STICK.radius * SPRINT_RING), deadZone: 0.15 };
 /** Where on it firing starts (px from the middle), to draw the ring where it really is. */
 const FIRE_RADIUS = Math.round(AIM.radius * (AIM.deadZone + (1 - AIM.deadZone) * TWIN.fireRing));
-/** (PHASE18) A touch this close to the reticle (client px) grabs it. */
+/** A touch this close to the reticle (client px) grabs it. */
 const GRAB_RADIUS = 64; // TUNE
 
 const CSS = `
@@ -42,7 +42,7 @@ const CSS = `
 .aoo-touch .stick { position: absolute; width: ${STICK.radius * 2}px; height: ${STICK.radius * 2}px;
   margin: -${STICK.radius}px 0 0 -${STICK.radius}px; border-radius: 50%;
   pointer-events: none; }
-/* ([D260]) The rings show while the stick is in use, then fade; the knob in the middle stays. */
+/* The rings show while the stick is in use, then fade; the knob in the middle stays. */
 .aoo-touch .stick > .rings { position: absolute; inset: 0; border-radius: 50%; box-sizing: border-box;
   border: 2px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.18); opacity: 0; transition: opacity .35s ease-out; }
 .aoo-touch .stick.active > .rings { opacity: 1; transition: none; }
@@ -59,7 +59,7 @@ const CSS = `
   margin: -${AIM.radius}px 0 0 -${AIM.radius}px; }
 .aoo-touch .stick.aim > .rings { border-color: rgba(255,211,77,0.55); }
 .aoo-touch .stick.aim .knob { background: rgba(255,211,77,0.6); }
-/* (PHASE17) Tap-to-aim ([D144]): the first finger anywhere is the move stick; a second finger
+/* Tap-to-aim: the first finger anywhere is the move stick; a second finger
    aims there (hold to fire). Pushing the stick out to its outer ring sprints. */
 .aoo-touch.tap .zone.left { left: 0; width: 100%; z-index: 1; }
 .aoo-touch.tap .zone.right { display: none; }
@@ -85,7 +85,7 @@ const CSS = `
   margin: -${FIRE_RADIUS}px 0 0 -${FIRE_RADIUS}px; box-sizing: border-box;
   border-radius: 50%; border: 1px solid rgba(255,211,77,0.5); pointer-events: none; }
 .aoo-touch .stick.aim.firing > .rings { border-color: rgba(255,110,80,0.95); background: rgba(255,90,60,0.18); }
-/* ([D261]) Throw buttons, along the aim stick's left edge; out of the way while it's in use. */
+/* Throw buttons, along the aim stick's left edge; out of the way while it's in use. */
 .aoo-touch .throw { margin: -29px 0 0 -29px; transition: opacity .15s; width: 58px; height: 58px; font-size: 26px; color: #fff;
   background: rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.6); }
 .aoo-touch .throw.cooling { opacity: 0.75; }
@@ -99,7 +99,7 @@ const CSS = `
 .aoo-touch:not(.tap):not(.twin) .ring { display: none; }
 .aoo-touch.aiming .throw, .aoo-touch.scoped .throw,
 .aoo-touch:has(.throw.dragging) .throw:not(.dragging) { opacity: 0; pointer-events: none; }
-/* ([D260]) The scope toggle, in the row of weapons ('LoadoutHud.addTool'). */
+/* The scope toggle, in the row of weapons ('LoadoutHud.addTool'). */
 .aoo-scope { width: 48px; height: 48px; font-size: 24px; border-radius: 50%; padding: 0; color: #111;
   background: rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.6); touch-action: none; }
 .aoo-scope.on { background: rgba(120,220,255,0.85); border-color: #fff; }
@@ -124,31 +124,31 @@ export class TouchControls {
   /** Aim stick output while touched, else null. */
   aim: Vec2 | null = null;
   /**
-   * (PHASE18) Tap mode: the aiming finger (client px) while it's down, else null. The reticle
+   * Tap mode: the aiming finger (client px) while it's down, else null. The reticle
    * goes right under it.
    */
   tap: Vec2 | null = null;
-  /** (PHASE18) Where the reticle is on screen (client px), for grabbing it. Set by the app. */
+  /** Where the reticle is on screen (client px), for grabbing it. Set by the app. */
   reticle: (() => Vec2 | null) | null = null;
   private tapEl: HTMLDivElement | null = null;
   private tapPointer: number | null = null;
   private tapAimOn = false;
-  /** (PHASE18) Fingers that fire while held (tap mode). */
+  /** Fingers that fire while held (tap mode). */
   private readonly firing = new Map<number, HTMLDivElement>();
   /** The aiming finger also fires (it came down while moving, like the old tap-to-aim). */
   private tapFires = false;
   get fireHeld(): boolean {
     return this.firing.size > 0 || (this.tap !== null && this.tapFires);
   }
-  /** (07-e) Sprint button held ([D49]). */
+  /** Sprint button held. */
   private sprintBtnHeld = false;
-  /** (PHASE17) The move stick pushed out to its outer ring ([D144]). */
+  /** The move stick pushed out to its outer ring. */
   private ringSprint = false;
   /** Sprinting: the button held, or the stick out at its ring. */
   get sprintHeld(): boolean {
     return this.sprintBtnHeld || this.ringSprint;
   }
-  /** ([D260]) Tapped the move stick: brace, go prone, set up or stand up, whatever's on offer. */
+  /** Tapped the move stick: brace, go prone, set up or stand up, whatever's on offer. */
   readonly stanceTapLatch = new PressLatch();
   private left: Active | null = null;
   private right: Active | null = null;
@@ -158,7 +158,7 @@ export class TouchControls {
   private twinOn = false;
   /** (#79) Tapped the aim stick: fire at the auto-aim target. */
   readonly aimTapLatch = new PressLatch();
-  /** ([D260]) The sticks themselves, always there. */
+  /** The sticks themselves, always there. */
   private readonly stickEl: Record<Side, HTMLDivElement> = {
     left: el('div', 'stick move'),
     right: el('div', 'stick aim'),
@@ -235,7 +235,7 @@ export class TouchControls {
     return !this.root.hidden;
   }
 
-  /** (PHASE12-d, PHASE18) Tap mode (grab the reticle) instead of the aim stick. */
+  /** Tap mode (grab the reticle) instead of the aim stick. */
   setTapAim(on: boolean): void {
     this.tapAimOn = on;
     this.root.classList.toggle('tap', on);
@@ -294,7 +294,7 @@ export class TouchControls {
     });
   }
 
-  /** ([D260]) What a tap on the move stick would do now, shown on its knob. */
+  /** What a tap on the move stick would do now, shown on its knob. */
   setStanceCue(cue: 'cover' | 'steady' | null): void {
     const c = this.stickEl.left.classList;
     c.toggle('cue-cover', cue === 'cover');
@@ -439,7 +439,7 @@ export class TouchControls {
     this.firing.delete(id);
   }
 
-  /** (PHASE18) Is this touch on or near the reticle? */
+  /** Is this touch on or near the reticle? */
   private nearReticle(x: number, y: number): Vec2 | null {
     const r = this.reticle?.() ?? null;
     if (!r) return null;
@@ -461,7 +461,7 @@ export class TouchControls {
         };
         return;
       }
-      // (PHASE18) Tap mode, one zone ([D158]): on the reticle grabs it; elsewhere the first
+      // Tap mode, one zone: on the reticle grabs it; elsewhere the first
       // finger is the move stick. While moving, a second finger aims there and fires while held
       // (on the reticle: drags it, firing); any other finger fires while held.
       if (this.tapAimOn) {
@@ -500,7 +500,7 @@ export class TouchControls {
         ms: e.timeStamp,
         travel: 0,
       };
-      // ([D260]) The stick comes to the thumb, and stays there.
+      // The stick comes to the thumb, and stays there.
       this.leftAt[side] = p;
       this.stickEl[side].classList.add('active');
       if (side === 'right') this.root.classList.add('aiming');
@@ -547,7 +547,7 @@ export class TouchControls {
       }
       const a = this[side];
       if (a && a.pointerId === e.pointerId) {
-        // (#79) A quick tap on the aim stick fires at the auto-aim target; ([D260]) on the move
+        // (#79) A quick tap on the aim stick fires at the auto-aim target; on the move
         // stick it's the stance button.
         if (e.type === 'pointerup' && isTap(a.ms, e.timeStamp, a.travel)) {
           if (side === 'left') this.stanceTapLatch.press();
@@ -570,7 +570,7 @@ export class TouchControls {
     const a = this[side];
     if (!a) return;
     const v = stickVector(a.origin, a.thumb, side === 'left' ? STICK : AIM);
-    // (PHASE17) In tap mode the knob follows the thumb out to the sprint ring ([D144]).
+    // In tap mode the knob follows the thumb out to the sprint ring.
     const ringOn = this.tapAimOn || this.twinOn;
     const reach =
       side === 'right' ? AIM.radius : ringOn ? STICK.radius * SPRINT_RING : STICK.radius;

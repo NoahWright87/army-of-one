@@ -1,5 +1,5 @@
 /**
- * (PHASE26, [D222]–[D226]) Fire: it adds up, dies down, spreads to what burns, feeds on objects,
+ * Fire: it adds up, dies down, spreads to what burns, feeds on objects,
  * hurts whoever stays in it, and is put out by rain, snow and tanks. Plus the Molotov, the
  * Flamethrower, blast embers, oil drums and firelight.
  */
@@ -328,7 +328,7 @@ describe('weapons', () => {
   });
 });
 
-describe('fog of war ([D219])', () => {
+describe('fog of war', () => {
   it('sees past a bush once it has burnt away', () => {
     const bush = { id: 'b', kind: 'bush' as const, rect: { x: 416, y: 448, w: 96, h: 96 } };
     const w = world(arena({ concealment: [bush] }));

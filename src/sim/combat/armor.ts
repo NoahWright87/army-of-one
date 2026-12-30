@@ -1,5 +1,5 @@
 /**
- * (PHASE12-b) One armor rule for everything that takes damage ([D70]):
+ * One armor rule for everything that takes damage:
  *
  *   damage taken = hit × (1 − max(0, armor from that direction − the weapon's pierce))
  *
@@ -44,7 +44,7 @@ export function roleArmor(tuning: Tuning, roleId: RoleId | undefined): ArmorProf
     const side = (a: number) => Math.max(0, Math.min(1, a + more));
     return { ...base, front: side(base.front), side: side(base.side), rear: side(base.rear) };
   }
-  // (PHASE27, [D229]) What the class and its body armor stop, behind the shield if it has one.
+  // What the class and its body armor stop, behind the shield if it has one.
   const l = tuning.loadout;
   const body = layered(l.classes[kit.classId].armor, l.armor[kit.armor].armor);
   if (kit.weapon !== 'shield') return uniformArmor(body);

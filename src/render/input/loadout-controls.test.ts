@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LoadoutControls } from './loadout-controls';
 
-describe('loadout controls (PHASE20, [D260])', () => {
+describe('loadout controls', () => {
   it('is manual by default, and a press reads true for exactly one tick', () => {
     const c = new LoadoutControls();
     const idle = {

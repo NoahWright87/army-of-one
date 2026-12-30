@@ -1,4 +1,4 @@
-/** (PHASE17) Numbers and regrouping ([D137], [D138]). */
+/** Numbers and regrouping. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { soldierMaxHp } from '../entities/soldier';
@@ -11,7 +11,7 @@ const guard = (id: string, members: SquadDef['members'], extra: Partial<SquadDef
   ({ id, members, order: { kind: 'guard' }, ...extra }) as SquadDef;
 const at = (x: number, y: number) => ({ position: { x, y }, facing: Math.PI });
 
-describe('numbers ([D137])', () => {
+describe('numbers', () => {
   it('four against one rush in', () => {
     const w = createWorld(
       arena({ squads: [guard('sq', [at(820, 440), at(820, 480), at(820, 520), at(820, 560)])] }),
@@ -44,7 +44,7 @@ describe('numbers ([D137])', () => {
   });
 });
 
-describe('regrouping ([D138])', () => {
+describe('regrouping', () => {
   it('a wounded soldier healed back up joins a squad holding a point', () => {
     const w = createWorld(
       arena({
@@ -68,7 +68,7 @@ describe('regrouping ([D138])', () => {
   });
 });
 
-describe('falling back (PHASE17)', () => {
+describe('falling back', () => {
   it('a hurt soldier retreats away from the shooter, not to a rally point in front of it', () => {
     const w = createWorld(
       arena({

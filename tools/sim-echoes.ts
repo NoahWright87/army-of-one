@@ -1,5 +1,5 @@
 /**
- * PHASE03-a scenario runners for the sim CLI:
+ * Scenario runners for the sim CLI:
  *   npm run sim -- --scenario rescue   # X → rescue → O → resume chain on Breach; prints each observation
  *                                      # (`breach-rescue` is an alias)
  *   npm run sim -- --scenario chain    # 20 scripted bot attempts with snapshots; ticks/sec

@@ -1,5 +1,5 @@
 /**
- * (PHASE19) What the respawn overlay drives on the battlefield while the player picks a spawn:
+ * What the respawn overlay drives on the battlefield while the player picks a spawn:
  * the battle scene in respawn mode, playing the tape on a smooth clock with a free camera.
  */
 import type { WorldView } from '../sim/view';

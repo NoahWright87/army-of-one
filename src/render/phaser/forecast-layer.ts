@@ -1,4 +1,4 @@
-/** ([D267]) Faint dotted lines on the ground ahead of the echoes near you, over the fog. */
+/** Faint dotted lines on the ground ahead of the echoes near you, over the fog. */
 import type Phaser from 'phaser';
 import { FORECAST_LOOK as L } from '../../content/forecast';
 import type { Tick } from '../../sim/core/time';

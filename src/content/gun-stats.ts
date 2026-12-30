@@ -1,5 +1,5 @@
 /**
- * (PHASE27, [D233]) A gun's numbers for whoever carries it. A loadout's weapon can be a variant of
+ * A gun's numbers for whoever carries it. A loadout's weapon can be a variant of
  * one of the six basic guns (an LMG is an MG, a revolver a pistol): it fires, records, draws and
  * steadies like that gun, with the numbers in `tuning.loadout.variants`. Recordings keep the basic
  * gun; the soldier's kit says which variant it is, so echoes shoot what the live soldier shot.
@@ -52,7 +52,7 @@ export function gunDamageKind(t: Tuning, gun: GunKind, roleId?: RoleId): string 
   return id && t.armor.pierce[id] !== undefined ? id : gun;
 }
 
-/** ([D239]) Is this tank's cannon the light one? */
+/** Is this tank's cannon the light one? */
 export const hasLightCannon = (roleId: RoleId | undefined): boolean =>
   parseRig(roleId)?.weapon === 'lightCannon';
 

@@ -1,5 +1,5 @@
 /**
- * Named things in and around buildings ([D251]): what to find or model, how big it is, and how it
+ * Named things in and around buildings: what to find or model, how big it is, and how it
  * plays. Pure data, one entry per thing: the labelled placeholder picture, the asset manifest, the
  * shopping list (`docs/art/PROPS.md`), the game and the map editor all read it.
  *
@@ -298,7 +298,7 @@ const defs = {
     plays: 'halfWall',
     brief: 'Army utility truck on a workshop lift, bonnet up, front at the bottom edge.',
   },
-  // [D257] Around the HQ base
+  // Around the HQ base
   bunk_bed: {
     label: 'Bunk',
     where: 'base',
@@ -432,7 +432,7 @@ const defs = {
     plays: 'none',
     brief: 'Outdoor pull-up and dip bars on a gravel patch.',
   },
-  // WW2 battlefields (Normandy, [D255])
+  // WW2 battlefields (Normandy)
   tank_trap: {
     label: 'Tank trap',
     where: 'battlefield',

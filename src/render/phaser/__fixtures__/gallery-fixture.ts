@@ -34,7 +34,7 @@ export const GALLERY_MAP: MapDef = {
   walls: [...borderWalls(GALLERY_W, GALLERY_H), { x: 1440, y: 60, w: 30, h: 160 }],
   // Water under the bridges row.
   water: [{ x: 20, y: ROW[3] - 50, w: col(4) + 80, h: 100 }],
-  // (07-c) One piece of each cover material ([D32]), right of the water.
+  // One piece of each cover material, right of the water.
   cover: [
     ...(['fence', 'sandbags', 'halfWall', 'window', 'bunkerWindow', 'crate', 'drum'] as const).map(
       (material, i) => ({
@@ -43,7 +43,7 @@ export const GALLERY_MAP: MapDef = {
         material,
       }),
     ),
-    // (PHASE12-b) A destroyed piece: rubble ([Q40]).
+    // A destroyed piece: rubble.
     {
       id: 'cv-broken',
       rect: { x: col(5) - 60 + 7 * 64, y: ROW[3] + 28, w: 44, h: 18 },
@@ -187,7 +187,7 @@ function soldiers(tick: Tick): SoldierView[] {
   // Crowd: live soldier among echoes and statics.
   const cx = col(5);
   const cy = ROW[4];
-  // (07-c) The live soldier winds up a grenade throw (ring fills and restarts).
+  // The live soldier winds up a grenade throw (ring fills and restarts).
   const wind = ((tick % 90) + 1) / 90;
   list.push(
     soldier(GALLERY_LIVE_ID, 1, cx, cy, 'live', {
@@ -198,9 +198,9 @@ function soldiers(tick: Tick): SoldierView[] {
       windupAim: 160,
     }),
   );
-  // (07-d) An enemy soldier ([D44]).
+  // An enemy soldier.
   list.push(soldier('E1', 1, col(7), ROW[3] - 10, 'enemy', { facing: Math.PI, roleId: 'gunner' }));
-  // (07-c) A Grenadier echo by the cover row.
+  // A Grenadier echo by the cover row.
   list.push(soldier('S40', 40, col(6), ROW[3] - 10, 'echo', { roleId: 'grenadier', facing: -1 }));
   const ring = [
     [-34, -10],
@@ -408,7 +408,7 @@ export function galleryEvents(tick: Tick): SimEvent[] {
   if (t === 100) out.push({ kind: 'hazardDestroyed', tick, id: 'T4' });
   if (t === 110) out.push({ kind: 'damaged', tick, target: 'O2', amount: 20, by: 'S2' });
   if (t === 119) {
-    // (07-c) Frag grenade going off at the end of G1's roll.
+    // Frag grenade going off at the end of G1's roll.
     const x = col(6) + 140;
     const y = ROW[2] + 60;
     out.push({
@@ -458,12 +458,12 @@ export function galleryView(tick: Tick): WorldView {
     capturePoints: capturePoints(tick),
     grenades: grenades(tick),
     coverDestroyed: ['cv-broken'],
-    // (PHASE24) An Engineer's sandbag wall.
+    // An Engineer's sandbag wall.
     builtCover: [
       { id: 'sb:E1@1', rect: { x: col(5) - 60 + 7 * 64, y: ROW[3] + 28, w: 70, h: 20 } },
     ],
-    // (PHASE12-a) A rocket flying across the grenade column.
-    // (PHASE17) A friendly and a hostile bullet in flight ([D145]).
+    // A rocket flying across the grenade column.
+    // A friendly and a hostile bullet in flight.
     bullets: [
       {
         id: 'BU1',
@@ -489,7 +489,7 @@ export function galleryView(tick: Tick): WorldView {
         angle: 0,
       },
     ],
-    // (07-c) Cover arcs around the live soldier: a faint fence east, solid wall north-west.
+    // Cover arcs around the live soldier: a faint fence east, solid wall north-west.
     countdown: { key: 'hud.pegasus.paras', ticks: 90 * 60, paused: false },
     boats: [
       {
@@ -528,7 +528,7 @@ export function galleryView(tick: Tick): WorldView {
   };
 }
 
-/** (07-c) Two grenades: one bouncing in an arc, one rolling with the fuse running out. */
+/** Two grenades: one bouncing in an arc, one rolling with the fuse running out. */
 function grenades(tick: Tick): GrenadeView[] {
   const t = (tick % 120) / 120;
   return [

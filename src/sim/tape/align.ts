@@ -1,5 +1,5 @@
 /**
- * (PHASE19) Glues a run to the tape until the player takes control. Owner's model: before
+ * Glues a run to the tape until the player takes control. Owner's model: before
  * control, everyone (you, echoes, enemies) is watching a replay of what happened; the sim takes
  * over exactly at the control tick. Re-simulating a stretch someone played live is never quite
  * the same (a live soldier and an enemy shove each other half and half; an echo replays pinned to

@@ -27,7 +27,7 @@ export interface Harness {
   ui: RecordingUi;
   store: MemoryStore;
   events: GameEvent[];
-  /** (PHASE19) What the controller logged (handoff drift, save problems…). */
+  /** What the controller logged (handoff drift, save problems…). */
   logs: string[];
   runs: { run: LiveRun; countdownAtStart: number | null }[];
   /** Lives the host will play, in order (each `start` takes the next). */
@@ -49,9 +49,9 @@ export interface HarnessOptions {
   resolveDelayMs?: number;
   /** Map to play (default mission-03). */
   map?: MapDef;
-  /** (06-c) Extra game options (skip the empty respawn screen, spinner threshold, …). */
+  /** Extra game options (skip the empty respawn screen, spinner threshold, …). */
   options?: Partial<GameOptions>;
-  /** (06-c) Give the clock a `nowMs()` (the manual clock's time) for the spinner estimate. */
+  /** Give the clock a `nowMs()` (the manual clock's time) for the spinner estimate. */
   clockNow?: boolean;
   localCompanions?: GameAdapters['localCompanions'];
 }
@@ -71,7 +71,7 @@ export function createHarness(o: HarnessOptions = {}): Harness {
   const battle = o.battle ? o.battle(clock, input) : new HeadlessBattleHost(clock, input);
   const game = new GameController({
     map: o.map ?? MISSION_03,
-    // (07-d) The scripted Breach stories run without the enemy squads.
+    // The scripted Breach stories run without the enemy squads.
     tuning: () => o.tuning ?? withTuning(DEFAULT_TUNING, { ai: { enabled: false } }),
     store,
     ui,

@@ -1,5 +1,5 @@
 /**
- * (PHASE19) The respawn view's clock: battle time as a smooth, fractional tick that plays at a
+ * The respawn view's clock: battle time as a smooth, fractional tick that plays at a
  * rate (0 = paused, 0.25 = the slow-motion after a death) or travels to a time. Travel never
  * jumps: it speeds up, covers the distance (50× and more for long trips), and slows down as it
  * settles, in about the same short time however far it goes. Time stays inside what has played

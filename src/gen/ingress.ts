@@ -1,5 +1,5 @@
 /**
- * (PHASE16) Capture points at natural ingress points ([D130]): every so far along the way from a
+ * Capture points at natural ingress points: every so far along the way from a
  * level's entries, the best nearby tile for a forward spawn. Roads score best, then corners and
  * edges of buildings and walls, then clearings; the middle of a field only when nothing else is
  * near. Pure and deterministic.

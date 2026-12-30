@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 type Drawn = Phaser.GameObjects.Image | Phaser.GameObjects.TileSprite;
 
 /**
- * (06-c) Pooled objects are redrawn every frame with the same texture and depth most of the time.
+ * Pooled objects are redrawn every frame with the same texture and depth most of the time.
  * Phaser's `setTexture` re-resolves the texture and frame (and resizes) and `setDepth` queues a
  * sort of the whole display list on every call, even for the same value; skip those no-ops.
  *

@@ -1,5 +1,5 @@
 /**
- * (PHASE19) Plays the battle tape like the after-action replay used to play a re-simulation:
+ * Plays the battle tape like the after-action replay used to play a re-simulation:
  * same surface as `ReplayPlayer` (step, seek, view), but nothing is simulated, so it always
  * shows exactly what happened (the win included).
  */

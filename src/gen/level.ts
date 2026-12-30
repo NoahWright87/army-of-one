@@ -1,8 +1,8 @@
 /**
- * (PHASE13) One level from a seed ([D80], [D85], [D101], [D102]): a small board grown from both
+ * One level from a seed: a small board grown from both
  * ends (`grow.ts`: the enemy HQ at the top, the player's start at the bottom, the sides taking
  * turns with blocks whose edges match tile for tile), a path cut where there's none, then the
- * budget spent (rows further up get more, [D86]) and the objective put where you can reach it.
+ * budget spent (rows further up get more) and the objective put where you can reach it.
  *
  * Pure and deterministic: same blocks, seed and options → same map.
  */
@@ -42,7 +42,7 @@ export interface GeneratedLevel {
   cells: LevelCell[][];
   warnings: string[];
   spent: number;
-  /** Tiles cut to make a way through ([D102]). */
+  /** Tiles cut to make a way through. */
   cut: number;
   reachable: boolean;
 }
@@ -68,7 +68,7 @@ export interface BuildOptions {
   id: string;
   nameKey: string;
   seed: number;
-  /** Whole-level enemy budget ([D86]): rows further up get more, leftovers carry on. */
+  /** Whole-level enemy budget: rows further up get more, leftovers carry on. */
   budget: number;
 }
 
@@ -76,7 +76,7 @@ export interface BuildOptions {
  * A playable map from a grid of placed blocks (a random level, or one level of the world map):
  * spend the budget, assemble, put the objective at the first reachable candidate (top-row
  * objective slots first). If none can be reached from the south edge, a path is cut to the best
- * one ([D102]) in this level's copy of the blocks.
+ * one in this level's copy of the blocks.
  */
 export function buildLevelMap(
   source: readonly (readonly GrownCell[])[],
@@ -109,7 +109,7 @@ export function buildLevelMap(
           col: c,
           row: r,
           spawned: res.spawned,
-          // (PHASE22) One prefix per big block: links between its slices hold.
+          // One prefix per big block: links between its slices hold.
           prefix: g.big ? `r${g.big.r}c${g.big.c}-` : `r${r}c${c}-`,
         });
         cells[r]![c] = {
@@ -155,7 +155,7 @@ export function buildLevelMap(
 }
 
 /**
- * Splits a level's budget between its blocks ([D86]): rows further up weigh more (`ramp`), but
+ * Splits a level's budget between its blocks: rows further up weigh more (`ramp`), but
  * no block gets more than it can spend; the excess goes to the others (so a budget at or above
  * everything's cost buys everything).
  */
@@ -216,7 +216,7 @@ function objectiveCandidates(placed: readonly PlacedBlock[], cols: number, rng: 
 }
 
 /**
- * (PHASE23) Where you come in: the bottom row's entrances on its south side ([D171]), in world
+ * Where you come in: the bottom row's entrances on its south side, in world
  * units. None: the strip's own spawns.
  */
 function southEntrances(placed: readonly PlacedBlock[], rows: number) {
@@ -276,7 +276,7 @@ export function objectiveReachable(map: MapDef): boolean {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) blocked[y * cols + x] = 1;
   }
   const free = (cx: number, cy: number) => !blocked[cy * cols + cx];
-  // (PHASE13-d) From the spawns that open at the start, every flag objective.
+  // From the spawns that open at the start, every flag objective.
   const seen = new Uint8Array(cols * rowsN);
   const queue: number[] = [];
   for (const sp of map.spawnPoints) {

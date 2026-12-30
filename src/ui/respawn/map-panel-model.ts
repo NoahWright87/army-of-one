@@ -1,5 +1,5 @@
 /**
- * (06-b) Pure logic for the respawn screen's revealed map ([D29]): which markers to draw, their
+ * Pure logic for the respawn screen's revealed map: which markers to draw, their
  * tooltips and what clicking them selects, plus layout maths. The DOM layer (map-panel.ts) only
  * renders what these return. No DOM.
  */
@@ -280,7 +280,7 @@ export function labelsThatFit(markers: readonly MapMarker[], u: number): Set<str
 
 // ---------- Layout ----------
 
-/** Maps clearly taller than wide get their own column (06-a's vertical strip). */
+/** Maps clearly taller than wide get their own column (a vertical strip). */
 export function isTallMap(map: Pick<MapDef, 'width' | 'height'>): boolean {
   return map.height > map.width * 1.2;
 }

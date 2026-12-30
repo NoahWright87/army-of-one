@@ -1,5 +1,5 @@
 /**
- * (PHASE13-d) Carving a world board into levels by its terrain ([D107]–[D110]).
+ * Carving a world board into levels by its terrain.
  *
  * Everything works on the whole board's tiles:
  *
@@ -32,7 +32,7 @@ export interface BoardTiles {
   walk: Uint8Array;
   /** 1: walkable ground, reachable or not (islands too). */
   open: Uint8Array;
-  /** (PHASE23) 1: within `carve.entranceReach` tiles of a block's entrance ([D171]). */
+  /** 1: within `carve.entranceReach` tiles of a block's entrance. */
   entrance: Uint8Array;
 }
 
@@ -57,8 +57,8 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
       if (isGroundKind(g) && GROUND[g].passable) open[y * w + x] = 1;
     }
   }
-  // Placed walls and cover block too (cover stops movement like a wall, [D32]). Outdoors anything
-  // touching a tile closes it. Under a roof ([D249]) rooms and doors are finer than tiles, so a
+  // Placed walls and cover block too (cover stops movement like a wall). Outdoors anything
+  // touching a tile closes it. Under a roof rooms and doors are finer than tiles, so a
   // tile closes only when solids fill most of it: every room of a building counts as joined on
   // (`buildings.test.ts` walks into each one).
   const indoors = new Uint8Array(w * h);
@@ -72,7 +72,7 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
           const [x0, y0, ww, hh] = it.rect;
           for (let y = Math.floor(y0); y < Math.ceil(y0 + hh); y++) {
             for (let x = Math.floor(x0); x < Math.ceil(x0 + ww); x++) {
-              // (PHASE22) A big block's slice may hang a wall over the next slot: board coords.
+              // A big block's slice may hang a wall over the next slot: board coords.
               const gx = bc * n + x;
               const gy = br * n + y;
               if (gx < 0 || gy < 0 || gx >= w || gy >= h) continue;
@@ -93,7 +93,7 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
     filled[i]! += share;
     if (!indoors[i] || filled[i]! > 0.5) open[i] = 0;
   });
-  // (PHASE23) Near a block's entrance: where seams (ways between levels) go ([D171]).
+  // Near a block's entrance: where seams (ways between levels) go.
   const entrance = new Uint8Array(w * h);
   const reach = BLOCK_TUNING.carve.entranceReach;
   for (let br = 0; br < rows; br++) {
@@ -138,7 +138,7 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
 }
 
 /**
- * (PHASE17) Walled pockets ([D143]): walkable ground of `carve.pocketMinTiles` or more that's cut
+ * Walled pockets: walkable ground of `carve.pocketMinTiles` or more that's cut
  * off by walls or rocks (not water: islands are `bridgeIslands`') gets a way in cut through the
  * thinnest part of its wall (`connect`, mutating `grid`), so a walled base is played instead of
  * blacked out. Returns a tile near each breached pocket's middle ([y, x]).
@@ -187,7 +187,7 @@ export function breachPockets(grid: GrownCell[][], t: BoardTiles): [number, numb
 }
 
 /**
- * (PHASE13-d) Islands (walkable ground cut off by water) of `carve.islandMinTiles` or more, within
+ * Islands (walkable ground cut off by water) of `carve.islandMinTiles` or more, within
  * `carve.maxBridge` tiles of water from the mainland, get a bridge (cut into `grid`). Returns a
  * tile near each bridged island's middle ([y, x]): an outpost to take there.
  */
@@ -253,7 +253,7 @@ export interface Crossing {
   atA: [number, number];
   atB: [number, number];
   /**
-   * (PHASE23) Passes a block's entrance ([D171]): a way in or out. Unmarked crossings are
+   * Passes a block's entrance: a way in or out. Unmarked crossings are
    * closed (`generateWorld` drops them), unless one is needed to reach a level at all.
    */
   entrance?: boolean;
@@ -271,7 +271,7 @@ export interface Carving {
 export function carveBoard(
   t: BoardTiles,
   rng: RngState,
-  /** (PHASE22) Big blocks' footprints in board tiles: each ends up in one level ([D168]). */
+  /** Big blocks' footprints in board tiles: each ends up in one level. */
   bigs: readonly { x: number; y: number; w: number; h: number }[] = [],
 ): Carving {
   const tune = BLOCK_TUNING.carve;
@@ -470,7 +470,7 @@ export function carveBoard(
     if (levelOfPart[id] !== -1) for (const i of p.tiles) owner[i] = levelOfPart[id]!;
   });
 
-  // (PHASE22) A big block stays in one level ([D168]): its walkable ground joins the level that
+  // A big block stays in one level: its walkable ground joins the level that
   // holds most of it.
   for (const b of bigs) {
     const votes = new Map<number, number>();
@@ -514,7 +514,7 @@ export function carveBoard(
     }
     if (!merged) break;
   }
-  // (PHASE23, [D175]) A level whose ways in and out all bunch together (a sliver between two of
+  // A level whose ways in and out all bunch together (a sliver between two of
   // one block's entrances) is over before it starts: it joins the neighbour it shares the most
   // border with. Ways through entrances count; a level with none counts them all.
   const spread = tune.minWaySpread;
@@ -634,7 +634,7 @@ export function findCrossings(
   owner: Int16Array,
   w: number,
   h: number,
-  /** (PHASE23) Tiles near an entrance: crossings through them are marked. */
+  /** Tiles near an entrance: crossings through them are marked. */
   entrance?: Uint8Array,
 ): Crossing[] {
   const marked = (i: number) => !!entrance?.[i];
@@ -700,7 +700,7 @@ export function findCrossings(
         run.map((r) => r.i),
         w,
       );
-      // (PHASE23) A crossing through an entrance is centred on it.
+      // A crossing through an entrance is centred on it.
       const near = run.filter((r) => marked(r.i) || marked(r.j));
       const pick = near.length ? near[Math.floor(near.length / 2)]! : run.find((r) => r.i === mid)!;
       out.push({
@@ -771,7 +771,7 @@ function mergeNear(list: Crossing[], gap: number): Crossing[] {
           }
         }
       }
-      // (PHASE23) A marked crossing wins: the merged way runs through the entrance.
+      // A marked crossing wins: the merged way runs through the entrance.
       const pool = cluster.some((c) => c.entrance) ? cluster.filter((c) => c.entrance) : cluster;
       const widest = pool.reduce((m, c) => (c.width > m.width ? c : m));
       out.push({ ...widest, width: cluster.reduce((n, c) => n + c.width, 0) });
@@ -797,7 +797,7 @@ function middleOf(tiles: number[], w: number): number {
 }
 
 /**
- * (PHASE13-d) Level per tile with the gaps filled: tiles in no level (walls, cover, a pond) within `gap`
+ * Level per tile with the gaps filled: tiles in no level (walls, cover, a pond) within `gap`
  * tiles of a level join it, so small holes aren't outlined and levels reach the shore. Big
  * water and rock stay clear.
  */
@@ -890,7 +890,7 @@ function cheapestLine(
 ): Uint8Array {
   const { w, h, walk } = t;
   const tune = BLOCK_TUNING.carve;
-  // (PHASE23) Crossing walkable ground is a way between levels: cheap at an entrance, dear
+  // Crossing walkable ground is a way between levels: cheap at an entrance, dear
   // anywhere else, so seams run through entrances (and along water, rocks and walls).
   const ground = (i: number) =>
     walk[i] ? (t.entrance[i] ? tune.entranceCost : tune.closedCost) : 0;

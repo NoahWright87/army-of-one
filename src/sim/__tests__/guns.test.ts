@@ -1,5 +1,5 @@
 /**
- * (07-c) Spread and recoil ([D39]) and the Machine Gunner's mount ([D40]).
+ * Spread and recoil and the Machine Gunner's mount.
  */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
@@ -25,7 +25,7 @@ const bags: CoverDef = {
   material: 'sandbags',
 };
 
-describe('spread and recoil ([D39])', () => {
+describe('spread and recoil', () => {
   it('a standing rifleman tapping is exact; holding fire blooms within the recoil cap', () => {
     const w = world(arena(), { magazine: { enabled: false } });
     const id = soldierAt(w, { x: 100, y: 200 });
@@ -101,7 +101,7 @@ describe('spread and recoil ([D39])', () => {
   });
 });
 
-describe('MG mount ([D40])', () => {
+describe('MG mount', () => {
   const N = mountTicksNeeded(T, 'gunner');
 
   it('standing still next to cover mounts after mountSeconds; the view shows progress', () => {
@@ -141,7 +141,7 @@ describe('MG mount ([D40])', () => {
     expect(isMounted(open, getSoldier(open, id2)!)).toBe(false);
   });
 
-  it('(PHASE18) riflemen brace on cover: tighter across it; moving lets go ([D158])', () => {
+  it('riflemen brace on cover: tighter across it; moving lets go', () => {
     const w = world(arena({ cover: [bags] }));
     const id = soldierAt(w, { x: 385, y: 500 });
     run(w, mountTicksNeeded(T) + 1, { [id]: idle() });
@@ -153,7 +153,7 @@ describe('MG mount ([D40])', () => {
     expect(isMounted(w, getSoldier(w, id)!)).toBe(false);
   });
 
-  it('(PHASE20) on auto, a mounted MG that moves lets go at once ([D160])', () => {
+  it('on auto, a mounted MG that moves lets go at once', () => {
     const w = world(arena({ cover: [bags] }));
     const id = soldierAt(w, { x: 385, y: 500 }, { roleId: 'gunner' });
     run(w, N + 1, { [id]: idle() });

@@ -1,5 +1,5 @@
 /**
- * (PHASE25, [D210]–[D214]) Where reinforcements arrive at a spawn point: its arrival settings,
+ * Where reinforcements arrive at a spawn point: its arrival settings,
  * resolved with defaults, and the spot each arrival takes. Pure and deterministic: spots follow a
  * planned order across the drop circle or lane, so arrivals close in time never share one and
  * replays always match.
@@ -83,7 +83,7 @@ function defaultPath(sp: SpawnPointDef): Vec2[] {
   ];
 }
 
-/** [D212] Can this role arrive here at all? */
+/** Can this role arrive here at all? */
 export function canArriveAs(sp: SpawnPointDef, roleId: RoleId | undefined): boolean {
   const vehicle = roleDef(roleId).vehicle;
   if (!vehicle) return true;
@@ -94,7 +94,7 @@ export function canArriveAs(sp: SpawnPointDef, roleId: RoleId | undefined): bool
   return true;
 }
 
-/** [D211] Does this role come on a shared ride (a truck or boat with seats)? */
+/** Does this role come on a shared ride (a truck or boat with seats)? */
 export function ridesAs(sp: SpawnPointDef, roleId: RoleId | undefined): 'seat' | 'own' | 'none' {
   const kind = arrivalOf(sp).kind;
   const vehicle = !!roleDef(roleId).vehicle;
@@ -105,7 +105,7 @@ export function ridesAs(sp: SpawnPointDef, roleId: RoleId | undefined): 'seat' |
 }
 
 /**
- * [D214] The k-th spot (0-based) of `n`, in an order that jumps back and forth: steps of about
+ * The k-th spot (0-based) of `n`, in an order that jumps back and forth: steps of about
  * 0.618 × n, coprime with n, so every spot is used once per round (n = 10: 0, 7, 4, 1, 8, …).
  */
 export function spreadIndex(k: number, n: number): number {
@@ -159,7 +159,7 @@ function placeOffset(i: number, n: number, spacing: number): number {
   return (i - (n - 1) / 2) * spacing;
 }
 
-/** [D214] The sideways offset of ride `ride`'s lane (trucks on a road, boats along a beach). */
+/** The sideways offset of ride `ride`'s lane (trucks on a road, boats along a beach). */
 export function rideOffset(sp: SpawnPointDef, ride: number, roleId?: RoleId): number {
   const a = arrivalOf(sp);
   const spacing = meters(
@@ -182,7 +182,7 @@ export function ridePath(sp: SpawnPointDef, ride: number, roleId?: RoleId): Vec2
 }
 
 /**
- * [D213] Where an arrival ends up and which way it faces: a spot in the drop circle, a place
+ * Where an arrival ends up and which way it faces: a spot in the drop circle, a place
  * across the run-in lane, or (off a ride) a place by their ride's drop-off in seat order. The sim
  * moves it to the spawn point itself if this isn't walkable.
  */
@@ -238,7 +238,7 @@ export function arrivalSpot(
         }
       : at(along, across);
   if (vehicle) return from(0, lane);
-  // ([D271]) A glider has more seats than room by its door: they line up in short ranks, again and
+  // A glider has more seats than room by its door: they line up in short ranks, again and
   // again on the same ground (whoever was there has long moved on).
   const seat = (ticket.seat ?? 0) % (a.kind === 'glider' ? ARRIVAL.gliderRank : Infinity);
   return from(Math.floor(seat / 2) * soldier, lane + ((seat % 2) - 0.5) * soldier);

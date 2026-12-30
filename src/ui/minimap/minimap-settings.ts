@@ -1,5 +1,5 @@
 /**
- * (06-b) In-game minimap settings ([D29]; "when unsure, make it a setting"). Registered in the
+ * In-game minimap settings ("when unsure, make it a setting"). Registered in the
  * shared SettingsStore (F2 panel, Display group).
  */
 import { str } from '../../content/strings';
@@ -11,9 +11,9 @@ export interface MinimapSettings {
   enabled: boolean;
   size: MinimapSize;
   opacity: number;
-  /** ([D267]) Zoomed in round you; off: the whole map. */
+  /** Zoomed in round you; off: the whole map. */
   follow: boolean;
-  /** ([D267]) Seconds of dotted line ahead of each echo; 0: none. */
+  /** Seconds of dotted line ahead of each echo; 0: none. */
   forecast: number;
 }
 

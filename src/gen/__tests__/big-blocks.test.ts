@@ -44,7 +44,7 @@ function strip(id = 'strip', maxCount?: number): BlockDef {
   return maxCount === undefined ? b : { ...b, maxCount };
 }
 
-describe('big blocks (PHASE22)', () => {
+describe('big blocks', () => {
   it('validate as whole level slots, 1 to 4 each way', () => {
     expect(validateBlock(base())).toEqual([]);
     expect(validateBlock(newBlock('x', 'x', 5 * n, n)).map((p) => p.key)).toContain(
@@ -58,7 +58,7 @@ describe('big blocks (PHASE22)', () => {
     );
   });
 
-  it('turn and flip like small ones: quarter turns swap width and height ([D165])', () => {
+  it('turn and flip like small ones: quarter turns swap width and height', () => {
     const b = strip();
     b.ground[0] = 'W' + b.ground[0]!.slice(1); // north-west corner
     for (const o of ORIENTATIONS) {
@@ -101,7 +101,7 @@ describe('big blocks (PHASE22)', () => {
     expect(s.flat().flatMap((x) => x.items)).toHaveLength(base().items.length);
   });
 
-  it('are placed before the 1 × 1 fill, never overlap, and keep to max copies ([D166], [D167])', () => {
+  it('are placed before the 1 × 1 fill, never overlap, and keep to max copies', () => {
     const pool = [...OFFICIAL_BLOCKS, base('big-base', 2), strip('strip', 3)];
     for (let seed = 1; seed <= 4; seed++) {
       const { grid } = growBoard(new Palette(pool), { rows: 12, cols: 6 }, createRng(seed));
@@ -148,7 +148,7 @@ describe('big blocks (PHASE22)', () => {
     expect(key(7)).toBe(key(7));
   });
 
-  it('stay in one level of a campaign world ([D168])', () => {
+  it('stay in one level of a campaign world', () => {
     const pool = [...OFFICIAL_BLOCKS, base('big-base', 4), strip('strip', 4)];
     for (const seed of [3, 8]) {
       const w = generateWorld(pool, { seed });

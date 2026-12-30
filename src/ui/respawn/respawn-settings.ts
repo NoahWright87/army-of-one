@@ -16,7 +16,7 @@ export interface RespawnViewSettings {
   wheel: 'zoom' | 'scroll';
   /** Pulses, flashes and fades when history changes. */
   animations: boolean;
-  /** (06-b) Show the revealed map panel ([D29]). */
+  /** Show the revealed map panel. */
   showMap: boolean;
 }
 

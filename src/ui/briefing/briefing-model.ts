@@ -1,4 +1,4 @@
-/** ([D268]) Pure helpers for the briefing folder. */
+/** Pure helpers for the briefing folder. */
 
 /**
  * Where labels go down one edge of the map: each as near as it can be to what it points at,

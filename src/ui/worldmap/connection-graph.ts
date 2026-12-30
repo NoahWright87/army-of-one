@@ -1,5 +1,5 @@
 /**
- * (PHASE13) The block connection graph ([D104]): every block as a small picture with its name,
+ * The block connection graph: every block as a small picture with its name,
  * linked to every block it can sit next to. Bigger = connects to more. A simple force layout pulls
  * well-connected blocks to the middle and pushes rare ones to the edge. Click a block to see what
  * it connects to; open it in the editor from there.

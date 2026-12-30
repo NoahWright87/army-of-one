@@ -1,7 +1,7 @@
 /**
- * Big centered "5…4…3…2…1…GO" overlay for the lead-in ([D5]/[D25]).
+ * Big centered "5…4…3…2…1…GO" overlay for the lead-in.
  *
- * PHASE04 usage: each sim/render frame during a lead-in call
+ * usage: each sim/render frame during a lead-in call
  *   `overlay.update(remainingTicks)`   // ticks until control switches; ≤ 0 shows GO
  * and `overlay.update(null)` (or just stop calling after GO) when no countdown is active.
  * GO lingers briefly on its own, then fades. `onCue` fires once per number ('tick') and once at
@@ -26,7 +26,7 @@ export class CountdownOverlay {
   private readonly num = el('div', 'n');
   private readonly tracker = new CountdownTracker();
   private goTimer: ReturnType<typeof setTimeout> | null = null;
-  /** (06-c) Last written class / transform: DOM writes only on change. */
+  /** Last written class / transform: DOM writes only on change. */
   private lastClass = '';
   private lastTransform = '';
   onCue: (cue: Exclude<CountdownCue, null>) => void = () => {};
@@ -76,7 +76,7 @@ export class CountdownOverlay {
     if (transform !== this.lastTransform) this.num.style.transform = this.lastTransform = transform;
   }
 
-  /** 'upper': above the middle, so the soldier in the screen centre stays visible (PHASE04). */
+  /** 'upper': above the middle, so the soldier in the screen centre stays visible. */
   setPlacement(p: 'center' | 'upper'): void {
     this.root.classList.toggle('upper', p === 'upper');
   }

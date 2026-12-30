@@ -1,4 +1,4 @@
-/** Public API of the recording/echo/attempt machinery (PHASE03-a), for PHASE04 and tools. */
+/** Public API of the recording/echo/attempt machinery, for the game flow and tools. */
 export {
   Attempt,
   startAttempt,

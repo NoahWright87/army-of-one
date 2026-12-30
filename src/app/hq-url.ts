@@ -1,4 +1,4 @@
-/** The pages of the HQ's areas ([D255]–[D257]). */
+/** The pages of the HQ's areas. */
 import { hqArrival, type HqArea } from '../content/hq-areas';
 
 /** The page an area opens (`dev` kept); `framed` marks it as shown inside the overview. */
@@ -13,7 +13,7 @@ export function areaUrl(area: HqArea, href: string, framed = false): string {
   return u.toString();
 }
 
-/** [D257] `area`'s page, arriving on foot from a crossing at `board` (`at`: where you come in). */
+/** `area`'s page, arriving on foot from a crossing at `board` (`at`: where you come in). */
 export function hqAreaUrl(
   area: HqArea,
   board: { x: number; y: number },

@@ -1,4 +1,4 @@
-/** (PHASE16) The pacing benchmark's assault bot ([D135]). */
+/** The pacing benchmark's assault bot. */
 import { describe, expect, it } from 'vitest';
 import { planBot } from '../bots/bot';
 import { arena, CLASSIC_TUNING } from './helpers';

@@ -40,22 +40,22 @@ async function boot(): Promise<void> {
         return;
       }
     }
-    // [D255] The HQ overview: pick an area of the base and zoom into it. Plain DOM, no Phaser.
+    // The HQ overview: pick an area of the base and zoom into it. Plain DOM, no Phaser.
     const m = await loadModule(() => import('./hq-main'));
     m.startHqOverview(document.getElementById('ui-root') ?? document.body);
   } else if (params.get('scene') === 'campaign' || campaignBattle) {
-    // (PHASE13-d) The campaign map: plain DOM, no Phaser.
+    // The campaign map: plain DOM, no Phaser.
     const m = await loadModule(() => import('./campaign-main'));
     m.startCampaignMap(
       document.getElementById('ui-root') ?? document.body,
       campaignBattle ? new URL(location.href) : undefined,
     );
   } else if (params.get('scene') === 'world') {
-    // (PHASE13-c) World map generator viewer: plain DOM, no Phaser.
+    // World map generator viewer: plain DOM, no Phaser.
     const m = await loadModule(() => import('./world-main'));
     await m.startWorldViewer(document.getElementById('ui-root') ?? document.body, params);
   } else if (params.get('scene') === 'sarge') {
-    // (PHASE18) The drill sergeant's script editor: plain DOM, no Phaser.
+    // The drill sergeant's script editor: plain DOM, no Phaser.
     const m = await loadModule(() => import('./sarge-editor-main'));
     m.startSargeEditor(document.getElementById('ui-root') ?? document.body, params);
   } else if (params.get('scene') === 'soldier-lab') {
@@ -68,7 +68,7 @@ async function boot(): Promise<void> {
     (params.get('mission') === SCENARIO_PREVIEW_ID &&
       !(await loadModule(() => import('./scenario-storage'))).loadScenarioPreview())
   ) {
-    // (PHASE13-a) The map editor (blocks and scenarios): plain DOM, no Phaser.
+    // The map editor (blocks and scenarios): plain DOM, no Phaser.
     const m = await loadModule(() => import('./editor-main'));
     await m.startEditor(document.getElementById('ui-root') ?? document.body, params);
   } else if (params.get('screen') === 'respawn') {

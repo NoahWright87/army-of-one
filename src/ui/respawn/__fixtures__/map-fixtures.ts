@@ -1,5 +1,5 @@
 /**
- * (06-b) Respawn-screen fixtures for the revealed map ([D29]), built from REAL recordings: each
+ * Respawn-screen fixtures for the revealed map, built from REAL recordings: each
  * life is played by the attempt runner (scripted inputs, echoes replaying earlier lives), and the
  * truth is folded with the real `applyObservation` / `applyCaptureObservation`.
  *
@@ -9,12 +9,12 @@
  *   the first turret line.
  * - `map-tall`: a tall, narrow strip (forward = up, like mission-03) with three spawns at the
  *   bottom and a turret line ahead.
- * (`map` and `map-outpost` were on the removed mission-01/02 until [D31].)
+ * (`map` and `map-outpost` were on the removed mission-01/02.)
  */
 import { MISSION_03 } from '../../../content/maps/mission-03';
 import { DEFAULT_TUNING, withTuning } from '../../../content/tuning';
 
-/** (07-d) The scripted fixture lives play without the enemy squads. */
+/** The scripted fixture lives play without the enemy squads. */
 const FIXTURE_TUNING = withTuning(DEFAULT_TUNING, { ai: { enabled: false } });
 import type {
   AttemptObservation,
@@ -65,7 +65,7 @@ class RealStory {
     return deriveSpawnOptions(this.map, this.records, this.lanes, RULES, this.captures);
   }
 
-  /** A new soldier at the point's next entry slot ([D7]) running `steps`. */
+  /** A new soldier at the point's next entry slot running `steps`. */
   life(pointId: string, steps: readonly ScriptStep[], maxSeconds = 120): void {
     const opt = this.options().find((o) => o.kind === 'new' && o.spawnPointId === pointId);
     if (!opt || opt.kind !== 'new') throw new Error(`no option at ${pointId}`);
@@ -91,7 +91,7 @@ class RealStory {
     this.fold(r.observation);
   }
 
-  /** The background resolve after the last attempt ([D23]): the rest of the battle. */
+  /** The background resolve after the last attempt: the rest of the battle. */
   resolve(): void {
     const to = Math.max(...this.records.map((r) => r.segments[r.segments.length - 1]!.endTick));
     const r = playLife({

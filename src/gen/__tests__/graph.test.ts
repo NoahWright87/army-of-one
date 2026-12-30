@@ -8,7 +8,7 @@ const filled = (id: string, ch: string): BlockDef => ({
   ground: newBlock().ground.map(() => ch.repeat(15)),
 });
 
-describe('blockGraph ([D104])', () => {
+describe('blockGraph', () => {
   it('links blocks whose sides can touch, and only those', () => {
     const grass = filled('grass', 'G');
     const water = filled('water', 'W');

@@ -60,7 +60,7 @@ function spawnWay(s: Extract<BlockDef['items'][number], { kind: 'spawn' }>, cs: 
   };
 }
 
-/** (2026-12, [D209]) The map of a scenario or an arena map, spawns or not. */
+/** The map of a scenario or an arena map, spawns or not. */
 export function scenarioContent(block: BlockDef, id: string, nameKey = 'scenario.title'): MapDef {
   const spawns = block.items.flatMap((i) => (i.kind === 'spawn' ? [i] : []));
   const cs = scenarioCellSize(block);

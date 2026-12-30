@@ -21,7 +21,7 @@ function look(map: Partial<MapDef>, change?: (w: ReturnType<typeof world>) => vo
   };
 }
 
-describe('sight ([D219])', () => {
+describe('sight', () => {
   it('is clear in a 50° cone, dim to 90° and 20% further, and all round close by', () => {
     const v = world(arena()).tuning.vision;
     const at = (deg: number, d: number) => {
@@ -72,7 +72,7 @@ describe('sight ([D219])', () => {
   });
 });
 
-describe('enemies look along a cone too ([D220])', () => {
+describe('enemies look along a cone too', () => {
   /** A guard at (700, 500); you walk up on it from the west. */
   function approach(facing: number, map: Partial<MapDef> = {}, vision = {}) {
     const w = world(
@@ -130,7 +130,7 @@ describe('enemies look along a cone too ([D220])', () => {
     expect(getSoldier(w, 'E1')!.facing).toBeCloseTo(2, 2);
   });
 
-  it('turns round fast, but not at once, and only shoots once it is round ([D221])', () => {
+  it('turns round fast, but not at once, and only shoots once it is round', () => {
     const { w, me } = approach(0);
     const foe = () => getSoldier(w, 'E1')!;
     const s = getSoldier(w, me)!;

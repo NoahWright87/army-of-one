@@ -1,5 +1,5 @@
 /**
- * The guard with the flare gun ([D294]): once it sees one of us close by, it stands
+ * The guard with the flare gun: once it sees one of us close by, it stands
  * still, gets the gun out and fires. Kill it before that and there is no alarm.
  */
 import { secondsToTicks, type Tick } from '../core/time';

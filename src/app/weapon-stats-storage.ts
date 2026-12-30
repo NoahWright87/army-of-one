@@ -1,5 +1,5 @@
 /**
- * ([D238]) The weapon lab's changed numbers, in localStorage. They count in every battle on this
+ * The weapon lab's changed numbers, in localStorage. They count in every battle on this
  * device (like F2's sim tuning, and on top of it) until they're put back.
  */
 import { cleanChanges, type StatChanges } from '../ui/weapon-lab/weapon-lab-model';

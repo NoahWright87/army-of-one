@@ -1,5 +1,5 @@
 /**
- * (PHASE21, [Q71]) Prone is a little harder to see (not like a bush); braced and deployed don't
+ * Prone is a little harder to see (not like a bush); braced and deployed don't
  * change visibility; a sprinting soldier is heard as well as seen.
  */
 import { describe, expect, it } from 'vitest';

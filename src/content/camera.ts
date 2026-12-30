@@ -1,5 +1,5 @@
 /**
- * (PHASE18) How far each class can look, and how much it zooms in when looking far ([D158]).
+ * How far each class can look, and how much it zooms in when looking far.
  * Render-side numbers: the sim never reads them.
  *
  * A soldier's look reach is its weapon's range (never less than `minReach`, a rifleman's), times
@@ -35,7 +35,7 @@ export const CAMERA = {
   /** Look reach bonus standing still, and braced on cover (any class). */
   stillBonus: 0.07, // TUNE
   braceBonus: 0.15, // TUNE
-  /** (PHASE20) Braced on cover, the camera leans this far toward the way you're facing (units). */
+  /** Braced on cover, the camera leans this far toward the way you're facing (units). */
   braceShift: 70, // TUNE
   /** Zooming in starts this far out (share of the look reach). */
   zoomFrom: 0.55, // TUNE
@@ -45,7 +45,7 @@ export const CAMERA = {
    */
   minHalfView: 290, // TUNE
   /**
-   * ([D263]) The soldier stays this far (px) above the screen's bottom edge, clear of the row of
+   * The soldier stays this far (px) above the screen's bottom edge, clear of the row of
    * buttons there; on a low screen, at most this share of its height.
    */
   bottomRowPx: 104, // TUNE
@@ -68,9 +68,9 @@ const plain: ClassLook = { reach: 1, setUp: 1, maxZoom: 1.05, maxPan: 0.85, keep
 export const CLASS_LOOK: Record<BaseRoleId, ClassLook> = {
   rifleman: plain,
   smg: plain,
-  // (PHASE24, [D182]) The Scout looks far past its pistol's reach.
+  // The Scout looks far past its pistol's reach.
   engineer: plain,
-  // (PHASE24, [D184]) Set up, the Mortar looks far: its shells outrange every gun.
+  // Set up, the Mortar looks far: its shells outrange every gun.
   mortar: { reach: 1, setUp: 3.2, maxZoom: 1.2, maxPan: 2.2, keepInView: true },
   medic: plain,
   scout: { ...plain, reach: 2.4, maxZoom: 1.3, maxPan: 1.6 },
@@ -87,7 +87,7 @@ export const CLASS_LOOK: Record<BaseRoleId, ClassLook> = {
   tank: { ...plain, maxZoom: 1.1 },
 };
 
-/** (PHASE27) How far this soldier's camera looks: its weapon's, and binoculars look like a Scout. */
+/** How far this soldier's camera looks: its weapon's, and binoculars look like a Scout. */
 export function classLook(roleId: RoleId | undefined): ClassLook {
   const own = CLASS_LOOK[baseRole(roleId)];
   if (!hasGear(roleId, 'binoculars')) return own;

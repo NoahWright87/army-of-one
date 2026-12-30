@@ -1,16 +1,16 @@
 /**
- * (PHASE13-d, PHASE14) A random campaign ([D106], [D116]–[D126]): a generated world map, the
+ * A random campaign: a generated world map, the
  * levels you've taken on it, and what carries over between them.
  *
- * - One level at a time ([D122]): attacking a level makes it the active one, with the settings
+ * - One level at a time: attacking a level makes it the active one, with the settings
  *   it starts with (mission id, budget, money, income, reserves, roles); until it's won it's
  *   the only level you can (re)enter.
- * - Winning it ([D117], [D118]): your balance is the next level's starting money; survivors join
+ * - Winning it: your balance is the next level's starting money; survivors join
  *   the reserves (free spawns); its rewards add income; its battle time makes
- *   the enemy richer ([D119]).
- * - Level tags ([D121]) are deterministic from the world: Elite enemies, Income+.
- * - Loadouts ([D232]): picked before the first attack, then the same for the whole campaign.
- * - The campaign keeps copies of your blocks it was made from ([D126]).
+ *   the enemy richer.
+ * - Level tags are deterministic from the world: Elite enemies, Income+.
+ * - Loadouts: picked before the first attack, then the same for the whole campaign.
+ * - The campaign keeps copies of your blocks it was made from.
  *
  * Pure: storage and page links live in `src/app/campaign-storage.ts`.
  */
@@ -35,20 +35,20 @@ import { TICKS_PER_SECOND, type Tick } from '../sim/core/time';
 import { parseBlockObject, type BlockDef } from './block';
 import type { GeneratedWorld } from './world';
 
-/** 4–5: (PHASE23) entrances, then spaced capture points, reshape the levels; older campaigns no longer match. */
+/** 4–5: entrances, then spaced capture points, reshape the levels; older campaigns no longer match. */
 export const CAMPAIGN_VERSION = 5;
 
 /** A count per class or vehicle (reserves, survivors): what a soldier carries doesn't matter. */
 export type RoleCounts = Partial<Record<RosterKey, number>>;
 
-/** What a level offers or warns about on the campaign map ([D121]). */
+/** What a level offers or warns about on the campaign map. */
 export type LevelTag =
   | { kind: 'elite' }
   | { kind: 'income' }
-  /** (PHASE17) Tech points for taking it ([D141]). */
+  /** Tech points for taking it. */
   | { kind: 'tech'; n: number };
 
-/** The settings a level was started with ([D122]): fixed until it's won. */
+/** The settings a level was started with: fixed until it's won. */
 export interface LevelSettings {
   level: number;
   /** The mission id (also its save slot). */
@@ -61,13 +61,13 @@ export interface LevelSettings {
   roles: RoleId[];
 }
 
-/** How a won level went: for carry-over and the reports ([D124]). */
+/** How a won level went: for carry-over and the reports. */
 export interface LevelResult {
   level: number;
   /** Battle time of the win. */
   battleTicks: Tick;
   startMoney: number;
-  /** The balance at the win (may be negative: debt, [D54]). */
+  /** The balance at the win (may be negative: debt). */
   endMoney: number;
   /** Income and bounties up to the win. */
   earned: number;
@@ -89,7 +89,7 @@ export interface LevelResult {
 }
 
 /**
- * (PHASE23, [D177]) Which blocks a campaign's world is made from: the official ones, the official
+ * Which blocks a campaign's world is made from: the official ones, the official
  * ones and yours, or only yours.
  */
 export type BlockSet = 'official' | 'mixed' | 'mine';
@@ -100,34 +100,34 @@ export interface CampaignState {
   version: typeof CAMPAIGN_VERSION;
   /** The world's seed. */
   seed: number;
-  /** (PHASE23) Which blocks the world is made from ([D177]). */
+  /** Which blocks the world is made from. */
   blockSet: BlockSet;
-  /** (PHASE16) Easy / Normal / Hard ([D134]): fixed once a level has been attacked. */
+  /** Easy / Normal / Hard: fixed once a level has been attacked. */
   difficulty: Difficulty;
-  /** Copies of your blocks the world was made from ([D126]); empty for the official set. */
+  /** Copies of your blocks the world was made from; empty for the official set. */
   blocks: BlockDef[];
   /** Levels taken, in the order they were taken. */
   taken: number[];
-  /** Money carried into the next level ([D118]). */
+  /** Money carried into the next level. */
   money: number;
-  /** Base income per second added by Income+ levels taken ([D118]). */
+  /** Base income per second added by Income+ levels taken. */
   incomeBonus: number;
   /**
-   * (PHASE27, [D232]) The six classes' loadouts, fixed at the first attack; absent until then
+   * The six classes' loadouts, fixed at the first attack; absent until then
    * (and in campaigns from before loadouts, until their next attack).
    */
   loadouts?: KitId[];
-  /** (PHASE17) Tech points. They still add up, but buy nothing for now ([D230]). */
+  /** Tech points. They still add up, but buy nothing for now. */
   tech: number;
-  /** Free spawns waiting, by class ([D117]). */
+  /** Free spawns waiting, by class. */
   reserves: RoleCounts;
-  /** Battle time of the levels taken: the enemy's funds grow with it ([D119]). */
+  /** Battle time of the levels taken: the enemy's funds grow with it. */
   battleTicks: Tick;
-  /** The level being fought ([D122]), or null. */
+  /** The level being fought, or null. */
   active: LevelSettings | null;
   /** Won levels, in order. */
   results: LevelResult[];
-  /** Real time played (ms), for the final report ([D124]). */
+  /** Real time played (ms), for the final report. */
   realMs: number;
 }
 
@@ -157,7 +157,7 @@ export function newCampaign(
 }
 
 /**
- * The blocks this campaign's world is made from ([D126], [D177]): the official ones, plus or
+ * The blocks this campaign's world is made from: the official ones, plus or
  * instead of the copies of yours it keeps.
  */
 export function campaignBlocks(c: CampaignState): BlockDef[] {
@@ -169,7 +169,7 @@ export function campaignBlocks(c: CampaignState): BlockDef[] {
 }
 
 /**
- * (PHASE23, [D177]) The campaign on another block set: only before any level is attacked (it
+ * The campaign on another block set: only before any level is attacked (it
  * makes a different world from the same seed). `mine` are your usable saved blocks, copied in.
  */
 export function withBlockSet(
@@ -187,7 +187,7 @@ export function withBlockSet(
 }
 
 /**
- * (PHASE23) What a block set lacks for a good campaign, as strings.ts keys: an enemy HQ block, a
+ * What a block set lacks for a good campaign, as strings.ts keys: an enemy HQ block, a
  * player start block, enough blocks to vary. The world is still made without them (stand-ins).
  */
 export function blockSetWarnings(blocks: readonly BlockDef[]): string[] {
@@ -209,7 +209,7 @@ function parseCounts(v: unknown): RoleCounts | null {
   if (!isObj(v)) return null;
   const out: RoleCounts = {};
   for (const [k, n] of Object.entries(v)) {
-    // Saved before PHASE27: counts per role. They move to the role's class.
+    // Saved before classes existed: counts per role. They move to the role's class.
     const key = isRosterKey(k) ? k : isRoleId(k) ? rosterKey(k) : null;
     if (!key || !isIndex(n)) return null;
     if (n > 0) out[key] = (out[key] ?? 0) + n;
@@ -273,7 +273,7 @@ function parseResult(v: unknown): LevelResult | null {
 }
 
 /**
- * A stored campaign, or null if it isn't one. Older versions (PHASE13-d's v2 kept no money,
+ * A stored campaign, or null if it isn't one. Older versions (v2 kept no money,
  * reserves or block copies) are dropped: the title screen offers a new campaign.
  */
 export function parseCampaign(raw: unknown): CampaignState | null {
@@ -295,9 +295,9 @@ export function parseCampaign(raw: unknown): CampaignState | null {
   if (!reserves || (o.active !== null && !active)) return null;
   let loadouts = Array.isArray(o.loadouts) ? kitsOf(parseLoadouts(o.loadouts)) : undefined;
   if (active) {
-    // Started before PHASE27 with the old roles: carry on with the classes as they come.
+    // Started with the old roles: carry on with the classes as they come.
     loadouts ??= kitsOf(defaultLoadouts());
-    // Or before vehicles had loadouts ([D239]).
+    // Or before vehicles had loadouts.
     if (!active.roles.some((id) => parseKit(id)) || !active.roles.some((id) => parseRig(id)))
       active.roles = rosterOf(parseLoadouts(loadouts));
   }
@@ -305,9 +305,9 @@ export function parseCampaign(raw: unknown): CampaignState | null {
   return {
     version: CAMPAIGN_VERSION,
     seed: o.seed >>> 0,
-    // Saved before PHASE23: `includeMine` said official + yours, or official only.
+    // Older saves: `includeMine` said official + yours, or official only.
     blockSet: isBlockSet(o.blockSet) ? o.blockSet : o.includeMine === true ? 'mixed' : 'official',
-    // Absent in campaigns saved before PHASE16: Normal.
+    // Absent in campaigns saved before difficulty existed: Normal.
     difficulty: isDifficulty(o.difficulty) ? o.difficulty : 'normal',
     blocks,
     taken: [...new Set(o.taken)],
@@ -331,8 +331,8 @@ export function hqLevel(world: GeneratedWorld): number {
 }
 
 /**
- * Levels you can attack now ([D107]): not taken, with a crossing from ground you hold (the start
- * edge or a level taken), from any side. While a level is active only it ([D122]). Empty once
+ * Levels you can attack now: not taken, with a crossing from ground you hold (the start
+ * edge or a level taken), from any side. While a level is active only it. Empty once
  * the campaign is won.
  */
 export function attackable(world: GeneratedWorld, state: CampaignState): number[] {
@@ -361,27 +361,27 @@ export function campaignWon(world: GeneratedWorld, state: CampaignState): boolea
   return state.taken.includes(hqLevel(world));
 }
 
-/** (PHASE27) What you can deploy: the six classes as configured, and every vehicle ([D230]). */
+/** What you can deploy: the six classes as configured, and every vehicle. */
 export function openRoles(state: CampaignState): RoleId[] {
   return rosterOf(campaignLoadouts(state));
 }
 
-/** (PHASE27) The campaign's loadouts (everything as it comes, until they're fixed). */
+/** The campaign's loadouts (everything as it comes, until they're fixed). */
 export function campaignLoadouts(state: CampaignState): LoadoutSet {
   return parseLoadouts(state.loadouts);
 }
 
-/** (PHASE27, [D232]) Whether the loadouts can still be changed: until the first attack. */
+/** Whether the loadouts can still be changed: until the first attack. */
 export function loadoutsOpen(state: CampaignState): boolean {
   return !state.active && !state.loadouts;
 }
 
-/** (PHASE27, [D232]) The campaign with its loadouts fixed; unchanged if they already are. */
+/** The campaign with its loadouts fixed; unchanged if they already are. */
 export function withLoadouts(state: CampaignState, set: LoadoutSet): CampaignState {
   return loadoutsOpen(state) ? { ...state, loadouts: kitsOf(set) } : state;
 }
 
-// ---------- Tags ([D121]) ----------
+// ---------- Tags ----------
 
 const tagCache = new WeakMap<GeneratedWorld, LevelTag[][]>();
 
@@ -415,7 +415,7 @@ export function levelTags(world: GeneratedWorld): LevelTag[][] {
     .slice(0, t.incomeLevels);
   for (const c of income) tags[c.lv]!.push({ kind: 'income' });
 
-  // Elite: Income+ levels, dead ends off the route, breached walled bases ([D143]), and a few
+  // Elite: Income+ levels, dead ends off the route, breached walled bases, and a few
   // others past the first band at random.
   const fortress = new Set<number>();
   for (const [y, x] of world.fortresses ?? []) {
@@ -429,7 +429,7 @@ export function levelTags(world: GeneratedWorld): LevelTag[][] {
     const firstBand = world.levels[lv]!.band === 0;
     if (big || (!firstBand && nextFloat(rng) < t.eliteShare)) tags[lv]!.unshift({ kind: 'elite' });
   }
-  // (PHASE17) Tech points for taking a level ([D141]): more at dead ends and elite levels.
+  // Tech points for taking a level: more at dead ends and elite levels.
   for (let lv = 0; lv < n; lv++) {
     if (g.dist[lv]! < 0) continue;
     const elite = tags[lv]!.some((x) => x.kind === 'elite');
@@ -479,7 +479,7 @@ export function levelGraph(world: GeneratedWorld): {
   return { dist: dist.slice(0, n), degree, route };
 }
 
-// ---------- Enemy funds ([D119], [Q60]) ----------
+// ---------- Enemy funds ----------
 
 /** How far the enemy's funds have grown: 0 at the start, 1 when every level is full. */
 export function enemyGrowth(state: Pick<CampaignState, 'battleTicks'>): number {
@@ -494,7 +494,7 @@ export function campaignBudget(world: GeneratedWorld, state: CampaignState, inde
   const own = Math.min(lv.budget, lv.maxBudget);
   let b = own + (lv.maxBudget - own) * enemyGrowth(state);
   if (isElite(world, index)) b *= BLOCK_TUNING.campaign.eliteBudget;
-  b *= DIFFICULTY[state.difficulty].budget; // (PHASE16) [D134]
+  b *= DIFFICULTY[state.difficulty].budget;
   return Math.round(Math.min(lv.maxBudget, b));
 }
 
@@ -506,7 +506,7 @@ export function settingsFor(state: CampaignState, missionId: string): LevelSetti
   return state.results.find((r) => r.settings?.missionId === missionId)?.settings ?? null;
 }
 
-/** The settings a level starts with now ([D118], [D120], [D117]). */
+/** The settings a level starts with now. */
 export function levelSettings(
   world: GeneratedWorld,
   state: CampaignState,
@@ -525,7 +525,7 @@ export function levelSettings(
 }
 
 /**
- * Makes a level the active one ([D122]). No change if another level is active or this one
+ * Makes a level the active one. No change if another level is active or this one
  * can't be attacked; the same level keeps the settings it started with.
  */
 export function startLevel(
@@ -540,7 +540,7 @@ export function startLevel(
 }
 
 /**
- * The campaign after winning the active level ([D117], [D118], [D119]). No change if `result`
+ * The campaign after winning the active level. No change if `result`
  * isn't for the active level (a reload of a won level's results, say).
  */
 export function finishLevel(
@@ -599,7 +599,7 @@ export function takeLevel(
 }
 
 /**
- * (PHASE16) The campaign on another difficulty ([D134]): only before any level is attacked
+ * The campaign on another difficulty: only before any level is attacked
  * (it changes the levels' budgets); else unchanged.
  */
 export function withDifficulty(state: CampaignState, difficulty: Difficulty): CampaignState {
@@ -607,7 +607,7 @@ export function withDifficulty(state: CampaignState, difficulty: Difficulty): Ca
   return { ...state, difficulty, money: DIFFICULTY[difficulty].startMoney };
 }
 
-/** (PHASE16) Whether the difficulty can still be changed ([D134]). */
+/** Whether the difficulty can still be changed. */
 export function difficultyOpen(state: CampaignState): boolean {
   return !state.active && state.taken.length === 0;
 }

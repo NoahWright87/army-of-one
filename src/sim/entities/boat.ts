@@ -1,5 +1,5 @@
 /**
- * Gunboats ([D295]): a floating platform with a crew. The boat follows its path (`MapDef.boats`) and
+ * Gunboats: a floating platform with a crew. The boat follows its path (`MapDef.boats`) and
  * carries the soldiers of one squad at fixed spots on deck; they are ordinary soldiers and do all the
  * shooting. The hull stops some of the shots at them and takes that damage itself (`tuning.armor`'s
  * rule, front / side / rear). At 0 HP it sinks with everyone on it. With its crew dead, or the mission

@@ -1,4 +1,4 @@
-/** (PHASE12-e) Shareable runs and the replay library ([D79]). */
+/** Shareable runs and the replay library. */
 import { describe, expect, it } from 'vitest';
 import { MISSION_03 } from '../content/maps/mission-03';
 import { DEFAULT_TUNING } from '../content/tuning';
@@ -58,7 +58,7 @@ describe('replay library', () => {
     let list: LibraryEntry[] = [];
     for (let i = 0; i < 5; i++) list = withEntry(list, e(`a${i}`, 'm3', i));
     expect(list.map((x) => x.id)).toEqual(['a4', 'a3', 'a2']);
-    // (PHASE19) Three in total: a new mission's win pushes the oldest out.
+    // Three in total: a new mission's win pushes the oldest out.
     list = withEntry(list, e('b0', 'm5', 10));
     expect(list.map((x) => x.id)).toEqual(['b0', 'a4', 'a3']);
   });

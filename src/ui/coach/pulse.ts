@@ -1,5 +1,5 @@
 /**
- * (PHASE18) A pulsing outline on the control the coach would point at, with no dimming and no
+ * A pulsing outline on the control the coach would point at, with no dimming and no
  * text: the lighter way to say "this one" while the drill sergeant does the talking. Follows the
  * page as it re-renders; stops when `stop()` is called.
  */

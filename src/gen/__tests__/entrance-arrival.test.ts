@@ -7,7 +7,7 @@ import { orientBlock } from '../transform';
 
 const cs = BLOCK_TUNING.cellSize;
 
-/** A block with one south entrance coming in by boat along a line off its edge ([D210]). */
+/** A block with one south entrance coming in by boat along a line off its edge. */
 function beachBlock(): BlockDef {
   const b = newBlock('cove', 'Cove');
   const entrance: BlockItem = {
@@ -20,7 +20,7 @@ function beachBlock(): BlockDef {
   return { ...b, items: [entrance] };
 }
 
-describe('entrance arrivals ([D210])', () => {
+describe('entrance arrivals', () => {
   it('survive saving and loading; junk is dropped', () => {
     const b = beachBlock();
     const back = parseBlock(JSON.stringify(b));
