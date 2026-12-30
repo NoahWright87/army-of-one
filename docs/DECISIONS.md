@@ -1803,6 +1803,11 @@ drag, one button for reload and swap, a busy screen.
   training course's enemies use Easy's AI (`TRAINING_TUNING` in `src/content/difficulty.ts`; the AI only, so
   stats stay the real game's, [D157]). The practice engagement up north has 20 enemies, not 28. The far
   scope target has 150 HP: two shots from the perch.
+- **[D317] Hills and valleys in boot camp's north.** (Owner, 2026-12: a hill to snipe from in the northeast,
+  a ridge around the enemy camp, "stuff like that".) Painted heights ([D311]): the hill (+3) slopes up from
+  the south and has climbable ledges on the road side; the ridge (+2) hides the camp, with a gap in front of
+  its gate; a ditch (-2) south of the road gets you west out of the trucks' sight. Roads stay level. The
+  brush squad starts below the hilltop, so nobody has to storm it. Sarge has two lines about the hill.
 
 ## What the WW2 theme stands for (owner, 2026-12)
 
