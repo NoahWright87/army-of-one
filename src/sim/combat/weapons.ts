@@ -37,6 +37,7 @@ import {
   stepGunner,
   stepMagazine,
   stepStance,
+  mortarBand,
 } from './guns';
 
 /** Aimed throw distance, clamped to the grenade's range (default: a mid-range throw). */
@@ -237,21 +238,25 @@ function stepBazooka(
 }
 
 /** (PHASE24, [D184], [D190]) The aimed shell distance, clamped to the Mortar's band. */
-export function mortarDistance(world: World, input: SoldierInput): number {
+export function mortarDistance(world: World, input: SoldierInput, s?: SoldierState): number {
   const mt = world.tuning.mortar;
   const d = input.aimDistance ?? (mt.minRange + mt.maxRange) / 2;
-  return Math.max(mt.minRange, Math.min(mt.maxRange, d));
+  const { min, max } = mortarBand(world.tuning, s);
+  return Math.max(min, Math.min(max, d));
 }
 
 /** One live tick of a set-up Mortar: fire launches a shell (with a little scatter), then reloads. */
 function stepMortar(world: World, s: SoldierState, input: SoldierInput): void {
   const mt = world.tuning.mortar;
-  const aimDist = mortarDistance(world, input);
+  const aimDist = mortarDistance(world, input, s);
   s.windupAim = aimDist;
   const tick = world.state.tick;
   if (!input.fire || tick < s.nextFireTick) return;
-  const angle = input.aim + (hash01(`${s.id}@${tick}:mortarA`) * 2 - 1) * mt.spread;
-  const distance = aimDist * (1 + (hash01(`${s.id}@${tick}:mortarD`) * 2 - 1) * mt.distanceSpread);
+  // Its pistol's trigger, still held as the tube goes up, isn't a shell at someone too near.
+  if (s.ai && (input.aimDistance ?? aimDist) < mortarBand(world.tuning, s).min) return;
+  const { spread, distanceSpread } = s.heavyGuns ? world.tuning.heavyGuns.mortar : mt;
+  const angle = input.aim + (hash01(`${s.id}@${tick}:mortarA`) * 2 - 1) * spread;
+  const distance = aimDist * (1 + (hash01(`${s.id}@${tick}:mortarD`) * 2 - 1) * distanceSpread);
   throwGrenade(world, s.id, s, angle, distance, 'mortar');
   s.nextFireTick =
     tick + Math.max(1, secondsToTicks(mt.cooldownSeconds * reloadScale(world.tuning, s.roleId)));

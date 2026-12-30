@@ -2499,6 +2499,19 @@
       "of": "gate-3"
     },
     {
+      "id": "house-go",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [6, 24, 2, 2],
+      "say": [
+        "[big][shake]NOW![/] [p=200]In front of your [gold]Recon![/] [p=200]Take the bullets for 'em!"
+      ],
+      "of": ["gate-3", "house-hold"],
+      "until": "gate-5",
+      "as": "support"
+    },
+    {
       "id": "house-inside",
       "priority": 0,
       "kind": "cue",
@@ -3295,8 +3308,19 @@
       ],
       "until": "target-5",
       "light": "target-5",
-      "as": "recon",
-      "paint": "brace"
+      "as": "recon"
+    },
+    {
+      "id": "scope-edge",
+      "priority": 0,
+      "kind": "cue",
+      "on": "event",
+      "rect": [1, 36.75, 3, 1],
+      "say": [],
+      "of": "scope-perch",
+      "until": "target-5",
+      "paint": "brace",
+      "as": "recon"
     },
     {
       "id": "scope-prone",
@@ -3684,7 +3708,7 @@
       "rect": [44.25, 32.5, 3.5, 2.5],
       "say": ["Who told you to stop? [p=200][big]Back on that gun!"],
       "who": "mg-set",
-      "of": "gate-6",
+      "of": "guns-open",
       "until": "guns-mop-hint",
       "as": "heavy"
     },

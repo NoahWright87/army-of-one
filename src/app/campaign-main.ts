@@ -8,6 +8,7 @@ import { BLOCK_TUNING, CAMPAIGN_CAMERA, DEFAULT_TUNING } from '../content/tuning
 import { worldLevelOrigin } from '../gen/region';
 import { rosterOf } from '../content/roles';
 import { str } from '../content/strings';
+import { keepScreenOn } from './keep-screen-on';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
 import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import {
@@ -74,6 +75,8 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   let frame: CampaignBattleFrame | null = null;
   let autopilot = partyAutopilots().primary;
   let nextAttack: ReturnType<typeof setTimeout> | undefined;
+  // Autopilot goes from map to battle and back by itself. In a battle, its own page decides.
+  keepScreenOn(() => autopilot && !frame);
   const party = partyCode() ? partyRoom() : null;
   let teammateOnMap = false;
   const status = el('div');

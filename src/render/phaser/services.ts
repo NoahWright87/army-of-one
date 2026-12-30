@@ -137,6 +137,8 @@ export interface SceneServices {
   /** Lead-in "get ready" hint under the countdown. */
   leadInHint?: { set(on: boolean): void };
   hud: Hud;
+  /** What the minimap covers of the top right corner, in CSS pixels ([D292]). */
+  takenCorner?: () => { width: number; bottom: number } | null;
   countdown: CountdownOverlay;
   /** Pause button + card (live battles). */
   pauseUi?: PauseOverlay;

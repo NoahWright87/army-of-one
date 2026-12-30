@@ -1513,6 +1513,42 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
 - **[D240] The autopilot plays the whole roster:** it deploys every class and vehicle as configured
   (whatever it can afford and the spawn allows) and uses their gear, frag grenades and Molotovs
   included.
+- **[D303] The autopilot plays as a team, and nobody chases the dead.** (Owner, 2026-12.)
+  - It resumes rather than starting over, and prefers the **latest** echo. A new soldier comes when no echo
+    is fit to resume or after a couple of resumes in a row died at once for nothing.
+  - Health is weighed against the danger around the echo: at 20 % or less, only with no danger near.
+  - Friends stick together and **save each other before pushing on** (leapfrogging): it knows who dies where
+    next, goes there and faces the killer.
+  - Outgunned 3:1 before the shooting starts, it **steps out** and brings another soldier nearby first.
+    Outgunned 5:1, it steps out even in the middle of a fight. Otherwise, once the shooting has started, it fights.
+  - A Shield closes in: up close it blocks more and its pistol reaches. A medkit doesn't stop it from leading.
+  - Classes: not the same one over and over (each of the last four lives counts against its class), and
+    short guns are picked less on open ground.
+  - Demolitions only when there's something to blow up: an enemy vehicle, a turret or an objective to destroy
+    (from then on in the battle, as far as it has been seen). No rocket when cover or a wall is in its way.
+  - Not in a friend's footsteps: where friends are about to walk (the player's dotted lines) a route costs
+    more and a place to fight from is worth less.
+  - Wire, fences, crates and the like aren't dead ends: going through one costs the time this soldier's
+    weapons need to break it, against walking round. An explosive beside it counts as a way to break it.
+    With no way at all it gets as near as it can. Autopilot only; enemies still take open ways.
+  - Good trades: when a foe's cover stops most of its bullets, it goes where it would put that foe down for
+    the least health (up against the window, round the side, while the foe reloads). Being tried.
+  - Danger from a gun it knows is reloading or facing away drops at once instead of fading. Being tried.
+  - Grenades and rockets go where they do the most: grenades first at foes pinned by fire ([D302]), rockets at those beside
+    something they go off against (a wall, a doorway, inside a room) rather than behind cover. Being tried.
+  - Living long is never a reason to step out. With every flag taken and the battle still on, it defends them.
+  - Nobody, enemies included, chases a foe they have seen die. After the last one they know of, they go back
+    to cover, reload and start healing before moving on.
+- **[D301] Cover a rocket goes off against doesn't shelter whoever is behind it.** (Owner, 2026-12.) Rockets
+  and tank shells, everyone's; amends [D193]. Walls still stop the blast, and so does cover that stops 90 %
+  or more of shots (a bunker's slit, a tree): `blast.hitCoverBelow`. Grenades are unchanged.
+
+- **[D302] Fire overwhelms enemies: they notice a grenade late.** (Owner, 2026-12.) They used to run while it
+  was still in the air. Now they notice it a moment after it lands, and up to a second later the more fire
+  they're under (near misses, hits, the danger where they stand; `ai.grenadeReactSeconds`). So a grenade out
+  of nowhere mostly flushes them out, and one after covering fire kills. The autopilot is never overwhelmed.
+  Mortar shells and Molotovs, which go off as they land, are still dodged in the air.
+
 - **[D241] About 1 in 4 enemy Riflemen carry frag grenades** (`ai.gear.riflemanFragShare`), a
   stand-in until loadouts shape enemy composition properly ([Q79]). Grenadiers still throw most.
 - **[D248] Houses are part of the campaign, on their street.** (Owner, 2026-12.) Each floor plan is
@@ -1576,7 +1612,8 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   being fun": where the real attack slowed and troops regrouped. Agreed: Omaha Beach (boats, wire,
   trenches up the bluff, the 88s, the road off the beach, the first village), then Brécourt Manor
   (paratroopers at night, hedgerows, the howitzers), then Pointe du Hoc (Rangers, the cliff), beside
-  Pegasus Bridge. The combined Normandy mission goes once Omaha and Brécourt are both in. Later a
+  Pegasus Bridge. The combined Normandy mission goes once Omaha and Brécourt are both in; until then its
+  title says "(deprecated)" (owner, 2026-12). Brécourt is issue #153. Later a
   campaign map links them: these are the first choices, and winning them unlocks more. What is real
   about Omaha and what isn't: `docs/history/omaha.md`. First guesses: [Q92].
 - **[D271] Gliders.** A fifth way in: one glider seats 28, so life after life climbs out of the same
@@ -1594,10 +1631,80 @@ Brief for the artist/image model: `docs/art/`. Data twin: `src/content/miniature
   - More tanks than three, "a couple at a time, in intervals": twelve, in pairs. A half-track and
     raids come from the east.
   - It's called "Pegasus (beta)" until the rest is in: two timers (paratroopers arrive from the east,
-    then commandos from the west and no more enemies), a flare as the alarm, a radio in the captured
+    then commandos from the west and no more enemies; [D296]), a flare as the alarm, a radio in the captured
     camp that gives away what's coming, gunboats on the canal, roads you can take to stop
     reinforcements, and enemies who retreat off the map at the end (issues #144–#148).
   What is real and what isn't: `docs/history/pegasus-bridge.md`. First guesses: [Q91].
+- **[D292] The captured radio** (issue #146). A radio by the canal bridge's flag reads out German
+  messages, one short line each: what is coming, and to which bridge, a few seconds before it turns up.
+  Only while you hold that flag, and never again once it's destroyed. Any map can do it
+  (`MapTrigger.say`). It isn't chatter, so turning the chatter off keeps it.
+- **[D293] Take their roads** (issue #148, first half). A flag where the tanks come in and one where
+  the raids do. While you hold one, that side's waves stand still, and the flag tells you so. You don't need
+  either to win, but with the tank road yours, only the tanks already on the map still have to die
+  ([D291]). Any map can do it (`MapTrigger.unless`).
+- **[D294] The alarm flare** (issue #145). At each bridge one guard of the pair that strolls out has a
+  flare gun. When he sees you close by he stops, shouts "Flare gun!" and gets it out: a red ring fills
+  round him. Kill him before it's full and there is no flare. If it goes up it hangs over you for a few
+  seconds and lights the ground for both sides, wakes every enemy in earshot, and calls the gun crews
+  and the reinforcements across the water ("ALARM! To the guns!"). They used to come when a trench
+  fell. Each bridge has its own guard and its own alarm. For other maps: `flare: true` on a squad's
+  member, `when: { flare: <squad> }` on a trigger; numbers in `tuning.flare`. First guesses: [Q91].
+  With it, a squad made weak on purpose (`skill.enemyHpScale`) no longer counts as wounded: such
+  soldiers used to run to the nearest healthy squad (the guards left their bridge within ten seconds)
+  and healed to full health. That goes for Omaha's shaken men and basic training's ambusher too.
+- **[D295] Gunboats** (issue #147). After you take the canal bridge, while the tanks are coming, a
+  gunboat arrives from the sea's side; a second one comes later from the other side. The radio
+  announces both.
+  - It floats in slowly while its crew shoots: a machine gunner, a mortar with its normal range, two
+    riflemen and an SMG. It stops short of the bridge.
+  - Crew dead: it speeds up to get away. It never turns round, so on this canal it backs out the way it
+    came. It does the same once the mission is over; you don't have to beat the boats to win.
+  - The hull takes about a rocket and a half, and rifles do some damage. Sides are armored 90%, bow and
+    stern 80%, by the same rule as tanks. Sunk, it takes everyone aboard with it.
+  - Its sides stop some of the shots at the crew, and those shots damage the boat.
+  - For other maps: `MapDef.boats` (path, crew squad, `stopAt`); without `stopAt` it sails the whole
+    path and leaves ahead. Numbers: `tuning.boat`. First guesses: [Q91].
+- **[D296] Hold until relieved** (issue #144, and the retreat of #148). Holding both bridges starts a
+  clock, shown under the icons: "PARATROOPERS IN 1:30". Lose a bridge and it stands still, in red, with
+  what to do about it; it goes on from there once both are yours again.
+  - After 90 seconds, eight paratroopers of ours come from the east, over the river bridge.
+  - After 180, eight commandos come from the west, through the village. From then on nothing more comes
+    for the enemy. Everyone left runs for the road they came by, the boats too, and leaves the map. The
+    mission is won when all are dead or gone.
+  - Destroying all twelve tanks with both bridges yours still wins it early.
+  - A squad of ours is played by the AI and isn't yours to take over. It guards flags but doesn't take them:
+    cutting a road or taking a bridge back is the player's. Whoever is playing gets the win.
+  - For other maps: `captured` with several flags, `countdown` and `theyRetreat` on a trigger,
+    `MapDef.exits`, and a `reserve` squad with `team: 'player'`. Numbers: `tuning.retreat`. First
+    guesses: [Q91].
+- **[D297] Historical missions come with preset loadouts** (owner, 2026-12), so everyone has gear that
+  fits and does the job: Pegasus Bridge the British airborne's, Utah and Omaha the US Army's
+  (`src/content/army-loadouts.ts`). No flamethrowers, Molotovs or riot shields, and Demolitions always
+  has a bazooka. Your own loadouts are for the other missions. A first step toward [D284]'s armies.
+  Which gun for which class is a first guess: [Q91].
+- **[D298] No trucks or tanks for us at Pegasus Bridge** (owner, 2026-12): they don't come out of gliders.
+  They could drive in at a spawn from off the map if that were realistic; there is none, because the first
+  vehicles came with the relief, and that ends the mission. At Omaha, Demolitions has a flamethrower
+  instead of the bazooka (the owner's suggestion: bunkers, no armour) and Heavy keeps the machine gun.
+- **[D299] Omaha's boats are under fire** (owner, 2026-12): stand where you landed and you die, get off the
+  boat and move and you're fine. The pillboxes' machine guns and the mortars there have heavy mounts
+  (`SquadDef.heavyGuns`) that just reach the boats; bullets are weak that far out. How they aim: [D300].
+  Nobody dies as they spawn. No trucks, motorcycles or tanks land
+  on a D-Day beach (Omaha or Utah); they come by road later. Guns you can man yourself: issue #152.
+- **[D300] Heavy guns aim, and mortars shoot at what their side sees** (owner, 2026-12). Numbers:
+  `tuning.heavyGuns`, `ai.spotterSeconds`.
+  - The pillboxes' machine guns see as far as the boats (a property of the gun: other troops don't). They
+    spray round their target, a little less accurate. Duck behind something and they lose you, and spray
+    all round where they last saw you, for 15 seconds.
+  - Every AI Mortar, on every map, can shell anyone its side has just seen, whoever saw them. None fires
+    at random any more.
+  - The long-range mortars scatter more, and more with range: stand still and shells keep landing round
+    you, seldom on you. They can't hit anything nearer than 35 m, so not the trenches behind the wire.
+  - It's meant to be hard: "It'd be kinda weird if you could make it to the pillbox unscathed."
+- **Two gunboats at once is fine** (owner, 2026-12, on [D295]).
+- **Playtesting is the owner's.** You can't lose: respawns are infinite, it's all degrees of winning. Agents
+  check that things work, not whether a mission is winnable or fun.
 
 ## Controls and HUD overhaul (owner, 2026-12)
 
@@ -1886,10 +1993,23 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   twelve tanks dead. (2) The tanks are weak: two rockets each, where a full one takes about seventeen
   head-on. Is a bazooka too weak against tanks everywhere else? (3) While the enemy has a bridge back,
   the clock for its next waves stands still (all missions: `MapTrigger.delaySeconds`). Pause, or start
-  over? (4) The gun crews across the water are asleep at first and run to their guns once a trench
-  falls: with them awake, nine riflemen never got near the canal bridge. (5) The café is a flag you don't
+  over? (4) The gun crews across the water are asleep at first and run to their guns once a flare
+  goes up: with them awake, nine riflemen never got near the canal bridge. (5) The café is a flag you don't
   need: it lets you land behind the tanks. (6) No night look yet, only the fog. (7) The hold is hard: 22 AI soldiers
   with nobody joining them lost the bridge after about three minutes, with 4–5 of the 12 tanks dead.
+  (8) Take the tank road before the bridge and no tank ever comes, so both flags win it ([D293]). Fine for
+  whoever pulls that off, or should the first pair always come? (9) You can't deploy at a road you took.
+  (10) The radio says "canal bridge" and "river bridge", as you see them, not the flags' names.
+  (11) No flare means no reinforcements, but the gun crews still run to their guns once the bridge's flag
+  is ours ([D294]); otherwise the far bank would stay empty. Is that reward big enough? (12) Only seeing
+  you makes a guard fire, not shooting he merely hears. (13) The gunboats come 60 and 140 seconds after
+  the canal bridge falls, whether or not the first is still there, and stop about 5 m from the bridge
+  ([D295]). (14) Their sides stop 60% of the shots at the crew. Rockets always hit the hull. (15) The
+  relief clock pauses while a bridge is lost ([D296]); or should it start over? (16) The tank waves are
+  closer together, so that all twelve come before the commandos do. (17) Enemies on the run don't
+  shoot, except the boats' crews.
+  (18) The preset loadouts ([D297]): the British Heavy has the LMG (a Bren), Support and Engineer the SMG
+  (a Sten); the US ones a machine gun and carbines.
 - **[Q92] Omaha Beach: first guesses ([D270]).** (1) To win: the beach road, Vierville and all three guns, in
   any order. The top of the bluff is only a place to land. (2) The 88s don't shoot; a machine gun
   beside each one rakes along the shingle. Should they fire? (3) Smoke hides the climb from Dog White

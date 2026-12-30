@@ -17,7 +17,7 @@ import { baseRole, roleDef } from '../../content/roles';
 import { hash01 } from '../core/hash';
 import { distance, distanceSq, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
-import { isEligible, soldierMaxHp, type SoldierState } from '../entities/soldier';
+import { isEligible, fullHp, type SoldierState } from '../entities/soldier';
 import { mineHidden } from '../entities/mine';
 import type { World } from '../state';
 import { coverGrid, standingCover } from '../world/cover';
@@ -42,7 +42,7 @@ function mates(world: World, s: SoldierState, p: Vec2, r: number): SoldierState[
 export function strengthOf(world: World, s: SoldierState, byHealth = true, floor = 0.15): number {
   const threat = roleDef(s.roleId).ai.threat;
   if (!byHealth) return threat;
-  const hp = s.hp / Math.max(1, soldierMaxHp(world.tuning, s.roleId, s.team));
+  const hp = s.hp / Math.max(1, fullHp(world.tuning, s));
   return threat * Math.max(floor, Math.min(1, hp));
 }
 
@@ -253,7 +253,7 @@ export function tendSpot(world: World, s: SoldierState, threat: Vec2, salt: stri
   let worst: SoldierState | null = null;
   let worstFrac = 0.97;
   for (const a of near) {
-    const frac = a.hp / Math.max(1, soldierMaxHp(world.tuning, a.roleId, a.team));
+    const frac = a.hp / Math.max(1, fullHp(world.tuning, a));
     if (frac < worstFrac) {
       worstFrac = frac;
       worst = a;

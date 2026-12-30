@@ -113,6 +113,10 @@ export class PauseOverlay {
     if (this.mode === 'menu' && !(on && menuOnly)) this.show('running');
   }
 
+  get paused(): boolean {
+    return this.mode === 'paused';
+  }
+
   /** The menu where time can't stop. */
   toggleMenu(): void {
     this.show(this.mode === 'menu' ? 'running' : 'menu');

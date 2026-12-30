@@ -2,6 +2,7 @@
  * Puts a soldier's baked pieces together: paints the sheets in an army's colors, stacks the pieces
  * and packs every picture on one canvas. No game engine here, so menus can show soldiers too.
  */
+import { loadImage } from '../assets/load-image';
 import { paintArmy, type ArmyColors } from '../../content/army-colors';
 import { GUN_IDS, type GunId } from '../../content/soldier-gear';
 import {
@@ -295,9 +296,7 @@ async function paintSheet(
   { palette }: PackSheet,
   colors: ArmyColors,
 ): Promise<HTMLCanvasElement> {
-  const image = new Image();
-  image.src = soldierSheetUrl(id);
-  await image.decode();
+  const image = await loadImage(soldierSheetUrl(id));
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
   canvas.height = image.height;

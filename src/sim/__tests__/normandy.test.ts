@@ -184,6 +184,12 @@ describe('normandy', () => {
     ]);
   });
 
+  it('nothing on wheels or tracks lands on the beach ([D299])', () => {
+    for (const s of MAP.spawnPoints.filter((p) => p.arrival?.kind === 'beach'))
+      for (const role of ['sidecar', 'truck', 'tank'] as const)
+        expect(canArriveAs(s, role), `${s.id} ${role}`).toBe(false);
+  });
+
   it('is won by destroying every gun and holding Exit 2 and the town', () => {
     const w = createWorld(MAP, T);
     const killer = spawnSoldier(w, 'drop');

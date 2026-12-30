@@ -6,6 +6,7 @@
  */
 import type { Vec2 } from '../core/vec';
 import { isEligible, type SoldierState } from '../entities/soldier';
+import { hullShelter } from '../entities/boat';
 import { emit, type World } from '../state';
 import { coverGrid, standingCover } from '../world/cover';
 import { wallGrid } from '../world/rect-grid';
@@ -31,10 +32,12 @@ export function blastSoldiers(
   hit: (s: SoldierState, amount: number) => void,
   /** Share at the edge (default `tuning.blast.edgeShare`; a mine is lethal to its edge). */
   edgeShare?: number,
+  /** The cover piece it went off against ([D301]). */
+  hitCover?: string,
 ): void {
   for (const s of world.state.soldiers) {
     if (!isEligible(s)) continue;
-    const { share, sheltered } = blastReach(world, c, s, radius, edgeShare);
+    const { share, sheltered } = blastReach(world, c, s, radius, edgeShare, hitCover);
     if (share > 0) hit(s, amount * share);
     else if (sheltered) {
       emit(world, {
@@ -52,9 +55,10 @@ export function blastSoldiers(
 export function blastReach(
   world: World,
   c: Vec2,
-  s: SoldierState,
+  s: Pick<SoldierState, 'x' | 'y' | 'drive' | 'deck'>,
   radius: number,
   edgeShare?: number,
+  hitCover?: string,
 ): BlastReach {
   const dx = s.x - c.x;
   const dy = s.y - c.y;
@@ -63,6 +67,8 @@ export function blastReach(
   if (s.drive) return { share: 1, sheltered: false };
   const edge = edgeShare ?? world.tuning.blast.edgeShare;
   let share = 1 - (1 - edge) * (radius > 0 ? d / radius : 0);
+  // ([D295]) Behind a gunboat's side.
+  if (s.deck) share *= 1 - hullShelter(world, s, c);
   if (d < 1) return { share, sheltered: false };
   const dir = { x: dx / d, y: dy / d };
   for (const w of wallGrid(world.map.walls).along(c, dir, d)) {
@@ -70,6 +76,9 @@ export function blastReach(
   }
   let sheltered = false;
   for (const piece of coverGrid(standingCover(world)).along(c, dir, d)) {
+    // ([D301]) What a rocket goes off against doesn't shelter whoever is behind it, unless it stops
+    // nearly everything (a bunker's slit, a tree).
+    if (piece.id === hitCover && piece.bullet < world.tuning.blast.hitCoverBelow) continue;
     if (crossesRect(c, dx, dy, piece.rect)) {
       share *= 1 - Math.min(1, Math.max(0, piece.bullet));
       sheltered = true;

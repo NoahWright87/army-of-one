@@ -54,5 +54,13 @@ export function alignToFrame(world: World, frame: WorldView): string | null {
       o.hp = v.hp;
     }
   });
+  for (const v of frame.boats ?? []) {
+    const b = world.state.boats?.find((x) => x.id === v.id);
+    if (!b || b.sunk !== undefined || v.sunk !== undefined) continue;
+    if (Math.abs(b.along - v.along) > 0.5)
+      note(`boat ${b.id} ${(b.along - v.along).toFixed(1)} px off`);
+    b.along = v.along;
+    b.hp = v.hp;
+  }
   return first;
 }

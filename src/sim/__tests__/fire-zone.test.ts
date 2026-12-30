@@ -1,4 +1,4 @@
-/** ([D256]) A squad's `fireZone`: ground its machine guns and mortars keep under fire. */
+/** ([D256]) A squad's `fireZone`: ground its machine guns keep under fire. */
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING as T } from '../../content/tuning';
 import { meters } from '../../content/units';
@@ -60,22 +60,66 @@ describe('fire zones', () => {
     expect(watch('gunner', far).hash).toBe(seen.hash);
   });
 
-  it('mortars shell it too', () => {
-    expect(watch('mortar', far).fired).toBeGreaterThanOrEqual(2);
+  it('a heavy one shoots at whoever it sees, and sprays round where it lost them ([D300])', () => {
+    const m = map('gunner');
+    m.squads![0]!.heavyGuns = true;
+    m.walls = [{ x: 200, y: 1600, w: 500, h: 40 }];
+    const w = createWorld(m, { ...T, soldier: { ...T.soldier, maxHp: 1e6 } });
+    const id = spawnSoldier(w, 'a', { position: { x: 1300, y: 400 + meters(31) } });
+    const me = w.state.soldiers.find((s) => s.id === id)!;
+    const gun = w.state.soldiers.find((s) => s.team === 'enemy')!;
+    const at = Math.atan2(me.y - gun.y, me.x - gun.x);
+    const off = (seconds: number) => {
+      const out: number[] = [];
+      for (let t = 0; t < seconds * 60; t++)
+        for (const e of step(w, new Map()))
+          if (e.kind === 'shotFired' && e.weapon === 'mg')
+            out.push(Math.abs(wrapAngle(gun.facing - at)));
+      return out;
+    };
+    const inSight = off(5);
+    expect(inSight.length).toBeGreaterThan(15);
+    expect(Math.max(...inSight.slice(10))).toBeLessThan(0.15);
+    Object.assign(me, { x: 450, y: 1700 }); // behind the wall
+    off(1); // until its next look round, it follows the jump
+    const lost = off(8);
+    expect(lost.length).toBeGreaterThan(15);
+    expect(Math.max(...lost)).toBeLessThan(0.2); // still round the old spot
   });
 
-  it.each(['gunner', 'mortar'] as const)(
-    'a %s placed looking away covers it all the same',
-    (role) => {
-      const w = createWorld(map(role, -Math.PI / 2), T);
-      spawnSoldier(w, 'a', { position: far });
-      let fired = 0;
-      for (let t = 0; t < 600; t++)
+  it('mortars do not shell at random: someone on their side has to see you ([D300])', () => {
+    expect(watch('mortar', far).fired).toBe(0);
+    const spotted = (spotter: boolean) => {
+      const m = map('mortar');
+      const at = { x: 1000, y: 400 + meters(24) };
+      if (spotter)
+        m.squads!.push({
+          id: 'lookout', // another squad altogether
+          members: [{ role: 'rifleman', position: { x: 1300, y: at.y }, facing: Math.PI }],
+          order: { kind: 'guard' },
+          hold: true,
+        });
+      const w = createWorld(m, { ...T, soldier: { ...T.soldier, maxHp: 1e6 } });
+      spawnSoldier(w, 'a', { position: at });
+      let near = 0;
+      for (let t = 0; t < 900; t++)
         for (const e of step(w, new Map()))
-          if (e.kind === 'shotFired' || e.kind === 'grenadeThrown') fired++;
-      expect(fired).toBeGreaterThanOrEqual(2);
-    },
-  );
+          if (e.kind === 'grenadeExploded' && e.mortar && Math.hypot(e.x - at.x, e.y - at.y) < 250)
+            near++;
+      return near;
+    };
+    expect(spotted(false)).toBe(0);
+    expect(spotted(true)).toBeGreaterThan(0);
+  });
+
+  it('a machine gun placed looking away covers it all the same', () => {
+    const w = createWorld(map('gunner', -Math.PI / 2), T);
+    spawnSoldier(w, 'a', { position: far });
+    let fired = 0;
+    for (let t = 0; t < 600; t++)
+      for (const e of step(w, new Map())) if (e.kind === 'shotFired') fired++;
+    expect(fired).toBeGreaterThanOrEqual(2);
+  });
 
   it('nobody there: silence', () => {
     expect(watch('gunner', { x: 1000, y: 2500 }).fired).toBe(0);

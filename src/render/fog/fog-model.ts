@@ -8,6 +8,7 @@ import type { Vec2 } from '../../sim/core/vec';
 import { hitRadiusOf } from '../../sim/entities/soldier';
 import type { Tape } from '../../sim/tape/tape';
 import type { SoldierView, WorldView } from '../../sim/view';
+import { litByFlare } from '../../sim/world/flare';
 import { rectContains, type MapDef, type Rect } from '../../sim/world/map';
 import {
   castSight,
@@ -160,6 +161,11 @@ export class FogModel {
       const own = this.live && seesBody(scene, this.live, s, s.visibility, radius);
       if (own) {
         this.seen.set(s.id, own === 'clear' ? 'clear' : 'dim');
+        continue;
+      }
+      // ([D294]) Lit from above: everyone sees who is standing there.
+      if (litByFlare(view.flares, this.map, s) > 0.3) {
+        this.seen.set(s.id, 'dim');
         continue;
       }
       for (const a of this.allies.values()) {

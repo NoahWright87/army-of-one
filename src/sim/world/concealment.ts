@@ -1,3 +1,4 @@
+import { flareView, litByFlare } from './flare';
 import { baseRole, hasGear } from '../../content/roles';
 import { parseKit, vehicleOf } from '../../content/loadouts';
 import { DEFAULT_TUNING, type Tuning } from '../../content/tuning';
@@ -155,6 +156,8 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   const revealTicks = secondsToTicks(t.firingSeconds);
   if (age < revealTicks) visibility += t.firingBonus * (1 - age / revealTicks);
   if (s.sprinting) visibility += t.sprintBonus;
+  const lit = litByFlare(flareView(world), world.map, s);
+  if (lit > 0) visibility += world.tuning.flare.visibilityBonus * lit;
   // (PHASE26) A soldier on fire is hard to miss.
   if (s.burning) visibility += world.tuning.fire.soldier.visibilityBonus * s.burning;
   return Math.max(t.minVisibility, visibility);

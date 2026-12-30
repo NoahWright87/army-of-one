@@ -15,6 +15,7 @@ import {
   type VoiceCue,
 } from './caption-voice';
 import { defaultEnter, getEffect, hash01, type GlyphPose } from './effects';
+import { keepOnScreen, type TakenCorner } from './keep-on-screen';
 import { fontStack, loadWorldTextFonts } from './fonts';
 import { layoutGlyphs, parseLine, type ParsedLine, type Placed } from './markup';
 
@@ -58,6 +59,10 @@ interface LiveLine {
 export class SpeechLayer {
   /** A `[quake]` was reached. */
   onQuake: () => void = () => {};
+  /** What covers the screen's top right corner, in canvas pixels ([D292]). */
+  takenCorner: () => TakenCorner | null = () => null;
+  /** ([D296]) How far down the HUD's clock reaches, in screen pixels (0: no clock). */
+  hudBottom: () => number = () => 0;
   private readonly lines: LiveLine[] = [];
   private readonly widths = new Map<string, number>();
   private measurer: Phaser.GameObjects.Text | null = null;
@@ -234,14 +239,17 @@ export class SpeechLayer {
       let px = l.x;
       let py = l.y + l.shift / zoom;
       if (l.keepOnScreen) {
-        const v = this.scene.cameras.main.worldView;
-        const m = 12 / zoom;
-        const lo = v.x - l.box.minX / zoom + m;
-        const hi = v.right - l.box.maxX / zoom - m;
-        px = Math.max(lo, Math.min(px, Math.max(lo, hi)));
-        // Clear of the HUD along the top edge.
-        const top = v.y + (t.headGapPx - l.box.minY + 64) / zoom + m;
-        py = Math.max(top, Math.min(py, v.bottom - m));
+        const v = camera.worldView;
+        const p = keepOnScreen(
+          { x: (px - v.x) * zoom, y: (py - v.y) * zoom },
+          l.box,
+          t.headGapPx,
+          { width: v.width * zoom, height: v.height * zoom },
+          this.takenCorner(),
+          this.hudBottom(),
+        );
+        px = v.x + p.x / zoom;
+        py = v.y + p.y / zoom;
       }
       for (const c of l.layers) c.setPosition(px, py).setScale(1 / zoom);
       while (l.cuesFired < l.parsed.cues.length && l.parsed.cues[l.cuesFired]!.atMs <= lt) {

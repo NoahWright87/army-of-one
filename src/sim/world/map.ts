@@ -334,7 +334,8 @@ export type WeatherKind = Weather['kind'];
  */
 export interface SquadDef {
   id: string;
-  members: { role?: RoleId; position: Vec2; facing?: number }[];
+  /** `flare` ([D294]): it fires an alarm flare once it spots someone, unless it's killed first. */
+  members: { role?: RoleId; position: Vec2; facing?: number; flare?: true }[];
   /**
    * ([D272]) `advance`: along the route once, fighting on the way, then it guards the end. It never
    * sleeps on the march, so it comes whoever is near. Keep waypoints under 1000 units apart.
@@ -362,9 +363,11 @@ export interface SquadDef {
   noGrenades?: true;
   /**
    * ([D256]) Ground it keeps under fire: while anyone of the other side is on it and it sees nobody
-   * to shoot at, its Machine Gunners sweep it and its Mortars shell it. Someone in sight comes first.
+   * to shoot at, its Machine Gunners sweep it. Someone in sight comes first.
    */
   fireZone?: Rect;
+  /** ([D299]) Its Machine Gunners and Mortars have the heavy, fixed kind (`tuning.heavyGuns`). */
+  heavyGuns?: true;
   /**
    * (PHASE13) Rally points ([Q54]): idle members wander between them (each role by its
    * `roam` temperament), retreat to the best of them, and chase within their leash of any.
@@ -381,6 +384,20 @@ export interface LadderDef {
   id: string;
   bottom: Vec2;
   top: Vec2;
+}
+
+/** ([D295]) A gunboat and the way it takes. */
+export interface BoatDef {
+  id: string;
+  /** Its crew: it comes when they do (`SquadDef.reserve`). They stand on deck as placed at `path[0]`. */
+  squad: string;
+  /** Where its middle goes, bow first; two points or more, bends gentle ones. */
+  path: Vec2[];
+  /**
+   * It stops this far along (world units) and stays there while its crew lives, then backs out the
+   * way it came. Without it, it sails the whole path and out at the far end.
+   */
+  stopAt?: number;
 }
 
 export interface MapDef {
@@ -439,6 +456,14 @@ export interface MapDef {
   /** (07-d) Enemy soldiers ([D44]). */
   squads?: SquadDef[];
   /**
+   * ([D296]) Ways out for a retreat (`MapTrigger.theyRetreat`), each from the battlefield to where
+   * they leave the map. A soldier takes the one ending nearest to where its squad started. Points
+   * less than 1000 units apart.
+   */
+  exits?: Vec2[][];
+  /** ([D295]) Gunboats. */
+  boats?: BoatDef[];
+  /**
    * (PHASE13-a) Painted ground ([D87]): rows of ground letters
    * (`src/content/ground.ts`), each cell `cellSize` units square, from the map's top-left.
    * Water cells are drawn by `water`, which is what blocks movement.
@@ -482,14 +507,20 @@ export interface MapDef {
   training?: true;
 }
 
-/** (PHASE18) "When this happens, open that gate." ([D272]) Or: "that reserve squad arrives." */
+/**
+ * (PHASE18) "When this happens, open that gate." ([D272]) Or: "that reserve squad arrives."
+ * ([D292]) Or: "somebody says something."
+ */
 export interface MapTrigger {
   id: string;
   when:
-    | { captured: string }
+    /** This point is ours, or all of these are at once. */
+    | { captured: string | readonly string[] }
     | { destroyed: readonly string[] }
     /** Every soldier of the squad (or of all these squads) is dead. */
-    | { squadDead: string | readonly string[] };
+    | { squadDead: string | readonly string[] }
+    /** ([D294]) Someone of this squad has fired an alarm flare. */
+    | { flare: string };
   openGate?: string;
   /** ([D272]) The `reserve` squad that arrives. */
   reinforce?: string;
@@ -498,6 +529,31 @@ export interface MapTrigger {
    * flag and the clock pauses, so waves don't pile up behind it.
    */
   delaySeconds?: number;
+  /**
+   * ([D293]) Not while this capture point is ours: the clock pauses, as if the condition were lost.
+   * An `objective` squad that only such triggers could bring needn't come for the mission to be won.
+   */
+  unless?: { captured: string };
+  /**
+   * ([D296]) The HUD counts `delaySeconds` down from the moment the condition is first met: `key`
+   * (strings.ts) says what comes at 0:00, `pausedKey` what to do while the clock stands still.
+   * One countdown at a time, in map order.
+   */
+  countdown?: { key: string; pausedKey: string };
+  /**
+   * ([D296]) The other side gives up: no other trigger fires any more, its soldiers leave by
+   * `MapDef.exits`, and the mission is won when they're all dead or gone.
+   */
+  theyRetreat?: true;
+  /** ([D292]) A line of words over a thing on the map, never off screen. */
+  say?: {
+    /** strings.ts key (speech markup works). */
+    key: string;
+    /** Who says it: a cover piece (nothing once it's destroyed) or a capture point. */
+    from: string;
+    /** Only while this capture point is ours; otherwise nobody hears it, then or later. */
+    whileCaptured?: string;
+  };
 }
 
 /** Throws on authoring mistakes: duplicate entity ids, bad lever targets, bad lanes/bridges. */
@@ -553,10 +609,37 @@ export function validateMap(map: MapDef): void {
       throw new Error(`${map.id}: capture spawn ${sp.id} needs a known capturePointId`);
     }
   }
+  for (const b of map.boats ?? []) {
+    if (b.path.length < 2 || !map.squads?.some((q) => q.id === b.squad)) {
+      throw new Error(`${map.id}: boat ${b.id} needs a path and a crew`);
+    }
+  }
   const called = new Set((map.triggers ?? []).flatMap((t) => t.reinforce ?? []));
   for (const id of called) {
     if (!(map.squads ?? []).some((q) => q.id === id && q.reserve)) {
       throw new Error(`${map.id}: a trigger calls ${id}, which is not a reserve squad`);
+    }
+  }
+  for (const t of map.triggers ?? []) {
+    if (t.theyRetreat && !map.exits?.every((way) => way.length > 0)) {
+      throw new Error(`${map.id}: trigger ${t.id} has them retreat, but there is no way out`);
+    }
+  }
+  for (const { id, when } of map.triggers ?? []) {
+    if (!('flare' in when)) continue;
+    if (!map.squads?.some((q) => q.id === when.flare && q.members.some((m) => m.flare))) {
+      throw new Error(`${map.id}: trigger ${id} waits for a flare nobody has`);
+    }
+  }
+  const isPoint = (id: string) => (map.capturePoints ?? []).some((c) => c.id === id);
+  for (const { id, say, unless, when } of map.triggers ?? []) {
+    const held = 'captured' in when ? [when.captured].flat() : [];
+    const points = [...held, unless?.captured, say?.whileCaptured].filter((p) => p !== undefined);
+    if (
+      !points.every(isPoint) ||
+      (say && !isPoint(say.from) && !(map.cover ?? []).some((c) => c.id === say.from))
+    ) {
+      throw new Error(`${map.id}: trigger ${id} names something that is not on the map`);
     }
   }
   for (const q of map.squads ?? []) {

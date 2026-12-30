@@ -1,3 +1,4 @@
+import { US_ARMY_OMAHA } from '../army-loadouts';
 import { defaultFacing, PROPS, type PropKey } from '../props';
 import { ARRIVAL, BLOCK_TUNING } from '../tuning';
 import { meters } from '../units';
@@ -333,7 +334,10 @@ const obstacles: CoverDef[] = [
   ...row('belgian', 'belgian_gate', 250, 560, OMAHA.shoreY - 540, 90),
   ...row('stake', 'beach_stake', 200, 330, OMAHA.shoreY - 760),
   ...row('trap-mid', 'tank_trap', 140, 400, OMAHA.shoreY - 980),
-  ...row('trap-top', 'tank_trap', 360, 520, OMAHA.shoreY - 1200),
+  ...row('trap-top', 'tank_trap', 360, 520, OMAHA.shoreY - 1200).filter(({ rect }) =>
+    // Nothing right in front of a slit: the crew would have cleared it.
+    PILLBOXES.every((x) => Math.abs(rect.x + rect.w / 2 - x) > 130),
+  ),
   thing('tank-1', 'wrecked_tank', 51 * CS, 128 * CS, 270),
   thing('tank-2', 'wrecked_tank', 81.5 * CS, 126 * CS, 270),
   thing('tank-3', 'wrecked_tank', 21 * CS, 125 * CS, 270),
@@ -442,6 +446,7 @@ const beach = (id: string, x: number) => ({
     ],
     width: BEACH_WIDTH,
     vehicleGapSeconds: 1, // TUNE: wave after wave
+    onFoot: true as const, // [D299]
     disembarkSeconds: 0.3, // TUNE
   },
 });
@@ -458,7 +463,8 @@ const gun = (id: string, prop: PropKey, x: number, y: number, facing: number) =>
 
 export const MISSION_OMAHA: MapDef = {
   ...base,
-  rev: 1,
+  rev: 3, // ...the guns reach the boats, and aim
+  roles: US_ARMY_OMAHA, // [D297], [D298]
   economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BOXES.flatMap(boxWalls), ...PILLBOXES.flatMap(pillboxWalls)],
   roofs: [
@@ -612,7 +618,7 @@ export const MISSION_OMAHA: MapDef = {
         ]),
         ...MORTARS.map((m): [RoleId, number, number] => ['mortar', m.x, m.y]),
       ],
-      { hold: true, fireZone: SAND },
+      { hold: true, fireZone: SAND, heavyGuns: true },
     ),
     // Each 88 has a machine gun beside it, looking the same way: along the shingle.
     ...BOXES.map((b) =>
