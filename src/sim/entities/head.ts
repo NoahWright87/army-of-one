@@ -1,10 +1,10 @@
 /**
- * ([D313]) Where a soldier's head is: exactly where his picture has it, whatever he's doing. The
+ * ([D313]) Where a soldier's head and body are: exactly where his picture has them, whatever he's doing. The
  * picture comes from the 3D model, and so do these places (`content/soldier-heads.ts`); this file
  * keeps track of the pose, the way `render/soldier-pack/motion.ts` does for drawing.
  */
 import { actionSeconds } from '../../content/soldier-actions';
-import { headSpot } from '../../content/soldier-heads';
+import { bodySpot } from '../../content/soldier-heads';
 import { DROP_SECONDS, SIDEWAYS, SPRINT_PACE } from '../../content/soldier-poses';
 import type { Tuning } from '../../content/tuning';
 import { UNITS_PER_METER } from '../../content/units';
@@ -14,11 +14,12 @@ import type { Vec2 } from '../core/vec';
 import { rayCircle } from '../world/collision';
 import { hitRadiusOf, type SoldierState } from './soldier';
 
-export interface Head extends Vec2 {
+/** A part of him to hit, seen from above. */
+export interface Disc extends Vec2 {
   radius: number;
 }
 
-/** What a head's place depends on: a soldier of the sim or of the view. */
+/** What their places depend on: a soldier of the sim or of the view. */
 export interface Posed extends Vec2 {
   facing: number;
   roleId?: RoleId | undefined;
@@ -28,17 +29,24 @@ export interface Posed extends Vec2 {
   leaning?: true | undefined;
 }
 
-/** Null: a vehicle. */
-export function headOf(tuning: Tuning, s: Posed): Head | null {
-  const spot = headSpot(s.roleId, s.down ?? 0, !!s.leaning);
-  if (!spot) return null;
+/** His head; null: a vehicle. */
+export function headOf(tuning: Tuning, s: Posed): Disc | null {
+  const spot = bodySpot('head', s.roleId, s.down ?? 0, !!s.leaning);
+  return (
+    spot && { ...from(s, spot), radius: spot.radius * UNITS_PER_METER * tuning.critical.headScale }
+  );
+}
+
+/** His body: round the middle of his torso, or of the vehicle. */
+export function bodyOf(tuning: Tuning, s: Posed): Disc {
+  const spot = bodySpot('torso', s.roleId, s.down ?? 0, !!s.leaning);
+  return { ...(spot ? from(s, spot) : { x: s.x, y: s.y }), radius: hitRadiusOf(tuning, s) };
+}
+
+function from(s: Posed, spot: { ahead: number; right: number }): Vec2 {
   const [cos, sin] = [Math.cos(s.facing), Math.sin(s.facing)];
   const [ahead, right] = [spot.ahead * UNITS_PER_METER, spot.right * UNITS_PER_METER];
-  return {
-    x: s.x + cos * ahead - sin * right,
-    y: s.y + sin * ahead + cos * right,
-    radius: spot.radius * UNITS_PER_METER * tuning.critical.headScale,
-  };
+  return { x: s.x + cos * ahead - sin * right, y: s.y + sin * ahead + cos * right };
 }
 
 /** After he moved (`dx`, `dy`) this tick: going down or getting up, leaning into a sprint. */
@@ -74,9 +82,10 @@ const REACH = 2 * UNITS_PER_METER;
 
 /** How far along a ray it hits him, body or head; null: it misses. */
 export function raySoldier(tuning: Tuning, from: Vec2, dir: Vec2, s: SoldierState): number | null {
-  const body = rayCircle(from, dir, s, hitRadiusOf(tuning, s));
-  if (s.drive) return body;
-  if (Math.abs((s.x - from.x) * dir.y - (s.y - from.y) * dir.x) > REACH) return body;
+  if (s.drive) return rayCircle(from, dir, s, hitRadiusOf(tuning, s));
+  if (Math.abs((s.x - from.x) * dir.y - (s.y - from.y) * dir.x) > REACH) return null;
+  const middle = bodyOf(tuning, s);
+  const body = rayCircle(from, dir, middle, middle.radius);
   const head = headOf(tuning, s);
   const t = head && rayCircle(from, dir, head, head.radius);
   return t === null ? body : body === null ? t : Math.min(t, body);

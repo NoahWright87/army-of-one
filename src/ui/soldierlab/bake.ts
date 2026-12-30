@@ -1,5 +1,5 @@
 /** Renders the frames of a baked soldier sheet (content/soldier-pack.ts) from the 3D soldier. */
-import type { HeadSpot, HeadSpots } from '../../content/soldier-heads';
+import type { BodySpot, HeadSpots, PoseSpots } from '../../content/soldier-heads';
 import type { SoldierActionId } from '../../content/soldier-actions';
 import { SHEET_FRAME_SIZES, type SoldierClipId } from '../../content/soldier-clips';
 import {
@@ -141,7 +141,7 @@ function bakeDeaths(rig: SoldierRig, sprites: Shooter, armor: PackArmor): RawFra
 const HEAD_UNDER_HOOD: PackArmor = 'medium';
 
 /**
- * Where his head is on the pictures in every pose he's drawn in, for the game's headshots
+ * Where his head and torso are on the pictures in every pose he's drawn in, for the game's headshots
  * (content/soldier-heads.ts). Measured on the model: nothing is rendered.
  */
 export function measureHeads(rig: SoldierRig): Record<PackArmor, HeadSpots> {
@@ -150,13 +150,14 @@ export function measureHeads(rig: SoldierRig): Record<PackArmor, HeadSpots> {
     dress(rig, armor, 'rifle');
     if (armor === 'ghillie') rig.setHelmet(ARMOR_HELMET[HEAD_UNDER_HOOD]!);
     const radii: number[] = [];
-    const spots = (move: PackMove): HeadSpot[] => {
-      const frames: HeadSpot[] = [];
+    const spots = (move: PackMove) => {
+      const frames: { head: BodySpot; body: BodySpot }[] = [];
       const note: Shooter = {
         ...BLANK,
         layer: (...args) => {
           const [ahead, right, radius] = rig.head();
-          frames.push([cm(ahead), cm(right)]);
+          const torso = rig.torso();
+          frames.push({ head: [cm(ahead), cm(right)], body: [cm(torso[0]), cm(torso[1])] });
           radii.push(radius);
           return BLANK.layer(...args);
         },
@@ -164,15 +165,22 @@ export function measureHeads(rig: SoldierRig): Record<PackArmor, HeadSpots> {
       bakeMove(rig, note, 'helmet', move, 'helmet');
       return frames;
     };
-    const [stand] = spots('stand');
-    const [prone] = spots('prone');
-    const run = spots('sprint');
-    const mean = (i: 0 | 1) => cm(run.reduce((sum, at) => sum + at[i], 0) / run.length);
-    const drop = spots('drop');
-    return {
-      ...{ stand: stand!, sprint: [mean(0), mean(1)], drop, prone: prone! },
-      radius: cm(radii[0]!),
+    const [stand, prone, run, drop] = [
+      spots('stand'),
+      spots('prone'),
+      spots('sprint'),
+      spots('drop'),
+    ];
+    const poses = (of: 'head' | 'body'): PoseSpots => {
+      const mean = (i: 0 | 1) => cm(run.reduce((sum, at) => sum + at[of][i], 0) / run.length);
+      return {
+        stand: stand[0]![of],
+        sprint: [mean(0), mean(1)],
+        drop: drop.map((at) => at[of]),
+        prone: prone[0]![of],
+      };
     };
+    return { ...poses('head'), radius: cm(radii[0]!), body: poses('body') };
   };
   return Object.fromEntries(LOADOUT_ARMORS.map((a) => [a, measure(a)])) as Record<
     PackArmor,

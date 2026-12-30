@@ -703,6 +703,13 @@ export class SoldierRig {
     return [(min.x + max.x) / 2, (min.z + max.z) / 2, (max.x - min.x + max.z - min.z) / 4];
   }
 
+  /** Seen from above, the middle of his torso, neck to hips (ahead, right), in metres. */
+  torso(): [number, number] {
+    this.root.updateMatrixWorld(true);
+    const [neck, hips] = [this.at('neck_01'), this.at('pelvis')];
+    return [(neck.x + hips.x) / 2, (neck.z + hips.z) / 2];
+  }
+
   /** His helmet, upside down or not, and a gun on its side: things that fly off. */
   loose(what: 'helmet' | 'gun', flat = false): Group {
     const out = new Group();

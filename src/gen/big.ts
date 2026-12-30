@@ -65,6 +65,13 @@ export function sliceBlock(block: BlockDef): BlockDef[][] {
       ...(block.mist
         ? { mist: block.mist.slice(sr * n, sr * n + n).map((r) => r.slice(sc * n, sc * n + n)) }
         : {}),
+      ...(block.heights
+        ? {
+            heights: block.heights
+              .slice(sr * n, sr * n + n)
+              .map((r) => r.slice(sc * n, sc * n + n)),
+          }
+        : {}),
       items: [],
       groups: [],
     })),

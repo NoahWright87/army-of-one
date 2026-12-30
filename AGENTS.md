@@ -289,7 +289,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
 - Sniping, high ground, senses ([D304]–[D307]): try them on `?mission=sniper-range&go=1`. A sniper shot in line
   with a foe skips partial cover, trenches and bushes (`marksman` in `src/sim/combat/shots.ts`; players and
   echoes only, [Q93]). Headshots are for every gun and both sides (`tuning.critical`, [D308]),
-  where the picture has the head ([D313]: `headOf` in `src/sim/entities/head.ts`; places measured on the 3D model into
+  where the picture has the head, and the body ([D313]: `headOf`, `bodyOf` in `src/sim/entities/head.ts`; places measured on the 3D model into
   `src/content/soldier-heads.json`: after changing a pose or helmet run `npm run bake:soldiers -- --points`). Height: `src/sim/world/elevation.ts`
   (`map.hills` you walk up, `map.raisedGround`), numbers in `tuning.elevation`; ask it, don't check rects. Noises
   travel (`carrySounds`, then `listen`, in `senses.ts`): a test that makes a noise must run some ticks before
@@ -301,7 +301,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   they're too steep to walk). One-step cliffs are climbed (`ledge.ts`; not in heavy armor or by vehicle), higher ones are
   walls. `terrainClear` (`elevation.ts`) says whether land hides two people from each other: the AI, the fog
   (`SightFan.hidden`), auto-aim, bullets and blasts all ask it. Look: `src/render/terrain/relief.ts`, `src/content/relief.ts`.
-  Paint them in the editor's Height tab ([D314]: `BlockDef.heights`; scenarios and arena maps, not blocks).
+  Paint them in the editor's Height tab ([D314]: `BlockDef.heights`). Blocks join only where heights match too
+  ([D315]: a height is part of an edge's tile, `readProfile` in `src/gen/edges.ts`); cliffs too high to climb split
+  ground for carving, and `connect` cuts ramps through them (`src/gen/heights.ts`).
   Try it on the sniper range. `MapDef.range` ([D312]) makes a map a practice range: free classes, a Respawn and a
   Loadouts button, and every deployment starts afresh.
 - Fog of war and sight cones ([D219], [D220]): `src/sim/world/vision.ts` is what a soldier sees

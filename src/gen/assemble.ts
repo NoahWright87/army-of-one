@@ -161,6 +161,16 @@ export function assembleMap(opts: AssembleOptions): MapDef {
           mistBlocks.get(Math.floor(y / n) * opts.cols + Math.floor(x / n))?.[y % n]?.[x % n],
       )
     : [];
+  // ([D315]) The strip you start on is as high as the edge it leads to.
+  const heights = Array.from({ length: opts.rows * n + staging }, (_, y) => {
+    const row = Math.min(y, opts.rows * n - 1);
+    let line = '';
+    for (let bc = 0; bc < opts.cols; bc++) {
+      const pb = opts.placed.find((p) => p.row === Math.floor(row / n) && p.col === bc);
+      line += pb?.block.heights?.[row % n] ?? '.'.repeat(n);
+    }
+    return line;
+  });
   capturePoints.push({
     id: 'blk-objective',
     nameKey: 'capture.block.objective',
@@ -174,6 +184,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     width,
     height,
     ground: { cellSize: cs, rows: groundRows },
+    ...(heights.some((r) => /[^.]/.test(r)) ? { heights: { cellSize: cs, rows: heights } } : {}),
     rev: GENERATED_MAP_REV,
     ...(mist.length ? { mist } : {}),
     walls,

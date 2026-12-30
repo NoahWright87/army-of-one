@@ -7,7 +7,16 @@ import { roleDef } from '../../content/roles';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../../content/ground';
 import { isRectItem, type BlockDef } from '../../gen/block';
 export { fillGaps as displayOwner } from '../../gen/carve';
+import { RELIEF } from '../../content/relief';
+import { letterSteps } from '../../sim/world/height-map';
 import type { MapDef, Rect } from '../../sim/world/map';
+
+/** The game's own light and dark for a height (`RELIEF`), as a colour to lay over the ground. */
+export function heightTint(steps: number): string {
+  const share = steps > 0 ? RELIEF.lightPerStep : RELIEF.darkPerStep;
+  const alpha = (1 - (1 - share) ** Math.abs(steps)).toFixed(3);
+  return steps > 0 ? `rgba(255,244,208,${alpha})` : `rgba(10,12,20,${alpha})`;
+}
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -30,6 +39,23 @@ export function roleColor(role: string | undefined): string {
   return ROLE_COLOR[role ?? 'rifleman'] ?? '#e0534a';
 }
 
+/** Painted heights, `px` a tile: high ground pale, low ground dark. */
+function drawHeightTint(
+  ctx: CanvasRenderingContext2D,
+  rows: readonly string[],
+  px: number,
+  ox = 0,
+  oy = 0,
+): void {
+  rows.forEach((line, r) => {
+    for (let col = 0; col < line.length; col++) {
+      if (line[col] === '.') continue;
+      ctx.fillStyle = heightTint(letterSteps(line[col]!));
+      ctx.fillRect(ox + col * px, oy + r * px, px, px);
+    }
+  });
+}
+
 /** Draws `map` scaled by `k` (px per world unit) at the context's origin. */
 export function drawMapSketch(ctx: CanvasRenderingContext2D, map: MapDef, k: number): void {
   const rect = (r: Rect) => ctx.fillRect(r.x * k, r.y * k, r.w * k, r.h * k);
@@ -46,6 +72,7 @@ export function drawMapSketch(ctx: CanvasRenderingContext2D, map: MapDef, k: num
       }
     });
   }
+  if (map.heights) drawHeightTint(ctx, map.heights.rows, map.heights.cellSize * k);
   ctx.fillStyle = hex(GROUND.W.color);
   for (const w of map.water) rect(w);
   ctx.fillStyle = 'rgba(5,7,10,0.6)';
@@ -96,7 +123,7 @@ export function drawMapSketch(ctx: CanvasRenderingContext2D, map: MapDef, k: num
  */
 export function drawBoardGround(
   ctx: CanvasRenderingContext2D,
-  oriented: readonly (readonly Pick<BlockDef, 'ground' | 'items'>[])[],
+  oriented: readonly (readonly Pick<BlockDef, 'ground' | 'heights' | 'items'>[])[],
   px: number,
 ): void {
   const bs = BLOCK_CELLS * px;
@@ -111,6 +138,7 @@ export function drawBoardGround(
           ctx.fillRect(ox + col * px, oy + r * px, px, px);
         }
       });
+      if (b.heights) drawHeightTint(ctx, b.heights, px, ox, oy);
       ctx.fillStyle = '#1d2024';
       for (const it of b.items) {
         if (it.kind !== 'wall' || !isRectItem(it)) continue;

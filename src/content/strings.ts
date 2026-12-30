@@ -1006,8 +1006,7 @@ export const STRINGS = {
   'scenario.redo': 'Redo',
   'scenario.play': 'Play this scenario',
   'scenario.help.paint': 'Drag to paint ground.',
-  'editor.heights.block': 'Heights only work in scenarios so far, not in blocks.',
-  'editor.heights.toScenario': 'Make this a scenario',
+  'editor.heights.edges': 'Blocks only join where their edges are the same height.',
   'scenario.help.heights':
     'Drag to set heights. Half a step apart: a slope. Orange edge: climbable. Red edge: a wall.',
   'scenario.help.wall': 'Drag to draw a wall.',

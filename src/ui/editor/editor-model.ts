@@ -229,7 +229,19 @@ export class EditorModel {
       else if (side === 's') rows[n - 1]![n - 1 - i] = ch;
       else rows[n - 1 - i]![0] = ch;
     }
-    this.edit({ ...this.block, ground: rows.map((r) => r.join('')) });
+    this.edit({ ...this.block, ground: rows.map((r) => r.join('')), ...this.levelSide(side) });
+  }
+
+  /** The heights with one side level, like the standard edges ([D315]). */
+  private levelSide(side: Side): Pick<BlockDef, 'heights'> {
+    const { heights } = this.block;
+    if (!heights) return {};
+    const [w, h] = [this.cols - 1, this.rows - 1];
+    const onSide = (x: number, y: number) =>
+      side === 'n' ? y === 0 : side === 's' ? y === h : side === 'e' ? x === w : x === 0;
+    return {
+      heights: heights.map((r, y) => [...r].map((ch, x) => (onSide(x, y) ? '.' : ch)).join('')),
+    };
   }
 
   setMeta(patch: Partial<Pick<BlockDef, 'id' | 'name' | 'role' | 'kind' | 'maxCount'>>): void {

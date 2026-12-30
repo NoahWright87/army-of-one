@@ -64,9 +64,16 @@ describe('marksman shots ([D304])', () => {
     expect(shoot({ walls: [{ x: 400, y: 440, w: 20, h: 120 }] }).hits).toBe(0);
   });
 
+  it('hit the body where it is drawn: as far to its left as to its right', () => {
+    for (const side of [-1, 1]) {
+      expect(shoot({}, side * 9).hits).toBe(1);
+      expect(shoot({}, side * 13).hits).toBe(0);
+    }
+  });
+
   it('kill through the middle, and only wound at the edge', () => {
     expect(shoot({ cover: [bags] }).kills).toBe(1);
-    const edge = shoot({}, 15);
+    const edge = shoot({}, 9);
     expect(edge.hits).toBe(1);
     expect(edge.kills).toBe(0);
   });
@@ -139,7 +146,7 @@ describe('headshots ([D308])', () => {
     for (const gun of kinds)
       for (const enemy of [false, true]) {
         const middle = damage(gun, 0, enemy);
-        const edge = damage(gun, 15, enemy);
+        const edge = damage(gun, 9, enemy);
         expect(middle.critical).toBe(true);
         expect(edge.critical).toBe(false);
         expect(middle.amount).toBeCloseTo(Math.min(100, edge.amount * 1.5), 3);

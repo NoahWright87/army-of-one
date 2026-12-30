@@ -4,7 +4,7 @@
  * playtest it for real. A testing tool for now: what a campaign's world map will be built on.
  */
 import { BLOCK_CELLS } from '../../content/ground';
-import { OPPOSITE, SIDE_LIST, sideProfiles } from '../../gen/edges';
+import { OPPOSITE, readProfile, SIDE_LIST, sideProfiles } from '../../gen/edges';
 import { orientedSlot, seamMatches } from '../../gen/grow';
 import { ROLES } from '../../content/roles';
 import { str, type StringKey } from '../../content/strings';
@@ -471,8 +471,12 @@ export class WorldView {
       const [nr, nc] =
         sd === 'n' ? [r - 1, c] : sd === 's' ? [r + 1, c] : sd === 'e' ? [r, c + 1] : [r, c - 1];
       const o = grid[nr]?.[nc];
-      const theirs = o ? [...o.edges[OPPOSITE[sd]]].reverse().join('') : '';
-      return `${sd.toUpperCase()} ${edges[sd]} ${!o ? '' : ok ? '✓' : `✗\n  ${theirs}`}`;
+      const text = (profile: string) => {
+        const { ground, heights } = readProfile(profile);
+        return heights ? `${ground} ${heights}` : ground;
+      };
+      const theirs = o ? text([...o.edges[OPPOSITE[sd]]].reverse().join('')) : '';
+      return `${sd.toUpperCase()} ${text(edges[sd])} ${!o ? '' : ok ? '✓' : `✗\n  ${theirs}`}`;
     });
     add(str('world.block.edges'), lines.join('\n'), 'mono');
     const bad = SIDE_LIST.filter((sd) => !seamMatches(grid, r, c, sd));

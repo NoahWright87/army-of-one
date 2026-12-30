@@ -1862,8 +1862,12 @@ Agreed in conversation, not built yet: the work is in GitHub issues.
 - **[D313] The headshot zone is the head you see** (owner, 2026-12; corrects [D308]'s "through the middle"): measured on
   the 3D model for every armor and pose, helmet and all, so a bigger helmet is a bigger target. The whole head can be
   hit, also where it sticks out of the body's hit circle (lying down, sprinting). The grip pulls toward the head.
+  The body's hit circle is round the torso you see, too, measured the same way (it used to sit to its right).
 - **[D314] The editor has a Height layer** (owner, 2026-12): paint -2 to +3 in half steps; every square shows its
-  height as a number. Scenarios and arena maps only, until [Q94] (3) says how blocks' edges meet.
+  height as a number. Scenarios, arena maps and blocks ([D315]).
+- **[D315] Blocks have heights, and join only where they're as high** (owner, 2026-12): a tile's height counts like its
+  kind of ground in [D101]'s matching, one place of slack included. No official block has any yet; the owner will
+  make some. Where a cliff too high to climb is the only way on, a ramp gets cut, as a pass is through rocks ([D102]).
 
 ## Platform & process
 
@@ -2389,16 +2393,16 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
 - **[Q93] Sniping and high ground: first guesses ([D304]–[D307]).** (1) Enemy Snipers don't get [D304]'s sure hit
   through cover (`sniper.aiMarksmen`: off), or no cover would save you from one. (Headshots: answered, [D308].) (2) (Hills hide what's behind
   them now, [D311].) (3) The AI uses the bonuses when it happens to be up high, but doesn't look for high ground. (4) No
-  existing mission or campaign block has a hill yet, only `?mission=sniper-range&go=1`: where should they go?
+  existing mission has a hill yet, only `?mission=sniper-range&go=1`: where should they go? (Blocks: the owner makes
+  some, [D315].)
   (5) Enemy Snipers and Scouts don't get Recon's senses ([D306]); only the player's Recon class does.
 - **[Q94] Painted heights ([D311]).** (1) (The look: "alright".) (2) Do trenches
-  stay a thing of their own (they're cover, at any height), or does a painted ditch replace them? (3) How do blocks
-  join: does the generator lift or lower a whole block so that its edge meets its neighbour's? (4) Hopping down
+  stay a thing of their own (they're cover, at any height), or does a painted ditch replace them? (3) (How blocks
+  join: answered, [D315].) (4) Hopping down
   cliffs, over sandbags and through windows: one "climb" move for all of it, and not in heavy armor? First
   guess for cliffs only: you let yourself down a whole step in half the time it takes to climb one
   (`elevation.dropSeconds`); higher cliffs are walls both ways. No animation yet. (5) Grenades and mortar shells
-  ignore heights so far, flames mostly do, and a tank's turret sees no further over a hill than a soldier. (6) (The editor paints
-  heights now, [D314], but not in blocks: see (3).)
+  ignore heights so far, flames mostly do, and a tank's turret sees no further over a hill than a soldier.
 - **[Q95] Who aims for the head ([D313])?** First guess: Snipers do, both the AI's and the player's auto-aim; everyone
-  else aims for the middle. The body's own hit circle still sits on the gun's line, a little to the right of the body
-  you see (the picture is shifted to put the barrel on the aim line): move that too?
+  else aims for the middle of the body. (The body's hit circle: answered, [D313].) Seen from above, a standing
+  soldier's head is right over the middle of the body, so a perfectly steady shot at the middle is a headshot as well.

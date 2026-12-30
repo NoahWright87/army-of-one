@@ -36,7 +36,7 @@ import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
 import { compareIds } from '../core/ids';
 import { DT, secondsToTicks, type Tick } from '../core/time';
-import { headOf } from '../entities/head';
+import { bodyOf, headOf } from '../entities/head';
 import { distance, distanceSq, leadPoint, wrapAngle, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
 import { attackKind, currentSpread, gunOf, mortarBand } from '../combat/guns';
@@ -3177,9 +3177,13 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
         at = leadPoint(s, live, { x: tr.vx * lead, y: tr.vy * lead }, speed / 60);
       }
     }
-    // ([D313]) A sniper goes for the head; everyone else for the middle.
-    const head = live && gunOf(s, world.tuning) === 'sniper' ? headOf(world.tuning, live) : null;
-    if (live && head) at = { x: at.x + head.x - live.x, y: at.y + head.y - live.y };
+    // ([D313]) A sniper goes for the head; everyone else for the body.
+    if (live) {
+      const spot =
+        (gunOf(s, world.tuning) === 'sniper' && headOf(world.tuning, live)) ||
+        bodyOf(world.tuning, live);
+      at = { x: at.x + spot.x - live.x, y: at.y + spot.y - live.y };
+    }
     // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;
     aim = Math.atan2(at.y - s.y, at.x - s.x);

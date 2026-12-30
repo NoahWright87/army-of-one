@@ -79,7 +79,7 @@ import {
   stampRect,
   withLength,
 } from './piece-shapes';
-import { RELIEF } from '../../content/relief';
+import { heightTint } from '../worldmap/map-draw';
 import { heightGrid } from '../../gen/scenario';
 import {
   HEIGHT_LETTERS,
@@ -268,13 +268,6 @@ interface TileView {
   top: number;
   right: number;
   bottom: number;
-}
-
-/** The game's own light and dark for a height (`RELIEF`), as a colour to lay over the ground. */
-function heightTint(steps: number): string {
-  const share = steps > 0 ? RELIEF.lightPerStep : RELIEF.darkPerStep;
-  const alpha = (1 - (1 - share) ** Math.abs(steps)).toFixed(3);
-  return steps > 0 ? `rgba(255,244,208,${alpha})` : `rgba(10,12,20,${alpha})`;
 }
 
 /** 1.5 as "1½", -0.5 as "-½". */
@@ -577,16 +570,9 @@ export class EditorView {
     }
     const tools = el('div');
     tools.append(this.brushButtons(), levels);
-    this.onlyFor.set(tools, 'scenario');
-    const blocked = el('div');
-    blocked.append(
-      el('p', 'hint', str('editor.heights.block')),
-      this.button('editor.heights.toScenario', () =>
-        this.model.setMeta({ kind: 'scenario', role: undefined }),
-      ),
-    );
-    this.onlyFor.set(blocked, 'block');
-    panel('heights').append(tools, blocked);
+    const joins = el('p', 'hint', str('editor.heights.edges'));
+    this.onlyFor.set(joins, 'block');
+    panel('heights').append(tools, joins);
 
     // Build: walls, gates, ladders, raised ground, hills, cover.
     const objects = el('div', 'row');
@@ -1647,9 +1633,7 @@ export class EditorView {
       el('b', '', m.block.name),
     );
     for (const [elmt, kind] of this.onlyFor) elmt.hidden = (kind === 'scenario') !== scenario;
-    // Blocks have no heights yet ([D314], [Q94]): the tab says so.
-    if (this.tab === 'heights' && this.tool === 'paint' && !scenario) this.tool = 'select';
-    if (this.tab === 'heights' && this.tool === 'select' && scenario) this.tool = 'paint';
+    if (this.tab === 'heights' && this.tool === 'select') this.tool = 'paint';
     if (
       this.tool === 'place' &&
       (m.placeKind === 'spawn' ? !scenario : m.placeKind === 'entrance' && scenario)
@@ -1663,7 +1647,7 @@ export class EditorView {
       if (!active) continue;
       // Tools first (they stay put), then what they do, what's selected, undo / redo.
       if (tab !== 'file') {
-        help.textContent = tab === 'heights' && !scenario ? '' : this.helpText();
+        help.textContent = this.helpText();
         panel.append(help);
       }
       panel.append(dynamic, this.historyButtons);
@@ -2277,7 +2261,7 @@ export class EditorView {
         }
       }
     }
-    if (scenario && block.heights) this.drawHeights(heightGrid(block.heights, cs), view, size);
+    if (block.heights) this.drawHeights(heightGrid(block.heights, cs), view, size);
     if (size >= 12) {
       ctx.beginPath();
       for (let col = left; col <= right; col++) {
@@ -2349,7 +2333,7 @@ export class EditorView {
         ctx.globalAlpha = 1;
       }
     }
-    if (this.tab === 'heights' && scenario) this.drawHeightNumbers(view, size);
+    if (this.tab === 'heights') this.drawHeightNumbers(view, size);
     if (this.tool === 'paint' && this.hoverCell && !(this.stroke && 'client' in this.stroke)) {
       const b = this.brushRect(this.hoverCell);
       ctx.strokeStyle = '#fff';

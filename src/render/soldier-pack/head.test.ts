@@ -42,6 +42,17 @@ describe('heads', () => {
     }
   });
 
+  it('bodies are where the uniforms are in the pictures, standing', () => {
+    const { sets, frames } = sheets[wearSheet('medium')]!;
+    const set = Object.keys(sets).find((k) => k.endsWith('body.stand'));
+    expect(set, Object.keys(sets).join(' ')).toBeDefined();
+    const [, , w, h, x, y] = frames[sets[set!]![0]!]! as number[];
+    const [ahead, right] = SOLDIER_HEADS.medium.body.stand;
+    expect(ahead * PX).toBeGreaterThan(x!);
+    expect(ahead * PX).toBeLessThan(x! + w!);
+    expect(Math.abs(right * PX - (y! + h! / 2))).toBeLessThan(0.1 * PX);
+  });
+
   it('every gun is held as far to the right as the heads reckon with', () => {
     for (const { armor, gun } of packArms())
       for (const [set, ends] of Object.entries(sheets[armsSheet(armor, gun)]!.muzzles!)) {

@@ -21,7 +21,7 @@ const marks = (v: WorldView, prev: WorldView | null = null, m = map(), seen = tr
   aimMarks({ view: v, prev, map: m, tuning, inSight: () => seen }, me);
 
 describe('the red reticle', () => {
-  // Facing the same way as `me`: the head is a little to the left of the middle, and ahead.
+  // Facing the same way as `me`: he's drawn a little to the left, to have his gun on the line.
   const head = headOf(tuning, foe(600, 0))!;
   const at = (off: number, shooter = me) =>
     aimCue(marks(view(1, foe(600, 0))), shooter, Math.atan2(off, 600), tuning);
@@ -29,9 +29,10 @@ describe('the red reticle', () => {
   it('body, head, or nobody', () => {
     expect(head.y).toBeLessThan(-5);
     expect(at(head.y)).toEqual({ id: 'E1', headshot: true });
-    expect(at(9)).toEqual({ id: 'E1', headshot: false });
-    expect(at(14)).toBeNull();
-    expect(at(-13)?.id).toBe('E1'); // past the body, but in the helmet
+    expect(at(head.y + 9)).toEqual({ id: 'E1', headshot: false });
+    expect(at(head.y - 9)).toEqual({ id: 'E1', headshot: false });
+    expect(at(head.y + 14)).toBeNull();
+    expect(at(head.y - 14)).toBeNull();
   });
 
   it('is not bright while the gun is too shaky to land one', () => {
@@ -60,7 +61,7 @@ describe('the red reticle', () => {
 describe('the grip', () => {
   const mark: AimMark = {
     ...{ id: 'E1', x: 600, y: 0, now: { x: 600, y: 0 }, velocity: { x: 0, y: 2 } },
-    ...{ body: 11, head: { x: 0, y: 0, radius: 6 } },
+    ...{ body: { x: 0, y: 0, radius: 11 }, head: { x: 0, y: 0, radius: 6 } },
   };
   const edge = AIM_GRIP.reach / 600;
 

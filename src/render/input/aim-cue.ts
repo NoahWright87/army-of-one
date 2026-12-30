@@ -7,8 +7,8 @@ import { isGun } from '../../content/gun-stats';
 import { AIM_CUE, AIM_GRIP } from '../../content/aim-assist';
 import type { Tuning } from '../../content/tuning';
 import { leadPoint, type Vec2 } from '../../sim/core/vec';
-import { hitRadiusOf, type SoldierInput } from '../../sim/entities/soldier';
-import { headOf, type Head } from '../../sim/entities/head';
+import type { SoldierInput } from '../../sim/entities/soldier';
+import { bodyOf, headOf, type Disc } from '../../sim/entities/head';
 import type { SoldierView, WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
 import { terrainClear } from '../../sim/world/elevation';
@@ -22,10 +22,9 @@ export interface AimMark extends Vec2 {
   now: Vec2;
   /** World units a tick. */
   velocity: Vec2;
-  /** Hit within `body` of the middle, or in the head. */
-  body: number;
-  /** ([D313]) Where the head is from the middle; null: a vehicle. */
-  head: Head | null;
+  /** ([D313]) Where the body and the head are from there; no head: a vehicle. */
+  body: Disc;
+  head: Disc | null;
 }
 
 export interface AimScene {
@@ -65,19 +64,21 @@ export function aimMarks(
       if (Math.hypot(v.x, v.y) <= MAX_STEP) velocity = v;
     }
     const at = speed > 0 ? leadPoint(me, s, velocity, speed) : s;
-    const head = headOf(tuning, s);
     out.push({
       id: s.id,
       x: at.x,
       y: at.y,
       now: { x: s.x, y: s.y },
       velocity,
-      body: hitRadiusOf(tuning, s),
-      head: head && { ...head, x: head.x - s.x, y: head.y - s.y },
+      body: beside(s, bodyOf(tuning, s))!,
+      head: beside(s, headOf(tuning, s)),
     });
   }
   return out;
 }
+
+const beside = (s: Vec2, part: Disc | null): Disc | null =>
+  part && { ...part, x: part.x - s.x, y: part.y - s.y };
 
 export interface AimCue {
   id: string;
@@ -94,9 +95,10 @@ export function aimCue(
 ): AimCue | null {
   let best: { mark: AimMark; along: number } | null = null;
   for (const mark of marks) {
-    const { along, off } = fromLine(me, aim, mark);
+    const { along, off } = fromLine(me, aim, at(mark, mark.body));
     if (along <= 0 || (best && along >= best.along)) continue;
-    if (off > mark.body && !(mark.head && offHead(me, aim, mark) <= mark.head.radius)) continue;
+    if (off > mark.body.radius && !(mark.head && offHead(me, aim, mark) <= mark.head.radius))
+      continue;
     best = { mark, along };
   }
   if (!best) return null;
@@ -119,7 +121,9 @@ export function headshotChance(off: number, spread: number, head: number): numbe
 }
 
 /** Where to aim to hit them best: the head, or a vehicle's middle. */
-const bestSpot = (m: AimMark): Vec2 => ({ x: m.x + (m.head?.x ?? 0), y: m.y + (m.head?.y ?? 0) });
+const bestSpot = (m: AimMark): Vec2 => at(m, m.head ?? m.body);
+
+const at = (m: AimMark, part: Vec2): Vec2 => ({ x: m.x + part.x, y: m.y + part.y });
 
 const offHead = (me: Vec2, aim: number, m: AimMark): number => fromLine(me, aim, bestSpot(m)).off;
 
