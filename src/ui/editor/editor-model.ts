@@ -6,6 +6,7 @@
 import type { NpcKey } from '../../content/npcs';
 import { PROPS, propImage, type PropKey } from '../../content/props';
 import { defaultFacing } from '../../content/props';
+import { heightLetter } from '../../sim/world/height-map';
 import { type GroundKind } from '../../content/ground';
 import {
   ALWAYS_KINDS,
@@ -37,6 +38,8 @@ export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 export class EditorModel {
   block: BlockDef;
   tool: Tool = 'paint';
+  /** The height being painted, in steps. */
+  paintSteps = 1;
   paintKind: GroundKind | 'mist' | 'eraseMist' = 'D';
   placeKind: ItemKind = 'rally';
   /** [D257] Which NPC the place tool puts down. */
@@ -169,6 +172,21 @@ export class EditorModel {
 
   // ---- Ground and edges
 
+  /** Sets a tile's height, in steps ([D314]). Returns whether anything changed. */
+  paintHeight(col: number, row: number): boolean {
+    const { cols, rows } = this;
+    if (col < 0 || row < 0 || col >= cols || row >= rows) return false;
+    const heights = [...(this.block.heights ?? Array<string>(rows).fill('.'.repeat(cols)))];
+    const line = heights[row]!;
+    const letter = heightLetter(this.paintSteps);
+    if (line[col] === letter) return false;
+    heights[row] = line.slice(0, col) + letter + line.slice(col + 1);
+    const next: BlockDef = { ...this.block, heights };
+    if (heights.every((r) => /^\.*$/.test(r))) delete next.heights; // all level again
+    this.edit(next);
+    return true;
+  }
+
   /** Paints one tile. Returns whether anything changed. */
   paint(col: number, row: number): boolean {
     const { cols, rows } = this;
@@ -241,6 +259,7 @@ export class EditorModel {
       Array.from({ length: rows }, (_, y) => (lines[y] ?? '').slice(0, cols).padEnd(cols, pad));
     const next: BlockDef = { ...this.block, ground: fit(this.block.ground, 'G') };
     if (this.block.mist) next.mist = fit(this.block.mist, '0');
+    if (this.block.heights) next.heights = fit(this.block.heights, '.');
     // A resized map is tiles again: an exact extent only described the old edge.
     delete next.extent;
     this.edit(next);

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIM_GRIP } from '../../content/aim-assist';
 import { DEFAULT_TUNING } from '../../content/tuning';
+import { headOf } from '../../sim/entities/head';
 import type { SoldierView, WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
 import { aimCue, aimMarks, gripAim, gripScope, headshotChance, type AimMark } from './aim-cue';
@@ -12,7 +13,7 @@ const me = {
   ...{ aimSpread: 0.005, maxDamageRange: 900 },
 } as unknown as SoldierView;
 const foe = (x: number, y: number, more: object = {}) =>
-  ({ id: 'E1', x, y, role: 'enemy', alive: true, ...more }) as unknown as SoldierView;
+  ({ id: 'E1', x, y, facing: 0, role: 'enemy', alive: true, ...more }) as unknown as SoldierView;
 const view = (tick: number, ...soldiers: SoldierView[]) =>
   ({ tick, soldiers: [me, ...soldiers], gates: [] }) as unknown as WorldView;
 const map = (walls: object[] = []) => ({ walls }) as unknown as MapDef;
@@ -20,17 +21,21 @@ const marks = (v: WorldView, prev: WorldView | null = null, m = map(), seen = tr
   aimMarks({ view: v, prev, map: m, tuning, inSight: () => seen }, me);
 
 describe('the red reticle', () => {
+  // Facing the same way as `me`: the head is a little to the left of the middle, and ahead.
+  const head = headOf(tuning, foe(600, 0))!;
   const at = (off: number, shooter = me) =>
     aimCue(marks(view(1, foe(600, 0))), shooter, Math.atan2(off, 600), tuning);
 
   it('body, head, or nobody', () => {
-    expect(at(0)).toEqual({ id: 'E1', headshot: true });
+    expect(head.y).toBeLessThan(-5);
+    expect(at(head.y)).toEqual({ id: 'E1', headshot: true });
     expect(at(9)).toEqual({ id: 'E1', headshot: false });
     expect(at(14)).toBeNull();
+    expect(at(-13)?.id).toBe('E1'); // past the body, but in the helmet
   });
 
   it('is not bright while the gun is too shaky to land one', () => {
-    expect(at(0, { ...me, aimSpread: 0.05 })?.headshot).toBe(false);
+    expect(at(head.y, { ...me, aimSpread: 0.05 })?.headshot).toBe(false);
     expect(headshotChance(0, 10, 5)).toBeCloseTo(0.5);
     expect(headshotChance(20, 10, 5)).toBe(0);
   });
@@ -46,14 +51,16 @@ describe('the red reticle', () => {
     const [m] = marks(view(2, foe(800, 6)), view(1, foe(800, 0)));
     expect(m!.y).toBeGreaterThan(30);
     expect(aimCue([m!], me, Math.atan2(6, 800), tuning)).toBeNull();
-    expect(aimCue([m!], me, Math.atan2(m!.y, m!.x), tuning)?.headshot).toBe(true);
+    expect(
+      aimCue([m!], me, Math.atan2(m!.y + m!.head!.y, m!.x + m!.head!.x), tuning)?.headshot,
+    ).toBe(true);
   });
 });
 
 describe('the grip', () => {
   const mark: AimMark = {
     ...{ id: 'E1', x: 600, y: 0, now: { x: 600, y: 0 }, velocity: { x: 0, y: 2 } },
-    ...{ body: 11, head: 6 },
+    ...{ body: 11, head: { x: 0, y: 0, radius: 6 } },
   };
   const edge = AIM_GRIP.reach / 600;
 

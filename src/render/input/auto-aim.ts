@@ -28,6 +28,7 @@ export { leadPoint };
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierView, WorldView } from '../../sim/view';
 import { terrainClear } from '../../sim/world/elevation';
+import { headOf } from '../../sim/entities/head';
 import { rayRect } from '../../sim/world/collision';
 import type { MapDef, Rect } from '../../sim/world/map';
 import { fireScape } from '../../sim/world/fire-view';
@@ -370,12 +371,15 @@ export class AutoAimInput implements InputSource {
         ? tuning.bullets.speed[me.gun as keyof typeof tuning.bullets.speed]
         : 0;
     const share = tuning.aimAssist.leadShare;
-    const aimAt =
+    let aimAt: Vec2 =
       projectile > 0 && isVehicle
         ? leadPoint(me, tgt, vel, projectile / 60)
         : !isVehicle && (projectile > 0 || bullet > 0) && share > 0
           ? leadPoint(me, tgt, { x: vel.x * share, y: vel.y * share }, (projectile || bullet) / 60)
           : { x: tgt.x, y: tgt.y };
+    // ([D313]) A sniper goes for the head; everyone else for the middle.
+    const head = sv && me.gun === 'sniper' ? headOf(tuning, sv) : null;
+    if (sv && head) aimAt = { x: aimAt.x + head.x - sv.x, y: aimAt.y + head.y - sv.y };
     const err = autoAimError(
       this.opts.tuning,
       me.gun,

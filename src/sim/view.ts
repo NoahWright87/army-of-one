@@ -121,6 +121,9 @@ export interface SoldierView {
   burning?: number;
   /** Lying down, or on the way there (any soldier; presentation only). */
   prone?: true;
+  /** ([D313]) How far down he is, 0..1 (absent: standing), and leaning into a sprint: see `headOf`. */
+  down?: number;
+  leaning?: true;
   /** (PHASE28) Any soldier, for his pose: braced on cover, or a Machine Gunner set up. */
   kneeling?: true;
   /** His own gun is put away for the sidearm (any soldier; presentation only). */

@@ -21,7 +21,7 @@ export const AIM_CUE = {
 
 export const AIM_GRIP = {
   /**
-   * Mouse, aim stick, finger: an aim line passing this close to an enemy's middle bends toward it.
+   * Mouse, aim stick, finger: an aim line passing this close to an enemy's head bends toward it.
    * At `strength` 0 not at all; at 1 it would hold still there.
    */
   reach: meters(0.7), // TUNE

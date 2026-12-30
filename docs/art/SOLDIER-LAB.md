@@ -98,7 +98,9 @@ each sheet is. **Run it again after changing a pose, the gear or an action.**
   game fires from a soldier's middle along his aim, but he holds his gun 17 cm to the right, so
   `barrel.ts` shifts the drawing to put the barrel on the aim line: he turns around his gun. Shots,
   flashes and flames start at the muzzle. Hits and cover are unchanged. `npm run bake:soldiers --
-  --points` measures muzzles and joints again in seconds, without rendering.
+  --points` measures muzzles, joints and heads again in seconds, without rendering.
+- **Heads.** The bake also measures where the head is in every pose (`src/content/soldier-heads.json`): the
+  game's headshots go there ([D313]).
 - **Vehicles.** `src/content/vehicle-pack.ts` lists them; the stand-in models are in
   `src/render/soldier3d/vehicles.ts`. One sheet each: hull per body (tracks and wheels as a loop paced
   by distance, `vehicle-motion.ts`), gun per weapon (a short recoil), and wrecks. The gun turns on

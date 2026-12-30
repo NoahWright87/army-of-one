@@ -632,10 +632,11 @@ export interface Tuning {
    * spread and range improve further. Moving swaps back to the pistol at once.
    */
   /**
-   * ([D308]) A headshot, with any gun, by anyone: a bullet passing within `radius` (a helmet) of a
-   * soldier's middle does × `damageMultiplier`. Not on vehicles; not from turrets or fragments.
+   * ([D308]) A headshot, with any gun, by anyone: a bullet through a soldier's head does
+   * × `damageMultiplier`. The head is where the picture has it, helmet and all ([D313],
+   * `soldier-heads.ts`), × `headScale`. Not on vehicles; not from turrets or fragments.
    */
-  critical: { radius: number; damageMultiplier: number };
+  critical: { headScale: number; damageMultiplier: number };
   sniper: {
     damage: number;
     range: number;
@@ -1962,7 +1963,7 @@ export const DEFAULT_TUNING: Tuning = {
     maxRecoil: 0.15, // TUNE
     recoveryPerSecond: 0.3, // TUNE
   },
-  critical: { radius: meters(0.14), damageMultiplier: 1.5 }, // TUNE [D308]
+  critical: { headScale: 1, damageMultiplier: 1.5 }, // TUNE [D308]
   sniper: {
     damage: 80, // TUNE: two hits kill, or one through the middle
     aiMarksmen: false, // [Q93]

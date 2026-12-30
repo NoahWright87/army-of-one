@@ -21,11 +21,16 @@ export function heightLetter(steps: number): string {
   return HEIGHT_LETTERS[Math.max(0, Math.min(HEIGHT_LETTERS.length - 1, i))]!;
 }
 
+/** The height a letter stands for, in steps. */
+export function letterSteps(letter: string): number {
+  const i = HEIGHT_LETTERS.indexOf(letter);
+  return i < 0 ? 0 : (i - LEVEL) / 2;
+}
+
 /** Height of a tile in steps. Off the map: that of the nearest tile. */
 export function tileHeight(grid: HeightGrid, col: number, row: number): number {
   const line = grid.rows[Math.max(0, Math.min(grid.rows.length - 1, row))] ?? '';
-  const i = HEIGHT_LETTERS.indexOf(line[Math.max(0, Math.min(line.length - 1, col))] ?? '.');
-  return i < 0 ? 0 : (i - LEVEL) / 2;
+  return letterSteps(line[Math.max(0, Math.min(line.length - 1, col))] ?? '.');
 }
 
 /** Neighbours this far apart (steps) are a slope. */

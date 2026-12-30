@@ -3,7 +3,7 @@ import { LOADOUT_ARMORS } from '../content/soldier-gear';
 import { SOLDIER_POSE_IDS } from '../content/soldier-poses';
 import { SoldierRig } from '../render/soldier3d/rig';
 import type { RawFrame } from '../render/soldier-pack/encode';
-import { BLANK, bakeSheet, sheetIds } from '../ui/soldierlab/bake';
+import { BLANK, bakeSheet, measureHeads, sheetIds } from '../ui/soldierlab/bake';
 import {
   SoldierLab,
   soldierLabLoading,
@@ -25,6 +25,8 @@ declare global {
       bake(sheet: string): BakedFrame[];
       /** Only where its muzzles and joints are, without rendering. */
       points(sheet: string): Pick<RawFrame, 'set' | 'muzzle' | 'joints'>[];
+      /** Where his head is in every pose, per armor. */
+      heads(): ReturnType<typeof measureHeads>;
       sheetIds(): string[];
     };
   }
@@ -46,6 +48,7 @@ export async function startSoldierLab(root: HTMLElement): Promise<void> {
   const lab = new SoldierLab(root, rig);
   window.__soldierLab = {
     sheetIds,
+    heads: () => lab.withRig((r) => measureHeads(r)),
     bake: (sheet) =>
       lab.withRig((r, sprites) =>
         bakeSheet(r, sprites, sheet).map((f) => ({

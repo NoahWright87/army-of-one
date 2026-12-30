@@ -1859,6 +1859,11 @@ Agreed in conversation, not built yet: the work is in GitHub issues.
   affect sight: up there you see further and are easier to see, and nobody sees (or shoots) through one.
 - **[D312] The sniper range and the elevation test map are one map** (owner, 2026-12), and it works like the HQ's
   firing range: dying, Respawn or another loadout starts it afresh, without echoes. `?mission=sniper-range&go=1`.
+- **[D313] The headshot zone is the head you see** (owner, 2026-12; corrects [D308]'s "through the middle"): measured on
+  the 3D model for every armor and pose, helmet and all, so a bigger helmet is a bigger target. The whole head can be
+  hit, also where it sticks out of the body's hit circle (lying down, sprinting). The grip pulls toward the head.
+- **[D314] The editor has a Height layer** (owner, 2026-12): paint -2 to +3 in half steps; every square shows its
+  height as a number. Scenarios and arena maps only, until [Q94] (3) says how blocks' edges meet.
 
 ## Platform & process
 
@@ -2392,5 +2397,8 @@ _Add new ones here as `[Q#]` entries (Q1–Q4 became D23–D26)._
   cliffs, over sandbags and through windows: one "climb" move for all of it, and not in heavy armor? First
   guess for cliffs only: you let yourself down a whole step in half the time it takes to climb one
   (`elevation.dropSeconds`); higher cliffs are walls both ways. No animation yet. (5) Grenades and mortar shells
-  ignore heights so far, flames mostly do, and a tank's turret sees no further over a hill than a soldier. (6) The editor can't
-  paint heights yet, and no other map or campaign block has any.
+  ignore heights so far, flames mostly do, and a tank's turret sees no further over a hill than a soldier. (6) (The editor paints
+  heights now, [D314], but not in blocks: see (3).)
+- **[Q95] Who aims for the head ([D313])?** First guess: Snipers do, both the AI's and the player's auto-aim; everyone
+  else aims for the middle. The body's own hit circle still sits on the gun's line, a little to the right of the body
+  you see (the picture is shifted to put the barrel on the aim line): move that too?

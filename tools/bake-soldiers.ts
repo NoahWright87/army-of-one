@@ -4,7 +4,7 @@
  *
  *   npm run bake:soldiers [-- --only arms_medium_rifle,wear_medium] [--preview dir]
  *
- * `--points` renders nothing: it only updates where muzzles and joints are, in seconds.
+ * `--points` renders nothing: it only updates where muzzles, joints and heads are, in seconds.
  *
  * Takes minutes without a graphics card. `--preview` also writes each sheet in color, for looking
  * at. Needs Chrome (set CHROME_PATH if it isn't found).
@@ -21,6 +21,8 @@ import { encodeSheet, points, type EncodedSheet } from '../src/render/soldier-pa
 
 const OUT = 'assets/soldiers';
 const INDEX = join(OUT, 'pack.json');
+/** Where every head is, for the game's headshots. */
+const HEADS = 'src/content/soldier-heads.json';
 const { values } = parseArgs({
   options: { only: { type: 'string' }, preview: { type: 'string' }, points: { type: 'boolean' } },
 });
@@ -55,6 +57,10 @@ try {
     writeFileSync(INDEX, `{"sheets":{\n${lines.join(',\n')}\n}}\n`);
   };
 
+  const heads = await first.evaluate(() => window.__soldierLab!.heads());
+  const armors = Object.entries(heads).map(([a, h]) => `  "${a}": ${JSON.stringify(h)}`);
+  writeFileSync(HEADS, `{\n${armors.join(',\n')}\n}\n`);
+
   if (values.points) {
     for (const id of wanted) {
       const raw = await first.evaluate((sheet) => window.__soldierLab!.points(sheet), id);
@@ -62,7 +68,7 @@ try {
       sheets[id] = { palette, frames, sets, ...points(raw) };
     }
     save();
-    console.log(`Muzzles and joints of ${wanted.length} sheets`);
+    console.log(`Heads, and muzzles and joints of ${wanted.length} sheets`);
   }
   const queue = values.points ? [] : [...wanted];
   let bytes = 0;

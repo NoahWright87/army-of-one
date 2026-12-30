@@ -5,15 +5,13 @@
  */
 import { actionSeconds } from '../../content/soldier-actions';
 import { PACK_MOVES, type PackMove } from '../../content/soldier-pack';
-import { DROP_SECONDS, KNEEL_SECONDS } from '../../content/soldier-poses';
+import { DROP_SECONDS, KNEEL_SECONDS, SIDEWAYS, SPRINT_PACE } from '../../content/soldier-poses';
 import { UNITS_PER_METER } from '../../content/units';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { wrapAngle } from '../../sim/core/vec';
 
 /** Meters per second: below `walk` he stands, and above the others he changes gait. */
-const PACE = { crawl: 0.1, walk: 0.25, jog: 2.4, sprint: 5.6 }; // TUNE
-/** How far off his facing he can go before his legs no longer fit (cosines; two, so he doesn't flicker). */
-const SIDEWAYS = { start: 0.42, stop: 0.55 }; // TUNE
+const PACE = { crawl: 0.1, walk: 0.25, jog: 2.4, sprint: SPRINT_PACE }; // TUNE
 /** A longer step than this in one frame is a jump in time, not a stride. */
 const JUMP_UNITS = 60;
 

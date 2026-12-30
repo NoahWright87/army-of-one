@@ -7,7 +7,8 @@ import { isGun } from '../../content/gun-stats';
 import { AIM_CUE, AIM_GRIP } from '../../content/aim-assist';
 import type { Tuning } from '../../content/tuning';
 import { leadPoint, type Vec2 } from '../../sim/core/vec';
-import { hitRadiusOf, isVehicleRole, type SoldierInput } from '../../sim/entities/soldier';
+import { hitRadiusOf, type SoldierInput } from '../../sim/entities/soldier';
+import { headOf, type Head } from '../../sim/entities/head';
 import type { SoldierView, WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
 import { terrainClear } from '../../sim/world/elevation';
@@ -21,9 +22,10 @@ export interface AimMark extends Vec2 {
   now: Vec2;
   /** World units a tick. */
   velocity: Vec2;
-  /** Hit within `body` of the middle; within `head`, it's a headshot (0: a vehicle). */
+  /** Hit within `body` of the middle, or in the head. */
   body: number;
-  head: number;
+  /** ([D313]) Where the head is from the middle; null: a vehicle. */
+  head: Head | null;
 }
 
 export interface AimScene {
@@ -63,6 +65,7 @@ export function aimMarks(
       if (Math.hypot(v.x, v.y) <= MAX_STEP) velocity = v;
     }
     const at = speed > 0 ? leadPoint(me, s, velocity, speed) : s;
+    const head = headOf(tuning, s);
     out.push({
       id: s.id,
       x: at.x,
@@ -70,7 +73,7 @@ export function aimMarks(
       now: { x: s.x, y: s.y },
       velocity,
       body: hitRadiusOf(tuning, s),
-      head: isVehicleRole(s.roleId) ? 0 : tuning.critical.radius,
+      head: head && { ...head, x: head.x - s.x, y: head.y - s.y },
     });
   }
   return out;
@@ -89,28 +92,36 @@ export function aimCue(
   aim: number,
   tuning: Tuning,
 ): AimCue | null {
-  let best: { mark: AimMark; along: number; off: number } | null = null;
+  let best: { mark: AimMark; along: number } | null = null;
   for (const mark of marks) {
     const { along, off } = fromLine(me, aim, mark);
-    if (along <= 0 || off > mark.body || (best && along >= best.along)) continue;
-    best = { mark, along, off };
+    if (along <= 0 || (best && along >= best.along)) continue;
+    if (off > mark.body && !(mark.head && offHead(me, aim, mark) <= mark.head.radius)) continue;
+    best = { mark, along };
   }
   if (!best) return null;
-  const { mark, along, off } = best;
+  const { mark, along } = best;
   const pellets = me.gun === 'shotgun' ? tuning.shotgun.pelletSpread : 0;
   const spread = along * Math.tan(Math.min(1.2, (me.aimSpread ?? 0) + pellets));
   return {
     id: mark.id,
-    headshot: headshotChance(off, spread, mark.head) >= AIM_CUE.headshotChance,
+    headshot:
+      !!mark.head &&
+      headshotChance(offHead(me, aim, mark), spread, mark.head.radius) >= AIM_CUE.headshotChance,
   };
 }
 
-/** A shot lands evenly anywhere within `spread` of the line, which passes `off` from the middle. */
+/** A shot lands evenly anywhere within `spread` of the line, which passes `off` from the head's middle. */
 export function headshotChance(off: number, spread: number, head: number): number {
   if (spread <= 1e-6) return off <= head ? 1 : 0;
   const hit = Math.min(off + spread, head) - Math.max(off - spread, -head);
   return Math.max(0, hit) / (2 * spread);
 }
+
+/** Where to aim to hit them best: the head, or a vehicle's middle. */
+const bestSpot = (m: AimMark): Vec2 => ({ x: m.x + (m.head?.x ?? 0), y: m.y + (m.head?.y ?? 0) });
+
+const offHead = (me: Vec2, aim: number, m: AimMark): number => fromLine(me, aim, bestSpot(m)).off;
 
 /** How far along the aim line `p` is, and how far beside it. */
 function fromLine(me: Vec2, aim: number, p: Vec2): { along: number; off: number } {
@@ -121,16 +132,17 @@ function fromLine(me: Vec2, aim: number, p: Vec2): { along: number; off: number 
 
 /**
  * The aim, held back a little by whoever it passes over: it crosses them more slowly and, since it's
- * their middle that pulls, goes along with them as they move. At the edge of the grip it is exactly
+ * their head that pulls, goes along with them as they move. At the edge of the grip it is exactly
  * where the player put it, so nothing jumps.
  */
 export function gripAim(aim: number, me: Vec2, marks: readonly AimMark[]): number {
   let best: { to: number; off: number; reach: number } | null = null;
   for (const m of marks) {
-    const d = Math.hypot(m.x - me.x, m.y - me.y);
+    const at = bestSpot(m);
+    const d = Math.hypot(at.x - me.x, at.y - me.y);
     const reach = Math.min(AIM_GRIP.reach, d * AIM_GRIP.maxShare);
     if (reach <= 0) continue;
-    const to = Math.atan2(m.y - me.y, m.x - me.x);
+    const to = Math.atan2(at.y - me.y, at.x - me.x);
     const angle = Math.atan2(Math.sin(aim - to), Math.cos(aim - to));
     const off = angle * d;
     if (Math.abs(off) >= reach) continue;

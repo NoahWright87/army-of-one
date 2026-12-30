@@ -4,10 +4,12 @@
  * could have noticed it.
  */
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_TUNING } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { kitId, startLoadout } from '../../content/loadouts';
 import { fireGun } from '../combat/guns';
 import { hearingShare } from '../ai/senses';
+import { headOf } from '../entities/head';
 import { getSoldier } from '../sim';
 import type { MapDef } from '../world/map';
 import { arena, idle, ofKind, run, soldierAt, world } from './helpers';
@@ -20,7 +22,10 @@ const area = (kind: 'trench' | 'bush') => ({
   rect: { x: 540, y: 440, w: 120, h: 120 },
 });
 
-/** Fires at `off` units beside the middle of a foe at (600, 500), `n` times on fresh worlds. */
+/** How far beside the middle of a foe facing east his head is ([D313]). */
+const HEAD = headOf(DEFAULT_TUNING, { x: 0, y: 0, facing: 0 })!.y;
+
+/** Fires at `off` units beside the head of a foe at (600, 500), `n` times on fresh worlds. */
 function shoot(map: Partial<MapDef>, off = 0, opts: { ai?: boolean; role?: string } = {}) {
   let hits = 0;
   let kills = 0;
@@ -28,7 +33,11 @@ function shoot(map: Partial<MapDef>, off = 0, opts: { ai?: boolean; role?: strin
   for (let i = 0; i < n; i++) {
     const w = world(arena(map));
     w.state.tick = 100 + i * 7; // another roll each time
-    const id = soldierAt(w, { x: 150, y: 500 + off }, { roleId: (opts.role ?? recon) as never });
+    const id = soldierAt(
+      w,
+      { x: 150, y: 500 + HEAD + off },
+      { roleId: (opts.role ?? recon) as never },
+    );
     const foe = soldierAt(w, { x: 600, y: 500 }, { team: 'enemy' });
     const s = getSoldier(w, id)!;
     if (opts.ai) s.ai = {} as NonNullable<typeof s.ai>;
@@ -57,7 +66,7 @@ describe('marksman shots ([D304])', () => {
 
   it('kill through the middle, and only wound at the edge', () => {
     expect(shoot({ cover: [bags] }).kills).toBe(1);
-    const edge = shoot({}, 9);
+    const edge = shoot({}, 15);
     expect(edge.hits).toBe(1);
     expect(edge.kills).toBe(0);
   });
@@ -118,7 +127,7 @@ describe('headshots ([D308])', () => {
   const kinds = ['rifle', 'smg', 'mg', 'pistol', 'sniper'] as const;
   const damage = (gun: (typeof kinds)[number], off: number, enemy: boolean) => {
     const w = world(arena());
-    const by = soldierAt(w, { x: 400, y: 500 + off }, enemy ? { team: 'enemy' } : {});
+    const by = soldierAt(w, { x: 400, y: 500 + HEAD + off }, enemy ? { team: 'enemy' } : {});
     const at = soldierAt(w, { x: 600, y: 500 }, enemy ? {} : { team: 'enemy' });
     const s = getSoldier(w, by)!;
     fireGun(w, by, s, 0, gun, enemy ? 'enemy' : 'player', undefined, s);
@@ -130,7 +139,7 @@ describe('headshots ([D308])', () => {
     for (const gun of kinds)
       for (const enemy of [false, true]) {
         const middle = damage(gun, 0, enemy);
-        const edge = damage(gun, 9, enemy);
+        const edge = damage(gun, 15, enemy);
         expect(middle.critical).toBe(true);
         expect(edge.critical).toBe(false);
         expect(middle.amount).toBeCloseTo(Math.min(100, edge.amount * 1.5), 3);
@@ -141,7 +150,7 @@ describe('headshots ([D308])', () => {
     for (const weapon of ['sniper', 'silencedSniper'] as const) {
       const w = world(arena());
       const roleId = kitId({ ...startLoadout('recon'), weapon });
-      const by = getSoldier(w, soldierAt(w, { x: 200, y: 500 }, { roleId }))!;
+      const by = getSoldier(w, soldierAt(w, { x: 200, y: 500 + HEAD }, { roleId }))!;
       const foe = soldierAt(w, { x: 600, y: 500 }, { team: 'enemy' });
       fireGun(w, by.id, by, 0, 'sniper', 'player', undefined, by);
       run(w, 20);

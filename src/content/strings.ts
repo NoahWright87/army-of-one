@@ -948,6 +948,7 @@ export const STRINGS = {
   'scenario.tab.weather': 'Weather',
   'scenario.tab.logic': 'Logic',
   'scenario.tab.terrain': 'Ground',
+  'scenario.tab.heights': 'Height',
   'scenario.tab.structures': 'Build',
   'scenario.tab.enemies': 'Enemies',
   'scenario.tab.file': 'File',
@@ -1005,6 +1006,10 @@ export const STRINGS = {
   'scenario.redo': 'Redo',
   'scenario.play': 'Play this scenario',
   'scenario.help.paint': 'Drag to paint ground.',
+  'editor.heights.block': 'Heights only work in scenarios so far, not in blocks.',
+  'editor.heights.toScenario': 'Make this a scenario',
+  'scenario.help.heights':
+    'Drag to set heights. Half a step apart: a slope. Orange edge: climbable. Red edge: a wall.',
   'scenario.help.wall': 'Drag to draw a wall.',
   'scenario.help.cover': 'Drag to draw the selected cover.',
   'scenario.help.spawn': 'Click open ground to place or move the spawn.',

@@ -1,5 +1,6 @@
 /** The posable soldier: a CC0 mannequin, dressed, with named parts for the sprite layers. */
 import {
+  Box3,
   Bone,
   BufferGeometry,
   type BufferAttribute,
@@ -691,6 +692,15 @@ export class SoldierRig {
     const off = Math.atan2(front!.z - back!.z, front!.x - back!.x);
     if (Math.abs(off) > 0.02) throw new Error(`The gun points ${off.toFixed(2)} rad off ahead`);
     return [front!.x, front!.z];
+  }
+
+  /** Seen from above, the middle of what's on his head (ahead, right) and its radius, in metres. */
+  head(): [number, number, number] {
+    const box = new Box3();
+    this.root.updateMatrixWorld(true);
+    box.setFromObject(this.helmet, true);
+    const { min, max } = box;
+    return [(min.x + max.x) / 2, (min.z + max.z) / 2, (max.x - min.x + max.z - min.z) / 4];
   }
 
   /** His helmet, upside down or not, and a gun on its side: things that fly off. */

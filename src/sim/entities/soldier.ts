@@ -160,6 +160,10 @@ export interface SoldierState {
   moveFrac: number;
   /** (07-e) Sprinting this tick ([D49]): no firing or throwing. */
   sprinting?: boolean;
+  /** ([D313]) His pose, for where his head is (`head.ts`): 0 standing (absent) to 1 lying down. */
+  down?: number;
+  /** ([D313]) Running flat out, leaning forward. */
+  leaning?: true;
   /** Actual shots, throws and launches reveal both controlled soldiers and echoes. */
   lastFiredTick?: Tick;
   /** ([D237]) The last of those with a muzzle flash (a silencer has none): what gives you away. */

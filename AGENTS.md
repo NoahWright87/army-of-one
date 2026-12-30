@@ -134,7 +134,7 @@ npm run arena            # arena scenarios headless: win rates vs what should ha
                           # --tac k=v,field.k=v: tactics knobs to try, comma-separated in one flag; --map file|id: an arena map)
 npm run check:art                  # checks the miniature art in assets/miniatures/ (docs/art/; --sheets, --priority N, --require)
 npm run render:soldiers            # 3D soldier -> sprite layers in art-source/soldiers/ (needs Chrome; docs/art/SOLDIER-LAB.md)
-npm run bake:soldiers              # 3D soldier -> the game's sprites in assets/soldiers/ (needs Chrome; --only, --preview, --points: only re-measure muzzles and joints)
+npm run bake:soldiers              # 3D soldier -> the game's sprites in assets/soldiers/ (needs Chrome; --only, --preview, --points: only re-measure muzzles, joints and heads)
 npm run bench -- --echoes 25,50,100,200,400  # PHASE05-b army benchmark (mission-03; --hitscan: bullets off)
                           # (--life lo,hi bot life seconds, --naive = optimizations off, --json f)
 ```
@@ -288,7 +288,9 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   `src/ui/touch/touch-controls.ts`. Nothing new is recorded: it all becomes aim/fire/stance/swap.
 - Sniping, high ground, senses ([D304]–[D307]): try them on `?mission=sniper-range&go=1`. A sniper shot in line
   with a foe skips partial cover, trenches and bushes (`marksman` in `src/sim/combat/shots.ts`; players and
-  echoes only, [Q93]). Headshots are for every gun and both sides (`tuning.critical`, [D308]). Height: `src/sim/world/elevation.ts`
+  echoes only, [Q93]). Headshots are for every gun and both sides (`tuning.critical`, [D308]),
+  where the picture has the head ([D313]: `headOf` in `src/sim/entities/head.ts`; places measured on the 3D model into
+  `src/content/soldier-heads.json`: after changing a pose or helmet run `npm run bake:soldiers -- --points`). Height: `src/sim/world/elevation.ts`
   (`map.hills` you walk up, `map.raisedGround`), numbers in `tuning.elevation`; ask it, don't check rects. Noises
   travel (`carrySounds`, then `listen`, in `senses.ts`): a test that makes a noise must run some ticks before
   anyone hears it. Class sight and hearing: `tuning.loadout.classes`.
@@ -299,6 +301,7 @@ Dev tools (dev builds, or add `?dev=1` to any build, e.g. `vite preview`):
   they're too steep to walk). One-step cliffs are climbed (`ledge.ts`; not in heavy armor or by vehicle), higher ones are
   walls. `terrainClear` (`elevation.ts`) says whether land hides two people from each other: the AI, the fog
   (`SightFan.hidden`), auto-aim, bullets and blasts all ask it. Look: `src/render/terrain/relief.ts`, `src/content/relief.ts`.
+  Paint them in the editor's Height tab ([D314]: `BlockDef.heights`; scenarios and arena maps, not blocks).
   Try it on the sniper range. `MapDef.range` ([D312]) makes a map a practice range: free classes, a Respawn and a
   Loadouts button, and every deployment starts afresh.
 - Fog of war and sight cones ([D219], [D220]): `src/sim/world/vision.ts` is what a soldier sees

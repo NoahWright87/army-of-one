@@ -18,6 +18,7 @@
 import { isPropKey, type PropKey } from '../content/props';
 import type { RoleId } from '../contracts/mission';
 import { isImageKey, type ImageKey } from '../content/assets';
+import { HEIGHT_LETTERS } from '../sim/world/height-map';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
 import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
 import { STATION_IDS, type StationId } from '../content/hq-stations';
@@ -282,6 +283,8 @@ export interface BlockDef {
   ground: string[];
   /** Optional layer of mist coats, 0–3 per tile (same size as `ground`). */
   mist?: string[];
+  /** Scenarios only, optional ([D314]): a height per tile, `HEIGHT_LETTERS` (same size as `ground`). */
+  heights?: string[];
   items: BlockItem[];
   /** (PHASE13) Squads: rosters; their rally points are `rally` items. */
   groups: BlockGroup[];
@@ -651,6 +654,19 @@ export function parseBlockObject(raw: unknown): ParseResult {
     return { ok: false, key: 'editor.load.notBlock' };
   }
   if (
+    b.heights !== undefined &&
+    (!Array.isArray(b.heights) ||
+      b.heights.length !== b.ground.length ||
+      !b.heights.every(
+        (r) =>
+          typeof r === 'string' &&
+          r.length === cols &&
+          [...r].every((c) => HEIGHT_LETTERS.includes(c)),
+      ))
+  ) {
+    return { ok: false, key: 'editor.load.notBlock' };
+  }
+  if (
     (b.kind !== undefined && b.kind !== 'scenario' && b.kind !== 'arena') ||
     (b.cellSize !== undefined && !(Number.isSafeInteger(b.cellSize) && b.cellSize > 0)) ||
     (b.extent !== undefined && !validExtent(b.extent, b.cellSize, cols, b.ground.length)) ||
@@ -776,6 +792,9 @@ export function blockToJson(block: BlockDef): string {
     (block.extent ? `  "extent": ${JSON.stringify(block.extent)},\n` : '') +
     `  "ground": [\n${rows}\n  ],\n` +
     (block.mist ? `  "mist": ${JSON.stringify(block.mist)},\n` : '') +
+    (block.heights
+      ? `  "heights": [\n${block.heights.map((r) => `    ${JSON.stringify(r)}`).join(',\n')}\n  ],\n`
+      : '') +
     `  "items": [${items ? `\n${items}\n  ` : ''}],\n` +
     `  "groups": [${groups ? `\n${groups}\n  ` : ''}]\n}\n`
   );

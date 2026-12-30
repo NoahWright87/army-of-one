@@ -1,12 +1,7 @@
 import { distance, fromAngle, type Vec2 } from '../core/vec';
 import { objectiveRadius } from '../entities/objective';
-import {
-  hitRadiusOf,
-  isEligible,
-  isVehicleRole,
-  teamOf,
-  type SoldierState,
-} from '../entities/soldier';
+import { isEligible, isVehicleRole, teamOf, type SoldierState } from '../entities/soldier';
+import { headOf, raySoldier } from '../entities/head';
 import { boatsAlong, damageBoat } from '../entities/boat';
 import { laneInfo, vehicleRect } from '../entities/traffic';
 import { emit, type World } from '../state';
@@ -265,7 +260,7 @@ export function castRay(
     st.soldiers.forEach((s, index) => {
       if (!isEligible(s) || s.id === opts.ignoreId) return;
       if (team !== 'neutral' && teamOf(s) === team) return;
-      const t = rayCircle(from, dir, s, hitRadiusOf(tuning, s));
+      const t = raySoldier(tuning, from, dir, s);
       if (t === null || t >= best || overHill(s)) return;
       const dodges = shotFrom && opts.coverKey !== undefined && !(t < aimedAt);
       if (dodges && !s.drive) {
@@ -320,7 +315,7 @@ function soldierInLine(
   let nearest = Infinity;
   for (const s of world.state.soldiers) {
     if (!isEligible(s) || s.id === ignoreId || teamOf(s) === team) continue;
-    const t = rayCircle(from, dir, s, hitRadiusOf(world.tuning, s));
+    const t = raySoldier(world.tuning, from, dir, s);
     if (t !== null && t <= reach && t < nearest) nearest = t;
   }
   return nearest === Infinity ? 0 : nearest + POSITION_QUANTUM;
@@ -537,12 +532,12 @@ function applyShotHit(
   }
   if (tgt.kind === 'soldier') {
     const s = world.state.soldiers[tgt.index]!;
-    const { radius, damageMultiplier } = world.tuning.critical;
-    const critical = !!p.headshots && !s.drive && offLine(p, s) <= radius;
+    const head = p.headshots ? headOf(world.tuning, s) : null;
+    const critical = !!head && offLine(p, head) <= head.radius;
     damageSoldier(
       world,
       s,
-      critical ? damage * damageMultiplier : damage,
+      critical ? damage * world.tuning.critical.damageMultiplier : damage,
       p.by,
       p.cause,
       p.from,

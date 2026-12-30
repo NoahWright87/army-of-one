@@ -56,6 +56,7 @@ import {
   type SoldierInput,
   type SoldierState,
 } from './entities/soldier';
+import { stepPosture } from './entities/head';
 import { initialVehicles, laneInfo, stepTraffic } from './entities/traffic';
 import { createTurrets, stepTurrets } from './entities/turret';
 import { appendEvents, createEventLog, eventLogContents } from './event-log';
@@ -411,6 +412,10 @@ export function step(
   // (PHASE12-b) Vehicles run people over, ram each other, batter cover ([D66]).
   stepRunOver(world, prevX, prevY);
   hooks.afterMovement?.(world);
+  for (let i = 0; i < n; i++) {
+    const s = st.soldiers[i]!;
+    if (s.alive) stepPosture(s, st.tick, s.x - prevX[i]!, s.y - prevY[i]!);
+  }
 
   for (const s of st.soldiers) {
     if (!s.alive) continue;
@@ -531,6 +536,8 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
           : {}),
         ...(s.alive && s.burning ? { burning: s.burning } : {}),
         ...(s.alive && s.stance === 'prone' ? { prone: true as const } : {}),
+        ...(s.alive && s.down !== undefined ? { down: s.down } : {}),
+        ...(s.alive && s.leaning ? { leaning: true as const } : {}),
         ...(s.alive &&
         (s.stance === 'braced' || (s.stance === 'deployed' && roleDef(s.roleId).weapon === 'mg'))
           ? { kneeling: true as const }

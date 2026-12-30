@@ -79,6 +79,15 @@ import {
   stampRect,
   withLength,
 } from './piece-shapes';
+import { RELIEF } from '../../content/relief';
+import { heightGrid } from '../../gen/scenario';
+import {
+  HEIGHT_LETTERS,
+  cliffsOf,
+  letterSteps,
+  tileHeight,
+  type HeightGrid,
+} from '../../sim/world/height-map';
 import { ScenarioGroundCache } from './scenario-ground-cache';
 import { coverTiles, terrainTiles, tileStamp, wallTile } from './scenario-tiles';
 
@@ -139,7 +148,7 @@ const css = `
 .aoo-ed .doc-title { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
 .aoo-ed .doc-title b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .aoo-ed .tag { font-size: 11px; padding: 1px 6px; border-radius: 3px; background: #2b333c; color: #aeb6c0; flex: none; }
-.aoo-ed .tabs { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0 4px; gap: 2px; border-bottom: 1px solid #343c46; }
+.aoo-ed .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0 4px; gap: 2px; border-bottom: 1px solid #343c46; }
 .aoo-ed .tabs button { padding-inline: 1px; border-color: transparent; border-radius: 4px 4px 0 0; background: transparent; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
 .aoo-ed .tabs button[aria-selected="true"] { background: #232930; border-bottom: 2px solid #7dc4f6; color: #fff; }
 .aoo-ed .panels { overflow-y: auto; min-height: 0; padding: 8px; }
@@ -172,6 +181,8 @@ const css = `
 .aoo-ed .ok { color: #8fd18f; }
 .aoo-ed .problems { padding-left: 16px; margin: 4px 0; }
 .aoo-ed .problems li { color: #f0b37e; margin-bottom: 4px; cursor: pointer; }
+.aoo-ed .level { font-weight: 700; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.aoo-ed .level[aria-pressed="true"] { outline: 3px solid #7dc4f6; }
 .aoo-ed .swatch { display: flex; gap: 5px; align-items: center; text-align: left; }
 .aoo-ed .swatch > canvas { width: 22px; height: 18px; object-fit: contain; flex: none; }
 .aoo-ed .thumbnail { width: 22px; height: 18px; display: inline-flex; flex: none; }
@@ -225,7 +236,16 @@ const css = `
 .aoo-lib .hint { color: #7d8792; margin: 0 0 6px; }
 `;
 
-const TABS = ['terrain', 'structures', 'props', 'weather', 'logic', 'enemies', 'file'] as const;
+const TABS = [
+  'terrain',
+  'heights',
+  'structures',
+  'props',
+  'weather',
+  'logic',
+  'enemies',
+  'file',
+] as const;
 type Tab = (typeof TABS)[number];
 type Layer = Exclude<Tab, 'file'>;
 
@@ -242,6 +262,27 @@ const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
 type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place' | 'line';
 type DrawKind = Extract<BlockItem, { rect: CellRect }>['kind'];
 type PlaceKind = Extract<BlockItem, { at: CellPoint }>['kind'];
+
+interface TileView {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** The game's own light and dark for a height (`RELIEF`), as a colour to lay over the ground. */
+function heightTint(steps: number): string {
+  const share = steps > 0 ? RELIEF.lightPerStep : RELIEF.darkPerStep;
+  const alpha = (1 - (1 - share) ** Math.abs(steps)).toFixed(3);
+  return steps > 0 ? `rgba(255,244,208,${alpha})` : `rgba(10,12,20,${alpha})`;
+}
+
+/** 1.5 as "1½", -0.5 as "-½". */
+function stepsLabel(steps: number): string {
+  const whole = Math.floor(Math.abs(steps));
+  const half = Math.abs(steps) % 1 ? '½' : '';
+  return `${steps < 0 ? '-' : ''}${whole || !half ? whole : ''}${half}`;
+}
 
 /** Which layer tab edits a kind of thing. */
 function itemLayer(item: BlockItem): Layer {
@@ -498,26 +539,7 @@ export class EditorView {
     };
 
     // Ground: brush sizes and tiles.
-    const brushes = el('div', 'brushes');
-    brushes.setAttribute('role', 'group');
-    brushes.setAttribute('aria-label', str('scenario.brushSize'));
-    for (const n of [1, 2, 3]) {
-      const button = el('button', 'brush', `${n}×${n}`);
-      button.type = 'button';
-      const square = el('span', 'brush-square');
-      square.style.width = square.style.height = `${n * 3}px`;
-      square.setAttribute('aria-hidden', 'true');
-      button.prepend(square);
-      button.onclick = () => {
-        if (this.stroke) return;
-        this.brushSize = n;
-        if (this.model.paintKind === 'mist' || this.model.paintKind === 'eraseMist')
-          this.model.paintKind = 'D';
-        this.useTool('paint');
-      };
-      this.tools.set(button, () => this.tool === 'paint' && this.brushSize === n);
-      brushes.append(button);
-    }
+    const brushes = this.brushButtons();
     const paint = el('div', 'row palette');
     for (const kind of PAINT_KINDS) {
       const swatch = el('button', 'swatch', strDynamic(GROUND[kind].nameKey));
@@ -537,6 +559,34 @@ export class EditorView {
       this.tools.set(swatch, () => this.tool === 'paint' && this.model.paintKind === kind);
     }
     panel('terrain').append(brushes, paint, eraser());
+
+    // ([D314]) Height: how high each tile is, highest first.
+    const levels = el('div', 'row palette');
+    for (const letter of [...HEIGHT_LETTERS].reverse()) {
+      const steps = letterSteps(letter);
+      const button = el('button', 'level', stepsLabel(steps));
+      button.type = 'button';
+      button.style.background = steps < 0 ? '#1d2126' : '#39424d';
+      if (steps) button.style.boxShadow = `inset 0 0 0 40px ${heightTint(steps)}`;
+      button.onclick = () => {
+        this.model.paintSteps = steps;
+        this.useTool('paint');
+      };
+      levels.append(button);
+      this.tools.set(button, () => this.tool === 'paint' && this.model.paintSteps === steps);
+    }
+    const tools = el('div');
+    tools.append(this.brushButtons(), levels);
+    this.onlyFor.set(tools, 'scenario');
+    const blocked = el('div');
+    blocked.append(
+      el('p', 'hint', str('editor.heights.block')),
+      this.button('editor.heights.toScenario', () =>
+        this.model.setMeta({ kind: 'scenario', role: undefined }),
+      ),
+    );
+    this.onlyFor.set(blocked, 'block');
+    panel('heights').append(tools, blocked);
 
     // Build: walls, gates, ladders, raised ground, hills, cover.
     const objects = el('div', 'row');
@@ -705,6 +755,30 @@ export class EditorView {
     const enemies = el('div', 'row');
     for (const kind of ['rally', 'turret', 'mine'] as const) enemies.append(this.placeButton(kind));
     panel('enemies').append(enemies, eraser());
+  }
+
+  private brushButtons(): HTMLElement {
+    const brushes = el('div', 'brushes');
+    brushes.setAttribute('role', 'group');
+    brushes.setAttribute('aria-label', str('scenario.brushSize'));
+    for (const n of [1, 2, 3]) {
+      const button = el('button', 'brush', `${n}×${n}`);
+      button.type = 'button';
+      const square = el('span', 'brush-square');
+      square.style.width = square.style.height = `${n * 3}px`;
+      square.setAttribute('aria-hidden', 'true');
+      button.prepend(square);
+      button.onclick = () => {
+        if (this.stroke) return;
+        this.brushSize = n;
+        if (this.model.paintKind === 'mist' || this.model.paintKind === 'eraseMist')
+          this.model.paintKind = 'D';
+        this.useTool('paint');
+      };
+      this.tools.set(button, () => this.tool === 'paint' && this.brushSize === n);
+      brushes.append(button);
+    }
+    return brushes;
   }
 
   private drawButton(kind: DrawKind, label: StringKey): HTMLButtonElement {
@@ -1573,6 +1647,9 @@ export class EditorView {
       el('b', '', m.block.name),
     );
     for (const [elmt, kind] of this.onlyFor) elmt.hidden = (kind === 'scenario') !== scenario;
+    // Blocks have no heights yet ([D314], [Q94]): the tab says so.
+    if (this.tab === 'heights' && this.tool === 'paint' && !scenario) this.tool = 'select';
+    if (this.tab === 'heights' && this.tool === 'select' && scenario) this.tool = 'paint';
     if (
       this.tool === 'place' &&
       (m.placeKind === 'spawn' ? !scenario : m.placeKind === 'entrance' && scenario)
@@ -1586,7 +1663,7 @@ export class EditorView {
       if (!active) continue;
       // Tools first (they stay put), then what they do, what's selected, undo / redo.
       if (tab !== 'file') {
-        help.textContent = this.helpText();
+        help.textContent = tab === 'heights' && !scenario ? '' : this.helpText();
         panel.append(help);
       }
       panel.append(dynamic, this.historyButtons);
@@ -1624,6 +1701,7 @@ export class EditorView {
                 : 'editor.help.place',
         );
       case 'paint':
+        if (this.tab === 'heights') return str('scenario.help.heights');
         return str(this.model.paintKind === 'mist' ? 'editor.mistHelp' : 'scenario.help.paint');
       default:
         return str(`scenario.help.${this.tool}`);
@@ -1633,8 +1711,8 @@ export class EditorView {
   private switchTab(tab: Tab): void {
     if (this.stroke || tab === this.tab) return;
     this.tab = tab;
-    this.tool = tab === 'terrain' ? 'paint' : 'select';
-    if (tab === 'terrain') {
+    this.tool = tab === 'terrain' || tab === 'heights' ? 'paint' : 'select';
+    if (this.tool === 'paint') {
       const k = this.model.paintKind;
       if (k === 'mist' || k === 'eraseMist') this.model.paintKind = 'D';
     }
@@ -2042,7 +2120,10 @@ export class EditorView {
       const y = Math.round(from.y + ((to.y - from.y) * i) / steps);
       const brush = this.brushRect({ x, y });
       for (let row = brush.y; row < brush.y + brush.h; row++)
-        for (let col = brush.x; col < brush.x + brush.w; col++) m.paint(col, row);
+        for (let col = brush.x; col < brush.x + brush.w; col++) {
+          if (this.tab === 'heights') m.paintHeight(col, row);
+          else m.paint(col, row);
+        }
     }
   }
 
@@ -2063,6 +2144,56 @@ export class EditorView {
   }
 
   // ---------------------------------------------------------------- drawing
+
+  /** ([D314]) High tiles pale, low ones dark, as in the game, and the cliffs' edges. */
+  private drawHeights(grid: HeightGrid, view: TileView, size: number): void {
+    const { ctx } = this;
+    for (let r = view.top; r < view.bottom; r++)
+      for (let c = view.left; c < view.right; c++) {
+        const steps = tileHeight(grid, c, r);
+        if (!steps) continue;
+        ctx.fillStyle = heightTint(steps);
+        ctx.fillRect(c, r, 1, 1);
+      }
+    const cs = grid.cellSize;
+    const cliffs = cliffsOf(grid);
+    const thick = Math.min(0.2, 3 / size);
+    for (const kind of ['ledges', 'walls'] as const) {
+      ctx.fillStyle = kind === 'walls' ? '#ff4d3d' : '#ffa53a';
+      for (const { x, y, w, h } of cliffs[kind]) {
+        const [cx, cy] = [(x + w / 2) / cs, (y + h / 2) / cs];
+        const [cw, ch] = w > h ? [w / cs, thick] : [thick, h / cs];
+        ctx.fillRect(cx - cw / 2, cy - ch / 2, cw, ch);
+      }
+    }
+  }
+
+  /** Every tile's height, as a number. */
+  private drawHeightNumbers(view: TileView, size: number): void {
+    const { ctx } = this;
+    const { heights } = this.model.block;
+    ctx.save();
+    // In tiles: text can't be set in sizes below a pixel, so draw it large and shrink it.
+    const big = 100;
+    ctx.scale(1 / big, 1 / big);
+    ctx.font = `700 ${Math.max(40, Math.min(50, 900 / size))}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 12;
+    ctx.strokeStyle = '#000000b0';
+    for (let r = view.top; r < view.bottom; r++)
+      for (let c = view.left; c < view.right; c++) {
+        const steps = letterSteps(heights?.[r]?.[c] ?? '.');
+        const [x, y] = [(c + 0.5) * big, (r + 0.54) * big];
+        const text = stepsLabel(steps);
+        ctx.globalAlpha = steps ? 1 : 0.6;
+        ctx.strokeText(text, x, y, big * 0.94);
+        ctx.fillStyle = steps < 0 ? '#9fd0ff' : '#fff';
+        ctx.fillText(text, x, y, big * 0.94);
+      }
+    ctx.restore();
+  }
 
   private draw(): void {
     if (this.framePending) return;
@@ -2146,6 +2277,7 @@ export class EditorView {
         }
       }
     }
+    if (scenario && block.heights) this.drawHeights(heightGrid(block.heights, cs), view, size);
     if (size >= 12) {
       ctx.beginPath();
       for (let col = left; col <= right; col++) {
@@ -2178,7 +2310,7 @@ export class EditorView {
       ctx.setLineDash([]);
     }
     const overview = this.tab === 'file';
-    if (!overview && this.tab !== 'terrain') {
+    if (!overview && this.tab !== 'terrain' && this.tab !== 'heights') {
       ctx.fillStyle = '#10141cb8';
       ctx.fillRect(0, 0, world.x, world.y);
     }
@@ -2217,6 +2349,7 @@ export class EditorView {
         ctx.globalAlpha = 1;
       }
     }
+    if (this.tab === 'heights' && scenario) this.drawHeightNumbers(view, size);
     if (this.tool === 'paint' && this.hoverCell && !(this.stroke && 'client' in this.stroke)) {
       const b = this.brushRect(this.hoverCell);
       ctx.strokeStyle = '#fff';
