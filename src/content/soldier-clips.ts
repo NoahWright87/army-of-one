@@ -1,6 +1,7 @@
 /**
- * The animations in `assets/models/quaternius/animations.glb`, by their name in the pack. The pack
- * has no rifle animations: where a clip suits one, the rig keeps both hands on the gun and takes
+ * The animations in `assets/models/quaternius/`, by their name in the pack: `ClimbUp_1m` is from
+ * Universal Animation Library 2 (`climb.glb`), the rest from the first one (`animations.glb`). They
+ * have no rifle animations: where a clip suits one, the rig keeps both hands on the gun and takes
  * the rest from the clip.
  */
 export type ClipGroup = 'move' | 'fight' | 'react' | 'act';
@@ -65,6 +66,7 @@ export const SOLDIER_CLIPS = {
   Sitting_Talking_Loop: clip('act', true, 'none'),
   Sitting_Exit: clip('act', false, 'none'),
   Dance_Loop: clip('act', true, 'none'),
+  ClimbUp_1m: clip('move', false, 'carry'),
   // Not in the pack: blended from our own poses (`dropPose`).
   Go_Prone: clip('move', false, 'aim'),
   Stand_Up: clip('move', false, 'aim'),

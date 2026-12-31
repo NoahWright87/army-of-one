@@ -1,3 +1,5 @@
+import { climbCover, goingOver, type CoverClimb } from '../world/cover-climb';
+import type { CoverPiece } from '../world/cover';
 import { climbSpeed } from '../world/elevation';
 import type { DeckSpot } from './boat';
 import { footingOf, terrainSpeed } from '../world/ground';
@@ -171,6 +173,7 @@ export interface SoldierState {
   trenchClimb?: TrenchClimb;
   ladderClimb?: LadderClimb;
   ledgeClimb?: LedgeClimb;
+  coverClimb?: CoverClimb;
   /** Left the map alive (`alive` is false too): it isn't shown any more. */
   gone?: true;
   /** On a gunboat: it goes where the boat goes, alive or dead. */
@@ -450,6 +453,8 @@ export function stepSoldierMovement(
   ladders?: readonly LadderDef[],
   map?: MapDef,
   tick: Tick = 0,
+  /** What's still standing of the cover, to climb over. */
+  cover: readonly CoverPiece[] = [],
 ): void {
   if (!s.alive) return;
   const depth =
@@ -487,12 +492,17 @@ export function stepSoldierMovement(
     delta.x = (s.iceStep?.x ?? 0) * (1 - grip) + delta.x * grip;
     delta.y = (s.iceStep?.y ?? 0) * (1 - grip) + delta.y * grip;
   }
-  const wasClimbing = !!(s.trenchClimb || s.ladderClimb || s.ledgeClimb);
+  const wasClimbing = !!(s.trenchClimb || s.ladderClimb || s.ledgeClimb || goingOver(s));
   const radius = tuning.soldier.wallRadius;
-  const ledges = map?.heights && !s.ladderClimb ? ledgesNear(map, s, radius + step + 2) : [];
+  const over =
+    map && !map.noClimbing && cover.length && !s.ladderClimb && !s.ledgeClimb && !s.deck
+      ? climbCover(s, dir, !!input.fire, radius, cover, solids, map, tuning)
+      : undefined;
+  const ledges =
+    map?.heights && !s.ladderClimb && !over ? ledgesNear(map, s, radius + step + 2) : [];
   if (map && ledges.length && !s.ledgeClimb && canClimb(s.roleId))
     startLedge(s, dir, radius, ledges, solids, map, tuning);
-  const onLedge = stepLedge(s, dir, DT);
+  const onLedge = over ?? stepLedge(s, dir, DT);
   if (onLedge) delete s.trenchClimb;
   const around = alsoSolid(solids, ledges);
   const ladderPosition =
@@ -508,7 +518,8 @@ export function stepSoldierMovement(
   const moved = Math.hypot(next.x - s.x, next.y - s.y);
   if (!ladderPosition && onIce(next)) s.iceStep = { x: next.x - s.x, y: next.y - s.y };
   else if (s.iceStep) delete s.iceStep;
-  s.moveFrac = ladderPosition ? 0 : moveFraction(moved, walk, tuning);
+  // Up on cover he is as easy to hit as someone standing still.
+  s.moveFrac = ladderPosition || over ? 0 : moveFraction(moved, walk, tuning);
   s.sprinting =
     sprinting && moved > 0 && !wasClimbing && !onLedge && !s.trenchClimb && !s.ladderClimb;
   s.x = next.x;

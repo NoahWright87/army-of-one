@@ -272,6 +272,7 @@ export const BT_SIGNS: readonly SignDef[] = [
 ];
 
 export const BASIC_TRAINING: MapDef = {
+  noClimbing: true,
   id: BASIC_TRAINING_ID,
   nameKey: 'map.basic.name',
   // 2: the on-rails layout; 3: R5 out of auto-aim range, R7 the sniper range;

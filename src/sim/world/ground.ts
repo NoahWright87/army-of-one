@@ -1,3 +1,4 @@
+import { goingOver } from './cover-climb';
 import { vehicleOf } from '../../content/loadouts';
 import { GROUND, isGroundKind, type GroundKind } from '../../content/ground';
 import { GROUND_MARKS, TERRAIN_SPEED } from '../../content/tuning';
@@ -87,7 +88,7 @@ export function recordGroundTracks(
   tick: Tick,
   events: SimEvent[],
 ): void {
-  if (!s.alive || s.minHp > 0 || s.ladderClimb || s.ledgeClimb || s.deck) return;
+  if (!s.alive || s.minHp > 0 || s.ladderClimb || s.ledgeClimb || goingOver(s) || s.deck) return;
   const dx = s.x - fromX;
   const dy = s.y - fromY;
   const distance = Math.hypot(dx, dy);

@@ -32,7 +32,7 @@ secondary, like the modular loadout art; see Army colors for the third.
 
 ## Animations and sprite sheets
 
-The lab plays the 42 animations in `src/content/soldier-clips.ts` and turns them into sprite sheets
+The lab plays the 43 animations in `src/content/soldier-clips.ts` and turns them into sprite sheets
 at 8, 12, 16, 24 or 30 frames a second. **Save sheet** gives the soldier drawn whole in the gear he has on,
 the paint mask, and a JSON file with the frame size, count and speed (the numbers Phaser's
 spritesheet loader needs). **Save each layer** makes one sheet per layer, for swapping gear. In bulk:
@@ -169,5 +169,6 @@ sniper rifle needs a 192×192 canvas; the other guns fit in 128×128.
 Quaternius's Universal Animation Library (CC0, license beside them), split into two files and slimmed
 down: `mannequin.glb` without animations, `animations.glb` without the body, finger tips or scaling.
 The official site couldn't be reached when they were added, so they came from a copy at
-`github.com/Code430Packs/Art-Sources` (release `ual1-standard-v1`). The paid edition has 120+ clips
-on the same skeleton, including crawling and strafing in every direction.
+`github.com/Code430Packs/Art-Sources` (release `ual1-standard-v1`). `climb.glb` is one clip (`ClimbUp_1m`) of the free edition of his **Universal Animation Library 2** (also
+CC0), slimmed the same way; the owner downloaded it from the official site. The paid edition of the
+first library has 120+ clips on the same skeleton, including crawling and strafing in every direction.

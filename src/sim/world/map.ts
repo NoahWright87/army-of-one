@@ -425,6 +425,8 @@ export interface MapDef {
   heights?: HeightGrid;
   /** A practice range, like the HQ's: every class free, and each deployment starts it afresh. */
   range?: true;
+  /** Nobody climbs over cover here: its cover is what keeps you where you should be. */
+  noClimbing?: true;
   id: string;
   nameKey: string;
   width: number;

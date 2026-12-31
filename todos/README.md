@@ -53,7 +53,7 @@ Each works today as a first guess, so nothing is waiting.
 - Should the AI look for high ground? It only uses it when it's there. Its Snipers and Scouts don't get
   Recon's senses either.
 - Do trenches stay a thing of their own, or does a painted ditch replace them?
-- One "climb" for cliffs, sandbags and windows? For now you let yourself down one step, without an animation.
+- Should the enemies' plans know you can come over a wall? For now they only climb to get somewhere.
 - Who aims for the head? For now Snipers do, and everyone else for the body.
 - Speech in the world: font, sizes and timings, in `?scene=textlab`.
 - Sharing: do another player's echoes earn you money, can you take over their soldiers, and does everyone

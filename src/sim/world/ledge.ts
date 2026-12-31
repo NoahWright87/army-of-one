@@ -2,7 +2,8 @@
  * Climbing a cliff one step high: walk into it and you go up (or let yourself down), slowly.
  * Not in heavy armor, and not by vehicle: for them, as for anything higher, a cliff is a wall.
  */
-import { parseKit, vehicleOf } from '../../content/loadouts';
+import { vehicleOf } from '../../content/loadouts';
+import { soldierLook } from '../../content/soldier-pack';
 import type { Tuning } from '../../content/tuning';
 import type { RoleId } from '../../contracts/mission';
 import type { Vec2 } from '../core/vec';
@@ -24,8 +25,13 @@ export interface LedgeClimb {
 /** Pushing at least this straight at a ledge (1: right at it) starts a climb; else you slide by. */
 const PUSH = 0.5;
 
+/** × the time a climb takes, by what he wears. */
+export function climbTime(tuning: Tuning, roleId: RoleId | undefined): number {
+  return soldierLook(roleId)?.armor === 'light' ? tuning.climb.lightArmor : 1;
+}
+
 export function canClimb(roleId: RoleId | undefined): boolean {
-  return !vehicleOf(roleId) && parseKit(roleId)?.armor !== 'heavy';
+  return !vehicleOf(roleId) && soldierLook(roleId)?.armor !== 'heavy';
 }
 
 /** The one-step cliffs near enough to matter for a step from `p`. */
@@ -52,7 +58,7 @@ export function stepLedge(
 
 /** Starts a climb if `s` is up against one of `ledges` and pushing at it, with room beyond. */
 export function startLedge(
-  s: Vec2 & { ledgeClimb?: LedgeClimb },
+  s: Vec2 & { roleId?: RoleId; ledgeClimb?: LedgeClimb },
   dir: Vec2,
   radius: number,
   ledges: readonly Rect[],
@@ -77,7 +83,9 @@ export function startLedge(
       from: { x: s.x, y: s.y },
       to,
       progress: 0,
-      seconds: up ? tuning.elevation.climbSeconds : tuning.elevation.dropSeconds,
+      seconds:
+        (up ? tuning.elevation.climbSeconds : tuning.elevation.dropSeconds) *
+        climbTime(tuning, s.roleId),
     };
     return;
   }

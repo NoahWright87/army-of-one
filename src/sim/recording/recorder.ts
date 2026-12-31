@@ -4,6 +4,7 @@
  * actions), plus the shots and interacts it performed. Outcomes (hits, damage, deaths) are never
  * recorded. Plain data throughout, so a segment-so-far can be autosaved.
  */
+import { goingOver } from '../world/cover-climb';
 import type {
   RecordedAction,
   RecordingSegment,
@@ -23,6 +24,7 @@ export class Recorder {
   private readonly actions: RecordedAction[] = [];
   /** The stance last recorded, so only changes are. */
   private stance: SoldierState['settled'];
+  private goingOver = false;
 
   constructor(soldierId: SoldierId) {
     this.soldierId = soldierId;
@@ -47,6 +49,12 @@ export class Recorder {
       throw new Error(`Recorder ${this.soldierId}: tick ${t} after ${last} is not contiguous`);
     }
     this.waypoints.push({ t, x: s.x, y: s.y, facing: s.facing });
+    const c = goingOver(s) ? s.coverClimb! : undefined;
+    if (c && !this.goingOver) {
+      const { from, to, id } = c;
+      this.actions.push({ kind: 'climb', t, x: from.x, y: from.y, toX: to.x, toY: to.y, id });
+    }
+    this.goingOver = !!c;
   }
 
   /**

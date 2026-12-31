@@ -747,6 +747,26 @@ export interface Tuning {
     visibility: number;
   };
   /** High ground (`src/sim/world/elevation.ts`). Bonuses grow with height up to `full`. */
+  /** Climbing over low cover (`src/sim/world/cover-climb.ts`). */
+  climb: {
+    /** What can be climbed. The rest is too high, too flimsy or too narrow. */
+    materials: readonly string[];
+    /** The thickest that can be, and how close you have to be. World units. */
+    maxDepth: number;
+    reach: number;
+    /** How straight at it (cosine) and how hard (0..1) you have to push. */
+    straight: number;
+    minPush: number;
+    /** Pushing for less than this is a bump: nothing shows yet. */
+    bumpSeconds: number;
+    /** Then the bar fills, and then you go over. */
+    fillSeconds: number;
+    overSeconds: number;
+    /** × the time every climb takes (cliffs too) in light armor. */
+    lightArmor: number;
+    /** The AI climbs when the way round is longer than this. World units. */
+    pathCost: number;
+  };
   elevation: {
     /** World units: how high a hill's top and raised ground (a tower) are, and what counts as all. */
     hill: number;
@@ -2154,6 +2174,18 @@ export const DEFAULT_TUNING: Tuning = {
       minPush: 0.4, // TUNE: share of your movement that must be toward it (diagonals count)
     },
     visibility: 1.3, // TUNE: raised occupants are easier to spot
+  },
+  climb: {
+    materials: ['sandbags', 'halfWall', 'picketFence', 'crate', 'window'],
+    maxDepth: meters(1.4), // TUNE
+    reach: 3, // TUNE
+    straight: 0.88, // TUNE: within 28° of straight at it, so a diagonal along it never counts
+    minPush: 0.6, // TUNE
+    bumpSeconds: 0.25, // TUNE
+    fillSeconds: 0.85, // TUNE: about as long as a trench
+    overSeconds: 0.6, // TUNE
+    lightArmor: 0.65, // TUNE
+    pathCost: meters(18), // TUNE: very high, as climbing leaves them helpless
   },
   elevation: {
     hill: meters(3), // TUNE

@@ -8,6 +8,7 @@
  * the throw (angle and distance), like it spreads rifle shots.
  * The recording stores the throw's final angle and distance, so echoes replay the same throw.
  */
+import { climbBar, goingOver } from '../world/cover-climb';
 import { hasLightCannon, launcherStats } from '../../content/gun-stats';
 import type { Tuning } from '../../content/tuning';
 import { hash01 } from '../core/hash';
@@ -77,7 +78,8 @@ export function soldierAttack(world: World, s: SoldierState, input: SoldierInput
       aim: s.drive.turret,
     };
   }
-  if (s.ladderClimb || s.ledgeClimb) input = { ...input, fire: false, frag: false, molotov: false };
+  if (s.ladderClimb || s.ledgeClimb || goingOver(s) || climbBar(s, world.tuning) !== undefined)
+    input = { ...input, fire: false, frag: false, molotov: false };
   // Every soldier can steady itself; nobody fires while settling or swapping.
   if (!s.drive) {
     stepStance(world, s, input);
