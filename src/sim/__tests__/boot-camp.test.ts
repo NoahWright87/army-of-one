@@ -4,6 +4,7 @@
  * exists, each door opens when it should, and each lesson can be done.
  */
 import { describe, expect, it } from 'vitest';
+import { TRAINING_TUNING } from '../../content/difficulty';
 import { kitId, startLoadout } from '../../content/loadouts';
 import { BOOT_CAMP } from '../../content/scenarios';
 import type { ClassId } from '../../contracts/mission';
@@ -12,6 +13,7 @@ import { hasLineOfSight } from '../combat/shots';
 import { carriesGear } from '../combat/weapons';
 import type { SoldierInput } from '../entities/soldier';
 import { getSoldier, type World } from '../sim';
+import { heightShare, terrainClear } from '../world/elevation';
 import { validateMap } from '../world/map';
 import { findPath } from '../world/nav';
 import { run, soldierAt, world } from './helpers';
@@ -19,7 +21,7 @@ import { run, soldierAt, world } from './helpers';
 const T = 64;
 type P = { x: number; y: number };
 const at = (x: number, y: number): P => ({ x: x * T, y: y * T });
-const camp = () => world(BOOT_CAMP);
+const camp = () => world(BOOT_CAMP, TRAINING_TUNING);
 const join = (w: World, c: ClassId, p: P) =>
   soldierAt(w, p, { roleId: kitId(startLoadout(c)), team: 'player' });
 const gate = (w: World, id: string) => w.state.gates.find((g) => g.id === id)!;
@@ -315,6 +317,53 @@ describe('boot camp', () => {
     const full = target(camp(), 'target-5').hp;
     expect(hit('infantry')).toBe(full);
     expect(hit('recon')).toBeLessThan(full);
+  });
+
+  it('two shots from the edge of the perch drop the far target', () => {
+    const w = camp();
+    const id = join(w, 'recon', at(2.5, 37.45));
+    let shots = 0;
+    for (let t = 0; t < 60 * 10 && !target(w, 'target-5').destroyed; t++) {
+      const s = getSoldier(w, id)!;
+      const more = { fire: t > 90 && t % 60 < 4, autoStance: true };
+      for (const e of run(w, 1, { [id]: input(s, s, spot('target-5'), more) }))
+        if (e.kind === 'shotFired') shots++;
+    }
+    expect(target(w, 'target-5').destroyed).toBe(true);
+    expect(shots).toBe(2);
+  });
+
+  it('the hill and the ridge up north can be walked up by anyone, and the ditch walked through', () => {
+    for (const c of ['recon', 'heavy'] as const)
+      for (const [from, to, high] of [
+        [at(84, 21), at(78, 3), 1], // the hill in the corner
+        [at(27, 11.5), at(23, 1), 0.6], // the ridge in front of the camp
+        [at(27.4, 11), at(13, 6), 0], // the gap through it
+        [at(48, 18.5), at(24, 18.5), 0], // the ditch by the road
+      ] as const) {
+        const w = camp();
+        clear(w);
+        const id = join(w, c, from);
+        expect(go(w, id, to), `${c} to ${to.x / T},${to.y / T}`).toBe(true);
+        const up = heightShare(w.map, w.tuning.elevation, getSoldier(w, id)!);
+        expect(up).toBeGreaterThanOrEqual(high);
+      }
+  });
+
+  it('the ridge hides the camp and the ditch hides you; the hill looks down on the road', () => {
+    const clearOver = (a: P, b: P) => terrainClear(BOOT_CAMP, camp().tuning.elevation, a, b);
+    expect(clearOver(at(28, 2), at(15, 2))).toBe(false);
+    expect(clearOver(at(22.5, 1.5), at(15.5, 2))).toBe(true);
+    expect(clearOver(at(28, 6), at(15, 6))).toBe(true); // through the gap
+    expect(clearOver(at(31, 14.5), at(31, 18.7))).toBe(false);
+    expect(clearOver(at(42, 14.5), at(32, 18.7))).toBe(false);
+    expect(clearOver(at(76.5, 4), at(60, 15))).toBe(true);
+  });
+
+  it('nothing that drives has to climb: the roads are level', () => {
+    const { rows } = BOOT_CAMP.heights!;
+    for (const r of [14, 15, 16]) expect(rows[r]).toMatch(/^\.+$/);
+    for (const r of rows) expect(r.slice(45, 48) + r.slice(70, 73)).toBe('......');
   });
 
   it('the trucks drive their rounds, on the road', () => {

@@ -38,6 +38,8 @@ export function damageSoldier(
   /** Damage kind for pierce (default `cause`), e.g. 'fragment' for shrapnel. */
   kind: string = cause,
   directBlast = false,
+  /** A headshot. */
+  critical = false,
 ): void {
   if (!isEligible(s) || amount <= 0) return;
   // Enemies hit softer.
@@ -81,6 +83,7 @@ export function damageSoldier(
       ...(by ? { by } : {}),
       // Armor ate most of it: the renderer shows a ricochet.
       ...(through < 0.3 ? { armored: true as const } : {}),
+      ...(critical ? { critical: true as const } : {}),
     });
   }
   if (s.hp <= 0) {
@@ -88,6 +91,7 @@ export function damageSoldier(
     s.deathTick = tick;
     s.deathCause = cause;
     s.deathDirection = angle;
+    if (critical) s.deathCritical = true;
     if (infantry && blast) {
       const overkill = amount / Math.max(1, before);
       const away = from ? Math.hypot(dx, dy) : Infinity;

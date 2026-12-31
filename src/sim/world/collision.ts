@@ -91,6 +91,13 @@ export function solidList(fixed: readonly Rect[], rest: readonly Rect[]): Rect[]
   return all;
 }
 
+/** `solids` and a few more, still looked up by place. */
+export function alsoSolid(solids: readonly Rect[], extra: readonly Rect[]): readonly Rect[] {
+  if (extra.length === 0) return solids;
+  const parts = partsOf.get(solids);
+  return parts ? solidList(parts.fixed, [...parts.rest, ...extra]) : [...solids, ...extra];
+}
+
 /** How far (beyond the move itself) the broadphase box reaches. */
 const BROAD_SLACK = 48;
 

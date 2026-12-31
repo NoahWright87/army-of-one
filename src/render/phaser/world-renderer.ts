@@ -23,6 +23,7 @@ import { RUBBLE_IMAGES } from '../assets/startup-assets';
 import { coverArtLayout, propArtLayout } from '../cover-art';
 import { bridgeDeckOpacity, structureArtLayout } from '../structure-art';
 import { drawGround } from './terrain-ground';
+import { drawRelief } from './relief-layer';
 import { isPaintedRect } from '../terrain/transition-rules';
 import { TERRAIN_ART } from '../../content/terrain-art';
 import Phaser from 'phaser';
@@ -70,6 +71,7 @@ import type { DisplaySettings } from '../../ui/settings/display-settings';
 import { DEPTH } from '../depth';
 import { ROOF_LOOK } from '../../content/fog';
 import { BLOCK_TUNING } from '../../content/tuning';
+import { hearingShare } from '../../sim/ai/senses';
 import { PROPS, propImage, propPixels } from '../../content/props';
 import { isNpcKey, npcImage } from '../../content/npcs';
 import { NPC_LIFE } from '../../content/tuning';
@@ -86,7 +88,10 @@ import { UNITS_PER_METER } from '../../content/units';
 import { ARMY_PRESETS, type ArmyColors } from '../../content/army-colors';
 import { classOf } from '../../content/class-colors';
 import { classColors } from '../../ui/settings/class-colors-store';
-import { droppedGun, fallOf, fallProgress } from '../soldier-pack/death';
+import { droppedGun, fallOf, fallProgress, lostHelmet } from '../soldier-pack/death';
+import { HELMET_PIECE, pieceSet } from '../../content/soldier-deaths';
+import { AIM_CUE } from '../../content/aim-assist';
+import { aimCue, aimMarks, type AimCue } from '../input/aim-cue';
 import { bleed, flight, lumpsOf, messRadius, place } from '../soldier-pack/dismember';
 import {
   along,
@@ -218,6 +223,9 @@ type MutableVec2 = { x: number; y: number };
 /** Medic healing marks: colour and how long a plus takes to drift up. */
 const HEAL_COLOR = 0x7dffa0;
 const HEAL_PLUS_MS = 1400;
+
+/** Contour lines up the side of a hill. */
+const HILL_BANDS = 3;
 
 /** PLACEHOLDER look: red, like the signal flares of the time. */
 const FLARE_COLOR = 0xff4326; // TUNE
@@ -586,6 +594,7 @@ export class WorldRenderer {
       .setOrigin(0)
       .setDepth(DEPTH.ground);
     if (map.ground) drawGround(scene, map);
+    drawRelief(scene, map);
     for (const spawn of map.spawnPoints) {
       const transport = spawn.transport;
       if (transport?.kind !== 'truck') continue;
@@ -620,6 +629,23 @@ export class WorldRenderer {
           const cx = x + w * (i % 2 === 0 ? 0.47 : 0.53);
           mist.fillStyle(0xc0c9bb, 0.07).fillEllipse(cx, cy, w * 0.94, h * 0.28);
           mist.fillStyle(0xd3d9cf, 0.06).fillEllipse(cx, cy, w * 0.74, h * 0.22);
+        }
+      }
+    }
+    // Hills: bands of lighter ground up to the top, like contours on a map.
+    if (map.hills?.length) {
+      const g = scene.add.graphics().setDepth(DEPTH.water + 0.2);
+      const { slope } = DEFAULT_TUNING.elevation;
+      for (const { rect: r } of map.hills) {
+        const rise = Math.min(slope, r.w / 2, r.h / 2);
+        g.fillStyle(0x10140c, 0.22).fillRoundedRect(r.x + 8, r.y + 12, r.w, r.h, rise * 0.6);
+        for (let i = 0; i <= HILL_BANDS; i++) {
+          const d = (rise * i) / HILL_BANDS;
+          const [w, h] = [r.w - 2 * d, r.h - 2 * d];
+          if (w <= 0 || h <= 0) break;
+          const round = Math.min(rise * 0.6, w / 2, h / 2);
+          g.fillStyle(0xe6d9a0, 0.09).fillRoundedRect(r.x + d, r.y + d, w, h, round);
+          g.lineStyle(2, 0x3a3420, 0.3).strokeRoundedRect(r.x + d, r.y + d, w, h, round);
         }
       }
     }
@@ -733,6 +759,12 @@ export class WorldRenderer {
     }
   }
 
+  /** How loud far noises are for this soldier: the weather's hush × its class's ears. */
+  private hearing(liveId: string | null): number {
+    const me = liveId ? this.cur.soldiers.find((s) => s.id === liveId) : undefined;
+    return this.sounds.weatherGain * hearingShare(DEFAULT_TUNING, me?.roleId);
+  }
+
   /** Call once per sim step with the views before/after it. Queues effects for that tick. */
   onStep(prev: WorldView, cur: WorldView, liveId: string | null, quiet = false): void {
     this.cur = cur;
@@ -763,7 +795,7 @@ export class WorldRenderer {
         if (!quiet || c.type !== 'blood') this.pendingCues.push(c);
       }
     }
-    if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.sounds.weatherGain);
+    if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.hearing(liveId));
     this.speech.enabled = this.settings.speech !== false;
     this.speech.onStep(cur, liveId, this.lastPointer, this.now, quiet);
   }
@@ -857,7 +889,7 @@ export class WorldRenderer {
     const tick = f.scarTick ?? this.cur.tick;
     this.flushCues(f.nowMs, tick);
     if (this.distant) {
-      const hearing = this.sounds.weatherGain;
+      const hearing = this.hearing(f.liveId);
       for (const s of this.distant.arrived(this.cur.tick, viewer, hearing)) {
         this.sounds.playFar(s.key, s.gain, f.nowMs);
       }
@@ -1286,11 +1318,11 @@ export class WorldRenderer {
           if (c.x < x0 || c.x > x1 || c.y < y0 || c.y > y1) break;
           this.spawnEffect(
             'fx_blood_splatter',
-            c.x + Math.cos(c.angle) * r * 0.65,
-            c.y + Math.sin(c.angle) * r * 0.65,
+            c.x + Math.cos(c.angle) * r * 0.65 * (c.size ?? 1),
+            c.y + Math.sin(c.angle) * r * 0.65 * (c.size ?? 1),
             nowMs,
-            165,
-            (r * 2.25) / fitPx('fx_blood_splatter'),
+            165 * (c.size ?? 1),
+            ((r * 2.25) / fitPx('fx_blood_splatter')) * (c.size ?? 1),
             0.36,
             c.angle,
             c.tick,
@@ -2095,6 +2127,13 @@ export class WorldRenderer {
       put(this.remains.get(`${s.id}:gun`), guns, { move: `gun.${look.gun}`, at: 0 }, lying);
     }
     if (s.blastRemains) return this.drawBlown(pieces, s, { ...at, tick }, put);
+    // A headshot knocks his helmet off.
+    if (s.deathCritical) {
+      const { height, landed, ...to } = lostHelmet(s, tick);
+      const lift = { y: to.y - height, depth: landed ? DEPTH.corpses : DEPTH.effects - 0.1 };
+      const shown = { move: pieceSet(HELMET_PIECE), at: 0 };
+      put(this.remains.get(`${s.id}:helmet`), pieces, shown, { ...to, ...lift });
+    }
     const { fall, flip } = fallOf(s);
     const depth = at.depth;
     const body = this.soldiers;
@@ -2683,7 +2722,17 @@ export class WorldRenderer {
         live.facing,
         Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
       );
-    const color = outsideArc ? 0x8c929a : mounted ? 0x4dd8ff : 0xffffff;
+    // Red: this shot would hit them. Brighter, with a dot: in the head.
+    const cue = live && !outsideArc ? this.aimedAt(live, pointer) : null;
+    const color = outsideArc
+      ? 0x8c929a
+      : cue
+        ? cue.headshot
+          ? AIM_CUE.headshot
+          : AIM_CUE.enemy
+        : mounted
+          ? 0x4dd8ff
+          : 0xffffff;
     const { x, y } = pointer;
     const tick = 7;
     const stroke = (w: number, c: number, a: number) => {
@@ -2694,10 +2743,11 @@ export class WorldRenderer {
       g.lineBetween(x - r - tick, y, x - r + 3, y);
       g.lineBetween(x + r - 3, y, x + r + tick, y);
     };
-    stroke(4, 0x000000, 0.45);
-    stroke(2, color, 0.95);
+    const line = cue?.headshot ? AIM_CUE.headshotLine : AIM_CUE.line;
+    stroke(line + 2, 0x000000, 0.45);
+    stroke(line, color, 0.95);
     g.fillStyle(color, 0.9);
-    g.fillCircle(x, y, 1.5);
+    g.fillCircle(x, y, cue?.headshot ? AIM_CUE.headshotDot : 1.5);
     // A set-up gun's arc: two faint dotted lines at its edges.
     if (live?.arc && pos) {
       g.fillStyle(0xffffff, 0.35);
@@ -2714,6 +2764,16 @@ export class WorldRenderer {
       g.arc(x, y, r + tick + 5, -Math.PI / 2, -Math.PI / 2 + live.mount * 2 * Math.PI, false);
       g.strokePath();
     }
+  }
+
+  /** Whom a shot at `pointer` would hit. */
+  private aimedAt(live: SoldierView, pointer: Vec2): AimCue | null {
+    const tuning = this.opts.fog;
+    if (!tuning) return null;
+    const { cur: view, prev, map } = this;
+    const inSight = (id: string) => this.enemyInSight(id) !== false;
+    const marks = aimMarks({ view, prev, map, tuning, inSight }, live);
+    return aimCue(marks, live, Math.atan2(pointer.y - live.y, pointer.x - live.x), tuning);
   }
 
   /** Loops follow the nearest source: vehicle engines, static hum. */

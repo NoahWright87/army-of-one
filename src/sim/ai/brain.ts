@@ -25,6 +25,7 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
+import { hasTerrain, heightShare, withHeight } from '../world/elevation';
 import { wayOut } from '../world/retreat';
 import { vehicleOf } from '../../content/loadouts';
 import { gunStats, isGun, launcherStats, shellStats } from '../../content/gun-stats';
@@ -35,6 +36,7 @@ import type { RoleId } from '../../contracts/mission';
 import { hash01 } from '../core/hash';
 import { compareIds } from '../core/ids';
 import { DT, secondsToTicks, type Tick } from '../core/time';
+import { bodyOf, headOf } from '../entities/head';
 import { distance, distanceSq, leadPoint, wrapAngle, type Vec2 } from '../core/vec';
 import { hasLineOfSight } from '../combat/shots';
 import { attackKind, currentSpread, gunOf, mortarBand } from '../combat/guns';
@@ -56,12 +58,7 @@ import type { World } from '../state';
 import { coverCrossings, coverGrid, seesThroughCover, standingCover } from '../world/cover';
 import { wallGrid } from '../world/rect-grid';
 import { fireNear, heatAt } from '../world/fire';
-import {
-  concealmentAimError,
-  onRaisedGround,
-  perceivedVisibility,
-  trenchAt,
-} from '../world/concealment';
+import { concealmentAimError, perceivedVisibility, trenchAt } from '../world/concealment';
 import { rectContains, type SquadDef } from '../world/map';
 import { lookAngle, sightZone } from '../world/vision';
 import { footingOf, groundCost } from '../world/ground';
@@ -69,7 +66,7 @@ import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
 import { soldierIndex } from '../soldier-index';
 import { stepFlareGun, type FlareGun } from './flare-gun';
-import { heatNow, listen, noteSeen, type HeatState } from './senses';
+import { heatNow, carrySounds, listen, noteSeen, type HeatState } from './senses';
 import {
   bestSpot,
   cellIndex,
@@ -217,7 +214,16 @@ export interface AiState {
    * A hit or a whizzing bullet it will react to at tick `at`, not before (people don't
    * dodge before anyone could have noticed). `x`/`y`: where it thinks the shot came from.
    */
-  heard?: { at: Tick; by: string; x: number; y: number; guessed: boolean };
+  heard?: {
+    at: Tick;
+    by: string;
+    x: number;
+    y: number;
+    guessed: boolean;
+    /** When it last counted a shot, and how many seconds the ones since the first rattle it. */
+    counted: Tick;
+    more: number;
+  };
   /** Suspicion from what it heard and saw; fades. See `senses.ts`. */
   heat?: HeatState;
   /** It still has its alarm flare. */
@@ -347,9 +353,10 @@ export function stepAi(
   }
   // Gunfire, blasts and cries raise heat on whoever is in earshot.
   // (Prototype) With tactics, impacts and cries point back at whoever caused them.
-  listen(world, lastEvents, (s) => !!tacticsOf(world, s));
+  carrySounds(world, lastEvents);
+  listen(world, (s) => !!tacticsOf(world, s));
   // The battle writes itself into each team's heat map.
-  if (fieldOn(world)) stepField(world, lastEvents);
+  if (fieldOn(world)) stepField(world);
   if (st.tick % 60 === 0) {
     checkRouts(world);
     checkRegroups(world);
@@ -366,7 +373,7 @@ export function stepAi(
     if (ai.heard && st.tick >= ai.heard.at) {
       const h = ai.heard;
       ai.heard = undefined;
-      hearHit(world, s.id, h.by, { x: h.x, y: h.y }, h.guessed);
+      hearHit(world, s.id, h.by, { x: h.x, y: h.y }, h.guessed, h.more);
     }
     if (ai.heat?.reactAt !== undefined && st.tick >= ai.heat.reactAt) respondToHeat(world, s, ai);
     updateDormancy(world, s, ai, foes);
@@ -446,7 +453,8 @@ function updateDormancy(
 // ---------- perception ----------
 
 function sightRangeOf(world: World, s: SoldierState): number {
-  const heightBonus = onRaisedGround(world, s) ? world.tuning.ladder.sight : 1;
+  const { elevation } = world.tuning;
+  const heightBonus = withHeight(heightShare(world.map, elevation, s), elevation.sight);
   const own = skillOf(world, s).sightRange * sightShare(world.tuning, s.roleId) * heightBonus;
   // A heavy machine gun's crew watches as far as it shoots.
   return s.heavyGuns && roleDef(s.roleId).weapon === 'mg'
@@ -488,6 +496,7 @@ function perceive(
   const vv = world.tuning.concealment.vehicleVisibility;
   const maxVisibility =
     (world.map.raisedGround?.length ? Math.max(1, world.tuning.ladder.visibility) : 1) *
+    (hasTerrain(world.map) ? Math.max(1, world.tuning.elevation.visibility) : 1) *
     (ours.some((o) => o.drive) ? Math.max(1, vv.tank, vv.truck) : 1);
   const maxSight2 =
     (sightRange *
@@ -509,7 +518,7 @@ function perceive(
   const noting = fieldOn(world);
   for (const { o, reach, zone } of cands) {
     const far = zone === 'edge' ? reach * edgeReach(world) : reach;
-    if (!seesThroughCover(standingCover(world), s, o, far, world.tuning)) continue;
+    if (!seesThroughCover(standingCover(world), s, o, far, world.tuning, world.map)) continue;
     if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
     if (s.heavyGuns && tuckedAway(world, s, o)) continue;
     visible.push(o);
@@ -777,7 +786,10 @@ function weaponRange(world: World, s: SoldierState): number {
     return mortarBand(t, s).max;
   }
   if (isGun(w)) {
-    return gunStats(t, w, s.roleId).range * (w === 'mg' && s.heavyGuns ? t.heavyGuns.mg.range : 1);
+    const up = withHeight(heightShare(world.map, t.elevation, s), t.elevation.range);
+    return (
+      up * gunStats(t, w, s.roleId).range * (w === 'mg' && s.heavyGuns ? t.heavyGuns.mg.range : 1)
+    );
   }
   switch (w) {
     case 'grenade':
@@ -1599,7 +1611,7 @@ export function createWaypointDriver() {
     if (ai.heard && tick >= ai.heard.at) {
       const heard = ai.heard;
       ai.heard = undefined;
-      hearHit(world, s.id, heard.by, { x: heard.x, y: heard.y }, heard.guessed, ai);
+      hearHit(world, s.id, heard.by, { x: heard.x, y: heard.y }, heard.guessed, heard.more, ai);
     }
     if (tick >= ai.nextThink || goal !== waypoint || fallBack !== wasFallingBack) {
       goal = waypoint;
@@ -2258,9 +2270,19 @@ function queueHear(
   const t = world.tuning.ai;
   const tick = world.state.tick;
   const at = tick + Math.max(1, secondsToTicks(from ? t.nearMissReactSeconds : t.hurtReactSeconds));
-  if (ai.heard && ai.heard.at <= at) return;
+  const pending = ai.heard;
+  if (pending && pending.at <= at) {
+    // It's still taking in the last one: this one rattles it all the same (covering fire).
+    const { everySeconds, nearMissSeconds, hitSeconds } = skillOf(world, victim).shake;
+    if (tick - pending.counted >= secondsToTicks(everySeconds)) {
+      pending.counted = tick;
+      pending.more += from ? nearMissSeconds : hitSeconds;
+    }
+    return;
+  }
+  const more = pending?.more ?? 0;
   if (!from) {
-    ai.heard = { at, by: byId, x: by.x, y: by.y, guessed: false };
+    ai.heard = { at, by: byId, x: by.x, y: by.y, guessed: false, counted: tick, more };
     return;
   }
   const d = distance(victim, from);
@@ -2272,6 +2294,8 @@ function queueHear(
     x: victim.x + Math.cos(bearing) * d,
     y: victim.y + Math.sin(bearing) * d,
     guessed: true,
+    counted: tick,
+    more,
   };
 }
 
@@ -2300,6 +2324,7 @@ function hearHit(
   byId: string,
   from: Vec2,
   guessed: boolean,
+  more: number,
   privateAi?: AiState,
 ): void {
   const idx = soldierIndex(world.state.soldiers);
@@ -2313,7 +2338,7 @@ function hearHit(
   if (!guessed) ai.hurtBy = { id: byId, tick };
   // Rattled: a hit longer than a near miss.
   const sk = skillOf(world, victim);
-  shake(ai, tick, guessed ? sk.shake.nearMissSeconds : sk.shake.hitSeconds, sk);
+  shake(ai, tick, (guessed ? sk.shake.nearMissSeconds : sk.shake.hitSeconds) + more, sk);
   // A guess never replaces a fresh sighting of the real thing.
   const sighted =
     ai.lastSeen && tick - ai.lastSeen.tick <= secondsToTicks(world.tuning.ai.thinkSeconds * 2);
@@ -3156,6 +3181,13 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       if (tr && tr.id === live.id && tick - tr.tick <= 2 && (tr.vx !== 0 || tr.vy !== 0)) {
         at = leadPoint(s, live, { x: tr.vx * lead, y: tr.vy * lead }, speed / 60);
       }
+    }
+    // A sniper goes for the head; everyone else for the body.
+    if (live) {
+      const spot =
+        (gunOf(s, world.tuning) === 'sniper' && headOf(world.tuning, live)) ||
+        bodyOf(world.tuning, live);
+      at = { x: at.x + spot.x - live.x, y: at.y + spot.y - live.y };
     }
     // (Prototype) On its tripod a Machine Gunner holds its aim steady.
     const steady = tacAim && s.stance === 'deployed' ? tacAim.mountedAimScale : 1;

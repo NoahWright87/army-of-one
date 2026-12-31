@@ -17,6 +17,7 @@
  * Pure and deterministic.
  */
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
+import { boardSteps, tooSteep } from './heights';
 import { BLOCK_TUNING } from '../content/tuning';
 import { nextFloat, nextInt, type RngState } from '../sim/core/rng';
 import { isRectItem } from './block';
@@ -34,6 +35,8 @@ export interface BoardTiles {
   open: Uint8Array;
   /** 1: within `carve.entranceReach` tiles of a block's entrance. */
   entrance: Uint8Array;
+  /** Each tile's height in steps; null: all level. */
+  steps: Float32Array | null;
 }
 
 export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles {
@@ -112,6 +115,7 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
   }
   // Joined to the start: flood from the walkable south edge. An island that only touches that
   // edge isn't (you couldn't leave it); `bridgeIslands` may still join it.
+  const steps = boardSteps(grid);
   const walk = new Uint8Array(w * h);
   const parts: number[][] = [];
   for (let x = 0; x < w; x++) {
@@ -120,7 +124,7 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
     const part = [i];
     walk[i] = 1;
     for (const at of part) {
-      for (const j of neighbours4(at, w, h)) {
+      for (const j of neighbours4(at, w, h, steps)) {
         if (open[j] && !walk[j]) {
           walk[j] = 1;
           part.push(j);
@@ -134,12 +138,12 @@ export function boardTiles(grid: readonly (readonly GrownCell[])[]): BoardTiles 
     if (part.length === mainland) continue;
     for (const i of part) walk[i] = 0;
   }
-  return { w, h, ground, walk, open, entrance };
+  return { w, h, ground, walk, open, entrance, steps };
 }
 
 /**
  * Walled pockets: walkable ground of `carve.pocketMinTiles` or more that's cut
- * off by walls or rocks (not water: islands are `bridgeIslands`') gets a way in cut through the
+ * off by walls, rocks or cliffs (not water: islands are `bridgeIslands`') gets a way in cut through the
  * thinnest part of its wall (`connect`, mutating `grid`), so a walled base is played instead of
  * blacked out. Returns a tile near each breached pocket's middle ([y, x]).
  */
@@ -152,13 +156,14 @@ export function breachPockets(grid: GrownCell[][], t: BoardTiles): [number, numb
   let targets: [number, number][] | null = null;
   for (let s = 0; s < w * h; s++) {
     if (!open[s] || walk[s] || seen[s]) continue;
-    const pocket = flood([s], w, h, (j) => open[j] === 1 && !walk[j] && !seen[j]);
+    const pocket = flood([s], w, h, (j) => open[j] === 1 && !walk[j] && !seen[j], t.steps);
     for (const i of pocket) seen[i] = 1;
     if (pocket.length < tune.pocketMinTiles) continue;
     const wet = pocket.some((i) =>
       neighbours4(i, w, h).some((j) => ground[Math.floor(j / w)]![j % w] === 'W'),
     );
-    if (wet) continue;
+    // Up a cliff from ground you can reach, a ramp will do, lake or not.
+    if (wet && !besideWalk(t, pocket)) continue;
     if (!targets) {
       targets = [];
       for (let i = 0; i < w * h; i++) if (walk[i]) targets.push(yx(i));
@@ -198,9 +203,9 @@ export function bridgeIslands(grid: GrownCell[][], t: BoardTiles): [number, numb
   const out: [number, number][] = [];
   for (let s = 0; s < w * h; s++) {
     if (!open[s] || walk[s] || seen[s]) continue;
-    const island = flood([s], w, h, (j) => open[j] === 1 && !walk[j] && !seen[j]);
+    const island = flood([s], w, h, (j) => open[j] === 1 && !walk[j] && !seen[j], t.steps);
     for (const i of island) seen[i] = 1;
-    if (island.length < tune.islandMinTiles) continue;
+    if (island.length < tune.islandMinTiles || besideWalk(t, island)) continue;
     // The nearest mainland across water only, within reach.
     const dist = new Map<number, number>();
     let front = [...island];
@@ -229,6 +234,10 @@ export function bridgeIslands(grid: GrownCell[][], t: BoardTiles): [number, numb
   }
   return out;
 }
+
+/** Does this ground touch ground you can walk to? Only a cliff can be between them. */
+const besideWalk = ({ w, h, walk }: BoardTiles, tiles: readonly number[]): boolean =>
+  tiles.some((i) => neighbours4(i, w, h).some((j) => walk[j]));
 
 export interface CarvedLevel {
   index: number;
@@ -276,7 +285,7 @@ export function carveBoard(
 ): Carving {
   const tune = BLOCK_TUNING.carve;
   const n = BLOCK_CELLS;
-  const { w, h, walk } = t;
+  const { w, h, walk, steps } = t;
   const band = new Int16Array(w * h).fill(-1);
 
   // ---- 1. Fronts: borders across the board, near nominal rows.
@@ -402,7 +411,8 @@ export function carveBoard(
     if (!walk[i] || partOf[i] !== -1) continue;
     const id = parts.length;
     const p = piece[i]!;
-    const tiles = flood([i], w, h, (j) => walk[j] === 1 && piece[j] === p && partOf[j] === -1);
+    const same = (j: number) => walk[j] === 1 && piece[j] === p && partOf[j] === -1;
+    const tiles = flood([i], w, h, same, steps);
     for (const j of tiles) partOf[j] = id;
     parts.push({ piece: p, tiles });
   }
@@ -419,7 +429,7 @@ export function carveBoard(
       if (levelOfPart[id] !== -1) return;
       const contact = new Map<number, number>();
       for (const i of p.tiles) {
-        for (const j of neighbours4(i, w, h)) {
+        for (const j of neighbours4(i, w, h, steps)) {
           const q = partOf[j]!;
           if (q >= 0 && q !== id && levelOfPart[q] !== -1) {
             const lv = levelOfPart[q]!;
@@ -501,7 +511,7 @@ export function carveBoard(
       const contact = new Map<number, number>();
       for (let i = 0; i < w * h; i++) {
         if (owner[i] !== lv) continue;
-        for (const j of neighbours4(i, w, h)) {
+        for (const j of neighbours4(i, w, h, steps)) {
           const o = owner[j]!;
           if (o >= 0 && o !== lv) contact.set(o, (contact.get(o) ?? 0) + 1);
         }
@@ -519,7 +529,7 @@ export function carveBoard(
   // border with. Ways through entrances count; a level with none counts them all.
   const spread = tune.minWaySpread;
   for (let guard = 0; guard < levelCount; guard++) {
-    const ways = findCrossings(owner, w, h, t.entrance);
+    const ways = findCrossings(owner, w, h, t.entrance, steps);
     let merged = false;
     const present = new Set<number>();
     for (let i = 0; i < w * h; i++) if (owner[i]! >= 0) present.add(owner[i]!);
@@ -535,7 +545,7 @@ export function carveBoard(
       const contact = new Map<number, number>();
       for (let i = 0; i < w * h; i++) {
         if (owner[i] !== lv) continue;
-        for (const j of neighbours4(i, w, h)) {
+        for (const j of neighbours4(i, w, h, steps)) {
           const o = owner[j]!;
           if (o >= 0 && o !== lv) contact.set(o, (contact.get(o) ?? 0) + 1);
         }
@@ -572,7 +582,7 @@ export function carveBoard(
   }
   for (let head = 0; head < queue.length; head++) {
     const i = queue[head]!;
-    for (const j of neighbours4(i, w, h)) {
+    for (const j of neighbours4(i, w, h, steps)) {
       if (walk[j] && dist[j] === -1) {
         dist[j] = dist[i]! + 1;
         queue.push(j);
@@ -622,7 +632,7 @@ export function carveBoard(
     lv.blocks = Math.round((lv.tiles / (n * n)) * 10) / 10;
   }
 
-  return { owner, levels, crossings: findCrossings(owner, w, h, t.entrance), dist };
+  return { owner, levels, crossings: findCrossings(owner, w, h, t.entrance, steps), dist };
 }
 
 /**
@@ -636,6 +646,8 @@ export function findCrossings(
   h: number,
   /** Tiles near an entrance: crossings through them are marked. */
   entrance?: Uint8Array,
+  /** Heights: no way across a cliff too high to climb. */
+  steps: Float32Array | null = null,
 ): Crossing[] {
   const marked = (i: number) => !!entrance?.[i];
   const minW = BLOCK_TUNING.carve.minCrossing;
@@ -654,7 +666,7 @@ export function findCrossings(
     for (const j of [x < w - 1 ? i + 1 : -1, i + w < w * h ? i + w : -1]) {
       if (j < 0) continue;
       const b = owner[j]!;
-      if (b < 0 || b === a) continue;
+      if (b < 0 || b === a || tooSteep(steps, i, j)) continue;
       if (a < b) add(a, b, i, j);
       else add(b, a, j, i);
     }
@@ -822,14 +834,15 @@ export function fillGaps(owner: Int16Array, w: number, h: number, gap = 2): Int1
 
 // ---------------------------------------------------------------------------------------------
 
-function neighbours4(i: number, w: number, h: number): number[] {
+/** With `steps`, only those you can walk or climb to. */
+function neighbours4(i: number, w: number, h: number, steps: Float32Array | null = null): number[] {
   const x = i % w;
   const out: number[] = [];
   if (x > 0) out.push(i - 1);
   if (x < w - 1) out.push(i + 1);
   if (i >= w) out.push(i - w);
   if (i + w < w * h) out.push(i + w);
-  return out;
+  return steps ? out.filter((j) => !tooSteep(steps, i, j)) : out;
 }
 
 function rangeCol(x: number, y0: number, y1: number, w: number): number[] {
@@ -839,7 +852,13 @@ function rangeCol(x: number, y0: number, y1: number, w: number): number[] {
 }
 
 /** 4-way flood from `seeds` through tiles where `ok`. Seeds must pass `ok` to count. */
-function flood(seeds: readonly number[], w: number, h: number, ok: (i: number) => boolean) {
+function flood(
+  seeds: readonly number[],
+  w: number,
+  h: number,
+  ok: (i: number) => boolean,
+  steps: Float32Array | null = null,
+) {
   const seen = new Uint8Array(w * h);
   const out: number[] = [];
   for (const s of seeds) {
@@ -849,7 +868,7 @@ function flood(seeds: readonly number[], w: number, h: number, ok: (i: number) =
     }
   }
   for (let head = 0; head < out.length; head++) {
-    for (const j of neighbours4(out[head]!, w, h)) {
+    for (const j of neighbours4(out[head]!, w, h, steps)) {
       if (!seen[j] && ok(j)) {
         seen[j] = 1;
         out.push(j);

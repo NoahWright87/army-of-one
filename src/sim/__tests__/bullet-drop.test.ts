@@ -27,7 +27,7 @@ describe('bullet drop', () => {
     };
     const near = hitAt(400); // within the rifle's 520
     const far = hitAt(800); // past it
-    expect(near.dmg).toBe(T.rifle.damage);
+    expect(near.dmg).toBe(T.rifle.damage * T.critical.damageMultiplier); // dead centre
     expect(far.dmg).toBeGreaterThan(0);
     expect(far.dmg).toBeLessThan(near.dmg);
   });

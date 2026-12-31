@@ -175,6 +175,11 @@ const DROP: readonly (readonly [at: number, pose: SoldierPose])[] = [
   [1, SOLDIER_POSES.prone],
 ];
 /** How long going prone takes when nothing else sets the pace. */
+/** Meters per second from which he runs flat out, leaning into it. */
+export const SPRINT_PACE = 5.6; // TUNE
+/** How far off his facing he can go before his legs no longer fit (cosines; two, so he doesn't flicker). */
+export const SIDEWAYS = { start: 0.42, stop: 0.55 }; // TUNE
+
 export const DROP_SECONDS = 0.6; // TUNE
 /** Down behind cover, and up again. */
 export const KNEEL_SECONDS = 0.25; // TUNE

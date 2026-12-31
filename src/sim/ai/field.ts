@@ -42,16 +42,16 @@ import {
   type SoldierTeam,
 } from '../entities/soldier';
 import { mortarBand } from '../combat/guns';
-import type { SimEvent } from '../events';
 import type { World } from '../state';
 import { rayRect } from '../world/collision';
+import { terrainClear } from '../world/elevation';
 import { obscuredShare, placeVisibility, trenchAt } from '../world/concealment';
 import { canFireOver, coverCrossings, coverGrid, standingCover } from '../world/cover';
 import { wallGrid } from '../world/rect-grid';
 import { isWalkable } from '../world/nav';
 import { atmosphericTransmission, weatherSight } from '../world/atmosphere';
 import { fireScapeOf } from '../world/fire-state';
-import { engines, footsteps, soundsOf } from './senses';
+import { soundUnitsPerTick } from './senses';
 
 export type FieldTuning = AiTactics['field'];
 
@@ -133,13 +133,15 @@ export function reachClass(s: SoldierState): ReachClass {
   return 1;
 }
 
-/** Where a slow gun points and half its arc (radians), or null: free aim. */
+/**
+ * Where a slow gun points and half its arc (radians), or null: free aim. Not a prone Sniper's rifle:
+ * nobody can tell where that points, so nobody steps out of its line.
+ */
 export function slowGun(world: World, o: SoldierState): { aim: number; half: number } | null {
   const arc = (world.tuning.stance.arc.degrees * Math.PI) / 360;
   if (o.drive) return { aim: o.drive.turret, half: 0.5 };
   const w = roleDef(o.roleId).weapon;
   if (o.settled === 'deployed' && w === 'mg') return { aim: o.arcCenter ?? o.facing, half: arc };
-  if (o.settled === 'prone' && w === 'sniper') return { aim: o.arcCenter ?? o.facing, half: arc };
   return null;
 }
 
@@ -252,7 +254,7 @@ function cellOf(h: HeatMaps, x: number, y: number): number {
  * presence and calls for help every `field.everySeconds`. Called once per tick, before the AI
  * thinks.
  */
-export function stepField(world: World, events: readonly SimEvent[]): void {
+export function stepField(world: World): void {
   const h = mapsOf(world);
   const teams = (['enemy', 'player'] as const).filter((t) => h.teams[t]);
   if (teams.length === 0) return;
@@ -288,14 +290,16 @@ export function stepField(world: World, events: readonly SimEvent[]): void {
   }
   // Noises (gunfire, blasts, impacts, footsteps, engines): a patch of danger, wider the louder.
   const st = world.tuning.senses;
-  for (const sound of [...soundsOf(world, events), ...footsteps(world), ...engines(world)]) {
+  // Not before the sound has got there.
+  const perTick = soundUnitsPerTick(world.tuning);
+  for (const { sound, tick: made } of world.state.sounds ?? []) {
     const row = st.sounds[sound.kind];
     for (const team of teams) {
       if (team === sound.team) continue;
       const ft = fts[team];
       const r = meters(row.audibleMeters) * ft.noiseSpread * (sound.loud ?? 1);
       const w = row.heat * ft.noiseDanger;
-      if (r <= 0 || w <= 0) continue;
+      if (r <= 0 || w <= 0 || tick - made !== Math.ceil(r / perTick)) continue;
       const [kd, ko] = ks[team];
       disc(h, h.teams[team]!.world, sound, r, tick, kd, ko, w, 0);
     }
@@ -496,7 +500,7 @@ function emit(
       const d = distance(p, e);
       if (d > R || d < 1) continue;
       const dir = { x: (e.x - p.x) / d, y: (e.y - p.y) / d };
-      let blocked = false;
+      let blocked = !terrainClear(world.map, t.elevation, p, e);
       for (const w of walls.along(p, dir, d)) {
         const hit = rayRect(p, dir, w);
         if (hit !== null && hit < d) {
@@ -572,7 +576,7 @@ function hitShare(d: number, reach: number, falloff: number): number {
 
 /**
  * `s` sees `o`: it writes `o` into its team's shared layer ("I see somebody!"). A heavy gun (a
- * vehicle's turret, a set-up MG, a prone Sniper) also gets its lane: danger down where it points,
+ * vehicle's turret, a set-up MG) also gets its lane: danger down where it points,
  * tapering with distance ("stay out of its barrel"). Less than its bullets add when it fires.
  * Once per `field.everySeconds` per enemy.
  */

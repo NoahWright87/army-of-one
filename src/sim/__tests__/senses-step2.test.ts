@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { meters } from '../../content/units';
 import { stepAi } from '../ai/brain';
-import { heatNow, soundsOf } from '../ai/senses';
+import { heatNow, soundUnitsPerTick, soundsOf } from '../ai/senses';
 import type { SimEvent } from '../events';
 import { createWorld, getSoldier } from '../sim';
 import { lightningAge } from '../world/atmosphere';
@@ -37,6 +37,10 @@ function setup(gap: number, xs = [2000], tuning = T) {
   const me = soldierAt(w, { x, y: 500 }, { minHp: 1 });
   return { w, me, x, e: getSoldier(w, 'E1')! };
 }
+
+/** Runs until a noise `gap` metres off has got here. */
+const arrive = (w: ReturnType<typeof createWorld>, me: string, gap: number) =>
+  run(w, Math.ceil(meters(gap) / soundUnitsPerTick(w.tuning)), { [me]: idle(0) });
 
 const shot = (
   w: ReturnType<typeof createWorld>,
@@ -103,6 +107,7 @@ describe('hearing and heat', () => {
     const heatAfter = (gap: number, weapon?: 'pistol') => {
       const { w, me, x, e } = setup(gap);
       stepAi(w, [shot(w, me, x, weapon)]);
+      arrive(w, me, gap);
       return heatNow(w, e.ai!.heat, w.state.tick);
     };
     expect(heatAfter(8)).toBeGreaterThan(heatAfter(20));
@@ -119,7 +124,8 @@ describe('hearing and heat', () => {
       w.map.weather = weather;
       w.state.tick = tick;
       stepAi(w, [shot(w, me, x)]);
-      return heatNow(w, e.ai!.heat, tick);
+      arrive(w, me, 12);
+      return heatNow(w, e.ai!.heat, w.state.tick);
     };
     const rain = heatAfter({ kind: 'rain' });
     expect(rain).toBeGreaterThan(0);
@@ -138,6 +144,8 @@ describe('hearing and heat', () => {
     const { w, me, e } = setup(15, [2000, 2100]);
     const hurt: SimEvent = { kind: 'damaged', tick: 0, target: 'E2', amount: 5, by: me };
     stepAi(w, [hurt]);
+    expect(heatNow(w, e.ai!.heat, w.state.tick)).toBe(0);
+    arrive(w, me, 3);
     expect(heatNow(w, e.ai!.heat, w.state.tick)).toBeGreaterThan(0);
     expect(getSoldier(w, me)!.ai).toBeUndefined();
   });
@@ -161,6 +169,7 @@ describe('hearing and heat', () => {
         const { w, me, x, e } = setup(gap);
         run(w, i * 7, { [me]: idle(0) }); // a different roll each time
         stepAi(w, [shot(w, me, x)]);
+        arrive(w, me, gap);
         const spot = e.ai!.heat!.spot!;
         sum += Math.hypot(spot.x - x, spot.y - 500);
       }

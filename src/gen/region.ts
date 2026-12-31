@@ -43,6 +43,8 @@ import {
 } from './assemble';
 import { entranceSpawnArrival, isRectItem, type BlockDef, type BlockItem } from './block';
 import { blockTotalCost, spendBudget } from './budget';
+import { tooSteep } from './heights';
+import { heightLetter } from '../sim/world/height-map';
 import { fillGaps, type Crossing } from './carve';
 import type { GrownCell } from './grow';
 import { mix, objectiveReachable } from './level';
@@ -193,6 +195,7 @@ export function worldLevelMap(
     w,
     h,
     own,
+    (x, y, nx, ny) => !tooSteep(world.tiles.steps, (y0 + y) * W + x0 + x, (y0 + ny) * W + x0 + nx),
   );
 
   // Spend the budget over the blocks (clipped to the level), more further in.
@@ -553,12 +556,22 @@ export function worldLevelMap(
       })
     : [];
 
+  // Beyond the board they carry on, like the ground.
+  const { steps } = world.tiles;
+  const heights =
+    steps &&
+    rows.map((_, y) => {
+      const row = Math.min(H - 1, y0 + y) * W + x0;
+      return Array.from({ length: w }, (_, x) => heightLetter(steps[row + x]!)).join('');
+    });
+
   const map: MapDef = {
     id: opts.id,
     nameKey: opts.nameKey,
     width: w * cs,
     height: h * cs,
     ground: { cellSize: cs, rows },
+    ...(heights?.some((r) => /[^.]/.test(r)) ? { heights: { cellSize: cs, rows: heights } } : {}),
     rev: GENERATED_MAP_REV,
     ...(mist.length ? { mist } : {}),
     ...(opts.weather
@@ -710,6 +723,7 @@ function distanceFrom(
   w: number,
   h: number,
   ok: (x: number, y: number) => boolean,
+  way: (x: number, y: number, nx: number, ny: number) => boolean,
 ): number[] {
   const dist = new Array<number>(w * h).fill(-1);
   const queue: number[] = [];
@@ -733,7 +747,7 @@ function distanceFrom(
     ] as const) {
       const nx = x + dx;
       const ny = y + dy;
-      if (nx < 0 || ny < 0 || nx >= w || ny >= h || !ok(nx, ny)) continue;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h || !ok(nx, ny) || !way(x, y, nx, ny)) continue;
       const j = ny * w + nx;
       if (dist[j] === -1) {
         dist[j] = dist[i]! + 1;

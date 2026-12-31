@@ -186,6 +186,9 @@ describe('visibility', () => {
     const player = soldierAt(w, { x: 300, y: 500 });
     expect(chooseTurretTarget(w, def)).toBeNull();
     fireRifle(w, player, getSoldier(w, player)!, 0);
+    // The flash gives him away, but not before anyone could have noticed it.
+    expect(chooseTurretTarget(w, def)).toBeNull();
+    w.state.tick += secondsToTicks(w.tuning.senses.flashNoticeSeconds);
     expect(chooseTurretTarget(w, def)?.id).toBe(player);
   });
 

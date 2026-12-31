@@ -7,6 +7,8 @@
  * Pure and deterministic: same blocks, seed and options → same map.
  */
 import { BLOCK_CELLS } from '../content/ground';
+import { tileHeight } from '../sim/world/height-map';
+import { CLIMB } from './heights';
 import { BLOCK_TUNING } from '../content/tuning';
 import { createRng, nextFloat, type RngState } from '../sim/core/rng';
 import type { Vec2 } from '../sim/core/vec';
@@ -254,7 +256,7 @@ function shuffled<T>(arr: T[], rng: RngState): T[] {
 
 /**
  * Can a soldier walk from the spawns to the objective? A coarse grid (half a cell) blocked by
- * walls, water and cover; gates count as open (a lever opens them).
+ * walls, water, cover and cliffs too high to climb; gates count as open (a lever opens them).
  */
 export function objectiveReachable(map: MapDef): boolean {
   const step = BLOCK_TUNING.cellSize / 2;
@@ -276,6 +278,16 @@ export function objectiveReachable(map: MapDef): boolean {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) blocked[y * cols + x] = 1;
   }
   const free = (cx: number, cy: number) => !blocked[cy * cols + cx];
+  // Nobody climbs more than a step.
+  const { heights } = map;
+  const steps = (cx: number, cy: number) =>
+    tileHeight(
+      heights!,
+      Math.floor(((cx + 0.5) * step) / heights!.cellSize),
+      Math.floor(((cy + 0.5) * step) / heights!.cellSize),
+    );
+  const cliff = (ax: number, ay: number, bx: number, by: number) =>
+    !!heights && Math.abs(steps(ax, ay) - steps(bx, by)) > CLIMB;
   // From the spawns that open at the start, every flag objective.
   const seen = new Uint8Array(cols * rowsN);
   const queue: number[] = [];
@@ -310,7 +322,7 @@ export function objectiveReachable(map: MapDef): boolean {
       const ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= cols || ny >= rowsN) continue;
       const j = ny * cols + nx;
-      if (seen[j] || !free(nx, ny)) continue;
+      if (seen[j] || !free(nx, ny) || cliff(x, y, nx, ny)) continue;
       seen[j] = 1;
       queue.push(j);
     }

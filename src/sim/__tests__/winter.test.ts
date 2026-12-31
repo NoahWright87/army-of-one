@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listen } from '../ai/senses';
+import { carrySounds, listen, soundUnitsPerTick } from '../ai/senses';
 import { getSoldier, getView } from '../sim';
 import { alignToFrame } from '../tape/align';
 import { lightningAge, snowDepth } from '../world/atmosphere';
@@ -78,7 +78,8 @@ describe('winter weather and roofs', () => {
       );
       const shooter = soldierAt(w, { x: 950, y: 500 });
       w.state.tick = 90;
-      listen(w, [
+      // From 535 units off: it takes a moment to get there.
+      carrySounds(w, [
         {
           kind: 'shotFired',
           tick: 90,
@@ -90,6 +91,8 @@ describe('winter weather and roofs', () => {
           hitY: 500,
         },
       ]);
+      w.state.tick += Math.floor(535 / soundUnitsPerTick(w.tuning));
+      listen(w);
       return getSoldier(w, 'E1')!.ai!.heat?.value ?? 0;
     };
     expect(hear(false)).toBe(0);

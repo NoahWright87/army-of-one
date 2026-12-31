@@ -14,7 +14,10 @@ import { rayCircle, rayRect } from './collision';
 import { fireScapeOf } from './fire-state';
 import { bushLeftBetween, isBurnt, type FireScape } from './fire-view';
 import { atmosphericTransmission, roofAt, weatherSight, type Atmosphere } from './atmosphere';
-import { rectContains, type ConcealmentArea, type Rect } from './map';
+import { heightOver, heightShare, withHeight, type ElevationTuning } from './elevation';
+import { depthInRect, rectContains, type ConcealmentArea } from './map';
+
+export { depthInRect };
 
 export interface SmokeCloud extends Vec2 {
   id: string;
@@ -29,10 +32,6 @@ export interface SmokeView extends Vec2 {
   density: number;
   /** Visibility multiplier when looking through the cloud. */
   transmission: number;
-}
-
-export function depthInRect(p: Vec2, r: Rect): number {
-  return Math.min(p.x - r.x, r.x + r.w - p.x, p.y - r.y, r.y + r.h - p.y);
 }
 
 export function trenchAt(areas: readonly ConcealmentArea[] | undefined, p: Vec2) {
@@ -113,6 +112,13 @@ export function onRaisedGround(world: World, p: Vec2): boolean {
   return world.map.raisedGround?.some((r) => rectContains(r, p)) ?? false;
 }
 
+/** The higher you stand, the easier you are to see. */
+function highVisibility(world: World, p: Vec2): number {
+  if (onRaisedGround(world, p)) return world.tuning.ladder.visibility;
+  const t = world.tuning.elevation;
+  return withHeight(heightShare(world.map, t, p), t.visibility);
+}
+
 /**
  * How much of `s` shows through what hides it (bushes, smoke; 1: nothing):
  * not a trench, lying prone or firing, only what stands between it and whoever looks.
@@ -138,10 +144,15 @@ export function obscuredShare(world: World, s: SoldierState): number {
   return share;
 }
 
-export function soldierVisibility(world: World, s: SoldierState): number {
+export function soldierVisibility(
+  world: World,
+  s: SoldierState,
+  /** Whoever looks notices a muzzle flash this many ticks late (the AI's eyes). */
+  noticeTicks = 0,
+): number {
   if (!s.alive) return 1;
   const t = world.tuning.concealment;
-  let visibility = onRaisedGround(world, s) ? world.tuning.ladder.visibility : 1;
+  let visibility = highVisibility(world, s);
   // Lying prone is a little harder to see; bracing against cover isn't.
   if (s.settled === 'prone') visibility *= t.proneVisibility;
   // A ghillie suit.
@@ -154,7 +165,8 @@ export function soldierVisibility(world: World, s: SoldierState): number {
   visibility = hiddenAt(world, s, !s.drive, visibility);
   const age = world.state.tick - (s.lastFlashTick ?? -Infinity);
   const revealTicks = secondsToTicks(t.firingSeconds);
-  if (age < revealTicks) visibility += t.firingBonus * (1 - age / revealTicks);
+  if (age >= noticeTicks && age < revealTicks)
+    visibility += t.firingBonus * (1 - age / revealTicks);
   if (s.sprinting) visibility += t.sprintBonus;
   const lit = litByFlare(flareView(world), world.map, s);
   if (lit > 0) visibility += world.tuning.flare.visibilityBonus * lit;
@@ -170,7 +182,7 @@ export function soldierVisibility(world: World, s: SoldierState): number {
  * fog, rain lie between: see `atmosphericTransmission`).
  */
 export function placeVisibility(world: World, p: Vec2): number {
-  return hiddenAt(world, p, true, onRaisedGround(world, p) ? world.tuning.ladder.visibility : 1);
+  return hiddenAt(world, p, true, highVisibility(world, p));
 }
 
 /** `visibility` × what hides at `p` (map concealment on foot; smoke always). */
@@ -210,6 +222,8 @@ export interface SightSettings {
   pierce?: Partial<Record<BaseRoleId, number>>;
   /** What binoculars pierce, for a kit that has them. */
   binoculars?: number;
+  /** What looking down from high ground is worth. */
+  elevation?: ElevationTuning;
   /** How far a Scout reveals for its team (world units). */
   scoutReach?: number;
 }
@@ -233,7 +247,10 @@ export function sightSettings(
 
 /** A world's own settings. */
 export function worldSight(t: Tuning): SightSettings {
-  return sightSettings(t.concealment, t.ai.sightRange, t.loadout.gear.binoculars.pierce);
+  return {
+    ...sightSettings(t.concealment, t.ai.sightRange, t.loadout.gear.binoculars.pierce),
+    elevation: t.elevation,
+  };
 }
 
 const DEFAULT_SIGHT = sightSettings(
@@ -264,7 +281,17 @@ export function visibilityFrom(
         ? weatherSight(atmosphere.map.weather, atmosphere.tick)
         : 1)
     : 1;
+  // From high ground you look down past some of it.
+  if (from && atmosphere && sight.elevation) {
+    const over = heightOver(atmosphere.map, sight.elevation, from, to);
+    if (over > 0) pierce = bothPierce(pierce, over * sight.elevation.pierce);
+  }
   return Math.max(sight.minVisibility, pierced((base ?? 1) * across, pierce));
+}
+
+/** Two ways of seeing through concealment at once: each gets its share of what the other left. */
+export function bothPierce(a: number, b: number): number {
+  return 1 - (1 - a) * (1 - b);
 }
 
 /**
@@ -427,7 +454,7 @@ export function perceivedVisibility(
   const sight = worldSight(t);
   const atmosphere = { map: world.map, tick: world.state.tick, fire: fireScapeOf(world) };
   const smoke = smokeView(world);
-  const base = soldierVisibility(world, to);
+  const base = soldierVisibility(world, to, secondsToTicks(t.senses.flashNoticeSeconds));
   if (!('alive' in from)) {
     return visibilityFrom(from, to, base, world.map.concealment, smoke, sight, atmosphere);
   }

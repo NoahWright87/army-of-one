@@ -7,6 +7,7 @@
  * Pure TS: no DOM, no Phaser.
  */
 import { BLOCK_TUNING } from '../content/tuning';
+import type { HeightGrid } from '../sim/world/height-map';
 import { borderWalls, type MapDef, type Rect } from '../sim/world/map';
 import {
   addBlockContent,
@@ -24,10 +25,19 @@ import {
   blockCols,
   blockRows,
   entranceSpawnArrival,
+  isScenario,
   spawnBlocked,
   unitId,
   type BlockDef,
 } from './block';
+
+const grids = new WeakMap<readonly string[], HeightGrid>();
+/** The same grid for the same rows: cliffs are worked out once per grid. */
+export function heightGrid(rows: string[], cellSize: number): HeightGrid {
+  let grid = grids.get(rows);
+  if (grid?.cellSize !== cellSize) grids.set(rows, (grid = { cellSize, rows }));
+  return grid;
+}
 
 export function scenarioCellSize(block: BlockDef): number {
   return block.cellSize ?? (BLOCK_TUNING.cellSize as number);
@@ -131,6 +141,7 @@ export function scenarioContent(block: BlockDef, id: string, nameKey = 'scenario
     height,
     ground: { cellSize: cs, rows: ground },
     ...(mist.length ? { mist } : {}),
+    ...(block.heights && isScenario(block) ? { heights: heightGrid(block.heights, cs) } : {}),
     walls: acc.walls,
     water,
     cover: acc.cover,

@@ -12,7 +12,8 @@
  *   fires, a tap fires at the auto-aim target, letting go hands back to auto-aim); throw buttons
  *   (drag to aim a throw, release to throw, back to the start to cancel; tap: at the target or
  *   along the last throw); the
- *   scope toggle (settles the soldier, then dragging the field moves the reticle and a tap fires).
+ *   scope toggle (settles the soldier; settling the scoped rifle raises it too; then dragging anywhere moves the reticle, finer when slow,
+ *   and the aim stick is a FIRE button). Unscoped, a scoped rifle's stick aims close by.
  *   Sprint and fire: the one started last wins.
  * Usually wrapped in `AutoAimInput`, which overrides the aim when it has a target.
  */
@@ -33,12 +34,14 @@ import {
   type ThrowableDef,
 } from '../../content/touch';
 import type { RoleId } from '../../contracts/mission';
+import { gripScope, type AimWatch } from './aim-cue';
 import { autoAimRange } from './auto-aim';
 import {
   aimRing,
   burstTicks,
   dragCancels,
   dragReticle,
+  scopeDragGain,
   SprintFireOrder,
   tapThrowOffset,
   throwCooldown,
@@ -70,6 +73,8 @@ export class TouchInput implements InputSource {
   private throwKind: ThrowableDef['weapon'] | null = null;
   private throwRange = 0;
   private scoped = false;
+  /** Settled (or settling) behind a scoped rifle last view: the scope comes and goes with it. */
+  private rifleSteady = false;
   /** Ticks of trigger left from tapping the aim stick (a burst). */
   private burstLeft = 0;
   private reticle: Vec2 | null = null;
@@ -84,6 +89,10 @@ export class TouchInput implements InputSource {
       twin?: boolean;
       /** (#79) The auto-aim target, if the source is wrapped in auto-aim (tap-to-throw). */
       autoTarget?: () => Vec2 | null;
+      /** Who's in sight and where they're heading: the scope's grip on them. */
+      watch?: AimWatch;
+      /** Stances are taken for you when you stand still, so they don't raise the scope. */
+      autoStance?: () => boolean;
     },
   ) {}
 
@@ -161,7 +170,6 @@ export class TouchInput implements InputSource {
     const c = this.controls;
     this.lastPos = me;
     const live = this.liveSoldier();
-    const tuning = this.opts.tuning;
     let stance = this.tappedStance();
     // The scope toggle: settle (prone / set up) on the way in; stand on the
     // way out so the normal controls work again.
@@ -170,7 +178,7 @@ export class TouchInput implements InputSource {
       this.scoped = !this.scoped;
       if (this.scoped) {
         if (lo?.stance === 'standing' || lo?.stance === 'sprinting') stance = true;
-        this.reticle = this.pointerWorld() ?? { x: me.x, y: me.y - 220 };
+        this.raiseScope(live);
       } else if (
         lo &&
         (lo.stance === 'prone' || lo.stance === 'deployed' || lo.stance === 'braced')
@@ -186,22 +194,25 @@ export class TouchInput implements InputSource {
     let sprint = c.sprintHeld;
     this.manual = false;
     if (this.scoped) {
-      // Drag the field: the reticle moves; tap: fire at it. No walking.
+      // Drag the field: the reticle moves; the FIRE button fires at it. No walking.
       this.manual = true;
       move = { x: 0, y: 0 };
       sprint = false;
       const d = c.consumeScopeDrag();
-      const k = this.pxToWorld() * TWIN.scopeDragGain;
       const r = this.reticle ?? { x: me.x, y: me.y - 220 };
-      this.reticle = dragReticle(r, me, { x: d.x * k, y: d.y * k }, this.scopeRange());
+      const grip = gripScope(r, this.opts.watch?.marks() ?? []);
+      const k = this.pxToWorld() * scopeDragGain(Math.hypot(d.x, d.y)) * (grip?.gain ?? 1);
+      const by = { x: d.x * k + (grip?.drift.x ?? 0), y: d.y * k + (grip?.drift.y ?? 0) };
+      this.reticle = dragReticle(r, me, by, this.scopeRange());
       this.aim = Math.atan2(this.reticle.y - me.y, this.reticle.x - me.x);
       this.aimDistance = Math.max(30, Math.hypot(this.reticle.x - me.x, this.reticle.y - me.y));
-      fire = c.scopeTapLatch.consume();
+      const tapped = c.scopeTapLatch.consume() && TWIN.scopeTapFires;
+      fire = c.scopeFire() || tapped;
     } else {
       const a = c.aim;
       const len = a ? Math.hypot(a.x, a.y) : 0;
       const ring = aimRing(len);
-      const reach = live ? autoAimRange(tuning, live.roleId, live.gun) : 520;
+      const reach = live ? this.stickReach(live) : 520;
       if (a && ring !== 'none') {
         this.aim = Math.atan2(a.y, a.x);
         this.aimDistance = Math.max(60, len * reach * TWIN.aimReachShare);
@@ -312,12 +323,31 @@ export class TouchInput implements InputSource {
     return a && b ? Math.max(0.01, Math.hypot(b.x - a.x, b.y - a.y) / 100) : 1;
   }
 
+  /** How far the aim stick reaches: the gun's range, but close by for a scoped rifle. */
+  private stickReach(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): number {
+    const range = this.gunReach(live);
+    return this.hasScope(live) ? Math.min(range, TWIN.unscopedReach) : range;
+  }
+
+  /** The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob. */
+  private hasScope(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): boolean {
+    const role = baseRole(live.roleId ?? 'rifleman');
+    return (
+      PRECISION_ROLES.includes(role) && (role !== 'sniper' || live.loadout?.weapon === 'sniper')
+    );
+  }
+
+  /** How far the gun reaches from where the soldier is: high ground and stance count. */
+  private gunReach(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): number {
+    return live.maxDamageRange ?? autoAimRange(this.opts.tuning, live.roleId, live.gun);
+  }
+
   /** How far the scope's reticle may go: the Mortar's lob, else the gun's reach (and a bit). */
   private scopeRange(): number {
     const live = this.liveSoldier();
     const t = this.opts.tuning;
     if (baseRole(live?.roleId) === 'mortar') return t.mortar.maxRange;
-    return live ? autoAimRange(t, live.roleId, live.gun) * 1.2 : 600;
+    return live ? this.gunReach(live) * 1.2 : 600;
   }
 
   /** The reticle sits along the aim, at the aim distance. */
@@ -370,16 +400,38 @@ export class TouchInput implements InputSource {
       const left = t.gear ? lo?.[t.gear] : lo?.weapon === t.weapon ? lo.cooldown : undefined;
       c.setThrowCooldown(t.id, left ? throwCooldown(left) : 0);
     }
-    // The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob.
-    const precise =
-      !!role &&
-      PRECISION_ROLES.includes(baseRole(role)) &&
-      (baseRole(role) !== 'sniper' || live?.loadout?.weapon === 'sniper');
+    const precise = !!live?.alive && this.hasScope(live);
+    this.scopeWithStance(live, precise);
     c.setScopeAvailable(precise);
     if (!precise && this.scoped) {
       this.scoped = false;
       c.setScopeMode(false);
     }
+  }
+
+  /** Bracing or lying down with the scoped rifle raises the scope; losing the stance lowers it. */
+  private scopeWithStance(live: ReturnType<TouchInput['liveSoldier']>, precise: boolean): void {
+    const st = live?.loadout?.stance;
+    const steady =
+      precise && baseRole(live?.roleId) === 'sniper' && (st === 'braced' || st === 'prone');
+    if (steady === this.rifleSteady) return;
+    this.rifleSteady = steady;
+    if (steady === this.scoped || (steady && this.opts.autoStance?.())) return;
+    this.scoped = steady;
+    if (steady && live) this.raiseScope(live);
+    this.controls.setScopeMode(steady);
+  }
+
+  /** The scope starts where you were aiming; braced and facing elsewhere, across the cover. */
+  private raiseScope(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): void {
+    const across = live.braceAim;
+    const off = across === undefined ? 0 : Math.cos(this.aim - across);
+    if (across !== undefined && off <= 0) {
+      this.aim = across;
+      this.aimDistance = DEFAULT_AIM_DISTANCE;
+    }
+    this.reticle = null; // `pointerWorld` would give the last scope's
+    this.reticle = this.pointerWorld();
   }
 
   /**
