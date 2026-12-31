@@ -1,7 +1,10 @@
+import { SOUND_METERS_PER_SECOND } from './tuning';
+
 /**
  * How the fog of war looks. Display only: what is seen is decided by `tuning.vision`
  * (src/sim/world/vision.ts).
  */
+
 export const FOG_LOOK = {
   /** The dark itself. */
   color: '#05070a',
@@ -88,7 +91,7 @@ export const SOUND_RIPPLES = {
   width: 2,
   /** Explosions and launches: a wave that travels to you and fades a little past you. */
   waveCarry: 2, // TUNE: heard from this × as far as the AI hears it (an explosion: 140 m)
-  waveMetersPerSecond: 40, // TUNE
+  waveMetersPerSecond: SOUND_METERS_PER_SECOND,
   wavePastMeters: 12, // TUNE
   waveStrength: 0.35, // TUNE
   /** The sound the wave brings: this × the usual volume close by, and from furthest off. */

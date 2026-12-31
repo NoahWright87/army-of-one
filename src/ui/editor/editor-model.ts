@@ -6,6 +6,7 @@
 import type { NpcKey } from '../../content/npcs';
 import { PROPS, propImage, type PropKey } from '../../content/props';
 import { defaultFacing } from '../../content/props';
+import { heightLetter } from '../../sim/world/height-map';
 import { type GroundKind } from '../../content/ground';
 import {
   ALWAYS_KINDS,
@@ -48,6 +49,8 @@ export const snap = (v: number) => Math.round(v / SNAP) * SNAP;
 export class EditorModel {
   block: BlockDef;
   tool: Tool = 'paint';
+  /** The height being painted, in steps. */
+  paintSteps = 1;
   paintKind: GroundKind | 'mist' | 'eraseMist' = 'D';
   placeKind: ItemKind = 'rally';
   /** Which NPC the place tool puts down. */
@@ -180,6 +183,21 @@ export class EditorModel {
 
   // ---- Ground and edges
 
+  /** Sets a tile's height, in steps. Returns whether anything changed. */
+  paintHeight(col: number, row: number): boolean {
+    const { cols, rows } = this;
+    if (col < 0 || row < 0 || col >= cols || row >= rows) return false;
+    const heights = [...(this.block.heights ?? Array<string>(rows).fill('.'.repeat(cols)))];
+    const line = heights[row]!;
+    const letter = heightLetter(this.paintSteps);
+    if (line[col] === letter) return false;
+    heights[row] = line.slice(0, col) + letter + line.slice(col + 1);
+    const next: BlockDef = { ...this.block, heights };
+    if (heights.every((r) => /^\.*$/.test(r))) delete next.heights; // all level again
+    this.edit(next);
+    return true;
+  }
+
   /** Paints one tile. Returns whether anything changed. */
   paint(col: number, row: number): boolean {
     const { cols, rows } = this;
@@ -233,7 +251,19 @@ export class EditorModel {
       else if (side === 's') rows[n - 1]![n - 1 - i] = ch;
       else rows[n - 1 - i]![0] = ch;
     }
-    this.edit({ ...this.block, ground: rows.map((r) => r.join('')) });
+    this.edit({ ...this.block, ground: rows.map((r) => r.join('')), ...this.levelSide(side) });
+  }
+
+  /** The heights with one side level, like the standard edges. */
+  private levelSide(side: Side): Pick<BlockDef, 'heights'> {
+    const { heights } = this.block;
+    if (!heights) return {};
+    const [w, h] = [this.cols - 1, this.rows - 1];
+    const onSide = (x: number, y: number) =>
+      side === 'n' ? y === 0 : side === 's' ? y === h : side === 'e' ? x === w : x === 0;
+    return {
+      heights: heights.map((r, y) => [...r].map((ch, x) => (onSide(x, y) ? '.' : ch)).join('')),
+    };
   }
 
   setMeta(
@@ -266,6 +296,7 @@ export class EditorModel {
       Array.from({ length: rows }, (_, y) => (lines[y] ?? '').slice(0, cols).padEnd(cols, pad));
     const next: BlockDef = { ...this.block, ground: fit(this.block.ground, 'G') };
     if (this.block.mist) next.mist = fit(this.block.mist, '0');
+    if (this.block.heights) next.heights = fit(this.block.heights, '.');
     // A resized map is tiles again: an exact extent only described the old edge.
     delete next.extent;
     this.edit(next);
@@ -626,6 +657,8 @@ export function defaultItem(
     case 'spawn':
     case 'entrance':
       return { ...base, kind, at: [x, y] };
+    case 'hill':
+      return { ...base, priority: 0, kind, rect: rectAround(x, y, 5, 4) };
     case 'raised':
     case 'water':
     case 'mist':

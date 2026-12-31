@@ -52,7 +52,8 @@ function canEngage(
   const r = world.tuning.turret.range * Math.min(1, perceivedVisibility(world, def.position, s));
   if (r <= 0 || distanceSq(def.position, s) > r * r) return false;
   // Partial cover cuts how far the turret sees past it.
-  if (!seesThroughCover(standingCover(world), def.position, s, r, world.tuning)) return false;
+  if (!seesThroughCover(standingCover(world), def.position, s, r, world.tuning, world.map))
+    return false;
   return hasLineOfSight(world, def.position, s, 'enemy', def.id, blockers);
 }
 

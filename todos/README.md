@@ -24,6 +24,7 @@ Bigger plans: story campaigns, veterans and spawn timers
 - Show where a hit came from.
 - Enemies choose stances (#46), and use levers and gates.
 - Walls muffle sound. Soldiers taking cover from fire they can't place.
+- Grenades and mortar shells ignore painted heights, and flames mostly do.
 - Vehicles find their way as if they were as wide as a soldier.
 - The timeline doesn't show it when enemies retake a flag.
 - Gear that's planned but not built: `PLANNED_EQUIPMENT` in `src/content/loadouts.ts`.
@@ -49,6 +50,11 @@ Each works today as a first guess, so nothing is waiting.
 - Omaha's 88s don't fire. Should they?
 - Two rockets kill a tank at Pegasus Bridge, far more elsewhere. Is the bazooka too weak?
 - Can you sneak right up to touching someone? Now they notice you just before.
+- Should the AI look for high ground? It only uses it when it's there. Its Snipers and Scouts don't get
+  Recon's senses either.
+- Do trenches stay a thing of their own, or does a painted ditch replace them?
+- One "climb" for cliffs, sandbags and windows? For now you let yourself down one step, without an animation.
+- Who aims for the head? For now Snipers do, and everyone else for the body.
 - Speech in the world: font, sizes and timings, in `?scene=textlab`.
 - Sharing: do another player's echoes earn you money, can you take over their soldiers, and does everyone
   start a weekly campaign equal?

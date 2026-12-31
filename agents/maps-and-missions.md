@@ -13,12 +13,16 @@ are stitched from (`src/content/blocks/`), and arena maps (`src/content/arenas/`
 - **`npm run gen:buildings` overwrites** the house, street, warehouse and depot blocks. Change the floor
   plans or the tool, not those files.
 - **Changed a layout?** Raise `MapDef.rev`. → [determinism](determinism.md)
-- **Blocks join where their edge tiles match.** Every block you can walk onto needs an entrance.
+- **Blocks join where their edge tiles match,** heights included. Where a cliff is the only way on, a ramp gets
+  cut (`src/gen/heights.ts`). Every block you can walk onto needs an entrance.
+- **Heights are painted** (the editor's Height tab), apart from the kind of ground. Keep roads level: vehicles
+  can't climb. Try them on `?mission=sniper-range&go=1`.
 - **Prefer general over made for one map.** Late squads, triggers, countdowns and fire zones work for any
   mission: look in `MapDef` and `SquadDef` (`src/sim/world/map.ts`) before adding something.
 
 **Boot camp** is a scenario: open it at `?scene=editor&open=boot-camp`. Sarge's lines are *cues* placed on
-the map and played by `src/app/course.ts`, so layout and words change together. The old course
+the map and played by `src/app/course.ts`, so layout and words change together. Its enemies
+use Easy's AI (`TRAINING_TUNING`); everyone's stats are the real game's. The old course
 (`?mission=basic-training&go=1`) is on its way out.
 
 **Real battles** (`docs/history/`): laid out from maps and records, smaller than life, one battle per

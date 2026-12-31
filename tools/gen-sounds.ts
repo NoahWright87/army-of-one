@@ -67,6 +67,15 @@ export const SOUND_RECIPES: Record<ProceduralSoundKey, SoundRecipe> = {
       { wave: 'noise', dur: 0.06, gain: 0.3, decay: 50, lowpass: 0.6, seed: 3 },
     ],
   },
+  sfx_headshot: {
+    durationMs: 420,
+    voices: [
+      { wave: 'noise', dur: 0.05, gain: 0.6, decay: 40, lowpass: 0.7, seed: 11 },
+      { wave: 'sine', f0: 2350, f1: 2200, dur: 0.42, gain: 0.4, decay: 9 },
+      { wave: 'sine', f0: 3710, f1: 3600, dur: 0.3, gain: 0.2, decay: 14 },
+      { wave: 'square', f0: 260, f1: 70, dur: 0.12, gain: 0.3, decay: 25 },
+    ],
+  },
   sfx_death: {
     durationMs: 600,
     voices: [

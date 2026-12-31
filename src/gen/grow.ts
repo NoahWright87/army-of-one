@@ -30,6 +30,7 @@ import { BLOCK_TUNING } from '../content/tuning';
 import { nextFloat, type RngState } from '../sim/core/rng';
 import { sliceBlock } from './big';
 import { DEFAULT_MAX_COUNT, blockSlots, isRectItem, type BlockDef, type Side } from './block';
+import { boardSteps, cutRamps, tooSteep, withHeights } from './heights';
 import { EdgeMatcher, edgesMatch, OPPOSITE, SIDE_LIST, sidePassable, sideProfiles } from './edges';
 import { ORIENTATIONS, orientBlock, type Orientation } from './transform';
 
@@ -470,7 +471,8 @@ const CUT_COST = 40;
 
 /**
  * Makes sure you can walk from the `from` tiles to one of the `to` tiles across this grid of
- * blocks, cutting a path 3 tiles wide through water, rocks or walls where there's no way round.
+ * blocks, cutting a path 3 tiles wide through water, rocks or walls, and a ramp through cliffs too
+ * high to climb, where there's no way round.
  * Mutates the cells' `placed` blocks (and drops placed walls or cover on cut tiles). Returns the
  * tiles cut, as [row, col] of the whole grid's tiles.
  */
@@ -508,6 +510,7 @@ export function connect(
     return isGroundKind(g) && GROUND[g].passable && !blockedByItem[y * W + x];
   };
   const cost = (y: number, x: number) => (open(y, x) ? 1 : CUT_COST);
+  const steps = boardSteps(grid);
 
   // Dijkstra over tiles (a small board: ~16k tiles), with a simple binary heap.
   const dist = new Float64Array(W * H).fill(Infinity);
@@ -571,7 +574,7 @@ export function connect(
       const nx = x + dx;
       if (ny < 0 || nx < 0 || ny >= H || nx >= W) continue;
       const j = ny * W + nx;
-      const nd = d + cost(ny, nx);
+      const nd = d + cost(ny, nx) + (tooSteep(steps, i, j) ? CUT_COST : 0);
       if (nd < dist[j]!) {
         dist[j] = nd;
         prev[j] = i;
@@ -583,7 +586,9 @@ export function connect(
 
   // Walk back, cutting every obstacle tile on the way (and its neighbours, for a 3-wide cut).
   const cut = new Set<number>();
+  const path: number[] = [];
   for (let i = end; i >= 0; i = prev[i]!) {
+    path.push(i);
     const y = Math.floor(i / W);
     const x = i % W;
     if (open(y, x)) continue;
@@ -615,6 +620,21 @@ export function connect(
   }
   for (const [cell, t] of touched) {
     cell.placed = { ...cell.placed, ground: t.rows.map((r) => r.join('')) };
+  }
+  if (steps) {
+    const beside = (i: number) =>
+      [i % W ? i - 1 : -1, i % W < W - 1 ? i + 1 : -1, i - W, i + W].filter(
+        (j) => j >= 0 && j < W * H,
+      );
+    const dug = new Map<GrownCell, [number, number, number][]>();
+    for (const [i, height] of cutRamps(steps, path, beside)) {
+      const [y, x] = [Math.floor(i / W), i % W];
+      const list = dug.get(tile(y, x)) ?? [];
+      list.push([y % n, x % n, height]);
+      dug.set(tile(y, x), list);
+      cut.add(i);
+    }
+    for (const [cell, tiles] of dug) cell.placed = withHeights(cell.placed, tiles);
   }
   // Walls and cover on cut tiles go, wherever their slice is (board coords).
   const cutTiles = [...cut].map((i) => [Math.floor(i / W), i % W] as const);

@@ -11,7 +11,9 @@
  *
  * Pure sim code: deterministic (integer ticks, hashed rolls, stable id order), no randomness.
  */
-import { vehicleOf } from '../../content/loadouts';
+import type { RoleId } from '../../contracts/mission';
+import { parseKit, vehicleOf } from '../../content/loadouts';
+import type { Tuning } from '../../content/tuning';
 import { roofAt, weatherHearing } from '../world/atmosphere';
 import { roleDef } from '../../content/roles';
 import { meters, toMeters } from '../../content/units';
@@ -188,6 +190,45 @@ export function soundsOf(world: World, events: readonly SimEvent[]): Sound[] {
   return out;
 }
 
+/** A sound on its way: heard by each soldier when it gets there. */
+export interface TravellingSound {
+  sound: Sound;
+  /** When it was made. */
+  tick: Tick;
+}
+
+/** How far sound gets in a tick (world units). */
+export function soundUnitsPerTick(t: Tuning): number {
+  return meters(t.senses.soundMetersPerSecond) / 60;
+}
+
+/** Sends this tick's sounds on their way, and forgets those everyone has heard. */
+export function carrySounds(world: World, events: readonly SimEvent[]): void {
+  const t = world.tuning;
+  const tick = world.state.tick;
+  const perTick = soundUnitsPerTick(t);
+  const furthest = (s: Sound) =>
+    meters(t.senses.sounds[s.kind].audibleMeters * (s.loud ?? 1)) *
+    Math.max(1, t.senses.hearingScale * bestHearing(t));
+  const left = (world.state.sounds ?? []).filter(
+    (s) => (tick - s.tick - 1) * perTick <= furthest(s.sound),
+  );
+  for (const sound of [...soundsOf(world, events), ...footsteps(world), ...engines(world)]) {
+    left.push({ sound, tick });
+  }
+  world.state.sounds = left;
+}
+
+/** How far this soldier hears, × the usual: Recon has the ears for it. */
+export function hearingShare(t: Tuning, roleId: RoleId | undefined): number {
+  const kit = parseKit(roleId);
+  return kit ? t.loadout.classes[kit.classId].hearing : 1;
+}
+
+function bestHearing(t: Tuning): number {
+  return Math.max(...Object.values(t.loadout.classes).map((c) => c.hearing));
+}
+
 /** Ticks between the footsteps of a sprinting soldier. */
 const FOOTSTEP_EVERY = 20;
 
@@ -262,30 +303,34 @@ export function addHeat(
 }
 
 /**
- * Everything AI soldiers hear this tick: `events` are last tick's (as `stepAi` is given them).
+ * Everything AI soldiers hear this tick: the travelling sounds that just got to them.
  * Each hearer gets heat (and a guess where it came from) in proportion to how loud and close.
  */
 export function listen(
   world: World,
-  events: readonly SimEvent[],
   /** (Prototype tactics) Whether this hearer guesses toward a sound's `source`. */
   bySource: (s: SoldierState) => boolean = () => true,
 ): void {
   const t = world.tuning.senses;
   if (!t.enabled) return;
-  const sounds = [...soundsOf(world, events), ...footsteps(world), ...engines(world)];
-  if (sounds.length === 0) return;
+  const sounds = world.state.sounds;
+  if (!sounds?.length) return;
+  const perTick = soundUnitsPerTick(world.tuning);
   const tick = world.state.tick;
   const outdoorsHearing = weatherHearing(world.map.weather, tick);
   for (const s of world.state.soldiers) {
     const ai = s.ai;
     if (!ai || !s.alive) continue;
-    const hearing = outdoorsHearing !== 1 && roofAt(world.map, s) ? 1 : outdoorsHearing;
-    for (const sound of sounds) {
+    const hearing =
+      (outdoorsHearing !== 1 && roofAt(world.map, s) ? 1 : outdoorsHearing) *
+      hearingShare(world.tuning, s.roleId);
+    for (const { sound, tick: made } of sounds) {
+      const d = distance(s, sound);
+      const age = tick - made;
+      if (d >= (age + 1) * perTick || d < age * perTick) continue; // not here yet, or gone by
       if (!suspicious(sound, s)) continue;
       const row = t.sounds[sound.kind];
       const reach = meters(row.audibleMeters * t.hearingScale * hearing * (sound.loud ?? 1));
-      const d = distance(s, sound);
       if (d >= reach) continue;
       const gain = row.heat * (1 - d / reach);
       // A direction, not a place: the farther, the worse the guess. Toward whoever caused it

@@ -6,6 +6,7 @@ Everything is a link. Dev tools need a dev build or `?dev=1`.
 |---|---|
 | `/` | the HQ (a first visit goes to boot camp; clear `aoo:bt:sent` in localStorage to be new again) |
 | `?mission=<id>&go=1` | straight into a mission: `mission-03` (Breach), `mission-04`, `mission-05`, `normandy`, `omaha`, `pegasus`, `boot-camp`, `suburb`… |
+| `?mission=sniper-range&go=1` | long shots, hills and cliffs; every deployment starts afresh |
 | `…&new=1` / `&enemies=0` | start fresh / no enemies |
 | `?mission=gen-<seed>` | a random level |
 | `?scene=campaign`, `?scene=world&seed=N` | the campaign map, the map generator |

@@ -4,13 +4,40 @@
  * on the other within one place (straight across or diagonal). Exact types: grass only meets
  * grass, so every change of ground needs a transition block, which is what keeps zones apart.
  *
+ * A tile's height counts as part of its type: hills only run on where the neighbour is as
+ * high at the same place.
+ *
  * Cheap: a check is ~90 comparisons. `EdgeMatcher` caches results per pair of edge strings, so
  * filling a world costs a few hundred thousand cache lookups.
  */
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
+import { HEIGHT_LETTERS } from '../sim/world/height-map';
 import type { BlockDef, Side } from './block';
 
 export const SIDE_LIST: readonly Side[] = ['n', 'e', 's', 'w'];
+
+/** Added to a tile's letter for each height that isn't level. */
+const HEIGHT_CODE = 0x100;
+
+/** A tile as sides have it, one character: its ground letter, or one of its own for each height. */
+function edgeTile(ground: string, height = '.'): string {
+  if (height === '.') return ground;
+  return String.fromCharCode(
+    ground.charCodeAt(0) + HEIGHT_CODE * (HEIGHT_LETTERS.indexOf(height) + 1),
+  );
+}
+
+/** A side's ground letters, and its heights' (null: all level). */
+export function readProfile(profile: string): { ground: string; heights: string | null } {
+  let ground = '';
+  let heights = '';
+  for (const ch of profile) {
+    const code = ch.charCodeAt(0);
+    ground += String.fromCharCode(code % HEIGHT_CODE);
+    heights += code < HEIGHT_CODE ? '.' : HEIGHT_LETTERS[Math.floor(code / HEIGHT_CODE) - 1]!;
+  }
+  return { ground, heights: ground === profile ? null : heights };
+}
 
 /** A side's tiles, read clockwise around the block (corners included). Any size. */
 export function sideProfile(block: BlockDef, side: Side): string {
@@ -18,12 +45,13 @@ export function sideProfile(block: BlockDef, side: Side): string {
   const w = g[0]?.length ?? 0;
   const h = g.length;
   let out = '';
+  const tile = (row: number, col: number) => edgeTile(g[row]![col]!, block.heights?.[row]?.[col]);
   const len = side === 'n' || side === 's' ? w : h;
   for (let i = 0; i < len; i++) {
-    if (side === 'n') out += g[0]![i];
-    else if (side === 'e') out += g[i]![w - 1];
-    else if (side === 's') out += g[h - 1]![w - 1 - i];
-    else out += g[h - 1 - i]![0];
+    if (side === 'n') out += tile(0, i);
+    else if (side === 'e') out += tile(i, w - 1);
+    else if (side === 's') out += tile(h - 1, w - 1 - i);
+    else out += tile(h - 1 - i, 0);
   }
   return out;
 }
@@ -84,7 +112,7 @@ export function fuzzyEqual(a: string, b: string): boolean {
 /** Can you walk across this side? A run of at least two passable tiles. */
 export function sidePassable(profile: string): boolean {
   let run = 0;
-  for (const ch of profile) {
+  for (const ch of readProfile(profile).ground) {
     run = isGroundKind(ch) && GROUND[ch].passable ? run + 1 : 0;
     if (run >= 2) return true;
   }

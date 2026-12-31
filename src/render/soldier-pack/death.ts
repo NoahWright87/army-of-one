@@ -53,3 +53,24 @@ export function droppedGun(s: SoldierView, tick: number): { x: number; y: number
     turn: s.facing + (luck(s, 'gunTurn') - 0.5) * 9 * slid,
   };
 }
+
+/** His helmet, knocked off by a headshot: up, over and away with the bullet. */
+export function lostHelmet(
+  s: Dead & { x: number; y: number },
+  tick: number,
+): { x: number; y: number; height: number; turn: number; size: number; landed: boolean } {
+  const direction = (s.deathDirection ?? s.facing) + (luck(s, 'helmet') - 0.5) * 1.2;
+  const far = (1.6 + luck(s, 'helmetFar') * 1.4) * UNITS_PER_METER; // TUNE
+  const seconds = s.deathTick === undefined ? 1 : (tick - s.deathTick) / TICKS_PER_SECOND;
+  const t = Math.min(1, Math.max(0, seconds / 0.7)); // TUNE
+  const gone = far * t * (2 - t);
+  const height = 4 * t * (1 - t) * 0.9 * UNITS_PER_METER; // TUNE
+  return {
+    x: s.x + Math.cos(direction) * gone,
+    y: s.y + Math.sin(direction) * gone,
+    height,
+    turn: direction + (luck(s, 'helmetTurn') - 0.5) * 22 * t * (2 - t),
+    size: 1 + height / 80, // nearer the camera on the way up
+    landed: t >= 1,
+  };
+}

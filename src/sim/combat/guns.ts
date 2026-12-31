@@ -41,6 +41,7 @@ import { moveCircle, rayRect } from '../world/collision';
 import { currentSolids } from '../world/blockers';
 import { canFireOver, coverGrid, distanceToRect, standingCover } from '../world/cover';
 import { trenchAt, trenchExitDistance } from '../world/concealment';
+import { heightShare, withHeight } from '../world/elevation';
 import type { Rect } from '../world/map';
 import { fireShot, type ShotResult } from './shots';
 
@@ -380,7 +381,7 @@ export function stepStance(world: World, s: SoldierState, input: SoldierInput): 
   const swapPressed = !!input.swap && !s.swapHeld;
   s.stanceHeld = !!input.stance;
   s.swapHeld = !!input.swap;
-  if (s.trenchClimb || s.ladderClimb) {
+  if (s.trenchClimb || s.ladderClimb || s.ledgeClimb) {
     standUp(s);
     return;
   }
@@ -497,7 +498,8 @@ export function rocketSteadiness(world: World, s: SoldierState, aim: number): nu
 /**
  * A gun's reach from `from` at `angle` (the Sniper's cover range bonus; the Machine
  * Gunner's). Follows the shooter's stance: the full bonus
- * across cover, a share prone or deployed without. With no `shooter`, the plain range.
+ * across cover, a share prone or deployed without. With no `shooter`, no stance counts. Every gun
+ * reaches further from high ground.
  */
 export function gunRange(
   world: World,
@@ -508,7 +510,10 @@ export function gunRange(
 ): number {
   const t = world.tuning;
   const mount = gun === 'mg' && shooter?.heavyGuns ? t.heavyGuns.mg.range : 1;
-  const base = gunStats(t, gun, shooter?.roleId).range * mount;
+  const base =
+    gunStats(t, gun, shooter?.roleId).range *
+    mount *
+    withHeight(heightShare(world.map, t.elevation, from), t.elevation.range);
   if (!shooter || (gun !== 'sniper' && gun !== 'mg')) return base;
   const bonus = (gun === 'sniper' ? t.sniper : t.mg).coverRangeMultiplier - 1;
   return base * (1 + bonus * stanceBonus(world, { ...shooter, x: from.x, y: from.y }, angle));
@@ -554,6 +559,11 @@ export function fireGun(
     damageKind: gunDamageKind(t, gun, shooter?.roleId),
     ...(v?.silencer ? { silencer: v.silencer } : {}),
     ...(v?.coverShare !== undefined ? { coverShare: v.coverShare } : {}),
+    headshots: true,
+    // A Sniper's rifle hits whom it's aimed at.
+    ...(gun === 'sniper' && (!shooter?.ai || t.sniper.aiMarksmen)
+      ? { marksman: true as const }
+      : {}),
     ...(gun === 'shotgun' ? { falloffTo: world.tuning.shotgun.falloffTo } : {}),
     // Bullets fly.
     ...(world.tuning.bullets.enabled

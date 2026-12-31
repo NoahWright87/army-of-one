@@ -68,7 +68,8 @@ import { pulseSteps } from '../ui/coach/pulse';
 import { roleDef } from '../content/roles';
 import { loadModule } from './load-module';
 import { countGraphicsReload, graphicsRecovery } from './graphics-recovery';
-import { withRoster } from './loadout-storage';
+import { readLoadouts, withRoster, writeLoadouts } from './loadout-storage';
+import { openLoadouts } from '../ui/loadout/loadout-screen';
 import { HUB_MAP } from '../content/hub';
 import type { ArenaConfig } from '../gen/arena';
 import { BackgroundPreloadScene, PreloadScene } from '../render/phaser/preload-scene';
@@ -180,6 +181,7 @@ import {
   resolvePace,
 } from './game-settings';
 import { AutoAimInput, type AutoFireMode } from '../render/input/auto-aim';
+import { AimWatch, GripAimInput } from '../render/input/aim-cue';
 import type { InputSource } from '../render/input/input-source';
 import { TouchInput } from '../render/input/touch-input';
 import { TouchControls } from '../ui/touch/touch-controls';
@@ -196,7 +198,7 @@ import {
 } from './resolve-runner';
 import { openBestStore } from './storage/indexeddb-store';
 import { finishLevel, settingsFor } from '../gen/campaign';
-import { DIFFICULTY } from '../content/difficulty';
+import { DIFFICULTY, TRAINING_TUNING } from '../content/difficulty';
 import { levelResult } from '../gen/campaign-result';
 import {
   applyLevelSettings,
@@ -327,8 +329,11 @@ function regenTargets(map: MapDef, id: 'range' | 'vehicles'): MapDef {
   });
   return { ...map, spawnPoints, ...(objectives ? { objectives } : {}) };
 }
-const onRange = Boolean(rangeMap);
-const PICKED = missionOrDefault(params.get('mission') ?? readStoredMission());
+const ASKED = params.get('mission') ?? readStoredMission();
+// Old links to the elevation test map: it's part of the sniper range now.
+const PICKED = missionOrDefault(ASKED === 'elevation' ? 'sniper-range' : ASKED);
+/** A practice range: Respawn, falling or another loadout starts it afresh, without echoes. */
+const onRange = Boolean(rangeMap ?? PICKED.range);
 /**
  * You deploy your own loadouts, unless the map brings a roster (a campaign's, basic
  * training's). Scripted dev lives keep the plain built-in roles they were written for.
@@ -498,18 +503,20 @@ settings.register(gameSettingDefs());
 settings.register(inputSettingDefs());
 settings.register(tuningSettingDefs(DEFAULT_TUNING));
 const display = bindDisplaySettings(settings);
+/** The numbers under the player's own F2 settings: a campaign's difficulty, a course's. */
+function baseTuning() {
+  if (campaignBattle)
+    return withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning);
+  return PICKED.training ? withTuning(DEFAULT_TUNING, TRAINING_TUNING) : DEFAULT_TUNING;
+}
 /**
  * The tuning a battle runs with. Enemy squads are on, except for dev autoplay
  * stories (scripted lives can't fight them): add `&enemies=1` to keep them, `&enemies=0` to
  * turn them off anywhere.
  */
 function gameTuning() {
-  // A campaign battle runs on its difficulty; F2 settings still win.
-  const base = campaignBattle
-    ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
-    : DEFAULT_TUNING;
   const t = {
-    ...withStats(effectiveTuning(settings, base), readWeaponStats()),
+    ...withStats(effectiveTuning(settings, baseTuning()), readWeaponStats()),
     autopilot: readAutopilotTuning(),
   };
   const flag = params.get('enemies');
@@ -747,14 +754,23 @@ function makeControls(
     return { x: p.x, y: p.y };
   };
   let auto: InputSource | null = null;
-  const base: InputSource = sc.touch
+  const watch = new AimWatch({
+    map,
+    tuning,
+    inSight: (id) => (game.scene.getScene('battle') as BattleScene).enemyInSight(id) !== false,
+  });
+  const device: InputSource = sc.touch
     ? new TouchInput(touchControls, {
         tuning,
         toWorld,
+        autoStance: () => settings.getBool(INPUT_SETTING_IDS.autoStance),
         twin,
         autoTarget: () => auto?.aimTarget?.() ?? null,
+        watch,
       })
     : new KeyboardMouseInput(scene);
+  // The aim holds on to enemies a little. Not in the HQ: nobody to shoot.
+  const base = opts.autoAim === false ? device : new GripAimInput(device, watch);
   // The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).
   const source = opts.autoAim === false ? base : autoAimed(base, map, tuning, liveId);
   if (source !== base) auto = source;
@@ -1193,20 +1209,20 @@ async function startGame(): Promise<void> {
         })
       : null;
   const tuningForMission = () =>
-    onRange
+    rangeMap
       ? withTuning(gameTuning(), {
           ai: { enabled: false },
           economy: { enabled: false },
           vision: { enabled: false }, // no fog of war at home
         })
-      : shared
-        ? {
-            ...(campaignBattle
-              ? withTuning(DEFAULT_TUNING, DIFFICULTY[campaignBattle.difficulty].tuning)
-              : DEFAULT_TUNING),
-            autopilot: readAutopilotTuning(),
-          }
-        : gameTuning();
+      : PICKED.range
+        ? withTuning(gameTuning(), { economy: { enabled: false } }) // every class is free
+        : shared
+          ? {
+              ...baseTuning(),
+              autopilot: readAutopilotTuning(),
+            }
+          : gameTuning();
   const resolver = makeResolver(shared);
   const party = shared
     ? new BattleParty(partyRoom(), scope, MISSION, tuningForMission(), resolver)
@@ -1271,16 +1287,18 @@ async function startGame(): Promise<void> {
   const backTo: { label: string; run(): void } | null =
     training && params.get('from') === 'sarge'
       ? { label: str('sarge.back'), run: openSargeEditor }
-      : fromHub && !previewEditor
-        ? { label: str('hq.exit'), run: () => openHub() }
-        : previewEditor
-          ? { label: str('editor.backToEditor'), run: openEditor }
-          : worldPlaytest
-            ? {
-                label: str(campaignBattle ? 'campaign.back' : 'world.back'),
-                run: campaignBattle ? returnToCampaign : () => openWorld(worldPlaytest.seed),
-              }
-            : null;
+      : PICKED.range
+        ? { label: str('hub.back'), run: openHub }
+        : fromHub && !previewEditor
+          ? { label: str('hq.exit'), run: () => openHub() }
+          : previewEditor
+            ? { label: str('editor.backToEditor'), run: openEditor }
+            : worldPlaytest
+              ? {
+                  label: str(campaignBattle ? 'campaign.back' : 'world.back'),
+                  run: campaignBattle ? returnToCampaign : () => openWorld(worldPlaytest.seed),
+                }
+              : null;
 
   if (backTo && (scenarioMap || onRange || (fromHub && training))) {
     // The layout has no win condition, so the exit must be available during play.
@@ -1299,7 +1317,7 @@ async function startGame(): Promise<void> {
     button.onclick = backTo.run;
     hud.root.append(button);
     if (onRange) {
-      hud.quiet = true;
+      hud.quiet = Boolean(rangeMap);
       // Top left, under the soldier's name, like the walk-around areas' EXIT.
       Object.assign(button.style, { top: '72px', left: '12px', transform: 'none' });
       // Back to the spawn screen: another class, another range.
@@ -1307,6 +1325,26 @@ async function startGame(): Promise<void> {
       Object.assign(respawnButton.style, { top: '124px', left: '12px', transform: 'none' });
       respawnButton.onclick = () => void controller.newMission({ deploy: false });
       hud.root.append(respawnButton);
+      if (PICKED.range) {
+        const kitButton = el('button', 'scenario-back', str('hub.btn.loadouts'));
+        Object.assign(kitButton.style, { top: '176px', left: '12px', transform: 'none' });
+        kitButton.onclick = () => {
+          void controller.newMission({ deploy: false });
+          let changed = false;
+          openLoadouts(uiRoot, {
+            set: readLoadouts(),
+            settings,
+            tuning: gameTuning(),
+            onChange: (set) => {
+              writeLoadouts(set);
+              changed = true;
+            },
+            // The battle takes its classes as the page loads, and nothing here is saved.
+            onClose: () => changed && window.location.reload(),
+          });
+        };
+        hud.root.append(kitButton);
+      }
     }
   } else if (backTo) panel.addAction(backTo);
   pauseUi.addAction({ ...(backTo ?? { label: str('hub.back'), run: openHub }), leaves: true });

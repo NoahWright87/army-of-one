@@ -101,7 +101,7 @@ describe('squad tactics (prototype)', () => {
         { preset: 'normal', units: { rifleman: 4 }, tactics: false },
         { terrain: 'indoors' },
       );
-    const { left, right } = runArenaBatch(cfg(), 16, 1);
+    const { left, right } = runArenaBatch(cfg(), 40, 1); // 16 is too few: they win about 70 %
     expect(left).toBeGreaterThan(right);
   }, 120_000);
 });

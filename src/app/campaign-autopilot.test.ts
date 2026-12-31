@@ -396,7 +396,7 @@ it('gives live Autopilots a shared allied tactics field', () => {
     world.state.soldiers.find((s) => s.id === second)!,
     goal,
   );
-  stepField(world, []);
+  stepField(world);
   expect(fieldOf(world, 'player')).not.toBeNull();
 });
 
@@ -428,7 +428,7 @@ it('uses the configured campaign formation pace for a new battle', async () => {
 });
 
 /** The autopilot on an open field with money to spare and guards ahead. */
-async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute', guards = true) {
+async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute', guards = 700) {
   const map = arena({
     roles: roles as never,
     spawnPoints: [
@@ -446,7 +446,7 @@ async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute'
           {
             id: 'g',
             order: { kind: 'guard' },
-            members: [460, 500, 540].map((y) => ({ position: { x: 700, y }, facing: Math.PI })),
+            members: [460, 500, 540].map((y) => ({ position: { x: guards, y }, facing: Math.PI })),
           },
         ]
       : [],
@@ -513,7 +513,9 @@ describe('the whole roster', () => {
       ...startLoadout(gear === 'sandbags' ? 'engineer' : 'infantry'),
       gear: [gear],
     });
-    const { h, bot } = await pilotGame([role], 'road', gear !== 'sandbags');
+    // A Molotov doesn't go far: start near enough to need one.
+    const guards = { sandbags: 0, frag: 700, molotov: 480 }[gear];
+    const { h, bot } = await pilotGame([role], 'road', guards);
     let used = 0;
     // The first ones may hold back and wait for company.
     for (let life = 0; life < 10 && !used; life++) {

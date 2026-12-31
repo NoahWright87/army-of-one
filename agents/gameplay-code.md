@@ -18,6 +18,18 @@ an exception for one unit.
 **A new weapon** needs a row in `armor.pierce` and `loadout.weaponSpeed`, and the weapon lab's
 `OTHER_WEAPONS` if it isn't a gun.
 
+**Height is one question to ask, not rects to check.** `src/sim/world/elevation.ts` knows how high a place
+is (painted heights, hills, towers); `terrainClear` says whether land hides two people from each other.
+Sight, bullets, blasts and auto-aim all ask it. A painted step down or up of one is climbed (not in heavy
+armor, not by vehicle), more is a wall.
+
+**Headshots are the head you see.** Any gun, both sides. Where head and body are is measured on the 3D model
+(`src/sim/entities/head.ts`), so after changing a pose or helmet run `npm run bake:soldiers -- --points`.
+A sniper's shot in line with a foe skips partial cover, for players and echoes only: from enemies, no cover
+would save you.
+
+**Sounds travel.** A test that makes a noise must run some ticks before anyone hears it.
+
 **Player and AI inputs differ.** The player chooses stance, weapon and reload. The AI and scripted tests
 are on automatic. Old scripted tests use `CLASSIC_TUNING`, which has no enemies.
 

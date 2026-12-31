@@ -62,6 +62,7 @@ describe('blocks and scenarios share one document', () => {
     m.placeKind = 'spawn';
     m.place(1.5, 3.5);
     m.addItem({ kind: 'raised', rect: [3, 0, 2, 2] });
+    m.addItem({ kind: 'hill', rect: [0, 0, 3, 2] });
     m.addItem({ kind: 'prop', rect: [5, 3, 1, 1], image: 'hub_banner' });
     m.addItem({ kind: 'ladder', rect: [3, 2, 1, 1], bottom: [0.5, 0.9], top: [0.5, 0.1] });
     m.placeKind = 'turret';
@@ -76,6 +77,7 @@ describe('blocks and scenarios share one document', () => {
     expect([map.width, map.height]).toEqual([7 * cs, 5 * cs]);
     expect(map.spawnPoints[0]!.position).toEqual({ x: 1.5 * cs, y: 3.5 * cs });
     expect(map.raisedGround).toEqual([{ x: 3 * cs, y: 0, w: 2 * cs, h: 2 * cs }]);
+    expect(map.hills).toEqual([{ rect: { x: 0, y: 0, w: 3 * cs, h: 2 * cs } }]);
     expect(map.scenery).toHaveLength(1);
     expect(map.ladders).toHaveLength(1);
     // No budget: a priority-1 turret spawns anyway.

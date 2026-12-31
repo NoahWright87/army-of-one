@@ -60,6 +60,8 @@ export type SimEvent =
       by?: string;
       /** Armor stopped most of the hit (a ricochet). */
       armored?: true;
+      /** A headshot: extra damage. */
+      critical?: true;
       /** Burning: no blood, no thud. */
       burn?: true;
       /** Infantry impact at the time it happened, independent of later tape samples. */

@@ -1,3 +1,4 @@
+import type { TravellingSound } from './ai/senses';
 import type { HeatMaps } from './ai/field';
 import type { RocketEntity } from './entities/rocket';
 import type { BulletEntity } from './combat/shots';
@@ -62,6 +63,8 @@ export interface WorldState {
   /** Bullets in flight, in firing order (ids rise). Optional. */
   bullets?: BulletEntity[];
   smoke?: SmokeCloud[];
+  /** Noises still on their way to those who will hear them. Optional. */
+  sounds?: TravellingSound[];
   /** Gunboats that have come, in the order they did. Optional for older snapshots. */
   boats?: BoatState[];
   /** Alarm flares fired, in order, burnt out ones too. Optional for older snapshots. */

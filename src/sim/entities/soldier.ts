@@ -1,9 +1,10 @@
+import { climbSpeed } from '../world/elevation';
 import type { DeckSpot } from './boat';
 import { footingOf, terrainSpeed } from '../world/ground';
 import { WEATHER_TUNING, type Tuning, type VehicleDrive } from '../../content/tuning';
 import { DT, type Tick } from '../core/time';
 import { clampLength, type Vec2 } from '../core/vec';
-import { moveCircle } from '../world/collision';
+import { alsoSolid, moveCircle } from '../world/collision';
 import {
   rectContains,
   type ConcealmentArea,
@@ -19,6 +20,8 @@ import { parseKit, parseRig, vehicleOf } from '../../content/loadouts';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
+import { canClimb, ledgesNear, startLedge, stepLedge, type LedgeClimb } from '../world/ledge';
+import { cliffsOf } from '../world/height-map';
 import { climbLadder, raisedEdges, type LadderClimb } from '../world/ladder';
 
 export type SoldierId = string;
@@ -157,12 +160,17 @@ export interface SoldierState {
   moveFrac: number;
   /** Sprinting this tick: no firing or throwing. */
   sprinting?: boolean;
+  /** His pose, for where his head is (`head.ts`): 0 standing (absent) to 1 lying down. */
+  down?: number;
+  /** Running flat out, leaning forward. */
+  leaning?: true;
   /** Actual shots, throws and launches reveal both controlled soldiers and echoes. */
   lastFiredTick?: Tick;
   /** The last of those with a muzzle flash (a silencer has none): what gives you away. */
   lastFlashTick?: Tick;
   trenchClimb?: TrenchClimb;
   ladderClimb?: LadderClimb;
+  ledgeClimb?: LedgeClimb;
   /** Left the map alive (`alive` is false too): it isn't shown any more. */
   gone?: true;
   /** On a gunboat: it goes where the boat goes, alive or dead. */
@@ -190,6 +198,8 @@ export interface SoldierState {
   deathCause: string | null;
   /** Presentation only: direction away from the lethal damage source. */
   deathDirection?: number;
+  /** Killed by a headshot: the helmet goes flying. */
+  deathCritical?: true;
   /** Visual state of infantry remains scattered by an explosion. */
   blastRemains?: {
     tick: Tick;
@@ -382,9 +392,13 @@ function roleStat(t: Tuning, roleId: RoleId | undefined): { hp: number; speed: n
 /** How far this soldier sees, × the usual range: its role's eyes, or its binoculars. */
 export function sightShare(t: Tuning, roleId: RoleId | undefined): number {
   const own = roleDef(roleId).ai.sight ?? 1;
-  return parseKit(roleId)?.gear.includes('binoculars')
+  const kit = parseKit(roleId);
+  if (!kit) return own;
+  // And its class's: Recon sees further, whatever it carries.
+  const eyes = kit.gear.includes('binoculars')
     ? Math.max(own, t.loadout.gear.binoculars.sight)
     : own;
+  return eyes * t.loadout.classes[kit.classId].sight;
 }
 
 /** Static geometry that blocks soldier movement. */
@@ -404,10 +418,26 @@ export function movementSolids(map: MapDef, vehicle = false): Rect[] {
   return [
     ...map.walls,
     ...(map.raisedGround ?? []).flatMap(raisedEdges),
+    ...cliffsOf(map.heights).walls,
+    ...(vehicle ? cliffsOf(map.heights).ledges : []),
     ...(map.ice && !vehicle ? shelteredWater(map) : map.water),
     ...(map.bounds ?? []),
     ...(map.cover ?? []).map((c) => c.rect),
   ];
+}
+
+/** What stops a vehicle: what stops soldiers (`solids`), and frozen water and climbable cliffs. */
+export function vehicleSolidsOf(map: MapDef, solids: readonly Rect[]): readonly Rect[] {
+  return alsoSolid(alsoSolid(solids, map.ice ? map.water : []), cliffsOf(map.heights).ledges);
+}
+
+/**
+ * How fast someone went this tick, × a walk on level ground. In steps, so that a life played live
+ * and its recording (whose positions are rounded) agree.
+ */
+export function moveFraction(moved: number, walk: number, tuning: Tuning): number {
+  if (walk <= 0) return 0;
+  return Math.round(Math.min(tuning.soldier.sprintMultiplier, moved / walk) * 32) / 32;
 }
 
 /** Applies one tick of movement + facing from input. Mutates `s`. */
@@ -430,13 +460,17 @@ export function stepSoldierMovement(
       ? snowDepth(map, tick)
       : 0;
   const drive = driveOf(tuning, s.roleId);
-  const speedScale =
+  let speedScale =
     terrainSpeed(map, s, footingOf(s.roleId)) * (1 - depth * WEATHER_TUNING.snowMaxSlowdown);
   if (drive) {
+    const back = (s.drive?.speed ?? 0) < 0 ? -1 : 1;
+    const way = { x: Math.cos(s.facing) * back, y: Math.sin(s.facing) * back };
+    speedScale *= climbSpeed(map, tuning.elevation, s, way);
     stepVehicleMovement(s, input, solids, tuning, drive, speedScale);
     return;
   }
   const dir = clampLength(input.move, 1);
+  speedScale *= climbSpeed(map, tuning.elevation, s, dir);
   const walk = soldierSpeed(tuning, s.roleId) * DT;
   // A Shotgunner's trigger ends its sprint, so it fires this tick.
   const triggerStops =
@@ -453,25 +487,30 @@ export function stepSoldierMovement(
     delta.x = (s.iceStep?.x ?? 0) * (1 - grip) + delta.x * grip;
     delta.y = (s.iceStep?.y ?? 0) * (1 - grip) + delta.y * grip;
   }
-  const wasClimbing = !!(s.trenchClimb || s.ladderClimb);
+  const wasClimbing = !!(s.trenchClimb || s.ladderClimb || s.ledgeClimb);
+  const radius = tuning.soldier.wallRadius;
+  const ledges = map?.heights && !s.ladderClimb ? ledgesNear(map, s, radius + step + 2) : [];
+  if (map && ledges.length && !s.ledgeClimb && canClimb(s.roleId))
+    startLedge(s, dir, radius, ledges, solids, map, tuning);
+  const onLedge = stepLedge(s, dir, DT);
+  if (onLedge) delete s.trenchClimb;
+  const around = alsoSolid(solids, ledges);
   const ladderPosition =
-    ladders?.length && climbLadder(s, dir, walk, solids, tuning, ladders, !s.ai);
+    !onLedge && ladders?.length && climbLadder(s, dir, walk, around, tuning, ladders, !s.ai);
   if (ladderPosition) delete s.trenchClimb;
   const next =
+    onLedge ||
     ladderPosition ||
     (areas?.length
-      ? moveInConcealment(s, dir, delta, walk, solids, tuning, areas)
-      : moveCircle(s, delta, tuning.soldier.wallRadius, solids));
+      ? moveInConcealment(s, dir, delta, walk, around, tuning, areas)
+      : moveCircle(s, delta, radius, around));
   // Relative to a walk: a sprint is above 1 (more spread, harder to hit).
   const moved = Math.hypot(next.x - s.x, next.y - s.y);
   if (!ladderPosition && onIce(next)) s.iceStep = { x: next.x - s.x, y: next.y - s.y };
   else if (s.iceStep) delete s.iceStep;
-  s.moveFrac = ladderPosition
-    ? 0
-    : walk > 0
-      ? Math.min(tuning.soldier.sprintMultiplier, moved / walk)
-      : 0;
-  s.sprinting = sprinting && moved > 0 && !wasClimbing && !s.trenchClimb && !s.ladderClimb;
+  s.moveFrac = ladderPosition ? 0 : moveFraction(moved, walk, tuning);
+  s.sprinting =
+    sprinting && moved > 0 && !wasClimbing && !onLedge && !s.trenchClimb && !s.ladderClimb;
   s.x = next.x;
   s.y = next.y;
   s.facing = input.aim;

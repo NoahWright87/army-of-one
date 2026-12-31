@@ -27,7 +27,7 @@ const wall = { x: 0, y: 420, w: 1000, h: 40 };
 function setup(): { w: World; red: () => World['state']['soldiers'][number] } {
   const w = world(arena({ walls: [wall], squads: [squad] }), T);
   soldierAt(w, { x: 500, y: 200 });
-  stepField(w, []);
+  stepField(w);
   const red = () => w.state.soldiers.find((s) => s.ai)!;
   return { w, red };
 }
@@ -105,7 +105,7 @@ describe('heat map behaviour', () => {
       ai: { tactics: { enabled: true, field: { investigate: false } } },
     });
     soldierAt(w, { x: 500, y: 200 });
-    stepField(w, []);
+    stepField(w);
     const red = w.state.soldiers.find((s) => s.ai)!;
     const there = { x: 800, y: 760 };
     for (let i = 0; i < 120; i++) {

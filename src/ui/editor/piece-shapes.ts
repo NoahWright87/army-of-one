@@ -29,6 +29,7 @@ export function pieceShape(kind: ItemKind): PieceShape {
     case 'station':
       return 'stamp';
     case 'raised':
+    case 'hill':
     case 'roof':
     case 'water':
     case 'mist':

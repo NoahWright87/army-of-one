@@ -18,7 +18,7 @@ import { aimWithinVehicleArc, isVehicleRole } from '../../sim/entities/soldier';
  * - Sticky: keep the current target while it's still a valid candidate, unless a turret starts
  *   winding up on you.
  */
-import type { Tuning } from '../../content/tuning';
+import { DEFAULT_TUNING, type Tuning } from '../../content/tuning';
 import { concealmentAimError, sideVisibility, viewScouts } from '../../sim/world/concealment';
 import { roleDef } from '../../content/roles';
 import { hash01 } from '../../sim/core/hash';
@@ -27,6 +27,8 @@ import { leadPoint, type Vec2 } from '../../sim/core/vec';
 export { leadPoint };
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierView, WorldView } from '../../sim/view';
+import { terrainClear } from '../../sim/world/elevation';
+import { bodyOf, headOf } from '../../sim/entities/head';
 import { rayRect } from '../../sim/world/collision';
 import type { MapDef, Rect } from '../../sim/world/map';
 import { fireScape } from '../../sim/world/fire-view';
@@ -62,14 +64,23 @@ export function autoAimRange(
   }
 }
 
-/** Bullets lose damage in proportion to speed. Integrating the exponential drag gives
- * the extra distance travelled by the time the bullet reaches the desired power. */
 export function autoAimRetainRange(tuning: Tuning, range: number, gun: SoldierView['gun']): number {
+  return rangeAtPower(tuning, range, gun, tuning.aimAssist.retainDamageShare);
+}
+
+/** Bullets lose damage in proportion to speed. Integrating the exponential drag gives
+ * the extra distance travelled by the time the bullet is down to `share` of its power. */
+export function rangeAtPower(
+  tuning: Tuning,
+  range: number,
+  gun: SoldierView['gun'],
+  share: number,
+): number {
   if (!tuning.bullets.enabled || !gun || !(gun in tuning.bullets.drag)) return range;
   const kind = gun as keyof Tuning['bullets']['drag'];
   const drag = tuning.bullets.drag[kind];
   if (drag <= 0) return range;
-  const power = Math.max(tuning.aimAssist.retainDamageShare, tuning.bullets.minSpeedShare);
+  const power = Math.max(share, tuning.bullets.minSpeedShare);
   return Math.min(range * 6, range + (tuning.bullets.speed[kind] / drag) * (1 - power));
 }
 
@@ -141,6 +152,7 @@ export function rankTargets(
 ): Candidate[] {
   const blockers = solidBlockers(map, view);
   const out: Candidate[] = [];
+  const overHill = (a: Vec2, b: Vec2) => !terrainClear(map, DEFAULT_TUNING.elevation, a, b);
   // Our role's concealment piercing, and what our Scouts see.
   const meRole = view.soldiers.find((s) => s.id === me.id)?.roleId;
   const eye = { x: me.x, y: me.y, ...(meRole ? { roleId: meRole } : {}) };
@@ -165,6 +177,7 @@ export function rankTargets(
       },
     );
     if (sight <= 0 || d > reach * sight || !clearLine(me, t, blockers)) return;
+    if (overHill(me, t)) return;
     out.push({ id, x, y, tier, d });
   };
   for (const t of view.turrets) {
@@ -358,12 +371,17 @@ export class AutoAimInput implements InputSource {
         ? tuning.bullets.speed[me.gun as keyof typeof tuning.bullets.speed]
         : 0;
     const share = tuning.aimAssist.leadShare;
-    const aimAt =
+    let aimAt: Vec2 =
       projectile > 0 && isVehicle
         ? leadPoint(me, tgt, vel, projectile / 60)
         : !isVehicle && (projectile > 0 || bullet > 0) && share > 0
           ? leadPoint(me, tgt, { x: vel.x * share, y: vel.y * share }, (projectile || bullet) / 60)
           : { x: tgt.x, y: tgt.y };
+    // A sniper goes for the head; everyone else for the body.
+    if (sv) {
+      const spot = (me.gun === 'sniper' && headOf(tuning, sv)) || bodyOf(tuning, sv);
+      aimAt = { x: aimAt.x + spot.x - sv.x, y: aimAt.y + spot.y - sv.y };
+    }
     const err = autoAimError(
       this.opts.tuning,
       me.gun,

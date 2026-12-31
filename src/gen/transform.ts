@@ -92,6 +92,7 @@ export function orientBlock(block: BlockDef, o: Orientation): BlockDef {
     ...block,
     ground: turnRows(block.ground),
     ...(block.mist ? { mist: turnRows(block.mist) } : {}),
+    ...(block.heights ? { heights: turnRows(block.heights) } : {}),
     items,
   };
 }

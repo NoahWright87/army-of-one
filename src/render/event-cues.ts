@@ -45,7 +45,7 @@ export type Cue =
       rotation: number;
     }
   | { type: 'hitFlash'; targetId: string }
-  | { type: 'blood'; tick: number; x: number; y: number; angle: number }
+  | { type: 'blood'; tick: number; x: number; y: number; angle: number; size?: number }
   | { type: 'liveDamaged'; amount: number }
   | { type: 'windup'; turretId: string; targetId: string }
   | {
@@ -71,6 +71,9 @@ export interface CueContext {
     id: string,
   ): { x: number; y: number; roleId?: RoleId; visibility?: number } | undefined;
 }
+
+/** A headshot's burst of blood, × the usual. */
+const HEADSHOT_BLOOD = 2.2; // TUNE
 
 /** Shots passing within this distance of the live soldier count as incoming fire. */
 export const NEAR_MISS_DISTANCE = 40;
@@ -201,6 +204,16 @@ export function eventCues(events: readonly SimEvent[], ctx: CueContext): Cue[] {
             out.push({ type: 'impact', x: p.x, y: p.y, metal: true });
           sound('sfx_hit', p, 0.25);
           break;
+        }
+        // A headshot: a burst of blood, and a sound of its own if it's yours (or you).
+        if (e.critical) {
+          const p = ctx.positionOf(e.target);
+          const angle = e.wound?.angle ?? 0;
+          if (p && (p.visibility ?? 1) >= 0.5) {
+            out.push({ type: 'impact', x: p.x, y: p.y, metal: true });
+            out.push({ type: 'blood', tick: e.tick, x: p.x, y: p.y, angle, size: HEADSHOT_BLOOD });
+          }
+          if (e.by === ctx.liveId || e.target === ctx.liveId) sound('sfx_headshot', p, 1);
         }
         out.push({ type: 'hitFlash', targetId: e.target });
         const isLive = e.target === ctx.liveId;
