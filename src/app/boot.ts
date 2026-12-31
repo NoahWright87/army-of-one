@@ -50,6 +50,10 @@ async function boot(): Promise<void> {
       document.getElementById('ui-root') ?? document.body,
       campaignBattle ? new URL(location.href) : undefined,
     );
+  } else if (params.get('scene') === 'map') {
+    // The WW2 campaign's map: plain DOM, no Phaser.
+    const m = await loadModule(() => import('./war-map-main'));
+    await m.startWarMap(document.getElementById('ui-root') ?? document.body);
   } else if (params.get('scene') === 'world') {
     // World map generator viewer: plain DOM, no Phaser.
     const m = await loadModule(() => import('./world-main'));

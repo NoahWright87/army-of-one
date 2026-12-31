@@ -31,4 +31,7 @@ photo needs an entry in `src/content/credits.ts` and a look for [symbols](no-naz
 
 **The HQ** is one base of several maps, edge to edge. A road leaving one must meet the next one's.
 
-**The campaign** is carved out of one big board, so a level's way out is the next one's way in.
+**The WW2 campaign** is a list of pins (`src/content/campaigns.ts`). A mission no campaign lists shows up as a
+skirmish. Coastlines come from `tools/gen-coast.ts`.
+
+**The random campaign** is carved out of one big board, so a level's way out is the next one's way in.

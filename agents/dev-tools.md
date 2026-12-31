@@ -9,7 +9,8 @@ Everything is a link. Dev tools need a dev build or `?dev=1`.
 | `?mission=sniper-range&go=1` | long shots, hills and cliffs; every deployment starts afresh |
 | `…&new=1` / `&enemies=0` | start fresh / no enemies |
 | `?mission=gen-<seed>` | a random level |
-| `?scene=campaign`, `?scene=world&seed=N` | the campaign map, the map generator |
+| `?scene=map` | the WW2 campaign's map, and the skirmishes |
+| `?scene=campaign`, `?scene=world&seed=N` | the random campaign, the map generator |
 | `?scene=editor` | the map editor (`&open=boot-camp`) |
 | `?scene=arena` | AI against AI, or you |
 | `?scene=weapons` | every weapon, its numbers changed live |

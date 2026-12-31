@@ -205,6 +205,7 @@ import {
   createCampaign,
   campaignWorld,
   openCampaignMap,
+  openWarMapPage,
   readCampaign,
   writeCampaign,
 } from './campaign-storage';
@@ -380,6 +381,8 @@ const campaignBattle =
     : null;
 /** Started from the HQ: straight into the mission, and a way back. */
 const fromHub = params.get('go') === '1';
+/** Picked on the campaign map: that's where leaving and winning lead. */
+const fromMap = fromHub && params.get('from') === 'map';
 /** The painted camera projection in CSS pixels, including render scale. */
 function campaignProjection(): BattleProjection | null {
   const key = game.scene.isActive('replay') ? 'replay' : 'battle';
@@ -1289,16 +1292,18 @@ async function startGame(): Promise<void> {
       ? { label: str('sarge.back'), run: openSargeEditor }
       : PICKED.range
         ? { label: str('hub.back'), run: openHub }
-        : fromHub && !previewEditor
-          ? { label: str('hq.exit'), run: () => openHub() }
-          : previewEditor
-            ? { label: str('editor.backToEditor'), run: openEditor }
-            : worldPlaytest
-              ? {
-                  label: str(campaignBattle ? 'campaign.back' : 'world.back'),
-                  run: campaignBattle ? returnToCampaign : () => openWorld(worldPlaytest.seed),
-                }
-              : null;
+        : fromMap
+          ? { label: str('warmap.back'), run: openWarMapPage }
+          : fromHub && !previewEditor
+            ? { label: str('hq.exit'), run: () => openHub() }
+            : previewEditor
+              ? { label: str('editor.backToEditor'), run: openEditor }
+              : worldPlaytest
+                ? {
+                    label: str(campaignBattle ? 'campaign.back' : 'world.back'),
+                    run: campaignBattle ? returnToCampaign : () => openWorld(worldPlaytest.seed),
+                  }
+                : null;
 
   if (backTo && (scenarioMap || onRange || (fromHub && training))) {
     // The layout has no win condition, so the exit must be available during play.
@@ -1538,6 +1543,11 @@ async function startGame(): Promise<void> {
         showResults(extra, openHub, {
           title: str('bt.graduated'),
           playLabel: str('bt.toHq'),
+          onRepeat: onPlayAgain,
+        });
+      else if (fromMap)
+        showResults(extra, openWarMapPage, {
+          playLabel: str('warmap.back'),
           onRepeat: onPlayAgain,
         });
       else showResults(extra, onPlayAgain);

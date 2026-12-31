@@ -130,6 +130,28 @@ export function openCampaignMap(): void {
   pageWindow().location.assign(url.toString());
 }
 
+/** `?scene=map`: the WW2 campaign's map. */
+export function openWarMapPage(): void {
+  const url = freshUrl();
+  url.searchParams.set('scene', 'map');
+  pageWindow().location.assign(url.toString());
+}
+
+/** A mission picked on that map; leaving or winning it leads back there. */
+export function openMissionBattle(missionId: string, fresh: boolean): void {
+  try {
+    localStorage.setItem('army-of-one.mission', missionId);
+  } catch {
+    // just this visit
+  }
+  const url = freshUrl();
+  url.searchParams.set('mission', missionId);
+  url.searchParams.set('go', '1');
+  url.searchParams.set('from', 'map');
+  if (fresh) url.searchParams.set('new', '1');
+  pageWindow().location.assign(url.toString());
+}
+
 /**
  * Attacks a level: it becomes the active level with the settings it starts with now,
  * or, if it's already active, resumes it as it was started. Does nothing if it can't be.

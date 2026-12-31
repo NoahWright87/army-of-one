@@ -89,4 +89,11 @@ export const CREDITS: readonly Credit[] = [
     url: 'https://commons.wikimedia.org/wiki/File:The_British_Army_in_Normandy_1944_B7035.jpg',
     use: 'Pegasus Bridge briefing: horsa-glider.webp',
   },
+  {
+    work: 'Natural Earth, 1:10m land',
+    by: 'Natural Earth',
+    license: 'Public domain',
+    url: 'https://www.naturalearthdata.com',
+    use: 'The coastline of the WW2 campaign map: coasts/normandy.json',
+  },
 ];

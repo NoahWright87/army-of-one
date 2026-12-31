@@ -284,8 +284,7 @@ export function startHub(deps: HubDeps): void {
             ? []
             : [
                 ...saved.slice(0, 1).map((m) => ({
-                  // "Mission 3: Breach" doesn't fit after "Continue": just "Breach".
-                  label: str('hub.btn.continueMission', { mission: m.label.replace(/^.*: /, '') }),
+                  label: str('hub.btn.continueMission', { mission: m.label }),
                   run: () => pickSkirmish(m.id, m.label, false),
                 })),
                 ...MISSIONS.map((m) => ({
