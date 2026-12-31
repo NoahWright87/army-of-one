@@ -153,8 +153,13 @@ export class SoldierArt {
    * Null until it has loaded, or when these soldiers are switched off. `sidearm`: his own gun is
    * put away.
    */
-  figure(look: SoldierLook, colors: ArmyColors, sidearm = false): SoldierFigure | null {
-    if (!this.options?.on) return null;
+  figure(
+    look: SoldierLook,
+    colors: ArmyColors,
+    sidearm = false,
+    showInRoster = false,
+  ): SoldierFigure | null {
+    if (!this.options || (!this.options.on && !showInRoster)) return null;
     const gun = (sidearm && look.sidearm) || look.gun;
     const plain = lookKey(look, sidearm && look.sidearm !== null);
     return this.dressed(plain, colors, (key, paint) => {

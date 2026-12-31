@@ -5,7 +5,7 @@
  * touches the sim.
  */
 import Phaser from 'phaser';
-import type { ClassId } from '../contracts/mission';
+import type { ClassId, KitId } from '../contracts/mission';
 import { CLASSES, weaponDef, type LoadoutSet } from '../content/loadouts';
 import { str } from '../content/strings';
 import { cloneWorldText } from '../content/world-text';
@@ -24,6 +24,7 @@ export class HqLife {
   private speech: SpeechLayer | null = null;
   private readonly chatter = new Chatter();
   private readonly classOf: Map<string, ClassId>;
+  private readonly trooperKits = new Map<string, KitId>();
   private readonly labels = new Map<string, Phaser.GameObjects.Text>();
   private banner: Phaser.GameObjects.Text | null = null;
   private loadouts: LoadoutSet;
@@ -42,6 +43,10 @@ export class HqLife {
       troopers,
       CLASSES.map((c) => c.id),
     );
+  }
+
+  trooperKit(id: string): KitId | undefined {
+    return this.trooperKits.get(id);
   }
 
   create(scene: Phaser.Scene): void {
@@ -134,6 +139,7 @@ export class HqLife {
   private relabel(): void {
     for (const [id, cls] of this.classOf) {
       const l = this.loadouts[cls];
+      this.trooperKits.set(id, kitId(l));
       const name = str(CLASSES.find((c) => c.id === cls)!.nameKey);
       this.labels.get(id)?.setText(`${name}\n${str(weaponDef(l.weapon).nameKey)}`);
     }

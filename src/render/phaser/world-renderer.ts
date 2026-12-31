@@ -41,7 +41,7 @@ import {
   explosionDurationMs,
 } from '../../content/explosions';
 import { ICON_ROLES, roleIconDocument } from '../../content/role-icons';
-import type { BaseRoleId, RoleId, VehicleRoleId } from '../../contracts/mission';
+import type { BaseRoleId, KitId, RoleId, VehicleRoleId } from '../../contracts/mission';
 import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { strDynamic } from '../../content/strings';
@@ -72,7 +72,7 @@ import { DEPTH } from '../depth';
 import { ROOF_LOOK } from '../../content/fog';
 import { BLOCK_TUNING } from '../../content/tuning';
 import { PROPS, propImage, propPixels } from '../../content/props';
-import { isNpcKey, npcImage, npcWalk, NPC_WALK_FRAMES } from '../../content/npcs';
+import { isNpcKey, npcImage, npcWalk, NPC_WALK_FRAMES, NPC_WORLD_SCALE } from '../../content/npcs';
 import { NPC_LIFE } from '../../content/tuning';
 import { npcPose } from '../npc-pose';
 import { fireScape } from '../../sim/world/fire-view';
@@ -135,6 +135,7 @@ function ensureRoleIconTextures(scene: Phaser.Scene): void {
 export interface RendererOptions {
   /** tuning.soldier.spriteRadius (the largest of the three soldier sizes). */
   spriteRadius: number;
+  trooperKit?: (npcId: string) => KitId | undefined;
   /** Render-only: how close the live soldier must be to a lever to show the "[E]" prompt. */
   /** Roofs drawn this opaque (default 1). The dev arena sees through them to watch fights inside. */
   roofAlpha?: number;
@@ -701,7 +702,7 @@ export class WorldRenderer {
         def: n,
         img: scene.add
           .image(n.at.x, n.at.y, key, walk ? 0 : undefined)
-          .setScale(NPC_LIFE.size / fitPx(key))
+          .setScale(NPC_WORLD_SCALE)
           .setDepth(DEPTH.static - 0.5),
       });
     }
@@ -888,6 +889,12 @@ export class WorldRenderer {
         : undefined;
     this.drawMines(f.nowMs, mistViewer);
     this.drawObjectives();
+    const { soldierArt: art, soldierFps, soldierSize } = this.settings;
+    this.soldierArt.sync({
+      on: art === 'baked',
+      fps: Number(soldierFps),
+      size: Number(soldierSize),
+    });
     this.drawNpcs(f.nowMs);
     this.drawCapturePoints(f.nowMs);
     this.drawBoats(a);
@@ -1761,12 +1768,6 @@ export class WorldRenderer {
     const shadowDx = offset.x - origin.x;
     const shadowDy = offset.y - origin.y;
     const tick = f.scarTick ?? this.cur.tick;
-    const { soldierArt: art, soldierFps, soldierSize } = this.settings;
-    this.soldierArt.sync({
-      on: art === 'baked',
-      fps: Number(soldierFps),
-      size: Number(soldierSize),
-    });
     const painted = this.soldierArt.paintedReady;
     const drawnTick = this.prev.tick + (this.cur.tick - this.prev.tick) * a;
     const shownTick = f.scarTick ?? drawnTick;
@@ -2531,6 +2532,28 @@ export class WorldRenderer {
   private drawNpcs(nowMs: number): void {
     for (const { def, img } of this.npcSprites) {
       const p = npcPose(def, nowMs);
+      const kit = this.opts.trooperKit?.(def.id);
+      const look = kit && soldierLook(kit);
+      const figure = look && this.soldierArt.figure(look, classColors(classOf(kit)), false, true);
+      img.setVisible(!figure);
+      if (figure) {
+        const id = `npc:${def.id}`;
+        const depth = img.depth;
+        const stand = { move: 'stand', at: 0 } as const;
+        const put = (sprite: Img, atlas: SoldierFigure['legs'], layerDepth: number) =>
+          sprite
+            .setTexture(atlas.key, frameName(atlas, stand))
+            .setPosition(p.x, p.y)
+            .setRotation(p.facing)
+            .setScale(figure.scale)
+            .setAlpha(1)
+            .setFlipY(false)
+            .clearTint()
+            .setDepth(layerDepth);
+        put(this.soldiers.get(id), figure.legs, depth);
+        put(this.upperBodies.get(id), figure.arms, depth + 0.05);
+        continue;
+      }
       img.setPosition(p.x, p.y).setRotation(p.facing);
       const walk = def.to && npcWalk(def.npc);
       if (walk) {

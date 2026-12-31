@@ -246,7 +246,6 @@ const npcSprite = (key: string, represents: string, replacementBrief: string): I
   kind: 'image',
   file: `npcs/${key}.png`,
   size: { w: NPC_PIXELS, h: NPC_PIXELS },
-  fitPx: 39,
   represents,
   replacementBrief,
   status: 'final',

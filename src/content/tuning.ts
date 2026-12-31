@@ -3231,7 +3231,7 @@ export const NPC_LIFE = {
   walkSpeed: meters(1.3), // TUNE: per second
   shotEveryMs: 1100, // TUNE
   shotShowMs: 70, // TUNE: how long the tracer shows
-  size: meters(0.8), // TUNE: sprite width, including room for a held rifle
+  size: meters(0.8), // TUNE: label clearance and range-shooter tracer offset
 } as const;
 
 /** The HQ overview board. */

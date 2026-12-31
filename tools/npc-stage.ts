@@ -1,5 +1,5 @@
 import { ARMY_PRESETS, paintArmy, type ArmyColors } from '../src/content/army-colors';
-import { NPC_PIXELS, NPC_WALKS, NPC_WALK_FRAMES } from '../src/content/npcs';
+import { NPC_BAKE_PIXELS, NPC_PIXELS, NPC_WALKS, NPC_WALK_FRAMES } from '../src/content/npcs';
 import type { SoldierClipId } from '../src/content/soldier-clips';
 import type { ArmorId, HelmetId } from '../src/content/soldier-gear';
 import { SOLDIER_POSES, type SoldierLayer } from '../src/content/soldier-poses';
@@ -63,7 +63,7 @@ function renderOutfit(
   strip.width = NPC_PIXELS * count;
   strip.height = NPC_PIXELS;
   const cell = document.createElement('canvas');
-  cell.width = cell.height = 200;
+  cell.width = cell.height = NPC_BAKE_PIXELS;
   for (let i = 0; i < count; i++) {
     if (look.clip) {
       const phase = count === 1 ? 0.28 : i / count;
