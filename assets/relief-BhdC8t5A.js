@@ -1,0 +1,1 @@
+var e={pixel:2,lightPerStep:.24,darkPerStep:.42,slopeLight:.22,slopeDark:.2,slopeBlur:30,facePerStep:9,shadowPerStep:26,shadow:.42,rim:.55,rock:4865328,rockLit:0x9a8468};export{e as t};
