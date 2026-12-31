@@ -1,4 +1,5 @@
 /** Pure layout for painted cover; never changes the authored collision rectangle. */
+import { isBreakableProp, PROP_BREAKS, wreckImage } from '../content/prop-destruction';
 import { COVER_ART } from '../content/battlefield-art';
 import type { ImageKey } from '../content/assets';
 import { BLOCK_TUNING } from '../content/tuning';
@@ -17,11 +18,23 @@ export interface ArtLayout {
   tileScaleY?: number;
 }
 
+function visualProp(def: CoverDef) {
+  return def.prop ?? (def.material === 'drum' ? 'oil_drum' : undefined);
+}
+
+export function coverBreakStyle(def: CoverDef) {
+  const prop = visualProp(def);
+  return prop && isBreakableProp(prop) ? PROP_BREAKS[prop] : undefined;
+}
+
 export function coverArtLayout(def: CoverDef, destroyed: boolean): ArtLayout {
   const { x, y, w, h } = def.rect;
-  if (def.prop && !destroyed) {
-    const facing = def.facing ?? defaultFacing(def.prop, w, h);
-    return propArtLayout({ prop: def.prop, rect: def.rect, facing });
+  const prop = visualProp(def);
+  if (prop && (def.prop || destroyed) && (!destroyed || isBreakableProp(prop))) {
+    const facing = def.facing ?? defaultFacing(prop, w, h);
+    const layout = propArtLayout({ prop, rect: def.rect, facing });
+    if (destroyed && isBreakableProp(prop)) layout.key = wreckImage(prop);
+    return layout;
   }
   const spec = COVER_ART[def.material];
   const vertical = h > w;

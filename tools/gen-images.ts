@@ -252,6 +252,7 @@ type PlaceholderImageKey = Exclude<
   | `rubble_${string}`
   | `ui_${string}`
   | `prop_${string}`
+  | `wreck_${string}`
   | `npc_${string}`
 >;
 
@@ -383,13 +384,6 @@ export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> =
       r.paint(box(74 + i * 9, 190, 4.5, 18, 0), i % 2 ? '#23251f' : '#d9d9cf');
     r.paint(box(20, 190, 16, 3, 1), '#3d4130');
     return r.shape(box(268, 190, 12, 14, 8), '#9fc3cf', OUT, 2);
-  },
-  oil_drum: (r) => {
-    r.shape(circle(32, 32, 28), '#a8402c', OUT, 3);
-    r.paint(ring(32, 32, 23, 2.5), '#6d2418');
-    r.paint(circle(32, 32, 12), '#f0b429');
-    r.paint(circle(32, 34, 6), '#a8402c');
-    return r.paint(circle(46, 20, 3.5), '#2a1a14');
   },
   mine_scorch: (r) =>
     r.shade((x, y) => {
@@ -679,13 +673,6 @@ function signRecipes() {
     target_down: (r: Raster) => {
       r.shape(ellipse(32, 36, 26, 10, 0.2), '#a07444', OUT, 2.5);
       return r.paint(ellipse(32, 36, 12, 4, 0.2), hex('#c0392b', 0.7));
-    },
-    npc_sarge: (r: Raster) => {
-      r.paint(ellipse(34, 36, 22, 20), hex('#000000', 0.3));
-      r.shape(circle(32, 32, 16), '#556b2f', OUT, 3);
-      r.shape(circle(32, 32, 22), '#8b6b3d', OUT, 2.5);
-      r.paint(circle(32, 32, 10), '#6b5230');
-      return r.paint(box(32, 28, 3, 10, 1), '#3d2c18');
     },
     sign_map_table: (r: Raster) => {
       r.paint(box(130, 84, 124, 74, 6), hex('#000000', 0.3));

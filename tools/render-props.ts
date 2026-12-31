@@ -1,8 +1,9 @@
 import { creditList } from './asset-provenance';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 import { PNG } from 'pngjs';
+import { PROP_BREAK_SHEET } from '../src/content/prop-destruction';
 import { propImage, propPixels } from '../src/content/props';
 import { recipes } from './prop-recipes';
 import { renderImage } from './gen-images';
@@ -20,9 +21,20 @@ try {
     page.on('pageerror', console.error);
     await page.goto(server.resolvedUrls!.local[0] + 'tools/props.html');
     const data = await page.evaluate<Record<string, string>>('window.bake()');
+    mkdirSync('assets/props-damaged', { recursive: true });
+    mkdirSync('assets/npcs', { recursive: true });
     for (const [key, url] of Object.entries(data)) {
-      if (key.endsWith('-topple'))
+      if (key.endsWith('-topple') || key.endsWith('-ramp'))
         writeFileSync('docs/art/' + key + '.png', Buffer.from(url.split(',')[1]!, 'base64'));
+      if (key.startsWith('wreck_'))
+        writeFileSync(
+          'assets/props-damaged/' + key + '.png',
+          Buffer.from(url.split(',')[1]!, 'base64'),
+        );
+      if (key.startsWith('npc_'))
+        writeFileSync('assets/npcs/' + key + '.png', Buffer.from(url.split(',')[1]!, 'base64'));
+      if (key === PROP_BREAK_SHEET.key)
+        writeFileSync('assets/' + PROP_BREAK_SHEET.file, Buffer.from(url.split(',')[1]!, 'base64'));
     }
     const keys = Object.keys(recipes) as (keyof typeof recipes)[];
     writeFileSync('src/content/baked-props.json', JSON.stringify(keys, null, 2) + '\n');

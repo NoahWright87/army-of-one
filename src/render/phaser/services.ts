@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { ArrivalTicket, RoleId } from '../../contracts/mission';
+import type { ArrivalTicket, KitId, RoleId } from '../../contracts/mission';
 import type { RideView } from '../run-in';
 import type { Vec2 } from '../../sim/core/vec';
 import type { SoldierInput } from '../../sim/entities/soldier';
@@ -52,6 +52,7 @@ export interface BattleSession {
   partyMenu?: boolean;
   /** Extra things drawn over the world (the HQ's signs and labels). */
   overlay?: SessionOverlay;
+  trooperKit?: (npcId: string) => KitId | undefined;
   /** Painted instructions and signs: lit even where nobody looks. */
   beacons?: readonly Beacon[];
   /** While true the look-ahead holds still (an HQ sign is open: its buttons mustn't slide). */

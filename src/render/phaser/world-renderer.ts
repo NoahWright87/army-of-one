@@ -1,3 +1,4 @@
+import { BREAK_STYLES, PROP_BREAK_SHEET, type BreakStyle } from '../../content/prop-destruction';
 import type { BoatView } from '../../sim/entities/boat';
 import { flagCanvas } from '../../ui/flags/flag';
 import { vehicleOf } from '../../content/loadouts';
@@ -20,7 +21,7 @@ import {
 
 import { ProjectileTrails, projectileStyle } from '../projectile-trails';
 import { RUBBLE_IMAGES } from '../assets/startup-assets';
-import { coverArtLayout, propArtLayout } from '../cover-art';
+import { coverArtLayout, coverBreakStyle, propArtLayout } from '../cover-art';
 import { bridgeDeckOpacity, structureArtLayout } from '../structure-art';
 import { drawGround } from './terrain-ground';
 import { drawRelief } from './relief-layer';
@@ -41,7 +42,7 @@ import {
   explosionDurationMs,
 } from '../../content/explosions';
 import { ICON_ROLES, roleIconDocument } from '../../content/role-icons';
-import type { BaseRoleId, RoleId, VehicleRoleId } from '../../contracts/mission';
+import type { BaseRoleId, KitId, RoleId, VehicleRoleId } from '../../contracts/mission';
 import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { strDynamic } from '../../content/strings';
@@ -73,7 +74,7 @@ import { ROOF_LOOK } from '../../content/fog';
 import { BLOCK_TUNING } from '../../content/tuning';
 import { hearingShare } from '../../sim/ai/senses';
 import { PROPS, propImage, propPixels } from '../../content/props';
-import { isNpcKey, npcImage } from '../../content/npcs';
+import { isNpcKey, npcImage, npcWalk, NPC_WALK_FRAMES, NPC_WORLD_SCALE } from '../../content/npcs';
 import { NPC_LIFE } from '../../content/tuning';
 import { npcPose } from '../npc-pose';
 import { fireScape } from '../../sim/world/fire-view';
@@ -139,6 +140,7 @@ function ensureRoleIconTextures(scene: Phaser.Scene): void {
 export interface RendererOptions {
   /** tuning.soldier.spriteRadius (the largest of the three soldier sizes). */
   spriteRadius: number;
+  trooperKit?: (npcId: string) => KitId | undefined;
   /** Render-only: how close the live soldier must be to a lever to show the "[E]" prompt. */
   /** Roofs drawn this opaque (default 1). The dev arena sees through them to watch fights inside. */
   roofAlpha?: number;
@@ -175,6 +177,7 @@ interface Effect {
   grow: number;
   animated?: boolean;
   bloodTick?: number;
+  propBreak?: { tick: number; row: number };
   /** A muzzle flash: whose gun it stays on. */
   gunOf?: string;
 }
@@ -245,6 +248,10 @@ export class WorldRenderer {
   private readonly foliage: FoliageLayer;
   private readonly coverPieces = new Map<string, { sprite: Tile; shadow: Tile }>();
   private rubbleKey = '';
+  private readonly coverBreaks = new Map<
+    string,
+    { style: BreakStyle; span: number; rotation: number }
+  >();
   private grenadeGfx!: Phaser.GameObjects.Graphics;
   private readonly fire: FireLayer;
   private readonly smokeGfx: Phaser.GameObjects.Graphics;
@@ -715,12 +722,13 @@ export class WorldRenderer {
 
     // HQ NPCs: looks only, moved each frame by the clock (`npcPose`).
     for (const n of map.npcs ?? []) {
-      const key = isNpcKey(n.npc) ? npcImage(n.npc) : 'npc_guard';
+      const walk = n.to && npcWalk(n.npc);
+      const key = walk ? walk.key : isNpcKey(n.npc) ? npcImage(n.npc) : 'npc_guard';
       this.npcSprites.push({
         def: n,
         img: scene.add
-          .image(n.at.x, n.at.y, key)
-          .setDisplaySize(NPC_LIFE.size, NPC_LIFE.size)
+          .image(n.at.x, n.at.y, key, walk ? 0 : undefined)
+          .setScale(NPC_WORLD_SCALE)
           .setDepth(DEPTH.static - 0.5),
       });
     }
@@ -769,7 +777,7 @@ export class WorldRenderer {
   onStep(prev: WorldView, cur: WorldView, liveId: string | null, quiet = false): void {
     this.cur = cur;
     this.prev = prev;
-    if (quiet) this.clearBlood();
+    if (quiet) this.clearScrubEffects();
     this.groundScars.record(cur.events);
     this.fire.record(cur.events);
     this.projectileTrails.record(cur.tick, projectilePositions(cur));
@@ -791,8 +799,11 @@ export class WorldRenderer {
       if (c) this.pendingCues.push({ type: 'sound', key: 'sfx_capture', x: c.x, y: c.y, gain: 1 });
     }
     if (cur.events.length) {
-      for (const c of eventCues(cur.events, cueContextFromView(cur, liveId))) {
-        if (!quiet || c.type !== 'blood') this.pendingCues.push(c);
+      for (const c of eventCues(cur.events, {
+        ...cueContextFromView(cur, liveId),
+        coverBreak: (id) => this.coverBreaks.get(id),
+      })) {
+        if (!quiet || (c.type !== 'blood' && c.type !== 'propBreak')) this.pendingCues.push(c);
       }
     }
     if (!quiet && liveId) this.fog?.hear(prev, cur, liveId, this.hearing(liveId));
@@ -910,6 +921,12 @@ export class WorldRenderer {
         : undefined;
     this.drawMines(f.nowMs, mistViewer);
     this.drawObjectives();
+    const { soldierArt: art, soldierFps, soldierSize } = this.settings;
+    this.soldierArt.sync({
+      on: art === 'baked',
+      fps: Number(soldierFps),
+      size: Number(soldierSize),
+    });
     this.drawNpcs(f.nowMs);
     this.drawCapturePoints(f.nowMs);
     this.drawBoats(a);
@@ -957,6 +974,14 @@ export class WorldRenderer {
       .setAlpha(0.28)
       .setDepth(DEPTH.walls - 0.25);
     this.coverPieces.set(c.id, { sprite, shadow: contact });
+    const style = coverBreakStyle(c);
+    if (style) {
+      this.coverBreaks.set(c.id, {
+        style,
+        span: Math.min(260, Math.max(64, Math.hypot(l.width, l.height) * 1.45)),
+        rotation: l.rotation,
+      });
+    }
     if (c.material === 'tree') {
       // Leaves overhead, see-through so nobody is lost under them.
       const { w } = propPixels('tree_canopy');
@@ -1305,6 +1330,20 @@ export class WorldRenderer {
           });
           break;
         }
+        case 'propBreak': {
+          const { key, side, frames, ticksPerFrame } = PROP_BREAK_SHEET;
+          const age = tick - c.tick;
+          if (age < 0) {
+            this.pendingCues.push(c);
+            break;
+          }
+          if (age >= frames * ticksPerFrame || !this.scene.textures.exists(key)) break;
+          const row = BREAK_STYLES.indexOf(c.style);
+          const scale = c.span / side;
+          this.spawnEffect(key, c.x, c.y, nowMs, 0, scale, 0, c.rotation);
+          this.effects.at(-1)!.propBreak = { tick: c.tick, row };
+          break;
+        }
         case 'hitFlash':
           this.hitFlashUntil.set(c.targetId, nowMs + HIT_FLASH_MS);
           break;
@@ -1383,20 +1422,28 @@ export class WorldRenderer {
     if (effect.bloodTick !== undefined) this.activeBlood--;
   }
 
-  private clearBlood(): void {
-    if (this.activeBlood) {
-      for (let i = this.effects.length - 1; i >= 0; i--) {
-        if (this.effects[i]!.bloodTick !== undefined) this.retireEffect(i);
-      }
+  private clearScrubEffects(): void {
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+      const e = this.effects[i]!;
+      if (e.bloodTick !== undefined || e.propBreak) this.retireEffect(i);
     }
     for (let i = this.pendingCues.length - 1; i >= 0; i--) {
-      if (this.pendingCues[i]!.type === 'blood') this.pendingCues.splice(i, 1);
+      const type = this.pendingCues[i]!.type;
+      if (type === 'blood' || type === 'propBreak') this.pendingCues.splice(i, 1);
     }
   }
 
   private drawEffects(nowMs: number, tick: number): void {
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const e = this.effects[i]!;
+      if (e.propBreak) {
+        const { frames, ticksPerFrame } = PROP_BREAK_SHEET;
+        const age = tick - e.propBreak.tick;
+        const frame = Math.floor(age / ticksPerFrame);
+        if (frame < 0 || frame >= frames) this.retireEffect(i);
+        else e.obj.setFrame(e.propBreak.row * frames + frame);
+        continue;
+      }
       const t = (nowMs - e.startMs) / e.durationMs;
       // Native animations start on Sprite.preUpdate (one frame after a cue is flushed).
       // Let completion retire them so the last frame is never clipped by the wall-clock timer.
@@ -1753,12 +1800,6 @@ export class WorldRenderer {
     const shadowDx = offset.x - origin.x;
     const shadowDy = offset.y - origin.y;
     const tick = f.scarTick ?? this.cur.tick;
-    const { soldierArt: art, soldierFps, soldierSize } = this.settings;
-    this.soldierArt.sync({
-      on: art === 'baked',
-      fps: Number(soldierFps),
-      size: Number(soldierSize),
-    });
     const painted = this.soldierArt.paintedReady;
     const drawnTick = this.prev.tick + (this.cur.tick - this.prev.tick) * a;
     const shownTick = f.scarTick ?? drawnTick;
@@ -2530,7 +2571,34 @@ export class WorldRenderer {
   private drawNpcs(nowMs: number): void {
     for (const { def, img } of this.npcSprites) {
       const p = npcPose(def, nowMs);
-      img.setPosition(p.x, p.y).setRotation(0);
+      const kit = this.opts.trooperKit?.(def.id);
+      const look = kit && soldierLook(kit);
+      const figure = look && this.soldierArt.figure(look, classColors(classOf(kit)), false, true);
+      img.setVisible(!figure);
+      if (figure) {
+        const id = `npc:${def.id}`;
+        const depth = img.depth;
+        const stand = { move: 'stand', at: 0 } as const;
+        const put = (sprite: Img, atlas: SoldierFigure['legs'], layerDepth: number) =>
+          sprite
+            .setTexture(atlas.key, frameName(atlas, stand))
+            .setPosition(p.x, p.y)
+            .setRotation(p.facing)
+            .setScale(figure.scale)
+            .setAlpha(1)
+            .setFlipY(false)
+            .clearTint()
+            .setDepth(layerDepth);
+        put(this.soldiers.get(id), figure.legs, depth);
+        put(this.upperBodies.get(id), figure.arms, depth + 0.05);
+        continue;
+      }
+      img.setPosition(p.x, p.y).setRotation(p.facing);
+      const walk = def.to && npcWalk(def.npc);
+      if (walk) {
+        const frame = Math.floor((nowMs / walk.cycleMs) * NPC_WALK_FRAMES) % NPC_WALK_FRAMES;
+        if (Number(img.frame.name) !== frame) img.setFrame(frame);
+      }
       if (p.shot) {
         const g = this.overlayGfx;
         const r = NPC_LIFE.size / 2;
@@ -2542,11 +2610,6 @@ export class WorldRenderer {
           p.shot.y,
         );
       }
-      // Which way they face: a small nub on the rim (the placeholder's label stays upright).
-      const g = this.overlayGfx;
-      const r = NPC_LIFE.size / 2;
-      g.fillStyle(0x1b2733, 1);
-      g.fillCircle(p.x + Math.cos(p.facing) * r, p.y + Math.sin(p.facing) * r, 3.5);
     }
   }
 

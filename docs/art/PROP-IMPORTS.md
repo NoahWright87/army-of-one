@@ -21,8 +21,51 @@ The optional tint multiplies material color. Pitch in degrees exposes front deta
 | kenney_building-kit.zip | `2740ef5772fb5fb3d7aab881db22d129f6b68afe711b1a79e6d5e9e19cf3eec6` |
 | kenney_car-kit.zip | `fac7dacac5c7874348cf19729af3ef205f3d366493edaf0a827d93f4fdf3d0c4` |
 
+## HQ and battlefield props
+
+The additional single bed and chair models come from the same pinned CC0 KayKit Furniture Bits
+release listed in [the credits](CREDITS.md). The bunk stacks two bed meshes with Kenney posts,
+and the lab bench, training bars and sentry booth reuse parts from the existing packs.
+
+Editable, self-contained GLBs for the briefing board, pew, field radio, footlocker, gravestone
+and server rack are in `assets/models/codex-generated/`. Their parts are named and have separate
+transforms. Use the corresponding recipes to rebake them with the same overhead camera.
+
+## Normandy and Omaha
+
+Normandy's beach obstacles, tank wreck, gun objectives and oil drums are baked from original
+CC0 GLBs in `assets/models/codex-generated/`. The same asset pass supplies Omaha's shingle bank
+and wrecked landing craft. The recipes keep the map's authored footprints and facings.
+
+The [landing craft ramp strip](landing_craft-ramp.png) shows six angles at half scale from the
+same overhead camera. The original GLB keeps the bow ramp as a separately named hinge group.
+Omaha uses the still sprite with the ramp lowered.
+
 ## Motion study
 
-[Armchair](armchair-topple.png) and [sofa](sofa-topple.png) show six samples of the same forward fall, accelerating about the front ground edge. Each 144 px cell preserves the standing center. These strips stay in documentation. The cushions also demonstrate a material tint.
+[Armchair](armchair-topple.png), [sofa](sofa-topple.png) and [desk](desk-topple.png) show six samples of the same forward fall, accelerating about the front ground edge. Each cell preserves the standing center. The desk uses 168 px cells to fit its full sweep. These strips stay in documentation. The cushions also demonstrate a material tint.
 
 For future replayable falls, store prop ID, preset, direction and start tick, then sample the clamped tick offset and hold the last frame. Size the padded cell for the swept bounds. Use side hinges for gates and a center pivot plus a translation curve for tumbling crates. Broken parts and collapse need authored fracture groups and an explicit collision transition. No simulation or tape changes here.
+
+
+## Destruction sprites
+
+The prop converter also writes the wrecks in `assets/props-damaged/` and the five-row
+`assets/effects/prop_break.png` sheet. `src/content/prop-destruction.ts` assigns each supported
+prop to a burst. The converter poses the fitted original parts for wrecks, and renders the
+fragments, paper, sparks, smoke or water from the same overhead camera. The new toilet uses an
+editable CC0 original in `assets/models/codex-generated/` and is available in the Props tab.
+
+Each cover piece still has the HP and armor of its material. When existing damage destroys it,
+the renderer shows its wreck in place, clears the cover shadow and plays one pooled burst.
+Oil drums also play their existing explosion. Wrecks follow the recorded destroyed-cover set.
+Burst playback is sampled by battle tick, and quiet scrubbing shows the wreck state.
+
+Review `?scene=gallery&destruction=1` to see intact poses, every burst style, and the wrecks.
+
+## HQ NPCs
+
+The prop converter also bakes HQ NPCs and Sarge into `assets/npcs/` from the existing soldier
+mannequin, clothes, equipment and poses. The scientist uses a skinned lab coat over fatigues.
+Patrols and joggers have eight-frame loops, with a separate still for the editor. The HQ rotates
+the sprites to face their existing movement and firing directions.

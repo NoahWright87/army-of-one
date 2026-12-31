@@ -1,3 +1,5 @@
+import { SPRITE_PX_PER_METER } from './soldier-poses';
+import { UNITS_PER_METER } from './units';
 /**
  * Friendly soldiers who make the HQ feel lived in: a clerk at a desk, a jogger on the road,
  * a shooter at the range. Map pieces (editor Props tab), drawn by the renderer only: the sim never
@@ -84,3 +86,17 @@ export const isNpcKey = (k: unknown): k is NpcKey =>
 
 /** The asset manifest's key of an NPC's picture. */
 export const npcImage = <K extends NpcKey>(k: K): `npc_${K}` => `npc_${k}`;
+
+export const NPC_PIXELS = 64;
+export const NPC_BAKE_PIXELS = 200;
+export const NPC_WORLD_SCALE =
+  (NPC_BAKE_PIXELS / SPRITE_PX_PER_METER) * (UNITS_PER_METER / NPC_PIXELS);
+export const NPC_WALK_FRAMES = 8;
+export const NPC_WALKS = {
+  patrol: { key: 'npc_move_patrol', cycleMs: 960 },
+  jogger: { key: 'npc_move_jogger', cycleMs: 600 },
+} as const;
+
+export function npcWalk(key: string) {
+  return key === 'patrol' || key === 'jogger' ? NPC_WALKS[key] : undefined;
+}

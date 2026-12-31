@@ -1,3 +1,10 @@
+import {
+  BREAK_STYLES,
+  isBreakableProp,
+  PROP_BREAK_SHEET,
+  wreckImage,
+  type BreakableProp,
+} from './prop-destruction';
 /**
  * Asset manifest. Every image and sound the game uses has exactly one entry here.
  * Code refers to assets by KEY only; URLs are resolved in `src/render/assets/`.
@@ -16,7 +23,15 @@ import { IMPACT_SHEET, PROJECTILE_ART } from './combat-art';
 import { MINIATURE_ATLAS } from './miniature-atlas';
 import { BATTLEFIELD_FILES, type BattlefieldArtKey } from './battlefield-art';
 import { PROP_KEYS, PROPS, propImage, propPixels, type PropKey } from './props';
-import { NPC_KEYS, NPCS, npcImage, type NpcKey } from './npcs';
+import {
+  NPC_KEYS,
+  NPCS,
+  NPC_PIXELS,
+  NPC_WALKS,
+  NPC_WALK_FRAMES,
+  npcImage,
+  type NpcKey,
+} from './npcs';
 import { FINISHED_ART } from './finished-art';
 import { GEAR_ICONS, type GearIcon } from './gear-icons';
 
@@ -213,23 +228,44 @@ const propImages = Object.fromEntries(
   }),
 ) as { [K in PropKey as `prop_${K}`]: ImageAssetDef };
 
-/** HQ NPCs: a labelled circle each until the real soldiers are drawn. */
-export const NPC_PIXELS = 64;
+const wreckImages = Object.fromEntries(
+  PROP_KEYS.filter(isBreakableProp).map((key) => [
+    wreckImage(key),
+    {
+      kind: 'image',
+      file: `props-damaged/${wreckImage(key)}.png`,
+      size: propPixels(key),
+      represents: `Destroyed ${PROPS[key].label.toLowerCase()}`,
+      replacementBrief: 'Baked damaged variant with the intact sprite’s footprint and facing.',
+      status: 'final',
+    } satisfies ImageAssetDef,
+  ]),
+) as Record<`wreck_${BreakableProp}`, ImageAssetDef>;
+
+const npcSprite = (key: string, represents: string, replacementBrief: string): ImageAssetDef => ({
+  kind: 'image',
+  file: `npcs/${key}.png`,
+  size: { w: NPC_PIXELS, h: NPC_PIXELS },
+  represents,
+  replacementBrief,
+  status: 'final',
+});
+
 const npcImages = Object.fromEntries(
-  NPC_KEYS.map((k) => {
-    const n = NPCS[k];
-    return [
-      npcImage(k),
-      img(
-        npcImage(k),
-        NPC_PIXELS,
-        NPC_PIXELS,
-        `HQ NPC: ${n.label.toLowerCase()} (${n.does}).`,
-        `${TOPDOWN}, a friendly soldier seen from above, facing the right edge. ${n.brief}`,
-      ),
-    ];
-  }),
-) as { [K in NpcKey as `npc_${K}`]: ImageAssetDef & { status: 'placeholder' } };
+  NPC_KEYS.map((key) => [
+    npcImage(key),
+    npcSprite(npcImage(key), `HQ NPC: ${NPCS[key].label.toLowerCase()}.`, NPCS[key].brief),
+  ]),
+) as { [K in NpcKey as `npc_${K}`]: ImageAssetDef };
+
+function npcWalkSheet(move: keyof typeof NPC_WALKS): ImageAssetDef {
+  const base = npcSprite(NPC_WALKS[move].key, `HQ NPC: ${move} movement loop.`, NPCS[move].brief);
+  return {
+    ...base,
+    size: { w: NPC_PIXELS * NPC_WALK_FRAMES, h: NPC_PIXELS },
+    sheet: { frameWidth: NPC_PIXELS, frameHeight: NPC_PIXELS },
+  };
+}
 
 const gearIcons = Object.fromEntries(
   Object.entries(GEAR_ICONS).map(([id, what]): [string, ImageAssetDef & { status: 'final' }] => [
@@ -520,6 +556,19 @@ export const IMAGE_ASSETS = {
     'Bold green O ring, 32×32, readable at 16 px.',
   ),
   ...propImages,
+  ...wreckImages,
+  [PROP_BREAK_SHEET.key]: {
+    kind: 'image',
+    file: PROP_BREAK_SHEET.file,
+    size: {
+      w: PROP_BREAK_SHEET.side * PROP_BREAK_SHEET.frames,
+      h: PROP_BREAK_SHEET.side * BREAK_STYLES.length,
+    },
+    sheet: { frameWidth: PROP_BREAK_SHEET.side, frameHeight: PROP_BREAK_SHEET.side },
+    represents: 'Animated water, sparks, paper and fragments from damaged props.',
+    replacementBrief: 'Overhead transparent bursts, one row per break style.',
+    status: 'final',
+  } satisfies ImageAssetDef,
   ...npcImages,
   turret_base: battlefieldImage('turret_base'),
   turret_gun: battlefieldImage('turret_gun'),
@@ -531,13 +580,6 @@ export const IMAGE_ASSETS = {
     32,
     'A triggered landmine counting down its fuse.',
     `${TOPDOWN}. Same mine with a bright red glowing light, 32×32. Blinks in game.`,
-  ),
-  oil_drum: img(
-    'oil_drum',
-    64,
-    64,
-    'An oil drum: cover that explodes when it is shot up or burnt.',
-    `${TOPDOWN}. The lid of a red steel oil drum, rolled rim, bung hole, a flame hazard mark, 64×64.`,
   ),
   mine_scorch: img(
     'mine_scorch',
@@ -780,14 +822,13 @@ export const IMAGE_ASSETS = {
     'A practice target that has been shot down.',
     `${TOPDOWN}. The same wooden target knocked flat, splintered, 64×64, transparent background.`,
   ),
-  npc_sarge: img(
+  npc_sarge: npcSprite(
     'npc_sarge',
-    64,
-    64,
-    'The drill sergeant who yells at you through basic training (not part of the fight).',
-    `${TOPDOWN}. A burly drill sergeant seen from above: campaign hat (wide brim), olive ` +
-      'uniform, 64×64, transparent background, readable at 30 px.',
+    'Boot camp drill sergeant.',
+    'Overhead uniformed sergeant in a service beret.',
   ),
+  npc_move_patrol: npcWalkSheet('patrol'),
+  npc_move_jogger: npcWalkSheet('jogger'),
   // HQ signposts: things you walk up to in the hub.
   sign_map_table: img(
     'sign_map_table',

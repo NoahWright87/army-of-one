@@ -144,6 +144,7 @@ export class BattleScene extends Phaser.Scene {
     this.sounds = new SoundBank(this, display);
     this.worldRenderer = new WorldRenderer(this, this.world.map, this.view, display, this.sounds, {
       spriteRadius: this.world.tuning.soldier.spriteRadius,
+      trooperKit: (id) => this.session.trooperKit?.(id),
       // Not in the HQ: nothing there to hide.
       ...(this.session.noPause ? {} : { fog: this.world.tuning }),
       ...(this.session.beacons ? { beacons: this.session.beacons } : {}),

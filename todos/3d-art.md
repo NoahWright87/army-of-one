@@ -92,3 +92,11 @@ Cover, crates, fences, trees, bushes, rocks, flags, turrets, mines, levers, gate
 - [ ] Bake check: nothing fails if someone changes a pose and forgets `npm run bake:soldiers`. Store a
       hash of the inputs in `pack.json` and test it.
 - [ ] Split `world-renderer.ts` (issue #78): the soldier drawing is a good first piece.
+
+## Notes from implementation
+
+- Baked more HQ and battlefield props using pinned CC0 KayKit models, existing Kenney parts and
+  original editable GLBs in `assets/models/codex-generated/`.
+- Added a desk topple strip for review and a seeded offline bake for both explosion sheets.
+- Replaced Normandy’s remaining named props and oil drums, plus Omaha’s shingle bank and landing craft.
+- Added replay-aware wreck sprites and five destruction bursts for named cover and oil drums.

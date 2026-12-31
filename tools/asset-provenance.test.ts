@@ -1,17 +1,22 @@
+import { NPC_KEYS, NPC_PIXELS, NPC_WALKS, NPC_WALK_FRAMES, npcImage } from '../src/content/npcs';
 import { posix } from 'node:path';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { PNG } from 'pngjs';
-import { manifest, creditList } from './asset-provenance';
+import { manifest, creditList, originalPropsCreator } from './asset-provenance';
 import { recipes } from './prop-recipes';
 import { suppliers } from '../src/content/suppliers';
+import { COVER_ART } from '../src/content/battlefield-art';
 import { IMAGE_ASSETS } from '../src/content/assets';
 import { propImage, propPixels } from '../src/content/props';
+import { MISSION_NORMANDY } from '../src/content/maps/normandy';
 import baked from '../src/content/baked-props.json';
 it('tracks every source, dependency, license and active supplier', () => {
   expect(readFileSync('docs/art/CREDITS.md', 'utf8')).toBe(creditList());
   expect(new Set(manifest.map((m) => m.id)).size).toBe(manifest.length);
-  expect(new Set(manifest.map((m) => m.creator))).toEqual(new Set(Object.values(suppliers)));
+  expect(new Set(manifest.map((m) => m.creator))).toEqual(
+    new Set([...Object.values(suppliers), originalPropsCreator]),
+  );
   for (const m of manifest) {
     expect(readFileSync(m.evidence, 'utf8')).toMatch(/CC0/);
     expect(m.url).toMatch(/^https:\/\//);
@@ -57,3 +62,54 @@ it('records external buffers and textures beside each GLB', () => {
     }
   }
 });
+
+it('uses finished images for Normandy cover and objectives', () => {
+  const props = [
+    ...(MISSION_NORMANDY.cover ?? []),
+    ...(MISSION_NORMANDY.props ?? []),
+    ...(MISSION_NORMANDY.objectives ?? []),
+  ].flatMap(({ prop }) => (prop ? [prop] : []));
+  expect(props.length).toBeGreaterThan(0);
+  const images = new Set([
+    ...props.map(propImage),
+    ...(MISSION_NORMANDY.cover ?? []).map((item) => COVER_ART[item.material].key),
+  ]);
+  for (const key of images) {
+    expect(IMAGE_ASSETS[key].status, key).toBe('final');
+  }
+});
+
+it('ships mannequin artwork for every HQ role and a separate loop for moving NPCs', () => {
+  for (const key of [...NPC_KEYS.map(npcImage), 'npc_sarge' as const]) {
+    const asset = IMAGE_ASSETS[key];
+    const sprite = PNG.sync.read(readFileSync('assets/' + asset.file));
+    expect(asset.status).toBe('final');
+    expect([sprite.width, sprite.height]).toEqual([NPC_PIXELS, NPC_PIXELS]);
+    expect(
+      sprite.data.some((alpha, i) => i % 4 === 3 && alpha === 255),
+      key,
+    ).toBe(true);
+  }
+  for (const { key } of Object.values(NPC_WALKS)) {
+    const asset = IMAGE_ASSETS[key];
+    const sheet = PNG.sync.read(readFileSync('assets/' + asset.file));
+    expect([sheet.width, sheet.height]).toEqual([NPC_PIXELS * NPC_WALK_FRAMES, NPC_PIXELS]);
+    expect(asset.sheet).toEqual({ frameWidth: NPC_PIXELS, frameHeight: NPC_PIXELS });
+    const cells = Array.from({ length: NPC_WALK_FRAMES }, (_, i) => {
+      const cell = new PNG({ width: NPC_PIXELS, height: NPC_PIXELS });
+      PNG.bitblt(sheet, cell, NPC_PIXELS * i, 0, NPC_PIXELS, NPC_PIXELS, 0, 0);
+      expect(transparentNpcBorder(cell), key).toBe(true);
+      return cell.data.toString('base64');
+    });
+    expect(new Set(cells).size).toBe(NPC_WALK_FRAMES);
+  }
+});
+
+function transparentNpcBorder(image: PNG) {
+  const side = NPC_PIXELS;
+  for (let i = 0; i < side; i++) {
+    const points = [i, side * (side - 1) + i, i * side, i * side + side - 1];
+    if (points.some((offset) => image.data[offset * 4 + 3])) return false;
+  }
+  return true;
+}

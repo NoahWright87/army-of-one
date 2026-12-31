@@ -4,7 +4,7 @@
  * the course's signposts. Not part of the sim: nothing here is recorded.
  */
 import type Phaser from 'phaser';
-import { fitPx } from '../content/assets';
+import { NPC_WORLD_SCALE } from '../content/npcs';
 import { DRILL_SERGEANT_VOICE } from '../content/caption-voices';
 import { BT_CHEVRONS, BT_H, BT_SIGNS, BT_W } from '../content/maps/basic-training';
 import { str } from '../content/strings';
@@ -28,7 +28,6 @@ import { BT_PAINT, drawGroundPaint, type Paint } from './ground-paint';
 
 const SARGE = 'sarge';
 /** How big he's drawn, and how see-through. */
-const SARGE_SIZE = 36;
 const GHOST_ALPHA = 0.6; // TUNE
 const GHOST_TINT = 0xbfe3ff;
 /** Tagging along: he stays about here from you (behind-left), and only moves when you leave it. */
@@ -306,7 +305,7 @@ function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOv
       showPaint();
       body = scene.add
         .image(sarge.x, sarge.y, 'npc_sarge')
-        .setScale(SARGE_SIZE / fitPx('npc_sarge'))
+        .setScale(NPC_WORLD_SCALE)
         .setAlpha(GHOST_ALPHA)
         .setTint(GHOST_TINT)
         .setDepth(DEPTH.fog + 0.1);

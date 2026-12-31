@@ -638,6 +638,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
         };
       },
       holdLookAhead: () => signs?.anyOpen() ?? false,
+      trooperKit: (id) => life.trooperKit(id),
       overlay: {
         create: (scene: Phaser.Scene) => {
           const bed = truckRect(map);

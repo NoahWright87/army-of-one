@@ -14,10 +14,10 @@ Rows: round lobed fireburst; jagged radial blast/dust/debris; irregular clustere
 Each sequence progresses through ignition, expansion, peak fire, smoke/embers and dissipation.
 The large sheet has broader fire, heavier dust and more debris than the small sheet.
 
-Preparation used a fixed crop/scale for the whole grid, per-cell alpha feathering to isolate the
-original generated haze, and a progressively fainter smoke tail. No per-frame recentering or
-rescaling: the explosion grows within its frame. Every frame has two fully transparent border
-pixels to prevent texture bleed. The sheets contain no labels or grid lines.
+Regenerate both sheets with `node --import tsx tools/gen-explosions.ts`. The seeded offline bake
+layers expanding fire lobes, turbulent smoke and outward-moving spark streaks. Each row has its
+own palette, spread and particle density. Every frame keeps a two-pixel transparent gutter.
+The generator runs outside the game.
 
 `src/content/explosions.ts` is the data source for sizes, frame order, rates and animation names.
 The asset manifest declares sheet frame dimensions. Preload uses Phaser's native sprite-sheet
