@@ -10,12 +10,13 @@ import { HQ_DOCS, type HqDocId } from '../content/hq';
 import { HQ_AREAS, hqWalkTarget, type HqArea } from '../content/hq-areas';
 import { BLOCK_TUNING, HQ_WALK } from '../content/tuning';
 import { stationDef, type StationId } from '../content/hq-stations';
+import { WW2_CAMPAIGN } from '../content/campaigns';
 import { MISSIONS } from '../content/maps';
 import type { SignDef } from '../content/sign-styles';
 import { str, strDynamic, type StringKey } from '../content/strings';
 import type { Tuning } from '../content/tuning';
 import { cloneWorldText } from '../content/world-text';
-import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
+import { parseWorldMissionId } from '../gen/mission-id';
 import { scenarioContent } from '../gen/scenario';
 import { formatBattleTime } from '../sim/core/time';
 import type { SoldierView, WorldView } from '../sim/view';
@@ -32,15 +33,21 @@ import { parseBests } from '../ui/results/results-model';
 import { AreaDriver, truckRect } from './area';
 import { buildInfo, formatBuildTime, formatBuildUtc } from './build-info';
 import { pageWindow } from './campaign-frame';
-import { createCampaign, openCampaignMap, readCampaign, writeCampaign } from './campaign-storage';
+import {
+  createCampaign,
+  openCampaignMap,
+  missionBattleUrl,
+  openWarMapPage,
+  readCampaign,
+  writeCampaign,
+} from './campaign-storage';
+import { currentWarMap, rollRandom } from './war-map-main';
+import { openWarMap } from '../ui/warmap/war-map';
 import { coordinatePartyHq } from './multiplayer/hq';
-import { readMissionRuns, type MissionRun } from './mission-runs';
 import { multiplayerAvailable, partyRoom } from './multiplayer/room';
 import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
 import { HqLife } from './hq-life';
 import { editFlag } from '../ui/flags/editor';
-import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
-import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import { openLoadouts } from '../ui/loadout/loadout-screen';
 import { readLoadouts, writeLoadouts } from './loadout-storage';
 import { campaignLoadouts, loadoutsOpen, type CampaignState } from '../gen/campaign';
@@ -238,34 +245,14 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     life.seeOff(performance.now());
     driver.drive(then);
   };
-  /** The one table: missions or the campaign, a tab each. */
-  let tableTab: 'missions' | 'campaign' = readCampaign() ? 'campaign' : 'missions';
-
-  /** Missions with a run you could carry on with, the last one played first. */
-  let inProgress: MissionRun[] = [];
-  /** The one just picked that has a run: Continue or Start over? */
-  let asking: MissionRun | null = null;
-  const ask = (run: MissionRun | null) => {
-    asking = run;
-    signs?.rebuild();
-  };
-  void readMissionRuns(storage()).then((runs) => {
-    inProgress = runs;
-    signs?.rebuild();
-  });
-
-  const pickMission = (missionId: string, label: string, fresh = true) => {
-    asking = null;
+  const pickMission = (missionId: string, label: string) => {
     picked = {
       door: 'skirmish',
       label,
       go: () => {
-        try {
-          storage()?.setItem('army-of-one.mission', missionId);
-        } catch {
-          // just this visit
-        }
-        go({ mission: missionId, go: '1', ...(fresh ? { new: '1' } : {}) });
+        const url = missionBattleUrl(missionId);
+        url.searchParams.set('new', '1');
+        pageWindow().location.assign(url.href);
       },
     };
     party?.pick({ door: 'skirmish', mission: missionId, label });
@@ -275,7 +262,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
   const pickCampaign = (what: 'continue' | 'new') => {
     picked = {
       door: 'campaign',
-      label: str(what === 'new' ? 'hub.btn.new' : 'hub.btn.continue'),
+      label: str('campaign.title'),
       go: () => {
         if (what === 'new') createCampaign();
         openCampaignMap();
@@ -284,6 +271,29 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     party?.pick({ door: 'campaign', campaign: what });
     driver.openDoor();
     signs?.rebuild();
+  };
+
+  /**
+   * The WW2 campaign: the truck takes you to its map. In a room you pick the battle here instead,
+   * as the truck takes both of you straight to it.
+   */
+  const pickWarMap = () => {
+    if (!partyRoom().code) {
+      picked = { door: 'campaign', label: str(WW2_CAMPAIGN.nameKey), go: openWarMapPage };
+      driver.openDoor();
+      signs?.rebuild();
+      return;
+    }
+    const map = openWarMap(deps.uiRoot, {
+      campaign: WW2_CAMPAIGN,
+      model: currentWarMap([]),
+      onBack: () => map.close(),
+      onPlay: (m) => {
+        map.close();
+        pickMission(m.id, m.name);
+      },
+      rollRandom,
+    });
   };
 
   const party =
@@ -357,10 +367,6 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     };
   };
   const flagButton: SignButton = { label: str('flag.title'), run: editFlag };
-  const autopilotButton: SignButton = {
-    label: str('autopilot.tune.title'),
-    run: () => openAutopilotTuning(deps.uiRoot, readAutopilotTuning(), writeAutopilotTuning),
-  };
 
   /** The orders board: where the truck goes, and the room if there is one. */
   const bannerText = (): string => {
@@ -399,79 +405,13 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
       case 'missions': {
         const done = pickedText();
         if (done) return { text: done };
-        const tabs = (['missions', 'campaign'] as const).map((t) => {
-          return {
-            label: str(t === 'missions' ? 'hq.tab.missions' : 'hq.tab.campaign'),
-            on: t === tableTab,
-            run: () => {
-              tableTab = t;
-              signs?.rebuild();
-            },
-          };
-        });
         if (party?.guest) return { text: str('station.table.missions'), buttons: [] };
-        if (tableTab === 'missions') {
-          // A co-op battle always starts fresh and leaves your own runs alone.
-          const saved = partyRoom().code ? [] : inProgress;
-          if (asking && saved.length) {
-            const { id: mission, label } = asking;
-            return {
-              text: str('hub.sign.skirmishSaved', { mission: label }),
-              tabs,
-              buttons: [
-                { label: str('title.continue'), run: () => pickMission(mission, label, false) },
-                {
-                  label: str('hub.btn.startOver'),
-                  run: () => {
-                    if (!window.confirm(str('hub.newMissionConfirm', { mission: label }))) return;
-                    pickMission(mission, label);
-                  },
-                },
-                { label: str('hub.btn.otherMissions'), run: () => ask(null) },
-              ],
-            };
-          }
-          return {
-            text: str('station.table.missions'),
-            tabs,
-            buttons: [
-              ...saved.slice(0, 1).map((m) => ({
-                // "Mission 3: Breach" doesn't fit after "Continue": just "Breach".
-                label: str('hub.btn.continueMission', { mission: m.label.replace(/^.*: /, '') }),
-                run: () => pickMission(m.id, m.label, false),
-              })),
-              ...MISSIONS.map((m) => ({
-                label: strDynamic(m.nameKey),
-                run: () => {
-                  const run = saved.find((s) => s.id === m.id);
-                  if (run) ask(run);
-                  else pickMission(m.id, strDynamic(m.nameKey));
-                },
-              })),
-              {
-                label: str('hub.btn.random'),
-                run: () =>
-                  pickMission(genMissionId(Math.floor(Math.random() * 1e9)), str('hub.btn.random')),
-              },
-            ],
-          };
-        }
-        const on = readCampaign() !== null;
+        // Continuing and starting over are on the campaign's own map.
         return {
-          text: str(on ? 'hub.sign.campaignOn' : 'hub.sign.campaignNew'),
-          tabs,
+          text: str('station.table.missions'),
           buttons: [
-            ...(on
-              ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
-              : []),
-            {
-              label: str('hub.btn.new'),
-              run: () => {
-                if (on && !window.confirm(str('title.newConfirm'))) return;
-                pickCampaign('new');
-              },
-            },
-            autopilotButton,
+            { label: str(WW2_CAMPAIGN.nameKey), run: pickWarMap },
+            { label: str('campaign.title'), run: () => pickCampaign('continue') },
           ],
         };
       }

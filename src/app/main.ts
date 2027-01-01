@@ -21,6 +21,7 @@ import { DEFAULT_TUNING, HQ_WALK, mergeDeep, withTuning } from '../content/tunin
 import { changedStats, nested, readPath, withStats } from '../ui/weapon-lab/weapon-lab-model';
 import { readWeaponStats, writeWeaponStats } from './weapon-stats-storage';
 import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
+import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import { meters } from '../content/units';
 import { ridesThatStay } from '../render/recorded-arrivals';
 import { KeyboardMouseInput } from '../render/input/keyboard-mouse-input';
@@ -205,9 +206,11 @@ import {
   createCampaign,
   campaignWorld,
   openCampaignMap,
+  openWarMapPage,
   readCampaign,
   writeCampaign,
 } from './campaign-storage';
+import { winWw2Mission } from './ww2-progress';
 import { browserStorage } from './storage';
 import { SEED_TAG_SETTING, seedTagSettingDef, seedTagText, showSeedTag } from '../ui/hud/seed-tag';
 import { buildInfo } from './build-info';
@@ -378,8 +381,12 @@ const campaignBattle =
         return c && c.seed === worldPlaytest.seed ? c : null;
       })()
     : null;
+/** A level already taken, played again for fun: the campaign doesn't change. */
+const campaignReplay = !!campaignBattle && params.get('replay') === '1';
 /** Started from the HQ: straight into the mission, and a way back. */
 const fromHub = params.get('go') === '1';
+/** Picked on the campaign map: that's where leaving and winning lead. */
+const fromMap = fromHub && params.get('from') === 'map';
 /** The painted camera projection in CSS pixels, including render scale. */
 function campaignProjection(): BattleProjection | null {
   const key = game.scene.isActive('replay') ? 'replay' : 'battle';
@@ -392,6 +399,15 @@ function campaignProjection(): BattleProjection | null {
     y: rect.top + (camera.height / 2 - camera.midPoint.y * camera.zoom) * cssScale,
     zoom: camera.zoom * cssScale,
   };
+}
+
+/** The last thing on the pause card, and in the HQ's menu. */
+function addAutopilotTuning(): void {
+  pauseUi.addAction({
+    label: str('autopilot.tune.title'),
+    quiet: true,
+    run: () => openAutopilotTuning(uiRoot, readAutopilotTuning(), writeAutopilotTuning),
+  });
 }
 
 /** Back to the HQ. */
@@ -968,6 +984,7 @@ if (hub) {
     game.events.on(Phaser.Core.Events.POST_RENDER, firstHubFrame);
   }
   hud.quiet = true;
+  addAutopilotTuning();
   // Every area has a way back to the overview.
   const back = el('button', undefined, str('hq.exit'));
   back.style.cssText =
@@ -1232,12 +1249,14 @@ async function startGame(): Promise<void> {
   const store =
     scenarioMap || course || party || onRange ? new MemoryStore() : await openBestStore();
 
-  const frame = campaignBattle ? campaignFrame() : hqFrame();
+  const frame = campaignBattle || fromMap ? campaignFrame() : hqFrame();
   let campaignReady = !frame;
   let campaignTimer: ReturnType<typeof setTimeout> | undefined;
   const campaignPilot =
     !coaching &&
-    (frame?.autopilot || params.get('pilot') === '1' || (!frame && pilotSettings.primary))
+    (frame?.autopilot ||
+      params.get('pilot') === '1' ||
+      ((!frame || fromMap) && pilotSettings.primary))
       ? new CampaignAutopilot(MISSION, (detail) => {
           frame?.autopilot?.stop();
           const message = str('campaign.autopilotStopped', { mission: MISSION.id, reason: detail });
@@ -1273,7 +1292,8 @@ async function startGame(): Promise<void> {
   function returnToCampaign(): void {
     clearTimeout(campaignTimer);
     if (!frame) {
-      openCampaignMap();
+      if (fromMap) openWarMapPage();
+      else openCampaignMap();
       return;
     }
     const projection = campaignProjection();
@@ -1289,16 +1309,18 @@ async function startGame(): Promise<void> {
       ? { label: str('sarge.back'), run: openSargeEditor }
       : PICKED.range
         ? { label: str('hub.back'), run: openHub }
-        : fromHub && !previewEditor
-          ? { label: str('hq.exit'), run: () => openHub() }
-          : previewEditor
-            ? { label: str('editor.backToEditor'), run: openEditor }
-            : worldPlaytest
-              ? {
-                  label: str(campaignBattle ? 'campaign.back' : 'world.back'),
-                  run: campaignBattle ? returnToCampaign : () => openWorld(worldPlaytest.seed),
-                }
-              : null;
+        : fromMap
+          ? { label: str('warmap.back'), run: returnToCampaign }
+          : fromHub && !previewEditor
+            ? { label: str('hq.exit'), run: () => openHub() }
+            : previewEditor
+              ? { label: str('editor.backToEditor'), run: openEditor }
+              : worldPlaytest
+                ? {
+                    label: str(campaignBattle ? 'campaign.back' : 'world.back'),
+                    run: campaignBattle ? returnToCampaign : () => openWorld(worldPlaytest.seed),
+                  }
+                : null;
 
   if (backTo && (scenarioMap || onRange || (fromHub && training))) {
     // The layout has no win condition, so the exit must be available during play.
@@ -1348,6 +1370,7 @@ async function startGame(): Promise<void> {
     }
   } else if (backTo) panel.addAction(backTo);
   pauseUi.addAction({ ...(backTo ?? { label: str('hub.back'), run: openHub }), leaves: true });
+  addAutopilotTuning();
   // The first painted camera and the campaign tiles line up before play begins.
   let openingCamera = Boolean(frame);
   const firstFrame = () => {
@@ -1385,9 +1408,10 @@ async function startGame(): Promise<void> {
   /** Respawn in the battle scene (one continuous view) instead of the respawn screen. */
   const unifiedOn = () =>
     !!party || (settings.getBool(GAME_SETTING_IDS.inWorldRespawn) && !autopilot.active);
-  /** A new go at a historical mission opens with its briefing. */
+  /** A new go at a historical mission opens with its briefing (the campaign map shows it itself). */
   const briefed = (start: () => void) => {
-    if (!briefing || party || autopilot.active || campaignPilot || params.has('stress')) start();
+    if (!briefing || fromMap || party || autopilot.active || campaignPilot || params.has('stress'))
+      start();
     else new BriefingScreen(uiRoot, briefing, MISSION, { onDeploy: start });
   };
   const ui: GameUi = {
@@ -1502,13 +1526,14 @@ async function startGame(): Promise<void> {
       }
       if (campaignBattle) {
         // Won a campaign level: it's taken; the results lead back to the map.
-        if (extra) takeCampaignLevel(extra);
+        if (extra && !campaignReplay) takeCampaignLevel(extra);
         if (!extra) {
           complete.show(stats, returnToCampaign);
           showWithoutBattle();
         } else {
           showResults(extra, returnToCampaign, {
-            title: str('campaign.levelWon'),
+            title: str(campaignReplay ? 'campaign.replayWon' : 'campaign.levelWon'),
+            ...(campaignReplay ? { onRepeat: onPlayAgain } : {}),
             playLabel: str('campaign.backToMap'),
             autopilot: !!campaignPilot && !campaignPilot.stopped,
           });
@@ -1528,6 +1553,7 @@ async function startGame(): Promise<void> {
         }
         return;
       }
+      if (fromMap) winWw2Mission(MISSION.id);
       if (!extra) {
         complete.show(stats, onPlayAgain);
         return;
@@ -1538,6 +1564,11 @@ async function startGame(): Promise<void> {
         showResults(extra, openHub, {
           title: str('bt.graduated'),
           playLabel: str('bt.toHq'),
+          onRepeat: onPlayAgain,
+        });
+      else if (fromMap)
+        showResults(extra, returnToCampaign, {
+          playLabel: str('warmap.back'),
           onRepeat: onPlayAgain,
         });
       else showResults(extra, onPlayAgain);
@@ -2403,7 +2434,7 @@ async function startGame(): Promise<void> {
     return;
   }
   // A new go picked in the HQ drops the old one first (only once: a reload carries on).
-  if (fromHub && !training && params.get('new') === '1') {
+  if ((fromHub || campaignBattle) && !training && params.get('new') === '1') {
     await clearMission(store, MISSION.id);
     const u = new URL(window.location.href);
     u.searchParams.delete('new');

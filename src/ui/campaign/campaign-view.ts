@@ -39,6 +39,10 @@ export interface CampaignViewModel {
   weather: readonly { kind?: WeatherKind; ice?: boolean }[];
   world: GeneratedWorld;
   taken: readonly number[];
+  /** Taken levels that can be played again. */
+  replayable: readonly number[];
+  /** Co-op guest: what to play is the host's to pick. */
+  guest: boolean;
   attackable: readonly number[];
   hq: number;
   won: boolean;
@@ -64,10 +68,14 @@ export interface CampaignViewModel {
 
 export interface CampaignViewActions {
   setAutopilot?(enabled: boolean): void;
-  tuneAutopilot?(): void;
   /** A level at this campaign's budget: the budget, its map and how many enemies it holds. */
   levelInfo(index: number): { budget: number; enemies: number };
   attack(index: number): void;
+  /** A taken level as a skirmish: the campaign doesn't change. */
+  replay(index: number): void;
+  /** From the start, on the same map. */
+  restartCampaign(): void;
+  /** On a new random map. */
   newCampaign(): void;
   menu(): void;
   /** Before the first attack only. */
@@ -397,7 +405,7 @@ export class CampaignView {
     this.side.replaceChildren();
     this.side.hidden = !this.panel;
     if (m.won) this.toolbar.append(el('span', 'chip won', str('campaign.won')));
-    const settings = el('button', '', '⚙');
+    const settings = el('button', '', str('campaign.optionsButton'));
     settings.setAttribute('aria-label', str('campaign.options'));
     settings.setAttribute('aria-expanded', String(this.panel === 'campaign'));
     settings.onclick = () => {
@@ -410,11 +418,6 @@ export class CampaignView {
     kits.disabled = m.loadoutsShut;
     kits.onclick = () => this.actions.openLoadouts();
     this.toolbar.append(kits);
-    if (this.actions.tuneAutopilot) {
-      const tune = el('button', '', str('autopilot.tune.title'));
-      tune.onclick = () => this.actions.tuneAutopilot?.();
-      this.toolbar.append(tune);
-    }
 
     const lv = this.selected !== null ? m.world.levels[this.selected] : undefined;
     if (lv) {
@@ -444,6 +447,11 @@ export class CampaignView {
           label.append(checkbox, str('campaign.autopilot'));
           this.actionsBar.append(label);
         }
+      }
+      if (m.replayable.includes(lv.index) && !m.guest) {
+        const again = el('button', '', str('campaign.replay'));
+        again.onclick = () => this.actions.replay(lv.index);
+        this.actionsBar.append(again);
       }
       const info = el('button', 'info', 'ℹ');
       info.setAttribute('aria-label', str('campaign.levelInfo'));
@@ -560,20 +568,26 @@ export class CampaignView {
     for (const w of m.blocks.warnings) box.append(el('div', 'warn', strDynamic(w)));
 
     const foot = el('div', 'foot');
-    const fresh = el('button', '', str('campaign.new'));
-    let armed = m.won;
-    fresh.onclick = () => {
-      if (!armed) {
+    const started = m.taken.length > 0 || m.active !== null;
+    /** Asks once if there's a campaign to lose. */
+    const startOver = (label: string, run: () => void) => {
+      const b = el('button', '', label);
+      let armed = m.won || !started;
+      b.onclick = () => {
+        if (armed) return run();
         armed = true;
-        fresh.className = 'confirm';
-        fresh.textContent = str('campaign.newConfirm');
-        return;
-      }
-      this.actions.newCampaign();
+        b.className = 'confirm';
+        b.textContent = str('campaign.newConfirm');
+      };
+      foot.append(b);
     };
+    if (!m.guest) {
+      if (started) startOver(str('campaign.restart'), () => this.actions.restartCampaign());
+      startOver(str('campaign.reroll'), () => this.actions.newCampaign());
+    }
     const menu = el('button', '', str('campaign.menu'));
     menu.onclick = () => this.actions.menu();
-    foot.append(fresh, menu);
+    foot.append(menu);
     box.append(foot);
   }
 }

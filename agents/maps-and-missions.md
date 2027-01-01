@@ -31,4 +31,11 @@ photo needs an entry in `src/content/credits.ts` and a look for [symbols](no-naz
 
 **The HQ** is one base of several maps, edge to edge. A road leaving one must meet the next one's.
 
-**The campaign** is carved out of one big board, so a level's way out is the next one's way in.
+**The WW2 campaign** is one board of the missions' own tiles (`src/content/campaigns.ts`): say where each goes and
+which roads and rivers cross the country between. South is up, as in the landings. A mission no campaign lists
+shows up as a skirmish.
+
+**Starting over lives on the campaign maps**, not in the HQ, which only picks the campaign. A won battle
+replays as a skirmish: it never changes the campaign. Restarting clears saved runs but not best times.
+
+**The random campaign** is carved out of one big board, so a level's way out is the next one's way in.

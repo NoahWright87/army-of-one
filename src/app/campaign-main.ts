@@ -9,8 +9,7 @@ import { worldLevelOrigin } from '../gen/region';
 import { rosterOf } from '../content/roles';
 import { str } from '../content/strings';
 import { keepScreenOn } from './keep-screen-on';
-import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
-import { openAutopilotTuning } from '../ui/autopilot-tuning';
+import { readAutopilotTuning } from './autopilot-settings';
 import {
   attackable,
   campaignBudget,
@@ -39,7 +38,9 @@ import { buildInfo } from './build-info';
 import { browserStorage } from './storage';
 import {
   campaignWorld,
+  campaignReplayUrl,
   createCampaign,
+  restartCampaign,
   myCampaignBlocks,
   prepareCampaignBattle,
   openMainMenu,
@@ -47,6 +48,8 @@ import {
   writeCampaign,
 } from './campaign-storage';
 
+import { missionsInProgress } from '../persistence/mission-store';
+import { openBestStore } from './storage/indexeddb-store';
 import { partyCode, partyRoom } from './multiplayer/room';
 import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
 import { el, setText } from '../ui/dom';
@@ -96,12 +99,6 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   mapUrl.hash = '';
 
   const view = new CampaignView(host, {
-    tuneAutopilot: () => {
-      clearTimeout(nextAttack);
-      openAutopilotTuning(host, readAutopilotTuning(), writeAutopilotTuning, () => {
-        if (autopilot && !frame) nextAttack = setTimeout(advance, readAutopilotTuning().mapMs);
-      });
-    },
     levelInfo: (index) => {
       const world = campaignWorld(state);
       const budget =
@@ -124,6 +121,16 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       if (!enabled) clearTimeout(nextAttack);
       status.hidden = true;
       show(true);
+    },
+    replay: (index) => void replay(index),
+    restartCampaign: () => {
+      if (party?.seat === 'guest') return;
+      clearTimeout(nextAttack);
+      autopilot = partyAutopilots().primary;
+      void restartCampaign(state).then((fresh) => {
+        state = fresh;
+        show();
+      });
     },
     newCampaign: () => {
       if (party?.seat === 'guest') return;
@@ -169,7 +176,22 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
   function attack(index: number): void {
     if (frame || (party && (party.seat !== 'host' || !teammateOnMap || !party.paired))) return;
     const url = prepareCampaignBattle(state, index);
+    if (url) launch(url);
+  }
+
+  /** A taken level again; one you left halfway carries on. */
+  async function replay(index: number): Promise<void> {
+    const url = campaignReplayUrl(state, index);
     if (!url) return;
+    const saves = party ? [] : await missionsInProgress(await openBestStore());
+    if (!saves.some((s) => s.missionId === url.searchParams.get('mission')))
+      url.searchParams.set('new', '1');
+    if (frame || (party && (party.seat !== 'host' || !teammateOnMap || !party.paired))) return;
+    clearTimeout(nextAttack);
+    launch(url);
+  }
+
+  function launch(url: URL): void {
     if (party) {
       url.searchParams.set('partyBattle', crypto.randomUUID());
       url.searchParams.set('partyBots', String(autopilotCount(partyAutopilots().count, 2)));
@@ -218,6 +240,8 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
             : { kind: conditions.weather, ice: conditions.ice };
         }),
         taken: state.taken,
+        replayable: state.results.filter((r) => r.settings).map((r) => r.level),
+        guest: party?.seat === 'guest',
         attackable: attackable(world, state),
         hq: hqLevel(world),
         won: campaignWon(world, state),
@@ -251,7 +275,10 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       return;
     }
 
-    if (flyIn) history.pushState(null, '', url);
+    // Starting over happens once: a reload of this page carries on.
+    const here = new URL(url);
+    here.searchParams.delete('new');
+    if (flyIn) history.pushState(null, '', here);
     let returning = false;
     let entered = false;
     let failed = false;
@@ -308,7 +335,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
       show(true);
     };
     battle.campaign = {
-      ...(autopilot
+      ...(autopilot && !url.searchParams.has('replay')
         ? {
             autopilot: {
               stop: () => {
