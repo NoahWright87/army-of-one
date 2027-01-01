@@ -184,6 +184,13 @@ describe('what a soldier is doing', () => {
     expect(move(motion, 0)(100)).toMatchObject({ legs: { move: 'stand' } });
   });
 
+  it('climbs with all of him, whatever else he was doing', () => {
+    const motion = new SoldierMotion();
+    motion.fired(100);
+    const over = move(motion, 2, 0, { climbing: 0.4, kneeling: true })(102);
+    expect(over).toEqual({ whole: { move: 'climb', at: 0.4 }, over: null });
+  });
+
   it('goes down on one knee behind cover, shoots from there, and is up again when he walks off', () => {
     const motion = new SoldierMotion();
     const brace = move(motion, 0, 0, { kneeling: true });

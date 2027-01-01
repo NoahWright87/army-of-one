@@ -3,7 +3,7 @@ export const suppliers = {
   quaternius: {
     name: 'Quaternius',
     url: 'https://quaternius.com/',
-    work: 'Soldiers & gear',
+    work: 'Soldiers, animations & gear',
   },
   kaykit: {
     name: 'Kay Lousberg',

@@ -4,6 +4,7 @@ import type { World } from '../state';
 import { dynamicBlockers, fixedSolids } from './blockers';
 import { circleOverlapsRect } from './collision';
 import { destroyedCoverRects } from './cover';
+import { climbLinks } from './cover-climb';
 import type { Rect } from './map';
 import { simPerf } from '../perf';
 
@@ -245,6 +246,9 @@ function heapPop(heap: HeapNode[]): HeapNode | undefined {
   return top;
 }
 
+/** The cells reached from a cell by climbing, and what that costs (in cells walked). */
+export type LinkCosts = (cell: number) => readonly { to: number; cost: number }[];
+
 /**
  * A* over cells: 8-connected, no corner cutting (a diagonal step needs both orthogonal
  * neighbours open), octile heuristic. Ties break on (f, h, cell index): deterministic.
@@ -257,9 +261,11 @@ export function findCellPath(
   maxCost = Infinity,
   /** Extra cost per unit of step into cell `i` (≥ 0; 0: plain distance). */
   extra?: (i: number) => number,
+  /** Ways over cover, on top of the cells. */
+  links?: LinkCosts,
 ): number[] | null {
   if (!isCellOpen(nav, start) || !isCellOpen(nav, goal)) return null;
-  if (simPerf.navBuffers) return findCellPathBuffered(nav, start, goal, maxCost, extra);
+  if (simPerf.navBuffers) return findCellPathBuffered(nav, start, goal, maxCost, extra, links);
   const n = nav.cols * nav.rows;
   const g = new Float64Array(n).fill(Infinity);
   const parent = new Int32Array(n).fill(-1);
@@ -304,6 +310,13 @@ export function findCellPath(
         const h = heur(ni);
         heapPush(heap, { f: ng + h, h, i: ni });
       }
+    }
+    for (const { to, cost } of links?.(cur) ?? []) {
+      if (closed[to] || !isCellOpen(nav, to) || g[cur]! + cost >= g[to]!) continue;
+      g[to] = g[cur]! + cost;
+      parent[to] = cur;
+      const h = heur(to);
+      heapPush(heap, { f: g[to] + h, h, i: to });
     }
   }
   return null;
@@ -433,6 +446,7 @@ function findCellPathBuffered(
   goal: number,
   maxCost: number,
   extra?: (i: number) => number,
+  links?: LinkCosts,
 ): number[] | null {
   const b = buffersFor(nav);
   const gen = b.gen;
@@ -482,6 +496,16 @@ function findCellPathBuffered(
         tPush(b, ng + h, h, ni);
       }
     }
+    if (!links) continue;
+    for (const { to, cost } of links(cur)) {
+      const ng = g[cur]! + cost;
+      if (closed[to] === gen || !isCellOpen(nav, to) || ng >= gOf(to)) continue;
+      g[to] = ng;
+      parent[to] = cur;
+      seen[to] = gen;
+      const h = heur(to);
+      tPush(b, ng + h, h, to);
+    }
   }
   return null;
 }
@@ -524,6 +548,8 @@ export function findPath(
     extraCap?: number;
     /** `extra` never changes (painted ground): what it says is kept from search to search. */
     extraFixed?: boolean;
+    /** May climb over cover, if the way round is long. */
+    climbs?: boolean;
   } = {},
 ): Vec2[] | null {
   const nav = syncNav(world, opts.vehicle);
@@ -542,13 +568,34 @@ export function findPath(
     opts.maxLength === undefined
       ? Infinity
       : (opts.maxLength / nav.cellSize + 2 * SQRT2) * (1 + cap);
-  const cells = findCellPath(nav, s, g, maxCost, exCell);
+  const cells = findCellPath(
+    nav,
+    s,
+    g,
+    maxCost,
+    exCell,
+    opts.climbs ? climbCosts(world) : undefined,
+  );
   if (!cells) return null;
   // Keep the snapped start/goal cell centers when the endpoints themselves sit in closed cells.
   const first = cellIndexAt(nav, a) === s ? 1 : 0;
   const last = cellIndexAt(nav, b) === g ? cells.length - 1 : cells.length;
   const pts = [a, ...cells.slice(first, last).map((c) => indexCenter(nav, c)), b];
   return exCell ? smoothCosted(nav, pts, exCell) : smooth(nav, pts);
+}
+
+const NO_LINKS: readonly { to: number; cost: number }[] = [];
+
+/** Climbing leaves you helpless, so it costs far more than its few steps. */
+function climbCosts(world: World): LinkCosts {
+  const links = climbLinks(world);
+  const down = world.state.coverDestroyed;
+  const cost = world.tuning.climb.pathCost / world.nav.cellSize;
+  return (cell) => {
+    const from = links.get(cell);
+    if (!from) return NO_LINKS;
+    return from.filter((l) => !down?.includes(l.piece)).map((l) => ({ to: l.to, cost }));
+  };
 }
 
 /** Below this, a stretch counts as free of extra cost (a straight line is fine). */

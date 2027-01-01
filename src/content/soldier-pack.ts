@@ -39,6 +39,7 @@ export const PACK_MOVES = {
   throw: { action: 'throw' },
   /** The whole body. */
   sprint: { clip: 'Sprint_Loop', meters: 5.6 }, // TUNE
+  climb: { clip: 'ClimbUp_1m' },
   drop: { clip: 'Go_Prone' },
   prone: {},
   crawl: { clip: 'Crawl', meters: 0.9 }, // TUNE
@@ -57,17 +58,19 @@ export function moveFrames(move: PackMove, clipSeconds: (id: SoldierClipId) => n
   if (move === 'fallen') return 1;
   if (def.action) return onceFrames(actionSeconds(def.action));
   if (!def.clip) return 1;
-  return (move === 'drop' || move === 'kneel' ? onceFrames : loopFrames)(clipSeconds(def.clip));
+  return (move === 'drop' || move === 'kneel' || move === 'climb' ? onceFrames : loopFrames)(
+    clipSeconds(def.clip),
+  );
 }
 
 /** Where each piece has pictures of its own. Elsewhere it looks as it does standing. */
 export const WEAR_SETS: Record<SoldierLayer, readonly PackMove[]> = {
-  body: ['stand', 'walk', 'jog', 'kneel', 'sprint', 'drop', 'prone', 'crawl', 'fallen'],
-  vest: ['stand', 'sprint', 'drop', 'prone', 'fallen'],
-  helmet: ['stand', 'sprint', 'drop', 'prone', 'fallen'],
+  body: ['stand', 'walk', 'jog', 'kneel', 'sprint', 'climb', 'drop', 'prone', 'crawl', 'fallen'],
+  vest: ['stand', 'sprint', 'climb', 'drop', 'prone', 'fallen'],
+  helmet: ['stand', 'sprint', 'climb', 'drop', 'prone', 'fallen'],
   weapon: ['fallen'], // empty hands
 };
-const ARMS_SETS: readonly PackMove[] = ['stand', 'fire', 'reload', 'sprint'];
+const ARMS_SETS: readonly PackMove[] = ['stand', 'fire', 'reload', 'sprint', 'climb'];
 const PRONE_SETS: readonly PackMove[] = ['drop', 'prone', 'crawl', 'proneFire', 'proneReload'];
 
 const LONG_GUNS: readonly GunId[] = ['sniper', 'scopedRifle', 'silencedSniper', 'antiTankRifle'];
@@ -78,14 +81,14 @@ const FIXED_GUNS: readonly GunId[] = ['mortar'];
 const THROWN: readonly GunId[] = ['grenade', 'molotov'];
 
 export function armsSets(gun: GunId): readonly PackMove[] {
-  if (THROWN.includes(gun)) return ['stand', 'throw', 'sprint'];
-  if (FIXED_GUNS.includes(gun)) return ['stand', 'fire', 'reload'];
+  if (THROWN.includes(gun)) return ['stand', 'throw', 'sprint', 'climb'];
+  if (FIXED_GUNS.includes(gun)) return ['stand', 'fire', 'reload', 'climb'];
   return PRONE_GUNS.includes(gun) ? [...ARMS_SETS, ...PRONE_SETS] : ARMS_SETS;
 }
 
 /** Where each piece of gear has pictures of its own. Boots move with the legs. */
 export function wornSets(id: WornId): readonly PackMove[] {
-  const chest: readonly PackMove[] = ['stand', 'sprint', 'drop', 'prone', 'fallen'];
+  const chest: readonly PackMove[] = ['stand', 'sprint', 'climb', 'drop', 'prone', 'fallen'];
   return id === 'boots' ? [...chest, 'walk', 'jog', 'kneel', 'crawl'] : chest;
 }
 

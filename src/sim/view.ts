@@ -85,8 +85,10 @@ export interface SoldierView {
   iceStep?: { x: number; y: number };
   /** Ground-mark cadence when continuing from a battle tape. */
   groundStride?: number;
-  /** Progress along the current ladder, 0..1. */
+  /** The bar over his head while he climbs (a ladder, a ledge, cover), 0..1. */
   climb?: number;
+  /** Going over something: how far (0..1) and which way. */
+  over?: { at: number; angle: number };
   role: SoldierRole;
   teammate?: boolean;
   /** In a lead-in: unkillable, shown with a shield ring. */

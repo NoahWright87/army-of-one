@@ -107,6 +107,8 @@ export type RecordedAction =
       /** A Molotov, not a grenade. */
       molotov?: true;
     }
+  /** He started going over a piece of cover (`id`), from (x, y): echoes may cross it here. */
+  | { kind: 'climb'; t: Tick; x: number; y: number; toX: number; toY: number; id: string }
   /**
    * The soldier settled into a stance, or (absent) stood up. Echoes need it
    * for what it does to them (a prone soldier is harder to hit) and to their shots' range.

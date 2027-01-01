@@ -1,3 +1,4 @@
+import { climbBar, climbView, goingOver } from './world/cover-climb';
 import { parseRig } from '../content/loadouts';
 import { variantId, shellStats } from '../content/gun-stats';
 import { climbSpeed } from './world/elevation';
@@ -366,6 +367,8 @@ export function step(
     prevY[i] = st.soldiers[i]!.y;
   }
   const burning = fireScapeOf(world);
+  const cover = standingCover(world);
+  const wasOver = st.soldiers.map(goingOver);
   for (const s of st.soldiers) {
     if (!s.alive || !s.controllable) continue;
     const input = inputs.get(s.id) ?? IDLE_INPUT;
@@ -381,6 +384,7 @@ export function step(
       world.map.ladders,
       world.map,
       st.tick,
+      cover,
     );
   }
   stepBoats(world); // and everyone aboard
@@ -397,11 +401,12 @@ export function step(
       climbSpeed(world.map, t.elevation, from, way);
     const moved = Math.hypot(s.x - prevX[i]!, s.y - prevY[i]!);
     // The same as when it was played live, or enemies would aim at the echo a hair differently.
-    s.moveFrac = moveFraction(moved, level, t);
+    const over = wasOver[i] || goingOver(s);
+    s.moveFrac = over ? 0 : moveFraction(moved, level, t);
     // Only sprint-sized recorded steps count. A fall from a trench rim can be much longer.
     const slop = POSITION_QUANTUM * 2;
     s.sprinting =
-      !s.drive && moved > walk + slop && moved <= walk * t.soldier.sprintMultiplier + slop;
+      !s.drive && !over && moved > walk + slop && moved <= walk * t.soldier.sprintMultiplier + slop;
   }
   const ledges = cliffsOf(world.map.heights).ledges;
   separateSoldiers(st.soldiers, alsoSolid(solids, ledges), t, vehicleSolids);
@@ -445,7 +450,7 @@ export function step(
   solids = currentSolids(world);
   vehicleSolids = vehicleSolidsOf(world.map, solids);
   for (const s of st.soldiers) {
-    if (!isEligible(s) || s.ladderClimb || s.ledgeClimb || s.deck) continue;
+    if (!isEligible(s) || s.ladderClimb || s.ledgeClimb || goingOver(s) || s.deck) continue;
     const p = moveCircle(s, { x: 0, y: 0 }, wallRadiusOf(t, s), s.drive ? vehicleSolids : solids);
     s.x = p.x;
     s.y = p.y;
@@ -512,7 +517,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
                 tuning,
               ),
           }),
-        ...(s.alive && s.ledgeClimb && { climb: s.ledgeClimb.progress }),
+        ...(s.alive && climbView(s, tuning)),
         role:
           s.team === 'enemy'
             ? 'enemy'
@@ -854,7 +859,7 @@ function loadoutView(
     fitted === 'lmg' || fitted === 'lightCannon' ? fitted : inHand && variantId(s.roleId, inHand);
   const own = weapon === 'mg' || weapon === 'sniper' || baseRole(s.roleId) === 'mortar';
   const stance: LoadoutView['stance'] =
-    s.trenchClimb || s.ladderClimb || s.ledgeClimb
+    s.trenchClimb || s.ladderClimb || s.ledgeClimb || climbBar(s, t) !== undefined || goingOver(s)
       ? 'climbing'
       : (s.stance ?? (s.sprinting ? 'sprinting' : 'standing'));
   const driving = !!s.drive;
@@ -876,7 +881,7 @@ function loadoutView(
       : {}),
     coverNear,
     canStance: !driving && (own || s.stance !== undefined || coverNear),
-    stanceEnabled: !driving && !s.trenchClimb && !s.ladderClimb && !s.ledgeClimb,
+    stanceEnabled: !driving && !s.trenchClimb && !s.ladderClimb && !s.ledgeClimb && !goingOver(s),
     weapon: kind,
     ...(cooldown !== undefined ? { cooldown } : {}),
     ...(inHand && mag ? { rounds: { left: roundsLeft(t, s, inHand)!, size: mag.size } } : {}),

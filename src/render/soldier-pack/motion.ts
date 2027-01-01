@@ -26,6 +26,8 @@ export interface Moment {
   prone: boolean;
   /** On one knee: braced on cover, or behind a machine gun he has set up. */
   kneeling?: boolean;
+  /** 0..1 of the way over something he climbs. */
+  climbing?: number;
   /** 0..1 while the game says he is reloading. */
   reloading?: number;
 }
@@ -93,6 +95,9 @@ export class SoldierMotion {
     this.knee ??= kneel;
     const bend = passed / KNEEL_SECONDS;
     this.knee += Math.max(-bend, Math.min(bend, kneel - this.knee));
+
+    if (now.climbing !== undefined)
+      return { whole: { move: 'climb', at: now.climbing }, over: null };
 
     const arms = this.arms(now);
     if (this.down > 0) {

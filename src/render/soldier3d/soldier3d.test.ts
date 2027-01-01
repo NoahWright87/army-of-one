@@ -99,9 +99,9 @@ it('goes from standing to prone, always downward', () => {
 });
 
 describe('animations', () => {
-  it('lists exactly the clips in the animation file', () => {
-    const header = contents('animations');
-    expect(header.animations.map((a) => a.name).sort()).toEqual(
+  it('lists exactly the clips in the animation files', () => {
+    const animations = ['animations', 'climb'].flatMap((n) => contents(n).animations);
+    expect(animations.map((a) => a.name).sort()).toEqual(
       SOLDIER_CLIP_IDS.filter((id) => !OWN_CLIPS.includes(id)).sort(),
     );
   });

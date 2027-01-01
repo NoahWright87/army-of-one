@@ -25,6 +25,7 @@
  * On arrival it takes a spot near the point: spaced from others, behind cover from the front.
  * Retreats go to the best point too, and depend on position as well as health.
  */
+import { canClimb } from '../world/ledge';
 import { hasTerrain, heightShare, withHeight } from '../world/elevation';
 import { wayOut } from '../world/retreat';
 import { vehicleOf } from '../../content/loadouts';
@@ -2063,7 +2064,9 @@ function setDest(
   ai.path =
     findPath(world, s, ai.dest, {
       ...(strategic ? {} : { maxLength: PATH_MAX_LENGTH }),
-      vehicle: !!s.drive,
+      // Cliffs are walls to heavy armor, as they are to vehicles.
+      vehicle: !!s.drive || (!canClimb(s.roleId) && !world.map.ice),
+      climbs: !s.drive && canClimb(s.roleId),
       ...pathCost(world, s, ai),
     }) ?? null;
   ai.pathIdx = 1;

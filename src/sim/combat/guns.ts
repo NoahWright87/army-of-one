@@ -15,6 +15,7 @@
  * The range bonus follows the shooter's stance, which recordings carry, so echoes replay it.
  * Shotgun: each pellet is its own shot, at its own hashed angle, and is recorded as one.
  */
+import { goingOver } from '../world/cover-climb';
 import {
   gunDamageKind,
   gunStats,
@@ -381,7 +382,7 @@ export function stepStance(world: World, s: SoldierState, input: SoldierInput): 
   const swapPressed = !!input.swap && !s.swapHeld;
   s.stanceHeld = !!input.stance;
   s.swapHeld = !!input.swap;
-  if (s.trenchClimb || s.ladderClimb || s.ledgeClimb) {
+  if (s.trenchClimb || s.ladderClimb || s.ledgeClimb || goingOver(s)) {
     standUp(s);
     return;
   }

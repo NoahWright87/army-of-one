@@ -24,6 +24,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import animationsUrl from '../../../assets/models/quaternius/animations.glb?url';
+import climbUrl from '../../../assets/models/quaternius/climb.glb?url';
 import gearUrl from '../../../assets/models/quaternius/gear.glb?url';
 import mannequinUrl from '../../../assets/models/quaternius/mannequin.glb?url';
 import type { ArmyColors } from '../../content/army-colors';
@@ -129,12 +130,18 @@ export class SoldierRig {
 
   static async load(labCoat = false): Promise<SoldierRig> {
     const loader = new GLTFLoader();
-    const [body, moves, gear] = await Promise.all([
+    const [body, moves, climb, gear] = await Promise.all([
       loader.loadAsync(mannequinUrl),
       loader.loadAsync(animationsUrl),
+      loader.loadAsync(climbUrl),
       loader.loadAsync(gearUrl),
     ]);
-    return new SoldierRig(body.scene, moves.animations, gear.scene, labCoat);
+    return new SoldierRig(
+      body.scene,
+      [...moves.animations, ...climb.animations],
+      gear.scene,
+      labCoat,
+    );
   }
 
   private constructor(

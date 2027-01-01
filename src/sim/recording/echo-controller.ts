@@ -18,6 +18,7 @@
  *
  * Controller state (`EchoControllerState`) is plain data and goes into world snapshots.
  */
+import { goingOver, replayClimb } from '../world/cover-climb';
 import { hasLightCannon, launcherStats } from '../../content/gun-stats';
 import type { Tuning } from '../../content/tuning';
 import type {
@@ -365,7 +366,16 @@ export class EchoController {
         s.y = target.y;
         s.facing = target.facing;
       }
-      if (ladderStep || this.trySnap(s, target, solids)) {
+      // Over cover, as recorded: it isn't in his way.
+      const climb = sched.actionsByTick.get(t)?.find((a) => a.kind === 'climb');
+      const last = poseAt(sched, t - 1);
+      if (climb && !goingOver(s) && distance(s, last) <= this.tuning.echo.snapDistance) {
+        const { x, y, toX, toY, id } = climb;
+        s.coverClimb = { id, from: { x, y }, to: { x: toX, y: toY }, pushed: 0, over: 0 };
+      }
+      const over = goingOver(s);
+      if (over) replayClimb(s, this.tuning);
+      if (ladderStep || this.trySnap(s, target, over ? [] : solids)) {
         if (e.mode !== 'following') {
           e.mode = 'following';
           e.path = null;
@@ -540,6 +550,7 @@ export class EchoController {
         }
         continue;
       }
+      if (a.kind === 'climb') continue; // it moved him already
       if (a.kind === 'emote') {
         emit(world, { kind: 'emote', tick: t, by: s.id, emote: a.emote });
         continue;
