@@ -37,10 +37,12 @@ import {
   type WallDef,
 } from '../sim/world/map';
 import type { ImageKey } from '../content/assets';
+import { signpostOf, type SignDef } from '../content/sign-styles';
 import { hash01 } from '../sim/core/hash';
 import {
   type Side,
   MAX_MIST_COATS,
+  isScenario,
   unitId,
   type BlockDef,
   type GateRule,
@@ -240,6 +242,7 @@ export interface Content {
   ladders: LadderDef[];
   scenery: { image: ImageKey; rect: Rect }[];
   props: PropPicture[];
+  signs: SignDef[];
   objectives: ObjectiveDef[];
   triggers: MapTrigger[];
   cues: CourseCue[];
@@ -267,6 +270,7 @@ export function emptyContent(): Content {
     ladders: [],
     scenery: [],
     props: [],
+    signs: [],
     objectives: [],
     triggers: [],
     cues: [],
@@ -286,6 +290,7 @@ export function extraContent(
   | 'ladders'
   | 'scenery'
   | 'props'
+  | 'signs'
   | 'objectives'
   | 'roofs'
   | 'triggers'
@@ -301,6 +306,7 @@ export function extraContent(
     ...(acc.ladders.length ? { ladders: acc.ladders } : {}),
     ...(acc.scenery.length ? { scenery: acc.scenery } : {}),
     ...(acc.props.length ? { props: acc.props } : {}),
+    ...(acc.signs.length ? { signs: acc.signs } : {}),
     ...(acc.objectives.length ? { objectives: acc.objectives } : {}),
     ...(acc.triggers.length ? { triggers: acc.triggers } : {}),
     ...(acc.cues.length ? { cues: acc.cues } : {}),
@@ -391,9 +397,24 @@ export function addBlockContent(
         case 'mist':
           acc.groundMist.push(rect(it.rect));
           break;
-        case 'prop':
-          acc.scenery.push({ image: it.image, rect: rect(it.rect) });
+        case 'prop': {
+          const r = rect(it.rect);
+          acc.scenery.push({ image: it.image, rect: r });
+          const kind = signpostOf(it.image);
+          // Random levels are for fighting, not reading: only scenarios' signs can be read.
+          if (kind && it.sign?.text.trim() && isScenario(pb.block))
+            acc.signs.push({
+              id: id(it.id),
+              x: r.x + r.w / 2,
+              y: r.y + r.h / 2,
+              kind,
+              text: it.sign.text,
+              ...(it.sign.frame ? { frame: it.sign.frame } : {}),
+              size: Math.max(r.w, r.h),
+              inScenery: true,
+            });
           break;
+        }
         case 'station':
           acc.stations.push({ id: id(it.id), station: it.station, rect: rect(it.rect) });
           break;

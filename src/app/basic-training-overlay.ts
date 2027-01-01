@@ -19,6 +19,7 @@ import type { SessionOverlay } from '../render/phaser/services';
 import { SignpostLayer } from '../render/worldtext/signpost-layer';
 import { SpeechLayer } from '../render/worldtext/speech-layer';
 import type { BasicTraining, BtGuide, BtSay } from './basic-training';
+import { signBeacons } from './sign-overlay';
 import type { CourseDirector } from './course';
 import type { CourseCue, MapDef } from '../sim/world/map';
 import type { SignDef } from '../content/sign-styles';
@@ -99,7 +100,7 @@ export function courseOverlay(
   return sergeantOverlay(director, {
     width: map.width,
     height: map.height,
-    signs: [],
+    signs: map.signs ?? [],
     paint: coursePaint(map),
     shown: (p) => director.painted((p as Paint & { cue: CourseCue }).cue),
     onFrame: () => beacons.splice(0, beacons.length, ...courseBeacons(director, map)),
@@ -128,6 +129,7 @@ export function courseBeacons(director: CourseDirector, map: MapDef): Beacon[] {
     ...coursePaint(map)
       .filter((p) => director.painted(p.cue))
       .map((p) => ({ from: { x: p.x, y: p.y + 25 }, width: 250 })),
+    ...signBeacons(map.signs ?? []),
     ...director.lights.map((from) => ({ from, width: LIGHT_WIDTH })),
     ...(lead?.arrows && lead.stand ? [{ from: middle(lead.rect), to: lead.stand, width: 80 }] : []),
   ];
@@ -364,6 +366,7 @@ function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOv
       if (aside) goal = aside;
       move(nowMs, dt, goal, g ? g.face : null);
       talk(nowMs);
+      signs.update(nowMs, null, false);
     },
     update(nowMs, live, input) {
       const dt = lastFrame < 0 ? 0 : Math.min(0.1, (nowMs - lastFrame) / 1000);
@@ -398,7 +401,7 @@ function sergeantOverlay(director: SargeDirector, course: CourseLook): SessionOv
 export const BT_BEACONS: readonly Beacon[] = [
   ...BT_CHEVRONS.map((c) => ({ from: c.from, to: c.to, width: c.sprint ? 110 : 80 })),
   ...BT_PAINT.map((p) => ({ from: { x: p.x, y: p.y + 25 }, width: 250 })),
-  ...BT_SIGNS.map((s) => ({ from: { x: s.x, y: s.y }, width: 90 })),
+  ...signBeacons(BT_SIGNS),
 ];
 
 /** Spacing and size of the floor chevrons (world units). */

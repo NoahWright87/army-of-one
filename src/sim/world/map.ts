@@ -4,6 +4,7 @@ import type { Tick } from '../core/time';
 import type { Vec2 } from '../core/vec';
 import type { ClassId, RoleId, RosterKey } from '../../contracts/mission';
 import type { ImageKey } from '../../content/assets';
+import type { SignDef } from '../../content/sign-styles';
 import type { Tuning } from '../../content/tuning';
 
 /** Axis-aligned rectangle; (x, y) is the top-left corner. */
@@ -221,6 +222,8 @@ export interface CourseCue {
   seconds?: number;
   /** One speech bubble each, in order (a `stay` cue says one a time, in turn). Speech markup. */
   say: string[];
+  /** `enter`: each time you walk in, not just the first. */
+  again?: true;
   /** Says one of the lines, picked at random, instead of all of them. */
   one?: true;
   /** Who says it: an NPC on the map (default: the drill sergeant). */
@@ -410,6 +413,8 @@ export interface BoatDef {
 export interface MapDef {
   /** Visual props drawn at their authored bounds. */
   scenery?: { image: ImageKey; rect: Rect }[];
+  /** Signs written in the editor: looks only, the sim ignores them. */
+  signs?: SignDef[];
   /** HQ stations (furniture you use); the sim ignores them, the HQ app reads them. */
   stations?: { id: string; station: string; rect: Rect }[];
   /** Friendly NPCs (HQ life): drawn only, never simulated. `to` in world units. */

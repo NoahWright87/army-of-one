@@ -84,18 +84,39 @@ export const SIGN_KINDS = {
 
 export type SignKindId = keyof typeof SIGN_KINDS;
 
+/** The posts the map editor lets you write on. */
+export const SIGNPOSTS = ['wood', 'plain', 'plate', 'clipboard'] as const satisfies SignKindId[];
+
+/** The signpost this picture is, if it is one. */
+export const signpostOf = (image: ImageKey): (typeof SIGNPOSTS)[number] | undefined =>
+  SIGNPOSTS.find((k) => SIGN_KINDS[k].post === image);
+
+export const isFrameId = (v: unknown): v is FrameId =>
+  typeof v === 'string' && Object.hasOwn(FRAME_STYLES, v);
+
 /** A readable sign placed in the world. */
-export interface SignDef {
+export type SignDef = SignPlace &
+  (
+    | {
+        /** strings.ts key of its text (speech markup works: colours, sizes, effects). */
+        textKey: string;
+        text?: undefined;
+      }
+    /** Or the text itself, written in the map editor. */
+    | { text: string; textKey?: undefined }
+  );
+
+interface SignPlace {
   id: string;
   x: number;
   y: number;
   kind: SignKindId;
-  /** strings.ts key of its text (speech markup works: colours, sizes, effects). */
-  textKey: string;
   /** A different frame than the kind's. */
   frame?: FrameId;
   /** World width of the object (default 30): a big table is much wider than a post. */
   size?: number;
   /** Read from this far (world units) instead of `tuning.sign.readRadius` (big objects). */
   radius?: number;
+  /** The map's scenery already shows the post: only its frame is drawn. */
+  inScenery?: true;
 }

@@ -107,7 +107,8 @@ export class SignpostLayer {
       const post = scene.add
         .image(def.x, def.y, key)
         .setScale((def.size ?? POST_SIZE) / fitPx(key))
-        .setDepth(DEPTH.objectives);
+        .setDepth(DEPTH.objectives)
+        .setVisible(!def.inScenery);
       this.signs.push({
         def,
         post,
@@ -292,7 +293,9 @@ export class SignpostLayer {
   private build(s: Sign): void {
     const t = this.tuning.sign;
     const style = FRAME_STYLES[s.def.frame ?? SIGN_KINDS[s.def.kind].frame];
-    const content = this.opts.content?.(s.def) ?? { text: strDynamic(s.def.textKey) };
+    const content = this.opts.content?.(s.def) ?? {
+      text: s.def.text ?? strDynamic(s.def.textKey),
+    };
     const parsed = parseLine(content.text, {
       ...this.tuning.speech,
       autoAllWords: 999,

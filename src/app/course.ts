@@ -361,7 +361,8 @@ export class CourseDirector {
   private fire(c: CourseCue, urgent: boolean): BtSay[] {
     this.got(c);
     this.stand(c);
-    if (this.said.has(c.id) && c.on !== 'die') return [];
+    const again = c.on === 'die' || (c.on === 'enter' && c.again);
+    if (this.said.has(c.id) && !again) return [];
     this.said.add(c.id);
     this.unlock(c, c.on === 'die' || c.on === 'brace');
     return this.lines(c).map((s, i) => ({ ...s, ...(urgent && i === 0 ? { urgent } : {}) }));

@@ -530,6 +530,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
       },
     ];
   });
+  signDefs.push(...(map.signs ?? []));
 
   let hudShown = true;
   void deps.assetsReady.then(() => {

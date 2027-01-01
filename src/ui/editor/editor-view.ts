@@ -14,7 +14,7 @@ import { PROP_KEYS, PROPS, propImage } from '../../content/props';
 import type { ImageKey } from '../../content/assets';
 import { BLOCK_CELLS, EDGE_PRESETS, GROUND, GROUND_KINDS, PAINT_KINDS } from '../../content/ground';
 import { ROLES } from '../../content/roles';
-import { SIGN_KINDS } from '../../content/sign-styles';
+import { SIGN_KINDS, signpostOf } from '../../content/sign-styles';
 import { str, strDynamic, type StringKey } from '../../content/strings';
 import { TERRAIN_ART } from '../../content/terrain-art';
 import type { RoleId } from '../../contracts/mission';
@@ -91,6 +91,7 @@ import {
   stampScale,
   withLength,
 } from './piece-shapes';
+import { signSettings } from './sign-settings';
 import { heightTint } from '../worldmap/map-draw';
 import { heightGrid } from '../../gen/scenario';
 import {
@@ -665,6 +666,7 @@ export class EditorView {
 
     // Props: pictures and practice targets.
     const propGrid = el('div', 'prop-grid');
+    const signGrid = el('div', 'prop-grid');
     for (const { image, label } of [
       ...namedStamps.map((k) => ({ image: propImage(k), label: PROPS[k].label })),
       ...PROP_IMAGES.map((p) => ({ ...p, label: str(p.label) })),
@@ -685,7 +687,7 @@ export class EditorView {
           ? this.tool === 'draw' && this.drawKind === 'target'
           : this.tool === 'draw' && this.drawKind === 'prop' && this.propImage === image,
       );
-      propGrid.append(button);
+      (signpostOf(image) ? signGrid : propGrid).append(button);
     }
     // HQ stations: furniture you use in the HQ areas.
     const stationGrid = el('div', 'prop-grid');
@@ -756,6 +758,9 @@ export class EditorView {
       );
     }
     panel('props').append(
+      el('h2', '', str('editor.signs')),
+      signGrid,
+      el('h2', '', str('editor.kind.prop')),
       propGrid,
       el('h2', '', str('editor.kind.station')),
       stationGrid,
@@ -953,6 +958,9 @@ export class EditorView {
     }
     if (it.kind === 'entrance' || it.kind === 'spawn') box.append(this.entranceSettings(it));
     if (it.kind === 'cue') box.append(this.cueSettings(it));
+    const post = it.kind === 'prop' && docKind(m.block) === 'scenario' && signpostOf(it.image);
+    if (it.kind === 'prop' && post)
+      box.append(signSettings(post, it.sign, (sign) => m.updateItem(it.id, { sign })));
     if (it.kind === 'target') {
       box.append(
         checkbox(str('editor.prop.bunker'), !!it.bunker, (on) =>
@@ -1163,6 +1171,10 @@ export class EditorView {
         ),
       ),
     );
+    if (it.on === 'enter')
+      box.append(
+        checkbox(str('editor.cue.again'), !!it.again, (on) => set({ again: on || undefined })),
+      );
     const firing = it.on === 'spray' || it.on === 'shoot' || it.on === 'prone';
     const repeats = firing || it.on === 'stay';
     /** One thing, or several: a picker each, and an empty one to add another. */
