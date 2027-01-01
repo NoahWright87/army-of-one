@@ -20,6 +20,9 @@ import { readLoadouts } from './loadout-storage';
 import { generateWorld, type GeneratedWorld } from '../gen/world';
 import type { MapDef } from '../sim/world/map';
 import { generationPool, worldFor, worldLevelMissionId } from './editor-storage';
+import { parseWorldMissionId } from '../gen/mission-id';
+import { clearMissions } from '../persistence/mission-store';
+import { openBestStore } from './storage/indexeddb-store';
 import { partyCode } from './multiplayer/room';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
 
@@ -144,6 +147,26 @@ export function missionBattleUrl(missionId: string): URL {
   url.searchParams.set('go', '1');
   url.searchParams.set('from', 'map');
   return url;
+}
+
+/** The page of a taken level played again as a skirmish; null if its settings weren't kept. */
+export function campaignReplayUrl(c: CampaignState, level: number): URL | null {
+  const settings = c.results.find((r) => r.level === level)?.settings;
+  if (!settings) return null;
+  const url = freshUrl();
+  url.searchParams.set('mission', settings.missionId);
+  url.searchParams.set('from', 'campaign');
+  url.searchParams.set('replay', '1');
+  return url;
+}
+
+/** The same campaign from the start: same map, blocks and difficulty, nothing taken. */
+export async function restartCampaign(c: CampaignState): Promise<CampaignState> {
+  // A level's id repeats on the same seed, so its old battles would be carried on with.
+  await clearMissions(await openBestStore(), (id) => parseWorldMissionId(id)?.seed === c.seed);
+  const fresh = newCampaign(c.seed, c.blocks, c.difficulty, c.blockSet);
+  writeCampaign(fresh);
+  return fresh;
 }
 
 /**

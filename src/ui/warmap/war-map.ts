@@ -49,6 +49,8 @@ const CSS = `
 .aoo-war .skirmishes { display: flex; flex-wrap: wrap; gap: 8px; }
 .aoo-war .skirmishes button { border: 2px solid #b8965a; background: none; padding: 0 10px; font-size: 15px; }
 .aoo-war .skirmishes button.on { background: #2b2418; border-color: #2b2418; color: #ffd34d; }
+.aoo-war button.restart { border: 0; background: none; color: #6d5a38; font-size: 14px; text-decoration: underline; }
+.aoo-war button.restart[hidden] { display: none; }
 @media (orientation: portrait) {
   .aoo-war { flex-direction: column; }
   .aoo-war .orders { flex: 0 0 auto; max-height: 60%; padding-left: 16px; }
@@ -69,6 +71,8 @@ export interface WarMapOptions {
   onPlay(mission: MissionEntry, fresh: boolean): void;
   /** A new random mission to offer, registered so its map can be found. */
   rollRandom(): MissionEntry;
+  /** Clears the campaign's wins and runs; without it there's no such button. */
+  onRestart?(): void;
 }
 
 export interface WarMap {
@@ -106,6 +110,13 @@ export function openWarMap(host: HTMLElement, opts: WarMapOptions): WarMap {
   const mapOf = (id: string): MapDef => findMap(id)!;
   const inCampaign = (id: string) => campaign.missions.some((m) => m.id === id);
 
+  const button = (label: string, className: string, run: () => void) => {
+    const b = el('button', className, label);
+    b.type = 'button';
+    b.onclick = run;
+    return b;
+  };
+
   const root = el('div', `aoo-war${opts.page ? ' page' : ''}`);
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', str(campaign.nameKey));
@@ -117,12 +128,15 @@ export function openWarMap(host: HTMLElement, opts: WarMapOptions): WarMap {
   const goBack = () => {
     // From a skirmish's own map, first back to the campaign's.
     if (board === wide) opts.onBack();
-    else pick((model.battles.find((b) => b.best === null) ?? model.battles[0]!).id);
+    else pick((model.battles.find((b) => !b.won) ?? model.battles[0]!).id);
   };
   back.onclick = goBack;
   chart.append(canvas, marks, back);
 
   const orders = el('div', 'orders');
+  const restart = button(str('warmap.restart'), 'restart', () => {
+    if (window.confirm(str('warmap.restartConfirm'))) opts.onRestart?.();
+  });
   const details = el('div');
   details.style.cssText = 'display:contents';
   const skirmishes = el('div', 'skirmishes');
@@ -131,6 +145,7 @@ export function openWarMap(host: HTMLElement, opts: WarMapOptions): WarMap {
     details,
     el('h3', '', str('warmap.skirmishes')),
     skirmishes,
+    restart,
   );
   root.append(chart, orders);
 
@@ -143,19 +158,12 @@ export function openWarMap(host: HTMLElement, opts: WarMapOptions): WarMap {
     if (changed) draw();
   }
 
-  const button = (label: string, className: string, run: () => void) => {
-    const b = el('button', className, label);
-    b.type = 'button';
-    b.onclick = run;
-    return b;
-  };
-
   function render(): void {
     const m = picked;
     back.textContent = str(board === wide ? 'hub.back' : 'warmap.back');
     skirmishes.replaceChildren(
       ...model.skirmishes.map((s) => {
-        const b = button(s.best ? `${s.name} ✓` : s.name, s.id === m.id ? 'on' : '', () =>
+        const b = button(s.won ? `${s.name} ✓` : s.name, s.id === m.id ? 'on' : '', () =>
           pick(s.id),
         );
         b.setAttribute('aria-pressed', String(s.id === m.id));
@@ -173,13 +181,19 @@ export function openWarMap(host: HTMLElement, opts: WarMapOptions): WarMap {
             opts.onPlay(m, true);
         }),
       );
-    } else go.append(button(str('title.deploy'), 'main', () => opts.onPlay(m, true)));
+    } else {
+      const again = m.won && inCampaign(m.id);
+      const label = str(again ? 'campaign.replay' : 'title.deploy');
+      go.append(button(label, 'main', () => opts.onPlay(m, true)));
+    }
     details.replaceChildren(
       el('h2', '', m.name),
       ...(m.date ? [el('p', '', m.date)] : []),
-      ...(m.best ? [el('p', 'best', str('warmap.best', { time: m.best }))] : []),
+      ...(m.won && inCampaign(m.id) ? [el('p', 'best', str('warmap.won'))] : []),
+      ...(m.best ? [el('p', '', str('warmap.best', { time: m.best }))] : []),
       go,
     );
+    restart.hidden = !opts.onRestart || !model.battles.some((b) => b.won || b.running);
     renderMarks();
   }
 
@@ -194,8 +208,8 @@ export function openWarMap(host: HTMLElement, opts: WarMapOptions): WarMap {
       ...model.battles.map((m, i) => {
         const p = wide.patches[i]!;
         const on = m.id === picked.id;
-        const b = button('', `battle${m.best ? ' won' : ''}${on ? ' on' : ''}`, () => pick(m.id));
-        b.append(el('span', '', m.best ? `${m.name} ✓` : m.name));
+        const b = button('', `battle${m.won ? ' won' : ''}${on ? ' on' : ''}`, () => pick(m.id));
+        b.append(el('span', '', m.won ? `${m.name} ✓` : m.name));
         b.setAttribute('aria-pressed', String(on));
         b.style.left = `${(p.x - box.x) * px}px`;
         b.style.top = `${(p.y - box.y) * px}px`;

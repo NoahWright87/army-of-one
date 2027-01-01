@@ -326,6 +326,18 @@ export async function missionsInProgress(
   return out;
 }
 
+/** Forgets every saved run of the missions `match` picks. */
+export async function clearMissions(
+  store: KeyValueStore,
+  match: (missionId: MissionId) => boolean,
+): Promise<void> {
+  for (const key of await store.keys('aoo:v1:')) {
+    if (!key.endsWith(':meta')) continue;
+    const meta = parseJson(await store.get(key));
+    if (isMeta(meta) && match(meta.missionId)) await clearMission(store, meta.missionId);
+  }
+}
+
 export async function clearMission(store: KeyValueStore, missionId: MissionId): Promise<void> {
   for (const k of await store.keys(missionKeys(missionId).prefix)) await store.remove(k);
 }

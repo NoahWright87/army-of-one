@@ -17,6 +17,7 @@ import type { CampaignBattleFrame } from './campaign-frame';
 import { missionBattleUrl, openMainMenu } from './campaign-storage';
 import { generatedMap } from './editor-storage';
 import { readMissionRuns, type MissionRun } from './mission-runs';
+import { readWw2Won, restartWw2 } from './ww2-progress';
 import { partyAutopilots } from './multiplayer/autopilot-room';
 
 function storage(): Storage | null {
@@ -32,6 +33,7 @@ export function currentWarMap(runs: readonly MissionRun[]): WarMapModel {
     WW2_CAMPAIGN,
     (id) => parseBests(storage()?.getItem(`aoo:bests:${id}`) ?? null).fastestTicks,
     runs.map((r) => r.id),
+    readWw2Won(),
   );
 }
 
@@ -40,7 +42,7 @@ function randomEntry(id: string, running: boolean): MissionEntry | null {
   const map = parseGenMissionId(id) ? generatedMap(id) : null;
   if (!map) return null;
   registerMap(map);
-  return { id, name: str('hub.btn.random'), date: null, best: null, running };
+  return { id, name: str('hub.btn.random'), date: null, best: null, won: false, running };
 }
 
 export function rollRandom(): MissionEntry {
@@ -50,9 +52,12 @@ export function rollRandom(): MissionEntry {
 export async function startWarMap(host: HTMLElement, initialBattle?: URL): Promise<void> {
   const title = str(WW2_CAMPAIGN.nameKey);
   document.title = title;
+  let runs = await readMissionRuns(storage());
+  /** A random mission left halfway: the button offers it before rolling a new one. */
+  let halfway = runs.find((r) => parseGenMissionId(r.id))?.id;
   const view = openWarMap(host, {
     campaign: WW2_CAMPAIGN,
-    model: currentWarMap(await readMissionRuns(storage())),
+    model: currentWarMap(runs),
     page: true,
     onBack: openMainMenu,
     onPlay: (m, fresh) => {
@@ -65,7 +70,12 @@ export async function startWarMap(host: HTMLElement, initialBattle?: URL): Promi
         new BriefingScreen(host, briefing, findMap(m.id)!, { onDeploy: go });
       else go();
     },
-    rollRandom,
+    rollRandom: () => {
+      const saved = halfway ? randomEntry(halfway, true) : null;
+      halfway = undefined;
+      return saved ?? rollRandom();
+    },
+    onRestart: () => void restartWw2().then(() => refresh()),
   });
   let frame: CampaignBattleFrame | null = null;
   const mapUrl = new URL(missionBattleUrl(''));
@@ -192,8 +202,9 @@ export async function startWarMap(host: HTMLElement, initialBattle?: URL): Promi
   }
 
   /** What the battle changed: won, or one to carry on with. */
-  async function refresh(id: string): Promise<void> {
-    const runs = await readMissionRuns(storage());
+  async function refresh(id = ''): Promise<void> {
+    runs = await readMissionRuns(storage());
+    halfway = runs.find((r) => parseGenMissionId(r.id) && r.id !== id)?.id;
     view.setModel(currentWarMap(runs));
     if (!frame && parseGenMissionId(id))
       view.pick(

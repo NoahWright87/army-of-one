@@ -13,11 +13,10 @@ describe('campaign map', () => {
 
   it('points at the run in progress, else the first battle not won yet', () => {
     const [a, b] = WW2_CAMPAIGN.missions;
-    expect(warMapModel(WW2_CAMPAIGN, none, []).first).toBe(a!.id);
-    const won = (id: string) => (id === a!.id ? 3600 : undefined);
-    expect(warMapModel(WW2_CAMPAIGN, won, []).first).toBe(b!.id);
+    expect(warMapModel(WW2_CAMPAIGN, none, [], []).first).toBe(a!.id);
+    expect(warMapModel(WW2_CAMPAIGN, none, [], [a!.id]).first).toBe(b!.id);
     // A random mission has no place on the map.
-    const m = warMapModel(WW2_CAMPAIGN, won, ['gen-7', 'mission-03']);
+    const m = warMapModel(WW2_CAMPAIGN, none, ['gen-7', 'mission-03'], []);
     expect(m.first).toBe('mission-03');
     expect(m.skirmishes.find((s) => s.id === 'mission-03')!.running).toBe(true);
   });

@@ -44,13 +44,10 @@ import {
 import { currentWarMap, rollRandom } from './war-map-main';
 import { openWarMap } from '../ui/warmap/war-map';
 import { coordinatePartyHq } from './multiplayer/hq';
-import { readMissionRuns, type MissionRun } from './mission-runs';
 import { multiplayerAvailable, partyRoom } from './multiplayer/room';
 import { autopilotCount, partyAutopilots } from './multiplayer/autopilot-room';
 import { HqLife } from './hq-life';
 import { editFlag } from '../ui/flags/editor';
-import { readAutopilotTuning, writeAutopilotTuning } from './autopilot-settings';
-import { openAutopilotTuning } from '../ui/autopilot-tuning';
 import { openLoadouts } from '../ui/loadout/loadout-screen';
 import { readLoadouts, writeLoadouts } from './loadout-storage';
 import { campaignLoadouts, loadoutsOpen, type CampaignState } from '../gen/campaign';
@@ -248,20 +245,13 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     life.seeOff(performance.now());
     driver.drive(then);
   };
-  /** Missions with a run you could carry on with, the last one played first. */
-  let inProgress: MissionRun[] = [];
-  void readMissionRuns(storage()).then((runs) => {
-    inProgress = runs;
-    signs?.rebuild();
-  });
-
-  const pickMission = (missionId: string, label: string, fresh = true) => {
+  const pickMission = (missionId: string, label: string) => {
     picked = {
       door: 'skirmish',
       label,
       go: () => {
         const url = missionBattleUrl(missionId);
-        if (fresh) url.searchParams.set('new', '1');
+        url.searchParams.set('new', '1');
         pageWindow().location.assign(url.href);
       },
     };
@@ -272,7 +262,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
   const pickCampaign = (what: 'continue' | 'new') => {
     picked = {
       door: 'campaign',
-      label: str(what === 'new' ? 'hub.btn.new' : 'hub.btn.continue'),
+      label: str('campaign.title'),
       go: () => {
         if (what === 'new') createCampaign();
         openCampaignMap();
@@ -377,10 +367,6 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     };
   };
   const flagButton: SignButton = { label: str('flag.title'), run: editFlag };
-  const autopilotButton: SignButton = {
-    label: str('autopilot.tune.title'),
-    run: () => openAutopilotTuning(deps.uiRoot, readAutopilotTuning(), writeAutopilotTuning),
-  };
 
   /** The orders board: where the truck goes, and the room if there is one. */
   const bannerText = (): string => {
@@ -420,32 +406,12 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
         const done = pickedText();
         if (done) return { text: done };
         if (party?.guest) return { text: str('station.table.missions'), buttons: [] };
-        // A co-op battle always starts fresh and leaves your own runs alone.
-        const last = partyRoom().code ? undefined : inProgress[0];
-        const on = readCampaign() !== null;
+        // Continuing and starting over are on the campaign's own map.
         return {
           text: str('station.table.missions'),
           buttons: [
-            ...(last
-              ? [
-                  {
-                    label: str('hub.btn.continueMission', { mission: last.label }),
-                    run: () => pickMission(last.id, last.label, false),
-                  },
-                ]
-              : []),
             { label: str(WW2_CAMPAIGN.nameKey), run: pickWarMap },
-            ...(on
-              ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
-              : []),
-            {
-              label: str('hub.btn.new'),
-              run: () => {
-                if (on && !window.confirm(str('campaign.abandonConfirm'))) return;
-                pickCampaign('new');
-              },
-            },
-            autopilotButton,
+            { label: str('campaign.title'), run: () => pickCampaign('continue') },
           ],
         };
       }

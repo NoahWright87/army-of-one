@@ -23,6 +23,7 @@ const CSS = `
   background: #ffd34d; color: #111; cursor: pointer; }
 .aoo-pause .more { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 560px; }
 .aoo-pause .more button { background: rgba(255,255,255,.2); color: #fff; font-size: 17px; padding: 0 22px; min-height: 46px; }
+.aoo-pause .more button.quiet { background: rgba(255,255,255,.08); color: #a9b0b7; }
 .aoo-pause .h { opacity: .7; font-size: 14px; }
 body.aoo-touch-mode .aoo-pause .h { display: none; }
 .aoo-pause .n { font-size: 140px; font-weight: 800; line-height: 1; text-shadow: 0 0 24px rgba(53,224,255,.8); }
@@ -38,6 +39,8 @@ export interface PauseAction {
   when?(): boolean;
   /** Leaves this page's battle: the card goes away first. */
   leaves?: boolean;
+  /** Greyed: there for the few who look for it. */
+  quiet?: boolean;
 }
 
 export class PauseOverlay {
@@ -147,7 +150,7 @@ export class PauseOverlay {
       ...this.actions
         .filter((a) => a.when?.() ?? true)
         .map((a) => {
-          const b = el('button', '', a.label);
+          const b = el('button', a.quiet ? 'quiet' : '', a.label);
           b.type = 'button';
           if (a.id) b.dataset.action = a.id;
           b.addEventListener('click', () => {
