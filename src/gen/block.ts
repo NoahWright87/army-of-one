@@ -99,7 +99,7 @@ interface PropLook {
   facing?: number;
 }
 
-/** Scenarios: what a signpost says when you walk up to it (speech markup). */
+/** What a signpost says when you walk up to it (speech markup). */
 export interface SignText {
   text: string;
   /** A different frame than the post's own. */

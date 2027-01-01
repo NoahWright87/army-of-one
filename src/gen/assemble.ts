@@ -42,7 +42,6 @@ import { hash01 } from '../sim/core/hash';
 import {
   type Side,
   MAX_MIST_COATS,
-  isScenario,
   unitId,
   type BlockDef,
   type GateRule,
@@ -401,8 +400,7 @@ export function addBlockContent(
           const r = rect(it.rect);
           acc.scenery.push({ image: it.image, rect: r });
           const kind = signpostOf(it.image);
-          // Random levels are for fighting, not reading: only scenarios' signs can be read.
-          if (kind && it.sign?.text.trim() && isScenario(pb.block))
+          if (kind && it.sign?.text.trim())
             acc.signs.push({
               id: id(it.id),
               x: r.x + r.w / 2,

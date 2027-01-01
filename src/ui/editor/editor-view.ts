@@ -2130,11 +2130,9 @@ export class EditorView {
     else this.showStatus('editor.duplicateFull');
   }
 
-  /** Which post this is, if it's a sign that can be written on here. */
+  /** Which post this is, if it's a sign that can be written on (the arena doesn't show any). */
   private signPost(it: BlockItem | undefined) {
-    return it?.kind === 'prop' && docKind(this.model.block) === 'scenario'
-      ? signpostOf(it.image)
-      : undefined;
+    return it?.kind === 'prop' && !isArenaDoc(this.model.block) ? signpostOf(it.image) : undefined;
   }
 
   private editSign(): void {

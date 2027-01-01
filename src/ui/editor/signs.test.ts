@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { blockToJson, newBlock, parseBlock, type BlockItem } from '../../gen/block';
 import { blockToPreviewMap } from '../../gen/preview';
 import { scenarioMap } from '../../gen/scenario';
+import { orientBlock } from '../../gen/transform';
 import { EditorModel } from './editor-model';
 import { toggleTag } from './sign-markup';
 
@@ -38,7 +39,7 @@ describe('signs', () => {
     ]);
   });
 
-  it('say nothing in a level block', () => {
+  it('can be read in a level block, whichever way it is turned', () => {
     const block = newBlock();
     block.items.push({
       id: 'x',
@@ -48,7 +49,12 @@ describe('signs', () => {
       image: 'sign_post_wood',
       sign: { text: 'Hi' },
     });
-    expect(blockToPreviewMap(block, { id: 'p', nameKey: 'p' }).signs).toBeUndefined();
+    for (const b of [block, orientBlock(block, 1)]) {
+      const map = blockToPreviewMap(b, { id: 'p', nameKey: 'p' });
+      expect(map.signs).toMatchObject([{ kind: 'wood', text: 'Hi' }]);
+      const { rect } = map.scenery!.find((d) => d.image === 'sign_post_wood')!;
+      expect(map.signs![0]).toMatchObject({ x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 });
+    }
   });
 
   it('are refused when the file is wrong', () => {
