@@ -1,3 +1,4 @@
+import { goingOver } from './cover-climb';
 import type { Tuning } from '../../content/tuning';
 import { driveOf, isEligible, wallRadiusOf, type SoldierState } from '../entities/soldier';
 import { moveCircle } from './collision';
@@ -24,7 +25,7 @@ export function separateSoldiers(
   const { blockerRadius } = tuning.soldier;
   const { stiffness, maxPushPerTick } = tuning.separation;
   const active = soldiers.filter(
-    (s) => isEligible(s) && !s.ladderClimb && !s.ledgeClimb && !s.deck,
+    (s) => isEligible(s) && !s.ladderClimb && !s.ledgeClimb && !goingOver(s) && !s.deck,
   );
   // Vehicles have big bodies and push soldiers without being pushed by them.
   const radius = active.map((s) => driveOf(tuning, s.roleId)?.bodyRadius ?? blockerRadius);

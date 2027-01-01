@@ -23,6 +23,11 @@ is (painted heights, hills, towers); `terrainClear` says whether land hides two 
 Sight, bullets, blasts and auto-aim all ask it. A painted step down or up of one is climbed (not in heavy
 armor, not by vehicle), more is a wall.
 
+**Climbing cover is on purpose, and dangerous** (`src/sim/world/cover-climb.ts`). People also walk into cover
+to hide behind it and slide along it, so it takes a straight push for a while, and shooting calls it off.
+The AI climbs only where its path does, and paths pay dearly for it. Cover that must hold people in needs
+`noClimbing` on the map.
+
 **Headshots are the head you see.** Any gun, both sides. Where head and body are is measured on the 3D model
 (`src/sim/entities/head.ts`), so after changing a pose or helmet run `npm run bake:soldiers -- --points`.
 A sniper's shot in line with a foe skips partial cover, for players and echoes only: from enemies, no cover

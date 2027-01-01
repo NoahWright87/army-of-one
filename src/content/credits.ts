@@ -20,6 +20,13 @@ export const CREDITS: readonly Credit[] = [
     use: 'The 3D body and movements that soldier sprites are rendered from',
   },
   {
+    work: 'Universal Animation Library 2',
+    by: 'Quaternius',
+    license: 'CC0 1.0',
+    url: 'https://quaternius.com/packs/universalanimationlibrary2.html',
+    use: 'Soldiers climbing over cover and up cliffs',
+  },
+  {
     work: 'Ultimate Gun Pack',
     by: 'Quaternius',
     license: 'CC0 1.0',

@@ -1845,7 +1845,8 @@ export class WorldRenderer {
         this.hpGfx.fillStyle(0xe2bf80).fillRect(px - r, y, 2 * r * s.climb, 4);
       }
       if (s.healing) this.drawHealing(px, py, r, now, i);
-      const facing = prev ? lerpAngle(prev.facing, s.facing, a) : s.facing;
+      // Climbing, he faces what he climbs, wherever he aims.
+      const facing = s.over?.angle ?? (prev ? lerpAngle(prev.facing, s.facing, a) : s.facing);
       const v = soldierVisual(s, this.settings, now, this.scratchVisual);
       if (
         v.label !== null &&
@@ -2083,6 +2084,7 @@ export class WorldRenderer {
       vy: jumped ? 0 : vy,
       prone: !!s.prone,
       kneeling: !!s.kneeling,
+      ...(s.over ? { climbing: s.over.at } : {}),
       ...(s.reloading !== undefined ? { reloading: s.reloading } : {}),
     };
   }

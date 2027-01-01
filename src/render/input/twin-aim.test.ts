@@ -432,6 +432,22 @@ describe('TouchInput, twin sticks (#79)', () => {
     },
   );
 
+  it('setting up the mortar opens its aiming mode, packing it up closes it', () => {
+    const c = fakeControls();
+    const t = twin(c);
+    const packed = viewOf('mortar', { weapon: 'pistol' });
+    t.observe(packed);
+    t.read(me);
+    expect(t.scope).toBe(false);
+    t.observe(viewOf('mortar', { weapon: 'mortar', stance: 'deployed' }));
+    expect(t.scope).toBe(true);
+    expect(c.scopeMode).toBe(true);
+    c.scopeLatch.press();
+    expect(t.read(me).stance).toBe(true); // the eye packs up
+    t.observe(packed);
+    expect(t.scope).toBe(false);
+  });
+
   it('no scope from bracing with the pistol, another class, or when stances are automatic', () => {
     const braced = (roleId: string, weapon: string, auto = false) => {
       const t = twin(fakeControls(), null, auto);
