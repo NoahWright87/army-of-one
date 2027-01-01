@@ -119,8 +119,6 @@ export interface SessionDriver {
   liveArrival?: () => { spawnPointId: string; entryTick: number; arrival: ArrivalTicket } | null;
   /** Selected infantry sculpt for the live pre-spawn run-in. */
   readonly previewRoleId?: RoleId;
-  /** Money for the HUD; absent/null = not shown. */
-  money?: () => { balance: number; rate: number } | null;
 }
 
 /** Commands a running scene exposes to app-level UI (settings panel buttons, hotkeys). */

@@ -344,7 +344,7 @@ describe('campaign autopilot', () => {
   });
 });
 
-it('explores affordable roles and favors roles that have performed well in this battle', () => {
+it('explores ready roles and favors roles that have performed well in this battle', () => {
   const row = (role: SoldierPerformance['role'], damageDone: number): SoldierPerformance => ({
     id: role,
     role,
@@ -358,17 +358,16 @@ it('explores affordable roles and favors roles that have performed well in this 
     kills: 0,
     interactions: 0,
   });
-  const affordable = (role: SoldierPerformance['role']) =>
-    ['rifleman', 'smg', 'sniper'].includes(role);
+  const ready = (role: SoldierPerformance['role']) => ['rifleman', 'smg', 'sniper'].includes(role);
   const picks = Array.from({ length: 300 }, (_, i) =>
     chooseAutopilotRole(
       String(i),
-      affordable,
+      ready,
       [
         ...Array.from({ length: 8 }, () => row('rifleman', 200)),
         ...Array.from({ length: 8 }, () => row('smg', 10)),
       ],
-      0,
+      () => 0,
       undefined,
       undefined,
     ),
@@ -377,7 +376,7 @@ it('explores affordable roles and favors roles that have performed well in this 
     picks.filter((role) => role === 'smg').length,
   );
   expect(picks).toContain('sniper');
-  expect(picks.every(affordable)).toBe(true);
+  expect(picks.every(ready)).toBe(true);
 });
 
 it('gives live Autopilots a shared allied tactics field', () => {
@@ -427,10 +426,11 @@ it('uses the configured campaign formation pace for a new battle', async () => {
   expect(run.drivenInput?.move.x).toBeCloseTo(0.3);
 });
 
-/** The autopilot on an open field with money to spare and guards ahead. */
+/** The autopilot on an open field with everyone ready and guards ahead. */
 async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute', guards = 700) {
   const map = arena({
     roles: roles as never,
+    spawnTimers: { startReady: true },
     spawnPoints: [
       {
         id: 'a',
@@ -463,7 +463,7 @@ async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute'
   const bot = new CampaignAutopilot(map, () => {});
   const h = createHarness({
     map,
-    tuning: { ...DEFAULT_TUNING, economy: { ...DEFAULT_TUNING.economy, enabled: false } },
+    tuning: DEFAULT_TUNING,
     battle: () => ({ start: (run) => bot.attach(run), stop: () => {} }),
   });
   await h.game.newMission();

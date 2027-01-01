@@ -25,7 +25,7 @@ Everything is a link. Dev tools need a dev build or `?dev=1`.
 **Without a browser:**
 
 ```
-npm run sim -- --list                 # scripted battles; --scenario rescue|economy|pacing
+npm run sim -- --list                 # scripted battles; --scenario rescue|pacing
 npm run arena -- --stats              # who wins which fight; --ab compares two AIs
 npm run gen -- --seed N               # print a generated level
 npm run bench -- --echoes 25,100,400  # speed

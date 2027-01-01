@@ -45,7 +45,7 @@ export type ClassId = 'infantry' | 'heavy' | 'support' | 'engineer' | 'demolitio
  * A class with its loadout, spelled out:
  * `kit:<class>/<weapon>/<sidearm or ->/<armor>/<gear+gear or ->` (`content/loadouts.ts` reads and
  * writes it). The id *is* the loadout, so whatever carries a role (recordings, saves, the party
- * wire, the money ledger, the tape) carries the exact loadout too.
+ * wire, the tape) carries the exact loadout too.
  * A vehicle's is `kit:<vehicle>/<weapon>/<body>`.
  */
 export type KitId = `kit:${string}`;
@@ -56,7 +56,7 @@ export type KitId = `kit:${string}`;
  */
 export type RoleId = BaseRoleId | KitId;
 
-/** What campaign reserves are counted by: a class, or a vehicle. */
+/** What spawn timers and a campaign's survivors go by: a class, or a vehicle. */
 export type RosterKey = ClassId | VehicleRoleId;
 
 /**

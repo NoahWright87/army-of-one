@@ -96,8 +96,8 @@ export function createRoleCard(): RoleCardEl {
   const root = el('div', 'rs-card');
   const head = el('div', 'h');
   const name = el('b');
-  const price = el('span', 'p');
-  head.append(name, price);
+  const wait = el('span', 'p');
+  head.append(name, wait);
   const blurb = el('div', 'blurb');
   // What a class carries.
   const kit = el('div', 'kit');
@@ -146,11 +146,11 @@ export function createRoleCard(): RoleCardEl {
     paintDetail();
   });
 
-  const show = (tuning: Tuning, roleId: RoleId, cost: string | undefined): void => {
+  const show = (tuning: Tuning, roleId: RoleId, timer: string | undefined): void => {
     const c = roleCard(tuning, roleId);
     const def = roleDef(roleId);
     name.textContent = str(def.nameKey);
-    price.textContent = cost ?? '';
+    wait.textContent = timer ?? '';
     blurb.textContent = str(def.blurbKey);
     const parts = kitParts(roleId);
     kit.replaceChildren(

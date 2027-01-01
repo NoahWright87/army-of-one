@@ -49,11 +49,11 @@ export interface TruckStatus {
   seconds: number | null;
 }
 
-/** HQ areas run without the AI and without money. */
+/** HQ areas run without the AI and without spawn timers. */
 export function areaTuning(base: Tuning): Tuning {
   return withTuning(base, {
     ai: { enabled: false },
-    economy: { enabled: false },
+    spawnTimers: { scale: 0 },
     vision: { enabled: false }, // no fog of war at home
   });
 }

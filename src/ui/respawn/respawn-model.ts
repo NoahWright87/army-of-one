@@ -22,17 +22,8 @@ import type {
 import { compareIds } from '../../sim/core/ids';
 import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
 import type { MapDef } from '../../sim/world/map';
-import { pickerRoster, roleDef } from '../../content/roles';
 import { arrivalOf, canArriveAs } from '../../sim/world/arrivals';
-import {
-  availableAt,
-  balanceAt,
-  canAfford,
-  formatMoney,
-  rateAt,
-  reservesLeft,
-  type Ledger,
-} from '../../timeline/economy';
+import type { RoleTimer } from '../../timeline/spawn-options';
 import type { RevealOptions } from '../../timeline/reveal';
 import type { Tuning } from '../../content/tuning';
 import type { Tape } from '../../sim/tape/tape';
@@ -76,8 +67,8 @@ export interface RespawnProps {
    * next slot), so DEPLOY is one tap back into the action. Absent: the first option.
    */
   preferred?: SpawnOption | null;
-  /** Money on the timeline; absent = no money shown (fixtures, economy off). */
-  economy?: Ledger;
+  /** How a class's spawn timer stands at an option; absent: no timers shown (dev fixtures). */
+  timerOf?: (o: Extract<SpawnOption, { kind: 'new' }>, roleId: RoleId) => RoleTimer;
   /** (POC in-world respawn) The mission's tuning, to replay the battle behind the picker. */
   tuning?: Tuning;
   /** The battle tape: the respawn view plays it. */
@@ -96,7 +87,6 @@ export interface RespawnUpdate {
   soldiers?: readonly SoldierRecord[];
   captures?: readonly CaptureTruth[];
   captureChanges?: readonly CaptureChange[];
-  economy?: Ledger;
 }
 
 // ---------- Rows ----------
@@ -494,36 +484,7 @@ export function nextOrdinal(soldiers: readonly SoldierRecord[]): number {
   return max + 1;
 }
 
-// ---------- Money ----------
-
-/** The economy, if one is shown (present and enabled). */
-export function shownEconomy(p: Pick<RespawnProps, 'economy'>): Ledger | null {
-  return p.economy && p.economy.enabled ? p.economy : null;
-}
-
-/** The option card's money line: what a new soldier there can spend, or "already paid". */
-export function optionMoney(
-  o: SpawnOption,
-  p: Pick<RespawnProps, 'economy'>,
-): { text: string; debt: boolean } | null {
-  const l = shownEconomy(p);
-  if (!l) return null;
-  if (o.kind === 'resume') return { text: str('money.resumePaid'), debt: false };
-  const v = availableAt(l, o.entryTick);
-  const money = formatMoney(v);
-  return v < 0
-    ? { text: str('money.availableDebt', { money }), debt: true }
-    : { text: str('money.available', { money }), debt: false };
-}
-
-export interface RoleMoney {
-  roleId: RoleId;
-  /** "Free" / "$50" / "Reserve ×2". */
-  price: string;
-  affordable: boolean;
-  /** Campaign reserves of this role left: free spawns. */
-  reserves: number;
-}
+// ---------- Spawn timers ----------
 
 /**
  * Why a role can't arrive at this option's spawn point: no vehicles by
@@ -547,61 +508,53 @@ export function roleLocked(p: Pick<RespawnProps, 'roles'>, roleId: RoleId): bool
   return !!p.roles && !p.roles.includes(roleId);
 }
 
-/**
- * Each role's price, and whether a new soldier at the selected option can afford it. A role
- * with campaign reserves left is free.
- */
-export function roleMoney(
-  o: SpawnOption | null,
-  p: Pick<RespawnProps, 'economy' | 'roles'>,
-): RoleMoney[] {
-  const l = shownEconomy(p);
-  if (!l) return [];
-  return pickerRoster(p.roles).map((id) => {
-    const r = roleDef(id);
-    const cost = r.cost; // the economy is on here (shownEconomy)
-    const reserves = reservesLeft(l, r.id);
-    if (reserves > 0) {
-      return {
-        roleId: r.id,
-        price: str('money.reserve', { n: reserves }),
-        affordable: true,
-        reserves,
-      };
-    }
-    return {
-      roleId: r.id,
-      price: cost > 0 ? str('money.cost', { n: cost }) : str('money.free'),
-      affordable: o?.kind !== 'new' || canAfford(l, o.entryTick, cost),
-      reserves: 0,
-    };
-  });
+/** A class's whole timer in words: "Every 0:15". */
+export function timerText(seconds: number): string {
+  return seconds > 0 ? str('timer.every', { time: clockText(seconds) }) : str('timer.always');
 }
 
-/** "Not enough money at 0:26 (needs $50, $20 to spend)": the picked role falls back to free. */
-export function cantAffordText(
+/** "0:15" from seconds, rounded up: 0:00 would say it's ready. */
+function clockText(seconds: number): string {
+  const s = Math.ceil(seconds);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export interface RoleReadiness {
+  /** Why it can't come here at all (not the same as not being ready yet). */
+  blocked: StringKey | null;
+  /** "NOW", "+00:05", or nothing (blocked, or no timers here). */
+  label: string;
+  /** How much of its timer is still to run, 0–1: the grey part of the dial. */
+  waiting: number;
+  /** When it would be in control. */
+  tick: Tick | null;
+  /** "Every 0:15". */
+  timer: string;
+}
+
+/** How a class stands at the selected option: here now, later, or not at all. */
+export function roleReadiness(
+  p: Pick<RespawnProps, 'map' | 'roles' | 'timerOf'>,
   o: SpawnOption | null,
   roleId: RoleId,
-  p: Pick<RespawnProps, 'economy' | 'roles'>,
-): string | null {
-  const l = shownEconomy(p);
-  if (!l || o?.kind !== 'new') return null;
-  const m = roleMoney(o, p).find((r) => r.roleId === roleId);
-  if (!m || m.affordable) return null;
-  return str('money.cantAfford', {
-    time: formatBattleTime(o.entryTick),
-    cost: m.price,
-    money: formatMoney(availableAt(l, o.entryTick)),
-  });
-}
-
-/** Tooltip for a point on the money line. */
-export function moneyTip(l: Ledger, t: Tick): string {
-  return str('money.lineTip', {
-    money: formatMoney(balanceAt(l, t)),
-    time: formatBattleTime(t),
-    rate: str('money.rate', { n: Math.round(rateAt(l, t) * 10) / 10 }),
-  });
+): RoleReadiness {
+  const none = { label: '', waiting: 0, tick: null, timer: '' };
+  if (roleLocked(p, roleId)) return { ...none, blocked: 'role.card.locked' };
+  const away = roleCantArrive(p, o, roleId);
+  if (away) return { ...none, blocked: away };
+  if (o?.kind !== 'new' || !p.timerOf) return { ...none, blocked: null };
+  const t = p.timerOf(o, roleId);
+  const timer = timerText(t.timerTicks / TICKS_PER_SECOND);
+  if (!t.option) return { ...none, timer, blocked: 'role.card.pointLost' };
+  return {
+    blocked: null,
+    label: t.ready
+      ? str('timer.now')
+      : str('timer.wait', { time: clockText(t.waitTicks / TICKS_PER_SECOND).padStart(5, '0') }),
+    waiting: t.ready ? 0 : Math.min(1, t.waitTicks / Math.max(1, t.timerTicks)),
+    tick: t.option.entryTick,
+    timer,
+  };
 }
 
 // ---------- Timeline rows (spawn points on the timeline) ----------

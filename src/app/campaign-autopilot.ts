@@ -27,7 +27,6 @@ import { bestShell, fragWorth, rocketWorth } from '../sim/ai/ordnance';
 import { bestTrade, damageRate, quietDanger, type KnownFoe } from '../sim/ai/trade';
 import { calmDanger, spoilOpportunity } from '../sim/ai/field';
 import { gearFor } from '../sim/ai/gear';
-import { canArriveAs } from '../sim/world/arrivals';
 import { buildRecharge, sandbagFits, sandbagRect } from '../sim/entities/sandbags';
 import { gunOf } from '../sim/combat/guns';
 import { AutoAimInput, autoAimError } from '../render/input/auto-aim';
@@ -65,7 +64,6 @@ import type { GameController } from './game';
 import type { LiveRun } from './live-run';
 import { getSoldier } from '../sim/sim';
 import { soldierPerformance, type SoldierPerformance } from '../sim/tape/soldier-performance';
-import { balanceAt } from '../timeline/economy';
 
 // General-purpose infantry first. Keep specialized roles in the purchase roster for later.
 export const AUTOPILOT_ROLES: readonly RoleId[] = [
@@ -90,9 +88,11 @@ export const AUTOPILOT_ROLES: readonly RoleId[] = [
 
 export function chooseAutopilotRole(
   seed: string,
-  affordable: (role: RoleId) => boolean,
-  rows: readonly SoldierPerformance[] = [],
-  balance = 0,
+  /** Who can be sent right now: the mission has them, they can come here, their timer is up. */
+  ready: (role: RoleId) => boolean,
+  rows: readonly SoldierPerformance[],
+  /** A class's whole timer here: the longer, the sooner it's sent when it's ready. */
+  timer: (role: RoleId) => number,
   limits = defaults,
   /** The map's roster: the classes and vehicles as configured. */
   roles: readonly RoleId[] | undefined,
@@ -104,9 +104,9 @@ export function chooseAutopilotRole(
   heavy = true,
 ): RoleId {
   const roster = pickerRoster(roles);
-  const payable = (roster.length < ROLES.length ? roster : AUTOPILOT_ROLES).filter(affordable);
-  const useful = payable.filter((role) => heavy || !isForHeavy(role));
-  const choices = useful.length ? useful : payable;
+  const open = (roster.length < ROLES.length ? roster : AUTOPILOT_ROLES).filter(ready);
+  const useful = open.filter((role) => heavy || !isForHeavy(role));
+  const choices = useful.length ? useful : open;
   const allies = rows.filter((row) => row.team === 'player');
   const impact = (row: SoldierPerformance) =>
     row.damageDone +
@@ -116,8 +116,8 @@ export function chooseAutopilotRole(
     1,
     allies.reduce((sum, row) => sum + impact(row), 0) / Math.max(1, allies.length),
   );
-  const maxCost = Math.max(1, ...choices.map((role) => roleDef(role).cost));
-  const open = ground && openGround(ground.map, limits.roleOpenGround);
+  const longest = Math.max(1, ...choices.map(timer));
+  const openness = ground && openGround(ground.map, limits.roleOpenGround);
   const recent = limits.roleRepeatLives > 0 ? sent.slice(-limits.roleRepeatLives) : [];
   const weighted = choices.map((role) => {
     const samples = allies.filter((row) => row.role === role);
@@ -129,13 +129,12 @@ export function chooseAutopilotRole(
       Math.min(limits.rolePerformanceCeiling, score / average),
     );
     const exploration = limits.roleExplorationWeight / (1 + samples.length);
-    const savings = Math.min(1, balance / (maxCost * limits.roleSavingsCostMultiple));
-    const investment = 1 + (savings * roleDef(role).cost) / maxCost;
-    const fit = ground ? rangeFit(role, open!, ground.tuning, limits) : 1;
-    // The free class is the standard one: sending it again is no waste.
-    const repeats = roleDef(role).cost > 0 ? recent.filter((r) => r === role).length : 0;
+    const patience = 1 + ((limits.roleTimerWeight - 1) * timer(role)) / longest;
+    const fit = ground ? rangeFit(role, openness!, ground.tuning, limits) : 1;
+    // Someone who's always ready is the standard one: sending them again is no waste.
+    const repeats = timer(role) > 0 ? recent.filter((r) => r === role).length : 0;
     const repeat = limits.roleRepeatWeight ** repeats;
-    return { role, weight: (performance + exploration) * investment * fit * repeat };
+    return { role, weight: (performance + exploration) * patience * fit * repeat };
   });
   let pick = hash01(seed) * weighted.reduce((sum, choice) => sum + choice.weight, 0);
   for (const choice of weighted) {
@@ -143,12 +142,6 @@ export function chooseAutopilotRole(
     if (pick < 0) return choice.role;
   }
   return weighted.at(-1)?.role ?? freeRole(roles);
-}
-
-/** No vehicle by parachute, no Tank by boat: don't pick what would become Infantry. */
-export function canArriveAt(map: MapDef, spawnPointId: string, role: RoleId): boolean {
-  const point = map.spawnPoints.find((p) => p.id === spawnPointId);
-  return !point || canArriveAs(point, role);
 }
 
 export function autopilotPerformance(controller: GameController): SoldierPerformance[] {
@@ -366,10 +359,10 @@ export class CampaignAutopilot {
       controller.roleId = chooseAutopilotRole(
         `${this.map.id}:${controller.mission.attemptCount}:role${controller.autopilotSeat}`,
         (role) =>
-          controller.affordableRole(option.entryTick, role) === role &&
-          canArriveAt(this.map, option.spawnPointId, role),
+          (!this.map.roles || this.map.roles.includes(role)) &&
+          controller.roleTimer(option, role).ready,
         autopilotPerformance(controller),
-        balanceAt(controller.ledger(), option.entryTick),
+        (role) => controller.roleTimer(option, role).timerTicks,
         limits,
         this.map.roles,
         { map: this.map, tuning: controller.tuning },

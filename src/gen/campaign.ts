@@ -3,12 +3,11 @@
  * levels you've taken on it, and what carries over between them.
  *
  * - One level at a time: attacking a level makes it the active one, with the settings
- *   it starts with (mission id, budget, money, income, reserves, roles); until it's won it's
+ *   it starts with (mission id, budget, roles); until it's won it's
  *   the only level you can (re)enter.
- * - Winning it: your balance is the next level's starting money; survivors join
- *   the reserves (free spawns); its rewards add income; its battle time makes
- *   the enemy richer.
- * - Level tags are deterministic from the world: Elite enemies, Income+.
+ * - Winning it: its result keeps who survived; its battle time makes the enemy richer. What you
+ *   gain is ground: a level next to the next one is another way in, with spawn timers of its own.
+ * - Level tags are deterministic from the world: Elite enemies.
  * - Loadouts: picked before the first attack, then the same for the whole campaign.
  * - The campaign keeps copies of your blocks it was made from.
  *
@@ -22,13 +21,12 @@ import {
   kitsOf,
   parseKit,
   parseLoadouts,
-  ROSTER_KEYS,
   rosterKey,
   type LoadoutSet,
   parseRig,
 } from '../content/loadouts';
 import { isRoleId, rosterOf } from '../content/roles';
-import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
+import { BLOCK_TUNING } from '../content/tuning';
 import type { KitId, RoleId, RosterKey } from '../contracts/mission';
 import { createRng, nextFloat } from '../sim/core/rng';
 import { TICKS_PER_SECOND, type Tick } from '../sim/core/time';
@@ -38,15 +36,11 @@ import type { GeneratedWorld } from './world';
 /** 4–5: entrances, then spaced capture points, reshape the levels; older campaigns no longer match. */
 export const CAMPAIGN_VERSION = 5;
 
-/** A count per class or vehicle (reserves, survivors): what a soldier carries doesn't matter. */
+/** A count per class or vehicle (survivors): what a soldier carries doesn't matter. */
 export type RoleCounts = Partial<Record<RosterKey, number>>;
 
 /** What a level offers or warns about on the campaign map. */
-export type LevelTag =
-  | { kind: 'elite' }
-  | { kind: 'income' }
-  /** Tech points for taking it. */
-  | { kind: 'tech'; n: number };
+export type LevelTag = { kind: 'elite' };
 
 /** The settings a level was started with: fixed until it's won. */
 export interface LevelSettings {
@@ -54,10 +48,6 @@ export interface LevelSettings {
   /** The mission id (also its save slot). */
   missionId: string;
   budget: number;
-  startMoney: number;
-  /** Base income per second in this level (default + the campaign's bonus). */
-  incomePerSecond: number;
-  reserves: RoleCounts;
   roles: RoleId[];
 }
 
@@ -66,25 +56,13 @@ export interface LevelResult {
   level: number;
   /** Battle time of the win. */
   battleTicks: Tick;
-  startMoney: number;
-  /** The balance at the win (may be negative: debt). */
-  endMoney: number;
-  /** Income and bounties up to the win. */
-  earned: number;
-  /** Paid for soldiers up to the win. */
-  spent: number;
   /** Soldiers who spawned. */
   spawned: number;
   /** Soldiers dead by the win. */
   lost: number;
-  /** Reserves used (free spawns), by role. */
-  reservesUsed: RoleCounts;
-  /** Soldiers alive at the win (incl. O's never resumed), by role: they become reserves. */
+  /** Soldiers alive at the win (incl. O's never resumed), by class. Nothing uses them yet: #127. */
   survivors: RoleCounts;
-  /** Filled in when the win is applied: tech points and income gained by taking it. */
-  techGained?: number;
-  incomeGained?: number;
-  /** The settings the level was fought with (so its results and replay keep their money). */
+  /** The settings the level was fought with (so it can be replayed as it was). */
   settings?: LevelSettings;
 }
 
@@ -108,19 +86,11 @@ export interface CampaignState {
   blocks: BlockDef[];
   /** Levels taken, in the order they were taken. */
   taken: number[];
-  /** Money carried into the next level. */
-  money: number;
-  /** Base income per second added by Income+ levels taken. */
-  incomeBonus: number;
   /**
    * The six classes' loadouts, fixed at the first attack; absent until then
    * (and in campaigns from before loadouts, until their next attack).
    */
   loadouts?: KitId[];
-  /** Tech points. They still add up, but buy nothing for now. */
-  tech: number;
-  /** Free spawns waiting, by class. */
-  reserves: RoleCounts;
   /** Battle time of the levels taken: the enemy's funds grow with it. */
   battleTicks: Tick;
   /** The level being fought, or null. */
@@ -145,10 +115,6 @@ export function newCampaign(
     difficulty,
     blocks: set === 'official' ? [] : myBlocks.map((b) => structuredClone(b)),
     taken: [],
-    money: DIFFICULTY[difficulty].startMoney,
-    incomeBonus: 0,
-    tech: BLOCK_TUNING.campaign.techStart,
-    reserves: {},
     battleTicks: 0,
     active: null,
     results: [],
@@ -223,58 +189,38 @@ function parseRoles(v: unknown): RoleId[] | null {
 
 function parseSettings(v: unknown): LevelSettings | null {
   if (!isObj(v)) return null;
-  const reserves = parseCounts(v.reserves);
   const roles = parseRoles(v.roles);
-  if (
-    !isIndex(v.level) ||
-    typeof v.missionId !== 'string' ||
-    !isNum(v.budget) ||
-    !isNum(v.startMoney) ||
-    !isNum(v.incomePerSecond) ||
-    !reserves ||
-    !roles
-  ) {
+  if (!isIndex(v.level) || typeof v.missionId !== 'string' || !isNum(v.budget) || !roles) {
     return null;
   }
   return {
     level: v.level,
     missionId: v.missionId,
     budget: v.budget,
-    startMoney: v.startMoney,
-    incomePerSecond: v.incomePerSecond,
-    reserves,
     roles,
   };
 }
 
 function parseResult(v: unknown): LevelResult | null {
   if (!isObj(v)) return null;
-  const used = parseCounts(v.reservesUsed);
   const survivors = parseCounts(v.survivors);
-  const nums = ['battleTicks', 'startMoney', 'endMoney', 'earned', 'spent', 'spawned', 'lost'];
-  if (!isIndex(v.level) || !used || !survivors || !nums.every((k) => isNum(v[k]))) return null;
+  const nums = ['battleTicks', 'spawned', 'lost'];
+  if (!isIndex(v.level) || !survivors || !nums.every((k) => isNum(v[k]))) return null;
   const out: LevelResult = {
     level: v.level,
     battleTicks: v.battleTicks as number,
-    startMoney: v.startMoney as number,
-    endMoney: v.endMoney as number,
-    earned: v.earned as number,
-    spent: v.spent as number,
     spawned: v.spawned as number,
     lost: v.lost as number,
-    reservesUsed: used,
     survivors,
   };
-  if (isNum(v.techGained)) out.techGained = v.techGained;
-  if (isNum(v.incomeGained)) out.incomeGained = v.incomeGained;
   const settings = v.settings === undefined ? null : parseSettings(v.settings);
   if (settings) out.settings = settings;
   return out;
 }
 
 /**
- * A stored campaign, or null if it isn't one. Older versions (v2 kept no money,
- * reserves or block copies) are dropped: the title screen offers a new campaign.
+ * A stored campaign, or null if it isn't one. Older versions are dropped: the
+ * title screen offers a new campaign. Money, tech points and reserves in a save are ignored.
  */
 export function parseCampaign(raw: unknown): CampaignState | null {
   if (!isObj(raw)) return null;
@@ -290,9 +236,8 @@ export function parseCampaign(raw: unknown): CampaignState | null {
   }
   const results = o.results.map(parseResult);
   if (results.some((r) => r === null)) return null;
-  const reserves = parseCounts(o.reserves);
   const active = o.active === null ? null : parseSettings(o.active);
-  if (!reserves || (o.active !== null && !active)) return null;
+  if (o.active !== null && !active) return null;
   let loadouts = Array.isArray(o.loadouts) ? kitsOf(parseLoadouts(o.loadouts)) : undefined;
   if (active) {
     // Started with the old roles: carry on with the classes as they come.
@@ -301,7 +246,7 @@ export function parseCampaign(raw: unknown): CampaignState | null {
     if (!active.roles.some((id) => parseKit(id)) || !active.roles.some((id) => parseRig(id)))
       active.roles = rosterOf(parseLoadouts(loadouts));
   }
-  if (!isNum(o.money) || !isNum(o.incomeBonus) || !isNum(o.battleTicks)) return null;
+  if (!isNum(o.battleTicks)) return null;
   return {
     version: CAMPAIGN_VERSION,
     seed: o.seed >>> 0,
@@ -311,11 +256,7 @@ export function parseCampaign(raw: unknown): CampaignState | null {
     difficulty: isDifficulty(o.difficulty) ? o.difficulty : 'normal',
     blocks,
     taken: [...new Set(o.taken)],
-    money: o.money,
-    incomeBonus: o.incomeBonus,
     ...(loadouts ? { loadouts } : {}),
-    tech: isNum(o.tech) ? o.tech : 0,
-    reserves,
     battleTicks: o.battleTicks,
     active,
     results: results as LevelResult[],
@@ -386,9 +327,8 @@ export function withLoadouts(state: CampaignState, set: LoadoutSet): CampaignSta
 const tagCache = new WeakMap<GeneratedWorld, LevelTag[][]>();
 
 /**
- * Each level's tags, deterministic from the world. Unlocks go to levels off the way to the HQ,
- * dearer roles further out and on dead ends; Income+ to other off-route levels; Elite enemies
- * on levels with the best rewards, plus a few at random. The HQ has none.
+ * Each level's tags, deterministic from the world: Elite enemies off the way to the HQ, plus a
+ * few at random. The HQ has none.
  */
 export function levelTags(world: GeneratedWorld): LevelTag[][] {
   const hit = tagCache.get(world);
@@ -400,23 +340,7 @@ export function levelTags(world: GeneratedWorld): LevelTag[][] {
   const g = levelGraph(world);
   const route = new Set(g.route);
 
-  // Reachable non-HQ levels, off the route first; "remote" = far and with few neighbours.
-  const remote = (lv: number) => g.dist[lv]! + (g.degree[lv]! <= 1 ? 3 : 0);
-  const cands = world.levels
-    .map((l) => l.index)
-    .filter((lv) => lv !== world.hq && g.dist[lv]! >= 0)
-    .map((lv) => ({ lv, off: !route.has(lv), score: remote(lv) + nextFloat(rng) * 0.5 }))
-    .sort((a, b) => Number(b.off) - Number(a.off) || a.score - b.score || a.lv - b.lv);
-  const offRoute = cands.filter((c) => c.off);
-
-  // Income+: the most remote off-route levels.
-  const income = [...(offRoute.length ? offRoute : cands)]
-    .sort((a, b) => b.score - a.score || a.lv - b.lv)
-    .slice(0, t.incomeLevels);
-  for (const c of income) tags[c.lv]!.push({ kind: 'income' });
-
-  // Elite: Income+ levels, dead ends off the route, breached walled bases, and a few
-  // others past the first band at random.
+  // Elite: dead ends off the route, breached walled bases, and a few others past the first band at random.
   const fortress = new Set<number>();
   for (const [y, x] of world.fortresses ?? []) {
     const lv = world.owner[y * world.tiles.w + x] ?? -1;
@@ -425,16 +349,9 @@ export function levelTags(world: GeneratedWorld): LevelTag[][] {
   const deadEnd = (lv: number) => !route.has(lv) && g.degree[lv]! <= 1;
   for (let lv = 0; lv < n; lv++) {
     if (lv === world.hq) continue;
-    const big = tags[lv]!.some((x) => x.kind === 'income') || deadEnd(lv) || fortress.has(lv);
+    const big = deadEnd(lv) || fortress.has(lv);
     const firstBand = world.levels[lv]!.band === 0;
     if (big || (!firstBand && nextFloat(rng) < t.eliteShare)) tags[lv]!.unshift({ kind: 'elite' });
-  }
-  // Tech points for taking a level: more at dead ends and elite levels.
-  for (let lv = 0; lv < n; lv++) {
-    if (g.dist[lv]! < 0) continue;
-    const elite = tags[lv]!.some((x) => x.kind === 'elite');
-    const pts = t.techBase + (deadEnd(lv) ? t.techDeadEnd : 0) + (elite ? t.techElite : 0);
-    if (pts > 0) tags[lv]!.push({ kind: 'tech', n: pts });
   }
   tagCache.set(world, tags);
   return tags;
@@ -517,9 +434,6 @@ export function levelSettings(
     level: index,
     missionId,
     budget: campaignBudget(world, state, index),
-    startMoney: Math.max(0, Math.floor(state.money)),
-    incomePerSecond: DEFAULT_TUNING.economy.baseIncomePerSecond + state.incomeBonus,
-    reserves: { ...state.reserves },
     roles: openRoles(state),
   };
 }
@@ -550,27 +464,12 @@ export function finishLevel(
 ): CampaignState {
   const active = state.active;
   if (!active || active.level !== result.level || state.taken.includes(result.level)) return state;
-  const tags = levelTags(world)[result.level] ?? [];
-  const techGained = tags.reduce((n, x) => n + (x.kind === 'tech' ? x.n : 0), 0);
-  const incomeGained = tags.some((x) => x.kind === 'income')
-    ? BLOCK_TUNING.campaign.incomeBonus
-    : 0;
-  // Reserves: what was waiting, minus those used here, plus everyone who survived.
-  const reserves: RoleCounts = {};
-  for (const k of ROSTER_KEYS) {
-    const n = (state.reserves[k] ?? 0) - (result.reservesUsed[k] ?? 0) + (result.survivors[k] ?? 0);
-    if (n > 0) reserves[k] = n;
-  }
   return {
     ...state,
     taken: [...state.taken, result.level],
-    money: Math.max(0, Math.floor(result.endMoney)),
-    incomeBonus: state.incomeBonus + incomeGained,
-    tech: state.tech + techGained,
-    reserves,
     battleTicks: state.battleTicks + result.battleTicks,
     active: null,
-    results: [...state.results, { ...result, techGained, incomeGained, settings: active }],
+    results: [...state.results, { ...result, settings: active }],
   };
 }
 
@@ -587,13 +486,8 @@ export function takeLevel(
   return finishLevel(world, s, {
     level: index,
     battleTicks,
-    startMoney: s.active.startMoney,
-    endMoney: s.active.startMoney,
-    earned: 0,
-    spent: 0,
     spawned: 0,
     lost: 0,
-    reservesUsed: {},
     survivors: {},
   });
 }
@@ -604,7 +498,7 @@ export function takeLevel(
  */
 export function withDifficulty(state: CampaignState, difficulty: Difficulty): CampaignState {
   if (state.active || state.taken.length > 0 || state.difficulty === difficulty) return state;
-  return { ...state, difficulty, money: DIFFICULTY[difficulty].startMoney };
+  return { ...state, difficulty };
 }
 
 /** Whether the difficulty can still be changed. */

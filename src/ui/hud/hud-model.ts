@@ -2,7 +2,6 @@
 import { str, strDynamic } from '../../content/strings';
 import { parseWorldMissionId } from '../../gen/mission-id';
 import { formatBattleTime } from '../../sim/core/time';
-import { formatMoney } from '../../timeline/economy';
 import type { CapturePointView, ObjectiveView, SoldierView, WorldView } from '../../sim/view';
 
 export type HudStatus = 'alive' | 'leadIn' | 'dead' | 'none';
@@ -86,16 +85,6 @@ export interface HudModel {
   missionComplete: boolean;
   /** What help is on its way and when, or null. */
   countdown: { text: string; time: string; paused: boolean } | null;
-  /** "$120", or null with the economy off / no driver. */
-  money: string | null;
-  moneyRate?: string;
-  moneyDebt?: boolean;
-}
-
-/** The money at the current tick. */
-export interface HudMoney {
-  balance: number;
-  rate: number;
 }
 
 export function hpFraction(hp: number, maxHp: number): number {
@@ -138,11 +127,7 @@ export function soldierStatus(s: SoldierView | undefined): HudStatus {
   return s.leadIn ? 'leadIn' : 'alive';
 }
 
-export function buildHudModel(
-  view: WorldView,
-  liveId: string | null,
-  money: HudMoney | null = null,
-): HudModel {
+export function buildHudModel(view: WorldView, liveId: string | null): HudModel {
   const s = liveId ? view.soldiers.find((x) => x.id === liveId) : undefined;
   const complete = view.missionComplete !== null;
   return {
@@ -160,12 +145,5 @@ export function buildHudModel(
           paused: view.countdown.paused,
         }
       : null,
-    money: money ? formatMoney(money.balance) : null,
-    ...(money
-      ? {
-          moneyRate: str('money.rate', { n: Math.round(money.rate * 10) / 10 }),
-          moneyDebt: money.balance < 0,
-        }
-      : {}),
   };
 }

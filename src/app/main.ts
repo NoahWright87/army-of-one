@@ -1229,11 +1229,11 @@ async function startGame(): Promise<void> {
     rangeMap
       ? withTuning(gameTuning(), {
           ai: { enabled: false },
-          economy: { enabled: false },
+          spawnTimers: { scale: 0 },
           vision: { enabled: false }, // no fog of war at home
         })
       : PICKED.range
-        ? withTuning(gameTuning(), { economy: { enabled: false } }) // every class is free
+        ? withTuning(gameTuning(), { spawnTimers: { scale: 0 } }) // every class is ready
         : shared
           ? {
               ...baseTuning(),
@@ -1805,7 +1805,7 @@ async function startGame(): Promise<void> {
         const c = controls;
         if (party || !c) return onDeploy(o);
         c.setRate(0);
-        const from = Math.max(c.start, leadInStart(o, spawnRules(tuning)));
+        const from = Math.max(c.start, leadInStart(controller.arrivalFor(o), spawnRules(tuning)));
         void c.travelTo(from).then(() => {
           if (live) onDeploy(o);
         });
@@ -2454,8 +2454,8 @@ async function startGame(): Promise<void> {
 }
 
 /**
- * Marks this battle's level taken in the campaign and carries its money,
- * survivors, unlocks and battle time over. Only for the active level: a
+ * Marks this battle's level taken in the campaign and carries its
+ * survivors and battle time over. Only for the active level: a
  * reload of a won level's results changes nothing.
  */
 function takeCampaignLevel(results: CompleteResults): void {
@@ -2464,8 +2464,6 @@ function takeCampaignLevel(results: CompleteResults): void {
   if (c.active?.missionId !== MISSION.id) return;
   const result = levelResult({
     level: worldPlaytest.level,
-    map: results.map,
-    tuning: results.tuning,
     mission: results.mission,
   });
   if (result) writeCampaign(finishLevel(campaignWorld(c), c, result));

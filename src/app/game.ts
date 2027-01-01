@@ -46,25 +46,15 @@ import type { MapDef } from '../sim/world/map';
 import { Tape, type TapeFrame } from '../sim/tape/tape';
 import { packJson, unpackJson } from './share';
 import { compareViews } from '../sim/tape/drift';
-import { canArriveAs } from '../sim/world/arrivals';
 import {
   deriveSpawnOptions,
   leadInStart,
-  optionForRole,
+  roleTimer,
   spawnRules,
+  type RoleTimer,
 } from '../timeline/spawn-options';
 import { applyObservation } from '../timeline/truth';
 import { applyCaptureObservation } from '../timeline/captures';
-import {
-  balanceAt,
-  buildLedger,
-  canAfford,
-  rateAt,
-  reservesLeft,
-  roleCost,
-  type Ledger,
-  type LedgerInput,
-} from '../timeline/economy';
 import { applyLossObservation } from '../timeline/losses';
 import { revealOptions } from '../timeline/reveal';
 import type { RespawnProps, RespawnUpdate } from '../ui/respawn/respawn-model';
@@ -405,67 +395,55 @@ export class GameController {
     return this.a.party?.seat ?? '';
   }
 
-  /** The money in the current truth, optionally with a not-yet-recorded life. */
-  ledger(pending?: LedgerInput['pending']): Ledger {
-    return buildLedger({
-      map: this.a.map,
-      tuning: this.tuning,
-      soldiers: this.mission.soldiers,
-      lanes: this.mission.lanes,
-      captures: this.mission.captureTruth ?? [],
-      ...(this.mission.lossTruth ? { losses: this.mission.lossTruth } : {}),
-      ...(pending ? { pending } : {}),
-    });
-  }
-
   /** Who you get when you can't have what you picked: always free. */
   get freeRole(): RoleId {
     return freeRole(this.a.map.roles);
   }
 
-  /**
-   * The role a new soldier at `entryTick` deploys as: the picked role if the money
-   * available then covers it, else the free class (quick redeploy relies on it).
-   */
-  affordableRole(
-    entryTick: Tick,
-    roleId: RoleId = this.roleId,
-    pending?: LedgerInput['pending'],
-  ): RoleId {
+  /** The picked role if this mission has it, else the free class. */
+  private openRole(roleId: RoleId = this.roleId): RoleId {
     const open = this.a.map.roles; // the classes as configured, and the vehicles
-    if (open && !open.includes(roleId)) return this.freeRole;
-    const l = this.ledger(pending);
-    if (reservesLeft(l, roleId) > 0) return roleId; // a free reserve
-    return canAfford(l, entryTick, roleCost(roleId, this.tuning)) ? roleId : this.freeRole;
+    return open && !open.includes(roleId) ? this.freeRole : roleId;
+  }
+
+  /** How a class's spawn timer stands at an option. */
+  roleTimer(option: Extract<SpawnOption, { kind: 'new' }>, roleId: RoleId): RoleTimer {
+    return roleTimer(
+      this.a.map,
+      option,
+      this.mission.soldiers,
+      spawnRules(this.tuning),
+      roleId,
+      this.mission.captureTruth ?? [],
+      this.mission.lossTruth,
+    );
   }
 
   /**
-   * A new soldier's option as the role they'd deploy as: its own
-   * entry tick and arrival ticket. A role that can't arrive there falls back to a Rifleman.
+   * A new soldier as the picked role: when its spawn timer lets it in (quick redeploy waits
+   * for it too) and its arrival ticket. A role that can't come here at all is the free class.
    */
+  private arrivalAs(
+    option: Extract<SpawnOption, { kind: 'new' }>,
+    roleId: RoleId = this.roleId,
+  ): { option: Extract<SpawnOption, { kind: 'new' }>; role: RoleId } {
+    for (const role of [this.openRole(roleId), this.freeRole]) {
+      const own = this.roleTimer(option, role).option;
+      if (own) return { option: own, role };
+    }
+    return { option, role: this.freeRole };
+  }
+
   arrivalFor(option: SpawnOption, roleId: RoleId = this.roleId): SpawnOption {
-    if (option.kind !== 'new') return option;
-    const plan = (r: RoleId) =>
-      optionForRole(
-        this.a.map,
-        option,
-        this.mission.soldiers,
-        spawnRules(this.tuning),
-        r,
-        this.mission.captureTruth ?? [],
-      );
-    const role = this.affordableRole(option.entryTick, roleId);
-    return plan(role) ?? plan(this.freeRole) ?? option;
+    return option.kind === 'new' ? this.arrivalAs(option, roleId).option : option;
   }
 
   /** Deploys a spawn option from the respawn screen. */
   async deploy(option: SpawnOption): Promise<void> {
     if (this.flow.kind !== 'respawn') return;
     if (this.a.party) {
-      this.a.party.choose(
-        option,
-        option.kind === 'new' ? this.affordableRole(option.entryTick) : DEFAULT_ROLE,
-      );
+      const own = option.kind === 'new' ? this.arrivalAs(option) : { option, role: DEFAULT_ROLE };
+      this.a.party.choose(own.option, own.role);
       return;
     }
     await this.deployNow(option);
@@ -519,9 +497,11 @@ export class GameController {
 
   /** Snapshot ≤ lead-in start, headless fast-forward, then the countdown on screen. */
   private async prepare(picked: SpawnOption, deployment?: PartyDeployment): Promise<void> {
-    // The picked role's own arrival: a vehicle takes the next vehicle slot, a
-    // soldier a seat; a role that can't arrive here deploys as a Rifleman.
-    const option = deployment ? picked : this.arrivalFor(picked);
+    const own =
+      !deployment && picked.kind === 'new'
+        ? this.arrivalAs(picked)
+        : { option: picked, role: DEFAULT_ROLE };
+    const { option, role } = own;
     this.lastSpawnPointId =
       option.kind === 'new'
         ? option.spawnPointId
@@ -536,12 +516,6 @@ export class GameController {
       : Math.max(0, -start - ffTarget);
     const snap = deployment ? null : this.snapshots.nearestValidSnapshot(ffTarget);
     const from: AttemptFrom = snap ? { kind: 'snapshot', snapshot: snap } : { kind: 'start' };
-    const sp =
-      option.kind === 'new'
-        ? this.a.map.spawnPoints.find((p) => p.id === option.spawnPointId)
-        : undefined;
-    const affordable = option.kind === 'new' ? this.affordableRole(option.entryTick) : DEFAULT_ROLE;
-    const role = !sp || canArriveAs(sp, affordable) ? affordable : this.freeRole;
     const live: LiveSpec =
       deployment?.live ??
       (option.kind === 'new'
@@ -632,7 +606,6 @@ export class GameController {
       },
       deployment,
     );
-    run.money = () => this.liveMoney(run);
     if (attempt.isOver()) {
       // The fast-forward itself ended it: the choice was invalidated ("History shifted"),
       // or an echo finished the mission before the countdown (shown on the frozen field).
@@ -892,7 +865,6 @@ export class GameController {
         attemptsPlayed: this.mission.attemptCount,
         changes,
         options: this.options(),
-        economy: this.ledger(),
       });
     }
   }
@@ -930,31 +902,6 @@ export class GameController {
       this.refreshPartyHistory();
       if (this.flow.kind === 'respawn') this.showRespawn();
     });
-  }
-
-  /**
-   * The HUD's money: the truth with what this attempt has seen so far folded in
-   * (captures, losses), plus the live soldier's own purchase.
-   */
-  private liveMoney(run: LiveRun): { balance: number; rate: number } | null {
-    if (!this.tuning.economy.enabled) return null;
-    const a = run.attempt;
-    const so = a.worldSoFar();
-    const live = a.live;
-    const tick = Math.max(0, a.tick);
-    const pending = [live, ...a.localLives].flatMap((life) =>
-      life?.mode === 'new' ? [{ tick: life.entryTick, roleId: life.roleId ?? DEFAULT_ROLE }] : [],
-    );
-    const l = buildLedger({
-      map: this.a.map,
-      tuning: this.tuning,
-      soldiers: this.mission.soldiers,
-      lanes: this.mission.lanes,
-      captures: applyCaptureObservation(this.mission.captureTruth ?? [], so).captures,
-      losses: applyLossObservation(this.mission.lossTruth, so),
-      pending,
-    });
-    return { balance: balanceAt(l, tick), rate: rateAt(l, tick) };
   }
 
   /** Folds an observation into the truth; returns the lane changes. */
@@ -1043,7 +990,6 @@ export class GameController {
         objectiveComplete: this.objectiveComplete(),
         captures: this.mission.captureTruth ?? [],
         captureChanges: this.lastCaptureChanges,
-        economy: this.ledger(),
       });
     } else {
       this.pendingChanges = [...this.pendingChanges, ...changes];
@@ -1185,7 +1131,7 @@ export class GameController {
         ...(this.a.map.roles ? { roles: this.a.map.roles } : {}),
         // Opens on the quick-redeploy choice: DEPLOY is one tap back in.
         preferred: quickRedeployOption(options, this.lastSpawnPointId),
-        economy: this.ledger(), // money
+        timerOf: (o, r) => this.roleTimer(o, r),
         tuning: this.tuning, // (POC) in-world respawn replays the battle
         tape: this.tape, // the respawn view plays the tape
         onRole: (r) => {

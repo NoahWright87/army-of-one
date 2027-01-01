@@ -5,7 +5,7 @@ import { borderWalls, type CoverDef, type MapDef, type SquadDef } from '../../si
  * Mission 05: "Armored Push". A long, wider mission to show off vehicles:
  * the Breach template (forward is up, one direction, contact in seconds),
  * but about two landscape phone screens wide and over twice as tall, with four capture points
- * along the way (forward spawns + income) and every kind of enemy, trucks and tanks too.
+ * along the way (forward spawns) and every kind of enemy, trucks and tanks too.
  *
  *          x: 0           600          1200          1800
  *   y    0 ┌────────────────────────────────────────────┐
@@ -81,7 +81,6 @@ const capture = (id: string, nameKey: string, y: number) => ({
   nameKey,
   position: { x: CX, y },
   radius: 140,
-  income: 2,
 });
 
 const forwardSpawn = (id: string, nameKey: string, cpId: string, y: number) => ({
@@ -139,7 +138,6 @@ export const MISSION_05: MapDef = {
       ).repeat(Math.ceil(M5_W / 100));
     }),
   },
-  economy: { startMoney: 150 }, // TUNE: room for an early vehicle once a point pays
   walls: [
     ...borderWalls(M5_W, M5_H, 40),
     // Fortress wall around the HQ, a gate in the middle.

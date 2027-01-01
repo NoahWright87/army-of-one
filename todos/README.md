@@ -56,8 +56,7 @@ Each works today as a first guess, so nothing is waiting.
 - Should the enemies' plans know you can come over a wall? For now they only climb to get somewhere.
 - Who aims for the head? For now Snipers do, and everyone else for the body.
 - Speech in the world: font, sizes and timings, in `?scene=textlab`.
-- Sharing: do another player's echoes earn you money, can you take over their soldiers, and does everyone
-  start a weekly campaign equal?
+- Sharing: can you take over another player's soldiers, and does everyone start a weekly campaign equal?
 
 ## Known and accepted
 

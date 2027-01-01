@@ -1,6 +1,6 @@
 /**
  * The six classes and what they can carry: weapons, sidearms, armor and
- * gear, who may take what, and what a class costs. Plain data plus the pure rules that read it.
+ * gear, and who may take what. Plain data plus the pure rules that read it.
  * What each piece does in a fight is `tuning.loadout` (and the weapons' own tuning).
  *
  * A finished loadout is a `KitId` string, which is a `RoleId`: see `contracts/mission.ts`.
@@ -72,8 +72,6 @@ export interface ClassDef {
   id: ClassId;
   nameKey: StringKey;
   blurbKey: StringKey;
-  /** Spawn cost, whatever it carries, plus any `extraCost` below. */
-  cost: number;
   weapons: readonly WeaponId[];
   armor: readonly ArmorId[];
   /** What a player who never opens the loadout screen gets. */
@@ -91,8 +89,6 @@ export interface WeaponDef {
   variant?: VariantId;
   /** Shows the sidearm row. */
   sidearm?: true;
-  /** Added to the class's price, for balance. */
-  extraCost?: number;
 }
 
 export interface SidearmDef {
@@ -132,8 +128,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'infantry',
     nameKey: 'class.infantry',
     blurbKey: 'class.infantry.blurb',
-    // Always free, whatever it carries: you can always throw another soldier in.
-    cost: 0,
     weapons: ['rifle', 'assaultRifle', 'smg'],
     armor: BODY,
     start: { weapon: 'rifle', sidearm: null, armor: 'medium', gear: ['frag', 'molotov'] },
@@ -142,7 +136,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'heavy',
     nameKey: 'class.heavy',
     blurbKey: 'class.heavy.blurb',
-    cost: 50, // TUNE (was the Machine Gunner's)
     weapons: ['mg', 'lmg', 'flamethrower'],
     armor: BODY,
     start: { weapon: 'mg', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
@@ -151,7 +144,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'support',
     nameKey: 'class.support',
     blurbKey: 'class.support.blurb',
-    cost: 30, // TUNE (was the Medic's)
     weapons: ['carbine', 'smg', 'shield'],
     armor: BODY,
     start: { weapon: 'shield', sidearm: 'pistol', armor: 'medium', gear: ['medkit', 'bandolier'] },
@@ -160,7 +152,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'engineer',
     nameKey: 'class.engineer',
     blurbKey: 'class.engineer.blurb',
-    cost: 25, // TUNE (was the Engineer's)
     weapons: ['carbine', 'smg', 'shotgun'],
     armor: BODY,
     start: {
@@ -174,7 +165,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'demolitions',
     nameKey: 'class.demolitions',
     blurbKey: 'class.demolitions.blurb',
-    cost: 45, // TUNE (was the Mortar's)
     weapons: ['bazooka', 'mortar', 'flamethrower'],
     armor: BODY,
     start: { weapon: 'bazooka', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
@@ -183,7 +173,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'recon',
     nameKey: 'class.recon',
     blurbKey: 'class.recon.blurb',
-    cost: 40, // TUNE (was the Sniper's)
     weapons: ['sniper', 'scopedRifle', 'silencedSniper', 'antiTankRifle'],
     armor: ['light', 'medium', 'ghillie'],
     start: {
@@ -243,7 +232,6 @@ export const WEAPONS: readonly WeaponDef[] = [
     icon: 'shield',
     role: 'shield',
     sidearm: true,
-    extraCost: 5, // TUNE: a Shield was $35
   },
   {
     id: 'shotgun',
@@ -258,7 +246,6 @@ export const WEAPONS: readonly WeaponDef[] = [
     blurbKey: 'weapon.bazooka.blurb',
     icon: 'bazooka',
     role: 'bazooka',
-    extraCost: 15, // TUNE: a Bazooka was $60
   },
   {
     id: 'mortar',
@@ -302,7 +289,6 @@ export const WEAPONS: readonly WeaponDef[] = [
     role: 'sniper',
     variant: 'antiTankRifle',
     sidearm: true,
-    extraCost: 15, // TUNE: like the Bazooka's
   },
 ];
 
@@ -593,10 +579,6 @@ export function isLegalKit(id: unknown): id is KitId {
   return l !== null && kitId(legalLoadout(l)) === id;
 }
 
-export function kitCost(l: Loadout): number {
-  return classDef(l.classId).cost + (weaponDef(l.weapon).extraCost ?? 0);
-}
-
 // ---------- Vehicles ----------
 
 export type VehicleWeaponId = 'mg' | 'lmg' | 'cannon' | 'lightCannon';
@@ -616,7 +598,7 @@ export interface VehicleDef {
   start: { weapon: VehicleWeaponId; body: BodyId };
 }
 
-/** In the spawn picker's order. Names and prices are the roles' (`roles.ts`). */
+/** In the spawn picker's order. Names are the roles' (`roles.ts`). */
 export const VEHICLES: readonly VehicleDef[] = [
   { id: 'truck', weapons: ['mg', 'lmg'], start: { weapon: 'mg', body: 'light' } },
   { id: 'tank', weapons: ['cannon', 'lightCannon'], start: { weapon: 'cannon', body: 'heavy' } },
@@ -734,7 +716,7 @@ const LEGACY_CLASS: Record<BaseRoleId, RosterKey> = {
   sidecar: 'sidecar',
 };
 
-/** What reserves of this role are counted under; old roles go to their nearest class. */
+/** What spawn timers and survivors of this role are counted under; old roles go to their nearest class. */
 export function rosterKey(roleId: RoleId | undefined): RosterKey {
   const l = parseKit(roleId);
   return l

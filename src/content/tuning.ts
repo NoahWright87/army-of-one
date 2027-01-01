@@ -1,6 +1,6 @@
 import type { ArmorProfile } from '../sim/combat/armor';
-import type { BaseRoleId, ClassId, VehicleRoleId } from '../contracts/mission';
-import type { ArmorId, BodyId, VariantId, WeaponId } from './loadouts';
+import type { BaseRoleId, ClassId, RosterKey, VehicleRoleId } from '../contracts/mission';
+import type { ArmorId, BodyId, GearId, VariantId, VehicleWeaponId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
 import type { GroundKind } from './ground';
 import { meters } from './units';
@@ -1613,41 +1613,20 @@ export interface Tuning {
     enemyFadeSeconds: number;
   };
   /**
-   * Money on the timeline. UI and flow only: the sim never reads it.
-   * Maps may override the start and base income (`map.economy`) and each capture point's
-   * income (`capturePoint.income`). Role prices are `cost` in roles.ts.
+   * Spawn timers, per class at each spawn point (`spawn-timers.ts`). Flow and UI only: the sim
+   * never reads them. Maps and spawn points may change them (`SpawnTimerRules`).
    */
-  economy: {
-    /** Off: every role is free and no money is shown. */
-    enabled: boolean;
-    startMoney: number;
-    /** Income per second of battle time, whatever happens. */
-    baseIncomePerSecond: number;
-    /** Extra income per second while a capture point is ours. */
-    captureIncomePerSecond: number;
-    /** One-time bounty per enemy loss. */
-    bounty: {
-      rifleman: number;
-      smg: number;
-      grenadier: number;
-      gunner: number;
-      sniper: number;
-      scout: number;
-      engineer: number;
-      mortar: number;
-      medic: number;
-      shield: number;
-      shotgun: number;
-      bazooka: number;
-      molotov: number;
-      flamethrower: number;
-      truck: number;
-      tank: number;
-      sidecar: number;
-      turret: number;
-      vehicle: number;
-      mine: number;
-    };
+  spawnTimers: {
+    /** Every timer × this; 0: everyone is always ready. */
+    scale: number;
+    /** Seconds before another one can be sent from the same place. */
+    seconds: Record<RosterKey, number>;
+    /** Seconds added or taken off for what they carry. A timer never goes below 0. */
+    weapon: Partial<Record<WeaponId, number>>;
+    armor: Partial<Record<ArmorId, number>>;
+    gear: Partial<Record<GearId, number>>;
+    vehicleWeapon: Partial<Record<VehicleWeaponId, number>>;
+    body: Partial<Record<BodyId, number>>;
   };
 }
 
@@ -2871,32 +2850,44 @@ export const DEFAULT_TUNING: Tuning = {
     enemySight: meters(13.6), // TUNE: ~ai.sightRange
     enemyFadeSeconds: 3, // TUNE
   },
-  economy: {
-    enabled: true,
-    startMoney: 100, // TUNE (owner's example)
-    baseIncomePerSecond: 1, // TUNE
-    captureIncomePerSecond: 2, // TUNE
-    bounty: {
-      rifleman: 5, // TUNE
-      smg: 5, // TUNE
-      grenadier: 8, // TUNE
-      gunner: 10, // TUNE
-      sniper: 12, // TUNE
-      scout: 6, // TUNE
+  spawnTimers: {
+    scale: 1,
+    seconds: {
+      infantry: 0, // as it comes, always ready: you can always throw another soldier in
+      support: 8, // TUNE
       engineer: 8, // TUNE
-      mortar: 12, // TUNE
-      medic: 10, // TUNE
-      shield: 10, // TUNE
-      shotgun: 10, // TUNE
-      bazooka: 12, // TUNE
-      molotov: 8, // TUNE
-      flamethrower: 12, // TUNE
-      sidecar: 24, // TUNE
-      truck: 60, // TUNE
-      tank: 120, // TUNE
-      turret: 20, // TUNE
-      vehicle: 5, // TUNE
-      mine: 2, // TUNE
+      recon: 15, // TUNE
+      heavy: 15, // TUNE
+      demolitions: 15, // TUNE
+      sidecar: 25, // TUNE
+      truck: 45, // TUNE
+      tank: 75, // TUNE: none in the first minute, even the lightest
+    },
+    weapon: {
+      assaultRifle: 2, // TUNE
+      carbine: -1, // TUNE
+      lmg: -3, // TUNE
+      flamethrower: 3, // TUNE
+      shield: 2, // TUNE
+      bazooka: 5, // TUNE
+      scopedRifle: -3, // TUNE
+      antiTankRifle: 8, // TUNE
+    },
+    armor: {
+      light: -2, // TUNE
+      heavy: 4, // TUNE
+    },
+    gear: {
+      medkit: 2, // TUNE
+      bandolier: 1, // TUNE
+      boots: -1, // TUNE
+    },
+    vehicleWeapon: {
+      lmg: -5, // TUNE
+      lightCannon: -10, // TUNE
+    },
+    body: {
+      heavy: 20, // TUNE
     },
   },
 };
@@ -3017,18 +3008,8 @@ export const BLOCK_TUNING = {
     minutesToFull: 30, // TUNE
     /** "Elite enemies" levels: budget × this (capped at full). */
     eliteBudget: 1.5, // TUNE
-    /** Levels tagged Income+ per world. */
-    incomeLevels: 3, // TUNE
-    /** Base income per second each Income+ level taken adds for the rest of the campaign. */
-    incomeBonus: 0.5, // TUNE
-    /** Extra levels marked Elite at random (besides those holding big rewards), as a share. */
+    /** Extra levels marked Elite at random (besides dead ends and walled bases), as a share. */
     eliteShare: 0.1, // TUNE
-    /** Tech points for taking a level: base, + dead end, + elite. */
-    /** Tech points a new campaign starts with. They buy nothing for now. */
-    techStart: 1, // TUNE
-    techBase: 1, // TUNE
-    techDeadEnd: 1, // TUNE
-    techElite: 2, // TUNE (was 1; two more roles to unlock)
   },
   /** Carving the world into levels by its terrain (`gen/carve.ts`). */
   carve: {
@@ -3204,8 +3185,10 @@ export const CAMPAIGN_AUTOPILOT = {
   rolePerformanceCeiling: 4,
   roleKillCredit: 25,
   roleInteractionCredit: 25,
-  roleSavingsCostMultiple: 3,
-  // Each of the last `roleRepeatLives` soldiers of a class that costs money makes it this much less likely.
+  // The class with the longest timer here is this much likelier than one that's always ready; the
+  // rest fall in between.
+  roleTimerWeight: 5, // TUNE
+  // Each of the last `roleRepeatLives` soldiers of a class with a timer makes it this much less likely.
   roleRepeatLives: 4,
   roleRepeatWeight: 0.3,
   // A gun that can't reach across the ground here (looked at up to `roleOpenGround`) is picked less.

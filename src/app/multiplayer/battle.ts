@@ -1,3 +1,4 @@
+import { rosterKey } from '../../content/loadouts';
 import { freeRole, isDeployable } from '../../content/roles';
 import type { Tuning } from '../../content/tuning';
 import type { MissionState, RecordingSegment, RoleId, SpawnOption } from '../../contracts/mission';
@@ -9,7 +10,13 @@ import type { TapeFrame } from '../../sim/tape/tape';
 import type { MapDef } from '../../sim/world/map';
 import { applyCaptureObservation } from '../../timeline/captures';
 import { applyLossObservation } from '../../timeline/losses';
-import { deriveSpawnOptions, spawnRules } from '../../timeline/spawn-options';
+import type { Arrived } from '../../timeline/arrivals';
+import {
+  canJoinAt,
+  deriveSpawnOptions,
+  optionForRole,
+  spawnRules,
+} from '../../timeline/spawn-options';
 import { applyObservation } from '../../timeline/truth';
 import { emptyMission } from '../game';
 import type { ResolveRunner } from '../resolve-runner';
@@ -322,6 +329,40 @@ export class BattleParty {
     );
   }
 
+  /** An option as `role` takes it: its own arrival, after any of its class in `sent`. */
+  private as(
+    option: SpawnOption,
+    role: RoleId,
+    sent: readonly Extract<LiveSpec, { mode: 'new' }>[] = [],
+    notBefore?: number,
+  ): SpawnOption {
+    if (option.kind !== 'new') return option;
+    const rules = spawnRules(this.tuning);
+    const others = sent
+      .filter(
+        (l) => l.spawnPointId === option.spawnPointId && rosterKey(l.roleId) === rosterKey(role),
+      )
+      .map((l) => ({ ...l, id: l.soldierId, spawnTick: l.entryTick }));
+    const captures = this.state.captureTruth ?? [];
+    const plan = (soldiers: readonly Arrived[]) =>
+      optionForRole(
+        this.map,
+        option,
+        soldiers,
+        rules,
+        role,
+        captures,
+        this.state.lossTruth,
+        notBefore,
+      );
+    const alone = plan(this.state.soldiers);
+    if (!alone) return option;
+    // Friends may step out side by side: only the class's timer keeps them apart, not the gaps.
+    return canJoinAt(this.map, option.spawnPointId, others, rules, role, alone.entryTick, captures)
+      ? alone
+      : (plan([...this.state.soldiers, ...others]) ?? alone);
+  }
+
   private select(seat: BattleSeat, pick: SpawnPick): void {
     if (this.active.has(seat) || !pick?.option) return;
     // Each soldier carries its owner's loadout in its role id, so every peer simulates
@@ -337,11 +378,15 @@ export class BattleParty {
     if (!ready.length || (!this.active.size && ready.length !== this.members.length)) return;
 
     const options = this.options(this.state);
+    /** New soldiers on their way who aren't in the shared history yet. */
+    const sent: Extract<LiveSpec, { mode: 'new' }>[] = [...this.active.values()].flatMap(
+      ({ plan }) => (plan.live.mode === 'new' ? [plan.live] : []),
+    );
     for (const seat of ready) {
       const pick = this.picks.get(seat)!;
       const option = pick.option;
       if (
-        !options.some((allowed) => sameSpawn(option, allowed)) ||
+        !options.some((allowed) => sameSpawn(option, this.as(allowed, pick.role))) ||
         (option.kind === 'resume' && !this.owns(option.soldierId, seat))
       ) {
         this.picks.delete(seat);
@@ -350,6 +395,23 @@ export class BattleParty {
         return;
       }
     }
+    // Friends who pick together go in together: whoever's class is ready sooner waits for the
+    // others, and two of a class count as one. Otherwise each would be alone in their own battle.
+    const wanted = ready.map((seat) => {
+      const { option, role } = this.picks.get(seat)!;
+      const point = options.find(
+        (o) => o.kind === 'new' && option.kind === 'new' && o.spawnPointId === option.spawnPointId,
+      );
+      return { seat, role, option: this.as(option, role, sent), opens: point && spawnTick(point) };
+    });
+    const latest = Math.max(...wanted.map((w) => spawnTick(w.option)));
+    const aligned = wanted.map((w) => this.as(w.option, w.role, sent, latest));
+    const lineUp =
+      wanted.every((w) => w.opens !== undefined && w.opens === wanted[0]!.opens) &&
+      aligned.every((o) => spawnTick(o) === latest);
+    wanted.forEach(({ seat, option }, i) => {
+      this.picks.set(seat, { ...this.picks.get(seat)!, option: lineUp ? aligned[i]! : option });
+    });
 
     const group = ++this.serial;
     const together = ready.length > 1;

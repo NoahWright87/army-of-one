@@ -464,7 +464,6 @@ export const MISSION_NORMANDY: MapDef = {
   ...base,
   rev: 3,
   roles: US_ARMY,
-  economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BUNKERS.flatMap(bunkerWalls)],
   roofs: [
     ...(base.roofs ?? []),

@@ -33,6 +33,11 @@ The AI climbs only where its path does, and paths pay dearly for it. Cover that 
 A sniper's shot in line with a foe skips partial cover, for players and echoes only: from enemies, no cover
 would save you.
 
+**Spawn timers replace money.** Each class has its own timer at each spawn point, in battle time, and
+echoes used it too. Ask `optionForRole` or `roleTimer` (`src/timeline/spawn-options.ts`) when a class
+can come: a spawn option's `entryTick` is the free class's. A map or point can change its timers
+(`spawnTimers`, `timers`); set `scale: 0` where waiting would only annoy.
+
 **Sounds travel.** A test that makes a noise must run some ticks before anyone hears it.
 
 **Player and AI inputs differ.** The player chooses stance, weapon and reload. The AI and scripted tests

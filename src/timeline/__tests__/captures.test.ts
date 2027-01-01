@@ -7,7 +7,7 @@ import type {
   SoldierRecord,
 } from '../../contracts/mission';
 import { applyCaptureObservation, captureChanges } from '../captures';
-import { deriveSpawnOptions, nextEntryTick, spawnPointOpenTick } from '../spawn-options';
+import { deriveSpawnOptions, spawnPointOpenTick } from '../spawn-options';
 
 const RULES = { spawnIntervalTicks: 120, leadInTicks: 300 };
 
@@ -152,9 +152,15 @@ describe('spawn options with forward points', () => {
   });
 
   it('slots never collide when the capture tick moves', () => {
+    const next = (tick: number) =>
+      deriveSpawnOptions(MISSION_03, [rec('S2', 'forward', 2700)], [], RULES, [
+        { ...ours(tick), observedInAttempt: 1 },
+      ]).find((o) => o.kind === 'new' && o.spawnPointId === 'forward');
     // Captured later than before: the soldier at 2700 doesn't count (never spawns now).
-    expect(nextEntryTick(2800, 'forward', [rec('S2', 'forward', 2700)], RULES)).toBe(2800);
-    // Captured earlier: next slot is after the latest soldier there, not on top of it.
-    expect(nextEntryTick(2650, 'forward', [rec('S2', 'forward', 2700)], RULES)).toBe(2820);
+    expect(next(2800)).toMatchObject({ entryTick: 2800 });
+    // Captured earlier: too close to them to fit in before, so right after.
+    expect(next(2650)).toMatchObject({ entryTick: 2820 });
+    // Much earlier: there's room before them.
+    expect(next(2000)).toMatchObject({ entryTick: 2000 });
   });
 });

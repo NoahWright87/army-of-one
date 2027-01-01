@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { kitId, startLoadout } from '../../content/loadouts';
+import { baseTimerSeconds } from '../../content/spawn-timers';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import type { MissionState, SpawnOption } from '../../contracts/mission';
 import { startAttempt } from '../../sim/attempt';
@@ -72,7 +73,11 @@ function attempt(plan: PartyDeployment) {
   });
 }
 
-const west: SpawnOption = { kind: 'new', spawnPointId: 'west', entryTick: 0 };
+const west: Extract<SpawnOption, { kind: 'new' }> = {
+  kind: 'new',
+  spawnPointId: 'west',
+  entryTick: 0,
+};
 const east: SpawnOption = { kind: 'new', spawnPointId: 'east', entryTick: 0 };
 
 it('coordinates the normal spawn, simulates teammate controls, and orders finished lives on the host', async () => {
@@ -244,7 +249,9 @@ it('both sides simulate each soldier with its owner’s loadout; an illegal one 
   const cheat = 'kit:infantry/rifle/-/heavy/frag+bandolier+boots' as const;
   const [host, guest] = pair();
   await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
-  host.party.choose(west, mine);
+  // When its timer first lets it in, as its owner's screen says.
+  const ready = baseTimerSeconds(mine, DEFAULT_TUNING.spawnTimers) * 60;
+  host.party.choose({ ...west, entryTick: ready }, mine);
   guest.party.choose(east, cheat);
   await vi.waitFor(() => expect(guest.plans).toHaveLength(1));
   const h = host.plans[0]!;
@@ -253,4 +260,45 @@ it('both sides simulate each soldier with its owner’s loadout; an illegal one 
   expect(g.simulation.companions()[0]?.live).toMatchObject({ roleId: mine });
   expect(g.live).toMatchObject({ roleId: 'rifleman' });
   expect(h.simulation.companions()[0]?.live).toMatchObject({ roleId: 'rifleman' });
+});
+
+it('sends friends who pick together in together, when the slower class is ready', async () => {
+  const timer = DEFAULT_TUNING.spawnTimers.seconds.heavy * 60;
+  const heavy: SpawnOption = { kind: 'new', spawnPointId: 'west', entryTick: timer };
+  for (const [option, role] of [
+    [east, 'rifleman'],
+    [heavy, 'gunner'],
+  ] as const) {
+    const [host, guest] = pair();
+    await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
+    host.party.choose(heavy, 'gunner');
+    guest.party.choose(option, role);
+    await vi.waitFor(() => expect(guest.plans).toHaveLength(1));
+    const g = guest.plans[0]!;
+    expect(g.live).toMatchObject({ roleId: role, entryTick: timer });
+    expect(g.option).toMatchObject({ entryTick: timer });
+    expect(g.simulation.companions()[0]?.live).toMatchObject({ roleId: 'gunner' });
+  }
+});
+
+it('makes a friend wait for a class someone already took into the battle', async () => {
+  const timer = DEFAULT_TUNING.spawnTimers.seconds.heavy * 60;
+  const heavy: SpawnOption = { kind: 'new', spawnPointId: 'west', entryTick: timer };
+  const [host, guest] = pair();
+  await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
+  host.party.choose(heavy, 'gunner');
+  guest.party.choose(east, 'rifleman');
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(1));
+  const g = guest.plans[0]!;
+  const run = attempt(g);
+  run.runHeadless(timer);
+  run.step();
+  const live = run.liveSoldier()!;
+  damageSoldier(run.world, live, live.hp + 100, undefined, 'dev');
+  run.step();
+  g.finish(run.tick, run.finish().liveSegment);
+  await vi.waitFor(() => expect(guest.revisions.at(-1)?.attemptCount).toBe(1));
+  guest.party.choose(heavy, 'gunner');
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(2));
+  expect(guest.plans[1]!.live).toMatchObject({ roleId: 'gunner', entryTick: 2 * timer });
 });

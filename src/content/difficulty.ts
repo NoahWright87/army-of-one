@@ -1,7 +1,7 @@
 /**
  * Difficulty presets, chosen per campaign: how rich the enemy is (it shapes
- * the generated levels, so it's fixed once a campaign starts), the money you start with, and
- * tuning on top of the defaults (AI handicaps, regeneration. Normal is the
+ * the generated levels, so it's fixed once a campaign starts), and tuning
+ * on top of the defaults (AI handicaps, regeneration). Normal is the
  * defaults. All numbers are tuning.
  */
 import type { StringKey } from './strings';
@@ -16,8 +16,6 @@ export interface DifficultyDef {
   blurbKey: StringKey;
   /** Enemy budgets × this (still capped at a level's full budget). */
   budget: number;
-  /** Money the campaign starts with. */
-  startMoney: number;
   /** On top of DEFAULT_TUNING for the campaign's battles (your F2 settings still win). */
   tuning: DeepPartial<Tuning>;
 }
@@ -27,7 +25,6 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
     nameKey: 'difficulty.easy',
     blurbKey: 'difficulty.easy.blurb',
     budget: 0.6, // TUNE
-    startMoney: 150, // TUNE
     tuning: {
       soldier: { regen: { perSecond: 4, delaySeconds: 3 } }, // TUNE
       ai: {
@@ -73,14 +70,12 @@ export const DIFFICULTY: Readonly<Record<Difficulty, DifficultyDef>> = {
     nameKey: 'difficulty.normal',
     blurbKey: 'difficulty.normal.blurb',
     budget: 1,
-    startMoney: 100, // TUNE
     tuning: {},
   },
   hard: {
     nameKey: 'difficulty.hard',
     blurbKey: 'difficulty.hard.blurb',
     budget: 1.4, // TUNE
-    startMoney: 100, // TUNE
     tuning: {
       soldier: { regen: { perSecond: 0 } }, // off on Hard
       ai: {

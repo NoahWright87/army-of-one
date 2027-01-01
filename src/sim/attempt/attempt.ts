@@ -285,7 +285,7 @@ export class Attempt {
     return this.world.state.tick;
   }
 
-  /** Captures and losses this attempt has seen so far (live HUD money). */
+  /** Captures and losses this attempt has seen so far (teammates joining mid-battle plan on it). */
   worldSoFar(): WorldObservation {
     return this.obs.worldSoFar(this.tick);
   }

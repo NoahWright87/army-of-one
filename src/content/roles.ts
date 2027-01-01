@@ -3,7 +3,6 @@ import {
   CLASSES,
   classDef,
   isLegalKit,
-  kitCost,
   parseKit,
   parseRig,
   vehicleOf,
@@ -16,8 +15,8 @@ import type { StringKey } from './strings';
 
 /**
  * Soldier roles, Sniper, Shield, Shotgunner, Bazooka: picked per new soldier on the respawn screen. No limits on how
- * many of each; every role has a spawn cost. The Rifleman is free (you can always
- * throw another soldier in); the others are paid for from the mission's money.
+ * many of each, only on how often: every class has a spawn timer (`spawn-timers.ts`). Infantry's
+ * is as good as none, so you can always throw another soldier in.
  */
 export interface RoleDef {
   id: RoleId;
@@ -25,8 +24,6 @@ export interface RoleDef {
   nameKey: StringKey;
   /** Key into strings.ts: one line for the picker. */
   blurbKey: StringKey;
-  /** Spawn cost, spent at the soldier's spawn tick. */
-  cost: number;
   /**
    * What the fire button does. 'sniper': a pistol, or the rifle once set up
    *; 'pistol': the Shield's sidearm; 'shotgun'; 'rocket'.
@@ -134,7 +131,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'rifleman',
     nameKey: 'role.rifleman',
     blurbKey: 'role.rifleman.blurb',
-    cost: 0,
     weapon: 'rifle',
     ai: {
       coverPreference: 0.5, // TUNE
@@ -162,12 +158,11 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
       flank: 0.4, // TUNE (prototype tactics)
     },
   },
-  // Free like the Rifleman: faster, weaker, shorter-ranged.
+  // Faster, weaker, shorter-ranged.
   {
     id: 'smg',
     nameKey: 'role.smg',
     blurbKey: 'role.smg.blurb',
-    cost: 0,
     weapon: 'smg',
     ai: {
       coverPreference: 0.5, // TUNE
@@ -199,7 +194,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'grenadier',
     nameKey: 'role.grenadier',
     blurbKey: 'role.grenadier.blurb',
-    cost: 30, // TUNE
     weapon: 'grenade',
     ai: {
       coverPreference: 0.6, // TUNE
@@ -231,7 +225,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'gunner',
     nameKey: 'role.gunner',
     blurbKey: 'role.gunner.blurb',
-    cost: 50, // TUNE (owner's example: a $50 Machine Gunner)
     weapon: 'mg',
     ai: {
       coverPreference: 0.95, // TUNE: seeks cover, then mounts
@@ -265,7 +258,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'sniper',
     nameKey: 'role.sniper',
     blurbKey: 'role.sniper.blurb',
-    cost: 40, // TUNE
     weapon: 'sniper',
     ai: {
       coverPreference: 0.8, // TUNE: likes cover (it steadies the rifle further)
@@ -299,7 +291,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'scout',
     nameKey: 'role.scout',
     blurbKey: 'role.scout.blurb',
-    cost: 20, // TUNE
     weapon: 'pistol',
     ai: {
       coverPreference: 0.4, // TUNE
@@ -333,7 +324,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'engineer',
     nameKey: 'role.engineer',
     blurbKey: 'role.engineer.blurb',
-    cost: 25, // TUNE
     weapon: 'smg',
     ai: {
       coverPreference: 0.8, // TUNE
@@ -368,7 +358,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'mortar',
     nameKey: 'role.mortar',
     blurbKey: 'role.mortar.blurb',
-    cost: 45, // TUNE
     weapon: 'pistol',
     ai: {
       coverPreference: 0.9, // TUNE
@@ -402,7 +391,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'medic',
     nameKey: 'role.medic',
     blurbKey: 'role.medic.blurb',
-    cost: 30, // TUNE
     weapon: 'pistol',
     ai: {
       coverPreference: 0.7, // TUNE
@@ -434,7 +422,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'shield',
     nameKey: 'role.shield',
     blurbKey: 'role.shield.blurb',
-    cost: 35, // TUNE
     weapon: 'pistol',
     ai: {
       coverPreference: 0.1, // TUNE: it is the cover
@@ -466,7 +453,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'shotgun',
     nameKey: 'role.shotgun',
     blurbKey: 'role.shotgun.blurb',
-    cost: 30, // TUNE
     weapon: 'shotgun',
     ai: {
       coverPreference: 0.3, // TUNE
@@ -498,7 +484,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'bazooka',
     nameKey: 'role.bazooka',
     blurbKey: 'role.bazooka.blurb',
-    cost: 60, // TUNE
     weapon: 'rocket',
     ai: {
       coverPreference: 0.7, // TUNE
@@ -531,7 +516,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'molotov',
     nameKey: 'role.molotov',
     blurbKey: 'role.molotov.blurb',
-    cost: 30, // TUNE
     weapon: 'molotov',
     ai: {
       coverPreference: 0.6, // TUNE
@@ -563,7 +547,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'flamethrower',
     nameKey: 'role.flamethrower',
     blurbKey: 'role.flamethrower.blurb',
-    cost: 45, // TUNE
     weapon: 'flame',
     ai: {
       coverPreference: 0.3, // TUNE
@@ -596,7 +579,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'truck',
     nameKey: 'role.truck',
     blurbKey: 'role.truck.blurb',
-    cost: 120, // TUNE
     weapon: 'mg',
     vehicle: 'truck',
     ai: {
@@ -629,7 +611,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'tank',
     nameKey: 'role.tank',
     blurbKey: 'role.tank.blurb',
-    cost: 250, // TUNE
     weapon: 'shell',
     vehicle: 'tank',
     ai: {
@@ -661,7 +642,6 @@ export const ROLES: readonly (RoleDef & { id: BaseRoleId })[] = [
     id: 'sidecar',
     nameKey: 'role.sidecar',
     blurbKey: 'role.sidecar.blurb',
-    cost: 65, // TUNE
     weapon: 'mg',
     vehicle: 'sidecar',
     ai: {
@@ -710,7 +690,7 @@ export function roleDef(id: RoleId | undefined): RoleDef {
     // The weapon's role gives the weapon code and the AI; the class gives the name and price.
     const base = ROLES.find((r) => r.id === weaponDef(kit.weapon).role)!;
     const c = classDef(kit.classId);
-    def = { ...base, id: key, nameKey: c.nameKey, blurbKey: c.blurbKey, cost: kitCost(kit) };
+    def = { ...base, id: key, nameKey: c.nameKey, blurbKey: c.blurbKey };
     if (kitDefs.size >= 2000) kitDefs.clear();
     kitDefs.set(key, def);
   }
