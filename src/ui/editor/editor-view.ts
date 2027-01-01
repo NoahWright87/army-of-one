@@ -91,7 +91,7 @@ import {
   stampScale,
   withLength,
 } from './piece-shapes';
-import { signSettings } from './sign-settings';
+import { openSignEditor } from './sign-settings';
 import { heightTint } from '../worldmap/map-draw';
 import { heightGrid } from '../../gen/scenario';
 import {
@@ -191,6 +191,8 @@ const css = `
 .aoo-ed .stage canvas.picture { position: absolute; left: 0; top: 0; pointer-events: none;
   transform-origin: 0 0; will-change: transform; }
 .aoo-ed .stage { position: relative; min-height: 0; overflow: hidden; }
+.aoo-ed .pencil { position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; font-size: 20px;
+  border-color: #77dfff; border-radius: 50%; }
 .aoo-ed .inspector select { width: 100%; }
 .aoo-ed textarea { font: inherit; color: inherit; background: #232930; border: 1px solid #343c46;
   padding: 5px; border-radius: 4px; width: 100%; box-sizing: border-box; resize: vertical; }
@@ -366,6 +368,8 @@ const AREA_COLORS: Partial<Record<ItemKind, string>> = {
   roof: '#5462769c',
 };
 
+/** The pencil's size on screen: a finger's. */
+const PENCIL_PX = 44;
 /** How long the view rests before it's drawn sharp again. */
 const VIEW_SETTLE_MS = 150;
 /** How long after a change the coarse picture is made again. */
@@ -446,6 +450,8 @@ export class EditorView {
   private brushSize = 1;
   private hoverCell: Vec2 | null = null;
   private stroke: Gesture | null = null;
+  /** Under the selected sign: writes on it. */
+  private readonly pencil = el('button', 'pencil', '✏️');
   /** The entrance whose entry line the line tool is drawing. */
   private lineFor: string | null = null;
   private zoom = 1;
@@ -464,7 +470,11 @@ export class EditorView {
     const stage = this.canvasWrap;
     this.overview.canvas.className = this.screen.className = 'picture';
     this.overview.canvas.style.visibility = 'hidden';
-    stage.append(this.overview.canvas, this.screen, this.canvas);
+    stage.append(this.overview.canvas, this.screen, this.canvas, this.pencil);
+    this.pencil.type = 'button';
+    this.pencil.hidden = true;
+    this.pencil.setAttribute('aria-label', str('editor.sign.edit'));
+    this.pencil.onclick = () => this.editSign();
     root.append(sidebar, stage);
     host.append(root);
     this.canvas.setAttribute('aria-label', str('scenario.canvas'));
@@ -958,9 +968,11 @@ export class EditorView {
     }
     if (it.kind === 'entrance' || it.kind === 'spawn') box.append(this.entranceSettings(it));
     if (it.kind === 'cue') box.append(this.cueSettings(it));
-    const post = it.kind === 'prop' && docKind(m.block) === 'scenario' && signpostOf(it.image);
-    if (it.kind === 'prop' && post)
-      box.append(signSettings(post, it.sign, (sign) => m.updateItem(it.id, { sign })));
+    if (this.signPost(it)) {
+      const edit = this.button('editor.sign.edit', () => this.editSign());
+      edit.prepend('✏️ ');
+      box.append(edit);
+    }
     if (it.kind === 'target') {
       box.append(
         checkbox(str('editor.prop.bunker'), !!it.bunker, (on) =>
@@ -2118,6 +2130,38 @@ export class EditorView {
     else this.showStatus('editor.duplicateFull');
   }
 
+  /** Which post this is, if it's a sign that can be written on here. */
+  private signPost(it: BlockItem | undefined) {
+    return it?.kind === 'prop' && docKind(this.model.block) === 'scenario'
+      ? signpostOf(it.image)
+      : undefined;
+  }
+
+  private editSign(): void {
+    const it = this.model.selectedItem;
+    const post = this.signPost(it);
+    if (it?.kind !== 'prop' || !post) return;
+    openSignEditor(post, it.sign, (sign) => this.model.updateItem(it.id, { sign }));
+  }
+
+  /** Keeps the pencil under the selected sign (over it at the bottom of the view). */
+  private placePencil(): void {
+    const it = this.model.selectedItem;
+    const { clientWidth: width, clientHeight: height } = this.canvas;
+    const { x: left, y: top, size } = this.grid;
+    const dragging = !!this.stroke && !('client' in this.stroke);
+    this.pencil.hidden = true;
+    if (!it || !isRectItem(it) || !this.signPost(it) || dragging) return;
+    const [x, y, w, h] = it.rect;
+    const mid = left + (x + w / 2) * size;
+    const [above, below] = [top + y * size, top + (y + h) * size];
+    if (mid < 0 || mid > width || below < 0 || above > height) return;
+    const at = below + 6 + PENCIL_PX > height ? above - 6 - PENCIL_PX : below + 6;
+    const across = Math.max(0, Math.min(width - PENCIL_PX, mid - PENCIL_PX / 2));
+    this.pencil.style.transform = `translate(${across}px,${at}px)`;
+    this.pencil.hidden = false;
+  }
+
   private onKey(e: KeyboardEvent): void {
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
@@ -2657,6 +2701,7 @@ export class EditorView {
     if (!width || !height) return;
     this.placeGrid(width, height);
     const { x, y, size } = this.grid;
+    this.placePencil();
     const { sharp, overview } = this;
     const k = size / sharp.size;
     this.screen.style.transform = `translate(${x - sharp.x * k}px,${y - sharp.y * k}px) scale(${k})`;
@@ -2776,6 +2821,7 @@ export class EditorView {
     this.drawScene(width, height, dpr);
     this.drawLabels(dpr);
     this.sharp = { ...this.grid };
+    this.placePencil();
     this.drawn = { block: this.model.block, brush: this.brushCells() };
     screen.style.transform = '';
     this.overview.canvas.style.visibility = 'hidden';

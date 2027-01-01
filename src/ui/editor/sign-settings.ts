@@ -16,8 +16,18 @@ import { el, injectStyle } from '../dom';
 import { toggleTag } from './sign-markup';
 
 const css = `
-.aoo-sign-tags { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; }
-.aoo-sign-stage { display: grid; justify-items: center; padding: 12px 4px; background: #4d5a38; border-radius: 4px; }
+.aoo-ask.aoo-sign-edit { align-items: flex-start; overflow-y: auto; padding: 12px 0; box-sizing: border-box; }
+.aoo-sign-edit .panel { display: grid; gap: 8px; padding: 12px; box-sizing: border-box; }
+.aoo-sign-edit header { display: flex; align-items: center; justify-content: space-between; }
+.aoo-sign-edit textarea, .aoo-sign-edit select { font: 16px/1.35 system-ui, sans-serif; color: inherit;
+  background: #232930; border: 1px solid #343c46; border-radius: 4px; padding: 6px; width: 100%;
+  box-sizing: border-box; resize: vertical; }
+.aoo-sign-edit label { display: grid; gap: 4px; color: #aeb6c0; }
+.aoo-sign-edit .hint { color: #7d8792; font-size: 12px; }
+.aoo-sign-tags { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.aoo-sign-tags button { padding: 6px 2px; }
+.aoo-sign-stage { display: grid; place-items: center; min-height: 72px; padding: 12px 4px;
+  background: #4d5a38; border-radius: 4px; text-align: center; }
 .aoo-sign { position: relative; box-sizing: border-box; text-align: center; line-height: 1.15; }
 .aoo-sign i { position: absolute; inset: 0; border-style: solid; }
 .aoo-sign p { position: relative; margin: 0; color: inherit; white-space: pre-wrap; overflow-wrap: break-word;
@@ -61,16 +71,19 @@ function drawSign(stage: HTMLElement, text: string, frame: FrameId): void {
   stage.replaceChildren(sign);
 }
 
-export function signSettings(
+/**
+ * Writing a sign, on top of the map: the panel under it has no room on a phone. However it's
+ * closed, what you wrote is kept (Undo takes it back in one go).
+ */
+export function openSignEditor(
   post: SignKindId,
   sign: SignText | undefined,
   set: (sign: SignText | undefined) => void,
-): HTMLElement {
+): void {
   injectStyle('aoo-sign-settings-style', css);
   loadWorldTextFonts();
-  const box = el('div');
   const text = el('textarea');
-  text.rows = 4;
+  text.rows = 3;
   text.value = sign?.text ?? '';
   const frame = el('select');
   for (const id of ['', ...FRAMES]) {
@@ -79,31 +92,14 @@ export function signSettings(
     frame.append(o);
   }
   frame.value = sign?.frame ?? '';
+  const chosen = () => (isFrameId(frame.value) ? frame.value : undefined);
   const stage = el('div', 'aoo-sign-stage');
   stage.setAttribute('aria-label', str('editor.sign.preview'));
-  const empty = el('div', 'hint warning', str('editor.sign.empty'));
   const show = () => {
-    const blank = !text.value.trim();
-    stage.hidden = blank;
-    stage.style.display = blank ? 'none' : '';
-    empty.hidden = !blank;
-    if (!blank)
-      drawSign(stage, text.value, isFrameId(frame.value) ? frame.value : SIGN_KINDS[post].frame);
+    if (text.value.trim()) drawSign(stage, text.value, chosen() ?? SIGN_KINDS[post].frame);
+    else stage.replaceChildren(el('span', '', str('editor.sign.empty')));
   };
-  const commit = () => {
-    const chosen = isFrameId(frame.value) ? frame.value : undefined;
-    if (text.value === (sign?.text ?? '') && chosen === sign?.frame) return;
-    set(
-      text.value || chosen ? { text: text.value, ...(chosen ? { frame: chosen } : {}) } : undefined,
-    );
-  };
-  text.oninput = show;
-  frame.onchange = commit;
-  // Saving redraws the whole panel, so it waits until you leave these controls: otherwise going
-  // from the text to the frame list would take the list away under the pointer.
-  box.addEventListener('focusout', (e) => {
-    if (!box.contains(e.relatedTarget as Node | null)) commit();
-  });
+  text.oninput = frame.onchange = show;
   const tags = el('div', 'aoo-sign-tags');
   for (const tag of TAGS) {
     const b = el('button', '', strDynamic(`editor.sign.${tag}`));
@@ -122,19 +118,41 @@ export function signSettings(
     };
     tags.append(b);
   }
-  const label = (words: string, control: HTMLElement) => {
-    const l = el('label');
-    l.append(words, control);
-    return l;
+
+  // `aoo-ask`: the editor's own keys wait while it's open.
+  const overlay = el('div', 'aoo-ask aoo-sign-edit');
+  const panel = el('div', 'panel');
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', str('editor.sign.edit'));
+  const close = () => {
+    window.removeEventListener('keydown', onKey, true);
+    overlay.remove();
+    const f = chosen();
+    if (text.value === (sign?.text ?? '') && f === sign?.frame) return;
+    set(text.value || f ? { text: text.value, ...(f ? { frame: f } : {}) } : undefined);
   };
-  box.append(
-    label(str('editor.sign.text'), text),
-    tags,
-    el('div', 'hint', str('editor.sign.hint')),
-    empty,
-    stage,
-    label(str('editor.sign.frame'), frame),
-  );
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopPropagation();
+    close();
+  };
+  window.addEventListener('keydown', onKey, true);
+  overlay.onclick = (e) => {
+    if (e.target === overlay) close();
+  };
+  const done = el('button', 'go', str('editor.sign.done'));
+  done.type = 'button';
+  done.onclick = close;
+  // At the top: a phone's keyboard covers the bottom.
+  const head = el('header');
+  head.append(el('b', '', str('editor.sign.text')), done);
+  text.setAttribute('aria-label', str('editor.sign.text'));
+  const frameLabel = el('label');
+  frameLabel.append(str('editor.sign.frame'), frame);
+  panel.append(head, text, tags, stage, frameLabel, el('div', 'hint', str('editor.sign.hint')));
+  overlay.append(panel);
+  document.body.append(overlay);
   show();
-  return box;
+  text.focus();
 }

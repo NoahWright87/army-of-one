@@ -1586,9 +1586,11 @@ export const STRINGS = {
   'editor.kind.entrance': 'Entrance',
   'editor.kind.npc': 'NPC',
   'editor.signs': 'Signs',
+  'editor.sign.edit': 'Edit sign',
+  'editor.sign.done': 'Done',
   'editor.sign.text': 'What it says',
   'editor.sign.hint':
-    'Select words, then pick a size or color. Walk up to the sign in Play to read it.',
+    'Select words, then pick a size or color. In Play, walk up to the sign to read it.',
   'editor.sign.empty': 'Nothing written yet: in Play it’s only a picture.',
   'editor.sign.frame': 'Frame',
   'editor.sign.frame.own': 'Like the post',
