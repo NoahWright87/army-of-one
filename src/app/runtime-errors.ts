@@ -174,10 +174,15 @@ export function reportFatalError(error: unknown): void {
     return b;
   };
   const reload = button(str('error.reload'), () => location.reload());
-  const campaign = new URLSearchParams(location.search).get('from') === 'campaign';
+  const from = new URLSearchParams(location.search).get('from');
+  const campaign = from === 'campaign' || from === 'map';
   button(str(campaign ? 'error.campaign' : 'error.menu'), () => {
     const url = new URL(location.href);
-    url.search = campaign ? '?scene=campaign' : '?mission=mission-03';
+    url.search = campaign
+      ? from === 'map'
+        ? '?scene=map'
+        : '?scene=campaign'
+      : '?mission=mission-03';
     url.hash = '';
     const frame = campaignFrame();
     if (campaign && frame) frame.returnToMap(null);

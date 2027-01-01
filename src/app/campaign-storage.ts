@@ -137,19 +137,13 @@ export function openWarMapPage(): void {
   pageWindow().location.assign(url.toString());
 }
 
-/** A mission picked on that map; leaving or winning it leads back there. */
-export function openMissionBattle(missionId: string, fresh: boolean): void {
-  try {
-    localStorage.setItem('army-of-one.mission', missionId);
-  } catch {
-    // just this visit
-  }
+/** The page of a mission picked on that map, which shows the battle over itself. */
+export function missionBattleUrl(missionId: string): URL {
   const url = freshUrl();
   url.searchParams.set('mission', missionId);
   url.searchParams.set('go', '1');
   url.searchParams.set('from', 'map');
-  if (fresh) url.searchParams.set('new', '1');
-  pageWindow().location.assign(url.toString());
+  return url;
 }
 
 /**

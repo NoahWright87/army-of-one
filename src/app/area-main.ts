@@ -16,7 +16,7 @@ import type { SignDef } from '../content/sign-styles';
 import { str, strDynamic, type StringKey } from '../content/strings';
 import type { Tuning } from '../content/tuning';
 import { cloneWorldText } from '../content/world-text';
-import { genMissionId, parseWorldMissionId } from '../gen/mission-id';
+import { parseWorldMissionId } from '../gen/mission-id';
 import { scenarioContent } from '../gen/scenario';
 import { formatBattleTime } from '../sim/core/time';
 import type { SoldierView, WorldView } from '../sim/view';
@@ -36,11 +36,12 @@ import { pageWindow } from './campaign-frame';
 import {
   createCampaign,
   openCampaignMap,
-  openMissionBattle,
+  missionBattleUrl,
+  openWarMapPage,
   readCampaign,
   writeCampaign,
 } from './campaign-storage';
-import { currentWarMap } from './war-map-main';
+import { currentWarMap, rollRandom } from './war-map-main';
 import { openWarMap } from '../ui/warmap/war-map';
 import { coordinatePartyHq } from './multiplayer/hq';
 import { readMissionRuns, type MissionRun } from './mission-runs';
@@ -258,7 +259,11 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     picked = {
       door: 'skirmish',
       label,
-      go: () => openMissionBattle(missionId, fresh),
+      go: () => {
+        const url = missionBattleUrl(missionId);
+        if (fresh) url.searchParams.set('new', '1');
+        pageWindow().location.assign(url.href);
+      },
     };
     party?.pick({ door: 'skirmish', mission: missionId, label });
     driver.openDoor();
@@ -278,20 +283,26 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
     signs?.rebuild();
   };
 
-  /** The WW2 campaign's map, over the HQ: what you pick is where the truck goes. */
-  const showWarMap = () => {
-    const pick = (missionId: string, label: string, fresh: boolean) => {
-      close();
-      pickMission(missionId, label, fresh);
-    };
-    const close = openWarMap(deps.uiRoot, {
+  /**
+   * The WW2 campaign: the truck takes you to its map. In a room you pick the battle here instead,
+   * as the truck takes both of you straight to it.
+   */
+  const pickWarMap = () => {
+    if (!partyRoom().code) {
+      picked = { door: 'campaign', label: str(WW2_CAMPAIGN.nameKey), go: openWarMapPage };
+      driver.openDoor();
+      signs?.rebuild();
+      return;
+    }
+    const map = openWarMap(deps.uiRoot, {
       campaign: WW2_CAMPAIGN,
-      model: currentWarMap(partyRoom().code ? [] : inProgress),
-      backLabel: str('hub.back'),
-      onBack: () => close(),
-      onPlay: (m, fresh) => pick(m.id, m.name, fresh),
-      onRandom: () =>
-        pick(genMissionId(Math.floor(Math.random() * 1e9)), str('hub.btn.random'), true),
+      model: currentWarMap([]),
+      onBack: () => map.close(),
+      onPlay: (m) => {
+        map.close();
+        pickMission(m.id, m.name);
+      },
+      rollRandom,
     });
   };
 
@@ -423,7 +434,7 @@ export function startArea(id: HqDocId, map: MapDef, deps: AreaDeps): void {
                   },
                 ]
               : []),
-            { label: str(WW2_CAMPAIGN.nameKey), run: showWarMap },
+            { label: str(WW2_CAMPAIGN.nameKey), run: pickWarMap },
             ...(on
               ? [{ label: str('hub.btn.continue'), run: () => pickCampaign('continue') }]
               : []),

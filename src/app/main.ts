@@ -1235,12 +1235,14 @@ async function startGame(): Promise<void> {
   const store =
     scenarioMap || course || party || onRange ? new MemoryStore() : await openBestStore();
 
-  const frame = campaignBattle ? campaignFrame() : hqFrame();
+  const frame = campaignBattle || fromMap ? campaignFrame() : hqFrame();
   let campaignReady = !frame;
   let campaignTimer: ReturnType<typeof setTimeout> | undefined;
   const campaignPilot =
     !coaching &&
-    (frame?.autopilot || params.get('pilot') === '1' || (!frame && pilotSettings.primary))
+    (frame?.autopilot ||
+      params.get('pilot') === '1' ||
+      ((!frame || fromMap) && pilotSettings.primary))
       ? new CampaignAutopilot(MISSION, (detail) => {
           frame?.autopilot?.stop();
           const message = str('campaign.autopilotStopped', { mission: MISSION.id, reason: detail });
@@ -1276,7 +1278,8 @@ async function startGame(): Promise<void> {
   function returnToCampaign(): void {
     clearTimeout(campaignTimer);
     if (!frame) {
-      openCampaignMap();
+      if (fromMap) openWarMapPage();
+      else openCampaignMap();
       return;
     }
     const projection = campaignProjection();
@@ -1293,7 +1296,7 @@ async function startGame(): Promise<void> {
       : PICKED.range
         ? { label: str('hub.back'), run: openHub }
         : fromMap
-          ? { label: str('warmap.back'), run: openWarMapPage }
+          ? { label: str('warmap.back'), run: returnToCampaign }
           : fromHub && !previewEditor
             ? { label: str('hq.exit'), run: () => openHub() }
             : previewEditor
@@ -1390,9 +1393,10 @@ async function startGame(): Promise<void> {
   /** Respawn in the battle scene (one continuous view) instead of the respawn screen. */
   const unifiedOn = () =>
     !!party || (settings.getBool(GAME_SETTING_IDS.inWorldRespawn) && !autopilot.active);
-  /** A new go at a historical mission opens with its briefing. */
+  /** A new go at a historical mission opens with its briefing (the campaign map shows it itself). */
   const briefed = (start: () => void) => {
-    if (!briefing || party || autopilot.active || campaignPilot || params.has('stress')) start();
+    if (!briefing || fromMap || party || autopilot.active || campaignPilot || params.has('stress'))
+      start();
     else new BriefingScreen(uiRoot, briefing, MISSION, { onDeploy: start });
   };
   const ui: GameUi = {
@@ -1546,7 +1550,7 @@ async function startGame(): Promise<void> {
           onRepeat: onPlayAgain,
         });
       else if (fromMap)
-        showResults(extra, openWarMapPage, {
+        showResults(extra, returnToCampaign, {
           playLabel: str('warmap.back'),
           onRepeat: onPlayAgain,
         });

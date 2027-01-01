@@ -24,6 +24,7 @@ async function boot(): Promise<void> {
   if (params.has('mission')) firstVisitTraining(new URL(location.href), () => window.localStorage);
   showLoading(str('loading.orders'), 'boot', 10);
   const campaignBattle = params.get('from') === 'campaign' && !campaignFrame();
+  const mapBattle = params.get('from') === 'map' && params.has('mission') && !campaignFrame();
   const landing =
     (params.get('from') === 'hq' && !campaignFrame()) ||
     (!params.has('scene') &&
@@ -50,10 +51,13 @@ async function boot(): Promise<void> {
       document.getElementById('ui-root') ?? document.body,
       campaignBattle ? new URL(location.href) : undefined,
     );
-  } else if (params.get('scene') === 'map') {
+  } else if (params.get('scene') === 'map' || mapBattle) {
     // The WW2 campaign's map: plain DOM, no Phaser.
     const m = await loadModule(() => import('./war-map-main'));
-    await m.startWarMap(document.getElementById('ui-root') ?? document.body);
+    await m.startWarMap(
+      document.getElementById('ui-root') ?? document.body,
+      mapBattle ? new URL(location.href) : undefined,
+    );
   } else if (params.get('scene') === 'world') {
     // World map generator viewer: plain DOM, no Phaser.
     const m = await loadModule(() => import('./world-main'));

@@ -1,13 +1,16 @@
 /**
- * The campaign map: a pin per battle, and the skirmishes beneath. Pick one, see what it is, go.
- * Opens over the HQ and as a page of its own after a battle.
+ * The campaign map: the battles on one board of their own tiles, the skirmishes listed beside it.
+ * Pick one, see what it is, go. A page of its own that flies into the battle (app/war-map-main.ts);
+ * in co-op it opens over the HQ instead.
  */
-import coast from '../../content/coasts/normandy.json';
-import { project } from '../../content/coasts/projection';
 import type { CampaignDef } from '../../content/campaigns';
+import { findMap } from '../../content/maps';
 import { str } from '../../content/strings';
+import { BLOCK_TUNING } from '../../content/tuning';
+import type { MapDef } from '../../sim/world/map';
 import { el, injectStyle } from '../dom';
-import { fitBox, type MissionEntry, type WarMapModel } from './war-map-model';
+import { campaignBoard, fitBox, paintBoard, soloBoard, type Board, type Box } from './board';
+import type { MissionEntry, WarMapModel } from './war-map-model';
 
 const TYPED = `"Courier New", Courier, monospace`;
 
@@ -16,27 +19,22 @@ const CSS = `
   font-family: ${TYPED}; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .aoo-war button { font: 700 16px ${TYPED}; color: inherit; cursor: pointer; min-height: 44px; border-radius: 6px; }
 .aoo-war button:focus-visible { outline: 3px solid #1f4fa3; outline-offset: 2px; }
-.aoo-war .chart { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #a9bfc0; }
-.aoo-war .chart svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.aoo-war .chart path { fill: #e6dcc0; stroke: #6d5a38; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.aoo-war .place { position: absolute; transform: translate(-50%, -50%); font-size: 13px; color: #6d5a38;
-  white-space: nowrap; pointer-events: none; }
-.aoo-war .place.sea { color: #456264; font-style: italic; font-size: 16px; letter-spacing: .12em; }
+.aoo-war .chart { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #2c5f8a; }
+.aoo-war.page { z-index: 10; }
+.aoo-war .chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.aoo-war .place { position: absolute; transform: translate(-50%, -50%); font-size: 16px; font-style: italic;
+  letter-spacing: .12em; color: #cfe0ea; white-space: nowrap; pointer-events: none; }
 .aoo-war .back { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left));
   border: 0; background: #2b2418; color: #f3ecd8; padding: 0 14px; }
-.aoo-war .chart button.pin { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0;
+.aoo-war .chart button.battle { position: absolute; padding: 0; border: 2px dashed rgba(255,255,255,.6); border-radius: 0;
   background: none; }
-.aoo-war .pin i { position: absolute; inset: 9px; border-radius: 50%; background: #b3261e; border: 3px solid #fff;
-  box-sizing: border-box; box-shadow: 0 2px 5px rgba(0,0,0,.5); display: grid; place-items: center; color: #fff;
-  font: 700 14px/1 system-ui, sans-serif; }
-.aoo-war .pin.won i { background: #20682c; }
-.aoo-war .pin.on { z-index: 1; }
-.aoo-war .pin.on i { inset: 4px; border-color: #ffd34d; }
-.aoo-war .pin span { position: absolute; left: 50%; transform: translateX(-50%); padding: 2px 6px; border-radius: 3px;
-  background: rgba(251,248,239,.92); font-size: 14px; white-space: nowrap; }
-.aoo-war .pin.above span { bottom: 100%; }
-.aoo-war .pin.below span { top: 100%; }
-.aoo-war .pin.on span { background: #2b2418; color: #ffd34d; }
+.aoo-war .battle:hover { background: rgba(255,255,255,.08); }
+.aoo-war .battle.on { border: 4px solid #ffd34d; background: rgba(255,211,77,.12); }
+.aoo-war .battle span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box;
+  width: max-content; max-width: 108px; padding: 3px 5px; border-radius: 3px; background: #0d1014e8;
+  color: #f3ecd8; font-size: 13px; line-height: 1.15; }
+.aoo-war .battle.won span { background: #20682c; color: #fff; }
+.aoo-war .battle.on span { background: #ffd34d; color: #111; }
 .aoo-war .orders { flex: 0 0 min(340px, 42%); box-sizing: border-box; overflow: auto; background: #f3ecd8;
   display: flex; flex-direction: column; gap: 10px;
   padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) 16px; }
@@ -64,73 +62,70 @@ const CSS = `
 export interface WarMapOptions {
   campaign: CampaignDef;
   model: WarMapModel;
-  backLabel: string;
+  /** A page of its own: battles fly in over it. */
+  page?: boolean;
   onBack(): void;
   /** `fresh`: from the start, dropping any saved run. The map stays open; close it if you stay. */
-  onPlay(mission: { id: string; name: string }, fresh: boolean): void;
-  /** A mission on a new random map. */
-  onRandom(): void;
+  onPlay(mission: MissionEntry, fresh: boolean): void;
+  /** A new random mission to offer, registered so its map can be found. */
+  rollRandom(): MissionEntry;
 }
 
-/** Opens the map over `host`. Returns a function that closes it. */
-export function openWarMap(host: HTMLElement, opts: WarMapOptions): () => void {
-  injectStyle('aoo-war-css', CSS);
-  const { campaign, model } = opts;
-  const entries: MissionEntry[] = [...model.pins, ...model.skirmishes];
-  let picked = entries.find((e) => e.id === model.first)!;
+export interface WarMap {
+  close(): void;
+  /** After a battle: what's won and what's running has changed. */
+  setModel(model: WarMapModel): void;
+  /** Shows a mission; a random one is passed whole. */
+  pick(mission: string | MissionEntry): void;
+  setInteractive(on: boolean): void;
+  /** The picture as the camera flight needs it, and where the picked mission lies on it. */
+  flightBoard(): {
+    terrain: HTMLCanvasElement;
+    annotated: HTMLCanvasElement;
+    rect: DOMRect;
+    /** Of the mission's top left corner, CSS pixels from the picture's. */
+    origin: { x: number; y: number };
+    /** CSS pixels per world unit. */
+    scale: number;
+  };
+}
 
-  const root = el('div', 'aoo-war');
+/** Opens the map over `host`. */
+export function openWarMap(host: HTMLElement, opts: WarMapOptions): WarMap {
+  injectStyle('aoo-war-css', CSS);
+  const { campaign } = opts;
+  let model = opts.model;
+  let picked = entryOf(model.first)!;
+  const wide = campaignBoard(campaign);
+  let board: Board = wide;
+  let box: Box = wide.view;
+
+  function entryOf(id: string): MissionEntry | undefined {
+    return [...model.battles, ...model.skirmishes].find((e) => e.id === id);
+  }
+  const mapOf = (id: string): MapDef => findMap(id)!;
+  const inCampaign = (id: string) => campaign.missions.some((m) => m.id === id);
+
+  const root = el('div', `aoo-war${opts.page ? ' page' : ''}`);
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-label', str(campaign.nameKey));
-
   const chart = el('div', 'chart');
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  const land = document.createElementNS(NS, 'path');
-  land.setAttribute('d', coast.path);
-  svg.append(land);
-  chart.append(svg);
-  /** Everything that sits on the map at a fixed size: where it belongs, in map units. */
-  const placed: { e: HTMLElement; x: number; y: number }[] = [];
-  for (const p of campaign.places) {
-    const e = el('span', p.sea ? 'place sea' : 'place', str(p.nameKey));
-    placed.push({ e, ...project(...p.at) });
-  }
-
-  const buttons = new Map<string, HTMLButtonElement>();
-  const pickButton = (m: MissionEntry, className = '') => {
-    const b = el('button', className);
-    b.type = 'button';
-    b.onclick = () => {
-      picked = m;
-      render();
-    };
-    buttons.set(m.id, b);
-    return b;
-  };
-  for (const p of model.pins) {
-    const b = pickButton(p, `pin ${p.label}${p.best ? ' won' : ''}`);
-    b.append(el('i', '', p.best ? '✓' : ''), el('span', '', p.name));
-    placed.push({ e: b, ...project(...p.at) });
-  }
-  const back = el('button', 'back', opts.backLabel);
+  const canvas = el('canvas');
+  const marks = el('div');
+  const back = el('button', 'back');
   back.type = 'button';
-  back.onclick = opts.onBack;
-  chart.append(...placed.map((p) => p.e), back);
+  const goBack = () => {
+    // From a skirmish's own map, first back to the campaign's.
+    if (board === wide) opts.onBack();
+    else pick((model.battles.find((b) => b.best === null) ?? model.battles[0]!).id);
+  };
+  back.onclick = goBack;
+  chart.append(canvas, marks, back);
 
   const orders = el('div', 'orders');
   const details = el('div');
   details.style.cssText = 'display:contents';
   const skirmishes = el('div', 'skirmishes');
-  for (const s of model.skirmishes) {
-    const b = pickButton(s);
-    b.textContent = s.best ? `${s.name} ✓` : s.name;
-    skirmishes.append(b);
-  }
-  const random = el('button', '', str('hub.btn.random'));
-  random.type = 'button';
-  random.onclick = opts.onRandom;
-  skirmishes.append(random);
   orders.append(
     el('h1', '', str(campaign.nameKey)),
     details,
@@ -139,65 +134,154 @@ export function openWarMap(host: HTMLElement, opts: WarMapOptions): () => void {
   );
   root.append(chart, orders);
 
+  function pick(mission: string | MissionEntry): void {
+    picked = typeof mission === 'string' ? (entryOf(mission) ?? picked) : mission;
+    const next = inCampaign(picked.id) ? wide : soloBoard(mapOf(picked.id));
+    const changed = next !== board;
+    board = next;
+    render();
+    if (changed) draw();
+  }
+
+  const button = (label: string, className: string, run: () => void) => {
+    const b = el('button', className, label);
+    b.type = 'button';
+    b.onclick = run;
+    return b;
+  };
+
   function render(): void {
-    for (const [id, b] of buttons) {
-      b.classList.toggle('on', id === picked.id);
-      b.setAttribute('aria-pressed', String(id === picked.id));
-    }
     const m = picked;
+    back.textContent = str(board === wide ? 'hub.back' : 'warmap.back');
+    skirmishes.replaceChildren(
+      ...model.skirmishes.map((s) => {
+        const b = button(s.best ? `${s.name} ✓` : s.name, s.id === m.id ? 'on' : '', () =>
+          pick(s.id),
+        );
+        b.setAttribute('aria-pressed', String(s.id === m.id));
+        return b;
+      }),
+      // Press again for another one.
+      button(str('hub.btn.random'), entryOf(m.id) ? '' : 'on', () => pick(opts.rollRandom())),
+    );
     const go = el('div', 'go');
-    const action = (label: string, className: string, run: () => void) => {
-      const b = el('button', className, label);
-      b.type = 'button';
-      b.onclick = run;
-      go.append(b);
-    };
     if (m.running) {
-      action(str('title.continue'), 'main', () => opts.onPlay(m, false));
-      action(str('hub.btn.startOver'), '', () => {
-        if (window.confirm(str('hub.newMissionConfirm', { mission: m.name }))) opts.onPlay(m, true);
-      });
-    } else action(str('title.deploy'), 'main', () => opts.onPlay(m, true));
+      go.append(
+        button(str('title.continue'), 'main', () => opts.onPlay(m, false)),
+        button(str('hub.btn.startOver'), '', () => {
+          if (window.confirm(str('hub.newMissionConfirm', { mission: m.name })))
+            opts.onPlay(m, true);
+        }),
+      );
+    } else go.append(button(str('title.deploy'), 'main', () => opts.onPlay(m, true)));
     details.replaceChildren(
       el('h2', '', m.name),
       ...(m.date ? [el('p', '', m.date)] : []),
       ...(m.best ? [el('p', 'best', str('warmap.best', { time: m.best }))] : []),
       go,
     );
+    renderMarks();
   }
 
-  const layout = () => {
+  /** Names and outlines over the picture. */
+  function renderMarks(): void {
+    if (board !== wide) {
+      marks.replaceChildren();
+      return;
+    }
+    const px = chart.clientWidth / box.w;
+    marks.replaceChildren(
+      ...model.battles.map((m, i) => {
+        const p = wide.patches[i]!;
+        const on = m.id === picked.id;
+        const b = button('', `battle${m.best ? ' won' : ''}${on ? ' on' : ''}`, () => pick(m.id));
+        b.append(el('span', '', m.best ? `${m.name} ✓` : m.name));
+        b.setAttribute('aria-pressed', String(on));
+        b.style.left = `${(p.x - box.x) * px}px`;
+        b.style.top = `${(p.y - box.y) * px}px`;
+        b.style.width = `${p.w * px}px`;
+        b.style.height = `${p.h * px}px`;
+        return b;
+      }),
+      ...campaign.labels.map((l) => {
+        const e = el('span', 'place', str(l.nameKey));
+        e.style.left = `${(l.at[0] - box.x) * px}px`;
+        e.style.top = `${(l.at[1] - box.y) * px}px`;
+        return e;
+      }),
+    );
+  }
+
+  function draw(): void {
     const w = chart.clientWidth;
     const h = chart.clientHeight;
     if (!w || !h) return;
-    const [west, south, east, north] = campaign.view;
-    const a = project(west, north);
-    const b = project(east, south);
-    const box = fitBox({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }, w / h);
-    svg.setAttribute('viewBox', `${box.x} ${box.y} ${box.w} ${box.h}`);
-    for (const p of placed) {
-      p.e.style.left = `${((p.x - box.x) / box.w) * w}px`;
-      p.e.style.top = `${((p.y - box.y) / box.h) * h}px`;
-    }
-  };
-  // Also when the panel beside it grows or shrinks.
-  const resized = new ResizeObserver(layout);
+    box = fitBox(board.view, w / h);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    paintBoard(canvas, board, box);
+    renderMarks();
+  }
 
   // The HQ underneath mustn't hear any of it.
   for (const type of ['pointerdown', 'pointerup', 'touchstart', 'touchmove', 'touchend'] as const)
     root.addEventListener(type, (e) => e.stopPropagation());
   const onKey = (e: KeyboardEvent) => {
+    if (root.inert) return;
     e.stopPropagation();
-    if (e.key === 'Escape') opts.onBack();
+    if (e.key === 'Escape') goBack();
   };
   window.addEventListener('keydown', onKey, true);
   host.append(root);
-  render();
+  pick(picked.id);
+  // Also draws the first time, and when the panel beside the map grows or shrinks.
+  let drawn = '';
+  const resized = new ResizeObserver(() => {
+    const size = `${chart.clientWidth}x${chart.clientHeight}`;
+    if (size === drawn) return;
+    drawn = size;
+    draw();
+  });
   resized.observe(chart);
-  layout();
-  return () => {
-    window.removeEventListener('keydown', onKey, true);
-    resized.disconnect();
-    root.remove();
+
+  return {
+    close: () => {
+      window.removeEventListener('keydown', onKey, true);
+      resized.disconnect();
+      root.remove();
+    },
+    setModel: (next) => {
+      model = next;
+      picked = entryOf(picked.id) ?? picked;
+      render();
+    },
+    pick,
+    setInteractive: (on) => {
+      root.inert = !on;
+    },
+    flightBoard: () => {
+      const size = `${chart.clientWidth}x${chart.clientHeight}`;
+      if (size !== drawn) {
+        drawn = size;
+        draw();
+      }
+      const copy = () => {
+        const c = el('canvas');
+        c.width = canvas.width;
+        c.height = canvas.height;
+        c.getContext('2d')!.drawImage(canvas, 0, 0);
+        return c;
+      };
+      const px = chart.clientWidth / box.w;
+      const p = board.patches.find((x) => x.map.id === picked.id)!;
+      return {
+        terrain: copy(),
+        annotated: copy(),
+        rect: canvas.getBoundingClientRect(),
+        origin: { x: (p.x - box.x) * px, y: (p.y - box.y) * px },
+        scale: px / BLOCK_TUNING.cellSize,
+      };
+    },
   };
 }
