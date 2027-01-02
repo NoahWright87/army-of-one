@@ -25,6 +25,7 @@ import { BLOCK_TUNING, DEFAULT_TUNING } from '../content/tuning';
 import { STATION_IDS, type StationId } from '../content/hq-stations';
 import { isNpcKey, type NpcKey } from '../content/npcs';
 import type {
+  MountedGunKind,
   ArrivalKind,
   CourseCue,
   CoverMaterial,
@@ -149,6 +150,8 @@ export type BlockItem =
   | (ItemBase & { kind: 'gate'; rect: CellRect; open?: boolean; opens?: GateRule })
   | (ItemBase & { kind: 'lever'; at: CellPoint; target: string })
   | (ItemBase & { kind: 'turret'; at: CellPoint; facing: number })
+  /** A gun anyone can man. Enemies close by run to it. */
+  | (ItemBase & { kind: 'gun'; at: CellPoint; gun: MountedGunKind; facing: number })
   | (ItemBase & { kind: 'mine'; at: CellPoint })
   /** A rally point of squad `group`. Free, always there. */
   /** `facing` (degrees; default south): which way whoever starts here looks. */
@@ -299,6 +302,7 @@ export const ITEM_KINDS: readonly { kind: ItemKind; shape: 'rect' | 'point' }[] 
   { kind: 'gate', shape: 'rect' },
   { kind: 'lever', shape: 'point' },
   { kind: 'turret', shape: 'point' },
+  { kind: 'gun', shape: 'point' },
   { kind: 'mine', shape: 'point' },
   { kind: 'rally', shape: 'point' },
   { kind: 'capture', shape: 'point' },
@@ -326,6 +330,7 @@ export const ALWAYS_KINDS: ReadonlySet<ItemKind> = new Set([
   'cue',
   'station',
   'npc',
+  'gun',
 ]);
 
 /** Placed things that stop movement, so a block's edge tiles must stay clear of them. */

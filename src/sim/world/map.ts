@@ -111,6 +111,23 @@ export interface TurretDef {
   facing: number;
 }
 
+export const MOUNTED_GUN_KINDS = ['hmg', 'mortar', 'at'] as const;
+export type MountedGunKind = (typeof MOUNTED_GUN_KINDS)[number];
+
+/**
+ * A gun standing somewhere that any soldier, theirs or ours, can take over (`mounted-gun.ts`).
+ * Stats come from `tuning.mountedGuns`.
+ */
+export interface MountedGunDef {
+  id: string;
+  kind: MountedGunKind;
+  position: Vec2;
+  /** The middle of its arc, radians. Its crew stands on the other side. */
+  facing: number;
+  /** A wreck is made good again after a while (the HQ's range). */
+  regen?: true;
+}
+
 /** A proximity mine. Stats come from `tuning.mine`. */
 export interface MineDef {
   id: string;
@@ -335,8 +352,11 @@ export type WeatherKind = Weather['kind'];
  */
 export interface SquadDef {
   id: string;
-  /** `flare`: it fires an alarm flare once it spots someone, unless it's killed first. */
-  members: { role?: RoleId; position: Vec2; facing?: number; flare?: true }[];
+  /**
+   * `flare`: it fires an alarm flare once it spots someone, unless it's killed first.
+   * `gun`: it starts on this mounted gun, wherever `position` is.
+   */
+  members: { role?: RoleId; position: Vec2; facing?: number; flare?: true; gun?: string }[];
   /**
    * `advance`: along the route once, fighting on the way, then it guards the end. It never
    * sleeps on the march, so it comes whoever is near. Keep waypoints under 1000 units apart.
@@ -367,8 +387,6 @@ export interface SquadDef {
    * to shoot at, its Machine Gunners sweep it. Someone in sight comes first.
    */
   fireZone?: Rect;
-  /** Its Machine Gunners and Mortars have the heavy, fixed kind (`tuning.heavyGuns`). */
-  heavyGuns?: true;
   /**
    * Rally points: idle members wander between them (each role by its
    * `roam` temperament), retreat to the best of them, and chase within their leash of any.
@@ -460,6 +478,7 @@ export interface MapDef {
   spawnPoints: SpawnPointDef[];
   // Entities. Optional so small test maps can leave them out.
   turrets?: TurretDef[];
+  mountedGuns?: MountedGunDef[];
   mines?: MineDef[];
   trafficLanes?: TrafficLaneDef[];
   gates?: GateDef[];
@@ -576,6 +595,7 @@ export function validateMap(map: MapDef): void {
   const ids = new Set<string>();
   const all = [
     ...(map.turrets ?? []),
+    ...(map.mountedGuns ?? []),
     ...(map.mines ?? []),
     ...(map.trafficLanes ?? []),
     ...(map.gates ?? []),
@@ -599,6 +619,12 @@ export function validateMap(map: MapDef): void {
     const inside = (p: Vec2) => p.x > 0 && p.x < map.width && p.y > 0 && p.y < map.height;
     if (!inside(bottom) || !inside(top) || (bottom.x === top.x && bottom.y === top.y)) {
       throw new Error(`${map.id}: ladder ${id} needs two distinct in-bounds landings`);
+    }
+  }
+  const crewed = (map.squads ?? []).flatMap((q) => q.members.flatMap((g) => g.gun ?? []));
+  for (const [i, id] of crewed.entries()) {
+    if (!map.mountedGuns?.some((g) => g.id === id) || crewed.indexOf(id) !== i) {
+      throw new Error(`${map.id}: ${id} is not a mounted gun, or has two crews`);
     }
   }
   for (const l of map.trafficLanes ?? []) {

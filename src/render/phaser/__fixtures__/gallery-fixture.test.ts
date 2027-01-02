@@ -44,6 +44,7 @@ const ENTITY_LISTS = Object.keys({
   coverDestroyed: 1,
   builtCover: 1,
   coverArcs: 1,
+  mountedGuns: 1,
 } satisfies Record<
   Exclude<
     keyof WorldView,

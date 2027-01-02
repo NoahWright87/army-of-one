@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { controlScheme } from '../../app/game-settings';
 import { arena, idle } from '../../sim/__tests__/helpers';
-import { createWorld, getSoldier, getView, spawnSoldier } from '../../sim/sim';
+import { createWorld, getSoldier, getView, spawnSoldier, step } from '../../sim/sim';
 import { fireRifle } from '../../sim/combat/shots';
 import { damageShare } from '../../sim/combat/armor';
 import type { WorldView } from '../../sim/view';
@@ -333,5 +333,41 @@ describe('sprint ring', () => {
     expect(sprintRingReached(o, { x: 160, y: 100 }, 80)).toBe(false);
     expect(sprintRingReached(o, { x: 176, y: 100 }, 80)).toBe(true);
     expect(sprintRingReached(o, { x: 100, y: 200 }, 80)).toBe(true);
+  });
+});
+
+describe('auto-aim on a mounted gun', () => {
+  it('picks only whom the gun can point at, and holds fire until it does', () => {
+    const range = {
+      ...arena(),
+      width: 3000,
+      height: 3000,
+      walls: [],
+      mountedGuns: [{ id: 'gun', kind: 'at' as const, position: { x: 1000, y: 1000 }, facing: 0 }],
+    };
+    const w = createWorld(range, T);
+    const live = spawnSoldier(w, 'a', { position: { x: 950, y: 960 } });
+    const beside = spawnSoldier(w, 'a', { position: { x: 1000, y: 1400 }, team: 'enemy' });
+    const ahead = spawnSoldier(w, 'a', { position: { x: 1800, y: 1300 }, team: 'enemy' });
+    for (const id of [beside, ahead]) getSoldier(w, id)!.hp = 1e6;
+    step(w, new Map([[live, { ...idle(), interact: true }]]));
+    for (let t = 0; t < 60; t++) step(w, new Map([[live, idle()]]));
+    const base: InputSource = { read: () => idle(), pointerWorld: () => null, destroy() {} };
+    const input = new AutoAimInput(base, {
+      map: range,
+      tuning: T,
+      liveId: live,
+      fireMode: () => 'auto',
+    });
+    const fires: boolean[] = [];
+    for (let t = 0; t < 120; t++) {
+      input.observe(getView(w));
+      const read = input.read(getSoldier(w, live)!);
+      expect(input.currentTarget?.id).toBe(ahead);
+      fires.push(read.fire);
+      step(w, new Map([[live, read]]));
+    }
+    expect(fires[0]).toBe(false);
+    expect(fires).toContain(true);
   });
 });

@@ -33,6 +33,7 @@ import {
   type SpawnArrival,
   type SpawnPointDef,
   type SquadDef,
+  type MountedGunDef,
   type TurretDef,
   type WallDef,
 } from '../sim/world/map';
@@ -104,6 +105,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
   const gates: GateDef[] = [];
   const levers: LeverDef[] = [];
   const turrets: TurretDef[] = [];
+  const mountedGuns: MountedGunDef[] = [];
   const mines: MineDef[] = [];
   const squads: SquadDef[] = [];
   const capturePoints: CapturePointDef[] = [];
@@ -132,6 +134,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     gates,
     levers,
     turrets,
+    mountedGuns,
     mines,
     squads,
     capturePoints,
@@ -198,6 +201,7 @@ export function assembleMap(opts: AssembleOptions): MapDef {
     gates,
     levers,
     turrets,
+    mountedGuns,
     mines,
     spawnPoints,
     capturePoints,
@@ -228,6 +232,7 @@ export interface Content {
   gates: GateDef[];
   levers: LeverDef[];
   turrets: TurretDef[];
+  mountedGuns: MountedGunDef[];
   mines: MineDef[];
   squads: SquadDef[];
   capturePoints: CapturePointDef[];
@@ -256,6 +261,7 @@ export function emptyContent(): Content {
     gates: [],
     levers: [],
     turrets: [],
+    mountedGuns: [],
     mines: [],
     squads: [],
     capturePoints: [],
@@ -332,6 +338,7 @@ export function addBlockContent(
     gates,
     levers,
     turrets,
+    mountedGuns,
     mines,
     squads,
     capturePoints,
@@ -474,6 +481,14 @@ export function addBlockContent(
           break;
         case 'turret':
           turrets.push({ id: id(it.id), position: pt(it.at), facing: rad(it.facing) });
+          break;
+        case 'gun':
+          mountedGuns.push({
+            id: id(it.id),
+            kind: it.gun,
+            position: pt(it.at),
+            facing: rad(it.facing),
+          });
           break;
         case 'mine':
           mines.push({ id: id(it.id), position: pt(it.at) });

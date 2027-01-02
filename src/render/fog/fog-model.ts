@@ -34,11 +34,15 @@ interface AllySight {
 /** The eye of one of our soldiers in a view. */
 export function eyeOf(tuning: Tuning, s: SoldierView, at: Vec2 = s, look?: number): Eye {
   return {
-    x: at.x,
-    y: at.y,
+    // Out of a pillbox you see from the gun in its slit, like the enemy did.
+    x: (s.mountedGun ?? at).x,
+    y: (s.mountedGun ?? at).y,
     look: look ?? s.turret ?? s.facing,
     ...(s.roleId ? { roleId: s.roleId } : {}),
-    range: visionRange(tuning, s.roleId, s.loadout?.weapon === 'mortar'),
+    range: Math.max(
+      visionRange(tuning, s.roleId, !s.mountedGun && s.loadout?.weapon === 'mortar'),
+      s.mountedGun?.max ?? 0,
+    ),
   };
 }
 

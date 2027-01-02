@@ -67,7 +67,9 @@ import { canvasConcealmentPainter } from '../../render/terrain/concealment-canva
 import { buildTerrainAtlas, loadTerrainImages } from '../../render/terrain/transition-atlas';
 import type { Vec2 } from '../../sim/core/vec';
 import { CLASSES } from '../../content/loadouts';
+import { MOUNTED_GUN_KINDS } from '../../sim/world/map';
 import type {
+  MountedGunKind,
   ArrivalKind,
   ConcealmentArea,
   CoverMaterial,
@@ -326,6 +328,7 @@ function itemLayer(item: BlockItem): Layer {
       return 'logic';
     case 'rally':
     case 'turret':
+    case 'gun':
     case 'mine':
       return 'enemies';
   }
@@ -793,9 +796,10 @@ export class EditorView {
     logic.append(cue);
     panel('logic').append(logic, eraser());
 
-    // Enemies: squads and their rally points, turrets, mines.
+    // Enemies: squads and their rally points, turrets, mounted guns, mines.
     const enemies = el('div', 'row');
-    for (const kind of ['rally', 'turret', 'mine'] as const) enemies.append(this.placeButton(kind));
+    for (const kind of ['rally', 'turret', 'gun', 'mine'] as const)
+      enemies.append(this.placeButton(kind));
     panel('enemies').append(enemies, eraser());
   }
 
@@ -966,7 +970,19 @@ export class EditorView {
       );
     }
     if (it.kind === 'npc') box.append(this.npcSettings(it));
-    if (it.kind === 'turret' || it.kind === 'rally') {
+    if (it.kind === 'gun') {
+      box.append(
+        field(
+          str('editor.kind.gun'),
+          select(
+            MOUNTED_GUN_KINDS.map((k) => [k, str(`mountedGun.${k}`)]),
+            it.gun,
+            (gun) => m.updateItem(it.id, { gun: gun as MountedGunKind }),
+          ),
+        ),
+      );
+    }
+    if (it.kind === 'turret' || it.kind === 'rally' || it.kind === 'gun') {
       box.append(
         field(
           str('editor.prop.facing'),
@@ -3354,8 +3370,9 @@ export class EditorView {
         ctx.closePath();
         ctx.fill();
         break;
+      case 'gun':
       case 'turret': {
-        ctx.fillStyle = '#8e2b22';
+        ctx.fillStyle = it.kind === 'gun' ? '#5b6152' : '#8e2b22';
         ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
         const a = (it.facing * Math.PI) / 180;
         ctx.strokeStyle = '#fff';

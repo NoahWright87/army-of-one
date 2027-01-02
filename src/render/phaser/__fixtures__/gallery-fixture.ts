@@ -449,6 +449,17 @@ export function galleryView(tick: Tick): WorldView {
       { kind: 'gate', id: 'G1', x: col(3) - 15, y: gateY - 50, w: 30, h: 100, open: false },
       { kind: 'gate', id: 'G2', x: col(4) - 15, y: gateY - 50, w: 30, h: 100, open: true },
     ],
+    mountedGuns: (['hmg', 'mortar', 'at'] as const).map((gun, i) => ({
+      id: `MG${i}`,
+      gun,
+      x: col(7 + i * 2),
+      y: gateY,
+      aim: 0,
+      wrecked: gun === 'mortar',
+      manned: false,
+      heat: 0,
+      hot: false,
+    })),
     levers: [
       { kind: 'lever', id: 'L1', x: col(5), y: gateY, on: false, targetId: 'G1' },
       { kind: 'lever', id: 'L2', x: col(6), y: gateY, on: true, targetId: 'B2' },

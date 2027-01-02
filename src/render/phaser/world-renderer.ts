@@ -47,7 +47,7 @@ import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
-import type { Vec2 } from '../../sim/core/vec';
+import { wrapAngle, type Vec2 } from '../../sim/core/vec';
 import {
   rectContains,
   uncoveredRects,
@@ -123,6 +123,7 @@ import { skipNoOpSetters } from './skip-no-op';
 import { StaticCull, type Box } from './static-cull';
 import { FogLayer, WINDOW_MARGIN, type Beacon } from '../fog/fog-layer';
 import { eyeOf } from '../fog/fog-model';
+import { atGun } from '../input/auto-aim';
 import { visionRange, type Eye } from '../../sim/world/vision';
 
 /** Role icon textures rasterised from the shared tactical SVGs in content/role-icons. */
@@ -199,8 +200,16 @@ const TRACER_MS = 110;
 /** The reticle's ring radius when exact (world units), and how big it may grow. */
 const RETICLE_BASE_R = 8;
 const RETICLE_MAX_R = 90;
+/** Mounted guns: the picture, and how big to draw it (world units). */
+const MOUNTED_ART = {
+  hmg: { key: 'mounted_hmg', size: 64 },
+  mortar: { key: 'mounted_mortar', size: 64 },
+  at: { key: 'mounted_at', size: 176 },
+} as const;
 /** How far a set-up gun's dotted arc edges reach, world units. */
 const ARC_LINE_LENGTH = 220;
+/** The dotted ring round a mortar that its shells can't land in (screen px). */
+const LOB_RING = { gapPx: 11, dotPx: 1.8, alpha: 0.7 }; // TUNE
 /** Lever → target links: dash and gap length (world units), as the old dashed Graphics. */
 const DASH = 12;
 const DASH_TEXTURE = 'aoo_dash';
@@ -307,6 +316,8 @@ export class WorldRenderer {
   private readonly turretBases: KeyedPool<Img>;
   private readonly turretShadows: KeyedPool<Img>;
   private readonly turretGuns: KeyedPool<Img>;
+  private readonly mountedShadows: KeyedPool<Img>;
+  private readonly mountedGuns: KeyedPool<Img>;
   private readonly mines: KeyedPool<Img>;
   private readonly vehicles: KeyedPool<Img>;
   private readonly boats: KeyedPool<Img>;
@@ -404,6 +415,8 @@ export class WorldRenderer {
     this.turretBases = new KeyedPool(img(DEPTH.turrets));
     this.turretShadows = new KeyedPool(img(DEPTH.turrets - 0.25));
     this.turretGuns = new KeyedPool(img(DEPTH.turrets + 0.5));
+    this.mountedShadows = new KeyedPool(img(DEPTH.turrets - 0.25));
+    this.mountedGuns = new KeyedPool(img(DEPTH.turrets));
     this.mines = new KeyedPool(img(DEPTH.mines));
     this.vehicles = new KeyedPool(img(DEPTH.vehicles));
     this.boats = new KeyedPool(img(DEPTH.boats));
@@ -441,6 +454,8 @@ export class WorldRenderer {
       this.turretBases,
       this.turretShadows,
       this.turretGuns,
+      this.mountedShadows,
+      this.mountedGuns,
       this.mines,
       this.vehicles,
       this.boats,
@@ -915,6 +930,7 @@ export class WorldRenderer {
     this.drawBridges(a);
     this.drawGates();
     this.drawLevers();
+    this.drawMountedGuns(a, f);
     const mistViewer =
       this.map.groundMist?.length && f.liveId
         ? this.cur.soldiers.find((s) => s.id === f.liveId)
@@ -1070,7 +1086,8 @@ export class WorldRenderer {
       );
       g.strokePath();
     }
-    if (live.windup !== undefined && live.windupAim !== undefined) {
+    // (A mortar's shell lands at the reticle itself.)
+    if (live.windup !== undefined && live.windupAim !== undefined && !live.lob) {
       const tx = pos.x + Math.cos(live.facing) * live.windupAim;
       const ty = pos.y + Math.sin(live.facing) * live.windupAim;
       const ringR = 18;
@@ -2423,6 +2440,45 @@ export class WorldRenderer {
     }
   }
 
+  private drawMountedGuns(a: number, f: RenderFrame): void {
+    const guns = this.cur.mountedGuns ?? [];
+    for (let i = 0; i < guns.length; i++) {
+      const m = guns[i]!;
+      const key = MOUNTED_ART[m.gun].key;
+      const prev = nearById(this.prev.mountedGuns ?? [], i, m.id);
+      // A wreck's barrel hangs askew.
+      const aim = m.wrecked ? m.aim + 0.35 : prev ? lerpAngle(prev.aim, m.aim, a) : m.aim;
+      const scale = MOUNTED_ART[m.gun].size / fitPx(key);
+      this.mountedShadows
+        .get(m.id)
+        .setTexture(key)
+        .setPosition(m.x + 3, m.y + 4)
+        .setRotation(aim)
+        .setScale(scale)
+        .setTint(0x000000)
+        .setAlpha(m.wrecked ? 0.18 : 0.28);
+      const gun = this.mountedGuns.get(m.id);
+      gun.setTexture(key).setPosition(m.x, m.y).setRotation(aim).setScale(scale);
+      if (m.wrecked) {
+        gun.setTint(0x3a3632).setTintMode(Phaser.TintModes.MULTIPLY);
+      } else if (!this.applyHitFlash(gun, m.id, f.nowMs)) {
+        // The barrel glows before it gives up; while it cools it stays red.
+        const glow = m.hot ? 1 : Math.max(0, (m.heat - 0.5) * 2);
+        const cool = Math.round(255 - 150 * glow);
+        if (glow > 0) {
+          gun.setTint((255 << 16) | (cool << 8) | cool).setTintMode(Phaser.TintModes.MULTIPLY);
+        } else this.clearTint(gun);
+      }
+      const me = f.liveId && this.cur.soldiers.find((s) => s.id === f.liveId);
+      if (me && me.mountedGun?.id === m.id && m.heat > 0) {
+        const g = this.hpGfx;
+        g.fillStyle(0x000000, 0.6).fillRect(m.x - 21, m.y - 41, 42, 7);
+        g.fillStyle(m.hot ? 0xff3b30 : m.heat > 0.6 ? 0xff9f0a : 0xffd34d, 1);
+        g.fillRect(m.x - 20, m.y - 40, 40 * Math.min(1, m.heat), 5);
+      }
+    }
+  }
+
   private drawMines(nowMs: number, viewer?: Vec2): void {
     const g = this.overlayGfx;
     const mode = this.settings.mineRadii;
@@ -2777,16 +2833,22 @@ export class WorldRenderer {
         Math.min(RETICLE_MAX_R, d * Math.tan(Math.min(live.aimSpread, 1.2))),
       );
     }
+    // A mounted gun that isn't pointing there (yet): grey, like outside a sidecar's arc.
+    const gun = live?.mountedGun;
+    const swinging =
+      !!gun &&
+      Math.abs(wrapAngle(Math.atan2(pointer.y - gun.y, pointer.x - gun.x) - live.facing)) > 0.04;
     const outsideArc =
-      live &&
-      vehicleOf(live.roleId) === 'sidecar' &&
-      pos &&
-      !aimWithinVehicleArc(
-        DEFAULT_TUNING,
-        live.roleId,
-        live.facing,
-        Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
-      );
+      swinging ||
+      (live &&
+        vehicleOf(live.roleId) === 'sidecar' &&
+        pos &&
+        !aimWithinVehicleArc(
+          DEFAULT_TUNING,
+          live.roleId,
+          live.facing,
+          Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
+        ));
     // Red: this shot would hit them. Brighter, with a dot: in the head.
     const cue = live && !outsideArc ? this.aimedAt(live, pointer) : null;
     const color = outsideArc
@@ -2813,8 +2875,9 @@ export class WorldRenderer {
     stroke(line, color, 0.95);
     g.fillStyle(color, 0.9);
     g.fillCircle(x, y, cue?.headshot ? AIM_CUE.headshotDot : 1.5);
+    if (live?.lob) this.drawLobReach(live, live.lob, x, y, r + tick + 5);
     // A set-up gun's arc: two faint dotted lines at its edges.
-    if (live?.arc && pos) {
+    else if (live?.arc && pos) {
       g.fillStyle(0xffffff, 0.35);
       for (const side of [-1, 1]) {
         const a = live.arc.center + side * live.arc.half;
@@ -2831,6 +2894,37 @@ export class WorldRenderer {
     }
   }
 
+  /** A mortar: the dotted ring no shell lands inside, a mounted one's arc, and the reload. */
+  private drawLobReach(
+    live: SoldierView,
+    lob: NonNullable<SoldierView['lob']>,
+    x: number,
+    y: number,
+    reloadR: number,
+  ): void {
+    const g = this.reticleGfx;
+    const px = 1 / this.scene.cameras.main.zoom;
+    const gap = LOB_RING.gapPx * px;
+    const dot = (angle: number, d: number) =>
+      g.fillCircle(lob.x + Math.cos(angle) * d, lob.y + Math.sin(angle) * d, LOB_RING.dotPx * px);
+    g.fillStyle(0xffffff, LOB_RING.alpha);
+    const n = Math.round((2 * Math.PI * lob.min) / gap);
+    for (let i = 0; i < n; i++) dot((i / n) * 2 * Math.PI, lob.min);
+    if (live.arc) {
+      for (const side of [-1, 1]) {
+        for (let d = lob.min + gap; d <= lob.max; d += gap) {
+          dot(live.arc.center + side * live.arc.half, d);
+        }
+      }
+    }
+    if (live.windup !== undefined && live.windup < 1) {
+      g.lineStyle(4, 0xffd34d, 0.95);
+      g.beginPath();
+      g.arc(x, y, reloadR, -Math.PI / 2, -Math.PI / 2 + live.windup * 2 * Math.PI, false);
+      g.strokePath();
+    }
+  }
+
   /** Whom a shot at `pointer` would hit. */
   private aimedAt(live: SoldierView, pointer: Vec2): AimCue | null {
     const tuning = this.opts.fog;
@@ -2838,7 +2932,8 @@ export class WorldRenderer {
     const { cur: view, prev, map } = this;
     const inSight = (id: string) => this.enemyInSight(id) !== false;
     const marks = aimMarks({ view, prev, map, tuning, inSight }, live);
-    return aimCue(marks, live, Math.atan2(pointer.y - live.y, pointer.x - live.x), tuning);
+    const from = atGun(live);
+    return aimCue(marks, from, Math.atan2(pointer.y - from.y, pointer.x - from.x), tuning);
   }
 
   /** Loops follow the nearest source: vehicle engines, static hum. */

@@ -105,7 +105,7 @@ const CSS = `
 .aoo-touch.aiming .throw, .aoo-touch.scoped .throw,
 .aoo-touch:has(.throw.dragging) .throw:not(.dragging) { opacity: 0; pointer-events: none; }
 /* The scope toggle, in the row of weapons ('LoadoutHud.addTool'). */
-.aoo-scope { width: 48px; height: 48px; font-size: 24px; border-radius: 50%; padding: 0; color: #111;
+.aoo-scope { position: relative; width: 48px; height: 48px; font-size: 24px; border-radius: 50%; padding: 0; color: #111;
   background: rgba(0,0,0,0.35); border: 2px solid rgba(255,255,255,0.6); touch-action: none; }
 .aoo-scope.on { background: rgba(120,220,255,0.85); border-color: #fff; }
 .aoo-scope[hidden] { display: none; }
@@ -181,6 +181,7 @@ export class TouchControls {
   readonly scopeBtn = el('button', 'aoo-scope', '👁️');
   readonly scopeLatch = new PressLatch();
   private scopeOn = false;
+  private fireHome = false;
   /** Scope mode: drag since last read (client px), and taps on the field. */
   scopeDrag: Vec2 = { x: 0, y: 0 };
   readonly scopeTapLatch = new PressLatch();
@@ -209,6 +210,7 @@ export class TouchControls {
     this.bindStick(leftZone, 'left');
     this.bindStick(rightZone, 'right');
     this.scopeBtn.setAttribute('aria-label', str('touch.scope'));
+    this.scopeBtn.append(el('span', 'key', 'Z'));
     this.scopeBtn.hidden = true;
     this.scopeBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -301,13 +303,21 @@ export class TouchControls {
       this.stickEl[side].style.top = `${at.y}px`;
     }
     const aim = stickRest('right', this.leftAt.right, screen);
-    this.fireBtn.style.left = `${aim.x}px`;
-    this.fireBtn.style.top = `${aim.y}px`;
+    const fire = this.fireHome ? stickRest('right', null, screen) : aim;
+    this.fireBtn.style.left = `${fire.x}px`;
+    this.fireBtn.style.top = `${fire.y}px`;
     const arc = throwArc(aim, this.throwBtns.size, screen);
     [...this.throwBtns.values()].forEach((b, i) => {
       b.style.left = `${arc[i]!.x}px`;
       b.style.top = `${arc[i]!.y}px`;
     });
+  }
+
+  /** FIRE in its own corner (a mounted gun), not where the aim stick was last let go. */
+  setFireHome(on: boolean): void {
+    if (this.fireHome === on) return;
+    this.fireHome = on;
+    this.place();
   }
 
   /** What a tap on the move stick would do now, shown on its knob. */
@@ -393,7 +403,7 @@ export class TouchControls {
     this.throws.length = 0;
   }
 
-  /** (#79) Show the scope toggle (Sniper, Mortar). */
+  /** (#79) Show the scope toggle (Sniper, Mortar, a mounted 88). */
   setScopeAvailable(on: boolean): void {
     if (this.scopeBtn.hidden === on) this.scopeBtn.hidden = !on;
     if (!on) this.setScopeMode(false);

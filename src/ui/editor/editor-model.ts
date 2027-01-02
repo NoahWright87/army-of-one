@@ -648,6 +648,8 @@ export function defaultItem(
     }
     case 'turret':
       return { ...base, priority: 2, kind, at: [x, y], facing: 90 };
+    case 'gun':
+      return { ...base, kind, at: [x, y], gun: 'hmg', facing: 90 };
     case 'mine':
       return { ...base, priority: 3, kind, at: [x, y] };
     case 'rally':

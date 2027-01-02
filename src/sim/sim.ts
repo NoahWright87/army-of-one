@@ -59,6 +59,19 @@ import {
 } from './entities/soldier';
 import { stepPosture } from './entities/head';
 import { initialVehicles, laneInfo, stepTraffic } from './entities/traffic';
+import {
+  createMountedGuns,
+  crewOf,
+  halfArc,
+  mountedRange,
+  mountOf,
+  moveCrew,
+  placedGun,
+  reachToGun,
+  seatOf,
+  stepMountedGuns,
+  type PlacedGun,
+} from './entities/mounted-gun';
 import { createTurrets, stepTurrets } from './entities/turret';
 import { appendEvents, createEventLog, eventLogContents } from './event-log';
 import type { SimEvent } from './events';
@@ -90,6 +103,8 @@ import {
   stanceBonus,
   gunRange,
   gunArc,
+  mortarBand,
+  spreadOf,
   swapProgress,
 } from './combat/guns';
 import { simPerf } from './perf';
@@ -118,6 +133,9 @@ export function createWorld(map: MapDef, tuning: Tuning): World {
       ids: {},
       soldiers: [],
       turrets: createTurrets(map.turrets ?? [], tuning),
+      ...(map.mountedGuns?.length
+        ? { mountedGuns: createMountedGuns(map.mountedGuns, tuning) }
+        : {}),
       mines: createMines(map.mines ?? []),
       vehicles: [],
       gates: createGates(map.gates ?? []),
@@ -143,7 +161,7 @@ export function createWorld(map: MapDef, tuning: Tuning): World {
 function arriveSquads(world: World, only?: string): void {
   spawnSquads(
     world,
-    ({ id, squad, role, position, facing }) => {
+    ({ id, squad, role, position, facing, gun }) => {
       const s = createSoldier(id, Number(id.slice(1)), squad.id, position, facing, world.tuning, {
         roleId: role,
         // Arena squads can be ours.
@@ -155,7 +173,7 @@ function arriveSquads(world: World, only?: string): void {
         s.squadHp = hpScale;
         s.hp = fullHp(world.tuning, s);
       }
-      if (squad.heavyGuns) s.heavyGuns = true;
+      if (gun) s.mount = gun;
       if (squad.team === 'player' && squad.reserve) s.viewRole = 'ally';
       quantizeSoldier(s);
       world.state.soldiers.push(s);
@@ -372,6 +390,10 @@ export function step(
   for (const s of st.soldiers) {
     if (!s.alive || !s.controllable) continue;
     const input = inputs.get(s.id) ?? IDLE_INPUT;
+    if (s.mount !== undefined) {
+      moveCrew(world, s, input);
+      continue;
+    }
     stepSoldierMovement(
       s,
       s.deck ? { ...input, move: IDLE_INPUT.move } : input,
@@ -401,7 +423,7 @@ export function step(
       climbSpeed(world.map, t.elevation, from, way);
     const moved = Math.hypot(s.x - prevX[i]!, s.y - prevY[i]!);
     // The same as when it was played live, or enemies would aim at the echo a hair differently.
-    const over = wasOver[i] || goingOver(s);
+    const over = wasOver[i] || goingOver(s) || !!s.mount;
     s.moveFrac = over ? 0 : moveFraction(moved, level, t);
     // Only sprint-sized recorded steps count. A fall from a trench rim can be much longer.
     const slop = POSITION_QUANTUM * 2;
@@ -411,6 +433,7 @@ export function step(
   const ledges = cliffsOf(world.map.heights).ledges;
   separateSoldiers(st.soldiers, alsoSolid(solids, ledges), t, vehicleSolids);
   for (const s of st.soldiers) if (s.alive) quantizeSoldier(s);
+  stepMountedGuns(world);
   for (let i = 0; i < n; i++) {
     recordGroundTracks(world.map, st.soldiers[i]!, prevX[i]!, prevY[i]!, st.tick, st.events);
   }
@@ -430,7 +453,7 @@ export function step(
     }
     const input = inputs.get(s.id) ?? IDLE_INPUT;
     if (input.emote) emit(world, { kind: 'emote', tick: st.tick, by: s.id, emote: input.emote });
-    if (input.interact && !s.interactHeld) interact(world, s);
+    if (input.interact && !s.interactHeld) interact(world, s, s.ai?.manning);
     s.interactHeld = input.interact;
     soldierAttack(world, s, input);
   }
@@ -450,7 +473,8 @@ export function step(
   solids = currentSolids(world);
   vehicleSolids = vehicleSolidsOf(world.map, solids);
   for (const s of st.soldiers) {
-    if (!isEligible(s) || s.ladderClimb || s.ledgeClimb || goingOver(s) || s.deck) continue;
+    if (!isEligible(s) || s.ladderClimb || s.ledgeClimb || goingOver(s) || s.deck || s.mount)
+      continue;
     const p = moveCircle(s, { x: 0, y: 0 }, wallRadiusOf(t, s), s.drive ? vehicleSolids : solids);
     s.x = p.x;
     s.y = p.y;
@@ -552,7 +576,8 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
           : {}),
         ...(s.alive && s.reload ? { reloading: magazineReload(world, s)! } : {}),
         // The Grenadier's reload fills the ring where it's aiming.
-        ...((roleDef(s.roleId).weapon === 'grenade' || s.roleId === 'molotov') &&
+        ...(s.mount === undefined &&
+        (roleDef(s.roleId).weapon === 'grenade' || s.roleId === 'molotov') &&
         reloadProgress(world, s) !== null
           ? { windup: reloadProgress(world, s)!, windupAim: s.windupAim }
           : {}),
@@ -560,6 +585,7 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
         ...(baseRole(s.roleId) === 'mortar' && s.settled === 'deployed' && s.alive
           ? { windup: mortarReload(world, s), windupAim: s.windupAim }
           : {}),
+        ...(s.alive ? mountView(world, s) : {}),
         ...aimView(world, s),
       })),
     // Bullets in flight.
@@ -621,6 +647,21 @@ export function getView(world: World, coverSoldierId?: SoldierId): WorldView {
         ...(tu.targetId ? { targetId: tu.targetId } : {}),
       };
     }),
+    ...(st.mountedGuns
+      ? {
+          mountedGuns: st.mountedGuns.map((g, i) => ({
+            id: g.id,
+            gun: map.mountedGuns![i]!.kind,
+            x: map.mountedGuns![i]!.position.x,
+            y: map.mountedGuns![i]!.position.y,
+            aim: g.aim,
+            wrecked: g.hp <= 0,
+            manned: !!crewOf(world, g.id),
+            heat: g.heat,
+            hot: !!g.overheated,
+          })),
+        }
+      : {}),
     mines: (map.mines ?? []).map((def, i) => ({
       kind: 'mine',
       id: def.id,
@@ -736,6 +777,77 @@ function targetsView(world: World): Pick<WorldView, 'targets'> {
   return targets.length ? { targets } : {};
 }
 
+/** What's shown of anyone on a mounted gun. */
+function mountView(
+  world: World,
+  s: SoldierState,
+): Pick<SoldierView, 'mountedGun' | 'kneeling' | 'windup' | 'windupAim'> {
+  const at = mountOf(world, s);
+  if (!at) return {};
+  const { kind, position, id } = at.def;
+  const { mortar } = world.tuning.mountedGuns;
+  const min = kind === 'mortar' ? mortar.minRange : 0;
+  return {
+    mountedGun: { id, kind, ...position, min, max: mountedRange(world, at.def) },
+    ...(kind === 'hmg' ? { kneeling: true as const } : {}),
+    // Where the shell lands, filling as it reloads.
+    ...(kind === 'mortar' ? { windup: mountedReload(world, at), windupAim: s.windupAim } : {}),
+  };
+}
+
+/** 0 just fired … 1 ready. */
+function mountedReload(world: World, { def, gun }: PlacedGun): number {
+  const left = gun.nextFireTick - world.state.tick;
+  const total = secondsToTicks(world.tuning.mountedGuns[def.kind].cooldownSeconds);
+  return Math.max(0, Math.min(1, 1 - left / Math.max(1, total)));
+}
+
+/** The gun he could take, nearest first. */
+function gunInReach(world: World, s: SoldierState): SoldierView['gunInReach'] {
+  let best = Infinity;
+  let out: SoldierView['gunInReach'];
+  for (const def of world.map.mountedGuns ?? []) {
+    const at = placedGun(world, def.id);
+    const reach = at && reachToGun(world, s, at);
+    if (reach === null || reach >= best) continue;
+    best = reach;
+    out = { ...def.position, on: true };
+  }
+  return out;
+}
+
+/** The live soldier's aim and icons while he's on a mounted gun. */
+function crewAimView(world: World, s: SoldierState, at: PlacedGun): ReturnType<typeof aimView> {
+  const { def, gun } = at;
+  const t = world.tuning.mountedGuns;
+  const hmg = def.kind === 'hmg';
+  const ready = mountedReload(world, at);
+  return {
+    aimSpread: def.kind === 'mortar' ? t.mortar.spread : spreadOf(t[def.kind], 0, gun.recoil),
+    ...(hmg ? { gun: 'mg' as const } : def.kind === 'at' ? { gun: 'shell' as const } : {}),
+    maxDamageRange: mountedRange(world, def),
+    steady: true,
+    ...(def.kind === 'mortar'
+      ? { lob: { ...def.position, min: t.mortar.minRange, max: t.mortar.maxRange } }
+      : {}),
+    arc: { center: def.facing, half: halfArc(world.tuning, def) },
+    ...(def.kind === 'at' && ready < 1 ? { mount: ready } : {}),
+    gunInReach: { ...seatOf(world.tuning, def), on: false },
+    loadout: {
+      stance: 'deployed',
+      coverNear: false,
+      canStance: false,
+      stanceEnabled: false,
+      weapon: hmg ? 'mg' : def.kind === 'at' ? 'cannon' : 'mortar',
+      ...(ready < 1 ? { cooldown: 1 - ready } : {}),
+      // Cooling down is its reload.
+      ...(gun.overheated ? { reloading: Math.min(1, (1 - gun.heat) / (1 - t.hmg.readyHeat)) } : {}),
+      canSwap: false,
+      bonus: false,
+    },
+  };
+}
+
 /** Aim feedback for the live soldier only: spread, mount progress. */
 function aimView(
   world: World,
@@ -751,18 +863,27 @@ function aimView(
   gun?: SoldierView['gun'];
   maxDamageRange?: number;
   arc?: { center: number; half: number };
+  gunInReach?: NonNullable<SoldierView['gunInReach']>;
+  lob?: NonNullable<SoldierView['lob']>;
 } {
   const live =
     s.alive &&
     s.team === undefined &&
     (s.viewRole === 'live' || (s.controllable && s.viewRole === undefined));
   if (!live) return {};
+  const at = mountOf(world, s);
+  if (at) return crewAimView(world, s, at);
   const weapon = roleDef(s.roleId).weapon;
   const gun = gunOf(s, world.tuning);
   const out: ReturnType<typeof aimView> = {
     aimSpread: currentSpread(world, s, s.facing),
     ...(gun ? { gun } : weapon === 'rocket' || weapon === 'flame' ? { gun: weapon } : {}),
   };
+  const near = gunInReach(world, s);
+  if (near) out.gunInReach = near;
+  if (baseRole(s.roleId) === 'mortar' && s.settled === 'deployed') {
+    out.lob = { x: s.x, y: s.y, ...mortarBand(world.tuning) };
+  }
   const loadout = loadoutView(world, s, weapon, gun);
   if (loadout) out.loadout = loadout;
   if (gun) out.maxDamageRange = gunRange(world, gun, s, s.facing, s);

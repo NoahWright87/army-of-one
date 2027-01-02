@@ -92,7 +92,12 @@ export class SoundRipples {
           break;
         case 'hazardDestroyed':
         case 'objectiveDestroyed': {
-          const all = [...cur.turrets, ...cur.vehicles, ...cur.objectives];
+          const all = [
+            ...cur.turrets,
+            ...cur.vehicles,
+            ...cur.objectives,
+            ...(cur.mountedGuns ?? []),
+          ];
           const it = all.find((x) => x.id === e.id);
           if (it) this.wave('explosion', it, cur.tick, ear);
           break;

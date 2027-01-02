@@ -16,6 +16,7 @@ import type { Flare } from './world/flare';
 import type { ObjectiveEntity } from './entities/objective';
 import type { SoldierState } from './entities/soldier';
 import type { VehicleEntity } from './entities/traffic';
+import type { MountedGun } from './entities/mounted-gun';
 import type { TurretEntity } from './entities/turret';
 import type { SimEvent } from './events';
 import type { EventLog } from './event-log';
@@ -40,6 +41,8 @@ export interface WorldState {
   ids: IdCounters;
   soldiers: SoldierState[];
   turrets: TurretEntity[];
+  /** Parallel to `map.mountedGuns`; absent on a map without any. */
+  mountedGuns?: MountedGun[];
   mines: MineEntity[];
   vehicles: VehicleEntity[];
   gates: GateEntity[];

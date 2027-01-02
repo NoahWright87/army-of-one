@@ -17,6 +17,8 @@ are stitched from (`src/content/blocks/`), and arena maps (`src/content/arenas/`
   cut (`src/gen/heights.ts`). Every block you can walk onto needs an entrance.
 - **Heights are painted** (the editor's Height tab), apart from the kind of ground. Keep roads level: vehicles
   can't climb. Try them on `?mission=sniper-range&go=1`.
+- **Mounted guns** are an item in the editor (`gun`) and `mountedGuns` in a hand-made map; a squad member with
+  `gun: '<id>'` starts on it. All three are at the HQ's outdoor range: `?mission=hq-vehicles&go=1`.
 - **Prefer general over made for one map.** Late squads, triggers, countdowns and fire zones work for any
   mission: look in `MapDef` and `SquadDef` (`src/sim/world/map.ts`) before adding something.
 

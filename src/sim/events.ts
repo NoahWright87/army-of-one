@@ -188,7 +188,8 @@ export type SimEvent =
       surface: GroundKind;
     }
   | { kind: 'turretWindup'; tick: Tick; id: string; targetId: string }
-  | { kind: 'interacted'; tick: Tick; by: SoldierId; targetId: string }
+  /** `mounted`: the target is a mounted gun he got on (true) or off. */
+  | { kind: 'interacted'; tick: Tick; by: SoldierId; targetId: string; mounted?: boolean }
   | { kind: 'gateChanged'; tick: Tick; id: string; open: boolean }
   /** A reserve squad has arrived; `vehicles`: with tanks. */
   | { kind: 'reinforced'; tick: Tick; id: string; vehicles?: true }

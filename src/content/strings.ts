@@ -298,6 +298,8 @@ export const STRINGS = {
 
   // World prompts
   'prompt.interact': 'Use',
+  'prompt.manGun': 'Man gun',
+  'prompt.leaveGun': 'Leave gun',
 
   // Maps and spawn points
   'map.testRange.name': 'Test Range',
@@ -1491,6 +1493,10 @@ export const STRINGS = {
   'editor.kind.gate': 'Gate',
   'editor.kind.lever': 'Lever',
   'editor.kind.turret': 'Turret',
+  'editor.kind.gun': 'Mounted gun',
+  'mountedGun.hmg': 'Heavy machine gun',
+  'mountedGun.mortar': 'Mortar',
+  'mountedGun.at': '88',
   'editor.kind.mine': 'Mine',
   'editor.kind.rally': 'Rally point (squad)',
   'editor.kind.capture': 'Capture point',

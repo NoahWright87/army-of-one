@@ -306,7 +306,7 @@ function snapToCover(world: World, s: SoldierState): void {
   s.y = next.y;
 }
 
-const standUp = (s: SoldierState): void => {
+export const standUp = (s: SoldierState): void => {
   delete s.stance;
   delete s.settled;
   delete s.arcCenter;
@@ -510,21 +510,17 @@ export function gunRange(
   shooter?: SoldierState,
 ): number {
   const t = world.tuning;
-  const mount = gun === 'mg' && shooter?.heavyGuns ? t.heavyGuns.mg.range : 1;
   const base =
     gunStats(t, gun, shooter?.roleId).range *
-    mount *
     withHeight(heightShare(world.map, t.elevation, from), t.elevation.range);
   if (!shooter || (gun !== 'sniper' && gun !== 'mg')) return base;
   const bonus = (gun === 'sniper' ? t.sniper : t.mg).coverRangeMultiplier - 1;
   return base * (1 + bonus * stanceBonus(world, { ...shooter, x: from.x, y: from.y }, angle));
 }
 
-/** How near and how far this soldier's mortar lands its shells (a heavy one, further). */
-export function mortarBand(t: Tuning, s?: SoldierState): { min: number; max: number } {
-  return s?.heavyGuns
-    ? { min: t.heavyGuns.mortar.minRange, max: t.heavyGuns.mortar.maxRange }
-    : { min: t.mortar.minRange, max: t.mortar.maxRange };
+/** How near and how far a Mortar lands its shells. */
+export function mortarBand(t: Tuning): { min: number; max: number } {
+  return { min: t.mortar.minRange, max: t.mortar.maxRange };
 }
 
 // ---------- firing ----------

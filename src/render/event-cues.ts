@@ -60,7 +60,15 @@ export type Cue =
   | { type: 'shake'; intensity: number; durationMs: number };
 
 export type EntityKind =
-  'soldier' | 'turret' | 'mine' | 'vehicle' | 'gate' | 'lever' | 'bridge' | 'objective';
+  | 'soldier'
+  | 'turret'
+  | 'mine'
+  | 'vehicle'
+  | 'gate'
+  | 'lever'
+  | 'bridge'
+  | 'objective'
+  | 'mountedGun';
 
 /** Lookups the cue builder needs about the current view. */
 export interface CueContext {
@@ -95,6 +103,7 @@ export function cueContextFromView(view: WorldView, liveId: string | null): CueC
   add(view.vehicles, 'vehicle');
   add(view.boats ?? [], 'vehicle');
   add(view.levers, 'lever');
+  add(view.mountedGuns ?? [], 'mountedGun');
   add(view.objectives, 'objective');
   for (const g of [...view.gates, ...view.bridges]) {
     kinds.set(g.id, g.kind);
@@ -107,6 +116,7 @@ const EXPLOSION_RADIUS: Partial<Record<EntityKind, number>> = {
   turret: 40,
   vehicle: 48,
   bridge: 60,
+  mountedGun: 60,
   objective: 90,
 };
 

@@ -22,6 +22,7 @@ import {
   type SoldierState,
 } from '../entities/soldier';
 import { launchRocket } from '../entities/rocket';
+import { crewAttack } from '../entities/mounted-gun';
 import { throwGrenade } from '../entities/grenade';
 import { stepBuilder } from '../entities/sandbags';
 import type { World } from '../state';
@@ -70,6 +71,10 @@ export function reloadProgress(world: World, s: SoldierState): number | null {
 
 /** Applies one tick of a live soldier's fire input. */
 export function soldierAttack(world: World, s: SoldierState, input: SoldierInput): void {
+  if (s.mount !== undefined) {
+    crewAttack(world, s, input);
+    return;
+  }
   // A vehicle fires where its turret points, not straight at the aim.
   if (s.drive) {
     input = {
@@ -234,29 +239,30 @@ function stepBazooka(
       spreadOf(rt, s.moveFrac, 0) * rocketSteadiness(world, s, input.aim),
     );
   const team = teamOf(s) === 'enemy' ? 'enemy' : 'player';
-  launchRocket(world, s.id, s, angle, team, weapon, hasLightCannon(s.roleId));
+  const own = hasLightCannon(s.roleId) ? 'light' : undefined;
+  launchRocket(world, s.id, s, angle, team, weapon, own);
   s.nextFireTick =
     tick + Math.max(1, secondsToTicks(rt.cooldownSeconds * reloadScale(world.tuning, s.roleId)));
 }
 
 /** The aimed shell distance, clamped to the Mortar's band. */
-export function mortarDistance(world: World, input: SoldierInput, s?: SoldierState): number {
+export function mortarDistance(world: World, input: SoldierInput): number {
   const mt = world.tuning.mortar;
   const d = input.aimDistance ?? (mt.minRange + mt.maxRange) / 2;
-  const { min, max } = mortarBand(world.tuning, s);
+  const { min, max } = mortarBand(world.tuning);
   return Math.max(min, Math.min(max, d));
 }
 
 /** One live tick of a set-up Mortar: fire launches a shell (with a little scatter), then reloads. */
 function stepMortar(world: World, s: SoldierState, input: SoldierInput): void {
   const mt = world.tuning.mortar;
-  const aimDist = mortarDistance(world, input, s);
+  const aimDist = mortarDistance(world, input);
   s.windupAim = aimDist;
   const tick = world.state.tick;
   if (!input.fire || tick < s.nextFireTick) return;
   // Its pistol's trigger, still held as the tube goes up, isn't a shell at someone too near.
-  if (s.ai && (input.aimDistance ?? aimDist) < mortarBand(world.tuning, s).min) return;
-  const { spread, distanceSpread } = s.heavyGuns ? world.tuning.heavyGuns.mortar : mt;
+  if (s.ai && (input.aimDistance ?? aimDist) < mortarBand(world.tuning).min) return;
+  const { spread, distanceSpread } = mt;
   const angle = input.aim + (hash01(`${s.id}@${tick}:mortarA`) * 2 - 1) * spread;
   const distance = aimDist * (1 + (hash01(`${s.id}@${tick}:mortarD`) * 2 - 1) * distanceSpread);
   throwGrenade(world, s.id, s, angle, distance, 'mortar');

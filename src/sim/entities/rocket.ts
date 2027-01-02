@@ -28,6 +28,7 @@ import { circleOverlapsRect } from '../world/collision';
 import { blastCover } from '../world/cover';
 import { blastSoldiers } from '../combat/blast';
 import { blastBoats, damageBoat } from './boat';
+import { blastMountedGuns } from './mounted-gun';
 import { objectiveRadius } from './objective';
 import { laneInfo, vehicleRect } from './traffic';
 
@@ -40,6 +41,8 @@ export interface RocketEntity {
   kind?: 'shell';
   /** From a light cannon: `tuning.loadout.vehicles.lightCannon`. */
   light?: true;
+  /** From an anti-tank gun: `tuning.mountedGuns.at`. */
+  mounted?: true;
   x: number;
   y: number;
   angle: number;
@@ -59,7 +62,8 @@ export function launchRocket(
   angle: number,
   team: 'player' | 'enemy' = 'player',
   kind: 'rocket' | 'shell' = 'rocket',
-  light = false,
+  /** A shell's gun, if it isn't a tank's own cannon. */
+  gun?: 'light' | 'mounted',
 ): RocketEntity {
   const st = world.state;
   const r: RocketEntity = {
@@ -67,7 +71,7 @@ export function launchRocket(
     by,
     team,
     ...(kind === 'shell' ? { kind: 'shell' as const } : {}),
-    ...(light ? { light: true as const } : {}),
+    ...(gun ? { [gun]: true as const } : {}),
     x: from.x,
     y: from.y,
     angle,
@@ -134,6 +138,7 @@ export function stepRockets(world: World): void {
 
 /** Rocket or shell numbers. */
 function statsOf(world: World, r: RocketEntity) {
+  if (r.mounted) return world.tuning.mountedGuns.at;
   if (r.light) return world.tuning.loadout.vehicles.lightCannon;
   return r.kind === 'shell' ? world.tuning.shell : world.tuning.rocket;
 }
@@ -189,6 +194,7 @@ function explode(
       damageVehicle(world, i, rt.vehicleDamage, r.by);
     }
   });
+  blastMountedGuns(world, c, rt.blastRadius, rt.hazardDamage, r.by);
   (map.objectives ?? []).forEach((def, i) => {
     if (within(def.position, objectiveRadius(def, tuning))) {
       damageObjective(world, i, rt.hazardDamage, r.by, cause);

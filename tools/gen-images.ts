@@ -338,6 +338,46 @@ export const IMAGE_RECIPES: Record<PlaceholderImageKey, (r: Raster) => Raster> =
     r.paint(segment(48, 16, 30, 36, 1.5), '#111');
     return r.paint(segment(26, 50, 34, 34, 1.5), '#111');
   },
+  mounted_hmg: (r) => {
+    for (const [x, y] of [
+      [12, 14],
+      [12, 50],
+      [46, 32],
+    ] as const)
+      r.shape(segment(30, 32, x, y, 2), '#4a4f45', OUT, 2);
+    r.shape(box(47, 32, 14, 2.5, 1), '#2c2f34', OUT, 2);
+    r.shape(box(28, 32, 13, 5.5, 2), '#5b6152', OUT, 2.5);
+    return r.shape(box(27, 42, 6, 5, 1), '#6b6f3c', OUT, 2);
+  },
+  mounted_mortar: (r) => {
+    r.shape(circle(28, 32, 16), '#4a4f45', OUT, 2.5);
+    r.paint(ring(28, 32, 11, 1.5), '#373b33');
+    r.shape(segment(32, 32, 48, 20, 1.6), '#5b6152', OUT, 2);
+    r.shape(segment(32, 32, 48, 44, 1.6), '#5b6152', OUT, 2);
+    r.shape(segment(26, 32, 50, 32, 5.5), '#3a3f45', OUT, 2.5);
+    return r.paint(circle(51, 32, 3.4), '#0d0e10');
+  },
+  mounted_at: (r) => {
+    r.shape(segment(40, 96, 146, 96, 5), '#4a4f45', OUT, 2.5);
+    r.shape(segment(96, 44, 96, 148, 5), '#4a4f45', OUT, 2.5);
+    r.shape(circle(96, 96, 22), '#5b6152', OUT, 3);
+    r.shape(box(145, 96, 44, 4.5, 2), '#6a705f', OUT, 2.5);
+    r.shape(box(186, 96, 4, 7, 2), '#3a3f38', OUT, 2);
+    r.shape(box(78, 96, 28, 9, 3), '#6a705f', OUT, 2.5);
+    return r.shape(
+      polygon([
+        [112, 54],
+        [120, 62],
+        [120, 130],
+        [112, 138],
+        [108, 130],
+        [108, 62],
+      ]),
+      '#7b8270',
+      OUT,
+      2.5,
+    );
+  },
   mine: (r) => {
     r.shape(circle(16, 16, 10), '#3d4436', OUT, 2.5);
     r.paint(ring(16, 16, 6, 1.5), '#20251c');

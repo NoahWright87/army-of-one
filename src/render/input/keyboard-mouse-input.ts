@@ -3,12 +3,20 @@ import type { Vec2 } from '../../sim/core/vec';
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { WorldView } from '../../sim/view';
 import { aimAngle, moveFromKeys, PressLatch } from './input-math';
-import type { InputSource } from './input-source';
+import type { CameraHint, InputSource } from './input-source';
+import { lobBox, lobReticle } from './twin-aim';
+
+/** The eye button: a mounted 88's scope. */
+export interface ScopeToggle {
+  scopeLatch: PressLatch;
+  setScopeAvailable(on: boolean): void;
+  setScopeMode(on: boolean): void;
+}
 
 /**
  * Keyboard + mouse: WASD/arrows move, mouse aims, LMB/Space fire (hold for auto), E interact,
  * Shift sprint. Hold G (frag) or T (Molotov) to see where it lands, release to
- * throw, right-click to call it off.
+ * throw, right-click to call it off. On an 88, Z (or the eye button) looks through its scope.
  * Presses shorter than a tick are latched so they still register once.
  */
 export class KeyboardMouseInput implements InputSource {
@@ -28,7 +36,13 @@ export class KeyboardMouseInput implements InputSource {
     if (p.leftButtonDown()) this.fireLatch.press();
   };
 
-  constructor(private readonly scene: Phaser.Scene) {
+  private scoped = false;
+  private readonly toggleScope = () => this.eye?.scopeLatch.press();
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly eye?: ScopeToggle,
+  ) {
     const kb = scene.input.keyboard!;
     const K = Phaser.Input.Keyboard.KeyCodes;
     this.keys = kb.addKeys(
@@ -57,7 +71,7 @@ export class KeyboardMouseInput implements InputSource {
     ] as const) {
       key.on('down', () => {
         // Only what it carries, and once it's ready.
-        const lo = this.view?.soldiers.find((s) => s.role === 'live' && s.alive)?.loadout;
+        const lo = this.live()?.loadout;
         if (lo?.[gear] === 0 && !this.holding) this.holding = gear;
       });
       key.on('up', () => {
@@ -66,6 +80,7 @@ export class KeyboardMouseInput implements InputSource {
         this.release = gear;
       });
     }
+    kb.on('keydown-Z', this.toggleScope);
     scene.input.on('pointerdown', this.onPointerDown);
     scene.input.mouse?.disableContextMenu();
   }
@@ -74,11 +89,37 @@ export class KeyboardMouseInput implements InputSource {
     const pointer = this.scene.input.activePointer;
     const cam = this.scene.cameras.main;
     const p = cam.getWorldPoint(pointer.x, pointer.y);
-    return { x: p.x, y: p.y };
+    return lobReticle(this.live(), { x: p.x, y: p.y });
+  }
+
+  private live() {
+    return this.view?.soldiers.find((s) => s.role === 'live' && s.alive);
+  }
+
+  /** A mortar's view follows the cursor on screen, so the reticle stays right under it. */
+  cameraHint(): CameraHint | null {
+    const live = this.live();
+    const box = live && lobBox(live);
+    if (!box) return null;
+    const { x, y } = this.scene.input.activePointer;
+    const { width, height } = this.scene.cameras.main;
+    const at = { x: (2 * x) / width - 1, y: (2 * y) / height - 1 };
+    return { pan: { box, at, near: live.lob!.min } };
+  }
+
+  get scope(): boolean {
+    return this.scoped;
   }
 
   observe(view: WorldView): void {
     this.view = view;
+    if (!this.eye) return;
+    const has = this.live()?.mountedGun?.kind === 'at';
+    this.eye.setScopeAvailable(has);
+    const pressed = this.eye.scopeLatch.consume();
+    const on = has && this.scoped !== pressed;
+    if (on !== this.scoped) this.eye.setScopeMode(on);
+    this.scoped = on;
   }
 
   /** Aiming a throw is by hand, whatever auto-aim is set to. */
@@ -123,6 +164,8 @@ export class KeyboardMouseInput implements InputSource {
   }
 
   destroy(): void {
+    this.eye?.setScopeAvailable(false);
+    this.scene.input.keyboard?.off('keydown-Z', this.toggleScope);
     this.scene.input.off('pointerdown', this.onPointerDown);
     this.keys.e.removeAllListeners();
     for (const key of [this.keys.space, this.keys.g, this.keys.t]) key.removeAllListeners();

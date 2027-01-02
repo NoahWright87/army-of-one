@@ -573,6 +573,27 @@ export const IMAGE_ASSETS = {
   turret_base: battlefieldImage('turret_base'),
   turret_gun: battlefieldImage('turret_gun'),
   turret_wreck: battlefieldImage('turret_wreck'),
+  mounted_hmg: img(
+    'mounted_hmg',
+    64,
+    64,
+    'A heavy machine gun on a tripod that a soldier can man. Reddens as it heats up.',
+    `${TOPDOWN}. Tripod heavy machine gun, barrel facing +x, pivot at the centre, 64×64.`,
+  ),
+  mounted_mortar: img(
+    'mounted_mortar',
+    64,
+    64,
+    'A heavy mortar that a soldier can man.',
+    `${TOPDOWN}. Large mortar on a round base plate, tube leaning to +x, base at the centre, 64×64.`,
+  ),
+  mounted_at: img(
+    'mounted_at',
+    192,
+    192,
+    'An 88 mm gun that a soldier can man; its crew stands at the left edge.',
+    `${TOPDOWN}. 88 mm gun on a cross mount, wide shield, very long barrel facing +x, pivot at the centre, 192×192.`,
+  ),
   mine: img('mine', 32, 32, 'A landmine, idle.', `${TOPDOWN}. Small dark landmine, 32×32.`),
   mine_armed: img(
     'mine_armed',

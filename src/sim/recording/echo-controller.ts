@@ -38,6 +38,7 @@ import {
 } from '../combat/guns';
 import { startGearCooldown } from '../combat/weapons';
 import { roleDef } from '../../content/roles';
+import { fireMounted, getOff, mountOf, placedGun } from '../entities/mounted-gun';
 import { throwGrenade } from '../entities/grenade';
 import { buildSandbags } from '../entities/sandbags';
 import { launchRocket } from '../entities/rocket';
@@ -366,7 +367,7 @@ export class EchoController {
         s.y = target.y;
         s.facing = target.facing;
       }
-      // Over cover, as recorded: it isn't in his way.
+      // Over cover, or round a gun to its crew's place, as recorded: it isn't in his way.
       const climb = sched.actionsByTick.get(t)?.find((a) => a.kind === 'climb');
       const last = poseAt(sched, t - 1);
       if (climb && !goingOver(s) && distance(s, last) <= this.tuning.echo.snapDistance) {
@@ -375,7 +376,7 @@ export class EchoController {
       }
       const over = goingOver(s);
       if (over) replayClimb(s, this.tuning);
-      if (ladderStep || this.trySnap(s, target, over ? [] : solids)) {
+      if (ladderStep || this.trySnap(s, target, over || s.mount ? [] : solids)) {
         if (e.mode !== 'following') {
           e.mode = 'following';
           e.path = null;
@@ -555,7 +556,26 @@ export class EchoController {
         emit(world, { kind: 'emote', tick: t, by: s.id, emote: a.emote });
         continue;
       }
-      const d = Math.hypot(s.x - a.x, s.y - a.y);
+      // Letting go of a gun, if he ever got hold of it.
+      if (a.kind === 'interact' && a.on === false && placedGun(world, a.targetId)) {
+        if (s.mount !== undefined) getOff(world, s);
+        continue;
+      }
+      const shooting = a.kind === 'shot' || a.kind === 'throw';
+      const mount = shooting ? a.mount : undefined;
+      // A gun's shots start at the gun, not at him.
+      const from = mount === undefined ? a : (placedGun(world, mount)?.def.position ?? a);
+      const d = Math.hypot(s.x - from.x, s.y - from.y);
+      if (shooting && mount !== s.mount) {
+        // Somebody else has the gun, or it's a wreck: he stands there with nothing to fire.
+        emit(world, { kind: 'echoDivergence', tick: t, id: s.id, action: a.kind, distance: d });
+        continue;
+      }
+      if (shooting && mount !== undefined) {
+        const far = a.kind === 'throw' ? a.distance : 0;
+        fireMounted(world, s, mountOf(world, s)!, a.angle, far);
+        continue;
+      }
       if (d > tol) {
         emit(world, { kind: 'echoDivergence', tick: t, id: s.id, action: a.kind, distance: d });
         continue;
@@ -564,7 +584,8 @@ export class EchoController {
       if (a.kind === 'shot' && s.drive) s.drive.turret = a.angle;
       if (a.kind === 'shot' && (a.gun === 'rocket' || a.gun === 'shell')) {
         // The same rocket launch; or tank shell.
-        launchRocket(world, s.id, s, a.angle, 'player', a.gun, hasLightCannon(s.roleId));
+        const own = hasLightCannon(s.roleId) ? 'light' : undefined;
+        launchRocket(world, s.id, s, a.angle, 'player', a.gun, own);
         const cd = launcherStats(this.tuning, a.gun, s.roleId);
         s.nextFireTick =
           t + Math.max(1, secondsToTicks(cd.cooldownSeconds * reloadScale(this.tuning, s.roleId)));

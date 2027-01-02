@@ -18,6 +18,11 @@ an exception for one unit.
 **A new weapon** needs a row in `armor.pierce` and `loadout.weaponSpeed`, and the weapon lab's
 `OTHER_WEAPONS` if it isn't a gun.
 
+**A mounted gun belongs to nobody** (`src/sim/entities/mounted-gun.ts`, `mountedGuns` on the map). Whoever mans
+it (`SoldierState.mount`) has the gun's reach, arc and aim, not their own: ask `mountedRange` and `seatOf`.
+A mortar's reticle is where its shell lands, and can't go where none can (`lobReticle`). An echo whose gun is taken or wrecked stands there and skips those shots. Enemies nearby run to an empty one
+(`src/sim/ai/gun-crew.ts`).
+
 **Height is one question to ask, not rects to check.** `src/sim/world/elevation.ts` knows how high a place
 is (painted heights, hills, towers); `terrainClear` says whether land hides two people from each other.
 Sight, bullets, blasts and auto-aim all ask it. A painted step down or up of one is climbed (not in heavy

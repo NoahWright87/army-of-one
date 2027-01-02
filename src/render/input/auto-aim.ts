@@ -23,7 +23,7 @@ import { concealmentAimError, sideVisibility, viewScouts } from '../../sim/world
 import { roleDef } from '../../content/roles';
 import { hash01 } from '../../sim/core/hash';
 import { damageShare, WORTH_SHOOTING } from '../../sim/combat/armor';
-import { leadPoint, type Vec2 } from '../../sim/core/vec';
+import { leadPoint, wrapAngle, type Vec2 } from '../../sim/core/vec';
 export { leadPoint };
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { SoldierView, WorldView } from '../../sim/view';
@@ -33,6 +33,13 @@ import { rayRect } from '../../sim/world/collision';
 import type { MapDef, Rect } from '../../sim/world/map';
 import { fireScape } from '../../sim/world/fire-view';
 import type { InputSource } from './input-source';
+
+/** A mounted gun is on its target within this (radians). */
+const MOUNTED_ON_TARGET = 0.04; // TUNE
+
+/** A mounted gun shoots, and sees, from where it stands, not from its crew's place behind it. */
+export const atGun = (s: SoldierView): SoldierView =>
+  s.mountedGun ? { ...s, x: s.mountedGun.x, y: s.mountedGun.y } : s;
 
 export interface AimTarget {
   id: string;
@@ -307,9 +314,12 @@ export class AutoAimInput implements InputSource {
     }
     const tuning = this.opts.tuning;
     const mortar = me.loadout?.weapon === 'mortar';
-    const range = mortar
-      ? tuning.mortar.maxRange
-      : (me.maxDamageRange ?? autoAimRange(tuning, me.roleId, me.gun));
+    const mounted = me.mountedGun;
+    const range = mounted
+      ? mounted.max
+      : mortar
+        ? tuning.mortar.maxRange
+        : (me.maxDamageRange ?? autoAimRange(tuning, me.roleId, me.gun));
     const rockets = me.gun === 'rocket' || me.gun === 'shell';
     const kind = mortar
       ? 'mortar'
@@ -328,22 +338,29 @@ export class AutoAimInput implements InputSource {
     this.target = pickTarget(
       view,
       this.opts.map,
-      me,
+      atGun(me),
       range,
       this.opts.prefer?.() ?? this.target?.id ?? null,
       rockets,
       (r) => damageShare(tuning, kind, r),
-      mortar
-        ? (target) => Math.hypot(target.x - me.x, target.y - me.y) >= tuning.mortar.minRange
-        : vehicleOf(me.roleId) === 'sidecar'
-          ? (target) =>
-              aimWithinVehicleArc(
-                tuning,
-                me.roleId,
-                me.facing,
-                Math.atan2(target.y - me.y, target.x - me.x),
-              )
-          : undefined,
+      mounted
+        ? (target) =>
+            Math.hypot(target.x - mounted.x, target.y - mounted.y) >= mounted.min &&
+            (!me.arc ||
+              Math.abs(
+                wrapAngle(Math.atan2(target.y - mounted.y, target.x - mounted.x) - me.arc.center),
+              ) <= me.arc.half)
+        : mortar
+          ? (target) => Math.hypot(target.x - me.x, target.y - me.y) >= tuning.mortar.minRange
+          : vehicleOf(me.roleId) === 'sidecar'
+            ? (target) =>
+                aimWithinVehicleArc(
+                  tuning,
+                  me.roleId,
+                  me.facing,
+                  Math.atan2(target.y - me.y, target.x - me.x),
+                )
+            : undefined,
       retained,
       this.opts.inSight,
     );
@@ -363,7 +380,7 @@ export class AutoAimInput implements InputSource {
       me.gun === 'rocket'
         ? tuning.rocket.speed
         : me.gun === 'shell'
-          ? shellStats(tuning, me.roleId).speed
+          ? (mounted ? tuning.mountedGuns.at : shellStats(tuning, me.roleId)).speed
           : 0;
     // Bullets fly too: lead a moving soldier by `aimAssist.leadShare`.
     const bullet =
@@ -407,19 +424,31 @@ export class AutoAimInput implements InputSource {
     const aim = Math.atan2(aimAt.y - me.y, aimAt.x - me.x) + err + concealmentError;
     const aimDistance = Math.hypot(aimAt.x - me.x, aimAt.y - me.y);
     let fire = wantsFire;
+    // A mounted gun takes its time to come round: no shot before it points there.
+    if (
+      mounted &&
+      byItself &&
+      Math.abs(wrapAngle(Math.atan2(aimAt.y - mounted.y, aimAt.x - mounted.x) - me.facing)) >
+        MOUNTED_ON_TARGET
+    )
+      fire = false;
     // Never set off an explosive on our own soldiers (or ourselves).
     const weapon = roleDef(me.roleId).weapon;
-    const blast = mortar
-      ? tuning.mortar.blastRadius
-      : weapon === 'rocket'
-        ? tuning.rocket.blastRadius
-        : weapon === 'shell'
-          ? shellStats(tuning, me.roleId).blastRadius
-          : weapon === 'grenade'
-            ? tuning.grenade.blastRadius * 1.5
-            : weapon === 'molotov'
-              ? tuning.molotov.globTo
-              : 0;
+    const blast = mounted
+      ? mounted.kind === 'hmg'
+        ? 0
+        : (mounted.kind === 'at' ? tuning.mountedGuns.at : tuning.mortar).blastRadius
+      : mortar
+        ? tuning.mortar.blastRadius
+        : weapon === 'rocket'
+          ? tuning.rocket.blastRadius
+          : weapon === 'shell'
+            ? shellStats(tuning, me.roleId).blastRadius
+            : weapon === 'grenade'
+              ? tuning.grenade.blastRadius * 1.5
+              : weapon === 'molotov'
+                ? tuning.molotov.globTo
+                : 0;
     if (fire && blast > 0 && friendlyInBlast(view, aimAt, blast + tuning.soldier.hitboxRadius)) {
       fire = false;
     }

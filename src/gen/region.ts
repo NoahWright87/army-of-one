@@ -312,7 +312,7 @@ export function worldLevelMap(
     ...content.water,
     ...content.cover.map((c) => c.rect),
     ...content.gates.map((g) => g.rect),
-    ...content.turrets.map(({ position: t }) => ({
+    ...[...content.turrets, ...content.mountedGuns].map(({ position: t }) => ({
       x: t.x - cs / 2,
       y: t.y - cs / 2,
       w: cs,
@@ -588,6 +588,7 @@ export function worldLevelMap(
     gates: content.gates,
     levers: content.levers,
     turrets: content.turrets,
+    ...(content.mountedGuns.length ? { mountedGuns: content.mountedGuns } : {}),
     mines: content.mines,
     spawnPoints: content.spawnPoints,
     capturePoints: content.capturePoints,

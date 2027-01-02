@@ -32,6 +32,8 @@ export const TWIN = {
   },
   /** A resting stick keeps at least this far (px) from the screen's edges. */
   stickEdgePx: 34, // TUNE
+  /** A mounted gun's scope opens this far out (share of its range) with nobody to aim at. */
+  scopeStartShare: 0.4, // TUNE
   /** Aim stick fully out looks this share of the look reach (the camera follows). */
   aimReachShare: 1, // TUNE
   /** Dragging a throw button this far (px) reaches the full range: a thumb's length. */
@@ -67,6 +69,9 @@ export const TWIN = {
 export const SCOPE_RADIUS: Partial<Record<BaseRoleId, number>> = {
   sniper: meters(3), // TUNE
 };
+
+/** The same for a mounted 88's scope. */
+export const MOUNTED_SCOPE_RADIUS = meters(4); // TUNE
 
 /** (#79) Roles with a scope (precision) toggle: it settles them (prone / set up) and aims by drag. */
 export const PRECISION_ROLES: readonly BaseRoleId[] = ['sniper', 'mortar'];

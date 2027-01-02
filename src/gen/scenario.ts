@@ -150,6 +150,7 @@ export function scenarioContent(block: BlockDef, id: string, nameKey = 'scenario
     ...extraContent(acc),
     ...some('levers', acc.levers),
     ...some('turrets', acc.turrets),
+    ...some('mountedGuns', acc.mountedGuns),
     ...some('mines', acc.mines),
     ...some('squads', acc.squads),
     ...some('capturePoints', acc.capturePoints),

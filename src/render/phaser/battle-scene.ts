@@ -5,15 +5,16 @@ import { hashState } from '../../sim/core/hash';
 import { TICKS_PER_SECOND } from '../../sim/core/time';
 import { IDLE_INPUT, type SoldierInput } from '../../sim/entities/soldier';
 import { getView, step, type World } from '../../sim/sim';
-import type { WorldView } from '../../sim/view';
+import type { SoldierView, WorldView } from '../../sim/view';
 import { isGroundEvent } from '../../sim/events';
 import { entityCounts, ema } from '../../ui/hud/debug-model';
 import { buildHudModel, hpFraction } from '../../ui/hud/hud-model';
 import { nearestInReach } from '../../ui/hud/interact-hint';
+import { str } from '../../content/strings';
 import { identityVars } from '../../content/soldier-names';
 import { identityOf } from '../worldtext/world-speech';
 import { capLookAhead, lookAheadOffset, lookView, phoneFitZoom } from '../camera-look-ahead';
-import { CAMERA, classLook } from '../../content/camera';
+import { CAMERA, classLook, MORTAR_VIEW, MOUNTED_LOOK, MOUNTED_SCOPE } from '../../content/camera';
 import { gunStats, isGun } from '../../content/gun-stats';
 import { baseRole, roleDef } from '../../content/roles';
 import type { Cue } from '../event-cues';
@@ -24,7 +25,7 @@ import { SoundBank } from './sound-bank';
 import { LoadoutControls } from '../input/loadout-controls';
 import { heightShare, withHeight } from '../../sim/world/elevation';
 import { scopeCone, scopeDimQuads } from '../input/twin-aim';
-import { SCOPE_LOOK, SCOPE_RADIUS } from '../../content/touch';
+import { MOUNTED_SCOPE_RADIUS, SCOPE_LOOK, SCOPE_RADIUS } from '../../content/touch';
 import { tapeMoments } from '../fog/fog-model';
 import { ForecastLayer } from './forecast-layer';
 import { WorldRenderer, type RenderFrame } from './world-renderer';
@@ -508,7 +509,25 @@ export class BattleScene extends Phaser.Scene {
       );
       // (#79) Dragging a throw: centre on the soldier and zoom out to show the throw's range.
       const hint = counting ? null : (this.source.cameraHint?.() ?? null);
-      if (hint) {
+      const far = hint?.pan ?? hint?.centre;
+      if (far) {
+        this.zoomGoal =
+          this.baseZoom *
+          Math.max(
+            MORTAR_VIEW.minZoom,
+            Math.min(1, cam.height / 2 / (far.near * MORTAR_VIEW.near * this.baseZoom)),
+          );
+      }
+      if (hint?.pan) {
+        const { box, at } = hint.pan;
+        const over = (size: number, view: number) => Math.max(0, (size - view / this.zoomGoal) / 2);
+        goal = {
+          x: box.x + box.w / 2 + at.x * over(box.w, cam.width),
+          y: box.y + box.h / 2 + at.y * over(box.h, cam.height),
+        };
+      } else if (hint?.centre) {
+        goal = hint.centre.on;
+      } else if (hint?.fitRange) {
         goal = { x: target.x, y: target.y };
         this.zoomGoal = Math.min(
           this.zoomGoal,
@@ -516,7 +535,7 @@ export class BattleScene extends Phaser.Scene {
           cam.height / (2 * hint.fitRange),
         );
       }
-      goal = this.aboveBottomRow(goal, target);
+      if (!far) goal = this.aboveBottomRow(goal, target);
       this.cam = smoothFollow(this.cam, goal, display.cameraSmoothing, deltaMs);
     } else {
       this.zoomGoal = this.baseZoom;
@@ -527,9 +546,13 @@ export class BattleScene extends Phaser.Scene {
       this.zoomNow <= 0 ? this.zoomGoal : this.zoomNow + (this.zoomGoal - this.zoomNow) * ease;
     if (Math.abs(cam.zoom - this.zoomNow) > 1e-4) cam.setZoom(this.zoomNow);
     // At the map's bottom edge there's room below for the bottom row of buttons.
-    // Aiming a throw, it looks past every edge, so all of the range is on screen.
+    // Aiming a throw, it looks past every edge, so all of the range is on screen; so does a view
+    // centred on a mortar's reticle.
     const { width, height } = this.world.map;
-    const throwing = target ? (this.source.cameraHint?.()?.fitRange ?? 0) : 0;
+    const hinted = target ? this.source.cameraHint?.() : null;
+    const throwing = hinted?.centre
+      ? Math.max(cam.width, cam.height) / 2 / this.zoomGoal
+      : (hinted?.fitRange ?? 0);
     this.edgePad += (throwing - this.edgePad) * ease;
     const pad = this.edgePad;
     const below = Math.max(pad, this.bottomRow() / this.zoomNow);
@@ -545,11 +568,18 @@ export class BattleScene extends Phaser.Scene {
       const at = this.liveOnScreen();
       if (at) this.services.chat.follow(at);
     }
-    const near =
-      inControl && !driver?.drivenInput
+    const free = inControl && !driver?.drivenInput;
+    const gun = free ? me.gunInReach : undefined;
+    const lever =
+      free && !me.mountedGun
         ? nearestInReach(me, this.view.levers, this.world.tuning.interact.reach)
         : null;
-    this.services.interactHint?.update(near && this.worldToScreen(near.x, near.y));
+    const away = (p: { x: number; y: number }) => Math.hypot(p.x - me!.x, p.y - me!.y);
+    const near = gun && lever && away(lever) < away(gun) ? lever : (gun ?? lever);
+    this.services.interactHint?.update(
+      near && this.worldToScreen(near.x, near.y),
+      near && near === gun ? str(gun.on ? 'prompt.manGun' : 'prompt.leaveGun') : undefined,
+    );
     const r0 = performance.now();
     const pilot = driver?.drivenInput;
     const pointer = pilot ? (driver?.drivenPointer ?? null) : this.source.pointerWorld();
@@ -804,7 +834,9 @@ export class BattleScene extends Phaser.Scene {
   private aboveBottomRow(goal: Vec2, me: Vec2): Vec2 {
     const live = this.view.soldiers.find((s) => s.id === this.liveId);
     // A scope may leave the shooter behind.
-    if (live?.steady && live.roleId && !classLook(live.roleId).keepInView) return goal;
+    if (live && this.gunScope(live)) return goal;
+    if (live?.steady && !live.mountedGun && live.roleId && !classLook(live.roleId).keepInView)
+      return goal;
     const below = (this.cameras.main.height / 2 - this.bottomRow()) / (this.zoomGoal || 1);
     return { x: goal.x, y: Math.max(goal.y, me.y - below) };
   }
@@ -943,8 +975,14 @@ export class BattleScene extends Phaser.Scene {
    */
   private drawScope(pointer: { x: number; y: number } | null): void {
     const live = this.view.soldiers.find((s) => s.id === this.liveId);
-    const radius = live?.roleId ? SCOPE_RADIUS[baseRole(live.roleId)] : undefined;
-    const me = this.worldRenderer.soldierRenderPos(this.liveId, 1);
+    const radius = live?.mountedGun
+      ? this.gunScope(live)
+        ? MOUNTED_SCOPE_RADIUS
+        : undefined
+      : live?.roleId
+        ? SCOPE_RADIUS[baseRole(live.roleId)]
+        : undefined;
+    const me = live?.mountedGun ?? this.worldRenderer.soldierRenderPos(this.liveId, 1);
     // Touch scope mode, or (any controls) the Sniper's rifle up and settled.
     const rifleUp = live?.gun === 'sniper' && !!live.steady;
     const on = (!!this.source.scope || rifleUp) && !!radius && !!pointer && !!me && !!live?.alive;
@@ -999,6 +1037,11 @@ export class BattleScene extends Phaser.Scene {
     for (const q of quads) m.fillPoints(q, true);
   }
 
+  /** Looking through a mounted 88's scope. */
+  private gunScope(live: SoldierView): boolean {
+    return live.mountedGun?.kind === 'at' && !!this.source.scope;
+  }
+
   private lookAhead(
     pos: { x: number; y: number },
     aim: number,
@@ -1016,7 +1059,9 @@ export class BattleScene extends Phaser.Scene {
     if (display.cameraLookAhead === 'aim' && live) {
       const t = this.world.tuning as unknown as Record<string, { range?: number } | undefined>;
       const weapon = roleDef(live.roleId).weapon;
+      const mounted = live.mountedGun;
       const range =
+        mounted?.max ??
         (isGun(live.gun)
           ? gunStats(this.world.tuning, live.gun, live.roleId).range
           : live.gun
@@ -1029,10 +1074,13 @@ export class BattleScene extends Phaser.Scene {
       const { elevation } = this.world.tuning;
       const up = heightShare(this.world.map, elevation, live);
       const v = lookView({
-        range: range * withHeight(up, elevation.range),
+        range: mounted ? range : range * withHeight(up, elevation.range),
         // A Sniper's pistol has no scope: no zoom.
-        look:
-          live.gun === 'pistol'
+        look: mounted
+          ? this.gunScope(live)
+            ? MOUNTED_SCOPE
+            : MOUNTED_LOOK
+          : live.gun === 'pistol'
             ? { ...classLook(live.roleId), maxZoom: 1 }
             : classLook(live.roleId),
         still: move.x === 0 && move.y === 0,

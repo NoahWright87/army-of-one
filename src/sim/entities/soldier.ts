@@ -178,8 +178,8 @@ export interface SoldierState {
   gone?: true;
   /** On a gunboat: it goes where the boat goes, alive or dead. */
   deck?: DeckSpot;
-  /** Its machine gun or mortar is the heavy, fixed kind. */
-  heavyGuns?: true;
+  /** The mounted gun it mans, or is walking up to (`mounted-gun.ts`). */
+  mount?: string;
   /** Its squad's own `skill.enemyHpScale`, if it has one (see `fullHp`). */
   squadHp?: number;
   /** Last tick this soldier took damage (regeneration waits after it). */

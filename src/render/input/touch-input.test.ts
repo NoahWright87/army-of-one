@@ -71,6 +71,7 @@ describe('walking while braced on touch', () => {
       scopeLatch: { consume: () => false },
       aimTapLatch: { consume: () => false },
       setAimFiring: () => {},
+      setFireHome: () => {},
       setThrowables: () => {},
       setThrowCooldown: () => {},
       setScopeAvailable: () => {},

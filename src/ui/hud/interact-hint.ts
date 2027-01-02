@@ -38,11 +38,12 @@ export function nearestInReach<T extends Vec2 & { id: string }>(
 export class InteractHint {
   onUse: () => void = () => {};
   private readonly root = el('button', 'aoo-interact');
+  private readonly text = el('span', '', str('prompt.interact'));
 
   constructor(parent: HTMLElement) {
     injectStyle('aoo-interact-css', CSS);
     this.root.type = 'button';
-    this.root.append(el('span', 'key', 'E'), el('span', '', str('prompt.interact')));
+    this.root.append(el('span', 'key', 'E'), this.text);
     this.root.hidden = true;
     this.root.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -52,10 +53,11 @@ export class InteractHint {
     parent.append(this.root);
   }
 
-  /** `at`: the switch on screen (px), or null when there's nothing to use. */
-  update(at: Vec2 | null): void {
+  /** `at`: the switch on screen (px), or null when there's nothing to use; `say`: what it does. */
+  update(at: Vec2 | null, say = str('prompt.interact')): void {
     this.root.hidden = !at;
     if (!at) return;
+    if (this.text.textContent !== say) this.text.textContent = say;
     // Kept on screen: a switch at the edge can still be used.
     const x = Math.min(Math.max(at.x, 44), window.innerWidth - 44);
     const y = Math.max(at.y - 24, 56);

@@ -9,7 +9,7 @@ import type { FlareView } from './world/flare';
 import type { VariantId } from '../content/loadouts';
 import type { Tick } from './core/time';
 import type { BridgeState, SimEvent } from './events';
-import type { CaptureStage, Rect } from './world/map';
+import type { CaptureStage, MountedGunKind, Rect } from './world/map';
 import type { CoverArc } from './world/cover';
 import type { SightSettings, SmokeView } from './world/concealment';
 import type { FireView } from './world/fire-view';
@@ -161,6 +161,12 @@ export interface SoldierView {
   braceAim?: number;
   /** Live soldier: the stance and weapon icons. */
   loadout?: LoadoutView;
+  /** On a mounted gun: which, where it stands, and how near and far it reaches. */
+  mountedGun?: { id: string; kind: MountedGunKind; x: number; y: number; min: number; max: number };
+  /** Live soldier with a mortar up: where it stands, and how near and far its shells land. */
+  lob?: { x: number; y: number; min: number; max: number };
+  /** Live soldier: a gun to take (`on`) or let go of, and where to say so. */
+  gunInReach?: { x: number; y: number; on: boolean };
   /** Live soldier with a set-up gun: the arc it covers (centre, half width). */
   arc?: { center: number; half: number };
 }
@@ -208,6 +214,21 @@ export interface TurretView {
   windup?: number;
   /** The soldier it is tracking / winding up on, if any. */
   targetId?: string;
+}
+
+/** A gun anyone can man. */
+export interface MountedGunView {
+  id: string;
+  gun: MountedGunKind;
+  x: number;
+  y: number;
+  aim: number;
+  wrecked: boolean;
+  /** Somebody mans it. */
+  manned: boolean;
+  /** 0 cold to 1 red hot; `hot`: it has to cool down first. */
+  heat: number;
+  hot: boolean;
 }
 
 export type MineState = 'idle' | 'armed' | 'detonated';
@@ -342,6 +363,8 @@ export interface WorldView {
   /** Same sight settings used by the simulation, for views without access to tuning. */
   sight?: SightSettings;
   turrets: TurretView[];
+  /** Absent on a map without any. */
+  mountedGuns?: MountedGunView[];
   mines: MineView[];
   vehicles: VehicleView[];
   gates: GateView[];

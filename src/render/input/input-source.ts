@@ -1,4 +1,5 @@
 import type { Vec2 } from '../../sim/core/vec';
+import type { Rect } from '../../sim/world/map';
 import type { SoldierInput } from '../../sim/entities/soldier';
 import type { WorldView } from '../../sim/view';
 
@@ -32,7 +33,14 @@ export interface InputSource {
   aimTarget?(): Vec2 | null;
 }
 
-/** (#79) Centre on the soldier and zoom out to fit this many world units each way. */
 export interface CameraHint {
-  fitRange: number;
+  /** (#79) Centre on the soldier and zoom out to fit this many world units each way. */
+  fitRange?: number;
+  /**
+   * Pan over `box` by where the cursor is on screen (`at`, -1..1 each way), zoomed out to see
+   * `near` around its edges. Not by what it points at: that moves with the camera.
+   */
+  pan?: { box: Rect; at: Vec2; near: number };
+  /** Centre on this, zoomed out the same way. */
+  centre?: { on: Vec2; near: number };
 }
