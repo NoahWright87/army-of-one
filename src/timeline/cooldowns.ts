@@ -1,5 +1,5 @@
 import { cooldownOf } from '../content/cooldowns';
-import { rosterKey } from '../content/loadouts';
+import { rosterKey, veteranOf } from '../content/loadouts';
 import type { Tuning } from '../content/tuning';
 import type {
   CaptureTruth,
@@ -40,6 +40,8 @@ export function cooldownLeft(
   roleId: RoleId,
   taken: MissionState['takenAfter'],
 ): number {
+  // A veteran is always ready, once: whoever asks knows who has been sent already.
+  if (veteranOf(roleId)) return 0;
   const key = rosterKey(roleId);
   // A mission without infantry has nobody to fill in with: you'd be stuck.
   if (map.roles && !map.roles.some((r) => rosterKey(r) === 'infantry')) return 0;

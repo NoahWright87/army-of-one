@@ -537,6 +537,48 @@ export function kitId(l: Loadout): KitId {
   return `kit:${l.classId}/${l.weapon}/${l.sidearm ?? '-'}/${l.armor}/${gear.join('+') || '-'}`;
 }
 
+// ---------- Veterans ----------
+
+/** Who a veteran is: written behind their loadout, so that recordings and replays have it too. */
+export interface VeteranTag {
+  /** 1: no better than a recruit. */
+  level: number;
+  /** Where in `RANK_IDS` and `SURNAMES` (`soldier-names.ts`). */
+  rank: number;
+  name: number;
+  /** Their number in the campaign's roster. */
+  serial: number;
+}
+
+const TAG = /^(\d{1,2})\.(\d)\.(\d{1,3})\.(\d{1,6})$/;
+const tags = new Map<string, VeteranTag | null>();
+
+/** A veteran's role id: `kit:…@3.2.17.42`. */
+export function veteranId(kit: KitId, v: VeteranTag): KitId {
+  return `${recruitId(kit)}@${v.level}.${v.rank}.${v.name}.${v.serial}` as KitId;
+}
+
+/** The veteran behind a role id; null for a recruit. */
+export function veteranOf(id: RoleId | undefined): VeteranTag | null {
+  if (!id?.startsWith('kit:')) return null;
+  const hit = tags.get(id);
+  if (hit !== undefined) return hit;
+  const at = id.indexOf('@');
+  const m = at < 0 ? null : TAG.exec(id.slice(at + 1));
+  const out = m
+    ? { level: Number(m[1]), rank: Number(m[2]), name: Number(m[3]), serial: Number(m[4]) }
+    : null;
+  if (tags.size >= CACHE_LIMIT) tags.clear();
+  tags.set(id, out);
+  return out;
+}
+
+/** The same class and gear without the veteran. */
+export function recruitId<T extends RoleId>(id: T): T {
+  const at = id.indexOf('@');
+  return at < 0 ? id : (id.slice(0, at) as T);
+}
+
 const parsed = new Map<string, Loadout | null>();
 /** Ids come from saves and from other players: don't let junk fill the cache. */
 const CACHE_LIMIT = 2000;
@@ -550,8 +592,13 @@ export function parseKit(id: unknown): Loadout | null {
   if (typeof id !== 'string' || !id.startsWith('kit:') || id.length > 200) return null;
   const hit = parsed.get(id);
   if (hit !== undefined) return hit;
-  const [classId, weapon, sidearm, armor, gear, ...rest] = id.slice(4).split('/');
   let out: Loadout | null = null;
+  if (id.includes('@')) {
+    out = veteranOf(id as KitId) ? parseKit(recruitId(id as KitId)) : null;
+    parsed.set(id, out);
+    return out;
+  }
+  const [classId, weapon, sidearm, armor, gear, ...rest] = id.slice(4).split('/');
   if (rest.length === 0 && classId && weapon && sidearm && armor && gear) {
     const l = {
       classId,
@@ -658,7 +705,10 @@ const RIGS: ReadonlyMap<string, Rig> = new Map(
 
 /** Reads a vehicle loadout's id; null for anything else, a plain vehicle included. */
 export function parseRig(id: unknown): Rig | null {
-  return typeof id === 'string' ? (RIGS.get(id) ?? null) : null;
+  if (typeof id !== 'string') return null;
+  const rig = RIGS.get(id);
+  if (rig || !id.includes('@')) return rig ?? null;
+  return veteranOf(id as KitId) ? (RIGS.get(recruitId(id as KitId)) ?? null) : null;
 }
 
 /** The vehicle a role drives, whatever its loadout; null: on foot. */

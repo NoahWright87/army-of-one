@@ -7,6 +7,11 @@ vehicles `kit:tank/lightCannon/light`. So never write `roleId === 'tank'`: use `
 `hasGear`, `roleDef` (`src/content/roles.ts`), `vehicleOf` and `driveOf`. Enemies, the arena and
 autoplay still use the plain roles, so your bug won't show there.
 
+**A veteran is a role id with a tag:** `kit:tank/cannon/heavy@3.2.17.42` (level, rank, name, number), so recordings
+and replays carry their boosts. Never compare role ids or look for one in `map.roles` without `recruitId` or
+`rosterKey`. Boosts go through `veteranBoost`, never on damage. Who joins and what they earn:
+`src/timeline/veterans.ts`.
+
 **Guns have variants.** An LMG is still `mg` to the sim. Get its numbers from
 `gunStats(tuning, gun, roleId)` or `shellStats`, never from `tuning.mg` directly.
 

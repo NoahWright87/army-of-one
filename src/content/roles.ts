@@ -701,9 +701,14 @@ export function isRoleId(v: unknown): v is RoleId {
   return ROLES.some((r) => r.id === v) || parseKit(v) !== null || parseRig(v) !== null;
 }
 
-/** A role someone may deploy as: a built-in one, or a kit the current rules allow. */
+const isVeteran = (v: unknown) => typeof v === 'string' && v.includes('@');
+
+/**
+ * A role a friend may deploy as: a built-in one, or a kit the current rules allow. Not a veteran:
+ * they'd say themselves how good theirs is.
+ */
 export function isDeployable(v: unknown): v is RoleId {
-  return ROLES.some((r) => r.id === v) || isLegalKit(v) || parseRig(v) !== null;
+  return ROLES.some((r) => r.id === v) || isLegalKit(v) || (parseRig(v) !== null && !isVeteran(v));
 }
 
 /** The built-in role behind an id: itself, or the one a kit's weapon works like. */

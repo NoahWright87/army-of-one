@@ -18,7 +18,7 @@ import {
 import { roofAt, snowDepth } from '../world/atmosphere';
 import type { EmoteId, RoleId, StanceId } from '../../contracts/mission';
 import { baseRole, roleDef } from '../../content/roles';
-import { parseKit, parseRig, vehicleOf } from '../../content/loadouts';
+import { parseKit, parseRig, vehicleOf, veteranOf } from '../../content/loadouts';
 import type { AiState } from '../ai/brain';
 import { moveInConcealment, type TrenchClimb } from '../world/cover-movement';
 
@@ -329,7 +329,8 @@ export function driveOf(tuning: Tuning, roleId: RoleId | undefined): VehicleDriv
   const d = tuning.drive[v];
   // A lighter or heavier body.
   const rig = parseRig(roleId);
-  const k = rig ? tuning.loadout.vehicles.bodies[v][rig.body].speed : 1;
+  const body = rig ? tuning.loadout.vehicles.bodies[v][rig.body].speed : 1;
+  const k = body * veteranBoost(tuning, roleId, 'speed');
   return k === 1
     ? d
     : { ...d, maxSpeed: d.maxSpeed * k, reverseSpeed: d.reverseSpeed * k, accel: d.accel * k };
@@ -345,6 +346,16 @@ export function hitRadiusOf(tuning: Tuning, s: Pick<SoldierState, 'roleId'>): nu
   return driveOf(tuning, s.roleId)?.bodyRadius ?? tuning.soldier.hitboxRadius;
 }
 
+/** What a veteran's level adds to one of their stats, as ×; 1 for a recruit. */
+export function veteranBoost(
+  t: Tuning,
+  roleId: RoleId | undefined,
+  stat: keyof Tuning['veterans']['boost'],
+): number {
+  const v = veteranOf(roleId);
+  return v ? 1 + t.veterans.boost[stat] * (v.level - 1) : 1;
+}
+
 /**
  * Max HP by role (the Shotgunner is tougher). Enemies ×
  * `ai.enemyHpScale`: many weaker enemies.
@@ -355,7 +366,9 @@ export function soldierMaxHp(
   team?: SoldierTeam,
 ): number {
   const scale = team === 'enemy' ? tuning.ai.enemyHpScale : 1;
-  return Math.round(tuning.soldier.maxHp * roleStat(tuning, roleId).hp * scale);
+  return Math.round(
+    tuning.soldier.maxHp * roleStat(tuning, roleId).hp * scale * veteranBoost(tuning, roleId, 'hp'),
+  );
 }
 
 /**
@@ -373,7 +386,9 @@ export function fullHp(
 
 /** Walking speed by role (the Bazooka is slower). */
 export function soldierSpeed(tuning: Tuning, roleId: RoleId | undefined): number {
-  return tuning.soldier.speed * roleStat(tuning, roleId).speed;
+  return (
+    tuning.soldier.speed * roleStat(tuning, roleId).speed * veteranBoost(tuning, roleId, 'speed')
+  );
 }
 
 /** A role's HP and speed multipliers; a kit's come from its pieces. */
@@ -394,12 +409,12 @@ function roleStat(t: Tuning, roleId: RoleId | undefined): { hp: number; speed: n
 
 /** How far this soldier sees, × the usual range: its role's eyes, or its binoculars. */
 export function sightShare(t: Tuning, roleId: RoleId | undefined): number {
-  const own = roleDef(roleId).ai.sight ?? 1;
+  const own = (roleDef(roleId).ai.sight ?? 1) * veteranBoost(t, roleId, 'sight');
   const kit = parseKit(roleId);
   if (!kit) return own;
   // And its class's: Recon sees further, whatever it carries.
   const eyes = kit.gear.includes('binoculars')
-    ? Math.max(own, t.loadout.gear.binoculars.sight)
+    ? Math.max(own, t.loadout.gear.binoculars.sight * veteranBoost(t, roleId, 'sight'))
     : own;
   return eyes * t.loadout.classes[kit.classId].sight;
 }

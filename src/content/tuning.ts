@@ -1630,6 +1630,19 @@ export interface Tuning {
     vehicleWeapon: Partial<Record<VehicleWeaponId, number>>;
     body: Partial<Record<BodyId, number>>;
   };
+  /** Soldiers who lived through a won battle of a campaign (`src/timeline/veterans.ts`). */
+  veterans: {
+    /** Experience per point of damage done to enemies. */
+    perDamage: number;
+    /** …and per point enemies dealt them, what their armor stopped included. */
+    perDamageTaken: number;
+    /** Experience needed for level 2, 3, … */
+    levels: readonly number[];
+    /** A rank up every this many levels. */
+    levelsPerRank: number;
+    /** What each level adds, as a share of the stat. Never damage. */
+    boost: { hp: number; speed: number; reload: number; sight: number };
+  };
 }
 
 const NONE = { front: 0, side: 0, rear: 0, frontArc: 0, rearArc: 0 };
@@ -2882,6 +2895,18 @@ export const DEFAULT_TUNING: Tuning = {
     },
     body: {
       heavy: 2, // TUNE
+    },
+  },
+  veterans: {
+    perDamage: 1, // TUNE
+    perDamageTaken: 0.5, // TUNE
+    levels: [100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5500], // TUNE: 100 is about one kill
+    levelsPerRank: 2, // TUNE
+    boost: {
+      hp: 0.04, // TUNE
+      speed: 0.01, // TUNE
+      reload: 0.05, // TUNE
+      sight: 0.03, // TUNE
     },
   },
 };

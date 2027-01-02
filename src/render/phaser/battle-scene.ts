@@ -575,7 +575,7 @@ export class BattleScene extends Phaser.Scene {
       hud.loadout.update(
         liveView?.loadout,
         liveView && {
-          name: identityVars(identityOf(liveView)).full!,
+          name: identityVars(identityOf(liveView, this.world.map.id)).full!,
           hp: liveView.hp,
           hpFraction: hpFraction(liveView.hp, liveView.maxHp),
         },
