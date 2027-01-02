@@ -3352,6 +3352,15 @@ export const ARRIVAL = {
   departSeconds: 1.6, // TUNE cosmetic: an empty ride pulling away
 } as const;
 
+/** Guns firing over our heads (`ObjectiveDef.salvo`): a show, and quieter with each one silenced. */
+export const BATTERY = {
+  everySeconds: 12, // TUNE: each gun
+  turnSeconds: 3, // TUNE: from one gun to the next
+  muzzle: meters(1.9), // TUNE: from the gun's middle to its flash
+  flashRadius: meters(1.1), // TUNE
+  gain: 0.55, // TUNE: next to a blast that can hurt you
+} as const;
+
 // TUNE: cosmetic entrance distances and timing within the deploy countdown.
 export const ENTRANCE = {
   parachuteTouchdownFraction: 0.76,

@@ -79,6 +79,7 @@ import { NPC_LIFE } from '../../content/tuning';
 import { npcPose } from '../npc-pose';
 import { fireScape } from '../../sim/world/fire-view';
 import { FireLayer } from './fire-layer';
+import { batteryCues } from '../battery';
 import { cueContextFromView, eventCues, type Cue, type TracerStyle } from '../event-cues';
 import { rectViewCenter } from '../geometry';
 import { interpPos, lerp, lerpAngle, nearById, SNAP_DISTANCE } from '../interp';
@@ -798,6 +799,7 @@ export class WorldRenderer {
       const c = cur.capturePoints.find((x) => x.id === e.id);
       if (c) this.pendingCues.push({ type: 'sound', key: 'sfx_capture', x: c.x, y: c.y, gain: 1 });
     }
+    if (!quiet) this.pendingCues.push(...batteryCues(this.map, prev, cur));
     if (cur.events.length) {
       for (const c of eventCues(cur.events, {
         ...cueContextFromView(cur, liveId),

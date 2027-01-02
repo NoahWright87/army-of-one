@@ -140,78 +140,49 @@ export const BRIEFINGS: Readonly<Record<string, BriefingDef>> = {
       },
     ],
   },
-  normandy: {
-    name: 'map.normandy.name',
-    date: 'brief.normandy.date',
+  brecourt: {
+    name: 'map.brecourt.name',
+    date: 'brief.brecourt.date',
     pages: [
       {
-        title: 'brief.normandy.1.title',
-        lines: ['brief.normandy.1.a', 'brief.normandy.1.b', 'brief.normandy.1.c'],
-        pictures: [
-          {
-            kind: 'photo',
-            file: 'utah-sea-wall.webp',
-            caption: 'brief.normandy.photo.wall',
-            credit: 'US Army, US National Archives (SC 190062)',
-            focus: '60% 40%',
-          },
-        ],
-      },
-      {
-        title: 'brief.normandy.2.title',
-        lines: ['brief.normandy.2.a', 'brief.normandy.2.b', 'brief.normandy.2.c'],
-        pictures: [
-          {
-            kind: 'map',
-            caption: 'brief.normandy.map.beach',
-            rows: [130, 248],
-            notes: [
-              note('brief.note.exit2', 39, 138, 'right', 'goal'),
-              note('brief.note.flooded', 70, 168, 'right', 'danger'),
-              note('brief.note.flak', 27, 201, 'left', 'goal'),
-              note('brief.note.mortars', 70, 208, 'right', 'danger'),
-              note('brief.note.mgs', 47, 214, 'left', 'danger'),
-              note('brief.note.mines', 60, 226, 'right', 'danger'),
-              note('brief.note.landHere', 30, 238, 'left', 'ours'),
-            ],
-          },
-        ],
-      },
-      {
-        title: 'brief.normandy.3.title',
-        lines: ['brief.normandy.3.a', 'brief.normandy.3.b'],
-        pictures: [{ kind: 'shot', file: 'normandy-wall.webp', caption: 'brief.normandy.shot' }],
-      },
-      {
-        title: 'brief.normandy.4.title',
-        lines: ['brief.normandy.4.a', 'brief.normandy.4.b'],
+        title: 'brief.brecourt.1.title',
+        lines: ['brief.brecourt.1.a', 'brief.brecourt.1.b'],
         pictures: [
           {
             kind: 'photo',
             file: 'eisenhower-101st.webp',
-            caption: 'brief.normandy.photo.jump',
+            caption: 'brief.brecourt.photo.jump',
             credit: 'US Army, Library of Congress',
             focus: '50% 25%',
           },
         ],
       },
       {
-        title: 'brief.normandy.5.title',
-        lines: ['brief.normandy.5.a', 'brief.normandy.5.b', 'brief.normandy.5.c'],
+        title: 'brief.brecourt.2.title',
+        lines: ['brief.brecourt.2.a', 'brief.brecourt.2.b', 'brief.brecourt.2.c'],
         pictures: [
           {
             kind: 'map',
-            caption: 'brief.normandy.map.inland',
-            rows: [4, 146],
+            caption: 'brief.brecourt.map',
+            rows: [4, 100],
             notes: [
-              note('brief.note.drop', 50, 24, 'right', 'ours'),
-              note('brief.note.patrols', 26, 66, 'left', 'danger'),
-              note('brief.note.sainteMarie', 26, 90, 'left', 'goal'),
-              note('brief.note.howitzers', 72, 98, 'right', 'goal'),
-              note('brief.note.exit2', 39, 138, 'right', 'goal'),
+              note('brief.note.gun4', 20, 32, 'left', 'goal'),
+              note('brief.note.gun3', 27, 44, 'left', 'goal'),
+              note('brief.note.gun2', 30, 52, 'left', 'goal'),
+              note('brief.note.gun1', 27, 60, 'left', 'goal'),
+              note('brief.note.mgs', 40, 22, 'right', 'danger'),
+              note('brief.note.mgs', 52, 38, 'right', 'danger'),
+              note('brief.note.landHere', 68, 56, 'right', 'ours'),
+              note('brief.note.patrols', 36, 73, 'left', 'danger'),
+              note('brief.note.landHere', 36, 86, 'right', 'ours'),
             ],
           },
         ],
+      },
+      {
+        title: 'brief.brecourt.3.title',
+        lines: ['brief.brecourt.3.a', 'brief.brecourt.3.b', 'brief.brecourt.3.c'],
+        pictures: [{ kind: 'shot', file: 'brecourt-gun.webp', caption: 'brief.brecourt.shot' }],
       },
     ],
   },

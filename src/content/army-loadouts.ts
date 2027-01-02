@@ -48,6 +48,9 @@ const US_KITS: Kits = {
 };
 export const US_ARMY: readonly RoleId[] = army(US_KITS);
 
+/** US paratroopers: nothing on wheels or tracks comes by parachute. */
+export const US_AIRBORNE: readonly RoleId[] = US_ARMY.filter((role) => parseKit(role));
+
 /** Omaha has bunkers and no armour, so a flamethrower there. */
 export const US_ARMY_OMAHA: readonly RoleId[] = army({
   ...US_KITS,
