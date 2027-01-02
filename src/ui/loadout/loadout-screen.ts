@@ -25,8 +25,8 @@ import { el, injectStyle } from '../dom';
 import type { SettingsStore } from '../settings/registry';
 import { createSoldierPreview } from './soldier-preview';
 import { createRoleCard, ROLE_CARD_CSS } from '../respawn/role-card-view';
-import { timerText } from '../respawn/respawn-model';
-import { baseTimerSeconds } from '../../content/spawn-timers';
+import { cooldownText } from '../respawn/respawn-model';
+import { cooldownOf } from '../../content/cooldowns';
 import {
   draftOf,
   pick,
@@ -216,7 +216,7 @@ export function openLoadouts(host: HTMLElement, opts: LoadoutScreenOptions): () 
     reset.textContent = str(tab === 'soldiers' ? 'kit.reset' : 'kit.resetVehicle');
     const id = list.find((e) => e.on)!.id;
     preview?.show(id);
-    card.show(DEFAULT_TUNING, id, timerText(baseTimerSeconds(id, DEFAULT_TUNING.spawnTimers)));
+    card.show(DEFAULT_TUNING, id, cooldownText(cooldownOf(id, DEFAULT_TUNING.cooldowns)));
     rows.replaceChildren(
       ...(tab === 'soldiers' ? rowsOf(drafts[klass]) : rigRows(rigs[vehicle])).map((r) => {
         const row = el('section', 'row');

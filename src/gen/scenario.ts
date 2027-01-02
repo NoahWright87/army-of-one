@@ -153,7 +153,7 @@ export function scenarioContent(block: BlockDef, id: string, nameKey = 'scenario
     ...some('mines', acc.mines),
     ...some('squads', acc.squads),
     ...some('capturePoints', acc.capturePoints),
-    ...(block.training ? { training: true as const, spawnTimers: { scale: 0 } } : {}),
+    ...(block.training ? { training: true as const, cooldowns: { scale: 0 } } : {}),
     spawnPoints: [
       ...spawns.map((s) => ({
         id: s.id,

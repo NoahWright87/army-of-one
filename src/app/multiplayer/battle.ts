@@ -1,4 +1,3 @@
-import { rosterKey } from '../../content/loadouts';
 import { freeRole, isDeployable } from '../../content/roles';
 import type { Tuning } from '../../content/tuning';
 import type { MissionState, RecordingSegment, RoleId, SpawnOption } from '../../contracts/mission';
@@ -10,13 +9,8 @@ import type { TapeFrame } from '../../sim/tape/tape';
 import type { MapDef } from '../../sim/world/map';
 import { applyCaptureObservation } from '../../timeline/captures';
 import { applyLossObservation } from '../../timeline/losses';
-import type { Arrived } from '../../timeline/arrivals';
-import {
-  canJoinAt,
-  deriveSpawnOptions,
-  optionForRole,
-  spawnRules,
-} from '../../timeline/spawn-options';
+import { cooldownLeft, type Sent } from '../../timeline/cooldowns';
+import { deriveSpawnOptions, spawnRules } from '../../timeline/spawn-options';
 import { applyObservation } from '../../timeline/truth';
 import { emptyMission } from '../game';
 import type { ResolveRunner } from '../resolve-runner';
@@ -53,6 +47,8 @@ interface Activity {
   samples: Sample[];
   ready: boolean;
   end?: number;
+  /** It ended before anyone was recorded: nobody was sent. */
+  empty?: boolean;
   companions: Map<string, { live: LiveSpec; samples: Sample[]; end?: number }>;
 }
 
@@ -162,7 +158,8 @@ export class BattleParty {
   private activities = new Map<number, Activity>();
   private starts = new Map<number, number>();
   private serial = 0;
-  private soldier = new Map<BattleSeat, number>();
+  /** The highest soldier number given out. */
+  private lastSoldier = 0;
   private hostBusy = false;
   private present = new Set<BattleSeat>();
   private helloSent = false;
@@ -222,6 +219,24 @@ export class BattleParty {
   get teammateTick(): number | null {
     const peer = [...this.active.values()].find((activity) => activity.plan.seat !== this.seat);
     return peer?.samples.at(-1)?.tick ?? null;
+  }
+
+  /** Everyone sent so far, by either of you: also who is still out there. Oldest first. */
+  sent(): Sent[] {
+    const all = new Map<string, Sent>(this.state.soldiers.map((s) => [s.id, s]));
+    for (const { plan, end, empty, companions } of this.activities.values()) {
+      if (empty) continue;
+      const lives = [
+        plan.live,
+        ...[...companions.values()].flatMap((c) =>
+          c.live.mode === 'new' && c.live.entryTick >= (c.end ?? end ?? Infinity) ? [] : [c.live],
+        ),
+      ];
+      for (const live of lives)
+        if (live.mode === 'new' && !all.has(live.soldierId))
+          all.set(live.soldierId, { ...live, id: live.soldierId });
+    }
+    return [...all.values()];
   }
 
   owns(id: string, seat = this.seat): boolean {
@@ -305,7 +320,10 @@ export class BattleParty {
         if (this.seat !== 'host' && sender === 'host') {
           const end = data as Finished;
           const activity = this.activities.get(end.id);
-          if (activity) this.markEnded(activity, end.tick);
+          if (activity) {
+            activity.empty = end.empty;
+            this.markEnded(activity, end.tick);
+          }
         }
         break;
       case 'history':
@@ -329,40 +347,6 @@ export class BattleParty {
     );
   }
 
-  /** An option as `role` takes it: its own arrival, after any of its class in `sent`. */
-  private as(
-    option: SpawnOption,
-    role: RoleId,
-    sent: readonly Extract<LiveSpec, { mode: 'new' }>[] = [],
-    notBefore?: number,
-  ): SpawnOption {
-    if (option.kind !== 'new') return option;
-    const rules = spawnRules(this.tuning);
-    const others = sent
-      .filter(
-        (l) => l.spawnPointId === option.spawnPointId && rosterKey(l.roleId) === rosterKey(role),
-      )
-      .map((l) => ({ ...l, id: l.soldierId, spawnTick: l.entryTick }));
-    const captures = this.state.captureTruth ?? [];
-    const plan = (soldiers: readonly Arrived[]) =>
-      optionForRole(
-        this.map,
-        option,
-        soldiers,
-        rules,
-        role,
-        captures,
-        this.state.lossTruth,
-        notBefore,
-      );
-    const alone = plan(this.state.soldiers);
-    if (!alone) return option;
-    // Friends may step out side by side: only the class's timer keeps them apart, not the gaps.
-    return canJoinAt(this.map, option.spawnPointId, others, rules, role, alone.entryTick, captures)
-      ? alone
-      : (plan([...this.state.soldiers, ...others]) ?? alone);
-  }
-
   private select(seat: BattleSeat, pick: SpawnPick): void {
     if (this.active.has(seat) || !pick?.option) return;
     // Each soldier carries its owner's loadout in its role id, so every peer simulates
@@ -378,16 +362,16 @@ export class BattleParty {
     if (!ready.length || (!this.active.size && ready.length !== this.members.length)) return;
 
     const options = this.options(this.state);
-    /** New soldiers on their way who aren't in the shared history yet. */
-    const sent: Extract<LiveSpec, { mode: 'new' }>[] = [...this.active.values()].flatMap(
-      ({ plan }) => (plan.live.mode === 'new' ? [plan.live] : []),
-    );
+    const sent = this.sent();
     for (const seat of ready) {
       const pick = this.picks.get(seat)!;
       const option = pick.option;
       if (
-        !options.some((allowed) => sameSpawn(option, this.as(allowed, pick.role))) ||
-        (option.kind === 'resume' && !this.owns(option.soldierId, seat))
+        !options.some((allowed) => sameSpawn(option, allowed)) ||
+        (option.kind === 'resume' && !this.owns(option.soldierId, seat)) ||
+        // A friend took the last one just now. Two who pick together can both have it.
+        (option.kind === 'new' &&
+          cooldownLeft(this.map, option.spawnPointId, sent, this.tuning.cooldowns, pick.role) > 0)
       ) {
         this.picks.delete(seat);
         if (seat === 'host') this.repick();
@@ -395,23 +379,6 @@ export class BattleParty {
         return;
       }
     }
-    // Friends who pick together go in together: whoever's class is ready sooner waits for the
-    // others, and two of a class count as one. Otherwise each would be alone in their own battle.
-    const wanted = ready.map((seat) => {
-      const { option, role } = this.picks.get(seat)!;
-      const point = options.find(
-        (o) => o.kind === 'new' && option.kind === 'new' && o.spawnPointId === option.spawnPointId,
-      );
-      return { seat, role, option: this.as(option, role, sent), opens: point && spawnTick(point) };
-    });
-    const latest = Math.max(...wanted.map((w) => spawnTick(w.option)));
-    const aligned = wanted.map((w) => this.as(w.option, w.role, sent, latest));
-    const lineUp =
-      wanted.every((w) => w.opens !== undefined && w.opens === wanted[0]!.opens) &&
-      aligned.every((o) => spawnTick(o) === latest);
-    wanted.forEach(({ seat, option }, i) => {
-      this.picks.set(seat, { ...this.picks.get(seat)!, option: lineUp ? aligned[i]! : option });
-    });
 
     const group = ++this.serial;
     const together = ready.length > 1;
@@ -474,9 +441,11 @@ export class BattleParty {
   }
 
   private allocateSoldier(seat: BattleSeat): string {
-    const id = this.soldier.get(seat) ?? this.members.indexOf(seat) + 1;
-    this.soldier.set(seat, id + this.members.length);
-    return `S${id}`;
+    // Each seat has its own numbers (`owns`), and they go up in the order of play, which is what
+    // the cooldowns count by.
+    do this.lastSoldier++;
+    while (!this.owns(`S${this.lastSoldier}`, seat));
+    return `S${this.lastSoldier}`;
   }
 
   private grant(plans: Plan[]): void {
@@ -606,7 +575,10 @@ export class BattleParty {
         if (this.seat === 'host') this.finish('host', msg);
         else {
           const activity = this.activities.get(own.id);
-          if (activity) this.markEnded(activity, tick);
+          if (activity) {
+            activity.empty = !segment;
+            this.markEnded(activity, tick);
+          }
           void this.room.sendPacked(this.scope, 'finish', msg);
         }
       },
@@ -685,12 +657,13 @@ export class BattleParty {
       msg.tick > MAX_TICK
     )
       return;
+    activity.empty = !msg.segment;
     this.markEnded(activity, msg.tick);
     const remaining = [...this.active.values()].find(
       (item) => item.plan.group === activity.plan.group,
     );
     if (remaining?.ready) this.prepared(remaining.plan.seat, remaining.plan.id);
-    this.room.send(this.scope, 'end', { id: msg.id, tick: msg.tick });
+    this.room.send(this.scope, 'end', { id: msg.id, tick: msg.tick, empty: !msg.segment });
     if (!msg.segment) {
       this.schedule();
       return;
@@ -774,6 +747,7 @@ export class BattleParty {
 interface Finished {
   id: number;
   tick: number;
+  empty?: boolean;
   segment: string | null;
   companions?: { soldierId: string; segment: string }[];
 }

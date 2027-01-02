@@ -39,17 +39,17 @@ export interface SpawnPointDef {
    * truck, beach for a boat), else a parachute drop. See `arrivalOf`.
    */
   arrival?: SpawnArrival;
-  /** This place's own spawn timers; they win over the mission's. */
-  timers?: SpawnTimerRules;
+  /** This place's own cooldowns; they win over the mission's. */
+  cooldowns?: CooldownRules;
 }
 
-/** What a mission or one spawn point changes about the spawn timers (`tuning.spawnTimers`). */
-export interface SpawnTimerRules {
-  /** Every timer × this; 0: everyone is always ready. */
+/** What a mission or one spawn point changes about the cooldowns (`tuning.cooldowns`). */
+export interface CooldownRules {
+  /** Every cooldown × this; 0: everyone is always ready. */
   scale?: number;
-  /** Seconds for a class or vehicle, in place of the tuning's (its equipment still counts). */
-  seconds?: Partial<Record<RosterKey, number>>;
-  /** Ready when it opens. Default: a captured point is, one you start with isn't. */
+  /** For a class or vehicle, in place of the tuning's (its equipment still counts). */
+  spawns?: Partial<Record<RosterKey, number>>;
+  /** The first one of each class can come right away. Default: it has to wait its turn too. */
   startReady?: boolean;
 }
 
@@ -491,8 +491,8 @@ export interface MapDef {
    * Water cells are drawn by `water`, which is what blocks movement.
    */
   ground?: { cellSize: number; rows: string[] };
-  /** What this mission changes about the spawn timers; its spawn points may change them again. */
-  spawnTimers?: SpawnTimerRules;
+  /** What this mission changes about the cooldowns; its spawn points may change them again. */
+  cooldowns?: CooldownRules;
   /** The mission is also won by killing every enemy soldier. */
   winByKillAll?: boolean;
   /** How many objective flags of each group are needed; absent = all. */
@@ -517,7 +517,7 @@ export interface MapDef {
   triggers?: MapTrigger[];
   /** The drill sergeant's cues (a scenario's). */
   cues?: CourseCue[];
-  /** A training course: starter kits, unlocked by the cues, no spawn timers. */
+  /** A training course: starter kits, unlocked by the cues, no cooldowns. */
   training?: true;
 }
 

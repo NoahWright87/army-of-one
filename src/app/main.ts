@@ -1229,11 +1229,11 @@ async function startGame(): Promise<void> {
     rangeMap
       ? withTuning(gameTuning(), {
           ai: { enabled: false },
-          spawnTimers: { scale: 0 },
+          cooldowns: { scale: 0 },
           vision: { enabled: false }, // no fog of war at home
         })
       : PICKED.range
-        ? withTuning(gameTuning(), { spawnTimers: { scale: 0 } }) // every class is ready
+        ? withTuning(gameTuning(), { cooldowns: { scale: 0 } }) // every class is ready
         : shared
           ? {
               ...baseTuning(),
@@ -1792,6 +1792,7 @@ async function startGame(): Promise<void> {
         ? {
             party: () => ({
               tick: party.teammateTick,
+              sent: party.sent().length,
               status: !party.ready
                 ? str('duo.waitInMission')
                 : party.waiting

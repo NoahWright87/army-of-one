@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import type { RoleId, SpawnOption } from '../../../contracts/mission';
 import { arena } from '../../../sim/__tests__/helpers';
-import type { RoleTimer } from '../../../timeline/spawn-options';
-import { roleReadiness, timerText } from '../respawn-model';
+import type { RoleStatus } from '../../../timeline/cooldowns';
+import { cantSend, cooldownText, roleReadiness, roleToSend } from '../respawn-model';
 
 const o = { kind: 'new', spawnPointId: 'a', entryTick: 600 } as const satisfies SpawnOption;
 const map = arena({
@@ -17,39 +17,36 @@ const map = arena({
     },
   ],
 });
-const timer = (over: Partial<RoleTimer>) => ({
+const props = (over: Partial<RoleStatus>) => ({
   map,
-  timerOf: (_: unknown, roleId: RoleId): RoleTimer => ({
-    roleId,
+  statusOf: (_: unknown, roleId: RoleId): RoleStatus => ({
     option: o,
-    ready: true,
-    waitTicks: 0,
-    timerTicks: 900,
-    ...over,
+    left: 0,
+    cooldown: 7,
+    ...(roleId === 'rifleman' ? { cooldown: 0 } : over),
   }),
 });
 
-it('says NOW, how much longer, or why never', () => {
-  expect(roleReadiness(timer({}), o, 'gunner')).toEqual({
-    blocked: null,
-    label: 'NOW',
-    waiting: 0,
-    tick: 600,
-    timer: 'Every 0:15',
-  });
-  const later = timer({ ready: false, waitTicks: 290, option: { ...o, entryTick: 890 } });
-  expect(roleReadiness(later, o, 'gunner')).toMatchObject({ label: '+00:05', tick: 890 });
-  expect(roleReadiness(later, o, 'gunner').waiting).toBeCloseTo(290 / 900);
-  expect(roleReadiness(timer({ option: null }), o, 'gunner')).toMatchObject({
-    blocked: 'role.card.pointLost',
-    label: '',
-  });
+it('says NOW, how many to send first, or why never', () => {
+  const now = roleReadiness(props({}), o, 'gunner');
+  expect(now).toMatchObject({ label: 'NOW', waiting: 0, tick: 600, cooldown: '1 in 8' });
+  expect(cantSend(now)).toBeNull();
+  const later = roleReadiness(props({ left: 5 }), o, 'gunner');
+  expect(later).toMatchObject({ blocked: null, label: '5' });
+  expect(later.waiting).toBeCloseTo(5 / 7);
+  expect(cantSend(later)).toBe('SEND 5 MORE FIRST');
+  expect(roleReadiness(props({ option: null }), o, 'gunner').blocked).toBe('role.card.pointLost');
   const airdrop = { ...map, spawnPoints: [{ ...map.spawnPoints[0]!, arrival: undefined }] };
-  expect(roleReadiness({ ...timer({}), map: airdrop }, o, 'tank').blocked).toBe(
+  expect(roleReadiness({ ...props({}), map: airdrop }, o, 'tank').blocked).toBe(
     'role.card.noAirdrop',
   );
-  expect(roleReadiness({ ...timer({}), roles: ['rifleman'] }, o, 'gunner').blocked).toBe(
+  expect(roleReadiness({ ...props({}), roles: ['rifleman'] }, o, 'gunner').blocked).toBe(
     'role.card.locked',
   );
-  expect(timerText(0)).toBe('Always ready');
+  expect(cooldownText(0)).toBe('Always ready');
+});
+
+it('opens on your last pick, or on infantry while that one is cooling down', () => {
+  expect(roleToSend({ ...props({}), roleId: 'gunner' }, o)).toBe('gunner');
+  expect(roleToSend({ ...props({ left: 1 }), roleId: 'gunner' }, o)).toBe('rifleman');
 });

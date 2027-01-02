@@ -88,11 +88,11 @@ export const AUTOPILOT_ROLES: readonly RoleId[] = [
 
 export function chooseAutopilotRole(
   seed: string,
-  /** Who can be sent right now: the mission has them, they can come here, their timer is up. */
+  /** Who can be sent right now: the mission has them, they can come here, they've cooled down. */
   ready: (role: RoleId) => boolean,
   rows: readonly SoldierPerformance[],
-  /** A class's whole timer here: the longer, the sooner it's sent when it's ready. */
-  timer: (role: RoleId) => number,
+  /** A class's whole cooldown here: the longer, the sooner it's sent when it's ready. */
+  cooldown: (role: RoleId) => number,
   limits = defaults,
   /** The map's roster: the classes and vehicles as configured. */
   roles: readonly RoleId[] | undefined,
@@ -116,7 +116,7 @@ export function chooseAutopilotRole(
     1,
     allies.reduce((sum, row) => sum + impact(row), 0) / Math.max(1, allies.length),
   );
-  const longest = Math.max(1, ...choices.map(timer));
+  const longest = Math.max(1, ...choices.map(cooldown));
   const openness = ground && openGround(ground.map, limits.roleOpenGround);
   const recent = limits.roleRepeatLives > 0 ? sent.slice(-limits.roleRepeatLives) : [];
   const weighted = choices.map((role) => {
@@ -129,10 +129,10 @@ export function chooseAutopilotRole(
       Math.min(limits.rolePerformanceCeiling, score / average),
     );
     const exploration = limits.roleExplorationWeight / (1 + samples.length);
-    const patience = 1 + ((limits.roleTimerWeight - 1) * timer(role)) / longest;
+    const patience = 1 + ((limits.roleCooldownWeight - 1) * cooldown(role)) / longest;
     const fit = ground ? rangeFit(role, openness!, ground.tuning, limits) : 1;
     // Someone who's always ready is the standard one: sending them again is no waste.
-    const repeats = timer(role) > 0 ? recent.filter((r) => r === role).length : 0;
+    const repeats = cooldown(role) > 0 ? recent.filter((r) => r === role).length : 0;
     const repeat = limits.roleRepeatWeight ** repeats;
     return { role, weight: (performance + exploration) * patience * fit * repeat };
   });
@@ -356,13 +356,15 @@ export class CampaignAutopilot {
       return;
     }
     if (option.kind === 'new') {
+      const status = (role: RoleId) => controller.roleStatus(option, role);
       controller.roleId = chooseAutopilotRole(
         `${this.map.id}:${controller.mission.attemptCount}:role${controller.autopilotSeat}`,
         (role) =>
           (!this.map.roles || this.map.roles.includes(role)) &&
-          controller.roleTimer(option, role).ready,
+          status(role).option !== null &&
+          status(role).left === 0,
         autopilotPerformance(controller),
-        (role) => controller.roleTimer(option, role).timerTicks,
+        (role) => status(role).cooldown,
         limits,
         this.map.roles,
         { map: this.map, tuning: controller.tuning },

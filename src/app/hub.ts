@@ -58,9 +58,9 @@ const LAB_TARGET_ROLE: Record<LabTarget, RoleId> = {
 /** Where the weapon lab puts you: at the range's firing line, nothing in the way. */
 export const HUB_LAB_SPOT: Vec2 = { x: 860, y: 1290 };
 
-/** The HQ runs without the AI (targets stand still) and without spawn timers. */
+/** The HQ runs without the AI (targets stand still) and without cooldowns. */
 export function hubTuning(base: Tuning): Tuning {
-  return withTuning(base, { ai: { enabled: false }, spawnTimers: { scale: 0 } });
+  return withTuning(base, { ai: { enabled: false }, cooldowns: { scale: 0 } });
 }
 
 export class HubDriver implements SessionDriver {

@@ -114,11 +114,11 @@ export const STRINGS = {
   'hud.clockLabel': 'Battle time',
   'hud.enemiesLeft': '{n} enemy soldiers left',
 
-  // Spawn timers
-  'timer.now': 'NOW',
-  'timer.wait': '+{time}',
-  'timer.always': 'Always ready',
-  'timer.every': 'Every {time}',
+  // Cooldowns: how many others to send before a class can come again
+  'cooldown.now': 'NOW',
+  'cooldown.first': 'SEND {n} MORE FIRST',
+  'cooldown.always': 'Always ready',
+  'cooldown.oneIn': '1 in {n}',
 
   'respawn.roleLocked': 'Locked: take a level that unlocks it',
 
@@ -444,7 +444,7 @@ export const STRINGS = {
   'kit.row.body': 'Body',
   'kit.row.gear': 'Gear',
   'class.infantry': 'Infantry',
-  'class.infantry.blurb': 'All-round soldier. Ready first.',
+  'class.infantry.blurb': 'All-round soldier.',
   'class.heavy': 'Heavy',
   'class.heavy.blurb': 'Tough and slow. Pins them down.',
   'class.support': 'Support',
@@ -743,7 +743,6 @@ export const STRINGS = {
   'inworld.fast': 'Fast forward',
   'inworld.resume': 'RESUME',
   'inworld.deploy': 'DEPLOY',
-  'inworld.deployAt': 'DEPLOY AT {time}',
   'inworld.close': 'Close',
   'inworld.newHere': 'New soldier · {time}',
   'inworld.resumeHere': 'Soldier {n} · {time}',

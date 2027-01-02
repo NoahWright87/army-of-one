@@ -15,7 +15,7 @@ import type { StringKey } from './strings';
 
 /**
  * Soldier roles, Sniper, Shield, Shotgunner, Bazooka: picked per new soldier on the respawn screen. No limits on how
- * many of each, only on how often: every class has a spawn timer (`spawn-timers.ts`). Infantry's
+ * many of each, only on how often: every class has a cooldown (`cooldowns.ts`). Infantry's
  * is as good as none, so you can always throw another soldier in.
  */
 export interface RoleDef {

@@ -10,8 +10,8 @@
  *   screen.setResolving(null);                                  // sweep done
  *   screen.destroy();
  */
-import { str, type StringKey } from '../../content/strings';
-import { DEFAULT_ROLE, isRoleId, pickerRoster, roleDef } from '../../content/roles';
+import { str } from '../../content/strings';
+import { isRoleId, pickerRoster, roleDef } from '../../content/roles';
 import type {
   RoleId,
   LaneChange,
@@ -44,7 +44,9 @@ import {
   type OptionKey,
   type RespawnProps,
   type RespawnUpdate,
+  cantSend,
   roleReadiness,
+  roleToSend,
   type RoleReadiness,
   initialSelection,
   timelineRows,
@@ -233,7 +235,7 @@ export class RespawnScreen {
   /** Picks the role for the next new soldier. */
   pickRole(roleId: RoleId): void {
     this.previewId = null;
-    if (this.readiness(roleId).blocked) return;
+    if (cantSend(this.readiness(roleId)) !== null) return;
     this.props = { ...this.props, roleId };
     this.props.onRole?.(roleId);
     this.renderOptions();
@@ -676,7 +678,7 @@ export class RespawnScreen {
     const why = this.previewBlock();
     if (why) {
       this.deployBtn.disabled = true;
-      this.deployBtn.innerHTML = `<span class="go">${esc(str(why))}</span>`;
+      this.deployBtn.innerHTML = `<span class="go">${esc(why)}</span>`;
       this.deployBtn.title = '';
       return;
     }
@@ -711,14 +713,14 @@ export class RespawnScreen {
         locked: true,
       };
     }
-    return { roleId: this.props.roleId ?? DEFAULT_ROLE, locked: false };
+    return { roleId: roleToSend(this.props, o), locked: false };
   }
 
   private readiness(roleId: RoleId): RoleReadiness {
     return roleReadiness(this.props, this.selectedOption(), roleId);
   }
 
-  /** The role button (icon + timer, 🔒 on a resume) and its menu. */
+  /** The role button (icon + cooldown, 🔒 on a resume) and its menu. */
   private renderRoles(o: SpawnOption | null): void {
     if (!this.props.onRole) return;
     const { roleId, locked } = this.roleFor(o);
@@ -743,7 +745,7 @@ export class RespawnScreen {
       const sel = r.id === (this.previewId ?? roleId);
       const tip = shut ? str('respawn.roleLocked') : str(at.blocked ?? r.blurbKey);
       return (
-        `<button type="button" class="rs-rm-item${sel ? ' sel' : ''}${at.blocked ? ' poor off' : ''}" data-role="${esc(r.id)}"` +
+        `<button type="button" class="rs-rm-item${sel ? ' sel' : ''}${at.blocked || at.left ? ' poor off' : ''}" data-role="${esc(r.id)}"` +
         ` title="${esc(tip)}">` +
         roleIconSvg(r.id, 24) +
         `<span class="n">${esc(str(r.nameKey))}</span>` +
@@ -757,14 +759,14 @@ export class RespawnScreen {
     });
     this.roleGridEl.innerHTML = items.join('');
     const shown = this.previewId ?? roleId;
-    this.roleCard.show(this.props.tuning ?? DEFAULT_TUNING, shown, this.readiness(shown).timer);
+    this.roleCard.show(this.props.tuning ?? DEFAULT_TUNING, shown, this.readiness(shown).cooldown);
   }
 
   /** The DEPLOY label while a role that can't be picked is on show (null: deploy as normal). */
-  private previewBlock(): StringKey | null {
+  private previewBlock(): string | null {
     const id = this.previewId;
     if (!id || this.roleMenu.hidden) return null;
-    return this.readiness(id).blocked;
+    return cantSend(this.readiness(id));
   }
 
   /** Opens/closes the role menu (above the role button). */

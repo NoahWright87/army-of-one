@@ -6,7 +6,7 @@
  *   it starts with (mission id, budget, roles); until it's won it's
  *   the only level you can (re)enter.
  * - Winning it: its result keeps who survived; its battle time makes the enemy richer. What you
- *   gain is ground: a level next to the next one is another way in, with spawn timers of its own.
+ *   gain is ground: a level next to the next one is another way in, with cooldowns of its own.
  * - Level tags are deterministic from the world: Elite enemies.
  * - Loadouts: picked before the first attack, then the same for the whole campaign.
  * - The campaign keeps copies of your blocks it was made from.

@@ -4,7 +4,7 @@ import { meters } from '../units';
 /**
  * "Arrivals": a test mission with one spawn point of each arrival kind,
  * side by side, so they can be compared in the live game. Hidden: `?mission=arrivals&go=1`. No
- * enemies; shoot the bunker at the top to win. No spawn timers, so vehicles can be tried too.
+ * enemies; shoot the bunker at the top to win. No cooldowns, so vehicles can be tried too.
  *
  *          x: 0     400     800    1200    1600
  *   y    0 ┌───────────────────────────────┐
@@ -41,7 +41,7 @@ export const ARRIVALS_TEST: MapDef = {
   height: H,
   rev: 1,
   ground: { cellSize: CELL, rows },
-  spawnTimers: { scale: 0 }, // every vehicle, right away
+  cooldowns: { scale: 0 }, // every vehicle, right away
   walls: borderWalls(W, H, 40),
   water: [{ x: 40, y: SHORE_Y, w: 360, h: H - SHORE_Y - 40 }],
   spawnPoints: [

@@ -56,7 +56,7 @@ export type KitId = `kit:${string}`;
  */
 export type RoleId = BaseRoleId | KitId;
 
-/** What spawn timers and a campaign's survivors go by: a class, or a vehicle. */
+/** What cooldowns and a campaign's survivors go by: a class, or a vehicle. */
 export type RosterKey = ClassId | VehicleRoleId;
 
 /**

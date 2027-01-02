@@ -716,7 +716,7 @@ const LEGACY_CLASS: Record<BaseRoleId, RosterKey> = {
   sidecar: 'sidecar',
 };
 
-/** What spawn timers and survivors of this role are counted under; old roles go to their nearest class. */
+/** What cooldowns and survivors of this role are counted under; old roles go to their nearest class. */
 export function rosterKey(roleId: RoleId | undefined): RosterKey {
   const l = parseKit(roleId);
   return l

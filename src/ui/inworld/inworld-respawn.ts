@@ -8,8 +8,8 @@
  * - |◀ ▶| (previous / next spawn or death), ◀◀ (back 5 s), play / pause, ▶▶ (fast);
  * - circles in the world: every spawn point, and every saved soldier while they're on screen.
  *   Tapping one (or its chevron) glides time and the camera there and opens a small card: the
- *   roles + DEPLOY, or RESUME. Nothing ever jumps. A role that isn't ready yet can be picked: time
- *   glides on to when it arrives, and an arrow marks that.
+ *   roles + DEPLOY, or RESUME. Nothing ever jumps. A role that's
+ *   cooling down says how many others to send first.
  * R / Space selects the last-used spawn (a second press deploys). Everything deployed is a
  * `SpawnOption` the game controller offered: the rules are the controller's.
  */
@@ -24,7 +24,9 @@ import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/ti
 import { el, injectStyle, setText } from '../dom';
 import {
   ordinalFromId,
+  cantSend,
   roleReadiness,
+  roleToSend,
   type RespawnProps,
   type RespawnUpdate,
 } from '../respawn/respawn-model';
@@ -79,9 +81,6 @@ const CSS = `
   background: repeating-linear-gradient(135deg,#2a3038 0 4px,#14181d 4px 8px); border-radius: 2px; }
 .aoo-iw .scrub .death { position: absolute; top: 8px; width: 3px; height: 16px; margin-left: -1px; background: #ff4d4d; border-radius: 1px; pointer-events: none; }
 .aoo-iw .scrub .head { position: absolute; top: 2px; width: 2px; height: 28px; margin-left: -1px; background: #ffd34d; pointer-events: none; }
-.aoo-iw .scrub .arrives { position: absolute; top: 19px; transform: translateX(-50%); color: #ffd34d; pointer-events: none;
-  font: 800 12px/1 system-ui, sans-serif; text-align: center; text-shadow: 0 1px 2px #000; }
-.aoo-iw .scrub .arrives[hidden] { display: none; }
 .aoo-iw .bar .chev { position: absolute; transform: translateX(-50%); width: 30px; height: 28px; min-width: 0; min-height: 0;
   pointer-events: auto; cursor: pointer; border: 0; border-radius: 0; padding: 0; background: none;
   font: 900 13px system-ui, sans-serif; color: #0c0f13; filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
@@ -146,7 +145,8 @@ export function selectKey(o: SpawnOption): string {
 export interface InWorldOptions {
   /** Deploy `o` (the caller glides into the lead-in first). */
   onDeploy(o: SpawnOption): void;
-  party?(): { tick: Tick | null; status: string | null };
+  /** `sent`: how many soldiers the two of you have sent, which moves the cooldowns. */
+  party?(): { tick: Tick | null; sent: number; status: string | null };
   /** A way out ("← HQ", "← Campaign"…). */
   back?: { label: string; run(): void };
 }
@@ -161,9 +161,9 @@ export class InWorldRespawn {
   private readonly marks = el('div', 'marks');
   private readonly chevs = el('div', 'chevs');
   private readonly teammate = el('div', 'teammate');
+  private partySent = 0;
   private readonly partyStatus = el('div', 'party-status');
   /** Where the picked role comes in, when that's after the spawn's own mark. */
-  private readonly arrives = el('div', 'arrives');
   private readonly headEl = el('div', 'head');
   private readonly scrub = el('div', 'scrub');
   private readonly time = el('span', 'time');
@@ -177,7 +177,7 @@ export class InWorldRespawn {
   private open: SpawnOption | null = null;
   /** When the picked role comes in at the open option; read every frame, so kept. */
   private comesAt: Tick = 0;
-  /** Re-reads the open card's spawn timers. */
+  /** Re-reads the open card's cooldowns. */
   private refreshRoles: (() => void) | null = null;
   private pauseAt: number | null = null;
   private spotEls = new Map<string, HTMLButtonElement>();
@@ -198,7 +198,6 @@ export class InWorldRespawn {
     const top = el('div', 'top');
     top.append(this.clock, this.partyStatus);
     this.teammate.hidden = true;
-    this.arrives.hidden = true;
     this.root.append(el('div', 'vignette'), this.spots, top, this.cardLayer, this.buildBar());
     if (opts.back) {
       const b = el('button', 'back', opts.back.label);
@@ -310,7 +309,6 @@ export class InWorldRespawn {
       this.unknown,
       this.marks,
       this.headEl,
-      this.arrives,
       this.teammate,
       this.chevs,
     );
@@ -448,10 +446,9 @@ export class InWorldRespawn {
     });
   }
 
-  /** When you'd be in control: a new soldier as the picked role, once its spawn timer is up. */
+  /** When you'd be in control: a new soldier as the picked role, which may wait for a gap in the traffic. */
   private arrivalTick(o: SpawnOption): Tick {
-    const role = this.props.roleId;
-    return (role && roleReadiness(this.props, o, role).tick) || optionTick(o);
+    return roleReadiness(this.props, o, roleToSend(this.props, o)).tick ?? optionTick(o);
   }
 
   private deploy(o: SpawnOption): void {
@@ -470,6 +467,10 @@ export class InWorldRespawn {
       this.pauseAt = null;
     }
     const party = this.opts.party?.();
+    if (party && party.sent !== this.partySent) {
+      this.partySent = party.sent;
+      this.refreshRoles?.();
+    }
     const teammate = party?.tick;
     const span = this.span();
     this.teammate.hidden = teammate == null;
@@ -511,11 +512,6 @@ export class InWorldRespawn {
           return m;
         }),
     );
-    this.arrives.hidden = !this.open || this.comesAt <= optionTick(this.open);
-    if (!this.arrives.hidden) {
-      this.arrives.style.left = pct(this.comesAt);
-      setText(this.arrives, '▲');
-    }
     const seen = new Set<string>();
     for (const ch of this.chevList) {
       seen.add(ch.key);
@@ -679,9 +675,8 @@ export class InWorldRespawn {
   }
 
   /**
-   * The role buttons and the stat card. One that isn't ready yet can be picked like any other:
-   * it comes in later. One that can't come here at all can be tapped to read its card (DEPLOY then
-   * says why it's off).
+   * The role buttons and the stat card. One that's cooling down or can't come here can be tapped
+   * to read its card (DEPLOY then says why it's off).
    */
   private rolePicker(o: SpawnOption, go: HTMLButtonElement): HTMLElement {
     const wrap = el('div', 'roles');
@@ -700,13 +695,13 @@ export class InWorldRespawn {
       return { r, b, label };
     });
     const goLabel = go.textContent ?? '';
-    let shown: RoleId = this.props.roleId ?? 'rifleman';
+    let shown: RoleId = roleToSend(this.props, o);
     const refresh = () => {
       this.comesAt = this.arrivalTick(this.open ?? o);
       // The option may have been offered anew since the card opened.
       const all = roles.map((r) => roleReadiness(this.props, this.open ?? o, r.id));
-      // Where nobody ever waits (boot camp), the timers are no choice: don't show them.
-      const timed = all.some((x) => x.timer !== '' && x.timer !== str('timer.always'));
+      // Where nobody ever waits (boot camp), the cooldowns are no choice: don't show them.
+      const timed = all.some((x) => x.cooldown !== '' && x.cooldown !== str('cooldown.always'));
       buttons.forEach(({ r, b, label }, i) => {
         const at = all[i]!;
         b.className = [
@@ -717,29 +712,27 @@ export class InWorldRespawn {
         const text = at.blocked ? '' : at.label;
         setText(label, text);
         label.hidden = !timed;
-        b.title = [str(r.nameKey), at.blocked ? str(at.blocked) : text].filter(Boolean).join(' · ');
+        b.title = [str(r.nameKey), cantSend(at) ?? text].filter(Boolean).join(' · ');
       });
       const mine = roleReadiness(this.props, this.open ?? o, shown);
-      card.show(this.props.tuning ?? DEFAULT_TUNING, shown, timed ? mine.timer : undefined);
-      go.disabled = mine.blocked !== null;
-      go.textContent = mine.blocked
-        ? str(mine.blocked)
-        : mine.waiting > 0 && mine.tick !== null
-          ? str('inworld.deployAt', { time: formatBattleTime(mine.tick) })
-          : goLabel;
+      card.show(this.props.tuning ?? DEFAULT_TUNING, shown, timed ? mine.cooldown : undefined);
+      const why = cantSend(mine);
+      go.disabled = why !== null;
+      go.textContent = why ?? goLabel;
     };
     for (const { r, b } of buttons) {
       b.onclick = () => {
         shown = r.id;
         const at = roleReadiness(this.props, this.open ?? o, r.id);
-        if (!at.blocked) {
+        const ready = cantSend(at) === null;
+        if (ready) {
           this.props = { ...this.props, roleId: r.id };
           this.props.onRole?.(r.id);
           this.pauseAt = null;
           this.controls?.setRate(0);
         }
         refresh();
-        if (!at.blocked) void this.controls?.travelTo(this.comesAt);
+        if (ready) void this.controls?.travelTo(this.comesAt);
         this.renderMarks();
         this.placeCard();
       };
@@ -770,7 +763,6 @@ export class InWorldRespawn {
   private closeCard(): void {
     this.open = null;
     this.refreshRoles = null;
-    this.arrives.hidden = true;
     document.body.classList.remove(CARD_OPEN);
     this.cardLayer.replaceChildren();
   }

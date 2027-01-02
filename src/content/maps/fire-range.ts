@@ -33,7 +33,7 @@ export const FIRE_RANGE: MapDef = {
   height: H,
   rev: 1,
   ground: { cellSize: CELL, rows },
-  spawnTimers: { scale: 0 }, // everything, right away
+  cooldowns: { scale: 0 }, // everything, right away
   walls: borderWalls(W, H, 40),
   water: [],
   concealment: [

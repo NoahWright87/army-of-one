@@ -49,10 +49,11 @@ import { compareViews } from '../sim/tape/drift';
 import {
   deriveSpawnOptions,
   leadInStart,
-  roleTimer,
+  optionForRole,
   spawnRules,
-  type RoleTimer,
 } from '../timeline/spawn-options';
+import { cooldownLeft, type RoleStatus, type Sent } from '../timeline/cooldowns';
+import { cooldownOf } from '../content/cooldowns';
 import { applyObservation } from '../timeline/truth';
 import { applyCaptureObservation } from '../timeline/captures';
 import { applyLossObservation } from '../timeline/losses';
@@ -406,30 +407,46 @@ export class GameController {
     return open && !open.includes(roleId) ? this.freeRole : roleId;
   }
 
-  /** How a class's spawn timer stands at an option. */
-  roleTimer(option: Extract<SpawnOption, { kind: 'new' }>, roleId: RoleId): RoleTimer {
-    return roleTimer(
-      this.a.map,
-      option,
-      this.mission.soldiers,
-      spawnRules(this.tuning),
-      roleId,
-      this.mission.captureTruth ?? [],
-      this.mission.lossTruth,
-    );
+  /** Everyone sent so far, for the cooldowns: friends still out there too. */
+  sent(): readonly Sent[] {
+    return this.a.party?.sent() ?? this.mission.soldiers;
+  }
+
+  /** How a class stands at an option: when it would arrive, and how many must be sent first. */
+  roleStatus(option: Extract<SpawnOption, { kind: 'new' }>, roleId: RoleId): RoleStatus {
+    const { map } = this.a;
+    const at = option.spawnPointId;
+    return {
+      option: optionForRole(
+        map,
+        option,
+        this.mission.soldiers,
+        spawnRules(this.tuning),
+        roleId,
+        this.mission.captureTruth ?? [],
+        this.mission.lossTruth,
+      ),
+      left: cooldownLeft(map, at, this.sent(), this.tuning.cooldowns, roleId),
+      cooldown: cooldownOf(
+        roleId,
+        this.tuning.cooldowns,
+        map,
+        map.spawnPoints.find((p) => p.id === at),
+      ),
+    };
   }
 
   /**
-   * A new soldier as the picked role: when its spawn timer lets it in (quick redeploy waits
-   * for it too) and its arrival ticket. A role that can't come here at all is the free class.
+   * A new soldier as the picked role, with its arrival. One that's cooling down or can't come
+   * here is the free class (quick redeploy relies on it).
    */
   private arrivalAs(
     option: Extract<SpawnOption, { kind: 'new' }>,
     roleId: RoleId = this.roleId,
   ): { option: Extract<SpawnOption, { kind: 'new' }>; role: RoleId } {
     for (const role of [this.openRole(roleId), this.freeRole]) {
-      const own = this.roleTimer(option, role).option;
-      if (own) return { option: own, role };
+      const { option: own, left } = this.roleStatus(option, role);
+      if (own && !left) return { option: own, role };
     }
     return { option, role: this.freeRole };
   }
@@ -442,8 +459,10 @@ export class GameController {
   async deploy(option: SpawnOption): Promise<void> {
     if (this.flow.kind !== 'respawn') return;
     if (this.a.party) {
-      const own = option.kind === 'new' ? this.arrivalAs(option) : { option, role: DEFAULT_ROLE };
-      this.a.party.choose(own.option, own.role);
+      this.a.party.choose(
+        option,
+        option.kind === 'new' ? this.arrivalAs(option).role : DEFAULT_ROLE,
+      );
       return;
     }
     await this.deployNow(option);
@@ -1131,7 +1150,7 @@ export class GameController {
         ...(this.a.map.roles ? { roles: this.a.map.roles } : {}),
         // Opens on the quick-redeploy choice: DEPLOY is one tap back in.
         preferred: quickRedeployOption(options, this.lastSpawnPointId),
-        timerOf: (o, r) => this.roleTimer(o, r),
+        statusOf: (o, r) => this.roleStatus(o, r),
         tuning: this.tuning, // (POC) in-world respawn replays the battle
         tape: this.tape, // the respawn view plays the tape
         onRole: (r) => {

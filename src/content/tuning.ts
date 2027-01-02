@@ -1,6 +1,6 @@
 import type { ArmorProfile } from '../sim/combat/armor';
 import type { BaseRoleId, ClassId, RosterKey, VehicleRoleId } from '../contracts/mission';
-import type { ArmorId, BodyId, GearId, VariantId, VehicleWeaponId, WeaponId } from './loadouts';
+import type { ArmorId, BodyId, VariantId, VehicleWeaponId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
 import type { GroundKind } from './ground';
 import { meters } from './units';
@@ -1613,18 +1613,18 @@ export interface Tuning {
     enemyFadeSeconds: number;
   };
   /**
-   * Spawn timers, per class at each spawn point (`spawn-timers.ts`). Flow and UI only: the sim
-   * never reads them. Maps and spawn points may change them (`SpawnTimerRules`).
+   * How many others have to be sent before a class can come to a spawn point again
+   * (`cooldowns.ts`). Flow and UI only: the sim never reads them. Maps and spawn points may
+   * change them (`CooldownRules`).
    */
-  spawnTimers: {
-    /** Every timer × this; 0: everyone is always ready. */
+  cooldowns: {
+    /** Every cooldown × this; 0: everyone is always ready. */
     scale: number;
-    /** Seconds before another one can be sent from the same place. */
-    seconds: Record<RosterKey, number>;
-    /** Seconds added or taken off for what they carry. A timer never goes below 0. */
+    /** 7: every 8th soldier can be one. */
+    spawns: Record<RosterKey, number>;
+    /** Added or taken off for what they carry. Never below 0. */
     weapon: Partial<Record<WeaponId, number>>;
     armor: Partial<Record<ArmorId, number>>;
-    gear: Partial<Record<GearId, number>>;
     vehicleWeapon: Partial<Record<VehicleWeaponId, number>>;
     body: Partial<Record<BodyId, number>>;
   };
@@ -2850,44 +2850,36 @@ export const DEFAULT_TUNING: Tuning = {
     enemySight: meters(13.6), // TUNE: ~ai.sightRange
     enemyFadeSeconds: 3, // TUNE
   },
-  spawnTimers: {
+  cooldowns: {
     scale: 1,
-    seconds: {
-      infantry: 0, // as it comes, always ready: you can always throw another soldier in
-      support: 8, // TUNE
-      engineer: 8, // TUNE
-      recon: 15, // TUNE
-      heavy: 15, // TUNE
-      demolitions: 15, // TUNE
-      sidecar: 25, // TUNE
-      truck: 45, // TUNE
-      tank: 75, // TUNE: none in the first minute, even the lightest
+    spawns: {
+      infantry: 0, // always: you can always throw another soldier in
+      support: 4, // TUNE
+      engineer: 4, // TUNE
+      recon: 7, // TUNE
+      heavy: 7, // TUNE
+      demolitions: 7, // TUNE
+      sidecar: 9, // TUNE
+      truck: 14, // TUNE
+      tank: 20, // TUNE: 24 with the heavy armor it starts with
     },
     weapon: {
-      assaultRifle: 2, // TUNE
-      carbine: -1, // TUNE
-      lmg: -3, // TUNE
-      flamethrower: 3, // TUNE
-      shield: 2, // TUNE
-      bazooka: 5, // TUNE
-      scopedRifle: -3, // TUNE
-      antiTankRifle: 8, // TUNE
+      lmg: -2, // TUNE
+      flamethrower: 2, // TUNE
+      shield: 1, // TUNE
+      scopedRifle: -2, // TUNE
+      antiTankRifle: 3, // TUNE
     },
     armor: {
-      light: -2, // TUNE
-      heavy: 4, // TUNE
-    },
-    gear: {
-      medkit: 2, // TUNE
-      bandolier: 1, // TUNE
-      boots: -1, // TUNE
+      light: -1, // TUNE
+      heavy: 2, // TUNE
     },
     vehicleWeapon: {
-      lmg: -5, // TUNE
-      lightCannon: -10, // TUNE
+      lmg: -2, // TUNE
+      lightCannon: -5, // TUNE
     },
     body: {
-      heavy: 20, // TUNE
+      heavy: 4, // TUNE
     },
   },
 };
@@ -3185,10 +3177,10 @@ export const CAMPAIGN_AUTOPILOT = {
   rolePerformanceCeiling: 4,
   roleKillCredit: 25,
   roleInteractionCredit: 25,
-  // The class with the longest timer here is this much likelier than one that's always ready; the
-  // rest fall in between.
-  roleTimerWeight: 5, // TUNE
-  // Each of the last `roleRepeatLives` soldiers of a class with a timer makes it this much less likely.
+  // The class with the longest cooldown here is this much likelier than one that's always ready;
+  // the rest fall in between.
+  roleCooldownWeight: 5, // TUNE
+  // Each of the last `roleRepeatLives` soldiers of a class with a cooldown makes it this much less likely.
   roleRepeatLives: 4,
   roleRepeatWeight: 0.3,
   // A gun that can't reach across the ground here (looked at up to `roleOpenGround`) is picked less.

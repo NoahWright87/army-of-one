@@ -507,7 +507,7 @@ export const BASIC_TRAINING: MapDef = {
     { id: 'bt-tr8', when: { squadDead: 'bt-r6' }, openGate: 'bt-g8' },
   ],
   // Every class you've unlocked is ready: training isn't about waiting.
-  spawnTimers: { scale: 0 },
+  cooldowns: { scale: 0 },
   // Unlocked as you go (src/app/basic-training.ts sets this list).
   roles: ['rifleman'],
 };

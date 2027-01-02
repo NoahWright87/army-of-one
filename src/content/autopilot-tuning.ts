@@ -158,7 +158,7 @@ export const AUTOPILOT_KNOB_GROUPS = [
       knob('rolePerformanceCeiling', 0.01),
       knob('roleKillCredit', 0, 1000, 1),
       knob('roleInteractionCredit', 0, 1000, 1),
-      knob('roleTimerWeight', 1, 100, 0.1),
+      knob('roleCooldownWeight', 1, 100, 0.1),
       knob('roleRepeatLives', 0, 50, 1),
       knob('roleRepeatWeight', 0.01, 1, 0.01),
       knob('roleOpenGround', 1, 40, 0.5, 'm'),

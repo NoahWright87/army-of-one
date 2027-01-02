@@ -3,6 +3,7 @@
  * keyboard cycling, the scrubber's dimmed range. The DOM layer (respawn-screen.ts) only renders
  * what these functions return. No DOM, no sim knowledge beyond the shared contracts.
  */
+import { freeRole } from '../../content/roles';
 import { str, strDynamic, type StringKey } from '../../content/strings';
 import type {
   CaptureChange,
@@ -23,7 +24,7 @@ import { compareIds } from '../../sim/core/ids';
 import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
 import type { MapDef } from '../../sim/world/map';
 import { arrivalOf, canArriveAs } from '../../sim/world/arrivals';
-import type { RoleTimer } from '../../timeline/spawn-options';
+import type { RoleStatus } from '../../timeline/cooldowns';
 import type { RevealOptions } from '../../timeline/reveal';
 import type { Tuning } from '../../content/tuning';
 import type { Tape } from '../../sim/tape/tape';
@@ -67,8 +68,8 @@ export interface RespawnProps {
    * next slot), so DEPLOY is one tap back into the action. Absent: the first option.
    */
   preferred?: SpawnOption | null;
-  /** How a class's spawn timer stands at an option; absent: no timers shown (dev fixtures). */
-  timerOf?: (o: Extract<SpawnOption, { kind: 'new' }>, roleId: RoleId) => RoleTimer;
+  /** How a class stands at an option; absent: no cooldowns shown (dev fixtures). */
+  statusOf?: (o: Extract<SpawnOption, { kind: 'new' }>, roleId: RoleId) => RoleStatus;
   /** (POC in-world respawn) The mission's tuning, to replay the battle behind the picker. */
   tuning?: Tuning;
   /** The battle tape: the respawn view plays it. */
@@ -484,7 +485,7 @@ export function nextOrdinal(soldiers: readonly SoldierRecord[]): number {
   return max + 1;
 }
 
-// ---------- Spawn timers ----------
+// ---------- Cooldowns ----------
 
 /**
  * Why a role can't arrive at this option's spawn point: no vehicles by
@@ -508,53 +509,63 @@ export function roleLocked(p: Pick<RespawnProps, 'roles'>, roleId: RoleId): bool
   return !!p.roles && !p.roles.includes(roleId);
 }
 
-/** A class's whole timer in words: "Every 0:15". */
-export function timerText(seconds: number): string {
-  return seconds > 0 ? str('timer.every', { time: clockText(seconds) }) : str('timer.always');
-}
-
-/** "0:15" from seconds, rounded up: 0:00 would say it's ready. */
-function clockText(seconds: number): string {
-  const s = Math.ceil(seconds);
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+/** A class's whole cooldown in words: "1 in 8". */
+export function cooldownText(cooldown: number): string {
+  return cooldown > 0 ? str('cooldown.oneIn', { n: cooldown + 1 }) : str('cooldown.always');
 }
 
 export interface RoleReadiness {
-  /** Why it can't come here at all (not the same as not being ready yet). */
+  /** Why it can't come here at all (not the same as cooling down). */
   blocked: StringKey | null;
-  /** "NOW", "+00:05", or nothing (blocked, or no timers here). */
+  /** How many others have to be sent first; 0: it can be picked, unless it's blocked. */
+  left: number;
+  /** "NOW", "5", or nothing (blocked, or no cooldowns here). */
   label: string;
-  /** How much of its timer is still to run, 0–1: the grey part of the dial. */
+  /** How much of its cooldown is left, 0–1: the grey part of the dial. */
   waiting: number;
   /** When it would be in control. */
   tick: Tick | null;
-  /** "Every 0:15". */
-  timer: string;
+  /** "1 in 8". */
+  cooldown: string;
 }
 
-/** How a class stands at the selected option: here now, later, or not at all. */
+/** How a class stands at the selected option: ready, cooling down, or it can't come. */
 export function roleReadiness(
-  p: Pick<RespawnProps, 'map' | 'roles' | 'timerOf'>,
+  p: Pick<RespawnProps, 'map' | 'roles' | 'statusOf'>,
   o: SpawnOption | null,
   roleId: RoleId,
 ): RoleReadiness {
-  const none = { label: '', waiting: 0, tick: null, timer: '' };
+  const none = { left: 0, label: '', waiting: 0, tick: null, cooldown: '' };
   if (roleLocked(p, roleId)) return { ...none, blocked: 'role.card.locked' };
   const away = roleCantArrive(p, o, roleId);
   if (away) return { ...none, blocked: away };
-  if (o?.kind !== 'new' || !p.timerOf) return { ...none, blocked: null };
-  const t = p.timerOf(o, roleId);
-  const timer = timerText(t.timerTicks / TICKS_PER_SECOND);
-  if (!t.option) return { ...none, timer, blocked: 'role.card.pointLost' };
+  if (o?.kind !== 'new' || !p.statusOf) return { ...none, blocked: null };
+  const s = p.statusOf(o, roleId);
+  const cooldown = cooldownText(s.cooldown);
+  if (!s.option) return { ...none, cooldown, blocked: 'role.card.pointLost' };
   return {
     blocked: null,
-    label: t.ready
-      ? str('timer.now')
-      : str('timer.wait', { time: clockText(t.waitTicks / TICKS_PER_SECOND).padStart(5, '0') }),
-    waiting: t.ready ? 0 : Math.min(1, t.waitTicks / Math.max(1, t.timerTicks)),
-    tick: t.option.entryTick,
-    timer,
+    left: s.left,
+    label: s.left ? String(s.left) : str('cooldown.now'),
+    waiting: Math.min(1, s.left / Math.max(1, s.cooldown)),
+    tick: s.option.entryTick,
+    cooldown,
   };
+}
+
+/** What DEPLOY says when this class can't be sent; null: it can. */
+export function cantSend(r: RoleReadiness): string | null {
+  return r.blocked ? str(r.blocked) : r.left ? str('cooldown.first', { n: r.left }) : null;
+}
+
+/** Who you'd send here: your pick, or the free class while that one can't come. */
+export function roleToSend(
+  p: Pick<RespawnProps, 'map' | 'roles' | 'statusOf' | 'roleId'>,
+  o: SpawnOption | null,
+): RoleId {
+  const free = freeRole(p.roles);
+  const pick = p.roleId ?? free;
+  return cantSend(roleReadiness(p, o, pick)) === null ? pick : free;
 }
 
 // ---------- Timeline rows (spawn points on the timeline) ----------

@@ -3,14 +3,14 @@ import type { RoleId } from '../contracts/mission';
 import { defaultLoadouts, vehicleOf } from '../content/loadouts';
 import { findMap } from '../content/maps';
 import { baseRole, rosterOf } from '../content/roles';
-import { baseTimerSeconds } from '../content/spawn-timers';
+import { cooldownOf } from '../content/cooldowns';
 import { CAMPAIGN_AUTOPILOT, DEFAULT_TUNING } from '../content/tuning';
 import type { SoldierPerformance } from '../sim/tape/soldier-performance';
 import { arena } from '../sim/__tests__/helpers';
 import { heavyTargets, isForHeavy, openGround } from './autopilot-roles';
 import { chooseAutopilotRole } from './campaign-autopilot';
 
-const timer = (r: RoleId) => baseTimerSeconds(r, DEFAULT_TUNING.spawnTimers);
+const cooldown = (r: RoleId) => cooldownOf(r, DEFAULT_TUNING.cooldowns);
 
 const life = (id: string, role: RoleId): SoldierPerformance => ({
   id,
@@ -35,10 +35,10 @@ it('sends rifles more than shotguns across open ground, and mixes its classes', 
   for (let i = 0; i < 200; i++) {
     const role = chooseAutopilotRole(
       `open:${i}`,
-      // Ready in turn, as their timers have it: now and then only the rifle is.
-      (r) => vehicleOf(r) === null && (i % 3 === 0 || timer(r) === 0),
+      // Ready in turn, as their cooldowns have it: now and then only the rifle is.
+      (r) => vehicleOf(r) === null && (i % 3 === 0 || cooldown(r) === 0),
       rows,
-      timer,
+      cooldown,
       undefined,
       rosterOf(defaultLoadouts()),
       { map, tuning: DEFAULT_TUNING },
@@ -112,7 +112,17 @@ it('sends demolitions only when something needs blowing up', () => {
   const roles = rosterOf(defaultLoadouts());
   const picks = (heavy: boolean) =>
     Array.from({ length: 200 }, (_, i) =>
-      chooseAutopilotRole(`h${i}`, () => true, [], timer, undefined, roles, undefined, [], heavy),
+      chooseAutopilotRole(
+        `h${i}`,
+        () => true,
+        [],
+        cooldown,
+        undefined,
+        roles,
+        undefined,
+        [],
+        heavy,
+      ),
     );
   expect(picks(false).some(isForHeavy)).toBe(false);
   expect(picks(true).some(isForHeavy)).toBe(true);

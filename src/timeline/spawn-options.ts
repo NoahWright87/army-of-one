@@ -1,5 +1,3 @@
-import { freeRole } from '../content/roles';
-import { startsReady, timerSeconds } from '../content/spawn-timers';
 import type { Tuning } from '../content/tuning';
 import type {
   CaptureTruth,
@@ -9,13 +7,7 @@ import type {
   SoldierRecord,
   SpawnOption,
 } from '../contracts/mission';
-import {
-  planArrival,
-  timerUp,
-  type ArrivalPlan,
-  type ArrivalTimers,
-  type Arrived,
-} from './arrivals';
+import { planArrival } from './arrivals';
 import { pointLostAfter } from './losses';
 import { oursTicks } from './captures';
 import { compareIds } from '../sim/core/ids';
@@ -29,17 +21,14 @@ export interface SpawnRules {
   leadInTicks: Tick;
   /** Minimum share of max HP to offer a resume; 0 = any. */
   minResumeHp?: number;
-  /** Each class's timer at each spawn point; absent: none. */
-  timers?: Tuning['spawnTimers'];
 }
 
 /** The spawn rules a mission is played with, from `tuning.spawn`. */
-export function spawnRules(tuning: Pick<Tuning, 'spawn' | 'spawnTimers'>): SpawnRules {
+export function spawnRules(tuning: Pick<Tuning, 'spawn'>): SpawnRules {
   return {
     spawnIntervalTicks: secondsToTicks(tuning.spawn.intervalSeconds),
     leadInTicks: secondsToTicks(tuning.spawn.leadInSeconds),
     minResumeHp: tuning.spawn.minResumeHp,
-    timers: tuning.spawnTimers,
   };
 }
 
@@ -60,80 +49,38 @@ export function spawnPointOpenTick(
     : null;
 }
 
-/** When reinforcements can start coming: a little after it opens, if they have to get here first. */
-function stagedOpen(map: MapDef, p: SpawnPointDef, openTick: Tick, rules: SpawnRules): Tick {
-  const capture = map.capturePoints?.find((cp) => cp.id === p.capturePointId);
-  // These reinforcements start their approach once the gate opens or the AA is down.
-  const staged = p.kind === 'capture' && (p.transport || capture?.antiAirTurrets);
-  return openTick + (staged ? rules.leadInTicks : 0);
-}
-
-function timersAt(map: MapDef, p: SpawnPointDef, rules: SpawnRules): ArrivalTimers | undefined {
-  const tuning = rules.timers;
-  return (
-    tuning && {
-      ticks: (r) => secondsToTicks(timerSeconds(r, tuning, map, p)),
-      startReady: startsReady(map, p),
-    }
-  );
-}
-
 /**
- * Whether `roleId` could join at exactly `tick` (a teammate coming along): only its class's timer
- * counts, not the gaps between arrivals.
+ * Next entry slot at a spawn point: the Nth soldier there enters at openTick + (N-1) ×
+ * interval. Only soldiers who entered at or after the current open tick count (a capture that
+ * moved later leaves earlier soldiers there never spawning), and a slot is never closer than one
+ * interval after the latest of them, so entries never collide.
  */
-export function canJoinAt(
-  map: MapDef,
-  spawnPointId: string,
-  soldiers: readonly Arrived[],
-  rules: SpawnRules,
-  roleId: RoleId,
-  tick: Tick,
-  captures: readonly CaptureTruth[],
-): boolean {
-  const p = map.spawnPoints.find((sp) => sp.id === spawnPointId);
-  const openTick = spawnPointOpenTick(map, spawnPointId, captures);
-  if (!p || openTick === null) return false;
-  const open = stagedOpen(map, p, openTick, rules);
-  return timerUp(p, open, soldiers, roleId, timersAt(map, p, rules), tick);
-}
-
-/**
- * When `roleId` would next arrive at an open spawn point, or null if it can't: it doesn't come
- * that way, or the point is lost again before its timer is up. `notBefore`: when joining a battle
- * that's already under way.
- */
-export function planAt(
-  map: MapDef,
-  p: SpawnPointDef,
+export function nextEntryTick(
   openTick: Tick,
-  soldiers: readonly Arrived[],
+  spawnPointId: string,
+  soldiers: readonly Pick<SoldierRecord, 'spawnPointId' | 'spawnTick'>[],
   rules: SpawnRules,
-  roleId: RoleId | undefined,
-  losses?: LossTruth,
-  notBefore?: Tick,
-): ArrivalPlan | null {
-  const plan = planArrival(
-    p,
-    stagedOpen(map, p, openTick, rules),
-    soldiers,
-    rules.spawnIntervalTicks,
-    roleId,
-    timersAt(map, p, rules),
-    notBefore,
-  );
-  if (!plan) return null;
-  // A forward point lost to enemy soldiers closes from that tick on.
-  if (p.kind === 'capture' && p.capturePointId !== undefined) {
-    const lost = pointLostAfter(losses, p.capturePointId, openTick);
-    if (lost !== null && plan.entryTick >= lost) return null;
+): Tick {
+  let n = 0;
+  let last = -Infinity;
+  for (const s of soldiers) {
+    if (s.spawnPointId !== spawnPointId || s.spawnTick < openTick) continue;
+    n++;
+    last = Math.max(last, s.spawnTick);
   }
-  return plan;
+  return Math.max(openTick + n * rules.spawnIntervalTicks, last + rules.spawnIntervalTicks);
+}
+
+/** A forward point lost to enemy soldiers closes from that tick on. */
+function lostBefore(p: SpawnPointDef, losses: LossTruth | undefined, open: Tick, entry: Tick) {
+  if (p.kind !== 'capture' || p.capturePointId === undefined) return false;
+  const lost = pointLostAfter(losses, p.capturePointId, open);
+  return lost !== null && entry >= lost;
 }
 
 /**
  * Every respawn choice currently available. New soldiers: one option per open spawn point, at
- * its earliest entry, which is the free class's (the others: `optionForRole`); capture points that are ours in the capture truth
+ * that point's next free entry slot; capture points that are ours in the capture truth
  * open at their capture tick. Resumes: every lane ending in O. Interrupted
  * and unresolved lanes are not offered.
  */
@@ -149,12 +96,19 @@ export function deriveSpawnOptions(
   for (const p of map.spawnPoints) {
     const openTick = spawnPointOpenTick(map, p.id, captures);
     if (openTick === null) continue;
-    const plan = planAt(map, p, openTick, soldiers, rules, freeRole(map.roles), losses);
+    const capture = map.capturePoints?.find((cp) => cp.id === p.capturePointId);
+    // These reinforcements start their approach once the gate opens or the AA is down.
+    const stagingTicks =
+      p.kind === 'capture' && (p.transport || capture?.antiAirTurrets) ? rules.leadInTicks : 0;
+    // The next infantry arrival; a role's own plan comes from `planArrival`.
+    const plan = planArrival(p, openTick + stagingTicks, soldiers, rules.spawnIntervalTicks);
     if (!plan) continue;
+    const entryTick = plan.entryTick;
+    if (lostBefore(p, losses, openTick, entryTick)) continue;
     options.push({
       kind: 'new',
       spawnPointId: p.id,
-      entryTick: plan.entryTick,
+      entryTick,
       // Hand-built points without arrival settings: everyone on the one spot, as before.
       ...(p.arrival || p.transport ? { arrival: plan.arrival } : {}),
     });
@@ -184,67 +138,29 @@ export function leadInStart(option: SpawnOption, rules: SpawnRules): Tick {
 }
 
 /**
- * A new soldier's option as `roleId`: when they'd be in control, once their class's timer there
- * is up, and their arrival ticket; or null if that role can't arrive at this spawn point.
+ * A new soldier's option as `roleId`: when they'd be in control and
+ * their arrival ticket, or null if that role can't arrive at this spawn point.
  */
 export function optionForRole(
   map: MapDef,
   option: Extract<SpawnOption, { kind: 'new' }>,
-  soldiers: readonly Arrived[],
+  soldiers: readonly SoldierRecord[],
   rules: SpawnRules,
   roleId: RoleId | undefined,
   captures: readonly CaptureTruth[] = [],
   losses?: LossTruth,
-  notBefore?: Tick,
 ): Extract<SpawnOption, { kind: 'new' }> | null {
   const p = map.spawnPoints.find((sp) => sp.id === option.spawnPointId);
   const openTick = spawnPointOpenTick(map, option.spawnPointId, captures);
   if (!p || openTick === null) return option;
-  const plan = planAt(map, p, openTick, soldiers, rules, roleId, losses, notBefore);
-  if (!plan) return null;
+  const capture = map.capturePoints?.find((cp) => cp.id === p.capturePointId);
+  const stagingTicks =
+    p.kind === 'capture' && (p.transport || capture?.antiAirTurrets) ? rules.leadInTicks : 0;
+  const plan = planArrival(p, openTick + stagingTicks, soldiers, rules.spawnIntervalTicks, roleId);
+  if (!plan || lostBefore(p, losses, openTick, plan.entryTick)) return null;
   return {
     ...option,
     entryTick: plan.entryTick,
     ...(p.arrival || p.transport ? { arrival: plan.arrival } : {}),
-  };
-}
-
-/** How a class stands at a spawn option: here now, later, or not at all. */
-export interface RoleTimer {
-  roleId: RoleId;
-  /** Its own arrival; null: it can't come here. */
-  option: Extract<SpawnOption, { kind: 'new' }> | null;
-  /** Its timer doesn't hold it back: it comes at the point's earliest entry, or right behind. */
-  ready: boolean;
-  /** Ticks after the point's earliest entry. 0 when ready. */
-  waitTicks: Tick;
-  /** Its whole timer here, in ticks. */
-  timerTicks: Tick;
-}
-
-export function roleTimer(
-  map: MapDef,
-  option: Extract<SpawnOption, { kind: 'new' }>,
-  soldiers: readonly Arrived[],
-  rules: SpawnRules,
-  roleId: RoleId,
-  captures: readonly CaptureTruth[] = [],
-  losses?: LossTruth,
-): RoleTimer {
-  const sp = map.spawnPoints.find((p) => p.id === option.spawnPointId);
-  const at = (r: SpawnRules) => optionForRole(map, option, soldiers, r, roleId, captures, losses);
-  const own = at(rules);
-  const timerTicks = rules.timers ? secondsToTicks(timerSeconds(roleId, rules.timers, map, sp)) : 0;
-  const { timers: _, ...noTimers } = rules;
-  // A vehicle waits for a gap in the traffic even when it's ready: that isn't its timer.
-  const ready =
-    own !== null &&
-    (own.entryTick <= option.entryTick || at(noTimers)?.entryTick === own.entryTick);
-  return {
-    roleId,
-    option: own,
-    ready,
-    waitTicks: own && !ready ? own.entryTick - option.entryTick : 0,
-    timerTicks,
   };
 }

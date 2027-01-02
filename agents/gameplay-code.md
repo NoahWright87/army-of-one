@@ -33,10 +33,10 @@ The AI climbs only where its path does, and paths pay dearly for it. Cover that 
 A sniper's shot in line with a foe skips partial cover, for players and echoes only: from enemies, no cover
 would save you.
 
-**Spawn timers replace money.** Each class has its own timer at each spawn point, in battle time, and
-echoes used it too. Ask `optionForRole` or `roleTimer` (`src/timeline/spawn-options.ts`) when a class
-can come: a spawn option's `entryTick` is the free class's. A map or point can change its timers
-(`spawnTimers`, `timers`); set `scale: 0` where waiting would only annoy.
+**Cooldowns count soldiers, not time.** A class can come to a spawn point again once enough others were
+sent, from anywhere. Jumping around the timeline never changes that. Ask `cooldownLeft`
+(`src/timeline/cooldowns.ts`). It counts in id order, so new soldiers' ids must go up in the order of
+play. Maps and spawn points can change their `cooldowns`; set `scale: 0` where they would only annoy.
 
 **Sounds travel.** A test that makes a noise must run some ticks before anyone hears it.
 
