@@ -187,6 +187,11 @@ export interface ObjectiveDef {
   prop?: PropKey;
   facing?: number;
   /**
+   * A gun that keeps firing at something far off the map until it's destroyed: its turn in the
+   * battery (0, 1, 2…). Seen and heard only (`src/render/battery.ts`): it never hits anything.
+   */
+  salvo?: number;
+  /**
    * A practice target (basic training): shot down like an objective, but never part
    * of winning the mission. Drawn as a target.
    */

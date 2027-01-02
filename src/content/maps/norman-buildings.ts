@@ -67,3 +67,38 @@ export const church: FloorPlan = {
     [7, 0, 12, 10],
   ],
 };
+
+export const manor: FloorPlan = {
+  id: 'manor',
+  name: 'Manor house',
+  source: 'Drawn for the Brécourt Manor mission; not its real plan.',
+  walls: [
+    {
+      from: [0, 0],
+      to: [40, 0],
+      openings: [
+        ['window', 4, 4],
+        ['door', 17, 5],
+        ['window', 31, 4],
+      ],
+    },
+    {
+      from: [0, 20],
+      to: [40, 20],
+      openings: [
+        ['window', 4, 4],
+        ['window', 11, 4],
+        ['door', 18, 5],
+        ['window', 31, 4],
+      ],
+    },
+    { from: [0, 0], to: [0, 20], openings: [['window', 8, 4]] },
+    { from: [40, 0], to: [40, 20], openings: [['window', 8, 4]] },
+    { from: [26, 0], to: [26, 20], openings: [['door', 8, 5]] },
+  ],
+  fixtures: [
+    { name: 'dining table', rect: [6, 8, 7, 4] },
+    { name: 'bed', rect: [33, 2, 5.25, 6] },
+  ],
+  roofs: [[0, 0, 40, 20]],
+};

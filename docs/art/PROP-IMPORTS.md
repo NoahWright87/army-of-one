@@ -31,9 +31,9 @@ Editable, self-contained GLBs for the briefing board, pew, field radio, footlock
 and server rack are in `assets/models/codex-generated/`. Their parts are named and have separate
 transforms. Use the corresponding recipes to rebake them with the same overhead camera.
 
-## Normandy and Omaha
+## Battlefields
 
-Normandy's beach obstacles, tank wreck, gun objectives and oil drums are baked from original
+The beach obstacles, tank wreck, gun objectives and oil drums are baked from original
 CC0 GLBs in `assets/models/codex-generated/`. The same asset pass supplies Omaha's shingle bank
 and wrecked landing craft. The recipes keep the map's authored footprints and facings.
 

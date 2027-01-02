@@ -9,7 +9,7 @@ import { suppliers } from '../src/content/suppliers';
 import { COVER_ART } from '../src/content/battlefield-art';
 import { IMAGE_ASSETS } from '../src/content/assets';
 import { propImage, propPixels } from '../src/content/props';
-import { MISSION_NORMANDY } from '../src/content/maps/normandy';
+import { MISSION_BRECOURT } from '../src/content/maps/brecourt';
 import baked from '../src/content/baked-props.json';
 it('tracks every source, dependency, license and active supplier', () => {
   expect(readFileSync('docs/art/CREDITS.md', 'utf8')).toBe(creditList());
@@ -63,16 +63,29 @@ it('records external buffers and textures beside each GLB', () => {
   }
 });
 
-it('uses finished images for Normandy cover and objectives', () => {
+it('uses finished images on battlefields', () => {
   const props = [
-    ...(MISSION_NORMANDY.cover ?? []),
-    ...(MISSION_NORMANDY.props ?? []),
-    ...(MISSION_NORMANDY.objectives ?? []),
+    ...(MISSION_BRECOURT.cover ?? []),
+    ...(MISSION_BRECOURT.props ?? []),
+    ...(MISSION_BRECOURT.objectives ?? []),
   ].flatMap(({ prop }) => (prop ? [prop] : []));
-  expect(props.length).toBeGreaterThan(0);
+  expect(props).toContain('howitzer');
   const images = new Set([
     ...props.map(propImage),
-    ...(MISSION_NORMANDY.cover ?? []).map((item) => COVER_ART[item.material].key),
+    ...(MISSION_BRECOURT.cover ?? []).map((item) => COVER_ART[item.material].key),
+    // For other battles, and for maps made in the editor.
+    ...(
+      [
+        'tank_trap',
+        'beach_stake',
+        'belgian_gate',
+        'barbed_wire',
+        'wrecked_tank',
+        'flak_gun',
+        'gravestone',
+      ] as const
+    ).map(propImage),
+    COVER_ART.drum.key,
   ]);
   for (const key of images) {
     expect(IMAGE_ASSETS[key].status, key).toBe('final');

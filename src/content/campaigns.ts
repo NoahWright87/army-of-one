@@ -47,8 +47,7 @@ export const WW2_CAMPAIGN: CampaignDef = {
   missions: [
     { id: 'omaha', at: [110, 98] },
     { id: 'pegasus', at: [20, 60] },
-    // Until Brécourt Manor replaces it (#153): this one starts on Utah Beach.
-    { id: 'normandy', at: [236, 0] },
+    { id: 'brecourt', at: [248, 62] },
   ],
   coast: 241,
   strokes: [
@@ -57,16 +56,21 @@ export const WW2_CAMPAIGN: CampaignDef = {
     { ground: 'W', width: 7, path: [[84, 118.5], [95, 128], [99, 250]] }, // prettier-ignore
     { ground: 'W', width: 8, path: [[-40, -200], [-6, 158], [20, 170]] }, // prettier-ignore
     { ground: 'W', width: 8, path: [[84, 170], [89, 180], [88, 250]] }, // prettier-ignore
-    // The flooded fields behind Utah Beach drain between the two beaches.
+    // A causeway from Utah Beach through the flooded fields, which drain between the two beaches.
+    { ground: 'D', width: 2, path: [[310, 166], [304, 200], [306, 226]] }, // prettier-ignore
+    { ground: 'W', width: 16, path: [[238, 190], [400, 194]] }, // prettier-ignore
     { ground: 'W', width: 12, path: [[238, 172], [225, 190], [222, 250]] }, // prettier-ignore
     // Roads from one battle to the next.
     { ground: 'R', width: 3, path: [[-200, 60], [20, 70]] }, // prettier-ignore
     { ground: 'R', width: 3, path: [[84, 70], [98, 92], [110, 129]] }, // prettier-ignore
-    { ground: 'R', width: 3, path: [[210, 129], [224, 104], [236, 90]] }, // prettier-ignore
+    { ground: 'R', width: 3, path: [[210, 129], [226, 104], [245, 84]] }, // prettier-ignore
     { ground: 'R', width: 3, path: [[52, 210], [56, 226]] }, // prettier-ignore
-    { ground: 'D', width: 2, path: [[336, 86.5], [600, 60]] }, // prettier-ignore
+    { ground: 'D', width: 2, path: [[324, 84], [600, 60]] }, // prettier-ignore
   ],
-  labels: [{ nameKey: 'warmap.place.channel', at: [160, 260] }],
+  labels: [
+    { nameKey: 'warmap.place.channel', at: [160, 260] },
+    { nameKey: 'warmap.place.utah', at: [286, 230] },
+  ],
 };
 
 export const CAMPAIGNS: readonly CampaignDef[] = [WW2_CAMPAIGN];

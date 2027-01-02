@@ -69,18 +69,11 @@ export const CREDITS: readonly Credit[] = [
     use: 'Omaha Beach briefing: omaha-pillbox.webp',
   },
   {
-    work: 'Over the sea wall at Utah Beach (SC 190062)',
-    by: 'US Army Signal Corps, US National Archives',
-    license: 'Public domain (US government work)',
-    url: 'https://www.history.navy.mil/content/history/nhhc/our-collections/photography/wars-and-events/world-war-ii/d-day/SC-190062.html',
-    use: 'Normandy briefing: utah-sea-wall.webp',
-  },
-  {
     work: 'Eisenhower with paratroopers, 5 June 1944 (SC 194399)',
     by: 'US Army, Library of Congress',
     license: 'Public domain (US government work)',
     url: 'https://loc.gov/pictures/resource/cph.3a26521/',
-    use: 'Normandy briefing: eisenhower-101st.webp',
+    use: 'Brécourt Manor briefing: eisenhower-101st.webp',
   },
   {
     work: 'Pegasus Bridge, 9 June 1944 (B 5288)',

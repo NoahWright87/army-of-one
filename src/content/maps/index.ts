@@ -1,9 +1,9 @@
 /** Every map the game knows, by id. Pure data, shared by the app, workers and tools. */
 import type { MapDef } from '../../sim/world/map';
+import { MISSION_BRECOURT } from './brecourt';
 import { MISSION_03 } from './mission-03';
 import { MISSION_04 } from './mission-04';
 import { MISSION_05 } from './mission-05';
-import { MISSION_NORMANDY } from './normandy';
 import { MISSION_OMAHA } from './omaha';
 import { MISSION_PEGASUS } from './pegasus';
 import { TEST_RANGE } from './test-range';
@@ -17,17 +17,17 @@ import { BOOT_CAMP } from '../scenarios';
 /**
  * Playable missions, in title-screen order. Breach is the template and the default;
  * mission-01/02 were removed. Compound is a proof of concept for indoor cover.
- * Armored Push: the long vehicle mission. Normandy: Utah Beach, the first
- * mission after a real battle. Omaha Beach: the first of the
- * D-Day series. Pegasus Bridge: gliders, then tanks.
+ * Armored Push: the long vehicle mission. The D-Day series, each a
+ * real battle: Omaha Beach; Pegasus Bridge: gliders, then tanks; Brécourt Manor: paratroopers
+ * against four howitzers.
  */
 export const MISSIONS: readonly MapDef[] = [
   MISSION_03,
   MISSION_04,
   MISSION_05,
-  MISSION_NORMANDY,
   MISSION_OMAHA,
   MISSION_PEGASUS,
+  MISSION_BRECOURT,
 ];
 
 /** The mission a fresh game plays. */
