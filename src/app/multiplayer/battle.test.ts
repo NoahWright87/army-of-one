@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { kitId, startLoadout } from '../../content/loadouts';
-import { DEFAULT_TUNING } from '../../content/tuning';
+import { DEFAULT_TUNING, withTuning } from '../../content/tuning';
 import type { MissionState, SpawnOption } from '../../contracts/mission';
 import { startAttempt } from '../../sim/attempt';
 import { damageSoldier } from '../../sim/combat/damage';
@@ -13,7 +13,7 @@ import { BattleParty, canJoinRun, type PartyDeployment } from './battle';
 import type { Envelope, Seat } from './room';
 import { autopilotCount } from './autopilot-room';
 
-function pair() {
+function pair(tuning = DEFAULT_TUNING, map = BATTLE_MAP) {
   const handlers = new Map<Seat, (message: Envelope) => void>();
   function player(seat: Seat) {
     function send(scope: string, type: string, data?: unknown) {
@@ -42,13 +42,7 @@ function pair() {
       sendPacked: async (scope: string, type: string, data: unknown) => send(scope, type, data),
       connect: () => {},
     };
-    const party = new BattleParty(
-      room,
-      'battle',
-      BATTLE_MAP,
-      DEFAULT_TUNING,
-      createInlineResolveRunner(),
-    );
+    const party = new BattleParty(room, 'battle', map, tuning, createInlineResolveRunner());
     const plans: PartyDeployment[] = [];
     const revisions: MissionState[] = [];
     party.attach({
@@ -242,7 +236,7 @@ it('publishes host-local teammates to a remote guest and records them with the p
 it('both sides simulate each soldier with its owner’s loadout; an illegal one deploys as the free class', async () => {
   const mine = kitId({ ...startLoadout('recon'), armor: 'light', gear: ['boots'] });
   const cheat = 'kit:infantry/rifle/-/heavy/frag+bandolier+boots' as const;
-  const [host, guest] = pair();
+  const [host, guest] = pair(withTuning(DEFAULT_TUNING, { cooldowns: { scale: 0 } }));
   await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
   host.party.choose(west, mine);
   guest.party.choose(east, cheat);
@@ -253,4 +247,34 @@ it('both sides simulate each soldier with its owner’s loadout; an illegal one 
   expect(g.simulation.companions()[0]?.live).toMatchObject({ roleId: mine });
   expect(g.live).toMatchObject({ roleId: 'rifleman' });
   expect(h.simulation.companions()[0]?.live).toMatchObject({ roleId: 'rifleman' });
+});
+
+it('friends who pick together can both have a class; the next one waits, whoever took it', async () => {
+  const [host, guest] = pair(DEFAULT_TUNING, { ...BATTLE_MAP, cooldowns: { first: 0 } });
+  await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
+  host.party.choose(west, 'gunner');
+  guest.party.choose(west, 'gunner');
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(1));
+  const g = guest.plans[0]!;
+  expect(g.live).toMatchObject({ roleId: 'gunner', entryTick: west.entryTick });
+  expect(g.simulation.companions()[0]?.live).toMatchObject({ roleId: 'gunner' });
+
+  const run = attempt(g);
+  run.step();
+  const live = run.liveSoldier()!;
+  damageSoldier(run.world, live, live.hp + 100, undefined, 'dev');
+  run.step();
+  g.finish(run.tick, run.finish().liveSegment);
+  host.plans[0]!.input(30, IDLE_INPUT);
+  await vi.waitFor(() => expect(guest.revisions.at(-1)?.attemptCount).toBe(1));
+  // The host is still out there, and both of you count them.
+  for (const { party } of [host, guest]) expect(party.sent()).toHaveLength(2);
+
+  const next = { ...west, entryTick: 120 };
+  guest.party.choose(next, 'gunner');
+  await vi.waitFor(() => expect(guest.party.waiting).toBe(false));
+  expect(guest.plans).toHaveLength(1);
+  guest.party.choose(next, 'rifleman');
+  await vi.waitFor(() => expect(guest.plans).toHaveLength(2));
+  expect(host.party.sent().map((s) => s.id)).toEqual(guest.party.sent().map((s) => s.id));
 });

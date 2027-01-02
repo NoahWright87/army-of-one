@@ -3,13 +3,14 @@
 New work usually starts from a [GitHub issue](https://github.com/NoahWright87/army-of-one/issues). This
 page holds what has no issue. Delete a line when it's done.
 
-Bigger plans: story campaigns, veterans and spawn timers
+Bigger plans: story campaigns, veterans and cooldowns
 ([#111](https://github.com/NoahWright87/army-of-one/issues/111)) and
 [everything drawn from 3D](3d-art.md).
 
 ## Ready to pick up
 
 **Campaign**
+- Veterans for two players, and for the autopilot, which never sends any.
 - Red arrows into the levels you can attack; a skippable animation of what changed after a win.
 - A report after each level and one for the whole campaign that fits one screen (#131), real time played included.
 - The level panel in plain words instead of block counts and budgets.
@@ -56,8 +57,7 @@ Each works today as a first guess, so nothing is waiting.
 - Should the enemies' plans know you can come over a wall? For now they only climb to get somewhere.
 - Who aims for the head? For now Snipers do, and everyone else for the body.
 - Speech in the world: font, sizes and timings, in `?scene=textlab`.
-- Sharing: do another player's echoes earn you money, can you take over their soldiers, and does everyone
-  start a weekly campaign equal?
+- Sharing: can you take over another player's soldiers, and does everyone start a weekly campaign equal?
 
 ## Known and accepted
 

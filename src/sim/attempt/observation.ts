@@ -191,7 +191,7 @@ export class ObservationBuilder {
 
   /**
    * The world-level part of the observation so far (captures and losses up to
-   * `toTick`), without lane fates. The live HUD folds it to show the money as it changes.
+   * `toTick`), without lane fates. Teammates joining mid-battle plan on it.
    */
   worldSoFar(toTick: Tick): WorldObservation {
     return {

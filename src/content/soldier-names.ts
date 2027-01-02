@@ -11,6 +11,7 @@
  * Plain data + pure functions (no randomness: everything is hashed from the id).
  */
 import type { BaseRoleId, RoleId } from '../contracts/mission';
+import { veteranOf } from './loadouts';
 import { lookRole } from './roles';
 
 export interface Rank {
@@ -31,6 +32,9 @@ export const RANKS = {
 } as const satisfies Record<string, Rank>;
 
 export type RankId = keyof typeof RANKS;
+
+/** Lowest first. */
+export const RANK_IDS = Object.keys(RANKS) as RankId[];
 
 /** Ranks each role is drawn from (repeats weight the pick), like a real unit's make-up. */
 export const ROLE_RANKS: Record<BaseRoleId, readonly RankId[]> = {
@@ -53,6 +57,7 @@ export const ROLE_RANKS: Record<BaseRoleId, readonly RankId[]> = {
   tank: ['sgt', 'lt', 'cpt'],
 };
 
+/** Add to the end only: veterans are saved by where their name is. */
 export const SURNAMES = [
   'Ramirez', 'Johnson', 'Okafor', 'Novak', 'Kowalski', 'Nguyen', 'Murphy', 'Haddad', 'Silva',
   'Tanaka', 'Becker', 'Duarte', 'Ivanova', 'Brooks', 'Mensah', 'Rossi', 'Lindqvist', 'Park',
@@ -78,16 +83,37 @@ export function hashString(s: string): number {
   return h >>> 0;
 }
 
-/** The name and rank of a soldier. `salt` lets a mission shuffle the roster (default none). */
+/**
+ * The name and rank of a soldier. `salt` is the mission, or S1 would be the same person in all of
+ * them.
+ */
 export function soldierIdentity(
   id: string,
   roleId: RoleId = 'rifleman',
   salt = '',
 ): SoldierIdentity {
+  const v = veteranOf(roleId);
+  if (v) return identityAt(v);
+  return identityAt(recruitIdentity(id, roleId, salt));
+}
+
+function identityAt(v: { name: number; rank: number }): SoldierIdentity {
+  return {
+    name: SURNAMES[v.name % SURNAMES.length]!,
+    rank: RANKS[RANK_IDS[Math.min(v.rank, RANK_IDS.length - 1)]!],
+  };
+}
+
+/** A recruit's name and rank, as places in the lists. */
+export function recruitIdentity(
+  id: string,
+  roleId: RoleId,
+  salt: string,
+): { name: number; rank: number } {
   const h = hashString(salt + '|' + id);
   const ranks = ROLE_RANKS[lookRole(roleId)] ?? ROLE_RANKS.rifleman;
   const rankId = ranks[(h >>> 16) % ranks.length]!;
-  return { name: SURNAMES[h % SURNAMES.length]!, rank: RANKS[rankId] };
+  return { name: h % SURNAMES.length, rank: RANK_IDS.indexOf(rankId) };
 }
 
 /** Variables for speech lines (see the module comment). */

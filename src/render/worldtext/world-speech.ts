@@ -16,8 +16,8 @@ import { SpeechLayer } from './speech-layer';
 /** Enemies' words get a faint red tint so you can tell the sides apart at a glance. */
 export const ENEMY_SPEECH_COLOR = '#ffc2b8';
 
-export function identityOf(s: Pick<SoldierView, 'id' | 'roleId'>) {
-  return soldierIdentity(s.id, s.roleId ?? 'rifleman');
+export function identityOf(s: Pick<SoldierView, 'id' | 'roleId'>, missionId = '') {
+  return soldierIdentity(s.id, s.roleId ?? 'rifleman', missionId);
 }
 
 /** Words over a thing rather than a soldier: friendly amber. */
@@ -30,6 +30,8 @@ export class WorldSpeech {
   readonly layer: SpeechLayer;
   readonly director: BarkDirector;
   enabled = true;
+  /** Everyone's names go by it. */
+  missionId = '';
   private readonly countdowns = new Map<string, { start: Tick; beat: number }>();
 
   /** Where the things that spoke are, by speaker id. */
@@ -118,7 +120,8 @@ export class WorldSpeech {
       const sp = view.soldiers.find((s) => s.id === r.speakerId);
       if (!sp) continue;
       const about = r.aboutId ? view.soldiers.find((s) => s.id === r.aboutId) : undefined;
-      this.say(sp, fillVars(r.template, identityVars(identityOf(sp), about && identityOf(about))));
+      const who = (s: SoldierView) => identityOf(s, this.missionId);
+      this.say(sp, fillVars(r.template, identityVars(who(sp), about && who(about))));
     }
   }
 

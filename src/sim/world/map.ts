@@ -39,6 +39,18 @@ export interface SpawnPointDef {
    * truck, beach for a boat), else a parachute drop. See `arrivalOf`.
    */
   arrival?: SpawnArrival;
+  /** This place's own cooldowns; they win over the mission's. */
+  cooldowns?: CooldownRules;
+}
+
+/** What a mission or one spawn point changes about the cooldowns (`tuning.cooldowns`). */
+export interface CooldownRules {
+  /** Every cooldown × this; 0: everyone is always ready. */
+  scale?: number;
+  /** For a class or vehicle, in place of the tuning's (its equipment still counts). */
+  spawns?: Partial<Record<RosterKey, number>>;
+  /** The share of its cooldown each class starts with (`tuning.cooldowns.first`); 0: ready. */
+  first?: number;
 }
 
 /** The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat);
@@ -96,11 +108,6 @@ export interface CapturePointDef {
    * `map.objectiveGroups[group]` of them, not all. Absent = this flag is needed.
    */
   group?: string;
-  /**
-   * Extra income per second of battle time while this point is ours.
-   * Default `tuning.economy.captureIncomePerSecond`.
-   */
-  income?: number;
 }
 
 /** A fixed gun emplacement. Stats come from `tuning.turret`. */
@@ -484,16 +491,8 @@ export interface MapDef {
    * Water cells are drawn by `water`, which is what blocks movement.
    */
   ground?: { cellSize: number; rows: string[] };
-  /** Starting money and base income; defaults in `tuning.economy`. */
-  economy?: {
-    startMoney?: number;
-    baseIncomePerSecond?: number;
-    /**
-     * Campaign reserves: free spawns per role. The first ones of a role to
-     * spawn (by tick) cost nothing.
-     */
-    reserves?: Partial<Record<RosterKey, number>>;
-  };
+  /** What this mission changes about the cooldowns; its spawn points may change them again. */
+  cooldowns?: CooldownRules;
   /** The mission is also won by killing every enemy soldier. */
   winByKillAll?: boolean;
   /** How many objective flags of each group are needed; absent = all. */
@@ -518,7 +517,7 @@ export interface MapDef {
   triggers?: MapTrigger[];
   /** The drill sergeant's cues (a scenario's). */
   cues?: CourseCue[];
-  /** A training course: starter kits, unlocked by the cues; money is no object. */
+  /** A training course: starter kits, unlocked by the cues, no cooldowns. */
   training?: true;
 }
 

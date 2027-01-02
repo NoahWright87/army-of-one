@@ -2,7 +2,7 @@ import { defaultLoadouts, kitsOf } from '../../content/loadouts';
 import { rosterOf } from '../../content/roles';
 import { describe, expect, it } from 'vitest';
 import { OFFICIAL_BLOCKS } from '../../content/blocks';
-import { BLOCK_TUNING, DEFAULT_TUNING } from '../../content/tuning';
+import { BLOCK_TUNING } from '../../content/tuning';
 import {
   attackable,
   campaignBudget,
@@ -39,13 +39,8 @@ function result(level: number, over: Partial<LevelResult> = {}): LevelResult {
   return {
     level,
     battleTicks: 2 * MIN,
-    startMoney: 100,
-    endMoney: 240,
-    earned: 300,
-    spent: 160,
     spawned: 6,
     lost: 3,
-    reservesUsed: {},
     survivors: { infantry: 2, heavy: 1 },
     ...over,
   };
@@ -128,40 +123,20 @@ describe('one level at a time', () => {
 });
 
 describe('carry-over', () => {
-  it('money, reserves, battle time and the result carry over', () => {
+  it('battle time and the result, with who survived, carry over', () => {
     let c = newCampaign(11);
-    expect(c.money).toBe(DEFAULT_TUNING.economy.startMoney);
     const a = attackable(world, c)[0]!;
-    c = start(c, a);
-    c = finishLevel(world, c, result(a));
-    expect(c.money).toBe(240);
-    expect(c.reserves).toEqual({ infantry: 2, heavy: 1 });
+    c = finishLevel(world, start(c, a), result(a));
     expect(c.battleTicks).toBe(2 * MIN);
     expect(c.results).toHaveLength(1);
     expect(c.results[0]!.settings?.level).toBe(a);
-
-    // The next level starts with them; using a reserve and losing everyone leaves the rest.
-    const b = attackable(world, c)[0]!;
-    c = start(c, b);
-    expect(c.active!.startMoney).toBe(240);
-    expect(c.active!.reserves).toEqual({ infantry: 2, heavy: 1 });
-    c = finishLevel(
-      world,
-      c,
-      result(b, { endMoney: -30, reservesUsed: { heavy: 1 }, survivors: { tank: 1 } }),
-    );
-    expect(c.money).toBe(0); // debt doesn't carry
-    expect(c.reserves).toEqual({ infantry: 2, tank: 1 });
+    expect(c.results[0]!.survivors).toEqual({ infantry: 2, heavy: 1 });
   });
 
-  it('every class and vehicle is open; tech points add up but buy nothing', () => {
+  it('every class and vehicle is open', () => {
     let c = newCampaign(11);
     expect(openRoles(c)).toEqual(rosterOf(defaultLoadouts()));
-    const lv = attackable(world, c)[0]!;
-    c = takeLevel(world, c, lv);
-    const earned = levelTags(world)[lv]!.reduce((n, t) => n + (t.kind === 'tech' ? t.n : 0), 0);
-    expect(earned).toBeGreaterThanOrEqual(1);
-    expect(c.tech).toBe(BLOCK_TUNING.campaign.techStart + earned);
+    c = takeLevel(world, c, attackable(world, c)[0]!);
     expect(openRoles(c)).toEqual(rosterOf(defaultLoadouts()));
   });
 
@@ -183,12 +158,8 @@ describe('carry-over', () => {
   it('a campaign saved before loadouts carries on: roles become classes', () => {
     const c = start(newCampaign(11), attackable(world, newCampaign(11))[0]!);
     const old = JSON.parse(JSON.stringify(c)) as Record<string, unknown>;
-    const reserves = { rifleman: 1, grenadier: 2, gunner: 1, engineer: 1, shotgun: 1, tank: 1 };
-    const active = { ...(old.active as object), roles: ['rifleman', 'gunner'], reserves };
-    const back = parseCampaign({ ...old, unlocked: ['smg'], reserves, active })!;
-    const now = { infantry: 3, heavy: 1, engineer: 2, tank: 1 };
-    expect(back.reserves).toEqual(now);
-    expect(back.active!.reserves).toEqual(now);
+    const active = { ...(old.active as object), roles: ['rifleman', 'gunner'] };
+    const back = parseCampaign({ ...old, unlocked: ['smg'], active })!;
     expect(back.active!.roles).toEqual(rosterOf(defaultLoadouts()));
     expect(loadoutsOpen(back)).toBe(false);
     // Saved with classes but plain vehicles: the vehicles as they come.
@@ -198,18 +169,35 @@ describe('carry-over', () => {
     const later = parseCampaign({ ...old, active: { ...(old.active as object), roles: plain } })!;
     expect(later.active!.roles).toEqual(rosterOf(defaultLoadouts()));
     // Between levels, there's still a choice to make before the next attack.
-    const idle = parseCampaign({ ...old, unlocked: ['smg'], reserves, active: null })!;
+    const idle = parseCampaign({ ...old, unlocked: ['smg'], active: null })!;
     expect(loadoutsOpen(idle)).toBe(true);
   });
 
-  it('Income+ levels raise the income for the rest of the campaign', () => {
-    const tags = levelTags(world);
+  it('a campaign saved with money carries on without it', () => {
     let c = newCampaign(11);
-    for (let i = 0; i < world.levels.length && !campaignWon(world, c); i++) {
-      c = takeLevel(world, c, attackable(world, c)[0]!);
-    }
-    const incomes = c.taken.filter((lv) => tags[lv]!.some((t) => t.kind === 'income')).length;
-    expect(c.incomeBonus).toBeCloseTo(incomes * BLOCK_TUNING.campaign.incomeBonus);
+    const a = attackable(world, c)[0]!;
+    c = finishLevel(world, start(c, a), result(a));
+    c = start(c, attackable(world, c)[0]!);
+    const settings = { startMoney: 240, incomePerSecond: 1.5, reserves: { heavy: 1 } };
+    const won = { startMoney: 100, endMoney: 240, earned: 300, spent: 160, reservesUsed: {} };
+    const old = {
+      ...c,
+      money: 240,
+      incomeBonus: 0.5,
+      tech: 3,
+      reserves: { heavy: 1 },
+      active: { ...c.active!, ...settings },
+      results: c.results.map((x) => ({
+        ...x,
+        ...won,
+        techGained: 2,
+        incomeGained: 0.5,
+        settings: { ...x.settings!, ...settings },
+      })),
+    };
+    expect(parseCampaign(JSON.parse(JSON.stringify(old)))).toEqual(
+      parseCampaign(JSON.parse(JSON.stringify(c))),
+    );
   });
 });
 
@@ -220,25 +208,13 @@ describe('level tags', () => {
     expect(levelTags(generateWorld(OFFICIAL_BLOCKS, { seed: 11 }))).toEqual(tags);
   });
 
-  it('every reachable level gives tech points, dead ends and elite ones more', () => {
+  it('dead ends off the way to the HQ are held by Elite enemies, the HQ by none', () => {
     const g = levelGraph(world);
-    for (const lv of world.levels) {
-      if (g.dist[lv.index]! < 0) continue;
-      const t = tags[lv.index]!;
-      const tech = t.find((x) => x.kind === 'tech');
-      expect(tech, `level ${lv.index}`).toBeDefined();
-      const elite = t.some((x) => x.kind === 'elite');
-      if (elite) expect((tech as { n: number }).n).toBeGreaterThan(1);
-    }
-  });
-
-  it('Elite levels hold the big rewards', () => {
-    for (const t of tags) {
-      if (t.some((x) => x.kind === 'income')) expect(t[0]).toEqual({ kind: 'elite' });
-    }
-    expect(tags.flat().filter((x) => x.kind === 'income').length).toBeLessThanOrEqual(
-      BLOCK_TUNING.campaign.incomeLevels,
+    const ends = world.levels.filter(
+      ({ index: lv }) => lv !== world.hq && !g.route.includes(lv) && g.degree[lv]! <= 1,
     );
+    for (const { index } of ends) expect(tags[index]).toEqual([{ kind: 'elite' }]);
+    expect(tags[world.hq]).toEqual([]);
   });
 });
 
@@ -280,17 +256,16 @@ describe('saving', () => {
     c = start(c, attackable(world, c)[0]!);
     expect(parseCampaign(JSON.parse(JSON.stringify(c)))).toEqual(c);
     expect(parseCampaign({ version: 2, seed: 1, includeMine: false, taken: [] })).toBeNull();
-    expect(parseCampaign({ ...c, reserves: { wizard: 2 } })).toBeNull();
+    expect(parseCampaign({ ...c, battleTicks: 'long' })).toBeNull();
     expect(parseCampaign(null)).toBeNull();
   });
 });
 
 describe('difficulty', () => {
-  it('scales enemy budgets and starting money, and is fixed once a level is attacked', () => {
+  it('scales enemy budgets, and is fixed once a level is attacked', () => {
     const normal = newCampaign(11);
     const easy = withDifficulty(normal, 'easy');
     const hard = withDifficulty(normal, 'hard');
-    expect(easy.money).toBe(150);
     const lv = world.levels.find((l) => l.index !== world.hq && l.budget * 2 < l.maxBudget)!;
     const b = (c: CampaignState) => campaignBudget(world, c, lv.index);
     expect(b(easy)).toBeLessThan(b(normal));

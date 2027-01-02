@@ -187,18 +187,6 @@ ${ROLE_CARD_CSS}
 .rs-map-legend .mp-o { filter: none; }
 
 }
-.aoo-respawn .rs-money { border-top: 1px solid #2c3742; background: #141b22; flex: none; }
-.aoo-respawn .rs-money[hidden] { display: none; }
-.aoo-respawn .rs-money-svg { display: block; }
-.aoo-respawn .rs-money .mn-lbl { fill: #9ee59a; font: 600 12px system-ui, sans-serif; }
-.aoo-respawn .rs-money .mn-line { fill: none; stroke: #9ee59a; stroke-width: 2; stroke-linejoin: round; }
-.aoo-respawn .rs-money .mn-zero { stroke: #44515e; stroke-dasharray: 3 3; }
-.aoo-respawn .rs-money .mn-debt { fill: rgba(255, 90, 80, .14); }
-.aoo-respawn .rs-money .mn-bounty { fill: #ffd34d; }
-.aoo-respawn .rs-money .mn-buy { fill: #ff8a80; stroke: #141b22; }
-.aoo-respawn .rs-money .mn-sel circle { fill: #fff; stroke: #9ee59a; stroke-width: 2; }
-.aoo-respawn .rs-money .mn-sel text { fill: #fff; font: 700 12px system-ui, sans-serif; paint-order: stroke; stroke: #141b22; stroke-width: 3px; }
-.aoo-respawn .rs-money .guide { stroke: #fff; stroke-opacity: .35; stroke-dasharray: 4 3; }
 
 /* Layout: the timeline and a full-height map side by side, the role button and
    DEPLOY in a bar under your thumb. */
@@ -251,8 +239,6 @@ ${ROLE_CARD_CSS}
 .rs-role-menu { position: absolute; left: 16px; right: 16px; bottom: 84px; z-index: 30; max-width: 520px; max-height: calc(100% - 100px); overflow-y: auto;
   background: #161c22; border: 1px solid #4a5560; border-radius: 8px; padding: 8px;
   box-shadow: 0 8px 28px rgba(0,0,0,.6); }
-.rs-rm-money { font-size: 12px; color: #9ee59a; padding: 2px 4px 8px; }
-.rs-rm-money.debt { color: #ff8a80; }
 .rs-rm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .rs-rm-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
   padding: 8px 4px 6px; background: #1d242b; color: #e6e9ec; border: 1px solid #3a444e;

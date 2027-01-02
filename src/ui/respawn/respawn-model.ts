@@ -3,6 +3,9 @@
  * keyboard cycling, the scrubber's dimmed range. The DOM layer (respawn-screen.ts) only renders
  * what these functions return. No DOM, no sim knowledge beyond the shared contracts.
  */
+import { veteranOf } from '../../content/loadouts';
+import { identityVars, soldierIdentity } from '../../content/soldier-names';
+import { freeRole } from '../../content/roles';
 import { str, strDynamic, type StringKey } from '../../content/strings';
 import type {
   CaptureChange,
@@ -22,17 +25,8 @@ import type {
 import { compareIds } from '../../sim/core/ids';
 import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
 import type { MapDef } from '../../sim/world/map';
-import { pickerRoster, roleDef } from '../../content/roles';
 import { arrivalOf, canArriveAs } from '../../sim/world/arrivals';
-import {
-  availableAt,
-  balanceAt,
-  canAfford,
-  formatMoney,
-  rateAt,
-  reservesLeft,
-  type Ledger,
-} from '../../timeline/economy';
+import type { RoleStatus } from '../../timeline/cooldowns';
 import type { RevealOptions } from '../../timeline/reveal';
 import type { Tuning } from '../../content/tuning';
 import type { Tape } from '../../sim/tape/tape';
@@ -70,14 +64,16 @@ export interface RespawnProps {
   roleId?: RoleId;
   /** Roles open in this mission; absent = all. Others show locked. */
   roles?: readonly RoleId[];
+  /** Veterans you can still send, best first, as role ids. */
+  veterans?: readonly RoleId[];
   onRole?: (roleId: RoleId) => void;
   /**
    * The option selected when the screen opens: the quick-redeploy choice (last spawn point's
    * next slot), so DEPLOY is one tap back into the action. Absent: the first option.
    */
   preferred?: SpawnOption | null;
-  /** Money on the timeline; absent = no money shown (fixtures, economy off). */
-  economy?: Ledger;
+  /** How a class stands at an option; absent: no cooldowns shown (dev fixtures). */
+  statusOf?: (o: Extract<SpawnOption, { kind: 'new' }>, roleId: RoleId) => RoleStatus;
   /** (POC in-world respawn) The mission's tuning, to replay the battle behind the picker. */
   tuning?: Tuning;
   /** The battle tape: the respawn view plays it. */
@@ -96,7 +92,6 @@ export interface RespawnUpdate {
   soldiers?: readonly SoldierRecord[];
   captures?: readonly CaptureTruth[];
   captureChanges?: readonly CaptureChange[];
-  economy?: Ledger;
 }
 
 // ---------- Rows ----------
@@ -126,7 +121,7 @@ export function laneRows(
       return {
         soldierId: lane.soldierId,
         ordinal,
-        label: str('respawn.timeline.soldier', { n: ordinal }),
+        label: soldierLabel(s, ordinal),
         roleId: s?.roleId ?? 'rifleman',
         spawnName: s ? spawnPointName(map, s.spawnPointId) : '',
         lane,
@@ -134,6 +129,16 @@ export function laneRows(
       };
     })
     .sort((a, b) => a.ordinal - b.ordinal || compareIds(a.soldierId, b.soldierId));
+}
+
+/** "Soldier 3", or a veteran's rank and name. */
+export function soldierLabel(s: Pick<SoldierRecord, 'roleId'> | undefined, n: number): string {
+  return veteranName(s?.roleId) ?? str('hud.soldier', { n });
+}
+
+/** "Sgt. Ramirez"; null for a recruit. */
+export function veteranName(roleId: RoleId | undefined): string | null {
+  return roleId && veteranOf(roleId) ? identityVars(soldierIdentity('', roleId)).full! : null;
 }
 
 export function ordinalFromId(id: SoldierId): number {
@@ -478,9 +483,12 @@ export function optionLabel(
   const s = p.soldiers.find((x) => x.id === o.soldierId);
   const n = s?.ordinal ?? ordinalFromId(o.soldierId);
   const time = formatBattleTime(o.resumeTick);
+  const vet = veteranName(s?.roleId);
   return {
     key: optionKey(o),
-    title: str('respawn.spawn.resumeTitle', { n, time }),
+    title: vet
+      ? str('inworld.pointAt', { name: vet, time })
+      : str('respawn.spawn.resumeTitle', { n, time }),
     detail: str('respawn.spawn.resumeDetail', { from: formatBattleTime(o.leadInFromTick) }),
     deployLabel: str('respawn.deploy.resume', { n, time }),
     tick: o.resumeTick,
@@ -494,36 +502,7 @@ export function nextOrdinal(soldiers: readonly SoldierRecord[]): number {
   return max + 1;
 }
 
-// ---------- Money ----------
-
-/** The economy, if one is shown (present and enabled). */
-export function shownEconomy(p: Pick<RespawnProps, 'economy'>): Ledger | null {
-  return p.economy && p.economy.enabled ? p.economy : null;
-}
-
-/** The option card's money line: what a new soldier there can spend, or "already paid". */
-export function optionMoney(
-  o: SpawnOption,
-  p: Pick<RespawnProps, 'economy'>,
-): { text: string; debt: boolean } | null {
-  const l = shownEconomy(p);
-  if (!l) return null;
-  if (o.kind === 'resume') return { text: str('money.resumePaid'), debt: false };
-  const v = availableAt(l, o.entryTick);
-  const money = formatMoney(v);
-  return v < 0
-    ? { text: str('money.availableDebt', { money }), debt: true }
-    : { text: str('money.available', { money }), debt: false };
-}
-
-export interface RoleMoney {
-  roleId: RoleId;
-  /** "Free" / "$50" / "Reserve ×2". */
-  price: string;
-  affordable: boolean;
-  /** Campaign reserves of this role left: free spawns. */
-  reserves: number;
-}
+// ---------- Cooldowns ----------
 
 /**
  * Why a role can't arrive at this option's spawn point: no vehicles by
@@ -543,65 +522,67 @@ export function roleCantArrive(
 }
 
 /** A role not open in this mission. */
-export function roleLocked(p: Pick<RespawnProps, 'roles'>, roleId: RoleId): boolean {
-  return !!p.roles && !p.roles.includes(roleId);
+export function roleLocked(p: Pick<RespawnProps, 'roles' | 'veterans'>, roleId: RoleId): boolean {
+  return !!p.roles && !p.roles.includes(roleId) && !p.veterans?.includes(roleId);
 }
 
-/**
- * Each role's price, and whether a new soldier at the selected option can afford it. A role
- * with campaign reserves left is free.
- */
-export function roleMoney(
-  o: SpawnOption | null,
-  p: Pick<RespawnProps, 'economy' | 'roles'>,
-): RoleMoney[] {
-  const l = shownEconomy(p);
-  if (!l) return [];
-  return pickerRoster(p.roles).map((id) => {
-    const r = roleDef(id);
-    const cost = r.cost; // the economy is on here (shownEconomy)
-    const reserves = reservesLeft(l, r.id);
-    if (reserves > 0) {
-      return {
-        roleId: r.id,
-        price: str('money.reserve', { n: reserves }),
-        affordable: true,
-        reserves,
-      };
-    }
-    return {
-      roleId: r.id,
-      price: cost > 0 ? str('money.cost', { n: cost }) : str('money.free'),
-      affordable: o?.kind !== 'new' || canAfford(l, o.entryTick, cost),
-      reserves: 0,
-    };
-  });
+/** A class's whole cooldown in words: "1 in 8". */
+export function cooldownText(cooldown: number): string {
+  return cooldown > 0 ? str('cooldown.oneIn', { n: cooldown + 1 }) : str('cooldown.always');
 }
 
-/** "Not enough money at 0:26 (needs $50, $20 to spend)": the picked role falls back to free. */
-export function cantAffordText(
+export interface RoleReadiness {
+  /** Why it can't come here at all (not the same as cooling down). */
+  blocked: StringKey | null;
+  /** How many others have to be sent first; 0: it can be picked, unless it's blocked. */
+  left: number;
+  /** "NOW", "5", or nothing (blocked, or no cooldowns here). */
+  label: string;
+  /** How much of its cooldown is left, 0–1: the grey part of the dial. */
+  waiting: number;
+  /** When it would be in control. */
+  tick: Tick | null;
+  /** "1 in 8". */
+  cooldown: string;
+}
+
+/** How a class stands at the selected option: ready, cooling down, or it can't come. */
+export function roleReadiness(
+  p: Pick<RespawnProps, 'map' | 'roles' | 'statusOf' | 'veterans'>,
   o: SpawnOption | null,
   roleId: RoleId,
-  p: Pick<RespawnProps, 'economy' | 'roles'>,
-): string | null {
-  const l = shownEconomy(p);
-  if (!l || o?.kind !== 'new') return null;
-  const m = roleMoney(o, p).find((r) => r.roleId === roleId);
-  if (!m || m.affordable) return null;
-  return str('money.cantAfford', {
-    time: formatBattleTime(o.entryTick),
-    cost: m.price,
-    money: formatMoney(availableAt(l, o.entryTick)),
-  });
+): RoleReadiness {
+  const none = { left: 0, label: '', waiting: 0, tick: null, cooldown: '' };
+  if (roleLocked(p, roleId)) return { ...none, blocked: 'role.card.locked' };
+  const away = roleCantArrive(p, o, roleId);
+  if (away) return { ...none, blocked: away };
+  if (o?.kind !== 'new' || !p.statusOf) return { ...none, blocked: null };
+  const s = p.statusOf(o, roleId);
+  const cooldown = cooldownText(s.cooldown);
+  if (!s.option) return { ...none, cooldown, blocked: 'role.card.pointLost' };
+  return {
+    blocked: null,
+    left: s.left,
+    label: s.left ? String(s.left) : str('cooldown.now'),
+    waiting: Math.min(1, s.left / Math.max(1, s.cooldown)),
+    tick: s.option.entryTick,
+    cooldown,
+  };
 }
 
-/** Tooltip for a point on the money line. */
-export function moneyTip(l: Ledger, t: Tick): string {
-  return str('money.lineTip', {
-    money: formatMoney(balanceAt(l, t)),
-    time: formatBattleTime(t),
-    rate: str('money.rate', { n: Math.round(rateAt(l, t) * 10) / 10 }),
-  });
+/** What DEPLOY says when this class can't be sent; null: it can. */
+export function cantSend(r: RoleReadiness): string | null {
+  return r.blocked ? str(r.blocked) : r.left ? str('cooldown.first', { n: r.left }) : null;
+}
+
+/** Who you'd send here: your pick, or the free class while that one can't come. */
+export function roleToSend(
+  p: Pick<RespawnProps, 'map' | 'roles' | 'statusOf' | 'roleId' | 'veterans'>,
+  o: SpawnOption | null,
+): RoleId {
+  const free = freeRole(p.roles);
+  const pick = p.roleId ?? free;
+  return cantSend(roleReadiness(p, o, pick)) === null ? pick : free;
 }
 
 // ---------- Timeline rows (spawn points on the timeline) ----------

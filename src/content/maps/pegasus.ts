@@ -510,7 +510,6 @@ export const MISSION_PEGASUS: MapDef = {
   ...base,
   rev: 6, // ...gunboats, a clock with help at the end of it, and a way out for them
   roles: BRITISH_AIRBORNE,
-  economy: { startMoney: 200 }, // TUNE: three bazookas and change
   walls: [
     ...base.walls,
     ...PILLBOXES.flatMap(boxWalls),

@@ -39,8 +39,7 @@ export class LiveRun {
   private killRequested = false;
   private stepped = false;
   private cached: WorldView | null = null;
-  /** The money at the current tick, for the HUD; null/absent = economy off. */
-  money?: () => { balance: number; rate: number } | null;
+
   /** Optional controller for this live input stream. Null requests the normal Step out action. */
   drive?: (run: LiveRun) => SoldierInput | null;
   drivenInput: SoldierInput | null = null;

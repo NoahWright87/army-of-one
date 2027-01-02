@@ -465,7 +465,6 @@ export const MISSION_OMAHA: MapDef = {
   ...base,
   rev: 3, // ...the guns reach the boats, and aim
   roles: US_ARMY_OMAHA,
-  economy: { startMoney: 150 }, // TUNE
   walls: [...base.walls, ...BOXES.flatMap(boxWalls), ...PILLBOXES.flatMap(pillboxWalls)],
   roofs: [
     ...(base.roofs ?? []),

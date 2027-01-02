@@ -45,7 +45,7 @@ export type ClassId = 'infantry' | 'heavy' | 'support' | 'engineer' | 'demolitio
  * A class with its loadout, spelled out:
  * `kit:<class>/<weapon>/<sidearm or ->/<armor>/<gear+gear or ->` (`content/loadouts.ts` reads and
  * writes it). The id *is* the loadout, so whatever carries a role (recordings, saves, the party
- * wire, the money ledger, the tape) carries the exact loadout too.
+ * wire, the tape) carries the exact loadout too.
  * A vehicle's is `kit:<vehicle>/<weapon>/<body>`.
  */
 export type KitId = `kit:${string}`;
@@ -56,7 +56,7 @@ export type KitId = `kit:${string}`;
  */
 export type RoleId = BaseRoleId | KitId;
 
-/** What campaign reserves are counted by: a class, or a vehicle. */
+/** What cooldowns and a campaign's survivors go by: a class, or a vehicle. */
 export type RosterKey = ClassId | VehicleRoleId;
 
 /**
@@ -349,6 +349,11 @@ export interface MissionState {
   inProgress?: InProgressLife;
   /** Capture truth; absent in older saves and on maps without capture points (= []). */
   captureTruth?: CaptureTruth[];
+  /**
+   * For each capture point that's ours, the last soldier sent when it was taken: its cooldowns
+   * count from there (`src/timeline/cooldowns.ts`). Absent in older saves.
+   */
+  takenAfter?: Record<string, SoldierId>;
   /** Enemy losses and lost points; absent in older saves (= nothing known yet). */
   lossTruth?: LossTruth;
   /**

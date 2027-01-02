@@ -33,7 +33,7 @@ export const FIRE_RANGE: MapDef = {
   height: H,
   rev: 1,
   ground: { cellSize: CELL, rows },
-  economy: { startMoney: 5000 }, // TUNE: enough to try everything
+  cooldowns: { scale: 0 }, // everything, right away
   walls: borderWalls(W, H, 40),
   water: [],
   concealment: [

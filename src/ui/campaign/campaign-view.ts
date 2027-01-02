@@ -8,7 +8,7 @@ import { str, strDynamic } from '../../content/strings';
 import type { WeatherKind } from '../../sim/world/map';
 import { orientedSlot } from '../../gen/grow';
 import type { orientBlock } from '../../gen/transform';
-import { BLOCK_SETS, type BlockSet, type LevelTag, type RoleCounts } from '../../gen/campaign';
+import { BLOCK_SETS, type BlockSet, type LevelTag } from '../../gen/campaign';
 import type { GeneratedWorld, WorldLevel } from '../../gen/world';
 import { rosterKey } from '../../content/loadouts';
 import type { RosterKey } from '../../contracts/mission';
@@ -52,8 +52,8 @@ export interface CampaignViewModel {
   active: number | null;
   /** Co-op guest before the first attack: the loadouts are the host's to pick. */
   loadoutsShut: boolean;
-  /** What carries into the next level. */
-  carry: { money: number; income: number; reserves: RoleCounts; roles: readonly RoleId[] };
+  /** Who you can deploy. */
+  roles: readonly RoleId[];
   /** Each level's tags. */
   tags: readonly (readonly LevelTag[])[];
   /** The campaign's difficulty, and whether it can still change. */
@@ -125,7 +125,6 @@ const css = `
 .aoo-cp .rolebar { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 10px; }
 .aoo-cp .rolebar button.role { display: flex; width: auto; margin: 0; padding: 4px 6px; gap: 3px;
   align-items: center; font-size: 12px; color: inherit; }
-.aoo-cp .rolebar .n { font-size: 11px; }
 .aoo-cp p { margin: 6px 0; color: #b4c0cc; }
 .aoo-cp .won { color: #8be28b; font-weight: 700; }
 .aoo-cp dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 6px 0 10px; }
@@ -371,10 +370,8 @@ export class CampaignView {
     const weather = conditions?.kind ?? 'clear';
     markers.push({ icon: WEATHER_ICONS[weather], label: str(`campaign.${weather}`) });
     if (conditions?.ice) markers.push({ icon: '🧊', label: str('campaign.ice') });
-    for (const tag of m.tags[lv.index] ?? []) {
-      if (tag.kind === 'tech') continue; // they buy nothing yet: don't promise anything
-      markers.push({ icon: tagIcon(tag), label: tagText(tag) });
-    }
+    if (m.tags[lv.index]?.some((tag) => tag.kind === 'elite'))
+      markers.push({ icon: '💀', label: str('campaign.tag.elite') });
     return markers;
   }
 
@@ -517,17 +514,14 @@ export class CampaignView {
       strip.append(c);
     };
     chip('🏴', String(m.taken.length), str('campaign.taken'));
-    chip('💰', `$${m.carry.money}`, str('campaign.money'));
-    chip('📈', `$${m.carry.income}/s`, str('campaign.income'));
     chip('⚔️', `${Math.round(m.strength * 100)}%`, str('campaign.strength'));
     box.append(strip);
 
-    // Who you can deploy, and how many wait in reserve. Tap for the loadouts.
+    // Who you can deploy. Tap for the loadouts.
     const roles = el('div', 'rolebar');
-    for (const id of m.carry.roles) {
-      const n = m.carry.reserves[rosterKey(id)];
+    for (const id of m.roles) {
       const b = el('button', 'role');
-      b.innerHTML = roleIconSvg(id, 26) + (n ? `<span class="n">×${n}</span>` : '');
+      b.innerHTML = roleIconSvg(id, 26);
       b.title = [str(roleDef(id).nameKey), kitLine(id)].filter(Boolean).join(' · ');
       b.disabled = m.loadoutsShut;
       b.onclick = () => this.actions.openLoadouts(rosterKey(id));
@@ -590,16 +584,4 @@ export class CampaignView {
     foot.append(menu);
     box.append(foot);
   }
-}
-
-type ShownTag = Exclude<LevelTag, { kind: 'tech' }>;
-
-/** A level tag's words (tooltips). */
-function tagText(t: ShownTag): string {
-  return str(t.kind === 'elite' ? 'campaign.tag.elite' : 'campaign.tag.income');
-}
-
-/** A level tag as an icon. */
-function tagIcon(t: ShownTag): string {
-  return t.kind === 'elite' ? '💀' : '💰';
 }

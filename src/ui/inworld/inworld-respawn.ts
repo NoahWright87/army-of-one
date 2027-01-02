@@ -1,33 +1,37 @@
 /**
  * The respawn controls over the battlefield. The battle scene is in respawn mode
  * (`TimeControls`): it plays the tape on a smooth clock; this DOM layer adds:
- * - the money at the shown time, big at the top;
+ * - the battle time shown, at the top;
  * - a timeline: spawn options as lettered chevrons stacked above it (A, B, C… = Alpha, Bravo,
  *   Charlie…; a saved soldier's number for a resume), the last-used one highlighted; deaths as
  *   red ticks; a hatched part past what has played;
  * - |◀ ▶| (previous / next spawn or death), ◀◀ (back 5 s), play / pause, ▶▶ (fast);
  * - circles in the world: every spawn point, and every saved soldier while they're on screen.
  *   Tapping one (or its chevron) glides time and the camera there and opens a small card: the
- *   roles + DEPLOY, or RESUME. Nothing ever jumps.
+ *   roles + DEPLOY, or RESUME. Nothing ever jumps. A role that's
+ *   cooling down says how many others to send first.
  * R / Space selects the last-used spawn (a second press deploys). Everything deployed is a
  * `SpawnOption` the game controller offered: the rules are the controller's.
  */
-import { str, strDynamic, type StringKey } from '../../content/strings';
+import { str, strDynamic } from '../../content/strings';
 import { roleIconSvg } from '../../content/role-icons';
 import { pickerRoster, roleDef } from '../../content/roles';
 import { DEFAULT_TUNING } from '../../content/tuning';
+import { rosterKey, veteranOf } from '../../content/loadouts';
 import { ROLE_CARD_CSS, createRoleCard } from '../respawn/role-card-view';
 import type { RoleId, SpawnOption } from '../../contracts/mission';
 import type { TimeControls } from '../../render/time-controls';
 import { formatBattleTime, TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
-import { availableAt, formatMoney } from '../../timeline/economy';
 import { el, injectStyle, setText } from '../dom';
+import { gearIcon } from '../gear-icon';
+import { kitLine, kitParts } from '../loadout/loadout-model';
 import {
   ordinalFromId,
-  roleCantArrive,
-  roleLocked,
-  roleMoney,
-  shownEconomy,
+  cantSend,
+  roleReadiness,
+  roleToSend,
+  soldierLabel,
+  veteranName,
   type RespawnProps,
   type RespawnUpdate,
 } from '../respawn/respawn-model';
@@ -51,11 +55,11 @@ const NEAR_TICKS = 3 * TICKS_PER_SECOND;
 const DEATH_LEAD = 2 * TICKS_PER_SECOND;
 const BACK_TICKS = 5 * TICKS_PER_SECOND;
 const FAST = 4;
-/** A starting balance this big means money doesn't matter here (basic training). */
-const UNLIMITED_MONEY = 1_000_000;
-
 /** On `body` while a card is open: floating buttons (co-op) go behind it instead of over it. */
 const CARD_OPEN = 'aoo-spawn-card';
+
+/** How many veterans of a class are offered before you ask for the rest. */
+const TOP_VETERANS = 2;
 
 const CSS = `
 .aoo-iw .party-status { color: #9fe1eb; font-weight: 700; }
@@ -69,9 +73,7 @@ const CSS = `
 .aoo-iw .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(8,12,18,.55) 100%); }
 .aoo-iw .top { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); text-align: center;
   text-shadow: 0 2px 6px rgba(0,0,0,.8); }
-.aoo-iw .money { font: 800 30px system-ui, sans-serif; color: #ffd34d; }
-.aoo-iw .money.debt { color: #ff6b6b; }
-.aoo-iw .clock { font: 700 15px system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #c8d0d8; }
+.aoo-iw .clock { font: 700 22px system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #c8d0d8; }
 .aoo-iw .back { position: absolute; left: 10px; top: 10px; pointer-events: auto; min-height: 36px; padding: 0 12px;
   border-radius: 6px; border: 1px solid #3c4650; background: rgba(12,15,19,.8); color: #e6e9ec; font: 700 13px system-ui; cursor: pointer; }
 .aoo-iw .bar { position: absolute; left: 12px; right: 12px; bottom: 12px; pointer-events: auto; display: flex; gap: 6px;
@@ -110,13 +112,27 @@ const CSS = `
 .aoo-iw .card .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; color: #c8d0d8; font-weight: 700; }
 .aoo-iw .card .x { background: none; border: 0; color: #9aa6b2; font-size: 18px; cursor: pointer; }
 .aoo-iw .roles { display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; margin-bottom: 8px; }
-.aoo-iw .roles button { position: relative; height: 44px; border-radius: 6px; border: 2px solid #3c4650; background: #222a32;
-  color: #e6e9ec; cursor: pointer; display: grid; place-items: center; }
+.aoo-iw .roles button { position: relative; min-height: 44px; padding: 3px 0; border-radius: 6px; border: 2px solid #3c4650; background: #222a32;
+  color: #e6e9ec; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.aoo-iw .roles .dial { position: relative; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
+.aoo-iw .roles .wait .dial::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(rgba(150,160,170,.62) calc(var(--wait) * 1turn), rgba(150,160,170,.16) 0); }
 .aoo-iw .roles button.on { border-color: #ffd34d; color: #ffd34d; }
-.aoo-iw .roles button.off { opacity: .35; }
-.aoo-iw .roles button.off.on { opacity: .8; }
+.aoo-iw .roles button.off { border-style: dashed; background: none; color: #7c8792; }
+.aoo-iw .roles button.off svg { opacity: .35; }
+.aoo-iw .roles button.off .dial::after { content: ''; position: absolute; width: 36px; height: 3px; border-radius: 2px;
+  background: #ff6b6b; transform: rotate(-45deg); }
 .aoo-iw .go:disabled { background: #3a3f45; color: #8a96a3; cursor: default; }
-.aoo-iw .roles button small { position: absolute; bottom: 0; right: 2px; font-size: 9px; color: #9aa6b2; }
+.aoo-iw .roles button small { font: 800 11px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #9ee59a; }
+.aoo-iw .roles button.wait small { color: #c8d0d8; }
+.aoo-iw .roles button.vet::before { content: '★'; position: absolute; right: 2px; top: 0; font-size: 11px; color: #ffd34d; }
+.aoo-iw .vets { display: grid; gap: 4px; width: 262px; margin-bottom: 8px; max-height: 148px; overflow-y: auto; }
+.aoo-iw .vets[hidden] { display: none; }
+.aoo-iw .vets button { min-height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px;
+  border: 2px solid #3c4650; background: #222a32; color: #e6e9ec; font: 700 12px system-ui, sans-serif; cursor: pointer; }
+.aoo-iw .vets button.on { border-color: #ffd34d; }
+.aoo-iw .vets small { color: #ffd34d; font: inherit; white-space: nowrap; }
+.aoo-iw .vets .gear { margin-left: auto; display: flex; align-items: center; gap: 2px; color: #9aa6b2; font-weight: 400; }
 .aoo-iw .rolecard { width: 262px; margin-bottom: 8px; }
 .aoo-iw .rolecard .rs-card { margin-top: 0; }
 .aoo-iw .rolecard .rs-card button { min-height: 0; }
@@ -124,11 +140,15 @@ ${ROLE_CARD_CSS}
 .aoo-iw .go { width: 100%; min-height: 48px; border: 0; border-radius: 8px; background: #ffd34d; color: #1a1406;
   font: 900 18px system-ui, sans-serif; letter-spacing: .04em; cursor: pointer; }
 .aoo-iw .go.resume { background: #4dd87a; }
+/* A phone on its side: the veterans go beside the rest, or DEPLOY is off the screen. */
+@media (max-height: 520px) {
+  .aoo-iw .rolepick.wide { display: grid; grid-template-columns: 262px 262px; column-gap: 10px; }
+  .aoo-iw .rolepick.wide .vets { grid-column: 2; grid-row: 1 / span 2; max-height: 220px; align-content: start; }
+}
 @media (max-width: 760px) {
   .aoo-iw .bar { left: 6px; right: 6px; bottom: 6px; flex-wrap: wrap; padding: 6px; padding-top: 30px; }
   .aoo-iw .scrub { flex-basis: 100%; order: -1; }
   .aoo-iw .time { display: none; }
-  .aoo-iw .money { font-size: 24px; }
 }
 `;
 
@@ -146,14 +166,14 @@ export function selectKey(o: SpawnOption): string {
 export interface InWorldOptions {
   /** Deploy `o` (the caller glides into the lead-in first). */
   onDeploy(o: SpawnOption): void;
-  party?(): { tick: Tick | null; status: string | null };
+  /** `sent`: how many soldiers the two of you have sent, which moves the cooldowns. */
+  party?(): { tick: Tick | null; sent: number; status: string | null };
   /** A way out ("← HQ", "← Campaign"…). */
   back?: { label: string; run(): void };
 }
 
 export class InWorldRespawn {
   private readonly root = el('div', 'aoo-iw');
-  private readonly money = el('div', 'money');
   private readonly clock = el('div', 'clock');
   private readonly spots = el('div', 'spots');
   private readonly cardLayer = el('div', 'cards');
@@ -162,7 +182,9 @@ export class InWorldRespawn {
   private readonly marks = el('div', 'marks');
   private readonly chevs = el('div', 'chevs');
   private readonly teammate = el('div', 'teammate');
+  private partySent = 0;
   private readonly partyStatus = el('div', 'party-status');
+  /** Where the picked role comes in, when that's after the spawn's own mark. */
   private readonly headEl = el('div', 'head');
   private readonly scrub = el('div', 'scrub');
   private readonly time = el('span', 'time');
@@ -174,6 +196,10 @@ export class InWorldRespawn {
   private current: string | null = null;
   /** The option whose card is open. */
   private open: SpawnOption | null = null;
+  /** When the picked role comes in at the open option; read every frame, so kept. */
+  private comesAt: Tick = 0;
+  /** Re-reads the open card's cooldowns. */
+  private refreshRoles: (() => void) | null = null;
   private pauseAt: number | null = null;
   private spotEls = new Map<string, HTMLButtonElement>();
   private chevEls = new Map<string, HTMLButtonElement>();
@@ -191,7 +217,7 @@ export class InWorldRespawn {
     injectStyle('aoo-iw-css', CSS);
     this.labels = spawnLabels(props.map, str('inworld.nato').split(','), strDynamic);
     const top = el('div', 'top');
-    top.append(this.money, this.clock, this.partyStatus);
+    top.append(this.clock, this.partyStatus);
     this.teammate.hidden = true;
     this.root.append(el('div', 'vignette'), this.spots, top, this.cardLayer, this.buildBar());
     if (opts.back) {
@@ -224,13 +250,16 @@ export class InWorldRespawn {
   update(u: RespawnUpdate): void {
     this.props = { ...this.props, ...(u as Partial<RespawnProps>) };
     this.rebuild();
-    this.renderMarks();
     if (this.open) {
       const k = optionKeyOf(this.open);
       const same = this.props.options.find((o) => optionKeyOf(o) === k) ?? null;
       if (!same) this.closeCard();
-      else this.open = same;
+      else {
+        this.open = same;
+        this.refreshRoles?.();
+      }
     }
+    this.renderMarks();
   }
 
   /** The option whose card is open (the coach checks it). */
@@ -362,7 +391,8 @@ export class InWorldRespawn {
     const teammate = Math.ceil(tick / step) * step;
     const c = this.controls;
     const latest = this.props.options.reduce((t, o) => Math.max(t, optionTick(o)), 0);
-    return Math.max(60, c?.frontier ?? 0, latest, this.props.reachedTick ?? 0, teammate);
+    const arrives = this.open ? this.comesAt : 0;
+    return Math.max(60, c?.frontier ?? 0, latest, arrives, this.props.reachedTick ?? 0, teammate);
   }
 
   // ---------- controls ----------
@@ -430,11 +460,16 @@ export class InWorldRespawn {
     this.openCard(o);
     const at = this.placeOf(o);
     if (at) c.focus(at.x, at.y);
-    void c.travelTo(optionTick(o)).then(() => {
+    void c.travelTo(this.comesAt).then(() => {
       // A resume circle rides on the soldier: look at where they are at that time.
       const there = this.placeOf(o);
       if (there) c.focus(there.x, there.y);
     });
+  }
+
+  /** When you'd be in control: a new soldier as the picked role, which may wait for a gap in the traffic. */
+  private arrivalTick(o: SpawnOption): Tick {
+    return roleReadiness(this.props, o, roleToSend(this.props, o)).tick ?? optionTick(o);
   }
 
   private deploy(o: SpawnOption): void {
@@ -453,6 +488,10 @@ export class InWorldRespawn {
       this.pauseAt = null;
     }
     const party = this.opts.party?.();
+    if (party && party.sent !== this.partySent) {
+      this.partySent = party.sent;
+      this.refreshRoles?.();
+    }
     const teammate = party?.tick;
     const span = this.span();
     this.teammate.hidden = teammate == null;
@@ -478,28 +517,8 @@ export class InWorldRespawn {
     const icon = c.rate !== 0 && !c.traveling ? '❚❚' : '▶';
     if (this.playBtn.textContent !== icon) this.playBtn.textContent = icon;
     this.fastBtn.classList.toggle('on', c.rate === FAST);
-    this.renderMoney(c.tick);
     this.renderSpots(c.tick);
     this.placeCard();
-  }
-
-  /** Money that can't run out (basic training) isn't shown: it isn't a choice. */
-  private moneyShown() {
-    const l = shownEconomy(this.props);
-    return l && l.start < UNLIMITED_MONEY ? l : null;
-  }
-
-  private renderMoney(tick: number): void {
-    const l = this.moneyShown();
-    if (!l) {
-      this.money.hidden = true;
-      return;
-    }
-    this.money.hidden = false;
-    const v = availableAt(l, Math.round(tick));
-    const text = formatMoney(v);
-    if (this.money.textContent !== text) this.money.textContent = text;
-    this.money.classList.toggle('debt', v < 0);
   }
 
   private renderMarks(): void {
@@ -550,7 +569,13 @@ export class InWorldRespawn {
           name: this.labels.get(o.spawnPointId)?.name ?? o.spawnPointId,
           time,
         })
-      : str('inworld.resumeHere', { n: ordinalFromId(o.soldierId), time });
+      : str('inworld.pointAt', {
+          name: soldierLabel(
+            this.props.soldiers.find((s) => s.id === o.soldierId),
+            ordinalFromId(o.soldierId),
+          ),
+          time,
+        });
   }
 
   private soldierPos(id: string | undefined): { x: number; y: number } | null {
@@ -649,6 +674,8 @@ export class InWorldRespawn {
 
   private openCard(o: SpawnOption): void {
     this.open = o;
+    this.comesAt = this.arrivalTick(o);
+    this.refreshRoles = null;
     document.body.classList.add(CARD_OPEN);
     const card = el('div', 'card');
     const head = el('div', 'head');
@@ -671,57 +698,128 @@ export class InWorldRespawn {
     card.append(go);
     this.cardLayer.replaceChildren(card);
     this.placeCard();
+    this.renderMarks();
   }
 
   /**
-   * The role buttons and the stat card. Locked or unaffordable roles can be tapped to read their
-   * card (DEPLOY then says why it's off); picking an available role clears that.
+   * The role buttons and the stat card. One that's cooling down or can't come here can be tapped
+   * to read its card (DEPLOY then says why it's off).
    */
   private rolePicker(o: SpawnOption, go: HTMLButtonElement): HTMLElement {
     const wrap = el('div', 'roles');
     const card = createRoleCard();
     const info = el('div', 'rolecard');
     info.append(card.root);
-    const money = new Map(roleMoney(o, this.props).map((m) => [m.roleId, m]));
-    const buttons: [RoleId, HTMLButtonElement][] = [];
-    const goLabel = go.textContent ?? '';
-    let shown: RoleId = this.props.roleId ?? 'rifleman';
-    const refresh = (blocked: StringKey | null) => {
-      for (const [rid, b] of buttons) b.classList.toggle('on', rid === shown);
-      card.show(this.props.tuning ?? DEFAULT_TUNING, shown, money.get(shown)?.price);
-      go.disabled = blocked !== null;
-      go.textContent = blocked ? str(blocked) : goLabel;
-    };
-    const blockOf = (id: RoleId): StringKey | null => {
-      if (roleLocked(this.props, id)) return 'role.card.locked';
-      const here = roleCantArrive(this.props, o, id);
-      if (here) return here;
-      const m = money.get(id);
-      return m && !m.affordable ? 'role.card.tooPricey' : null;
-    };
-    for (const r of pickerRoster(this.props.roles).map(roleDef)) {
-      const m = money.get(r.id);
-      const b = el('button', blockOf(r.id) ? 'off' : '');
-      b.innerHTML = roleIconSvg(r.id, 22, '');
+    const roles = pickerRoster(this.props.roles).map(roleDef);
+    const buttons = roles.map((r) => {
+      const b = el('button');
+      const dial = el('span', 'dial');
+      dial.innerHTML = roleIconSvg(r.id, 22, '');
+      const label = el('small');
       b.dataset['role'] = r.id;
-      b.title = `${str(r.nameKey)}${m ? ` · ${m.price}` : ''}`;
-      if (m && m.price && this.moneyShown()) b.append(el('small', '', m.price));
-      b.onclick = () => {
-        shown = r.id;
-        const blocked = blockOf(r.id);
-        if (!blocked) {
-          this.props = { ...this.props, roleId: r.id };
-          this.props.onRole?.(r.id);
+      b.append(dial, label);
+      wrap.append(b);
+      return { r, b, label };
+    });
+    const goLabel = go.textContent ?? '';
+    let shown: RoleId = roleToSend(this.props, o);
+    const both = el('div', 'rolepick');
+    const vets = el('div', 'vets');
+    let allVets = false;
+    const mates = (role: RoleId) =>
+      (this.props.veterans ?? []).filter((v) => rosterKey(v) === rosterKey(role));
+    /** A new recruit, and the class's best veterans. */
+    const showVets = () => {
+      const all = mates(shown);
+      const recruit = roles.find((r) => rosterKey(r.id) === rosterKey(shown))?.id;
+      vets.hidden = all.length === 0;
+      both.classList.toggle('wide', !vets.hidden);
+      vets.classList.toggle('all', allVets);
+      if (!all.length || !recruit) return;
+      const top = allVets ? all : all.slice(0, TOP_VETERANS);
+      // The one picked stays in sight.
+      if (!top.includes(shown) && all.includes(shown)) top[top.length - 1] = shown;
+      const pickBtn = (role: RoleId, name: string, level?: number) => {
+        const b = el('button', role === shown ? 'on' : '');
+        b.dataset['veteran'] = level === undefined ? 'recruit' : String(veteranOf(role)?.serial);
+        b.append(el('span', '', name));
+        if (level !== undefined) {
+          const gear = kitParts(role);
+          b.title = [name, kitLine(role)].join(' · ');
+          b.append(el('small', '', str('veteran.level', { n: level })));
+          const own = el('span', 'gear', gear?.line.split(' · ')[0]);
+          for (const g of gear?.gear ?? []) own.append(gearIcon(g.icon, 14, g.name));
+          b.append(own);
         }
-        refresh(blocked);
+        b.onclick = () => pick(role);
+        return b;
+      };
+      const more = el('button', 'more', str('veteran.more', { n: all.length - top.length }));
+      more.onclick = () => {
+        allVets = true;
+        showVets();
         this.placeCard();
       };
-      buttons.push([r.id, b]);
-      wrap.append(b);
+      vets.replaceChildren(
+        pickBtn(recruit, str('veteran.recruit')),
+        ...top.map((v) => pickBtn(v, veteranName(v)!, veteranOf(v)!.level)),
+        ...(all.length > top.length ? [more] : []),
+      );
+    };
+    const refresh = () => {
+      this.comesAt = this.arrivalTick(this.open ?? o);
+      // The option may have been offered anew since the card opened.
+      const all = roles.map((r) => roleReadiness(this.props, this.open ?? o, r.id));
+      // Where nobody ever waits (boot camp), the cooldowns are no choice: don't show them.
+      const timed = all.some((x) => x.cooldown !== '' && x.cooldown !== str('cooldown.always'));
+      buttons.forEach(({ r, b, label }, i) => {
+        const at = all[i]!;
+        b.className = [
+          at.blocked ? 'off' : at.waiting > 0 ? 'wait' : '',
+          rosterKey(r.id) === rosterKey(shown) ? 'on' : '',
+          mates(r.id).length ? 'vet' : '',
+        ].join(' ');
+        b.style.setProperty('--wait', String(at.waiting));
+        const text = at.blocked ? '' : at.label;
+        setText(label, text);
+        label.hidden = !timed;
+        b.title = [str(r.nameKey), cantSend(at) ?? text].filter(Boolean).join(' · ');
+      });
+      showVets();
+      const mine = roleReadiness(this.props, this.open ?? o, shown);
+      card.show(
+        this.props.tuning ?? DEFAULT_TUNING,
+        shown,
+        veteranOf(shown) ? str('veteran.once') : timed ? mine.cooldown : undefined,
+      );
+      const why = cantSend(mine);
+      go.disabled = why !== null;
+      go.textContent = why ?? goLabel;
+    };
+    const pick = (role: RoleId) => {
+      shown = role;
+      const at = roleReadiness(this.props, this.open ?? o, role);
+      const ready = cantSend(at) === null;
+      if (ready) {
+        this.props = { ...this.props, roleId: role };
+        this.props.onRole?.(role);
+        this.pauseAt = null;
+        this.controls?.setRate(0);
+      }
+      refresh();
+      if (ready) void this.controls?.travelTo(this.comesAt);
+      this.renderMarks();
+      this.placeCard();
+    };
+    for (const { r, b } of buttons) {
+      b.onclick = () => {
+        allVets = false;
+        pick(r.id);
+      };
     }
-    const both = el('div', 'rolepick');
-    both.append(wrap, info);
-    refresh(blockOf(shown));
+    both.append(wrap, vets, info);
+    refresh();
+    this.refreshRoles = refresh;
     return both;
   }
 
@@ -743,6 +841,7 @@ export class InWorldRespawn {
 
   private closeCard(): void {
     this.open = null;
+    this.refreshRoles = null;
     document.body.classList.remove(CARD_OPEN);
     this.cardLayer.replaceChildren();
   }

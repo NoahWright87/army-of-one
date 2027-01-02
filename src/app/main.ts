@@ -210,7 +210,15 @@ import {
   readCampaign,
   writeCampaign,
 } from './campaign-storage';
-import { winWw2Mission } from './ww2-progress';
+import { countsForWw2, readWw2Roster, winWw2Mission } from './ww2-progress';
+import { PromotionScreen } from '../ui/results/promotion-screen';
+import {
+  afterBattle,
+  EMPTY_ROSTER,
+  veteranRole,
+  type Roster,
+  type ServiceRow,
+} from '../timeline/veterans';
 import { browserStorage } from './storage';
 import { SEED_TAG_SETTING, seedTagSettingDef, seedTagText, showSeedTag } from '../ui/hud/seed-tag';
 import { buildInfo } from './build-info';
@@ -387,6 +395,20 @@ const campaignReplay = !!campaignBattle && params.get('replay') === '1';
 const fromHub = params.get('go') === '1';
 /** Picked on the campaign map: that's where leaving and winning lead. */
 const fromMap = fromHub && params.get('from') === 'map';
+/**
+ * The veterans this battle can use and change; null where it isn't part of a campaign: a skirmish,
+ * a battle already won, or one with a friend (whose roster would it be?).
+ */
+let roster: Roster | null = partyCode()
+  ? null
+  : campaignBattle
+    ? campaignReplay
+      ? null
+      : (readCampaign()?.veterans ?? EMPTY_ROSTER)
+    : fromMap && countsForWw2(MISSION.id)
+      ? readWw2Roster()
+      : null;
+
 /** The painted camera projection in CSS pixels, including render scale. */
 function campaignProjection(): BattleProjection | null {
   const key = game.scene.isActive('replay') ? 'replay' : 'battle';
@@ -673,6 +695,7 @@ function coachSteps(h: BtHint): CoachStep[] {
 }
 const complete = new CompleteScreen(uiRoot);
 const results = new ResultsScreen(uiRoot);
+const promotions = new PromotionScreen(uiRoot);
 const quickHint = new QuickRedeployHint(uiRoot);
 const panel = new SettingsPanel(uiRoot, settings);
 // Touch controls and auto-aim.
@@ -1229,11 +1252,11 @@ async function startGame(): Promise<void> {
     rangeMap
       ? withTuning(gameTuning(), {
           ai: { enabled: false },
-          economy: { enabled: false },
+          cooldowns: { scale: 0 },
           vision: { enabled: false }, // no fog of war at home
         })
       : PICKED.range
-        ? withTuning(gameTuning(), { economy: { enabled: false } }) // every class is free
+        ? withTuning(gameTuning(), { cooldowns: { scale: 0 } }) // every class is ready
         : shared
           ? {
               ...baseTuning(),
@@ -1526,7 +1549,7 @@ async function startGame(): Promise<void> {
       }
       if (campaignBattle) {
         // Won a campaign level: it's taken; the results lead back to the map.
-        if (extra && !campaignReplay) takeCampaignLevel(extra);
+        const service = extra && !campaignReplay ? takeCampaignLevel(extra) : null;
         if (!extra) {
           complete.show(stats, returnToCampaign);
           showWithoutBattle();
@@ -1537,6 +1560,9 @@ async function startGame(): Promise<void> {
             playLabel: str('campaign.backToMap'),
             autopilot: !!campaignPilot && !campaignPilot.stopped,
           });
+          // The autopilot clicks the results away: nothing may be in front of them.
+          if (service && !(campaignPilot && !campaignPilot.stopped))
+            promotions.show(service, extra.tuning);
         }
         if (
           campaignPilot &&
@@ -1553,7 +1579,16 @@ async function startGame(): Promise<void> {
         }
         return;
       }
-      if (fromMap) winWw2Mission(MISSION.id);
+      let service: ServiceRow[] | null = null;
+      if (fromMap) {
+        const after =
+          extra && roster
+            ? afterBattle(roster, extra.mission, extra.tape.all(), extra.tuning.veterans)
+            : null;
+        winWw2Mission(MISSION.id, undefined, after?.roster);
+        service = after?.rows ?? null;
+        roster = null;
+      }
       if (!extra) {
         complete.show(stats, onPlayAgain);
         return;
@@ -1572,6 +1607,7 @@ async function startGame(): Promise<void> {
           onRepeat: onPlayAgain,
         });
       else showResults(extra, onPlayAgain);
+      if (service) promotions.show(service, extra.tuning);
     },
     hideScreens: () => {
       if (!unifiedOn()) stopBattleScene();
@@ -1792,6 +1828,7 @@ async function startGame(): Promise<void> {
         ? {
             party: () => ({
               tick: party.teammateTick,
+              sent: party.sent().length,
               status: !party.ready
                 ? str('duo.waitInMission')
                 : party.waiting
@@ -1805,7 +1842,7 @@ async function startGame(): Promise<void> {
         const c = controls;
         if (party || !c) return onDeploy(o);
         c.setRate(0);
-        const from = Math.max(c.start, leadInStart(o, spawnRules(tuning)));
+        const from = Math.max(c.start, leadInStart(controller.arrivalFor(o), spawnRules(tuning)));
         void c.travelTo(from).then(() => {
           if (live) onDeploy(o);
         });
@@ -2205,6 +2242,7 @@ async function startGame(): Promise<void> {
     clock,
     resolver,
     ...(party ? { party } : {}),
+    veterans: (): RoleId[] => veteranRoles(roster, controller.tuning),
     ...(localSquad
       ? { localCompanions: (game, live, deployment) => localSquad.plan(game, live, deployment) }
       : {}),
@@ -2453,22 +2491,35 @@ async function startGame(): Promise<void> {
   }
 }
 
+/** As role ids, best first. */
+function veteranRoles(r: Roster | null, tuning: Tuning): RoleId[] {
+  return [...(r?.soldiers ?? [])]
+    .sort((a, b) => b.xp - a.xp || a.serial - b.serial)
+    .map((v) => veteranRole(v, tuning.veterans));
+}
+
 /**
- * Marks this battle's level taken in the campaign and carries its money,
- * survivors, unlocks and battle time over. Only for the active level: a
- * reload of a won level's results changes nothing.
+ * Marks this battle's level taken in the campaign and carries its
+ * survivors and battle time over. Only for the active level: a
+ * reload of a won level's results changes nothing. Returns how everyone did.
  */
-function takeCampaignLevel(results: CompleteResults): void {
+function takeCampaignLevel(results: CompleteResults): ServiceRow[] | null {
   const c = readCampaign();
-  if (!c || !worldPlaytest || c.seed !== worldPlaytest.seed) return;
-  if (c.active?.missionId !== MISSION.id) return;
+  if (!c || !worldPlaytest || c.seed !== worldPlaytest.seed) return null;
+  if (c.active?.missionId !== MISSION.id) return null;
   const result = levelResult({
     level: worldPlaytest.level,
-    map: results.map,
-    tuning: results.tuning,
     mission: results.mission,
   });
-  if (result) writeCampaign(finishLevel(campaignWorld(c), c, result));
+  if (!result) return null;
+  const after =
+    roster && afterBattle(roster, results.mission, results.tape.all(), results.tuning.veterans);
+  roster = null;
+  writeCampaign({
+    ...finishLevel(campaignWorld(c), c, result),
+    ...(after ? { veterans: after.roster } : {}),
+  });
+  return after?.rows ?? null;
 }
 
 /** localStorage, or null where it's blocked (private mode). */

@@ -4,7 +4,6 @@
  *   npm run sim -- --map mission-03 --script breach-naive    # scripted scenario, prints events
  *   npm run sim -- --map mission-03 --list                   # list scenarios
  *   npm run sim -- --scenario rescue|chain|bench             # echoes (sim-echoes.ts)
- *   npm run sim -- --scenario economy [--lives a,b] [--enemies]  # money (sim-economy.ts)
  *   npm run sim -- --scenario pacing [--seeds 11,42] [--levels 3] [--difficulty normal]
  * mission-03 "Breach" is the only mission; `--script` defaults to it.
  * Flags: --quiet (no per-event lines), --all-events (include every shot/damage event).
@@ -22,7 +21,6 @@ import { runScenario } from '../src/sim/scenarios/driver';
 import { MISSION_03_SCENARIOS } from '../src/sim/scenarios/mission-03';
 import type { MapDef } from '../src/sim/world/map';
 import { runEchoScenario } from './sim-echoes';
-import { runEconomyScenario } from './sim-economy';
 
 function arg(name: string, fallback: string): string {
   const i = process.argv.indexOf(`--${name}`);
@@ -32,12 +30,6 @@ const flag = (name: string) => process.argv.includes(`--${name}`);
 
 if (arg('scenario', '') === 'pacing') {
   runPacingCli(process.argv);
-  process.exit(0);
-}
-
-if (arg('scenario', '') === 'economy') {
-  const lives = arg('lives', 'breach-slow,breach-rescue,breach-resume,breach-win').split(',');
-  await runEconomyScenario(lives, flag('enemies'));
   process.exit(0);
 }
 

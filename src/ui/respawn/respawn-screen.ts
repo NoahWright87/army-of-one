@@ -10,8 +10,8 @@
  *   screen.setResolving(null);                                  // sweep done
  *   screen.destroy();
  */
-import { str, type StringKey } from '../../content/strings';
-import { DEFAULT_ROLE, isRoleId, pickerRoster, roleDef } from '../../content/roles';
+import { str } from '../../content/strings';
+import { isRoleId, pickerRoster, roleDef } from '../../content/roles';
 import type {
   RoleId,
   LaneChange,
@@ -44,22 +44,20 @@ import {
   type OptionKey,
   type RespawnProps,
   type RespawnUpdate,
-  moneyTip,
-  optionMoney,
-  roleCantArrive,
-  roleLocked,
-  roleMoney,
-  shownEconomy,
+  cantSend,
+  roleReadiness,
+  roleToSend,
+  type RoleReadiness,
   initialSelection,
   timelineRows,
   type LaneTimelineRow,
   type SpawnTimelineRow,
   type TimelineRow,
+  veteranName,
 } from './respawn-model';
 import { roleIconG, roleIconSvg } from '../../content/role-icons';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { createRoleCard } from './role-card-view';
-import { balanceAt, formatMoney, moneyCurve } from '../../timeline/economy';
 import { DEFAULT_RESPAWN_SETTINGS, type RespawnViewSettings } from './respawn-settings';
 import { RESPAWN_CSS } from './respawn-style';
 import {
@@ -69,7 +67,6 @@ import {
   panBy,
   pinchFactor,
   tickToX,
-  xToTick,
   wheelZoomFactor,
   zoomAt,
   axisTicks,
@@ -89,8 +86,6 @@ const collapsedSpawns = new Set<string>();
 const PULSE_MS = 1800;
 const FLASH_MS = 1400;
 const AXIS_H = 40;
-/** Height of the money strip under the lanes. */
-const MONEY_H = 46;
 const DRAG_SLOP_PX = 6;
 
 /** Phone, wide map: the top area shows the map instead of the timeline (remembered). */
@@ -135,18 +130,15 @@ export class RespawnScreen {
   private readonly rowsWrap = el('div', 'rs-rows');
   private readonly emptyEl = el('div', 'rs-empty', str('respawn.timeline.empty'));
   private readonly legendEl = el('div', 'rs-legend');
-  /** The money line under the lanes. */
-  private readonly moneyEl = el('div', 'rs-money');
   private readonly tip = el('div', 'rs-tip');
   private readonly deployBtn = el('button', 'rs-deploy');
   /** One role button beside DEPLOY; it opens the role menu. */
   private readonly roleBtn = el('button', 'rs-role-btn');
   private readonly roleMenu = el('div', 'rs-role-menu');
-  private readonly roleMoneyEl = el('div');
   private readonly roleGridEl = el('div', 'rs-rm-grid');
   /** One card for the menu's lifetime so its bars can slide between roles. */
   private readonly roleCard = createRoleCard();
-  /** A locked or unaffordable role being looked at (can't be picked). */
+  /** A role that can't come here being looked at (can't be picked). */
   private previewId: RoleId | null = null;
   private readonly main = el('div', 'rs-main');
   /** Revealed map. */
@@ -244,8 +236,7 @@ export class RespawnScreen {
   /** Picks the role for the next new soldier. */
   pickRole(roleId: RoleId): void {
     this.previewId = null;
-    if (roleLocked(this.props, roleId)) return;
-    if (roleCantArrive(this.props, this.selectedOption(), roleId)) return;
+    if (cantSend(this.readiness(roleId)) !== null) return;
     this.props = { ...this.props, roleId };
     this.props.onRole?.(roleId);
     this.renderOptions();
@@ -321,7 +312,7 @@ export class RespawnScreen {
     bar.append(tools);
     this.scroller.append(this.axisWrap, this.rowsWrap);
     this.frame.append(this.scroller, this.emptyEl, this.tip);
-    tl.append(bar, this.frame, this.moneyEl, this.legendEl);
+    tl.append(bar, this.frame, this.legendEl);
     this.legendEl.hidden = true;
     this.legendEl.onclick = () => this.toggleLegend(false);
 
@@ -335,7 +326,7 @@ export class RespawnScreen {
     dbar.append(this.deployBtn);
 
     main.append(tl, this.mapPanel.root, dbar);
-    this.roleMenu.append(this.roleMoneyEl, this.roleGridEl, this.roleCard.root);
+    this.roleMenu.append(this.roleGridEl, this.roleCard.root);
     this.root.append(main, this.roleMenu);
   }
 
@@ -423,20 +414,6 @@ export class RespawnScreen {
     };
     window.addEventListener('keydown', onRoleKey);
     this.cleanups.push(() => window.removeEventListener('keydown', onRoleKey));
-
-    // Money strip: hover (or tap) for the balance at that battle time.
-    const moneyTipAt = (e: PointerEvent) => {
-      const l = shownEconomy(this.props);
-      if (!l || !this.view) return;
-      const hit = (e.target as Element | null)?.closest('[data-tip]')?.getAttribute('data-tip');
-      const px = e.clientX - this.moneyEl.getBoundingClientRect().left - this.labelWidth();
-      if (!hit && px < 0) return this.hideTip();
-      const tick = Math.max(0, Math.round(xToTick(this.view, px)));
-      this.showTip(hit ?? moneyTip(l, tick), e.clientX, e.clientY);
-    };
-    on(this.moneyEl, 'pointermove', moneyTipAt);
-    on(this.moneyEl, 'pointerdown', moneyTipAt);
-    on(this.moneyEl, 'pointerleave', () => this.hideTip());
 
     // Timeline: drag to pan, pinch/wheel to zoom, tap an O to select, tap a marker for details.
     const pointers = new Map<number, { x: number; y: number }>();
@@ -702,7 +679,7 @@ export class RespawnScreen {
     const why = this.previewBlock();
     if (why) {
       this.deployBtn.disabled = true;
-      this.deployBtn.innerHTML = `<span class="go">${esc(str(why))}</span>`;
+      this.deployBtn.innerHTML = `<span class="go">${esc(why)}</span>`;
       this.deployBtn.title = '';
       return;
     }
@@ -715,7 +692,7 @@ export class RespawnScreen {
       o.kind === 'new'
         ? str('respawn.deploy.where', {
             place: spawnPointName(p.map, o.spawnPointId),
-            time: formatBattleTime(o.entryTick),
+            time: formatBattleTime(this.readiness(this.roleFor(o).roleId).tick ?? o.entryTick),
           })
         : str('respawn.deploy.where', {
             place: str('respawn.timeline.soldier', {
@@ -737,64 +714,60 @@ export class RespawnScreen {
         locked: true,
       };
     }
-    return { roleId: this.props.roleId ?? DEFAULT_ROLE, locked: false };
+    return { roleId: roleToSend(this.props, o), locked: false };
   }
 
-  /** The role button (icon + price, 🔒 on a resume) and its menu. */
+  private readiness(roleId: RoleId): RoleReadiness {
+    return roleReadiness(this.props, this.selectedOption(), roleId);
+  }
+
+  /** The role button (icon + cooldown, 🔒 on a resume) and its menu. */
   private renderRoles(o: SpawnOption | null): void {
     if (!this.props.onRole) return;
     const { roleId, locked } = this.roleFor(o);
-    const money = roleMoney(o, this.props);
-    const m = money.find((x) => x.roleId === roleId);
-    const poor = !locked && !!m && !m.affordable;
-    this.roleBtn.className = `rs-role-btn${locked ? ' locked' : ''}${poor ? ' poor' : ''}`;
+    const r = this.readiness(roleId);
+    this.roleBtn.className = `rs-role-btn${locked ? ' locked' : ''}${!locked && r.blocked ? ' poor' : ''}`;
     this.roleBtn.disabled = locked;
     this.roleBtn.title = str(roleDef(roleId).nameKey);
     this.roleBtn.setAttribute('aria-label', str(roleDef(roleId).nameKey));
     this.roleBtn.innerHTML =
       roleIconSvg(roleId, 28) +
-      (locked ? `<span class="lock">🔒</span>` : m ? `<span class="p">${esc(m.price)}</span>` : '');
+      (locked
+        ? `<span class="lock">🔒</span>`
+        : r.label
+          ? `<span class="p">${esc(r.label)}</span>`
+          : '');
     if (locked) this.toggleRoleMenu(false);
     if (this.roleMenu.hidden) return;
-    const avail = o ? optionMoney(o, this.props) : null;
     const items = pickerRoster(this.props.roles).map((id, i) => {
       const r = roleDef(id);
-      const rm = money.find((x) => x.roleId === r.id);
-      const shut = roleLocked(this.props, r.id);
-      const away = roleCantArrive(this.props, o, r.id);
-      const off = shut || !!away || (!!rm && !rm.affordable);
+      const at = this.readiness(r.id);
+      const shut = at.blocked === 'role.card.locked';
       const sel = r.id === (this.previewId ?? roleId);
-      const tip = shut ? str('respawn.roleLocked') : away ? str(away) : str(r.blurbKey);
+      const tip = shut ? str('respawn.roleLocked') : str(at.blocked ?? r.blurbKey);
       return (
-        `<button type="button" class="rs-rm-item${sel ? ' sel' : ''}${off ? ' poor off' : ''}" data-role="${esc(r.id)}"` +
+        `<button type="button" class="rs-rm-item${sel ? ' sel' : ''}${at.blocked || at.left ? ' poor off' : ''}" data-role="${esc(r.id)}"` +
         ` title="${esc(tip)}">` +
         roleIconSvg(r.id, 24) +
         `<span class="n">${esc(str(r.nameKey))}</span>` +
-        (shut ? `<span class="p">🔒</span>` : rm ? `<span class="p">${esc(rm.price)}</span>` : '') +
+        (shut
+          ? `<span class="p">🔒</span>`
+          : at.label
+            ? `<span class="p">${esc(at.label)}</span>`
+            : '') +
         `<span class="k">${i + 1}</span></button>`
       );
     });
-    this.roleMoneyEl.className = `rs-rm-money${avail?.debt ? ' debt' : ''}`;
-    this.roleMoneyEl.textContent = avail ? avail.text : '';
-    this.roleMoneyEl.hidden = !avail;
     this.roleGridEl.innerHTML = items.join('');
     const shown = this.previewId ?? roleId;
-    this.roleCard.show(
-      this.props.tuning ?? DEFAULT_TUNING,
-      shown,
-      money.find((x) => x.roleId === shown)?.price,
-    );
+    this.roleCard.show(this.props.tuning ?? DEFAULT_TUNING, shown, this.readiness(shown).cooldown);
   }
 
   /** The DEPLOY label while a role that can't be picked is on show (null: deploy as normal). */
-  private previewBlock(): StringKey | null {
+  private previewBlock(): string | null {
     const id = this.previewId;
     if (!id || this.roleMenu.hidden) return null;
-    if (roleLocked(this.props, id)) return 'role.card.locked';
-    const away = roleCantArrive(this.props, this.selectedOption(), id);
-    if (away) return away;
-    const rm = roleMoney(this.selectedOption(), this.props).find((x) => x.roleId === id);
-    return rm && !rm.affordable ? 'role.card.tooPricey' : null;
+    return cantSend(this.readiness(id));
   }
 
   /** Opens/closes the role menu (above the role button). */
@@ -939,67 +912,6 @@ export class RespawnScreen {
     );
     this.rowsWrap.innerHTML = `<svg class="rs-rows-svg" width="${totalW}" height="${H}">${out.join('')}</svg>`;
     this.rowsWrap.style.height = `${H}px`;
-    this.renderMoney(labelW, totalW, x, sel);
-  }
-
-  /** The balance over battle time, on the timeline's own scale. */
-  private renderMoney(
-    labelW: number,
-    totalW: number,
-    x: (t: number) => number,
-    sel: SpawnOption | null,
-  ): void {
-    const l = shownEconomy(this.props);
-    this.moneyEl.hidden = !l;
-    if (!l) return;
-    const H = MONEY_H;
-    const end = Math.max(this.domain.to, ...l.purchases.map((p) => p.tick));
-    const pts = moneyCurve(l, end);
-    const lo = Math.min(0, ...pts.map((p) => p.v));
-    const hi = Math.max(1, ...pts.map((p) => p.v));
-    const y = (v: number) => r1(H - 6 - ((v - lo) / (hi - lo)) * (H - 14));
-    const path = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t)} ${y(p.v)}`).join('');
-    const s: string[] = [];
-    s.push(
-      `<defs><clipPath id="rs-clip-money"><rect x="${labelW}" y="0" width="${totalW - labelW}" height="${H}"/></clipPath></defs>`,
-    );
-    s.push(`<text class="mn-lbl" x="8" y="${r1(H / 2 + 4)}">${esc(str('money.title'))}</text>`);
-    s.push(`<g clip-path="url(#rs-clip-money)">`);
-    if (lo < 0) {
-      s.push(
-        `<rect class="mn-debt" x="${labelW}" y="${y(0)}" width="${totalW - labelW}" height="${r1(H - y(0))}"/>`,
-      );
-    }
-    s.push(`<line class="mn-zero" x1="${labelW}" y1="${y(0)}" x2="${totalW}" y2="${y(0)}"/>`);
-    s.push(`<path class="mn-line" d="${path}"/>`);
-    for (const b of l.bounties) {
-      const tip = esc(str('money.bountyTip', { money: formatMoney(b.amount) }));
-      s.push(
-        `<circle class="mn-bounty" cx="${x(b.tick)}" cy="${y(balanceAt(l, b.tick))}" r="2.5" data-tip="${tip}"/>`,
-      );
-    }
-    for (const p of l.purchases) {
-      const tip = esc(
-        str('money.purchaseTip', {
-          role: str(roleDef(p.roleId).nameKey),
-          money: formatMoney(p.cost),
-        }),
-      );
-      s.push(
-        `<circle class="mn-buy" cx="${x(p.tick)}" cy="${y(balanceAt(l, p.tick))}" r="3.5" data-tip="${tip}"/>`,
-      );
-    }
-    if (sel?.kind === 'new') {
-      const gx = x(sel.entryTick);
-      const v = balanceAt(l, sel.entryTick);
-      s.push(`<line class="guide" x1="${gx}" y1="0" x2="${gx}" y2="${H}"/>`);
-      s.push(
-        `<g class="mn-sel" data-tip="${esc(moneyTip(l, sel.entryTick))}"><circle cx="${gx}" cy="${y(v)}" r="4.5"/>` +
-          `<text x="${gx + 7}" y="${Math.max(11, y(v) - 6)}">${esc(formatMoney(v))}</text></g>`,
-      );
-    }
-    s.push(`</g>`);
-    this.moneyEl.innerHTML = `<svg class="rs-money-svg" width="${totalW}" height="${H}">${s.join('')}</svg>`;
   }
 
   private rowSvg(
@@ -1145,7 +1057,7 @@ export class RespawnScreen {
       `<g class="lbl${isSel ? ' sel' : ''}${r.neverSpawned ? ' never' : ''}${row.interactive ? '' : ' inert'}" data-tip="${tip}">` +
       `<rect x="0" y="${y0}" width="${labelW}" height="${h}"/>` +
       roleIconG(r.roleId, 8, r1(y0 + (h - icon) / 2), icon) +
-      `<text class="name" x="${12 + icon}" y="${r1(y0 + h / 2 + 5)}">${esc(str('respawn.timeline.soldierShort', { n: r.ordinal }))}</text>` +
+      `<text class="name" x="${12 + icon}" y="${r1(y0 + h / 2 + 5)}">${esc(veteranName(r.roleId) ?? str('respawn.timeline.soldierShort', { n: r.ordinal }))}</text>` +
       `</g>`
     );
   }
@@ -1217,14 +1129,8 @@ export class RespawnScreen {
       );
     }
     if (o && row.key) {
-      const money = optionMoney(o, this.props);
       const tip = esc(
-        [
-          str('respawn.spawn.rowTip', { place: row.name, time: formatBattleTime(o.entryTick) }),
-          money?.text,
-        ]
-          .filter(Boolean)
-          .join(' · '),
+        str('respawn.spawn.rowTip', { place: row.name, time: formatBattleTime(o.entryTick) }),
       );
       const mx = x(o.entryTick);
       const a = Math.max(6, Math.min(10, h * 0.32));

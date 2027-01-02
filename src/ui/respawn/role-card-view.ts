@@ -9,6 +9,7 @@ import type { Tuning } from '../../content/tuning';
 import type { RoleId } from '../../contracts/mission';
 import { el } from '../dom';
 import { gearIcon } from '../gear-icon';
+import { veteranName } from './respawn-model';
 import { kitParts } from '../loadout/loadout-model';
 import { roleCard, type RoleCard } from './role-card-model';
 
@@ -96,8 +97,8 @@ export function createRoleCard(): RoleCardEl {
   const root = el('div', 'rs-card');
   const head = el('div', 'h');
   const name = el('b');
-  const price = el('span', 'p');
-  head.append(name, price);
+  const wait = el('span', 'p');
+  head.append(name, wait);
   const blurb = el('div', 'blurb');
   // What a class carries.
   const kit = el('div', 'kit');
@@ -146,11 +147,11 @@ export function createRoleCard(): RoleCardEl {
     paintDetail();
   });
 
-  const show = (tuning: Tuning, roleId: RoleId, cost: string | undefined): void => {
+  const show = (tuning: Tuning, roleId: RoleId, cooldown: string | undefined): void => {
     const c = roleCard(tuning, roleId);
     const def = roleDef(roleId);
-    name.textContent = str(def.nameKey);
-    price.textContent = cost ?? '';
+    name.textContent = veteranName(roleId) ?? str(def.nameKey);
+    wait.textContent = cooldown ?? '';
     blurb.textContent = str(def.blurbKey);
     const parts = kitParts(roleId);
     kit.replaceChildren(

@@ -1,6 +1,6 @@
 /**
  * The six classes and what they can carry: weapons, sidearms, armor and
- * gear, who may take what, and what a class costs. Plain data plus the pure rules that read it.
+ * gear, and who may take what. Plain data plus the pure rules that read it.
  * What each piece does in a fight is `tuning.loadout` (and the weapons' own tuning).
  *
  * A finished loadout is a `KitId` string, which is a `RoleId`: see `contracts/mission.ts`.
@@ -72,8 +72,6 @@ export interface ClassDef {
   id: ClassId;
   nameKey: StringKey;
   blurbKey: StringKey;
-  /** Spawn cost, whatever it carries, plus any `extraCost` below. */
-  cost: number;
   weapons: readonly WeaponId[];
   armor: readonly ArmorId[];
   /** What a player who never opens the loadout screen gets. */
@@ -91,8 +89,6 @@ export interface WeaponDef {
   variant?: VariantId;
   /** Shows the sidearm row. */
   sidearm?: true;
-  /** Added to the class's price, for balance. */
-  extraCost?: number;
 }
 
 export interface SidearmDef {
@@ -132,8 +128,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'infantry',
     nameKey: 'class.infantry',
     blurbKey: 'class.infantry.blurb',
-    // Always free, whatever it carries: you can always throw another soldier in.
-    cost: 0,
     weapons: ['rifle', 'assaultRifle', 'smg'],
     armor: BODY,
     start: { weapon: 'rifle', sidearm: null, armor: 'medium', gear: ['frag', 'molotov'] },
@@ -142,7 +136,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'heavy',
     nameKey: 'class.heavy',
     blurbKey: 'class.heavy.blurb',
-    cost: 50, // TUNE (was the Machine Gunner's)
     weapons: ['mg', 'lmg', 'flamethrower'],
     armor: BODY,
     start: { weapon: 'mg', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
@@ -151,7 +144,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'support',
     nameKey: 'class.support',
     blurbKey: 'class.support.blurb',
-    cost: 30, // TUNE (was the Medic's)
     weapons: ['carbine', 'smg', 'shield'],
     armor: BODY,
     start: { weapon: 'shield', sidearm: 'pistol', armor: 'medium', gear: ['medkit', 'bandolier'] },
@@ -160,7 +152,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'engineer',
     nameKey: 'class.engineer',
     blurbKey: 'class.engineer.blurb',
-    cost: 25, // TUNE (was the Engineer's)
     weapons: ['carbine', 'smg', 'shotgun'],
     armor: BODY,
     start: {
@@ -174,7 +165,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'demolitions',
     nameKey: 'class.demolitions',
     blurbKey: 'class.demolitions.blurb',
-    cost: 45, // TUNE (was the Mortar's)
     weapons: ['bazooka', 'mortar', 'flamethrower'],
     armor: BODY,
     start: { weapon: 'bazooka', sidearm: null, armor: 'medium', gear: ['frag', 'bandolier'] },
@@ -183,7 +173,6 @@ export const CLASSES: readonly ClassDef[] = [
     id: 'recon',
     nameKey: 'class.recon',
     blurbKey: 'class.recon.blurb',
-    cost: 40, // TUNE (was the Sniper's)
     weapons: ['sniper', 'scopedRifle', 'silencedSniper', 'antiTankRifle'],
     armor: ['light', 'medium', 'ghillie'],
     start: {
@@ -243,7 +232,6 @@ export const WEAPONS: readonly WeaponDef[] = [
     icon: 'shield',
     role: 'shield',
     sidearm: true,
-    extraCost: 5, // TUNE: a Shield was $35
   },
   {
     id: 'shotgun',
@@ -258,7 +246,6 @@ export const WEAPONS: readonly WeaponDef[] = [
     blurbKey: 'weapon.bazooka.blurb',
     icon: 'bazooka',
     role: 'bazooka',
-    extraCost: 15, // TUNE: a Bazooka was $60
   },
   {
     id: 'mortar',
@@ -302,7 +289,6 @@ export const WEAPONS: readonly WeaponDef[] = [
     role: 'sniper',
     variant: 'antiTankRifle',
     sidearm: true,
-    extraCost: 15, // TUNE: like the Bazooka's
   },
 ];
 
@@ -551,6 +537,48 @@ export function kitId(l: Loadout): KitId {
   return `kit:${l.classId}/${l.weapon}/${l.sidearm ?? '-'}/${l.armor}/${gear.join('+') || '-'}`;
 }
 
+// ---------- Veterans ----------
+
+/** Who a veteran is: written behind their loadout, so that recordings and replays have it too. */
+export interface VeteranTag {
+  /** 1: no better than a recruit. */
+  level: number;
+  /** Where in `RANK_IDS` and `SURNAMES` (`soldier-names.ts`). */
+  rank: number;
+  name: number;
+  /** Their number in the campaign's roster. */
+  serial: number;
+}
+
+const TAG = /^(\d{1,2})\.(\d)\.(\d{1,3})\.(\d{1,6})$/;
+const tags = new Map<string, VeteranTag | null>();
+
+/** A veteran's role id: `kit:…@3.2.17.42`. */
+export function veteranId(kit: KitId, v: VeteranTag): KitId {
+  return `${recruitId(kit)}@${v.level}.${v.rank}.${v.name}.${v.serial}` as KitId;
+}
+
+/** The veteran behind a role id; null for a recruit. */
+export function veteranOf(id: RoleId | undefined): VeteranTag | null {
+  if (!id?.startsWith('kit:')) return null;
+  const hit = tags.get(id);
+  if (hit !== undefined) return hit;
+  const at = id.indexOf('@');
+  const m = at < 0 ? null : TAG.exec(id.slice(at + 1));
+  const out = m
+    ? { level: Number(m[1]), rank: Number(m[2]), name: Number(m[3]), serial: Number(m[4]) }
+    : null;
+  if (tags.size >= CACHE_LIMIT) tags.clear();
+  tags.set(id, out);
+  return out;
+}
+
+/** The same class and gear without the veteran. */
+export function recruitId<T extends RoleId>(id: T): T {
+  const at = id.indexOf('@');
+  return at < 0 ? id : (id.slice(0, at) as T);
+}
+
 const parsed = new Map<string, Loadout | null>();
 /** Ids come from saves and from other players: don't let junk fill the cache. */
 const CACHE_LIMIT = 2000;
@@ -564,8 +592,13 @@ export function parseKit(id: unknown): Loadout | null {
   if (typeof id !== 'string' || !id.startsWith('kit:') || id.length > 200) return null;
   const hit = parsed.get(id);
   if (hit !== undefined) return hit;
-  const [classId, weapon, sidearm, armor, gear, ...rest] = id.slice(4).split('/');
   let out: Loadout | null = null;
+  if (id.includes('@')) {
+    out = veteranOf(id as KitId) ? parseKit(recruitId(id as KitId)) : null;
+    parsed.set(id, out);
+    return out;
+  }
+  const [classId, weapon, sidearm, armor, gear, ...rest] = id.slice(4).split('/');
   if (rest.length === 0 && classId && weapon && sidearm && armor && gear) {
     const l = {
       classId,
@@ -593,10 +626,6 @@ export function isLegalKit(id: unknown): id is KitId {
   return l !== null && kitId(legalLoadout(l)) === id;
 }
 
-export function kitCost(l: Loadout): number {
-  return classDef(l.classId).cost + (weaponDef(l.weapon).extraCost ?? 0);
-}
-
 // ---------- Vehicles ----------
 
 export type VehicleWeaponId = 'mg' | 'lmg' | 'cannon' | 'lightCannon';
@@ -616,7 +645,7 @@ export interface VehicleDef {
   start: { weapon: VehicleWeaponId; body: BodyId };
 }
 
-/** In the spawn picker's order. Names and prices are the roles' (`roles.ts`). */
+/** In the spawn picker's order. Names are the roles' (`roles.ts`). */
 export const VEHICLES: readonly VehicleDef[] = [
   { id: 'truck', weapons: ['mg', 'lmg'], start: { weapon: 'mg', body: 'light' } },
   { id: 'tank', weapons: ['cannon', 'lightCannon'], start: { weapon: 'cannon', body: 'heavy' } },
@@ -676,7 +705,10 @@ const RIGS: ReadonlyMap<string, Rig> = new Map(
 
 /** Reads a vehicle loadout's id; null for anything else, a plain vehicle included. */
 export function parseRig(id: unknown): Rig | null {
-  return typeof id === 'string' ? (RIGS.get(id) ?? null) : null;
+  if (typeof id !== 'string') return null;
+  const rig = RIGS.get(id);
+  if (rig || !id.includes('@')) return rig ?? null;
+  return veteranOf(id as KitId) ? (RIGS.get(recruitId(id as KitId)) ?? null) : null;
 }
 
 /** The vehicle a role drives, whatever its loadout; null: on foot. */
@@ -734,7 +766,7 @@ const LEGACY_CLASS: Record<BaseRoleId, RosterKey> = {
   sidecar: 'sidecar',
 };
 
-/** What reserves of this role are counted under; old roles go to their nearest class. */
+/** What cooldowns and survivors of this role are counted under; old roles go to their nearest class. */
 export function rosterKey(roleId: RoleId | undefined): RosterKey {
   const l = parseKit(roleId);
   return l

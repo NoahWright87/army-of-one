@@ -2,9 +2,9 @@
  * `?scene=campaign`: the campaign map. No Phaser. Starts a
  * campaign if there's none (a random seed); Attack makes a level the active one and opens its
  * battle (`from=campaign`); while it's active, Resume is the only way in. Winning it brings you
- * back here with the level taken and its money and survivors carried over (app/main.ts).
+ * back here with the level taken and its survivors kept (app/main.ts).
  */
-import { BLOCK_TUNING, CAMPAIGN_CAMERA, DEFAULT_TUNING } from '../content/tuning';
+import { BLOCK_TUNING, CAMPAIGN_CAMERA } from '../content/tuning';
 import { worldLevelOrigin } from '../gen/region';
 import { rosterOf } from '../content/roles';
 import { str } from '../content/strings';
@@ -247,12 +247,7 @@ export function startCampaignMap(host: HTMLElement, initialBattle?: URL): void {
         won: campaignWon(world, state),
         strength: enemyGrowth(state),
         active: state.active?.level ?? null,
-        carry: {
-          money: state.money,
-          income: DEFAULT_TUNING.economy.baseIncomePerSecond + state.incomeBonus,
-          reserves: state.reserves,
-          roles: rosterOf(loadoutsOpen(state) ? readLoadouts() : campaignLoadouts(state)),
-        },
+        roles: rosterOf(loadoutsOpen(state) ? readLoadouts() : campaignLoadouts(state)),
         tags: levelTags(world),
         loadoutsShut: party?.seat === 'guest' && loadoutsOpen(state),
         difficulty: state.difficulty,

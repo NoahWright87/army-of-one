@@ -353,7 +353,7 @@ export interface BlockDef {
   name: string;
   /** A scenario or an arena map; absent for a block. */
   kind?: 'scenario' | 'arena';
-  /** Scenarios: a training course (starter kits, unlocked by the cues; money is no object). */
+  /** Scenarios: a training course (starter kits, unlocked by the cues; no cooldowns). */
   training?: true;
   /** A player start (levels grow from it) or an enemy HQ (the objective). */
   role?: BlockRole;

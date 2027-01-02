@@ -1,5 +1,5 @@
 /**
- * DOM HUD overlay: money, battle clock, objective, damage vignette, mission complete banner,
+ * DOM HUD overlay: battle clock, objective, damage vignette, mission complete banner,
  * the bottom row (`LoadoutHud`), plus the debug overlay. All text comes from pure models (hud-model.ts,
  * debug-model.ts); this file only touches the DOM.
  */
@@ -16,9 +16,6 @@ const HUD_CSS = `
 .aoo-hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; color: #f1f3f5;
   font: 600 14px/1.2 system-ui, sans-serif; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 .aoo-hud .tl { position: absolute; top: 23px; left: 64px; }
-.aoo-hud .money { font-variant-numeric: tabular-nums; color: #9ee59a; }
-.aoo-hud .money.debt { color: #ff8a80; } .aoo-hud .money[hidden] { display: none; }
-.aoo-hud .money .rate { opacity: .75; font-weight: 500; margin-left: 6px; }
 .aoo-hud .tr { position: absolute; top: 12px; right: 12px; font-size: 22px; font-variant-numeric: tabular-nums; }
 .aoo-hud .obj { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 14px;
   background: rgba(0,0,0,.35); padding: 3px 10px; border-radius: 3px; white-space: nowrap; }
@@ -29,7 +26,7 @@ const HUD_CSS = `
 .aoo-hud .icons .helmets { font-size: 16px; letter-spacing: -2px; }
 .aoo-hud .icons .helmets.many { letter-spacing: 0; font-size: 15px; font-weight: 700; }
 .aoo-hud .icons svg { display: block; }
-/* A narrow phone: the objective goes under the money and the clock. */
+/* A narrow phone: the objective goes under the clock. */
 .aoo-hud .countdown { position: absolute; top: 44px; left: 50%; transform: translateX(-50%); font-size: 17px;
   font-weight: 800; color: #ffd34d; background: rgba(0,0,0,.45); padding: 3px 10px; border-radius: 6px;
   white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -53,10 +50,7 @@ export class Hud {
   /** The stance and weapon icons. */
   readonly loadout: LoadoutHud;
   private readonly clock = el('div', 'tr');
-  /** Money. */
-  private readonly money = el('div', 'money');
-  private readonly moneyNum = el('span', 'num');
-  private readonly moneyRate = el('span', 'rate');
+
   private readonly obj = el('div', 'obj');
   /** No objective line (HQ areas and the range have none to give). */
   quiet = false;
@@ -75,10 +69,6 @@ export class Hud {
     injectStyle('aoo-hud-css', HUD_CSS);
     this.root = el('div', 'aoo-hud');
     const tl = el('div', 'tl');
-    this.money.title = str('hud.moneyLabel');
-    this.money.hidden = true;
-    this.money.append(this.moneyNum, this.moneyRate);
-    tl.append(this.money);
     this.clock.title = str('hud.clockLabel');
     this.banner.hidden = true;
     this.icons.append(this.flagsEl, this.helmetsEl);
@@ -106,13 +96,6 @@ export class Hud {
     const rootCls = `aoo-hud ${m.status}`;
     if (this.root.className !== rootCls) this.root.className = rootCls;
     setText(this.clock, m.clock);
-    if (this.money.hidden !== (m.money === null)) this.money.hidden = m.money === null;
-    if (m.money !== null) {
-      setText(this.moneyNum, m.money);
-      setText(this.moneyRate, m.moneyRate ?? '');
-      const cls = m.moneyDebt ? 'money debt' : 'money';
-      if (this.money.className !== cls) this.money.className = cls;
-    }
     // Icons when there are flags or enemies to count; the text otherwise.
     const useIcons = (m.flags.length > 0 || m.enemiesLeft !== null) && !m.missionComplete;
     if (this.icons.hidden === useIcons) this.icons.hidden = !useIcons;

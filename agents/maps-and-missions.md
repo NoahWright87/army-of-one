@@ -36,6 +36,6 @@ which roads and rivers cross the country between. South is up, as in the landing
 shows up as a skirmish.
 
 **Starting over lives on the campaign maps**, not in the HQ, which only picks the campaign. A won battle
-replays as a skirmish: it never changes the campaign. Restarting clears saved runs but not best times.
+replays as a skirmish: it never changes the campaign, its veterans included. Restarting clears saved runs but not best times.
 
 **The random campaign** is carved out of one big board, so a level's way out is the next one's way in.

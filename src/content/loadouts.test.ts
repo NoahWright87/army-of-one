@@ -71,8 +71,6 @@ describe('classes', () => {
       expect(l.gear).toHaveLength(armorSlots(l.armor));
       expect(isLegalKit(kitId(l))).toBe(true);
     }
-    for (const l of everyLoadout().filter((x) => x.classId === 'infantry'))
-      expect(roleDef(kitId(l)).cost).toBe(0);
   });
 
   it('armor decides the gear slots; Recon swaps heavy armor for a ghillie suit', () => {

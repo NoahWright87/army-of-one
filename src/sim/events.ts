@@ -60,6 +60,8 @@ export type SimEvent =
       by?: string;
       /** Armor stopped most of the hit (a ricochet). */
       armored?: true;
+      /** What armor kept out: a shield's whole job. */
+      stopped?: number;
       /** A headshot: extra damage. */
       critical?: true;
       /** Burning: no blood, no thud. */

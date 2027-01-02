@@ -98,9 +98,6 @@ export class BattleScene extends Phaser.Scene {
   private firstFrame = true;
   /** The view the HUD last showed (it only changes when the sim steps). */
   private hudView: WorldView | null = null;
-  /** Cached HUD money and the tick it was computed at. */
-  private money: { balance: number; rate: number } | null = null;
-  private moneyTick: number | null = null;
   private ghostDrawn = false;
   /** The live soldier's spawn during the countdown. */
   private arrivalSpawn: SpawnPointDef | null = null;
@@ -384,8 +381,6 @@ export class BattleScene extends Phaser.Scene {
     this.pendingEmote = undefined;
     this.lookAim = null;
     this.hudView = null;
-    this.money = null;
-    this.moneyTick = null;
     this.ghostDrawn = false;
     this.input.setDefaultCursor('none');
     this.services.hud.setVisible(true);
@@ -574,21 +569,13 @@ export class BattleScene extends Phaser.Scene {
     // The HUD only changes when the sim steps (the view object is replaced then).
     if (this.view !== this.hudView) {
       this.hudView = this.view;
-      // Money: refolded at most every quarter second of battle time.
-      if (
-        driver?.money &&
-        (this.moneyTick === null || Math.abs(this.view.tick - this.moneyTick) >= 15)
-      ) {
-        this.moneyTick = this.view.tick;
-        this.money = driver.money();
-      }
-      hud.update(buildHudModel(this.view, this.liveId, this.money));
+      hud.update(buildHudModel(this.view, this.liveId));
       // The stance and weapon icons follow the live soldier.
       const liveView = this.view.soldiers.find((s) => s.id === this.liveId);
       hud.loadout.update(
         liveView?.loadout,
         liveView && {
-          name: identityVars(identityOf(liveView)).full!,
+          name: identityVars(identityOf(liveView, this.world.map.id)).full!,
           hp: liveView.hp,
           hpFraction: hpFraction(liveView.hp, liveView.maxHp),
         },

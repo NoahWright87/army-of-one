@@ -94,21 +94,9 @@ export function campaignWorld(c: CampaignState): GeneratedWorld {
   return w;
 }
 
-/**
- * A campaign level's map with its campaign settings: the
- * starting money and income it was started with, the reserves and the roster.
- */
+/** A campaign level's map with the roster it was started with. */
 export function applyLevelSettings(map: MapDef, s: LevelSettings): MapDef {
-  return {
-    ...map,
-    economy: {
-      ...map.economy,
-      startMoney: s.startMoney,
-      baseIncomePerSecond: s.incomePerSecond,
-      reserves: { ...s.reserves },
-    },
-    roles: [...s.roles],
-  };
+  return { ...map, roles: [...s.roles] };
 }
 
 /** A fresh URL for another page of the game (keeps only `dev`). */

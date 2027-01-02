@@ -54,6 +54,7 @@ export interface HarnessOptions {
   /** Give the clock a `nowMs()` (the manual clock's time) for the spinner estimate. */
   clockNow?: boolean;
   localCompanions?: GameAdapters['localCompanions'];
+  veterans?: GameAdapters['veterans'];
 }
 
 export function createHarness(o: HarnessOptions = {}): Harness {
@@ -83,6 +84,7 @@ export function createHarness(o: HarnessOptions = {}): Harness {
     ),
     options: { resolvePace: () => null, resumeOnReload: true, ...o.options },
     localCompanions: o.localCompanions,
+    ...(o.veterans ? { veterans: o.veterans } : {}),
     log: (m) => logs.push(m),
     onEvent: (e) => {
       events.push(e);

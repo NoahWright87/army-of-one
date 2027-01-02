@@ -1,6 +1,6 @@
 import type { ArmorProfile } from '../sim/combat/armor';
-import type { BaseRoleId, ClassId, VehicleRoleId } from '../contracts/mission';
-import type { ArmorId, BodyId, VariantId, WeaponId } from './loadouts';
+import type { BaseRoleId, ClassId, RosterKey, VehicleRoleId } from '../contracts/mission';
+import type { ArmorId, BodyId, VariantId, VehicleWeaponId, WeaponId } from './loadouts';
 import type { CoverMaterial } from '../sim/world/map';
 import type { GroundKind } from './ground';
 import { meters } from './units';
@@ -1613,41 +1613,35 @@ export interface Tuning {
     enemyFadeSeconds: number;
   };
   /**
-   * Money on the timeline. UI and flow only: the sim never reads it.
-   * Maps may override the start and base income (`map.economy`) and each capture point's
-   * income (`capturePoint.income`). Role prices are `cost` in roles.ts.
+   * How many others have to be sent before a class can come to a spawn point again
+   * (`cooldowns.ts`). Flow and UI only: the sim never reads them. Maps and spawn points may
+   * change them (`CooldownRules`).
    */
-  economy: {
-    /** Off: every role is free and no money is shown. */
-    enabled: boolean;
-    startMoney: number;
-    /** Income per second of battle time, whatever happens. */
-    baseIncomePerSecond: number;
-    /** Extra income per second while a capture point is ours. */
-    captureIncomePerSecond: number;
-    /** One-time bounty per enemy loss. */
-    bounty: {
-      rifleman: number;
-      smg: number;
-      grenadier: number;
-      gunner: number;
-      sniper: number;
-      scout: number;
-      engineer: number;
-      mortar: number;
-      medic: number;
-      shield: number;
-      shotgun: number;
-      bazooka: number;
-      molotov: number;
-      flamethrower: number;
-      truck: number;
-      tank: number;
-      sidecar: number;
-      turret: number;
-      vehicle: number;
-      mine: number;
-    };
+  cooldowns: {
+    /** Every cooldown × this; 0: everyone is always ready. */
+    scale: number;
+    /** The share of it each class has at first, on a new mission or a point just taken. */
+    first: number;
+    /** 7: every 8th soldier can be one. This is with the gear a class starts with. */
+    spawns: Record<RosterKey, number>;
+    /** Added or taken off for what they carry instead. Never below 1. */
+    weapon: Partial<Record<WeaponId, number>>;
+    armor: Partial<Record<ArmorId, number>>;
+    vehicleWeapon: Partial<Record<VehicleWeaponId, number>>;
+    body: Partial<Record<BodyId, number>>;
+  };
+  /** Soldiers who lived through a won battle of a campaign (`src/timeline/veterans.ts`). */
+  veterans: {
+    /** Experience per point of damage done to enemies. */
+    perDamage: number;
+    /** …and per point enemies dealt them, what their armor stopped included. */
+    perDamageTaken: number;
+    /** Experience needed for level 2, 3, … */
+    levels: readonly number[];
+    /** A rank up every this many levels. */
+    levelsPerRank: number;
+    /** What each level adds, as a share of the stat. Never damage. */
+    boost: { hp: number; speed: number; reload: number; sight: number };
   };
 }
 
@@ -2871,32 +2865,48 @@ export const DEFAULT_TUNING: Tuning = {
     enemySight: meters(13.6), // TUNE: ~ai.sightRange
     enemyFadeSeconds: 3, // TUNE
   },
-  economy: {
-    enabled: true,
-    startMoney: 100, // TUNE (owner's example)
-    baseIncomePerSecond: 1, // TUNE
-    captureIncomePerSecond: 2, // TUNE
-    bounty: {
-      rifleman: 5, // TUNE
-      smg: 5, // TUNE
-      grenadier: 8, // TUNE
-      gunner: 10, // TUNE
-      sniper: 12, // TUNE
-      scout: 6, // TUNE
-      engineer: 8, // TUNE
-      mortar: 12, // TUNE
-      medic: 10, // TUNE
-      shield: 10, // TUNE
-      shotgun: 10, // TUNE
-      bazooka: 12, // TUNE
-      molotov: 8, // TUNE
-      flamethrower: 12, // TUNE
-      sidecar: 24, // TUNE
-      truck: 60, // TUNE
-      tank: 120, // TUNE
-      turret: 20, // TUNE
-      vehicle: 5, // TUNE
-      mine: 2, // TUNE
+  cooldowns: {
+    scale: 1,
+    first: 0.5, // TUNE: rounded up, so an Engineer can be your second soldier
+    spawns: {
+      infantry: 0, // always: you can always throw another soldier in
+      engineer: 1, // TUNE
+      support: 2, // TUNE
+      heavy: 3, // TUNE
+      recon: 3, // TUNE
+      demolitions: 5, // TUNE
+      sidecar: 7, // TUNE
+      truck: 10, // TUNE
+      tank: 14, // TUNE
+    },
+    weapon: {
+      lmg: -1, // TUNE
+      flamethrower: 1, // TUNE
+      scopedRifle: -1, // TUNE
+      antiTankRifle: 1, // TUNE
+    },
+    armor: {
+      light: -1, // TUNE
+      heavy: 1, // TUNE
+    },
+    vehicleWeapon: {
+      lmg: -1, // TUNE
+      lightCannon: -3, // TUNE
+    },
+    body: {
+      heavy: 2, // TUNE
+    },
+  },
+  veterans: {
+    perDamage: 1, // TUNE
+    perDamageTaken: 0.5, // TUNE
+    levels: [100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5500], // TUNE: 100 is about one kill
+    levelsPerRank: 2, // TUNE
+    boost: {
+      hp: 0.04, // TUNE
+      speed: 0.01, // TUNE
+      reload: 0.05, // TUNE
+      sight: 0.03, // TUNE
     },
   },
 };
@@ -3017,18 +3027,8 @@ export const BLOCK_TUNING = {
     minutesToFull: 30, // TUNE
     /** "Elite enemies" levels: budget × this (capped at full). */
     eliteBudget: 1.5, // TUNE
-    /** Levels tagged Income+ per world. */
-    incomeLevels: 3, // TUNE
-    /** Base income per second each Income+ level taken adds for the rest of the campaign. */
-    incomeBonus: 0.5, // TUNE
-    /** Extra levels marked Elite at random (besides those holding big rewards), as a share. */
+    /** Extra levels marked Elite at random (besides dead ends and walled bases), as a share. */
     eliteShare: 0.1, // TUNE
-    /** Tech points for taking a level: base, + dead end, + elite. */
-    /** Tech points a new campaign starts with. They buy nothing for now. */
-    techStart: 1, // TUNE
-    techBase: 1, // TUNE
-    techDeadEnd: 1, // TUNE
-    techElite: 2, // TUNE (was 1; two more roles to unlock)
   },
   /** Carving the world into levels by its terrain (`gen/carve.ts`). */
   carve: {
@@ -3204,8 +3204,10 @@ export const CAMPAIGN_AUTOPILOT = {
   rolePerformanceCeiling: 4,
   roleKillCredit: 25,
   roleInteractionCredit: 25,
-  roleSavingsCostMultiple: 3,
-  // Each of the last `roleRepeatLives` soldiers of a class that costs money makes it this much less likely.
+  // The class with the longest cooldown here is this much likelier than one that's always ready;
+  // the rest fall in between.
+  roleCooldownWeight: 5, // TUNE
+  // Each of the last `roleRepeatLives` soldiers of a class with a cooldown makes it this much less likely.
   roleRepeatLives: 4,
   roleRepeatWeight: 0.3,
   // A gun that can't reach across the ground here (looked at up to `roleOpenGround`) is picked less.

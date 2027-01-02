@@ -12,7 +12,7 @@ import { pointLostAfter } from './losses';
 import { oursTicks } from './captures';
 import { compareIds } from '../sim/core/ids';
 import { secondsToTicks, type Tick } from '../sim/core/time';
-import type { MapDef } from '../sim/world/map';
+import type { MapDef, SpawnPointDef } from '../sim/world/map';
 
 export interface SpawnRules {
   /** Gap between successive new soldiers at the same spawn point. */
@@ -71,6 +71,13 @@ export function nextEntryTick(
   return Math.max(openTick + n * rules.spawnIntervalTicks, last + rules.spawnIntervalTicks);
 }
 
+/** A forward point lost to enemy soldiers closes from that tick on. */
+function lostBefore(p: SpawnPointDef, losses: LossTruth | undefined, open: Tick, entry: Tick) {
+  if (p.kind !== 'capture' || p.capturePointId === undefined) return false;
+  const lost = pointLostAfter(losses, p.capturePointId, open);
+  return lost !== null && entry >= lost;
+}
+
 /**
  * Every respawn choice currently available. New soldiers: one option per open spawn point, at
  * that point's next free entry slot; capture points that are ours in the capture truth
@@ -97,11 +104,7 @@ export function deriveSpawnOptions(
     const plan = planArrival(p, openTick + stagingTicks, soldiers, rules.spawnIntervalTicks);
     if (!plan) continue;
     const entryTick = plan.entryTick;
-    // A forward point lost to enemy soldiers closes from that tick on.
-    if (p.kind === 'capture' && p.capturePointId !== undefined) {
-      const lost = pointLostAfter(losses, p.capturePointId, openTick);
-      if (lost !== null && entryTick >= lost) continue;
-    }
+    if (lostBefore(p, losses, openTick, entryTick)) continue;
     options.push({
       kind: 'new',
       spawnPointId: p.id,
@@ -145,6 +148,7 @@ export function optionForRole(
   rules: SpawnRules,
   roleId: RoleId | undefined,
   captures: readonly CaptureTruth[] = [],
+  losses?: LossTruth,
 ): Extract<SpawnOption, { kind: 'new' }> | null {
   const p = map.spawnPoints.find((sp) => sp.id === option.spawnPointId);
   const openTick = spawnPointOpenTick(map, option.spawnPointId, captures);
@@ -153,7 +157,7 @@ export function optionForRole(
   const stagingTicks =
     p.kind === 'capture' && (p.transport || capture?.antiAirTurrets) ? rules.leadInTicks : 0;
   const plan = planArrival(p, openTick + stagingTicks, soldiers, rules.spawnIntervalTicks, roleId);
-  if (!plan) return null;
+  if (!plan || lostBefore(p, losses, openTick, plan.entryTick)) return null;
   return {
     ...option,
     entryTick: plan.entryTick,

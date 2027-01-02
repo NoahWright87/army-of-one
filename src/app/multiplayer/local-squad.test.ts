@@ -59,10 +59,10 @@ it('records local teammates in one world, steps them out with the primary and re
   expect(errors).toEqual([]);
 });
 
-it('budgets all four simultaneous soldiers from the same balance', async () => {
+it('sends only one of a class with a timer when four come at once', async () => {
   const map = arena({
     roles: ['rifleman', 'gunner'],
-    economy: { startMoney: 50, baseIncomePerSecond: 0 },
+    cooldowns: { first: 0 },
   });
   const squad = new LocalAutopilotSquad(map, 3, () => {});
   const h = createHarness({
@@ -80,7 +80,6 @@ it('budgets all four simultaneous soldiers from the same balance', async () => {
     'rifleman',
     'rifleman',
   ]);
-  expect(run.money?.()?.balance).toBe(0);
 });
 
 it('replaces a fallen secondary without ending the primary run', async () => {
