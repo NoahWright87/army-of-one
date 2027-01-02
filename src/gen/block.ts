@@ -18,6 +18,7 @@
 import { isPropKey, type PropKey } from '../content/props';
 import type { ClassId, RoleId } from '../contracts/mission';
 import { CLASSES } from '../content/loadouts';
+import { isFrameId, type FrameId } from '../content/sign-styles';
 import { isImageKey, type ImageKey } from '../content/assets';
 import { HEIGHT_LETTERS } from '../sim/world/height-map';
 import { BLOCK_CELLS, GROUND, isGroundKind } from '../content/ground';
@@ -98,6 +99,13 @@ interface PropLook {
   facing?: number;
 }
 
+/** What a signpost says when you walk up to it (speech markup). */
+export interface SignText {
+  text: string;
+  /** A different frame than the post's own. */
+  frame?: FrameId;
+}
+
 export type BlockItem =
   /** `firingSurface`: the id of a `raised` item soldiers fire over this from. */
   | (ItemBase & PropLook & { kind: 'wall'; rect: CellRect; firingSurface?: string })
@@ -122,7 +130,7 @@ export type BlockItem =
   /** A ladder from `bottom` to `top`, both as fractions (0..1) of `rect`. */
   | (ItemBase & { kind: 'ladder'; rect: CellRect; bottom: CellPoint; top: CellPoint })
   /** Scenery: a picture drawn over `rect`. */
-  | (ItemBase & { kind: 'prop'; rect: CellRect; image: ImageKey })
+  | (ItemBase & { kind: 'prop'; rect: CellRect; image: ImageKey; sign?: SignText })
   /** HQ furniture you use (campaign table, projector…): `STATIONS` in content. */
   | (ItemBase & { kind: 'station'; rect: CellRect; station: StationId })
   /**
@@ -166,6 +174,7 @@ export type CueFields = Pick<
   | 'seconds'
   | 'say'
   | 'one'
+  | 'again'
   | 'by'
   | 'until'
   | 'arrows'
@@ -620,11 +629,17 @@ function validRule(v: unknown): boolean {
   );
 }
 
+function validSign(v: unknown): boolean {
+  const s = v as SignText | null;
+  return !!s && typeof s.text === 'string' && optional(s.frame, isFrameId);
+}
+
 /** A gate's rule and a cue's fields have the right shape (the rest is `validDetails`). */
 function validCourseItem(i: BlockItem): boolean {
   if (i.kind === 'gate') {
     return optional(i.opens, validRule);
   }
+  if (i.kind === 'prop') return optional(i.sign, validSign);
   if (i.kind !== 'cue') return true;
   return (
     CUE_MOMENTS.includes(i.on) &&
@@ -633,6 +648,7 @@ function validCourseItem(i: BlockItem): boolean {
     optional(i.until, (v) => typeof v === 'string' || strings(v)) &&
     optional(i.by, (v) => typeof v === 'string') &&
     optional(i.one, (v) => v === true) &&
+    optional(i.again, (v) => v === true) &&
     optional(i.light, (v) => typeof v === 'string') &&
     optional(i.who, (v) => typeof v === 'string') &&
     optional(i.seconds, seconds) &&

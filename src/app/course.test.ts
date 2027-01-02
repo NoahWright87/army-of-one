@@ -48,6 +48,17 @@ describe('course director', () => {
     expect(d.step(view(50), 30)).toEqual([]);
   });
 
+  it('says it each time you walk in when asked to, but not while you or an echo stand there', () => {
+    const d = course([cue('hi', 'enter', { again: true })]);
+    expect(said(d.startLife('S1', view(50), 0))).toEqual(['hi']);
+    expect(d.step(view(60), 10)).toEqual([]);
+    expect(d.step(view(250), 20)).toEqual([]);
+    const echo = { id: 'S0', x: 50, y: 50, alive: true, hp: 100, maxHp: 100 };
+    const away = view(250);
+    expect(d.step({ ...away, soldiers: [...away.soldiers, echo] } as never, 30)).toEqual([]);
+    expect(said(d.step(view(50), 40))).toEqual(['hi']);
+  });
+
   it('nags one line at a time while you linger, until it’s done', () => {
     const d = course([cue('nag', 'stay', { say: ['1', '2'], seconds: 5, until: 'g' })]);
     d.startLife('S1', view(50), 0);

@@ -59,6 +59,7 @@ import {
   courseOverlay,
 } from './basic-training-overlay';
 import { CourseDirector } from './course';
+import { signBeacons, signOverlay } from './sign-overlay';
 import { BOOT_CAMP_ID } from '../content/basic-training-id';
 import { BASIC_TRAINING, BASIC_TRAINING_ID } from '../content/maps/basic-training';
 import { applyGateDelays, applyStation, btStation } from '../content/maps/basic-training-stations';
@@ -359,13 +360,15 @@ const courseSession = (director: CourseDirector) => {
   const beacons = courseBeacons(director, MISSION);
   return { overlay: courseOverlay(director, MISSION, beacons), beacons };
 };
-/** The drill sergeant over the battle, if this mission has one. */
+/** The drill sergeant over the battle, if this mission has one, or just its signs. */
 const sergeant = () =>
   training
     ? { overlay: basicTrainingOverlay(training), beacons: BT_BEACONS }
     : course
       ? courseSession(course)
-      : {};
+      : MISSION.signs?.length
+        ? { overlay: signOverlay(MISSION.signs), beacons: signBeacons(MISSION.signs) }
+        : {};
 /** `?station=r3`: the course as it stands at that station (the editor's "start here"). */
 const trainingStation = training ? btStation(params.get('station') ?? '') : undefined;
 if (trainingStation) applyStation(BASIC_TRAINING, trainingStation);
