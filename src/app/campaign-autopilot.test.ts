@@ -430,7 +430,7 @@ it('uses the configured campaign formation pace for a new battle', async () => {
 async function pilotGame(roles: readonly string[], arrival: 'road' | 'parachute', guards = 700) {
   const map = arena({
     roles: roles as never,
-    cooldowns: { startReady: true },
+    cooldowns: { first: 0 },
     spawnPoints: [
       {
         id: 'a',

@@ -1620,9 +1620,11 @@ export interface Tuning {
   cooldowns: {
     /** Every cooldown × this; 0: everyone is always ready. */
     scale: number;
-    /** 7: every 8th soldier can be one. */
+    /** The share of it each class has at first, on a new mission or a point just taken. */
+    first: number;
+    /** 7: every 8th soldier can be one. This is with the gear a class starts with. */
     spawns: Record<RosterKey, number>;
-    /** Added or taken off for what they carry. Never below 0. */
+    /** Added or taken off for what they carry instead. Never below 1. */
     weapon: Partial<Record<WeaponId, number>>;
     armor: Partial<Record<ArmorId, number>>;
     vehicleWeapon: Partial<Record<VehicleWeaponId, number>>;
@@ -2852,34 +2854,34 @@ export const DEFAULT_TUNING: Tuning = {
   },
   cooldowns: {
     scale: 1,
+    first: 0.5, // TUNE: rounded up, so an Engineer can be your second soldier
     spawns: {
       infantry: 0, // always: you can always throw another soldier in
-      support: 4, // TUNE
-      engineer: 4, // TUNE
-      recon: 7, // TUNE
-      heavy: 7, // TUNE
-      demolitions: 7, // TUNE
-      sidecar: 9, // TUNE
-      truck: 14, // TUNE
-      tank: 20, // TUNE: 24 with the heavy armor it starts with
+      engineer: 1, // TUNE
+      support: 2, // TUNE
+      heavy: 3, // TUNE
+      recon: 3, // TUNE
+      demolitions: 5, // TUNE
+      sidecar: 7, // TUNE
+      truck: 10, // TUNE
+      tank: 14, // TUNE
     },
     weapon: {
-      lmg: -2, // TUNE
-      flamethrower: 2, // TUNE
-      shield: 1, // TUNE
-      scopedRifle: -2, // TUNE
-      antiTankRifle: 3, // TUNE
+      lmg: -1, // TUNE
+      flamethrower: 1, // TUNE
+      scopedRifle: -1, // TUNE
+      antiTankRifle: 1, // TUNE
     },
     armor: {
       light: -1, // TUNE
-      heavy: 2, // TUNE
+      heavy: 1, // TUNE
     },
     vehicleWeapon: {
-      lmg: -2, // TUNE
-      lightCannon: -5, // TUNE
+      lmg: -1, // TUNE
+      lightCannon: -3, // TUNE
     },
     body: {
-      heavy: 4, // TUNE
+      heavy: 2, // TUNE
     },
   },
 };

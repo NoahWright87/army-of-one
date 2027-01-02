@@ -46,6 +46,12 @@ describe('mission-03: forward spawn loop', () => {
     const saved = await loadMission(h.store, 'mission-03');
     expect(saved.ok && saved.state.captureTruth?.some((c) => c.stage === 'ours')).toBe(true);
 
+    // Its cooldowns start now, half done, and that's saved too.
+    expect(saved.ok && saved.state.takenAfter).toEqual({ 'cp-forward': 'S1' });
+    const o = forward(screen.latest.options)!;
+    const half = Math.ceil(DEFAULT_TUNING.cooldowns.spawns.heavy / 2);
+    expect(h.game.roleStatus(o, 'gunner').left).toBe(half);
+
     await h.play('breach-win');
     const run = h.runs[1]!;
     expect(run.countdownAtStart).toBe(LEAD_IN); // lead-in reused

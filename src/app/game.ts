@@ -52,7 +52,7 @@ import {
   optionForRole,
   spawnRules,
 } from '../timeline/spawn-options';
-import { cooldownLeft, type RoleStatus, type Sent } from '../timeline/cooldowns';
+import { cooldownLeft, takenAfter, type RoleStatus, type Sent } from '../timeline/cooldowns';
 import { cooldownOf } from '../content/cooldowns';
 import { applyObservation } from '../timeline/truth';
 import { applyCaptureObservation } from '../timeline/captures';
@@ -426,7 +426,14 @@ export class GameController {
         this.mission.captureTruth ?? [],
         this.mission.lossTruth,
       ),
-      left: cooldownLeft(map, at, this.sent(), this.tuning.cooldowns, roleId),
+      left: cooldownLeft(
+        map,
+        at,
+        this.sent(),
+        this.tuning.cooldowns,
+        roleId,
+        this.mission.takenAfter,
+      ),
       cooldown: cooldownOf(
         roleId,
         this.tuning.cooldowns,
@@ -930,6 +937,8 @@ export class GameController {
     const caps = applyCaptureObservation(this.mission.captureTruth ?? [], obs);
     if (caps.captures.length > 0 || this.mission.captureTruth !== undefined) {
       this.mission.captureTruth = caps.captures;
+      const { soldiers, takenAfter: before } = this.mission;
+      this.mission.takenAfter = takenAfter(before, caps.captures, soldiers);
     }
     this.lastCaptureChanges = caps.changes;
     // Enemy losses and lost points.

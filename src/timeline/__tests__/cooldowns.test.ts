@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { cooldownOf } from '../../content/cooldowns';
 import { kitId, rigId, startLoadout, startRig } from '../../content/loadouts';
 import { DEFAULT_TUNING } from '../../content/tuning';
-import type { RoleId } from '../../contracts/mission';
+import type { CaptureTruth, RoleId } from '../../contracts/mission';
 import { arena } from '../../sim/__tests__/helpers';
 import type { MapDef, SpawnPointDef } from '../../sim/world/map';
-import { cooldownLeft, type Sent } from '../cooldowns';
+import { cooldownLeft, takenAfter, type Sent } from '../cooldowns';
 
 const T = {
   ...DEFAULT_TUNING.cooldowns,
+  first: 1,
   spawns: { ...DEFAULT_TUNING.cooldowns.spawns, heavy: 5, support: 2, tank: 10 },
 };
 const point = (id: string, over: Partial<SpawnPointDef> = {}): SpawnPointDef => ({
@@ -29,7 +30,8 @@ const sent = (...who: string[]): Sent[] =>
     return { id: `S${i + 1}`, spawnPointId: w[0]!, roleId: w.slice(2) as RoleId };
   });
 const some = (n: number, who = 'a:rifleman') => Array<string>(n).fill(who);
-const left = (role: RoleId, who: Sent[], at = 'a', m = map) => cooldownLeft(m, at, who, T, role);
+const left = (role: RoleId, who: Sent[], at = 'a', m = map) =>
+  cooldownLeft(m, at, who, T, role, undefined);
 
 describe('cooldowns', () => {
   it('start full, and infantry never has one', () => {
@@ -75,7 +77,7 @@ describe('cooldowns', () => {
     );
     expect(left('tank', [], 'a', own)).toBe(3);
     expect(left('tank', [], 'b', own)).toBe(8);
-    const ready = field({}, { cooldowns: { startReady: true } });
+    const ready = field({}, { cooldowns: { first: 0 } });
     expect(left('tank', [], 'a', ready)).toBe(0);
     expect(left('tank', sent('a:tank'), 'a', ready)).toBe(10);
   });
@@ -95,4 +97,47 @@ it('equipment makes it longer or shorter', () => {
   expect(cooldownOf(rigId({ ...tank, weapon: 'lightCannon' }), T)).toBeLessThan(
     cooldownOf(rigId(tank), T),
   );
+});
+
+describe('the first of each class', () => {
+  const HALF = { ...T, first: 0.5 };
+  const fwd = field({
+    spawnPoints: [point('a'), point('f', { kind: 'capture', capturePointId: 'cp' })],
+  });
+  const at = (spot: string, role: RoleId, who: Sent[], taken?: Record<string, string>) =>
+    cooldownLeft(fwd, spot, who, HALF, role, taken);
+
+  it('takes half as long, rounded up; after that, the whole cooldown', () => {
+    expect(at('a', 'gunner', [])).toBe(3);
+    expect(at('a', 'gunner', sent(...some(3)))).toBe(0);
+    expect(at('a', 'gunner', sent(...some(3), 'a:gunner'))).toBe(5);
+  });
+
+  it('with the game’s numbers the second soldier can be an Engineer, the third a Medic', () => {
+    const t = DEFAULT_TUNING.cooldowns;
+    const real = (role: RoleId, who: Sent[]) => cooldownLeft(map, 'a', who, t, role, undefined);
+    expect(real('engineer', [])).toBe(1);
+    expect(real('engineer', sent('a:rifleman'))).toBe(0);
+    expect(real('medic', sent('a:rifleman', 'a:engineer'))).toBe(0);
+  });
+
+  it('counts from when a point was taken, however late that was', () => {
+    const who = sent(...some(40));
+    expect(at('f', 'tank', who, { cp: 'S40' })).toBe(5);
+    expect(at('f', 'tank', who, { cp: 'S38' })).toBe(3);
+    // Taken in the life being played.
+    expect(at('f', 'tank', who)).toBe(5);
+    expect(at('f', 'rifleman', who)).toBe(0);
+  });
+
+  it('a point starts over only when it was lost and taken again', () => {
+    const ours: CaptureTruth[] = [
+      { pointId: 'cp', stage: 'ours', tick: 900, by: ['S1'], observedInAttempt: 1 },
+    ];
+    const first = takenAfter(undefined, ours, sent(...some(10)));
+    expect(first).toEqual({ cp: 'S10' });
+    expect(takenAfter(first, ours, sent(...some(12)))).toEqual(first);
+    const lost = takenAfter(first, [], sent(...some(13)));
+    expect(takenAfter(lost, ours, sent(...some(14)))).toEqual({ cp: 'S14' });
+  });
 });

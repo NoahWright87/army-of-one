@@ -36,7 +36,7 @@ would save you.
 **Cooldowns count soldiers, not time.** A class can come to a spawn point again once enough others were
 sent, from anywhere. Jumping around the timeline never changes that. Ask `cooldownLeft`
 (`src/timeline/cooldowns.ts`). It counts in id order, so new soldiers' ids must go up in the order of
-play. Maps and spawn points can change their `cooldowns`; set `scale: 0` where they would only annoy.
+play. The first of each class takes half, and a captured point counts from when it was taken. Maps and spawn points can change their `cooldowns`; set `scale: 0` where they would only annoy.
 
 **Sounds travel.** A test that makes a noise must run some ticks before anyone hears it.
 
