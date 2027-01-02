@@ -91,6 +91,7 @@ import {
   stampScale,
   withLength,
 } from './piece-shapes';
+import { PROP_GROUPS, PROP_GROUP_OF, TARGET_TILE, usedTiles, type PropGroup } from './prop-groups';
 import { openSignEditor } from './sign-settings';
 import { heightTint } from '../worldmap/map-draw';
 import { heightGrid } from '../../gen/scenario';
@@ -206,6 +207,16 @@ const css = `
 .aoo-ed .swatch > canvas { width: 22px; height: 18px; object-fit: contain; flex: none; }
 .aoo-ed .thumbnail { width: 22px; height: 18px; display: inline-flex; flex: none; }
 .aoo-ed .prop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 4px; }
+.aoo-ed .prop-group { border-bottom: 1px solid #343c46; }
+.aoo-ed .prop-group summary { position: sticky; top: -8px; z-index: 1; display: flex; align-items: center; gap: 8px;
+  min-height: 44px; background: #181c21; font-weight: 600; cursor: pointer; list-style: none; }
+.aoo-ed .prop-group summary::-webkit-details-marker { display: none; }
+.aoo-ed .prop-group summary::before { content: '▸'; color: #7dc4f6; }
+.aoo-ed .prop-group[open] summary::before { content: '▾'; }
+.aoo-ed .prop-group summary span { margin-left: auto; color: #7d8792; font-weight: 400; }
+.aoo-ed .prop-group .prop-grid { margin-bottom: 8px; }
+.aoo-ed .prop-tile .count { color: #ffd34d; font-size: 12px; }
+.aoo-ed .prop-tile[hidden] { display: none; }
 .aoo-ed .prop-tile { display: grid; justify-items: center; gap: 4px; align-content: start; }
 .aoo-ed .prop-tile .thumbnail { width: 100%; height: 38px; }
 .aoo-ed .thumbnail > * { width: 100%; height: 100%; object-fit: contain; }
@@ -277,6 +288,35 @@ const ARRIVAL_COLOURS: Record<ArrivalKind, string> = {
   beach: '#7fd3ff',
   glider: '#c9b8ff',
 };
+
+/** One thing the Props tab can put down. */
+interface PropTile {
+  key: string;
+  image: ImageKey;
+  label: string;
+  group: PropGroup;
+  pick: () => void;
+  on: () => boolean;
+}
+
+/** Which Props sections are open: kept, because coming back from Play loads the page anew. */
+const OPEN_GROUPS_KEY = 'army-of-one.editor.openProps';
+function readOpenGroups(): Set<string> {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(OPEN_GROUPS_KEY) ?? 'null');
+    if (Array.isArray(v)) return new Set(v.map(String));
+  } catch {
+    // Blocked or broken storage: as on a first visit.
+  }
+  return new Set(['used']);
+}
+function writeOpenGroups(open: ReadonlySet<string>): void {
+  try {
+    window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify([...open]));
+  } catch {
+    // Not kept, then.
+  }
+}
 
 type RefKind = 'gate' | 'cue' | 'capture' | 'objective' | 'target' | 'cover' | 'npc';
 type Tool = 'select' | 'pan' | 'erase' | 'paint' | 'draw' | 'place' | 'line';
@@ -450,6 +490,8 @@ export class EditorView {
   private brushSize = 1;
   private hoverCell: Vec2 | null = null;
   private stroke: Gesture | null = null;
+  /** Brings the Props tab's "In this map" up to date. */
+  private showUsed = () => {};
   /** Under the selected sign: writes on it. */
   private readonly pencil = el('button', 'pencil', '✏️');
   /** The entrance whose entry line the line tool is drawing. */
@@ -674,112 +716,7 @@ export class EditorView {
     }
     panel('structures').append(objects, el('h2', '', str('editor.kind.cover')), covers, eraser());
 
-    // Props: pictures and practice targets.
-    const propGrid = el('div', 'prop-grid');
-    const signGrid = el('div', 'prop-grid');
-    for (const { image, label } of [
-      ...namedStamps.map((k) => ({ image: propImage(k), label: PROPS[k].label })),
-      ...PROP_IMAGES.map((p) => ({ ...p, label: str(p.label) })),
-      { image: 'target_dummy', label: str('editor.kind.target') },
-    ] as const) {
-      const target = image === 'target_dummy';
-      const button = el('button', 'prop-tile', label);
-      button.type = 'button';
-      button.onclick = () => {
-        if (this.stroke) return;
-        this.propImage = image;
-        this.drawKind = target ? 'target' : 'prop';
-        this.useTool('draw');
-      };
-      button.prepend(this.thumbnail(image));
-      this.tools.set(button, () =>
-        target
-          ? this.tool === 'draw' && this.drawKind === 'target'
-          : this.tool === 'draw' && this.drawKind === 'prop' && this.propImage === image,
-      );
-      (signpostOf(image) ? signGrid : propGrid).append(button);
-    }
-    // HQ stations: furniture you use in the HQ areas.
-    const stationGrid = el('div', 'prop-grid');
-    for (const st of STATIONS) {
-      const button = this.button(st.labelKey, () => {
-        if (this.stroke) return;
-        this.stationId = st.id;
-        this.drawKind = 'station';
-        this.useTool('draw');
-      });
-      button.className = 'prop-tile';
-      button.prepend(this.thumbnail(st.image));
-      this.tools.set(
-        button,
-        () => this.tool === 'draw' && this.drawKind === 'station' && this.stationId === st.id,
-      );
-      stationGrid.append(button);
-    }
-    // People who make the HQ feel lived in, and named furniture at its real size.
-    const tile = (image: ImageKey, text: string, pick: () => void, on: () => boolean) => {
-      const button = el('button', 'prop-tile');
-      button.type = 'button';
-      button.append(this.thumbnail(image), document.createTextNode(text));
-      button.addEventListener('click', () => {
-        if (this.stroke) return;
-        pick();
-        this.refresh();
-      });
-      this.tools.set(button, on);
-      return button;
-    };
-    const npcGrid = el('div', 'prop-grid');
-    for (const k of NPC_KEYS) {
-      npcGrid.append(
-        tile(
-          npcImage(k),
-          NPCS[k].label,
-          () => {
-            this.model.placeKind = 'npc';
-            this.model.placeNpc = k;
-            this.model.placeProp = null;
-            this.useTool('place');
-          },
-          () =>
-            this.tool === 'place' &&
-            this.model.placeKind === 'npc' &&
-            !this.model.placeProp &&
-            this.model.placeNpc === k,
-        ),
-      );
-    }
-    const namedGrid = el('div', 'prop-grid');
-    // Base things first: they're what the HQ is made of.
-    const byPlace = [...PROP_KEYS].sort(
-      (a, b) => Number(PROPS[b].where === 'base') - Number(PROPS[a].where === 'base'),
-    );
-    for (const k of byPlace) {
-      namedGrid.append(
-        tile(
-          propImage(k),
-          PROPS[k].label,
-          () => {
-            this.model.placeProp = k;
-            this.useTool('place');
-          },
-          () => this.tool === 'place' && this.model.placeProp === k,
-        ),
-      );
-    }
-    panel('props').append(
-      el('h2', '', str('editor.signs')),
-      signGrid,
-      el('h2', '', str('editor.kind.prop')),
-      propGrid,
-      el('h2', '', str('editor.kind.station')),
-      stationGrid,
-      el('h2', '', str('editor.npcs')),
-      npcGrid,
-      el('h2', '', str('editor.namedProps')),
-      namedGrid,
-      eraser(),
-    );
+    panel('props').append(...this.propSections(), eraser());
 
     // Weather: mist coats (painted, deepen by painting again) and ground-mist areas.
     const mist = el('div', 'row');
@@ -812,6 +749,132 @@ export class EditorView {
     const enemies = el('div', 'row');
     for (const kind of ['rally', 'turret', 'mine'] as const) enemies.append(this.placeButton(kind));
     panel('enemies').append(enemies, eraser());
+  }
+
+  /** Everything the Props tab can put down, each once, in sections that fold away. */
+  private propSections(): HTMLElement[] {
+    const stamp = (image: ImageKey, label: string, group: PropGroup, kind: 'prop' | 'target') => ({
+      key: image as string,
+      image,
+      label,
+      group,
+      pick: () => {
+        this.propImage = image;
+        this.drawKind = kind;
+        this.useTool('draw');
+      },
+      on: () =>
+        this.tool === 'draw' &&
+        this.drawKind === kind &&
+        (kind === 'target' || this.propImage === image),
+    });
+    const stamps = new Set(namedStamps);
+    const tiles: PropTile[] = [
+      ...PROP_IMAGES.map((p) =>
+        stamp(p.image, str(p.label), signpostOf(p.image) ? 'signs' : 'pictures', 'prop'),
+      ),
+      stamp(TARGET_TILE, str('editor.kind.target'), 'pictures', 'target'),
+      ...PROP_KEYS.map((k): PropTile => {
+        const [image, label, group] = [propImage(k), PROPS[k].label, PROP_GROUP_OF[k]];
+        if (stamps.has(k)) return stamp(image, label, group, 'prop');
+        // Still a placeholder picture: it has no stamp, so it goes down at its real size.
+        return {
+          key: image,
+          image,
+          label,
+          group,
+          pick: () => {
+            this.model.placeProp = k;
+            this.useTool('place');
+          },
+          on: () => this.tool === 'place' && this.model.placeProp === k,
+        };
+      }),
+      ...STATIONS.map((st): PropTile => ({
+        key: `station:${st.id}`,
+        image: st.image,
+        label: str(st.labelKey),
+        group: 'stations',
+        pick: () => {
+          this.stationId = st.id;
+          this.drawKind = 'station';
+          this.useTool('draw');
+        },
+        on: () => this.tool === 'draw' && this.drawKind === 'station' && this.stationId === st.id,
+      })),
+      ...NPC_KEYS.map((k): PropTile => ({
+        key: `npc:${k}`,
+        image: npcImage(k),
+        label: NPCS[k].label,
+        group: 'people',
+        pick: () => {
+          this.model.placeKind = 'npc';
+          this.model.placeNpc = k;
+          this.model.placeProp = null;
+          this.useTool('place');
+        },
+        on: () =>
+          this.tool === 'place' &&
+          this.model.placeKind === 'npc' &&
+          !this.model.placeProp &&
+          this.model.placeNpc === k,
+      })),
+    ];
+    const button = (t: PropTile) => {
+      const b = el('button', 'prop-tile', t.label);
+      b.type = 'button';
+      b.prepend(this.thumbnail(t.image));
+      b.onclick = () => {
+        if (!this.stroke) t.pick();
+      };
+      this.tools.set(b, t.on);
+      return b;
+    };
+    const open = readOpenGroups();
+    const section = (id: PropGroup | 'used', count: HTMLElement, buttons: HTMLElement[]) => {
+      const box = el('details', 'prop-group');
+      box.open = open.has(id);
+      const head = el('summary', '', str(`editor.props.${id}`));
+      head.append(count);
+      const grid = el('div', 'prop-grid');
+      grid.append(...buttons);
+      box.append(head, grid);
+      box.ontoggle = () => {
+        if (box.open) open.add(id);
+        else open.delete(id);
+        writeOpenGroups(open);
+      };
+      return box;
+    };
+    const usedCount = el('span');
+    const usedButtons = tiles.map((t) => {
+      const b = button(t);
+      const count = el('span', 'count');
+      b.append(count);
+      return { key: t.key, b, count };
+    });
+    const used = section(
+      'used',
+      usedCount,
+      usedButtons.map((u) => u.b),
+    );
+    this.showUsed = () => {
+      const now = usedTiles(this.model.block.items);
+      for (const { key, b, count } of usedButtons) {
+        const n = now.get(key);
+        b.hidden = !n;
+        count.textContent = `×${n ?? 0}`;
+      }
+      usedCount.textContent = String(usedButtons.filter((u) => !u.b.hidden).length);
+      used.hidden = now.size === 0;
+    };
+    return [
+      used,
+      ...PROP_GROUPS.map((g) => {
+        const own = tiles.filter((t) => t.group === g);
+        return section(g, el('span', '', String(own.length)), own.map(button));
+      }),
+    ];
   }
 
   private brushButtons(): HTMLElement {
@@ -2069,6 +2132,7 @@ export class EditorView {
     this.redoButton.disabled = !m.canRedo;
     for (const [button, active] of this.tools)
       button.setAttribute('aria-pressed', String(active()));
+    if (this.tab === 'props') this.showUsed();
     this.renderDynamic();
   }
 
@@ -2287,6 +2351,7 @@ export class EditorView {
     thumb.setAttribute('aria-hidden', 'true');
     const image = el('img');
     image.alt = '';
+    image.loading = 'lazy'; // most are in folded sections
     if (fallback) image.onerror = () => image.replaceWith(fallback);
     image.src = assetUrl(key);
     thumb.append(image);
