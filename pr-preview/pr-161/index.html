@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>Army of One</title>
+    <style>html,body{overscroll-behavior:none;background:#111418;height:100%;margin:0;overflow:hidden}#game{width:100%;height:100%}</style>
+    <script>
+      // The game's first scripts failed to download, so nothing of ours is running yet: reload, at
+      // most twice (the counter is src/app/load-module.ts's), then say so. The words: strings.ts.
+      addEventListener(
+        'error',
+        function (e) {
+          var t = e.target;
+          if (!t || t.tagName !== 'SCRIPT' || t.type !== 'module') return;
+          var n = 2;
+          try {
+            n = Number(sessionStorage.getItem('aoo:reloads') || 0);
+            sessionStorage.setItem('aoo:reloads', String(n + 1));
+          } catch (_) {}
+          if (n < 2)
+            return setTimeout(
+              function () {
+                location.reload();
+              },
+              1000 + n * 3000,
+            );
+          try {
+            sessionStorage.removeItem('aoo:reloads');
+          } catch (_) {}
+          var p = document.createElement('p');
+          p.style.cssText = 'color:#eee;font:18px system-ui;text-align:center;margin:30vh 24px 0';
+          p.textContent = 'Couldn’t load the game. Check your connection, then refresh.';
+          document.body.prepend(p);
+        },
+        true,
+      );
+    </script>
+    <script type="module" crossorigin src="./assets/index-olEX38vp.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/strings-BmBO17hJ.js">
+    <link rel="modulepreload" crossorigin href="./assets/basic-training-id-BcpgDxOf.js">
+    <link rel="modulepreload" crossorigin href="./assets/share-route-BXGaNPuq.js">
+    <link rel="modulepreload" crossorigin href="./assets/basic-training-route-BTrXDMfX.js">
+    <link rel="modulepreload" crossorigin href="./assets/scenario-route-DAFo7007.js">
+    <link rel="modulepreload" crossorigin href="./assets/campaign-frame-CctPxteC.js">
+    <link rel="modulepreload" crossorigin href="./assets/runtime-errors-U6mnJoBR.js">
+    <link rel="modulepreload" crossorigin href="./assets/preload-helper-R788qrqa.js">
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="ui-root"></div>
+  </body>
+</html>
