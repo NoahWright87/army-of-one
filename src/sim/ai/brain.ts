@@ -62,6 +62,8 @@ import { fireNear, heatAt } from '../world/fire';
 import { concealmentAimError, perceivedVisibility, trenchAt } from '../world/concealment';
 import { rectContains, type SquadDef } from '../world/map';
 import { lookAngle, sightZone } from '../world/vision';
+import { mountedRange, mountOf, placedGun, seatOf } from '../entities/mounted-gun';
+import { letGoOfGun, stepGunCrew } from './gun-crew';
 import { footingOf, groundCost } from '../world/ground';
 import { findPath, isWalkable } from '../world/nav';
 import type { SimEvent } from '../events';
@@ -229,6 +231,9 @@ export interface AiState {
   heat?: HeatState;
   /** It still has its alarm flare. */
   flareGun?: FlareGun;
+  /** The empty mounted gun it's running to, and until when it wants nothing to do with one. */
+  manning?: string;
+  gunShyUntil?: Tick;
   /** It lost sight of its target: it only knows where it last saw it. */
   lost?: true;
   /**
@@ -269,6 +274,7 @@ export function spawnSquads(
     role: RoleId;
     position: Vec2;
     facing: number;
+    gun?: string;
   }) => SoldierState,
   only?: string,
 ): void {
@@ -278,18 +284,21 @@ export function spawnSquads(
     for (const m of sq.members) {
       n += 1;
       if (only === undefined ? sq.reserve : sq.id !== only) continue;
-      const facing = m.facing ?? Math.PI / 2;
+      const gun = placedGun(world, m.gun);
+      const facing = gun?.def.facing ?? m.facing ?? Math.PI / 2;
+      const position = gun ? seatOf(world.tuning, gun.def) : m.position;
       const s = create({
         id: `E${n}`,
         squad: sq,
         role: m.role ?? 'rifleman',
-        position: m.position,
+        position,
         facing,
+        ...(m.gun ? { gun: m.gun } : {}),
       });
       s.ai = {
         squad: sq.id,
         origSquad: sq.id,
-        home: { x: m.position.x, y: m.position.y },
+        home: { x: position.x, y: position.y },
         homeFacing: facing,
         awake: false,
         nextThink: 0,
@@ -366,7 +375,7 @@ export function stepAi(
     const ai = s.ai;
     if (!ai || !s.alive) continue;
     if (st.retreatSince !== undefined && s.team === 'enemy' && !s.deck) {
-      out.set(s.id, fallBack(world, s, ai));
+      out.set(s.id, s.mount ? letGoOfGun(s) : fallBack(world, s, ai));
       continue;
     }
     const foes = s.team === 'enemy' ? ours : theirs;
@@ -378,6 +387,11 @@ export function stepAi(
     }
     if (ai.heat?.reactAt !== undefined && st.tick >= ai.heat.reactAt) respondToHeat(world, s, ai);
     updateDormancy(world, s, ai, foes);
+    const manning = stepGunCrew(world, s, ai, foes);
+    if (manning) {
+      out.set(s.id, (ai.awake && stepFlareGun(world, s, ai)) || manning);
+      continue;
+    }
     if (!ai.awake) {
       // Asleep but on rally points: keep wandering, cheaply (no perception).
       const squad = squadOf(world, ai);
@@ -426,13 +440,16 @@ function updateDormancy(
   const t = world.tuning.ai;
   const every = 30;
   if ((world.state.tick + stagger(salt(world) + s.id, every)) % every !== 0) return;
-  const r = ai.awake ? t.sleepRadius : t.wakeRadius;
+  // A gun's crew is up for whoever it watches over, however far.
+  const watch = s.mount ? sightRangeOf(world, s) : 0;
+  const r = Math.max(watch, ai.awake ? t.sleepRadius : t.wakeRadius);
   const r2 = r * r;
   const zone = squadById(world, ai.origSquad ?? ai.squad)?.fireZone;
   const near =
     squadOf(world, ai)?.order.kind === 'advance' ||
     ours.some((o) => distanceSq(o, s) <= r2 || (zone && rectContains(zone, o))) ||
-    (baseRole(s.roleId) === 'mortar' && !!spottedFor(world, s));
+    ((baseRole(s.roleId) === 'mortar' || mountOf(world, s)?.def.kind === 'mortar') &&
+      !!spottedFor(world, s));
   // Heard something and still worked up: it doesn't go back to sleep yet.
   const worked =
     ai.awake && heatNow(world, ai.heat, world.state.tick) > world.tuning.senses.heat.sleepBelow;
@@ -457,10 +474,9 @@ function sightRangeOf(world: World, s: SoldierState): number {
   const { elevation } = world.tuning;
   const heightBonus = withHeight(heightShare(world.map, elevation, s), elevation.sight);
   const own = skillOf(world, s).sightRange * sightShare(world.tuning, s.roleId) * heightBonus;
-  // A heavy machine gun's crew watches as far as it shoots.
-  return s.heavyGuns && roleDef(s.roleId).weapon === 'mg'
-    ? Math.max(own, world.tuning.heavyGuns.mg.sight)
-    : own;
+  // A mounted gun's crew watches as far as it shoots.
+  const gun = mountOf(world, s)?.def.kind;
+  return gun && gun !== 'mortar' ? Math.max(own, world.tuning.mountedGuns[gun].sight) : own;
 }
 
 /** How far past its sight range a soldier still notices things. */
@@ -472,7 +488,7 @@ function edgeReach(world: World): number {
 /** Right behind something, seen from here: a gun crew far off loses them. */
 function tuckedAway(world: World, from: Vec2, to: Vec2): boolean {
   const d = distance(from, to);
-  const { hideDistance, nearSight } = world.tuning.heavyGuns.mg;
+  const { hideDistance, nearSight } = world.tuning.mountedGuns.crew;
   if (d <= nearSight) return false;
   const dir = { x: (to.x - from.x) / d, y: (to.y - from.y) / d };
   return coverCrossings(standingCover(world), from, dir, d, world.tuning, 'bullet').some(
@@ -480,7 +496,10 @@ function tuckedAway(world: World, from: Vec2, to: Vec2): boolean {
   );
 }
 
-function perceive(
+/** What a mounted gun's hits count as, for what it can hurt. */
+const MOUNTED_KIND = { hmg: 'mg', mortar: 'grenade', at: 'shell' } as const;
+
+export function perceive(
   world: World,
   s: SoldierState,
   ai: AiState,
@@ -506,12 +525,15 @@ function perceive(
       edgeReach(world)) **
     2;
   const look = lookAngle(s);
+  // A crew looks along its gun, not from where it stands behind it.
+  const gun = mountOf(world, s);
+  const eye = gun ? { ...s, ...gun.def.position } : s;
   // Concealed targets out of sight range don't use up a candidate slot.
   const cands = ours
-    .map((o) => ({ o, d2: distanceSq(o, s) }))
+    .map((o) => ({ o, d2: distanceSq(o, eye) }))
     .filter(({ d2 }) => d2 <= maxSight2)
-    .map(({ o, d2 }) => ({ o, d2, reach: sightRange * perceivedVisibility(world, s, o) }))
-    .map((c) => ({ ...c, zone: sightZone(world.tuning.vision, s, look, c.o, c.reach) }))
+    .map(({ o, d2 }) => ({ o, d2, reach: sightRange * perceivedVisibility(world, eye, o) }))
+    .map((c) => ({ ...c, zone: sightZone(world.tuning.vision, eye, look, c.o, c.reach) }))
     .filter(({ zone }) => zone !== null)
     .sort((a, b) => a.d2 - b.d2 || compareIds(a.o.id, b.o.id))
     .slice(0, Math.max(1, t.maxCandidates));
@@ -519,21 +541,21 @@ function perceive(
   const noting = fieldOn(world);
   for (const { o, reach, zone } of cands) {
     const far = zone === 'edge' ? reach * edgeReach(world) : reach;
-    if (!seesThroughCover(standingCover(world), s, o, far, world.tuning, world.map)) continue;
-    if (!hasLineOfSight(world, s, o, 'enemy', s.id)) continue;
-    if (s.heavyGuns && tuckedAway(world, s, o)) continue;
+    if (!seesThroughCover(standingCover(world), eye, o, far, world.tuning, world.map)) continue;
+    if (!hasLineOfSight(world, eye, o, 'enemy', s.id)) continue;
+    if (gun && tuckedAway(world, eye, o)) continue;
     visible.push(o);
     if (noting) noteFoe(world, s, o);
   }
   // Target: keep the current one while visible and not much farther than the nearest.
   // Prefer targets its weapon can hurt: a rifle doesn't waste itself on a tank
   // while a soldier is in view.
-  const kind = attackKind(s, world.tuning);
+  const kind = gun ? MOUNTED_KIND[gun.def.kind] : attackKind(s, world.tuning);
   const worth = (o: SoldierState) => damageShare(world.tuning, kind, o.roleId) >= WORTH_SHOOTING;
   const worthy = visible.filter(worth);
   // Rockets, grenades and shells are for vehicles: any in view comes first.
   const heavy = kind === 'rocket' || kind === 'grenade' || kind === 'shell';
-  const vehicles = heavy && tacticsOf(world, s) ? worthy.filter((o) => o.drive) : [];
+  const vehicles = heavy && (gun || tacticsOf(world, s)) ? worthy.filter((o) => o.drive) : [];
   const pool = vehicles.length > 0 ? vehicles : worthy.length > 0 ? worthy : visible;
   let target: SoldierState | null;
   const cur = ai.targetId ? pool.find((o) => o.id === ai.targetId) : undefined;
@@ -598,8 +620,8 @@ function perceive(
   const memory = secondsToTicks(
     chase && ai.rushing
       ? Math.max(t.memorySeconds, chase.trailSeconds)
-      : s.heavyGuns
-        ? world.tuning.heavyGuns.mg.searchSeconds
+      : gun
+        ? world.tuning.mountedGuns.crew.searchSeconds
         : t.memorySeconds,
   );
   let remembered = ai.lastSeen && tick - ai.lastSeen.tick <= memory ? ai.lastSeen : null;
@@ -736,16 +758,19 @@ function resting(ai: AiState, tick: Tick): boolean {
  * Where a Mortar's next shell should go: someone its side has just seen, whichever soldier
  * saw them, neither too close nor too far. Several: one of them, another every shot.
  */
-function spottedFor(world: World, s: SoldierState): Vec2 | null {
+export function spottedFor(world: World, s: SoldierState): Vec2 | null {
   const tick = world.state.tick;
-  const { min, max } = mortarBand(world.tuning, s);
+  const fixed = world.tuning.mountedGuns;
+  const { min, max } = s.mount
+    ? { min: fixed.mortar.minRange, max: fixed.mortar.maxRange }
+    : mortarBand(world.tuning);
   const memory = secondsToTicks(world.tuning.ai.spotterSeconds);
-  const search = secondsToTicks(world.tuning.heavyGuns.mg.searchSeconds);
+  const search = secondsToTicks(fixed.crew.searchSeconds);
   const spots = new Map<string, { x: number; y: number; tick: Tick }>();
   for (const a of world.state.soldiers) {
     const aa = a.ai;
     if (!aa?.targetId || !aa.lastSeen || !a.alive || teamOf(a) !== teamOf(s)) continue;
-    if (tick - aa.lastSeen.tick > (a.heavyGuns ? search : memory)) continue;
+    if (tick - aa.lastSeen.tick > (a.mount ? search : memory)) continue;
     const foe = soldierIndex(world.state.soldiers).get(aa.targetId);
     if (!foe || !isEligible(foe)) continue;
     const known = spots.get(aa.targetId);
@@ -782,15 +807,15 @@ export function profileOf(role: RoleId | undefined): AiProfile {
 function weaponRange(world: World, s: SoldierState): number {
   const w = roleDef(s.roleId).weapon;
   const t = world.tuning;
+  const mounted = mountOf(world, s);
+  if (mounted) return mountedRange(world, mounted.def);
   // (Prototype tactics) A Mortar fights at its tube's reach, not its pistol's.
   if (baseRole(s.roleId) === 'mortar' && tacticsOf(world, s)) {
-    return mortarBand(t, s).max;
+    return mortarBand(t).max;
   }
   if (isGun(w)) {
     const up = withHeight(heightShare(world.map, t.elevation, s), t.elevation.range);
-    return (
-      up * gunStats(t, w, s.roleId).range * (w === 'mg' && s.heavyGuns ? t.heavyGuns.mg.range : 1)
-    );
+    return up * gunStats(t, w, s.roleId).range;
   }
   switch (w) {
     case 'grenade':
@@ -1629,7 +1654,8 @@ export function createWaypointDriver() {
       }
       ai.nextThink = tick + Math.max(1, secondsToTicks(world.tuning.ai.thinkSeconds));
     }
-    const input = execute(world, s, ai, true);
+    // It fights on foot: whoever it took over from may have been on a gun.
+    const input = s.mount ? letGoOfGun(s) : execute(world, s, ai, true);
     // Resting: it watches the way it's headed, not the body.
     if (resting(ai, tick) && !ai.lastSeen && !input.fire && !input.move.x && !input.move.y) {
       const at = face ?? waypoint;
@@ -1878,18 +1904,25 @@ function projectileSpeed(world: World, s: SoldierState): number {
  * With tactics: only inside `friendlyBlastShare` of the blast (blasts fall off); the
  * shot flies past friends on the way.
  */
-function friendInBlast(world: World, s: SoldierState, at: Vec2): boolean {
+export function friendInBlast(
+  world: World,
+  s: SoldierState,
+  at: Vec2,
+  /** Its weapon's blast, if that isn't its role's own. */
+  radius?: number,
+): boolean {
   const tac = tacticsOf(world, s);
   const t = world.tuning;
   const w = roleDef(s.roleId).weapon;
   const blast =
-    baseRole(s.roleId) === 'mortar'
+    radius ??
+    (baseRole(s.roleId) === 'mortar'
       ? t.mortar.blastRadius
       : w === 'rocket' || w === 'shell'
         ? launcherStats(t, w, s.roleId).blastRadius
         : w === 'molotov'
           ? t.molotov.globTo
-          : t.grenade.blastRadius;
+          : t.grenade.blastRadius);
   const r = tac ? blast * tac.friendlyBlastShare : 110;
   return world.state.soldiers.some(
     (a) => a.ai && a !== s && a.team === s.team && isEligible(a) && distanceSq(a, at) <= r * r,
@@ -2020,7 +2053,7 @@ function clampToLeash(p: Vec2, home: Vec2, leash: number): Vec2 {
   return { x: home.x + (p.x - home.x) * k, y: home.y + (p.y - home.y) * k };
 }
 
-function setDest(
+export function setDest(
   world: World,
   s: SoldierState,
   ai: AiState,
@@ -2490,7 +2523,7 @@ function checkRegroups(world: World): void {
  * arena's HUMAN / CPU presets).
  */
 /** The arena's per-fight hash salt: '' everywhere else (no change). */
-function salt(world: World): string {
+export function salt(world: World): string {
   return world.map.aiSeed !== undefined ? `${world.map.aiSeed}/` : '';
 }
 
@@ -2504,7 +2537,7 @@ export function skillOf(world: World, s: SoldierState): Tuning['ai'] {
  * Its original squad holds its post (`SquadDef.hold`). One that has to `advance`
  * there first holds it from the moment it arrives.
  */
-function holdsPost(world: World, ai: AiState, s: Vec2): boolean {
+export function holdsPost(world: World, ai: AiState, s: Vec2): boolean {
   const id = ai.origSquad ?? ai.squad;
   const sq = (world.map.squads ?? []).find((q) => q.id === id);
   if (!sq?.hold) return false;
@@ -2577,7 +2610,7 @@ function lentDest(world: World, s: SoldierState, ai: AiState, pts: readonly Vec2
   return ai.roamSpot;
 }
 
-function squadById(world: World, id: string): SquadDef | undefined {
+export function squadById(world: World, id: string): SquadDef | undefined {
   return (world.map.squads ?? []).find((q) => q.id === id);
 }
 
@@ -3047,7 +3080,7 @@ function roundMines(world: World, s: SoldierState, move: Vec2): { move: Vec2; fl
 }
 
 /** The way to its next waypoint (unit length, shorter just before it), or none. */
-function followPath(s: SoldierState, ai: AiState): Vec2 {
+export function followPath(s: SoldierState, ai: AiState): Vec2 {
   if (!ai.path || ai.pathIdx >= ai.path.length) return { x: 0, y: 0 };
   const arrive = arriveRadius(s, BEHAVIOR_ARRIVE);
   while (ai.pathIdx < ai.path.length && distance(s, ai.path[ai.pathIdx]!) <= arrive) {
@@ -3062,17 +3095,25 @@ function followPath(s: SoldierState, ai: AiState): Vec2 {
   return { x: dx * k, y: dy * k };
 }
 
+/** Firing at nobody in particular: short bursts, each gun in its own time. */
+export function zoneBurst(world: World, s: SoldierState): boolean {
+  const t = world.tuning.ai.zone;
+  const cycle = secondsToTicks(t.burstSeconds + t.pauseSeconds);
+  const late = Math.floor(hash01(`${salt(world)}${s.id}:burst`) * cycle);
+  return (world.state.tick + late) % cycle < secondsToTicks(t.burstSeconds);
+}
+
 /**
  * Nobody in sight, but someone in its squad's `fireZone`: where a Machine Gunner's sweep
  * points now. (Mortars need someone to see for them, `spottedFor`.)
  */
-function zoneFire(
+export function zoneFire(
   world: World,
   s: SoldierState,
   ai: AiState,
 ): { aim: number; distance: number; fire: boolean } | null {
   const zone = squadById(world, ai.origSquad ?? ai.squad)?.fireZone;
-  if (!zone || gunOf(s, world.tuning) !== 'mg') return null;
+  if (!zone || (!s.mount && gunOf(s, world.tuning) !== 'mg')) return null;
   if (
     !world.state.soldiers.some((o) => o.team !== s.team && isEligible(o) && rectContains(zone, o))
   ) {
@@ -3091,36 +3132,68 @@ function zoneFire(
   const toMid = Math.atan2(mid.y - s.y, mid.x - s.x);
   const away = !rectContains(zone, s) && Math.abs(wrapAngle(toMid - ai.homeFacing)) > Math.PI / 2;
   const facing = away ? toMid : ai.homeFacing;
-  const bursting = () => {
-    const cycle = secondsToTicks(t.burstSeconds + t.pauseSeconds);
-    return (tick + Math.floor(roll('burst') * cycle)) % cycle < secondsToTicks(t.burstSeconds);
-  };
-  // It lost sight of someone: a heavy gun sprays round where they were, cover and all.
-  const lost = ai.targetId ? soldierIndex(world.state.soldiers).get(ai.targetId) : undefined;
-  const seen = lost && isEligible(lost) ? ai.lastSeen : null;
-  const hmg = world.tuning.heavyGuns.mg;
-  if (
-    s.heavyGuns &&
-    seen &&
-    tick - seen.tick <= secondsToTicks(hmg.searchSeconds) &&
-    rectContains(zone, seen)
-  ) {
-    const d = distance(s, seen);
-    const wide = Math.atan2(hmg.searchRadius, d);
-    const swing = Math.sin(
-      (tick / secondsToTicks(hmg.sprayWaveSeconds) + roll('spray')) * Math.PI * 2,
-    );
-    return {
-      aim: Math.atan2(seen.y - s.y, seen.x - s.x) + swing * wide,
-      distance: d,
-      fire: bursting(),
-    };
-  }
   const sweep = secondsToTicks(t.sweepSeconds);
   const phase = tick / sweep + roll('sweep');
   const aim = facing + Math.sin(phase * Math.PI * 2) * arc;
   const d = weaponRange(world, s);
-  return { aim, distance: d, fire: bursting() && rectContains(zone, at(aim, d)) };
+  return { aim, distance: d, fire: zoneBurst(world, s) && rectContains(zone, at(aim, d)) };
+}
+
+/** Its target's recent velocity, per tick (smoothed), for leading shots. */
+export function trackTarget(ai: AiState, live: SoldierState, tick: Tick): void {
+  const tr = ai.track;
+  if (tr && tr.id === live.id && tick - tr.tick === 1) {
+    tr.vx = tr.vx * 0.6 + (live.x - tr.x) * 0.4;
+    tr.vy = tr.vy * 0.6 + (live.y - tr.y) * 0.4;
+    tr.x = live.x;
+    tr.y = live.y;
+    tr.tick = tick;
+  } else ai.track = { id: live.id, x: live.x, y: live.y, tick, vx: 0, vy: 0 };
+}
+
+/** `aim` with its errors: its hand, its nerves, what it can make out, the target's pace, the range. */
+export function shakyAim(
+  world: World,
+  s: SoldierState,
+  ai: AiState,
+  live: SoldierState | undefined,
+  visibility: number,
+  /** × the error of a hand that rests on something. */
+  steady: number,
+  aim: number,
+): number {
+  const { tick } = world.state;
+  aim += ai.aimErr * steady;
+  // Rattled: wilder for a while.
+  const rattled = shakenLevel(ai, tick);
+  if (rattled > 0) {
+    aim +=
+      (hash01(`${salt(world)}${s.id}@${tick}:shaken`) * 2 - 1) *
+      skillOf(world, s).shake.aimError *
+      rattled;
+  }
+  if (live)
+    aim += concealmentAimError(
+      world.tuning,
+      visibility,
+      `${salt(world)}${s.id}@${tick}:concealment`,
+    );
+  // Moving targets are harder to hit: jitter that grows with their speed.
+  if (live && live.moveFrac > 0) {
+    const jitter = hash01(`${salt(world)}${s.id}@${tick}:moving`) * 2 - 1;
+    // Much worse with a sniper rifle.
+    const extra =
+      !s.mount && gunOf(s, world.tuning) === 'sniper'
+        ? world.tuning.sniper.movingTargetAimError
+        : 0;
+    aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac;
+  }
+  // Worse at range than the player.
+  if (live && skillOf(world, s).distanceAimError > 0) {
+    const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
+    aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady) / 500;
+  }
+  return aim;
 }
 
 function execute(world: World, s: SoldierState, ai: AiState, pilot = false): SoldierInput {
@@ -3151,16 +3224,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
   let clean: number;
   let aimDistance: number | undefined;
   // (Prototype) Its target's recent velocity, per tick (smoothed), for leading shots.
-  if (live) {
-    const tr = ai.track;
-    if (tr && tr.id === live.id && tick - tr.tick === 1) {
-      tr.vx = tr.vx * 0.6 + (live.x - tr.x) * 0.4;
-      tr.vy = tr.vy * 0.6 + (live.y - tr.y) * 0.4;
-      tr.x = live.x;
-      tr.y = live.y;
-      tr.tick = tick;
-    } else ai.track = { id: live.id, x: live.x, y: live.y, tick, vx: 0, vy: 0 };
-  }
+  if (live) trackTarget(ai, live, tick);
   if (aimAt) {
     // A rocket or shell leads a moving vehicle so it meets it.
     const proj = roleDef(s.roleId).weapon;
@@ -3198,41 +3262,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     clean = aim;
     // The live pilot's tactical heading is clean; player auto-attack supplies the actual aim.
     if (!pilot) {
-      aim += ai.aimErr * steady;
-      // Rattled: wilder for a while.
-      const rattled = shakenLevel(ai, tick);
-      if (rattled > 0) {
-        aim +=
-          (hash01(`${salt(world)}${s.id}@${tick}:shaken`) * 2 - 1) *
-          skillOf(world, s).shake.aimError *
-          rattled;
-      }
-      if (live)
-        aim += concealmentAimError(
-          world.tuning,
-          visibility,
-          `${salt(world)}${s.id}@${tick}:concealment`,
-        );
-      // Moving targets are harder to hit: jitter that grows with their speed.
-      if (live && live.moveFrac > 0) {
-        const jitter = hash01(`${salt(world)}${s.id}@${tick}:moving`) * 2 - 1;
-        // Much worse with a sniper rifle.
-        const extra =
-          gunOf(s, world.tuning) === 'sniper' ? world.tuning.sniper.movingTargetAimError : 0;
-        aim += jitter * (skillOf(world, s).movingTargetError + extra) * live.moveFrac;
-      }
-      // A heavy machine gun sprays: its fire swings to and fro across the target.
-      if (live && s.heavyGuns && gunOf(s, world.tuning) === 'mg') {
-        const { sprayDegrees, sprayWaveSeconds } = world.tuning.heavyGuns.mg;
-        const wave =
-          tick / secondsToTicks(sprayWaveSeconds) + hash01(`${salt(world)}${s.id}:spray`);
-        aim += Math.sin(wave * Math.PI * 2) * ((sprayDegrees * Math.PI) / 180);
-      }
-      // Worse at range than the player.
-      if (live && skillOf(world, s).distanceAimError > 0) {
-        const jitter = hash01(`${salt(world)}${s.id}@${tick}:range`) * 2 - 1;
-        aim += (jitter * skillOf(world, s).distanceAimError * distance(s, live) * steady) / 500;
-      }
+      aim = shakyAim(world, s, ai, live, visibility, steady, aim);
       // Rockets are very inaccurate against people; shells a bit.
       const heavy = roleDef(s.roleId).weapon;
       const vehicleTarget = !!live?.drive;
@@ -3341,7 +3371,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
     const d = distance(s, ai.lastSeen);
     const mortar = baseRole(s.roleId) === 'mortar';
     const { min, max } = mortar
-      ? mortarBand(world.tuning, s)
+      ? mortarBand(world.tuning)
       : { min: 0, max: world.tuning[thrown].maxRange };
     const allyNear = friendInBlast(world, s, ai.lastSeen);
     // A grenade bounces off walls (a shell flies over them).
@@ -3372,9 +3402,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       // (A Shotgunner or an SMG doesn't: a shot ends its sprint in, and up close it hits anyway.)
       const close = weapon === 'shotgun' || weapon === 'smg';
       const loose = tac?.moveFire && !close && s.moveFrac > 0.05 ? tac.moveFireTolerance : 1;
-      // A heavy machine gun doesn't wait for a neat aim: it sprays.
-      const sprays = gun === 'mg' && s.heavyGuns;
-      fire = sprays || spreadAtTarget <= Math.max(tol, world.tuning.soldier.hitboxRadius) * loose;
+      fire = spreadAtTarget <= Math.max(tol, world.tuning.soldier.hitboxRadius) * loose;
       // Bursts then a pause, each soldier on its own offset cycle.
       const on = secondsToTicks(skillOf(world, s).burstSeconds);
       const off = secondsToTicks(skillOf(world, s).burstPauseSeconds);
@@ -3404,7 +3432,7 @@ function execute(world: World, s: SoldierState, ai: AiState, pilot = false): Sol
       // (Prototype) A set-up Mortar reaches as far as its tube does.
       const { min, max } =
         tac && baseRole(s.roleId) === 'mortar'
-          ? mortarBand(world.tuning, s)
+          ? mortarBand(world.tuning)
           : { min: 0, max: world.tuning[thrown].maxRange };
       fire = !allyNear && d >= min && d <= max;
     }

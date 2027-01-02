@@ -1,7 +1,7 @@
 import type { ArmorProfile } from '../sim/combat/armor';
 import type { BaseRoleId, ClassId, VehicleRoleId } from '../contracts/mission';
 import type { ArmorId, BodyId, VariantId, WeaponId } from './loadouts';
-import type { CoverMaterial } from '../sim/world/map';
+import type { CoverMaterial, MountedGunKind } from '../sim/world/map';
 import type { GroundKind } from './ground';
 import { meters } from './units';
 
@@ -907,13 +907,46 @@ export interface Tuning {
     fragmentRange: number;
     fragmentDamage: number;
   };
-  /** The fixed guns of a `SquadDef.heavyGuns`: what is different from the ordinary ones. */
-  heavyGuns: {
-    mg: {
-      /** × `mg.range`. Bullets carry on past it, slower and weaker. */
+  /** Guns that stand somewhere, for whoever mans them (`mounted-gun.ts`). */
+  mountedGuns: {
+    /** Only explosives hurt one (their `hazardDamage`). */
+    hp: number;
+    /** It is as solid as a square this far from its middle to its sides. */
+    radius: Record<MountedGunKind, number>;
+    /** How fast someone who took it walks round to his place behind it. */
+    boardSpeed: number;
+    /** Hands off it: nothing fires, his own gun included, for this long. */
+    leaveSeconds: number;
+    /** `MountedGunDef.regen`: a wreck is made good after this long. */
+    regenSeconds: number;
+    hmg: GunSpread & {
+      damage: number;
+      /** Bullets carry on past it, slower and weaker. */
       range: number;
+      cooldownSeconds: number;
+      arcDegrees: number;
+      turnDegrees: number;
+      /** Each shot heats it this much; at 1 it stops until it has cooled down to `readyHeat`. */
+      heatPerShot: number;
+      coolPerSecond: number;
+      readyHeat: number;
+      /** How far its crew sees, if they're the enemy. */
       sight: number;
-      /** It swings its fire ± this far across a target, once every `sprayWaveSeconds`. */
+    };
+    mortar: {
+      minRange: number;
+      maxRange: number;
+      cooldownSeconds: number;
+      /** Scatter: ± radians and ± share of the distance. */
+      spread: number;
+      distanceSpread: number;
+      arcDegrees: number;
+      turnDegrees: number;
+    };
+    at: ShellTuning & { arcDegrees: number; turnDegrees: number; sight: number };
+    /** How the AI works them. */
+    crew: {
+      /** A heavy machine gun swings its fire ± this far across a target, this often. */
       sprayDegrees: number;
       sprayWaveSeconds: number;
       /** Cover this close in front of someone hides them, unless they're within `nearSight`. */
@@ -922,8 +955,13 @@ export interface Tuning {
       /** Out of sight: it goes on this long, this far to either side of where they were. */
       searchSeconds: number;
       searchRadius: number;
+      /** They run to an empty gun from this far. 0: nobody takes over a gun. */
+      takeOverRadius: number;
+      /** A foe this close where the gun can't point: they let go of it and fight. */
+      leaveRadius: number;
+      /** …and leave it alone for this long. */
+      shySeconds: number;
     };
-    mortar: { minRange: number; maxRange: number; spread: number; distanceSpread: number };
   };
   /** The Medic's aura. */
   medic: {
@@ -2363,22 +2401,66 @@ export const DEFAULT_TUNING: Tuning = {
     fragmentRange: 110, // TUNE
     fragmentDamage: 15, // TUNE
   },
-  heavyGuns: {
-    mg: {
-      range: 1.4, // TUNE: Omaha's boats are 31 m from the nearest pillbox
+  mountedGuns: {
+    hp: 100, // TUNE: one grenade close by
+    radius: { hmg: 12, mortar: 14, at: 34 }, // TUNE
+    boardSpeed: 150, // TUNE
+    leaveSeconds: 0.25, // TUNE
+    regenSeconds: 6, // TUNE
+    hmg: {
+      damage: 14, // TUNE
+      range: meters(20.5), // TUNE: Omaha's boats are 31 m from the nearest pillbox
+      cooldownSeconds: 0.07, // TUNE
+      arcDegrees: 110, // TUNE
+      turnDegrees: 150, // TUNE
+      heatPerShot: 0.025, // TUNE: red hot after 6 seconds
+      coolPerSecond: 0.2, // TUNE: and 3.5 to cool down
+      readyHeat: 0.3, // TUNE
       sight: meters(62), // TUNE: past the boats, with the stakes and tank traps in between
-      sprayDegrees: 3.5, // TUNE: ±2 m at the boats
-      sprayWaveSeconds: 1.1, // TUNE
-      searchSeconds: 15, // TUNE
-      hideDistance: meters(1.8), // TUNE
-      nearSight: meters(12), // TUNE
-      searchRadius: meters(2), // TUNE
+      baseSpread: 0.005, // TUNE
+      movingSpread: 0, // TUNE: it stands still
+      kick: 0.006, // TUNE
+      maxRecoil: 0.04, // TUNE
+      recoveryPerSecond: 0.4, // TUNE
     },
     mortar: {
-      minRange: meters(35), // TUNE: the boats are in reach, the trenches aren't, unless it's far off
+      minRange: meters(35), // TUNE: Omaha's boats are in reach, the trenches aren't, unless it's far off
       maxRange: meters(51), // TUNE
+      cooldownSeconds: 3.5, // TUNE
       spread: 0.1, // TUNE: ±4 m at the boats: near misses, now and then a hit
       distanceSpread: 0.12, // TUNE
+      arcDegrees: 120, // TUNE
+      turnDegrees: 60, // TUNE
+    },
+    at: {
+      speed: 1400, // TUNE: harder to dodge than a tank's
+      range: meters(50), // TUNE
+      cooldownSeconds: 5, // TUNE
+      directDamage: 160, // TUNE
+      blastRadius: 90, // TUNE
+      blastDamage: 90, // TUNE
+      hazardDamage: 250, // TUNE
+      vehicleDamage: 600, // TUNE
+      soldierAimError: 0.05, // TUNE
+      baseSpread: 0.006, // TUNE
+      movingSpread: 0, // TUNE
+      kick: 0, // TUNE
+      maxRecoil: 0, // TUNE
+      recoveryPerSecond: 1, // TUNE
+      arcDegrees: 70, // TUNE
+      turnDegrees: 25, // TUNE: get round the side of it
+      sight: meters(45), // TUNE
+    },
+    crew: {
+      sprayDegrees: 3.5, // TUNE: ±2 m at Omaha's boats
+      sprayWaveSeconds: 1.1, // TUNE
+      hideDistance: meters(1.8), // TUNE
+      nearSight: meters(12), // TUNE
+      searchSeconds: 15, // TUNE
+      searchRadius: meters(2), // TUNE
+      takeOverRadius: meters(14), // TUNE
+      leaveRadius: meters(9), // TUNE
+      shySeconds: 6, // TUNE
     },
   },
   medic: {

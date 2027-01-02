@@ -331,6 +331,7 @@ export class TouchInput implements InputSource {
 
   /** The scope is the Sniper's rifle only (the pistol aims with the stick); the Mortar's lob. */
   private hasScope(live: NonNullable<ReturnType<TouchInput['liveSoldier']>>): boolean {
+    if (live.mountedGun) return live.mountedGun.kind === 'mortar';
     const role = baseRole(live.roleId ?? 'rifleman');
     return (
       PRECISION_ROLES.includes(role) && (role !== 'sniper' || live.loadout?.weapon === 'sniper')
@@ -346,6 +347,7 @@ export class TouchInput implements InputSource {
   private scopeRange(): number {
     const live = this.liveSoldier();
     const t = this.opts.tuning;
+    if (live?.mountedGun) return live.mountedGun.max;
     if (baseRole(live?.roleId) === 'mortar') return t.mortar.maxRange;
     return live ? this.gunReach(live) * 1.2 : 600;
   }

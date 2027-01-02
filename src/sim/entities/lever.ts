@@ -4,6 +4,7 @@ import { emit, type World } from '../state';
 import type { LeverDef } from '../world/map';
 import { toggleDrawbridge } from './bridge';
 import { toggleGate } from './gate';
+import { getOff, getOn, placedGun, reachToGun } from './mounted-gun';
 import { isEligible, type SoldierState } from './soldier';
 
 /**
@@ -36,6 +37,11 @@ function activateLever(world: World, def: LeverDef): void {
 export function interact(world: World, s: SoldierState, targetId?: string): string | null {
   if (!isEligible(s)) return null;
   const reach2 = world.tuning.interact.reach ** 2;
+  // With both hands on a gun there's nothing else to use.
+  if (s.mount !== undefined) {
+    const id = s.mount;
+    return (targetId === undefined || targetId === id) && getOff(world, s) ? id : null;
+  }
   let best: LeverDef | null = null;
   let bestD = Infinity;
   for (const def of world.map.levers ?? []) {
@@ -46,6 +52,16 @@ export function interact(world: World, s: SoldierState, targetId?: string): stri
       best = def;
       bestD = d;
     }
+  }
+  const guns = (world.map.mountedGuns ?? []).flatMap((def) => {
+    const at = targetId === undefined || targetId === def.id ? placedGun(world, def.id) : null;
+    const reach = at && reachToGun(world, s, at);
+    return reach === null ? [] : [{ at: at!, reach }];
+  });
+  const gun = guns.sort((a, b) => a.reach - b.reach || compareIds(a.at.def.id, b.at.def.id))[0];
+  if (gun && (!best || gun.reach ** 2 < bestD)) {
+    getOn(world, s, gun.at);
+    return gun.at.def.id;
   }
   if (!best) return null;
   emit(world, { kind: 'interacted', tick: world.state.tick, by: s.id, targetId: best.id });

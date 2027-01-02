@@ -62,7 +62,8 @@ describe('fire zones', () => {
 
   it('a heavy one shoots at whoever it sees, and sprays round where it lost them', () => {
     const m = map('gunner');
-    m.squads![0]!.heavyGuns = true;
+    m.mountedGuns = [{ id: 'mg', kind: 'hmg', position: { x: 1000, y: 426 }, facing: Math.PI / 2 }];
+    m.squads![0]!.members[0]!.gun = 'mg';
     m.walls = [{ x: 200, y: 1600, w: 500, h: 40 }];
     const w = createWorld(m, { ...T, soldier: { ...T.soldier, maxHp: 1e6 } });
     const id = spawnSoldier(w, 'a', { position: { x: 1300, y: 400 + meters(31) } });

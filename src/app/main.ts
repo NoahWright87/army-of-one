@@ -315,6 +315,7 @@ if (rangeMap) registerMap(rangeMap);
  */
 function regenTargets(map: MapDef, id: 'range' | 'vehicles'): MapDef {
   const objectives = map.objectives?.map((o) => (o.target ? { ...o, regen: true as const } : o));
+  const mountedGuns = map.mountedGuns?.map((g) => ({ ...g, regen: true as const }));
   // Each spawn runs in from its nearest road: in at the map edge, up the road to the spawn.
   const roads = hqCrossings(id);
   const spawnPoints = map.spawnPoints.map((sp) => {
@@ -330,7 +331,12 @@ function regenTargets(map: MapDef, id: 'range' | 'vehicles'): MapDef {
     const from = { x: road.x + road.out.x * 64, y: road.y + road.out.y * 64 };
     return { ...sp, position, facing, arrival: { kind: 'run' as const, path: [from] } };
   });
-  return { ...map, spawnPoints, ...(objectives ? { objectives } : {}) };
+  return {
+    ...map,
+    spawnPoints,
+    ...(objectives ? { objectives } : {}),
+    ...(mountedGuns ? { mountedGuns } : {}),
+  };
 }
 const ASKED = params.get('mission') ?? readStoredMission();
 // Old links to the elevation test map: it's part of the sniper range now.

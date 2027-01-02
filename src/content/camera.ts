@@ -89,6 +89,15 @@ export const CLASS_LOOK: Record<BaseRoleId, ClassLook> = {
   tank: { ...plain, maxZoom: 1.1 },
 };
 
+/** On a mounted gun the reach is the gun's; the camera goes along with it. */
+export const MOUNTED_LOOK: ClassLook = {
+  reach: 1, // TUNE
+  setUp: 1,
+  maxZoom: 1.1, // TUNE
+  maxPan: 2.2, // TUNE
+  keepInView: true,
+};
+
 /** How far this soldier's camera looks: its weapon's, and binoculars look like a Scout. */
 export function classLook(roleId: RoleId | undefined): ClassLook {
   const base = CLASS_LOOK[baseRole(roleId)];

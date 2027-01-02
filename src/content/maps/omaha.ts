@@ -10,6 +10,7 @@ import type {
   CoverDef,
   CoverMaterial,
   MapDef,
+  MountedGunDef,
   MineDef,
   SquadDef,
   WallDef,
@@ -395,17 +396,35 @@ const squad = (
   id: string,
   members: [RoleId, number, number, number?][],
   extra: Partial<SquadDef> = {},
+  guns: readonly string[] = [],
 ): SquadDef => ({
   id: `oma-sq-${id}`,
-  members: members.map(([role, x, y, facing]) => ({
+  members: members.map(([role, x, y, facing], i) => ({
     role,
     position: { x, y },
     facing: facing ?? down,
+    ...(guns[i] ? { gun: guns[i] } : {}),
   })),
   order: { kind: 'guard' },
   ...(extra.hold ? {} : { skill: SHAKEN }),
   ...extra,
 });
+
+/** What makes the sand a killing ground, and ours once its crews are dead. */
+const mountedGuns: MountedGunDef[] = [
+  ...PILLBOXES.map((x, i) => ({
+    id: `oma-mg-${i + 1}`,
+    kind: 'hmg' as const,
+    position: { x, y: pillboxY + PILLBOX.h - PILLBOX.t - 2 }, // its muzzle in the slit
+    facing: down,
+  })),
+  ...MORTARS.map((position, i) => ({
+    id: `oma-mortar-${i + 1}`,
+    kind: 'mortar' as const,
+    position,
+    facing: down,
+  })),
+];
 
 /**
  * Everyone but the machine guns and mortars. TUNE: a squad of ours should be able to take each
@@ -463,9 +482,10 @@ const gun = (id: string, prop: PropKey, x: number, y: number, facing: number) =>
 
 export const MISSION_OMAHA: MapDef = {
   ...base,
-  rev: 3, // ...the guns reach the boats, and aim
+  rev: 4, // ...the machine guns and mortars are there to be taken
   roles: US_ARMY_OMAHA,
   economy: { startMoney: 150 }, // TUNE
+  mountedGuns,
   walls: [...base.walls, ...BOXES.flatMap(boxWalls), ...PILLBOXES.flatMap(pillboxWalls)],
   roofs: [
     ...(base.roofs ?? []),
@@ -614,11 +634,12 @@ export const MISSION_OMAHA: MapDef = {
         ...PILLBOXES.map((x): [RoleId, number, number] => [
           'gunner',
           x,
-          pillboxY + PILLBOX.h - PILLBOX.t - 28,
+          pillboxY + PILLBOX.h - PILLBOX.t - 32,
         ]),
-        ...MORTARS.map((m): [RoleId, number, number] => ['mortar', m.x, m.y]),
+        ...MORTARS.map((m): [RoleId, number, number] => ['mortar', m.x, m.y - 32]),
       ],
-      { hold: true, fireZone: SAND, heavyGuns: true },
+      { hold: true, fireZone: SAND },
+      mountedGuns.map((g) => g.id),
     ),
     // Each 88 has a machine gun beside it, looking the same way: along the shingle.
     ...BOXES.map((b) =>

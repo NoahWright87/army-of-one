@@ -25,6 +25,8 @@ export class Recorder {
   /** The stance last recorded, so only changes are. */
   private stance: SoldierState['settled'];
   private goingOver = false;
+  /** The mounted gun he was on when he last moved: whatever he fires then comes from it. */
+  private mount: string | undefined;
 
   constructor(soldierId: SoldierId) {
     this.soldierId = soldierId;
@@ -55,6 +57,7 @@ export class Recorder {
       this.actions.push({ kind: 'climb', t, x: from.x, y: from.y, toX: to.x, toY: to.y, id });
     }
     this.goingOver = !!c;
+    this.mount = s.mount;
   }
 
   /**
@@ -78,6 +81,7 @@ export class Recorder {
   /** Picks this soldier's shots and interacts out of a tick's events (after `recordPose`). */
   recordEvents(events: readonly SimEvent[], world?: World): void {
     const pose = this.waypoints[this.waypoints.length - 1];
+    const mount = this.mount === undefined ? {} : { mount: this.mount };
     for (const e of events) {
       if (!pose || e.tick !== pose.t) continue;
       if (e.kind === 'emote' && e.by === this.soldierId) {
@@ -93,6 +97,7 @@ export class Recorder {
           y: e.fromY,
           angle: e.angle,
           ...(gun ? { gun } : {}),
+          ...mount,
         });
       } else if (e.kind === 'flameSprayed' && e.by === this.soldierId) {
         this.actions.push({
@@ -111,6 +116,7 @@ export class Recorder {
           y: e.fromY,
           angle: e.angle,
           gun: e.shell ? 'shell' : 'rocket',
+          ...mount,
         });
       } else if (e.kind === 'grenadeThrown' && e.by === this.soldierId) {
         this.actions.push({
@@ -122,6 +128,7 @@ export class Recorder {
           distance: e.distance,
           ...(e.mortar ? { mortar: true as const } : {}),
           ...(e.molotov ? { molotov: true as const } : {}),
+          ...mount,
         });
       } else if (e.kind === 'coverBuilt' && e.by === this.soldierId) {
         this.actions.push({ kind: 'build', t: e.tick, x: e.fromX, y: e.fromY, angle: e.angle });
@@ -132,7 +139,7 @@ export class Recorder {
           x: pose.x,
           y: pose.y,
           targetId: e.targetId,
-          ...leverState(world, e.targetId),
+          ...(e.mounted !== undefined ? { on: e.mounted } : leverState(world, e.targetId)),
         });
       }
     }

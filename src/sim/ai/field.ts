@@ -27,6 +27,7 @@
  * team's radio. Both layers live in `WorldState.heat`, so snapshots carry them and a resumed run
  * plays exactly like the re-simulation. Reading never changes them (the renderer reads too).
  */
+import { halfArc, mountedRange, mountOf } from '../entities/mounted-gun';
 import { gunStats, isGun, shellStats } from '../../content/gun-stats';
 import { baseRole, roleDef } from '../../content/roles';
 import { CAMPAIGN_AUTOPILOT, type AiTactics, type Gradient } from '../../content/tuning';
@@ -104,10 +105,12 @@ export interface Field {
 /** A soldier's weapon reach, world units (vehicles: the cannon / MG). */
 export function reachOf(world: World, s: SoldierState): number {
   const t = world.tuning;
-  if (baseRole(s.roleId) === 'mortar') return mortarBand(t, s).max;
+  const mounted = mountOf(world, s);
+  if (mounted) return mountedRange(world, mounted.def);
+  if (baseRole(s.roleId) === 'mortar') return mortarBand(t).max;
   const w = roleDef(s.roleId).weapon;
   if (isGun(w)) {
-    return gunStats(t, w, s.roleId).range * (w === 'mg' && s.heavyGuns ? t.heavyGuns.mg.range : 1);
+    return gunStats(t, w, s.roleId).range;
   }
   switch (w) {
     case 'grenade':
@@ -138,6 +141,8 @@ export function reachClass(s: SoldierState): ReachClass {
  * nobody can tell where that points, so nobody steps out of its line.
  */
 export function slowGun(world: World, o: SoldierState): { aim: number; half: number } | null {
+  const mounted = mountOf(world, o);
+  if (mounted) return { aim: mounted.def.facing, half: halfArc(world.tuning, mounted.def) };
   const arc = (world.tuning.stance.arc.degrees * Math.PI) / 360;
   if (o.drive) return { aim: o.drive.turret, half: 0.5 };
   const w = roleDef(o.roleId).weapon;

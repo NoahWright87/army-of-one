@@ -12,7 +12,7 @@ import { bodyOf, headOf, type Disc } from '../../sim/entities/head';
 import type { SoldierView, WorldView } from '../../sim/view';
 import type { MapDef } from '../../sim/world/map';
 import { terrainClear } from '../../sim/world/elevation';
-import { autoAimRange, clearLine, rangeAtPower, solidBlockers } from './auto-aim';
+import { atGun, autoAimRange, clearLine, rangeAtPower, solidBlockers } from './auto-aim';
 import type { InputSource } from './input-source';
 
 /** An enemy who can be aimed at. */
@@ -43,8 +43,9 @@ const MAX_STEP = 20;
 /** Everyone `me` could hit with the gun in hand: seen, in range, no wall between. */
 export function aimMarks(
   { view, prev, map, tuning, inSight }: AimScene,
-  me: SoldierView,
+  live: SoldierView,
 ): AimMark[] {
+  const me = atGun(live);
   if (!me.alive || !isGun(me.gun) || (me.loadout && !isGun(me.loadout.weapon))) return [];
   const range = me.maxDamageRange ?? autoAimRange(tuning, me.roleId, me.gun);
   const reach = rangeAtPower(tuning, range, me.gun, AIM_CUE.power);

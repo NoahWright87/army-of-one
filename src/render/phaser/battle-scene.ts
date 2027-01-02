@@ -10,10 +10,11 @@ import { isGroundEvent } from '../../sim/events';
 import { entityCounts, ema } from '../../ui/hud/debug-model';
 import { buildHudModel, hpFraction } from '../../ui/hud/hud-model';
 import { nearestInReach } from '../../ui/hud/interact-hint';
+import { str } from '../../content/strings';
 import { identityVars } from '../../content/soldier-names';
 import { identityOf } from '../worldtext/world-speech';
 import { capLookAhead, lookAheadOffset, lookView, phoneFitZoom } from '../camera-look-ahead';
-import { CAMERA, classLook } from '../../content/camera';
+import { CAMERA, classLook, MOUNTED_LOOK } from '../../content/camera';
 import { gunStats, isGun } from '../../content/gun-stats';
 import { baseRole, roleDef } from '../../content/roles';
 import type { Cue } from '../event-cues';
@@ -545,11 +546,18 @@ export class BattleScene extends Phaser.Scene {
       const at = this.liveOnScreen();
       if (at) this.services.chat.follow(at);
     }
-    const near =
-      inControl && !driver?.drivenInput
+    const free = inControl && !driver?.drivenInput;
+    const gun = free ? me.gunInReach : undefined;
+    const lever =
+      free && !me.mountedGun
         ? nearestInReach(me, this.view.levers, this.world.tuning.interact.reach)
         : null;
-    this.services.interactHint?.update(near && this.worldToScreen(near.x, near.y));
+    const away = (p: { x: number; y: number }) => Math.hypot(p.x - me!.x, p.y - me!.y);
+    const near = gun && lever && away(lever) < away(gun) ? lever : (gun ?? lever);
+    this.services.interactHint?.update(
+      near && this.worldToScreen(near.x, near.y),
+      near && near === gun ? str(gun.on ? 'prompt.manGun' : 'prompt.leaveGun') : undefined,
+    );
     const r0 = performance.now();
     const pilot = driver?.drivenInput;
     const pointer = pilot ? (driver?.drivenPointer ?? null) : this.source.pointerWorld();
@@ -804,7 +812,8 @@ export class BattleScene extends Phaser.Scene {
   private aboveBottomRow(goal: Vec2, me: Vec2): Vec2 {
     const live = this.view.soldiers.find((s) => s.id === this.liveId);
     // A scope may leave the shooter behind.
-    if (live?.steady && live.roleId && !classLook(live.roleId).keepInView) return goal;
+    if (live?.steady && !live.mountedGun && live.roleId && !classLook(live.roleId).keepInView)
+      return goal;
     const below = (this.cameras.main.height / 2 - this.bottomRow()) / (this.zoomGoal || 1);
     return { x: goal.x, y: Math.max(goal.y, me.y - below) };
   }
@@ -1016,7 +1025,9 @@ export class BattleScene extends Phaser.Scene {
     if (display.cameraLookAhead === 'aim' && live) {
       const t = this.world.tuning as unknown as Record<string, { range?: number } | undefined>;
       const weapon = roleDef(live.roleId).weapon;
+      const mounted = live.mountedGun;
       const range =
+        mounted?.max ??
         (isGun(live.gun)
           ? gunStats(this.world.tuning, live.gun, live.roleId).range
           : live.gun
@@ -1029,10 +1040,11 @@ export class BattleScene extends Phaser.Scene {
       const { elevation } = this.world.tuning;
       const up = heightShare(this.world.map, elevation, live);
       const v = lookView({
-        range: range * withHeight(up, elevation.range),
+        range: mounted ? range : range * withHeight(up, elevation.range),
         // A Sniper's pistol has no scope: no zoom.
-        look:
-          live.gun === 'pistol'
+        look: mounted
+          ? MOUNTED_LOOK
+          : live.gun === 'pistol'
             ? { ...classLook(live.roleId), maxZoom: 1 }
             : classLook(live.roleId),
         still: move.x === 0 && move.y === 0,
@@ -1042,7 +1054,10 @@ export class BattleScene extends Phaser.Scene {
         scope: !!live.steady,
         ...(live.braceAim !== undefined ? { braceAim: live.braceAim } : {}),
         aim,
-        ...(aimDistance !== undefined ? { aimDistance } : {}),
+        // Where a mortar's shell lands stays on screen, however close you point.
+        ...(aimDistance !== undefined
+          ? { aimDistance: Math.max(aimDistance, mounted?.min ?? 0) }
+          : {}),
         viewW: cam.width,
         viewH: cam.height,
         baseZoom: this.baseZoom,

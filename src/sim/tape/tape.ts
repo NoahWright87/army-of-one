@@ -336,5 +336,11 @@ export function blendViews(
     const n = b.turrets.find((x) => x.id === tu.id);
     return n ? { ...tu, aim: lerpAngle(tu.aim, n.aim, t) } : tu;
   });
+  if (a.mountedGuns) {
+    out.mountedGuns = a.mountedGuns.map((g, i) => {
+      const n = b.mountedGuns?.[i];
+      return n ? { ...g, aim: lerpAngle(g.aim, n.aim, t) } : g;
+    });
+  }
   return out;
 }

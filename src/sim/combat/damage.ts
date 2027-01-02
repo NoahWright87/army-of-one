@@ -5,6 +5,7 @@ import { CORPSE_OFFSET_RADII } from '../../content/miniatures';
 import type { BlastEvent } from '../events';
 import { secondsToTicks } from '../core/time';
 import { distanceSq, type Vec2 } from '../core/vec';
+import { blastMountedGuns } from '../entities/mounted-gun';
 import { pushSoldiersOffBridge, soldiersOnBridge } from '../entities/bridge';
 import { allObjectivesDone } from '../entities/capture-point';
 import { armMine } from '../entities/mine';
@@ -300,6 +301,7 @@ export function detonateMine(world: World, index: number, by: string): void {
   if (scatterCorpses(world, c, mt.blastRadius, mt.blastDamage)) blast.crater = true;
 
   if (mt.damagesHazards) {
+    blastMountedGuns(world, c, mt.blastRadius, mt.hazardDamage, by);
     const within = (p: { x: number; y: number }, extra: number) =>
       distanceSq(p, c) <= (mt.blastRadius + extra) ** 2;
     (map.turrets ?? []).forEach((def, i) => {
@@ -346,6 +348,7 @@ export function damageHazards(
 ): void {
   const { map, state: st, tuning } = world;
   const within = (p: Vec2, extra: number) => distanceSq(p, c) <= (radius + extra) ** 2;
+  blastMountedGuns(world, c, radius, amount, by);
   (map.turrets ?? []).forEach((def, i) => {
     if (within(def.position, tuning.turret.radius)) damageTurret(world, i, amount, by);
   });

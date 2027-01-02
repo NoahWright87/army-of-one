@@ -4,6 +4,7 @@
  * game's own rules for cover, so right up against a window or a slit, round the side of a wall, or
  * while a gun is reloading all come out as good places without being named.
  */
+import { mountedRange, mountOf } from '../entities/mounted-gun';
 import { gunStats } from '../../content/gun-stats';
 import { baseRole } from '../../content/roles';
 import { CAMPAIGN_AUTOPILOT, type AutopilotTuning } from '../../content/tuning';
@@ -50,12 +51,12 @@ export function damageRate(
   to: Vec2,
   limits: AutopilotTuning,
 ): number {
-  const gun = gunOf(s, world.tuning);
+  const mounted = mountOf(world, s)?.def;
+  const gun = mounted ? (mounted.kind === 'hmg' ? 'mg' : null) : gunOf(s, world.tuning);
   if (!gun) return 0;
-  const g = gunStats(world.tuning, gun, s.roleId);
+  const g = mounted ? world.tuning.mountedGuns.hmg : gunStats(world.tuning, gun, s.roleId);
   const d = distance(from, to);
-  // A fixed heavy machine gun reaches further.
-  const range = g.range * (gun === 'mg' && s.heavyGuns ? world.tuning.heavyGuns.mg.range : 1);
+  const range = mounted ? mountedRange(world, mounted) : g.range;
   if (d > range) return 0;
   const each = g.damage * (gun === 'shotgun' ? world.tuning.shotgun.pellets : 1);
   // A shotgun's pellets spread out; everyone misses more from further off.

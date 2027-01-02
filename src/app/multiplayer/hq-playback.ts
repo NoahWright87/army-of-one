@@ -219,7 +219,7 @@ export function playHqActions(world: World, actions: readonly HqAction[]): void 
         action.angle,
         'player',
         action.weapon,
-        hasLightCannon(mate?.roleId),
+        hasLightCannon(mate?.roleId) ? 'light' : undefined,
       );
     } else {
       fireGun(

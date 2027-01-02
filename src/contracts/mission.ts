@@ -93,6 +93,8 @@ export type RecordedAction =
       angle: number;
       /** The weapon, when it isn't the role's plain gun. */
       gun?: ShotWeapon;
+      /** Fired from this mounted gun: an echo only fires it while manning it. */
+      mount?: string;
     }
   /** A grenade throw: where it left from, its final angle and throw distance. */
   | {
@@ -106,6 +108,8 @@ export type RecordedAction =
       mortar?: true;
       /** A Molotov, not a grenade. */
       molotov?: true;
+      /** From this mounted mortar: as for a shot. */
+      mount?: string;
     }
   /** He started going over a piece of cover (`id`), from (x, y): echoes may cross it here. */
   | { kind: 'climb'; t: Tick; x: number; y: number; toX: number; toY: number; id: string }
@@ -122,7 +126,10 @@ export type RecordedAction =
       x: number;
       y: number;
       targetId: string;
-      /** (additive) The lever's state right after the original press (true = open/lowered). */
+      /**
+       * (additive) The state right after the original press: a lever's (true = open/lowered), or
+       * whether he got on a mounted gun (true) or off.
+       */
       on?: boolean;
     };
 

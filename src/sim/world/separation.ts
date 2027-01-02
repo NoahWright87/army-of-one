@@ -44,9 +44,10 @@ export function separateSoldiers(
   const pair = (i: number, j: number) => {
     const a = active[i]!;
     const b = active[j]!;
+    // A gun's crew stays at the gun.
     // A vehicle against a soldier acts kinematic; two vehicles push each other.
-    const aKin = a.kinematic || (heavy[i]! && !heavy[j]!);
-    const bKin = b.kinematic || (heavy[j]! && !heavy[i]!);
+    const aKin = a.kinematic || !!a.mount || (heavy[i]! && !heavy[j]!);
+    const bKin = b.kinematic || !!b.mount || (heavy[j]! && !heavy[i]!);
     if (aKin && bKin) return;
     const dx = b.x - a.x;
     const dy = b.y - a.y;

@@ -43,6 +43,12 @@ export function dynamicBlockers(world: World): Blocker[] {
       });
     }
   });
+  st.mountedGuns?.forEach((gun, i) => {
+    if (gun.hp <= 0) return;
+    const def = map.mountedGuns![i]!;
+    const rect = squareAround(def.position, tuning.mountedGuns.radius[def.kind]);
+    out.push({ id: def.id, rect, blocksShots: false });
+  });
   const lanes = (map.trafficLanes ?? []).map((d) => laneInfo(d, tuning));
   for (const v of st.vehicles) {
     if (v.state === 'moving') continue;

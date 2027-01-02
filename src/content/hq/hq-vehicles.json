@@ -421,6 +421,30 @@
       "id": "prop-54",
       "image": "sign_post_wood",
       "rect": [35, 1, 0.46875, 0.46875]
+    },
+    {
+      "priority": 0,
+      "kind": "gun",
+      "id": "gun-55",
+      "gun": "hmg",
+      "at": [9, 7.5],
+      "facing": 90
+    },
+    {
+      "priority": 0,
+      "kind": "gun",
+      "id": "gun-56",
+      "gun": "mortar",
+      "at": [17, 7.4],
+      "facing": 90
+    },
+    {
+      "priority": 0,
+      "kind": "gun",
+      "id": "gun-57",
+      "gun": "at",
+      "at": [36, 9],
+      "facing": 90
     }
   ],
   "groups": []
