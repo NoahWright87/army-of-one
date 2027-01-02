@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { meters } from '../../content/units';
 import type { SoldierRecord } from '../../contracts/mission';
+import { HQ_DOCS } from '../../content/hq';
+import { scenarioContent } from '../../gen/scenario';
 import { startAttempt } from '../attempt/attempt';
 import { damageHazards, damageSoldier } from '../combat/damage';
 import { hashState } from '../core/hash';
@@ -133,6 +135,22 @@ describe('firing one', () => {
       if (fired[0]!.kind === 'grenadeThrown') {
         expect(fired[0]!.distance).toBeGreaterThan(T.mortar.maxRange);
       }
+    }
+  });
+});
+
+describe('the HQ’s outdoor range', () => {
+  it('the machine gun fires over its sandbags, wherever it points', () => {
+    const range = scenarioContent(HQ_DOCS.vehicles, 'hq-vehicles');
+    const def = range.mountedGuns!.find((g) => g.kind === 'hmg')!;
+    const w = createWorld(range, T);
+    const id = spawnSoldier(w, range.spawnPoints[0]!.id, { position: seatOf(T, def) });
+    play(w, id, use, 1);
+    for (const off of [-0.9, 0, 0.9]) {
+      play(w, id, { ...IDLE_INPUT, aim: DOWN + off }, 120);
+      const events = play(w, id, { ...fireDown, aim: DOWN + off }, 90);
+      expect(events.some((e) => e.kind === 'shotFired')).toBe(true);
+      expect(w.state.coverHp?.['cover-1']).toBeUndefined();
     }
   });
 });

@@ -20,7 +20,7 @@ an exception for one unit.
 
 **A mounted gun belongs to nobody** (`src/sim/entities/mounted-gun.ts`, `mountedGuns` on the map). Whoever mans
 it (`SoldierState.mount`) has the gun's reach, arc and aim, not their own: ask `mountedRange` and `seatOf`.
-An echo whose gun is taken or wrecked stands there and skips those shots. Enemies nearby run to an empty one
+A mortar's reticle is where its shell lands, and can't go where none can (`lobReticle`). An echo whose gun is taken or wrecked stands there and skips those shots. Enemies nearby run to an empty one
 (`src/sim/ai/gun-crew.ts`).
 
 **Height is one question to ask, not rects to check.** `src/sim/world/elevation.ts` knows how high a place

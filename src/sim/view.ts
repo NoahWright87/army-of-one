@@ -163,6 +163,8 @@ export interface SoldierView {
   loadout?: LoadoutView;
   /** On a mounted gun: which, where it stands, and how near and far it reaches. */
   mountedGun?: { id: string; kind: MountedGunKind; x: number; y: number; min: number; max: number };
+  /** Live soldier with a mortar up: where it stands, and how near and far its shells land. */
+  lob?: { x: number; y: number; min: number; max: number };
   /** Live soldier: a gun to take (`on`) or let go of, and where to say so. */
   gunInReach?: { x: number; y: number; on: boolean };
   /** Live soldier with a set-up gun: the arc it covers (centre, half width). */

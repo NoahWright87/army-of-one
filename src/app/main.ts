@@ -790,7 +790,7 @@ function makeControls(
         autoTarget: () => auto?.aimTarget?.() ?? null,
         watch,
       })
-    : new KeyboardMouseInput(scene);
+    : new KeyboardMouseInput(scene, touchControls);
   // The aim holds on to enemies a little. Not in the HQ: nobody to shoot.
   const base = opts.autoAim === false ? device : new GripAimInput(device, watch);
   // The HQ: no auto-aim/auto-fire (it would keep closing the signs you read).

@@ -8,7 +8,9 @@
  * they replay any other input.
  */
 import { TWIN } from '../../content/touch';
-import type { Vec2 } from '../../sim/core/vec';
+import { wrapAngle, type Vec2 } from '../../sim/core/vec';
+import type { SoldierView } from '../../sim/view';
+import type { Rect } from '../../sim/world/map';
 
 /** Where on the aim stick the thumb is: dead centre, the inner ring (aim only) or the outer (fire). */
 export type AimRing = 'none' | 'inner' | 'outer';
@@ -188,6 +190,41 @@ export function dragReticle(reticle: Vec2, me: Vec2, dragWorld: Vec2, maxRange: 
     maxRange,
   );
   return { x: me.x + off.x, y: me.y + off.y };
+}
+
+/**
+ * Where the reticle may be with a mortar up: where a shell can land. Its nearest and farthest range
+ * (and a mounted one's arc) are like walls to it: pushed against one, it slides along.
+ */
+export function lobReticle(live: SoldierView | undefined, p: Vec2): Vec2 {
+  const lob = live?.lob;
+  if (!lob) return p;
+  const d = Math.hypot(p.x - lob.x, p.y - lob.y);
+  let angle = d < 1 ? live.facing : Math.atan2(p.y - lob.y, p.x - lob.x);
+  if (live.arc) {
+    const off = wrapAngle(angle - live.arc.center);
+    angle = live.arc.center + Math.max(-live.arc.half, Math.min(live.arc.half, off));
+  }
+  const r = Math.max(lob.min, Math.min(lob.max, d));
+  return { x: lob.x + Math.cos(angle) * r, y: lob.y + Math.sin(angle) * r };
+}
+
+/** The box round everywhere its shells can land. */
+export function lobBox(live: SoldierView): Rect | null {
+  const lob = live.lob;
+  if (!lob) return null;
+  const { center, half } = live.arc ?? { center: 0, half: Math.PI };
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let i = 0; i <= 32; i++) {
+    const a = center + (i / 16 - 1) * half;
+    for (const r of [lob.min, lob.max]) {
+      xs.push(lob.x + Math.cos(a) * r);
+      ys.push(lob.y + Math.sin(a) * r);
+    }
+  }
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
 /**

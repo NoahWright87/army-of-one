@@ -47,7 +47,7 @@ import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { strDynamic } from '../../content/strings';
 import { WorldSpeech } from '../worldtext/world-speech';
-import type { Vec2 } from '../../sim/core/vec';
+import { wrapAngle, type Vec2 } from '../../sim/core/vec';
 import {
   rectContains,
   uncoveredRects,
@@ -208,6 +208,8 @@ const MOUNTED_ART = {
 } as const;
 /** How far a set-up gun's dotted arc edges reach, world units. */
 const ARC_LINE_LENGTH = 220;
+/** The dotted ring round a mortar that its shells can't land in (screen px). */
+const LOB_RING = { gapPx: 11, dotPx: 1.8, alpha: 0.7 }; // TUNE
 /** Lever → target links: dash and gap length (world units), as the old dashed Graphics. */
 const DASH = 12;
 const DASH_TEXTURE = 'aoo_dash';
@@ -1084,10 +1086,10 @@ export class WorldRenderer {
       );
       g.strokePath();
     }
-    if (live.windup !== undefined && live.windupAim !== undefined) {
-      const from = live.mountedGun ?? pos;
-      const tx = from.x + Math.cos(live.facing) * live.windupAim;
-      const ty = from.y + Math.sin(live.facing) * live.windupAim;
+    // (A mortar's shell lands at the reticle itself.)
+    if (live.windup !== undefined && live.windupAim !== undefined && !live.lob) {
+      const tx = pos.x + Math.cos(live.facing) * live.windupAim;
+      const ty = pos.y + Math.sin(live.facing) * live.windupAim;
       const ringR = 18;
       g.lineStyle(2, 0xffffff, 0.35);
       g.strokeCircle(tx, ty, ringR);
@@ -2831,16 +2833,22 @@ export class WorldRenderer {
         Math.min(RETICLE_MAX_R, d * Math.tan(Math.min(live.aimSpread, 1.2))),
       );
     }
+    // A mounted gun that isn't pointing there (yet): grey, like outside a sidecar's arc.
+    const gun = live?.mountedGun;
+    const swinging =
+      !!gun &&
+      Math.abs(wrapAngle(Math.atan2(pointer.y - gun.y, pointer.x - gun.x) - live.facing)) > 0.04;
     const outsideArc =
-      live &&
-      vehicleOf(live.roleId) === 'sidecar' &&
-      pos &&
-      !aimWithinVehicleArc(
-        DEFAULT_TUNING,
-        live.roleId,
-        live.facing,
-        Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
-      );
+      swinging ||
+      (live &&
+        vehicleOf(live.roleId) === 'sidecar' &&
+        pos &&
+        !aimWithinVehicleArc(
+          DEFAULT_TUNING,
+          live.roleId,
+          live.facing,
+          Math.atan2(pointer.y - pos.y, pointer.x - pos.x),
+        ));
     // Red: this shot would hit them. Brighter, with a dot: in the head.
     const cue = live && !outsideArc ? this.aimedAt(live, pointer) : null;
     const color = outsideArc
@@ -2867,8 +2875,9 @@ export class WorldRenderer {
     stroke(line, color, 0.95);
     g.fillStyle(color, 0.9);
     g.fillCircle(x, y, cue?.headshot ? AIM_CUE.headshotDot : 1.5);
+    if (live?.lob) this.drawLobReach(live, live.lob, x, y, r + tick + 5);
     // A set-up gun's arc: two faint dotted lines at its edges.
-    if (live?.arc && pos) {
+    else if (live?.arc && pos) {
       g.fillStyle(0xffffff, 0.35);
       for (const side of [-1, 1]) {
         const a = live.arc.center + side * live.arc.half;
@@ -2881,6 +2890,37 @@ export class WorldRenderer {
       g.lineStyle(3, 0x4dd8ff, 0.9);
       g.beginPath();
       g.arc(x, y, r + tick + 5, -Math.PI / 2, -Math.PI / 2 + live.mount * 2 * Math.PI, false);
+      g.strokePath();
+    }
+  }
+
+  /** A mortar: the dotted ring no shell lands inside, a mounted one's arc, and the reload. */
+  private drawLobReach(
+    live: SoldierView,
+    lob: NonNullable<SoldierView['lob']>,
+    x: number,
+    y: number,
+    reloadR: number,
+  ): void {
+    const g = this.reticleGfx;
+    const px = 1 / this.scene.cameras.main.zoom;
+    const gap = LOB_RING.gapPx * px;
+    const dot = (angle: number, d: number) =>
+      g.fillCircle(lob.x + Math.cos(angle) * d, lob.y + Math.sin(angle) * d, LOB_RING.dotPx * px);
+    g.fillStyle(0xffffff, LOB_RING.alpha);
+    const n = Math.round((2 * Math.PI * lob.min) / gap);
+    for (let i = 0; i < n; i++) dot((i / n) * 2 * Math.PI, lob.min);
+    if (live.arc) {
+      for (const side of [-1, 1]) {
+        for (let d = lob.min + gap; d <= lob.max; d += gap) {
+          dot(live.arc.center + side * live.arc.half, d);
+        }
+      }
+    }
+    if (live.windup !== undefined && live.windup < 1) {
+      g.lineStyle(4, 0xffd34d, 0.95);
+      g.beginPath();
+      g.arc(x, y, reloadR, -Math.PI / 2, -Math.PI / 2 + live.windup * 2 * Math.PI, false);
       g.strokePath();
     }
   }

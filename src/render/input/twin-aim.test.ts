@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SoldierView } from '../../sim/view';
 import { DEFAULT_TUNING } from '../../content/tuning';
 import { TWIN } from '../../content/touch';
 import { PressLatch } from './input-math';
@@ -10,6 +11,7 @@ import {
   burstTicks,
   dragCancels,
   dragReticle,
+  lobReticle,
   isTap,
   scopeCone,
   scopeConeAngle,
@@ -184,6 +186,7 @@ function fakeControls() {
     },
     setAimFiring: () => {},
     setStanceCue: () => {},
+    setFireHome: (_on: boolean) => {},
     setThrowables: () => {},
     setThrowCooldown: () => {},
     scopeAvailable: false,
@@ -491,6 +494,31 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(scopeDragGain(6)).toBeLessThan(fast);
   });
 
+  it('a mounted 88: aimed as usual at first; the eye looks down the barrel, with FIRE in its corner', () => {
+    const c = fakeControls();
+    const home: boolean[] = [];
+    c.setFireHome = (on: boolean) => void home.push(on);
+    const t = twin(c);
+    const v = viewOf('rifleman', { stance: 'deployed', weapon: 'cannon' });
+    Object.assign(v.soldiers[0]!, {
+      facing: 0,
+      mountedGun: { id: 'g', kind: 'at', x: 50, y: 0, min: 0, max: 2000 },
+    });
+    t.observe(v);
+    t.read(me);
+    expect(t.scope).toBe(false);
+    expect(home.at(-1)).toBe(true);
+    c.scopeLatch.press();
+    const r = t.read(me);
+    expect(t.scope).toBe(true);
+    expect(r.aim).toBeCloseTo(0);
+    expect(r.aimDistance).toBeGreaterThan(500);
+    c.scopeLatch.press();
+    const out = t.read(me);
+    expect(t.scope).toBe(false);
+    expect(out.stance).toBeUndefined();
+  });
+
   it('the Mortar gets the scope toggle too; a new life starts without it', () => {
     const c = fakeControls();
     const t = twin(c);
@@ -500,5 +528,36 @@ describe('TouchInput, twin sticks (#79)', () => {
     expect(t.scope).toBe(true);
     // Death/redeploy: a fresh input source, not scoped.
     expect(twin(c).scope).toBe(false);
+  });
+});
+
+describe('the reticle with a mortar up', () => {
+  const live = {
+    facing: Math.PI / 2,
+    lob: { x: 0, y: 0, min: 400, max: 1000 },
+  } as unknown as SoldierView;
+
+  it('runs into the minimum range as into a wall, and slides along it', () => {
+    let at = { x: 30, y: 600 };
+    const seen: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      at = lobReticle(live, { x: at.x + 5, y: at.y - 20 });
+      seen.push(Math.hypot(at.x, at.y));
+    }
+    expect(Math.min(...seen)).toBeCloseTo(400);
+    expect(at.x).toBeGreaterThan(250);
+    const headOn = lobReticle(live, { x: 0, y: 350 });
+    expect(headOn.x).toBeCloseTo(0);
+    expect(headOn.y).toBeCloseTo(400);
+  });
+
+  it('stays within range, and within the arc of a mounted one', () => {
+    expect(lobReticle(live, { x: 0, y: 3000 }).y).toBeCloseTo(1000);
+    const mounted = { ...live, arc: { center: Math.PI / 2, half: Math.PI / 4 } } as SoldierView;
+    const at = lobReticle(mounted, { x: 800, y: 0 });
+    expect(Math.atan2(at.y, at.x)).toBeCloseTo(Math.PI / 4);
+    expect(
+      lobReticle({ ...live, lob: undefined } as unknown as SoldierView, { x: 1, y: 2 }),
+    ).toEqual({ x: 1, y: 2 });
   });
 });

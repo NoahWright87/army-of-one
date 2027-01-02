@@ -103,6 +103,7 @@ import {
   stanceBonus,
   gunRange,
   gunArc,
+  mortarBand,
   spreadOf,
   swapProgress,
 } from './combat/guns';
@@ -826,6 +827,9 @@ function crewAimView(world: World, s: SoldierState, at: PlacedGun): ReturnType<t
     ...(hmg ? { gun: 'mg' as const } : def.kind === 'at' ? { gun: 'shell' as const } : {}),
     maxDamageRange: mountedRange(world, def),
     steady: true,
+    ...(def.kind === 'mortar'
+      ? { lob: { ...def.position, min: t.mortar.minRange, max: t.mortar.maxRange } }
+      : {}),
     arc: { center: def.facing, half: halfArc(world.tuning, def) },
     ...(def.kind === 'at' && ready < 1 ? { mount: ready } : {}),
     gunInReach: { ...seatOf(world.tuning, def), on: false },
@@ -860,6 +864,7 @@ function aimView(
   maxDamageRange?: number;
   arc?: { center: number; half: number };
   gunInReach?: NonNullable<SoldierView['gunInReach']>;
+  lob?: NonNullable<SoldierView['lob']>;
 } {
   const live =
     s.alive &&
@@ -876,6 +881,9 @@ function aimView(
   };
   const near = gunInReach(world, s);
   if (near) out.gunInReach = near;
+  if (baseRole(s.roleId) === 'mortar' && s.settled === 'deployed') {
+    out.lob = { x: s.x, y: s.y, ...mortarBand(world.tuning) };
+  }
   const loadout = loadoutView(world, s, weapon, gun);
   if (loadout) out.loadout = loadout;
   if (gun) out.maxDamageRange = gunRange(world, gun, s, s.facing, s);
