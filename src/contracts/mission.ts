@@ -349,6 +349,11 @@ export interface MissionState {
   inProgress?: InProgressLife;
   /** Capture truth; absent in older saves and on maps without capture points (= []). */
   captureTruth?: CaptureTruth[];
+  /**
+   * For each capture point that's ours, the last soldier sent when it was taken: its cooldowns
+   * count from there (`src/timeline/cooldowns.ts`). Absent in older saves.
+   */
+  takenAfter?: Record<string, SoldierId>;
   /** Enemy losses and lost points; absent in older saves (= nothing known yet). */
   lossTruth?: LossTruth;
   /**

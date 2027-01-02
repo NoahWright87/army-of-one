@@ -8,6 +8,7 @@ import type {
   SoldierRecord,
   TimelineMarker,
 } from '../../contracts/mission';
+import { veteranName } from '../respawn/respawn-model';
 import { TICKS_PER_SECOND, type Tick } from '../../sim/core/time';
 
 export interface ResultStats {
@@ -21,7 +22,7 @@ export interface ResultStats {
   shots: number;
   longestLifeTicks: Tick;
   /** The soldier with the most kills, captures and objective hits (ties: lower ordinal). */
-  mvp: { soldierId: string; ordinal: number; score: number } | null;
+  mvp: { soldierId: string; ordinal: number; score: number; name?: string } | null;
 }
 
 const lifeTicks = (r: SoldierRecord): number =>
@@ -42,7 +43,8 @@ export function resultStats(m: MissionState, rescues: number, battleTicks: Tick)
   for (const r of m.soldiers) {
     const s = score.get(r.id) ?? 0;
     if (s > 0 && (!mvp || s > mvp.score || (s === mvp.score && r.ordinal < mvp.ordinal))) {
-      mvp = { soldierId: r.id, ordinal: r.ordinal, score: s };
+      const name = veteranName(r.roleId);
+      mvp = { soldierId: r.id, ordinal: r.ordinal, score: s, ...(name ? { name } : {}) };
     }
   }
   return {

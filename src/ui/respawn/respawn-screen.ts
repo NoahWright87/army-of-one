@@ -53,6 +53,7 @@ import {
   type LaneTimelineRow,
   type SpawnTimelineRow,
   type TimelineRow,
+  veteranName,
 } from './respawn-model';
 import { roleIconG, roleIconSvg } from '../../content/role-icons';
 import { DEFAULT_TUNING } from '../../content/tuning';
@@ -1056,7 +1057,7 @@ export class RespawnScreen {
       `<g class="lbl${isSel ? ' sel' : ''}${r.neverSpawned ? ' never' : ''}${row.interactive ? '' : ' inert'}" data-tip="${tip}">` +
       `<rect x="0" y="${y0}" width="${labelW}" height="${h}"/>` +
       roleIconG(r.roleId, 8, r1(y0 + (h - icon) / 2), icon) +
-      `<text class="name" x="${12 + icon}" y="${r1(y0 + h / 2 + 5)}">${esc(str('respawn.timeline.soldierShort', { n: r.ordinal }))}</text>` +
+      `<text class="name" x="${12 + icon}" y="${r1(y0 + h / 2 + 5)}">${esc(veteranName(r.roleId) ?? str('respawn.timeline.soldierShort', { n: r.ordinal }))}</text>` +
       `</g>`
     );
   }

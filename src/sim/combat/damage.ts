@@ -84,6 +84,7 @@ export function damageSoldier(
       // Armor ate most of it: the renderer shows a ricochet.
       ...(through < 0.3 ? { armored: true as const } : {}),
       ...(critical ? { critical: true as const } : {}),
+      ...(raw - amount >= 1 ? { stopped: Math.round(raw - amount) } : {}),
     });
   }
   if (s.hp <= 0) {

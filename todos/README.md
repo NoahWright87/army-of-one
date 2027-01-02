@@ -10,6 +10,7 @@ Bigger plans: story campaigns, veterans and cooldowns
 ## Ready to pick up
 
 **Campaign**
+- Veterans for two players, and for the autopilot, which never sends any.
 - Red arrows into the levels you can attack; a skippable animation of what changed after a win.
 - A report after each level and one for the whole campaign that fits one screen (#131), real time played included.
 - The level panel in plain words instead of block counts and budgets.

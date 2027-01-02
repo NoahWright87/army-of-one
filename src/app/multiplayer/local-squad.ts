@@ -5,7 +5,7 @@ import type { Tuning } from '../../content/tuning';
 import type { MapDef } from '../../sim/world/map';
 import type { WorldView } from '../../sim/view';
 import { soldierMaxHp, type SoldierInput } from '../../sim/entities/soldier';
-import type { RoleId, SpawnOption } from '../../contracts/mission';
+import type { MissionState, RoleId, SpawnOption } from '../../contracts/mission';
 import {
   CampaignAutopilot,
   autopilotPerformance,
@@ -125,7 +125,12 @@ export class LocalAutopilotSquad {
         const entryTick = Math.max(tick, spawn.entryTick);
         const roleId = chooseAutopilotRole(
           `${this.map.id}:${controller.mission.attemptCount}:role${index + 2}`,
-          this.readyAt(spawn.spawnPointId, [...controller.sent(), ...pending], controller.tuning),
+          this.readyAt(
+            spawn.spawnPointId,
+            [...controller.sent(), ...pending],
+            controller.tuning,
+            controller.mission.takenAfter,
+          ),
           autopilotPerformance(controller),
           this.cooldownAt(spawn.spawnPointId, controller.tuning),
           controller.tuning.autopilot,
@@ -248,6 +253,7 @@ export class LocalAutopilotSquad {
               spawn.point.id,
               [...new Map([...controller.sent(), ...records].map((s) => [s.id, s])).values()],
               world.tuning,
+              controller.mission.takenAfter,
             ),
             autopilotPerformance(controller),
             this.cooldownAt(spawn.point.id, world.tuning),
@@ -294,13 +300,14 @@ export class LocalAutopilotSquad {
     spawnPointId: string,
     sent: readonly Sent[],
     tuning: Tuning,
+    taken: MissionState['takenAfter'],
   ): (role: RoleId) => boolean {
     const point = this.map.spawnPoints.find((p) => p.id === spawnPointId);
     return (role) =>
       (!this.map.roles || this.map.roles.includes(role)) &&
       !!point &&
       canArriveAs(point, role) &&
-      cooldownLeft(this.map, spawnPointId, sent, tuning.cooldowns, role) === 0;
+      cooldownLeft(this.map, spawnPointId, sent, tuning.cooldowns, role, taken) === 0;
   }
 
   private cooldownAt(spawnPointId: string, tuning: Tuning): (role: RoleId) => number {

@@ -6,7 +6,7 @@ import { createHarness } from './test-harness';
 
 const tuning = withTuning(DEFAULT_TUNING, {
   ai: { enabled: false },
-  cooldowns: { spawns: { heavy: 2 } },
+  cooldowns: { first: 1, spawns: { heavy: 2 } },
 });
 
 async function respawn() {

@@ -7,6 +7,7 @@
  * wiring lives in main.ts / adapters.ts.
  */
 import type { Tuning } from '../content/tuning';
+import { recruitId, rosterKey, veteranOf } from '../content/loadouts';
 import { DEFAULT_ROLE, freeRole } from '../content/roles';
 import type {
   RoleId,
@@ -52,7 +53,7 @@ import {
   optionForRole,
   spawnRules,
 } from '../timeline/spawn-options';
-import { cooldownLeft, type RoleStatus, type Sent } from '../timeline/cooldowns';
+import { cooldownLeft, takenAfter, type RoleStatus, type Sent } from '../timeline/cooldowns';
 import { cooldownOf } from '../content/cooldowns';
 import { applyObservation } from '../timeline/truth';
 import { applyCaptureObservation } from '../timeline/captures';
@@ -166,6 +167,8 @@ export interface GameAdapters {
   clock: Clock;
   resolver: ResolveRunner;
   party?: BattleParty;
+  /** The campaign's veterans, as role ids, best first. None in a skirmish or with a friend. */
+  veterans?: () => readonly RoleId[];
   localCompanions?: (
     controller: GameController,
     live: LiveSpec,
@@ -404,7 +407,21 @@ export class GameController {
   /** The picked role if this mission has it, else the free class. */
   private openRole(roleId: RoleId = this.roleId): RoleId {
     const open = this.a.map.roles; // the classes as configured, and the vehicles
+    if (veteranOf(roleId)) {
+      if (this.veterans().includes(roleId)) return roleId;
+      // Already sent: a recruit of the same class next.
+      roleId = open?.find((r) => rosterKey(r) === rosterKey(roleId)) ?? recruitId(roleId);
+    }
     return open && !open.includes(roleId) ? this.freeRole : roleId;
+  }
+
+  /** The veterans you can still send: each comes once per battle, if the mission has the class. */
+  veterans(): RoleId[] {
+    const sent = new Set(this.mission.soldiers.map((s) => veteranOf(s.roleId)?.serial));
+    const classes = new Set((this.a.map.roles ?? []).map(rosterKey));
+    return (this.a.veterans?.() ?? []).filter(
+      (r) => !sent.has(veteranOf(r)?.serial) && classes.has(rosterKey(r)),
+    );
   }
 
   /** Everyone sent so far, for the cooldowns: friends still out there too. */
@@ -426,7 +443,14 @@ export class GameController {
         this.mission.captureTruth ?? [],
         this.mission.lossTruth,
       ),
-      left: cooldownLeft(map, at, this.sent(), this.tuning.cooldowns, roleId),
+      left: cooldownLeft(
+        map,
+        at,
+        this.sent(),
+        this.tuning.cooldowns,
+        roleId,
+        this.mission.takenAfter,
+      ),
       cooldown: cooldownOf(
         roleId,
         this.tuning.cooldowns,
@@ -930,6 +954,8 @@ export class GameController {
     const caps = applyCaptureObservation(this.mission.captureTruth ?? [], obs);
     if (caps.captures.length > 0 || this.mission.captureTruth !== undefined) {
       this.mission.captureTruth = caps.captures;
+      const { soldiers, takenAfter: before } = this.mission;
+      this.mission.takenAfter = takenAfter(before, caps.captures, soldiers);
     }
     this.lastCaptureChanges = caps.changes;
     // Enemy losses and lost points.
@@ -1146,7 +1172,8 @@ export class GameController {
         objectiveComplete: this.objectiveComplete(),
         resolvedUntil: this.resolvedUntil,
         reveal: revealOptions(this.tuning), // revealed map
-        roleId: this.roleId, // role picker
+        roleId: this.openRole(), // role picker
+        veterans: this.veterans(),
         ...(this.a.map.roles ? { roles: this.a.map.roles } : {}),
         // Opens on the quick-redeploy choice: DEPLOY is one tap back in.
         preferred: quickRedeployOption(options, this.lastSpawnPointId),

@@ -46,6 +46,8 @@ import type { BaseRoleId, KitId, RoleId, VehicleRoleId } from '../../contracts/m
 import { lookRole } from '../../content/roles';
 import { fitPx, type ImageKey } from '../../content/assets';
 import { strDynamic } from '../../content/strings';
+import { veteranOf } from '../../content/loadouts';
+import { soldierIdentity } from '../../content/soldier-names';
 import { WorldSpeech } from '../worldtext/world-speech';
 import type { Vec2 } from '../../sim/core/vec';
 import {
@@ -475,6 +477,7 @@ export class WorldRenderer {
     this.hpGfx = scene.add.graphics().setDepth(DEPTH.hpBars);
     this.reticle = scene.add.image(0, 0, 'reticle').setDepth(DEPTH.reticle).setVisible(false);
     this.speech = new WorldSpeech(scene);
+    this.speech.missionId = map.id;
     this.speech.layer.audio = settings;
     this.speech.layer.onQuake = () =>
       this.pendingCues.push({ type: 'shake', intensity: 0.008, durationMs: 220 });
@@ -2044,6 +2047,9 @@ export class WorldRenderer {
           .setPosition(px, py - r - 14 + Math.sin(now / 200) * 2)
           .setScale(0.8);
       }
+      // A veteran is someone: your own soldier's name is in the HUD.
+      if (s.alive && s.role !== 'live' && veteranOf(s.roleId))
+        v.label = soldierIdentity(s.id, s.roleId).name;
       if (v.label !== null) {
         const t = this.labels.get(s.id);
         if (t.text !== v.label) t.setText(v.label);

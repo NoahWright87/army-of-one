@@ -74,6 +74,7 @@ export class MissionSaver {
       soldierIds: state.soldiers.map((s) => s.id),
       ...(state.completed ? { completed: state.completed } : {}),
       ...(state.mapRev ? { mapRev: state.mapRev } : {}),
+      ...(state.takenAfter ? { takenAfter: state.takenAfter } : {}),
     };
     // Soldiers first, so meta never references a soldier that wasn't written.
     for (const s of state.soldiers) {
@@ -241,6 +242,7 @@ export async function loadMission(store: KeyValueStore, missionId: MissionId): P
     lanes,
     ...(meta.completed ? { completed: meta.completed } : {}),
     ...(meta.mapRev ? { mapRev: meta.mapRev } : {}),
+    ...(meta.takenAfter ? { takenAfter: meta.takenAfter } : {}),
   };
   // Older saves have no capture truth; an unreadable one is dropped, not fatal (Continue
   // re-resolves the battle from tick 0, which observes every capture again).

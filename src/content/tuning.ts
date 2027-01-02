@@ -1620,13 +1620,28 @@ export interface Tuning {
   cooldowns: {
     /** Every cooldown × this; 0: everyone is always ready. */
     scale: number;
-    /** 7: every 8th soldier can be one. */
+    /** The share of it each class has at first, on a new mission or a point just taken. */
+    first: number;
+    /** 7: every 8th soldier can be one. This is with the gear a class starts with. */
     spawns: Record<RosterKey, number>;
-    /** Added or taken off for what they carry. Never below 0. */
+    /** Added or taken off for what they carry instead. Never below 1. */
     weapon: Partial<Record<WeaponId, number>>;
     armor: Partial<Record<ArmorId, number>>;
     vehicleWeapon: Partial<Record<VehicleWeaponId, number>>;
     body: Partial<Record<BodyId, number>>;
+  };
+  /** Soldiers who lived through a won battle of a campaign (`src/timeline/veterans.ts`). */
+  veterans: {
+    /** Experience per point of damage done to enemies. */
+    perDamage: number;
+    /** …and per point enemies dealt them, what their armor stopped included. */
+    perDamageTaken: number;
+    /** Experience needed for level 2, 3, … */
+    levels: readonly number[];
+    /** A rank up every this many levels. */
+    levelsPerRank: number;
+    /** What each level adds, as a share of the stat. Never damage. */
+    boost: { hp: number; speed: number; reload: number; sight: number };
   };
 }
 
@@ -2852,34 +2867,46 @@ export const DEFAULT_TUNING: Tuning = {
   },
   cooldowns: {
     scale: 1,
+    first: 0.5, // TUNE: rounded up, so an Engineer can be your second soldier
     spawns: {
       infantry: 0, // always: you can always throw another soldier in
-      support: 4, // TUNE
-      engineer: 4, // TUNE
-      recon: 7, // TUNE
-      heavy: 7, // TUNE
-      demolitions: 7, // TUNE
-      sidecar: 9, // TUNE
-      truck: 14, // TUNE
-      tank: 20, // TUNE: 24 with the heavy armor it starts with
+      engineer: 1, // TUNE
+      support: 2, // TUNE
+      heavy: 3, // TUNE
+      recon: 3, // TUNE
+      demolitions: 5, // TUNE
+      sidecar: 7, // TUNE
+      truck: 10, // TUNE
+      tank: 14, // TUNE
     },
     weapon: {
-      lmg: -2, // TUNE
-      flamethrower: 2, // TUNE
-      shield: 1, // TUNE
-      scopedRifle: -2, // TUNE
-      antiTankRifle: 3, // TUNE
+      lmg: -1, // TUNE
+      flamethrower: 1, // TUNE
+      scopedRifle: -1, // TUNE
+      antiTankRifle: 1, // TUNE
     },
     armor: {
       light: -1, // TUNE
-      heavy: 2, // TUNE
+      heavy: 1, // TUNE
     },
     vehicleWeapon: {
-      lmg: -2, // TUNE
-      lightCannon: -5, // TUNE
+      lmg: -1, // TUNE
+      lightCannon: -3, // TUNE
     },
     body: {
-      heavy: 4, // TUNE
+      heavy: 2, // TUNE
+    },
+  },
+  veterans: {
+    perDamage: 1, // TUNE
+    perDamageTaken: 0.5, // TUNE
+    levels: [100, 300, 600, 1000, 1500, 2200, 3000, 4000, 5500], // TUNE: 100 is about one kill
+    levelsPerRank: 2, // TUNE
+    boost: {
+      hp: 0.04, // TUNE
+      speed: 0.01, // TUNE
+      reload: 0.05, // TUNE
+      sight: 0.03, // TUNE
     },
   },
 };

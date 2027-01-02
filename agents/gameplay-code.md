@@ -7,6 +7,11 @@ vehicles `kit:tank/lightCannon/light`. So never write `roleId === 'tank'`: use `
 `hasGear`, `roleDef` (`src/content/roles.ts`), `vehicleOf` and `driveOf`. Enemies, the arena and
 autoplay still use the plain roles, so your bug won't show there.
 
+**A veteran is a role id with a tag:** `kit:tank/cannon/heavy@3.2.17.42` (level, rank, name, number), so recordings
+and replays carry their boosts. Never compare role ids or look for one in `map.roles` without `recruitId` or
+`rosterKey`. Boosts go through `veteranBoost`, never on damage. Who joins and what they earn:
+`src/timeline/veterans.ts`.
+
 **Guns have variants.** An LMG is still `mg` to the sim. Get its numbers from
 `gunStats(tuning, gun, roleId)` or `shellStats`, never from `tuning.mg` directly.
 
@@ -36,7 +41,7 @@ would save you.
 **Cooldowns count soldiers, not time.** A class can come to a spawn point again once enough others were
 sent, from anywhere. Jumping around the timeline never changes that. Ask `cooldownLeft`
 (`src/timeline/cooldowns.ts`). It counts in id order, so new soldiers' ids must go up in the order of
-play. Maps and spawn points can change their `cooldowns`; set `scale: 0` where they would only annoy.
+play. The first of each class takes half, and a captured point counts from when it was taken. Maps and spawn points can change their `cooldowns`; set `scale: 0` where they would only annoy.
 
 **Sounds travel.** A test that makes a noise must run some ticks before anyone hears it.
 

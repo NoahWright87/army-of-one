@@ -189,7 +189,7 @@ export class ResultsScreen {
     row('results.kills', String(s.kills));
     row('results.shots', String(s.shots));
     row('results.longestLife', formatBattleTime(s.longestLifeTicks));
-    if (s.mvp) row('results.mvp', str('hud.soldier', { n: s.mvp.ordinal }));
+    if (s.mvp) row('results.mvp', s.mvp.name ?? str('hud.soldier', { n: s.mvp.ordinal }));
     const bestsDl = el('dl');
     const b = d.bests;
     const brow = (key: StringKey, v: string | undefined) => {

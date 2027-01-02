@@ -36,6 +36,7 @@ import {
   type SoldierInput,
   type SoldierState,
   type SoldierTeam,
+  veteranBoost,
 } from '../entities/soldier';
 import { emit, type World } from '../state';
 import { moveCircle, rayRect } from '../world/collision';
@@ -586,9 +587,10 @@ export function gunCooldownTicks(t: Tuning, gun: GunKind, roleId?: SoldierState[
 
 // ---------- magazines ----------
 
-/** Every reload is this much of its usual time: a bandolier's. */
+/** Every reload is this much of its usual time: a bandolier's, and a veteran's practice. */
 export function reloadScale(t: Tuning, roleId: SoldierState['roleId']): number {
-  return hasGear(roleId, 'bandolier') ? t.loadout.gear.bandolier.reloadMultiplier : 1;
+  const gear = hasGear(roleId, 'bandolier') ? t.loadout.gear.bandolier.reloadMultiplier : 1;
+  return gear / veteranBoost(t, roleId, 'reload');
 }
 
 /** This soldier's magazine for `gun`: its size and reload ticks. null: it never runs dry. */

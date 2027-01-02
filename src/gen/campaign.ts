@@ -13,6 +13,7 @@
  *
  * Pure: storage and page links live in `src/app/campaign-storage.ts`.
  */
+import { parseRoster, type Roster } from '../timeline/veterans';
 import { OFFICIAL_BLOCKS } from '../content/blocks';
 import { DIFFICULTY, isDifficulty, type Difficulty } from '../content/difficulty';
 import {
@@ -60,7 +61,7 @@ export interface LevelResult {
   spawned: number;
   /** Soldiers dead by the win. */
   lost: number;
-  /** Soldiers alive at the win (incl. O's never resumed), by class. Nothing uses them yet: #127. */
+  /** Soldiers alive at the win (incl. O's never resumed), by class. The soldiers themselves are in `veterans`. */
   survivors: RoleCounts;
   /** The settings the level was fought with (so it can be replayed as it was). */
   settings?: LevelSettings;
@@ -99,6 +100,8 @@ export interface CampaignState {
   results: LevelResult[];
   /** Real time played (ms), for the final report. */
   realMs: number;
+  /** Absent until a level is won, and in campaigns from before there were any. */
+  veterans?: Roster;
 }
 
 export function newCampaign(
@@ -261,6 +264,7 @@ export function parseCampaign(raw: unknown): CampaignState | null {
     active,
     results: results as LevelResult[],
     realMs: isNum(o.realMs) ? o.realMs : 0,
+    ...(o.veterans ? { veterans: parseRoster(o.veterans) } : {}),
   };
 }
 

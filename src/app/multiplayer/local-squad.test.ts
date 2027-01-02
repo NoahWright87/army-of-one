@@ -62,7 +62,7 @@ it('records local teammates in one world, steps them out with the primary and re
 it('sends only one of a class with a timer when four come at once', async () => {
   const map = arena({
     roles: ['rifleman', 'gunner'],
-    cooldowns: { startReady: true },
+    cooldowns: { first: 0 },
   });
   const squad = new LocalAutopilotSquad(map, 3, () => {});
   const h = createHarness({

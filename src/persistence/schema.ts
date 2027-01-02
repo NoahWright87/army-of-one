@@ -23,6 +23,8 @@ export interface MetaV1 {
   completed?: { attempt: number; tick: number; bySoldierId: string };
   /** (additive) The map's revision when this save began (absent = 0). */
   mapRev?: number;
+  /** Last soldier sent when each capture point was taken. */
+  takenAfter?: Record<string, string>;
 }
 
 export function isMeta(v: unknown): v is MetaV1 {

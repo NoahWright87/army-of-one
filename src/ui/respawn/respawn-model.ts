@@ -3,6 +3,8 @@
  * keyboard cycling, the scrubber's dimmed range. The DOM layer (respawn-screen.ts) only renders
  * what these functions return. No DOM, no sim knowledge beyond the shared contracts.
  */
+import { veteranOf } from '../../content/loadouts';
+import { identityVars, soldierIdentity } from '../../content/soldier-names';
 import { freeRole } from '../../content/roles';
 import { str, strDynamic, type StringKey } from '../../content/strings';
 import type {
@@ -62,6 +64,8 @@ export interface RespawnProps {
   roleId?: RoleId;
   /** Roles open in this mission; absent = all. Others show locked. */
   roles?: readonly RoleId[];
+  /** Veterans you can still send, best first, as role ids. */
+  veterans?: readonly RoleId[];
   onRole?: (roleId: RoleId) => void;
   /**
    * The option selected when the screen opens: the quick-redeploy choice (last spawn point's
@@ -117,7 +121,7 @@ export function laneRows(
       return {
         soldierId: lane.soldierId,
         ordinal,
-        label: str('respawn.timeline.soldier', { n: ordinal }),
+        label: soldierLabel(s, ordinal),
         roleId: s?.roleId ?? 'rifleman',
         spawnName: s ? spawnPointName(map, s.spawnPointId) : '',
         lane,
@@ -125,6 +129,16 @@ export function laneRows(
       };
     })
     .sort((a, b) => a.ordinal - b.ordinal || compareIds(a.soldierId, b.soldierId));
+}
+
+/** "Soldier 3", or a veteran's rank and name. */
+export function soldierLabel(s: Pick<SoldierRecord, 'roleId'> | undefined, n: number): string {
+  return veteranName(s?.roleId) ?? str('hud.soldier', { n });
+}
+
+/** "Sgt. Ramirez"; null for a recruit. */
+export function veteranName(roleId: RoleId | undefined): string | null {
+  return roleId && veteranOf(roleId) ? identityVars(soldierIdentity('', roleId)).full! : null;
 }
 
 export function ordinalFromId(id: SoldierId): number {
@@ -469,9 +483,12 @@ export function optionLabel(
   const s = p.soldiers.find((x) => x.id === o.soldierId);
   const n = s?.ordinal ?? ordinalFromId(o.soldierId);
   const time = formatBattleTime(o.resumeTick);
+  const vet = veteranName(s?.roleId);
   return {
     key: optionKey(o),
-    title: str('respawn.spawn.resumeTitle', { n, time }),
+    title: vet
+      ? str('inworld.pointAt', { name: vet, time })
+      : str('respawn.spawn.resumeTitle', { n, time }),
     detail: str('respawn.spawn.resumeDetail', { from: formatBattleTime(o.leadInFromTick) }),
     deployLabel: str('respawn.deploy.resume', { n, time }),
     tick: o.resumeTick,
@@ -505,8 +522,8 @@ export function roleCantArrive(
 }
 
 /** A role not open in this mission. */
-export function roleLocked(p: Pick<RespawnProps, 'roles'>, roleId: RoleId): boolean {
-  return !!p.roles && !p.roles.includes(roleId);
+export function roleLocked(p: Pick<RespawnProps, 'roles' | 'veterans'>, roleId: RoleId): boolean {
+  return !!p.roles && !p.roles.includes(roleId) && !p.veterans?.includes(roleId);
 }
 
 /** A class's whole cooldown in words: "1 in 8". */
@@ -531,7 +548,7 @@ export interface RoleReadiness {
 
 /** How a class stands at the selected option: ready, cooling down, or it can't come. */
 export function roleReadiness(
-  p: Pick<RespawnProps, 'map' | 'roles' | 'statusOf'>,
+  p: Pick<RespawnProps, 'map' | 'roles' | 'statusOf' | 'veterans'>,
   o: SpawnOption | null,
   roleId: RoleId,
 ): RoleReadiness {
@@ -560,7 +577,7 @@ export function cantSend(r: RoleReadiness): string | null {
 
 /** Who you'd send here: your pick, or the free class while that one can't come. */
 export function roleToSend(
-  p: Pick<RespawnProps, 'map' | 'roles' | 'statusOf' | 'roleId'>,
+  p: Pick<RespawnProps, 'map' | 'roles' | 'statusOf' | 'roleId' | 'veterans'>,
   o: SpawnOption | null,
 ): RoleId {
   const free = freeRole(p.roles);

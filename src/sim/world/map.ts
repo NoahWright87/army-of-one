@@ -49,8 +49,8 @@ export interface CooldownRules {
   scale?: number;
   /** For a class or vehicle, in place of the tuning's (its equipment still counts). */
   spawns?: Partial<Record<RosterKey, number>>;
-  /** The first one of each class can come right away. Default: it has to wait its turn too. */
-  startReady?: boolean;
+  /** The share of its cooldown each class starts with (`tuning.cooldowns.first`); 0: ready. */
+  first?: number;
 }
 
 /** The ways in: parachute, on foot (vehicles drive), road (truck), beach (boat);

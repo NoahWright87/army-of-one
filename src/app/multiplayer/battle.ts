@@ -9,7 +9,7 @@ import type { TapeFrame } from '../../sim/tape/tape';
 import type { MapDef } from '../../sim/world/map';
 import { applyCaptureObservation } from '../../timeline/captures';
 import { applyLossObservation } from '../../timeline/losses';
-import { cooldownLeft, type Sent } from '../../timeline/cooldowns';
+import { cooldownLeft, takenAfter, type Sent } from '../../timeline/cooldowns';
 import { deriveSpawnOptions, spawnRules } from '../../timeline/spawn-options';
 import { applyObservation } from '../../timeline/truth';
 import { emptyMission } from '../game';
@@ -118,10 +118,12 @@ export function rebuildPartyHistory(
       {
         onProgress: (_obs, _snaps, frames) => tape.push(...frames),
         onDone: (obs, _snaps, frames) => {
+          const captures = applyCaptureObservation([], obs).captures;
           const state: MissionState = {
             ...prior,
             lanes: applyObservation([], prior.soldiers, obs).lanes,
-            captureTruth: applyCaptureObservation([], obs).captures,
+            captureTruth: captures,
+            takenAfter: takenAfter(prior.takenAfter, captures, prior.soldiers),
             lossTruth: applyLossObservation(undefined, obs),
           };
           if (obs.missionComplete) {
@@ -371,7 +373,14 @@ export class BattleParty {
         (option.kind === 'resume' && !this.owns(option.soldierId, seat)) ||
         // A friend took the last one just now. Two who pick together can both have it.
         (option.kind === 'new' &&
-          cooldownLeft(this.map, option.spawnPointId, sent, this.tuning.cooldowns, pick.role) > 0)
+          cooldownLeft(
+            this.map,
+            option.spawnPointId,
+            sent,
+            this.tuning.cooldowns,
+            pick.role,
+            this.state.takenAfter,
+          ) > 0)
       ) {
         this.picks.delete(seat);
         if (seat === 'host') this.repick();

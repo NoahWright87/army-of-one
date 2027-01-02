@@ -9,6 +9,7 @@ import type { Tuning } from '../../content/tuning';
 import type { RoleId } from '../../contracts/mission';
 import { el } from '../dom';
 import { gearIcon } from '../gear-icon';
+import { veteranName } from './respawn-model';
 import { kitParts } from '../loadout/loadout-model';
 import { roleCard, type RoleCard } from './role-card-model';
 
@@ -149,7 +150,7 @@ export function createRoleCard(): RoleCardEl {
   const show = (tuning: Tuning, roleId: RoleId, cooldown: string | undefined): void => {
     const c = roleCard(tuning, roleId);
     const def = roleDef(roleId);
-    name.textContent = str(def.nameKey);
+    name.textContent = veteranName(roleId) ?? str(def.nameKey);
     wait.textContent = cooldown ?? '';
     blurb.textContent = str(def.blurbKey);
     const parts = kitParts(roleId);

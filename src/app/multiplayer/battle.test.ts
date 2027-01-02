@@ -250,7 +250,7 @@ it('both sides simulate each soldier with its owner’s loadout; an illegal one 
 });
 
 it('friends who pick together can both have a class; the next one waits, whoever took it', async () => {
-  const [host, guest] = pair(DEFAULT_TUNING, { ...BATTLE_MAP, cooldowns: { startReady: true } });
+  const [host, guest] = pair(DEFAULT_TUNING, { ...BATTLE_MAP, cooldowns: { first: 0 } });
   await vi.waitFor(() => expect(host.party.ready && guest.party.ready).toBe(true));
   host.party.choose(west, 'gunner');
   guest.party.choose(west, 'gunner');
